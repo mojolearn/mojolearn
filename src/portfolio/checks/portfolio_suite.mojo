@@ -355,7 +355,9 @@ def _cvar_on[host: Bool](n: Int, T: Int, R: List[Float32], beta: Float64) raises
     p[CW_BATCH] = 1
     p[CW_METHOD] = CM_MIN_CVAR
     p[CW_T] = T
-    p[CW_MAX_ITER] = 200000
+    # audit w1038a: the limit counts steps tried, and the adaptive rule rejects at most about 2.5 K^0.7 of K steps
+    # (13,000 at the 200000 this was; the bound is worked in checks/native_tests/finance_cvar.mojo)
+    p[CW_MAX_ITER] = 220000
     var f = List[Float64](length=CF_LEN, fill=0.0)
     f[CF_BETA] = beta
     f[CF_BUDGET] = 1.0

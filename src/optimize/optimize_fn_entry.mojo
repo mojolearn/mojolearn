@@ -537,7 +537,8 @@ struct _LpOptions(Movable):
         self.eps_rel = Float64(1e-4)
         self.scaling = 10
         self.check = 64
-        self.step = Float64(0.9)
+        # PDLP's first step is 1 / max |K_ij| (optimize/lp_body.mojo R4); step_size_factor multiplies that first step
+        self.step = Float64(1.0)
         self.suff = Float64(0.2)
         self.nec = Float64(0.8)
         self.art = Float64(0.36)
@@ -674,8 +675,8 @@ def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
         raise Error("ValueError: " + where + ": options['l_inf_ruiz_iterations'] must be in [0, 100]")
     if o.check < 1:
         raise Error("ValueError: " + where + ": options['major_iteration_frequency'] must be at least 1")
-    if not (o.step > Float64(0) and o.step < Float64(1)):
-        raise Error("ValueError: " + where + ": options['step_size_factor'] must be in (0, 1), got " + String(o.step))
+    if not (o.step > Float64(0) and o.step <= Float64(1)):
+        raise Error("ValueError: " + where + ": options['step_size_factor'] must be in (0, 1], got " + String(o.step))
     if not (o.suff > Float64(0) and o.suff <= o.nec and o.nec < Float64(1)):
         raise Error("ValueError: " + where + ": the restart reductions need 0 < sufficient <= necessary < 1")
     if not (o.art > Float64(0) and o.art <= Float64(1)):
