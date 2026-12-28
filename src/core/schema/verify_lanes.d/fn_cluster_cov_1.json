@@ -1,0 +1,28 @@
+{"source": "lane w1020 (2026-12-28; coverage group c7): cluster.affinity_propagation, cluster.spectral_clustering, optimize.quasi_newton_start and optimize.quasi_newton_matrix, whose own answers no test had stated, on small inputs worked by hand from the definitions of scikit-learn 1.9.1 and SciPy 1.18.1; no reference run. Fault arms: tools/identity_lanes/coverage_sabotage.tsv, the rows whose fifth column names each test.",
+ "lanes": [
+  {"lane": "identity.cov.fn_cluster.affinity_propagation", "profile": "identity",
+   "note": "cluster.affinity_propagation(S, preference=-10) of 0, 1, 2, 10, 11, 12, S = -(difference)^2. By hand (Frey and Dueck's objective): the middle points as exemplars give 4 x -1 + 2 x -10 = -24; one exemplar loses at least 64 more and a third saves at most 1 and costs 10; the exemplars are the rows 1 and 4 and the labels their order.",
+   "function": "cluster.affinity_propagation", "values": [{"key": "preference", "kind": "float", "number": -10.0}, {"key": "random_state", "kind": "int", "integer": 0}],
+   "arrays": [{"key": "S", "dtype": "F32", "shape": [6, 6], "data": [0, -1, -4, -100, -121, -144, -1, 0, -1, -81, -100, -121, -4, -1, 0, -64, -81, -100, -100, -81, -64, 0, -1, -4, -121, -100, -81, -1, 0, -1, -144, -121, -100, -4, -1, 0]}],
+   "expect": [{"name": "cluster_centers_indices", "values": [1, 4], "tolerance": 0}, {"name": "labels", "values": [0, 0, 0, 1, 1, 1], "tolerance": 0}],
+   "expect_source": "worked by hand (this test's note) from the objective of affinity propagation"},
+  {"lane": "identity.cov.fn_cluster.spectral_clustering", "profile": "identity",
+   "note": "cluster.spectral_clustering(affinity, n_clusters=2, assign_labels='cluster_qr', random_state=0) of six rows, 0.9 within the rows 1, 4 and within the rows 0, 2, 3, 5, and 0.01 between. By hand: the embedding is nearly constant on each group and a row's squared length is one over its group's volume, 1 / (2 x 0.94) = 0.53 for the pair and 1 / (4 x 2.72) = 0.09 for the four; scikit-learn's cluster_qr pivots on the longest row first, so the pair is cluster 0 whatever the eigenvectors' signs: 1, 0, 1, 1, 0, 1.",
+   "function": "cluster.spectral_clustering", "values": [{"key": "n_clusters", "kind": "int", "integer": 2}, {"key": "assign_labels", "kind": "str", "text": "cluster_qr"}, {"key": "random_state", "kind": "int", "integer": 0}],
+   "arrays": [{"key": "affinity", "dtype": "F32", "shape": [6, 6], "data": [1.0, 0.01, 0.9, 0.9, 0.01, 0.9, 0.01, 1.0, 0.01, 0.01, 0.9, 0.01, 0.9, 0.01, 1.0, 0.9, 0.01, 0.9, 0.9, 0.01, 0.9, 1.0, 0.01, 0.9, 0.01, 0.9, 0.01, 0.01, 1.0, 0.01, 0.9, 0.01, 0.9, 0.9, 0.01, 1.0]}],
+   "expect": [{"name": "labels", "values": [1, 0, 1, 1, 0, 1], "tolerance": 0}],
+   "expect_source": "worked by hand (this test's note) from scikit-learn's cluster_qr"},
+  {"lane": "identity.cov.fn_optimize.quasi_newton_start", "profile": "identity",
+   "note": "optimize.quasi_newton_start(3, 'inv_hess'). By definition (SciPy's FullHessianUpdateStrategy.initialize): the identity of 3 variables, no update made yet (first 1), and an approximation of the inverse (approx 1).",
+   "function": "optimize.quasi_newton_start", "values": [{"key": "n", "kind": "int", "integer": 3}, {"key": "approx_type", "kind": "str", "text": "inv_hess"}],
+   "arrays": [], "tamper_value": "n",
+   "expect": [{"name": "matrix", "values": [1, 0, 0, 0, 1, 0, 0, 0, 1], "tolerance": 0}, {"name": "first", "values": [1], "tolerance": 0}, {"name": "approx", "values": [1], "tolerance": 0}],
+   "expect_source": "SciPy's definition of initialize (this test's note)"},
+  {"lane": "identity.cov.fn_optimize.quasi_newton_matrix", "profile": "identity",
+   "note": "optimize.quasi_newton_matrix of ((2, 1), (1, 3)). By definition (SciPy's HessianUpdateStrategy.get_matrix) a copy of the approximation, both triangles filled: 2, 1, 1, 3.",
+   "function": "optimize.quasi_newton_matrix", "values": [],
+   "arrays": [{"key": "matrix", "dtype": "F64", "shape": [2, 2], "data": [2, 1, 1, 3]}],
+   "expect": [{"name": "M", "values": [2, 1, 1, 3], "tolerance": 0}],
+   "expect_source": "SciPy's definition of get_matrix (this test's note)"}
+ ]
+}
