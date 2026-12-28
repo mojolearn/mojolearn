@@ -550,7 +550,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         ref dst = call[].dst
         var k = Int(w[SCVI_W_LATENT])
         if not dst.dense_host(MEMBER_F32) or dst.rows != x.rows or dst.cols != k:
-            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: SCVI.fit_transform writes a dense host float32 n_cells x n_latent dst")
+            raise Error("ValueError: the output buffer holds n_latent = " + String(k) + " values per row of X")
         var cfg = _config(slot)
         var ints: List[Int] = [SCVI_LATENT, SCVI_CHUNK_DEFAULT, SCVI_MC_SAMPLES, 1, 1, 0, Int(w[SCVI_W_SEED_LO]),
                                Int(w[SCVI_W_SEED_HI]), 0]

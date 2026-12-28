@@ -286,8 +286,7 @@ def _write_labels(call: _CallPtr, fitted: MemberCall, n: Int, block: Int) raises
     _ = member_call(_inner_ref(), MEMBER_OP_EXPORT, ex)
     ref dst = call[].dst
     if not dst.dense_host(MEMBER_I32) or dst.rows * dst.cols != n:
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: fit_predict writes the " + String(n) + " int32 labels into a dense host dst of " + String(n)
-            + " words")
+        raise Error("ValueError: the output buffer holds one label per node, " + String(n) + " of them")
     if n > 0:
         unsafe_memcpy(dest=_I32P(unsafe_from_address=dst.data), src=_I32P(unsafe_from_address=ex.dst.data), count=n)
 

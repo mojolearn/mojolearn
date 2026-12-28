@@ -266,7 +266,7 @@ from core.member_schema_types import (
     SCHEMA_SCORE_R2, SCHEMA_SCORE_MEMBER_OR_ACCURACY,
     SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_SCALAR,
     SCHEMA_OUTPUT_SELF, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
-    SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
+    SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_INPUT_WEIGHTS, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT,
     SchemaMethod, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
     SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y,
@@ -290,6 +290,7 @@ from core.device_route import DEVICE_GPU, DEVICE_INSTALL, DeviceRoute
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
 from core.member_abi import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text, schema_class_named
+from core.state_copy_words import state_refused_argument  # a member's refusal of what it was handed
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
@@ -1591,6 +1592,22 @@ def _call_stage_scoped(e: SchemaEstimator, keys: List[String], values: List[Sche
             refusal = said^
 
 
+def _fit_weights_unread(e: SchemaEstimator, operation: Int, call: MemberCall, est: String, text: String) -> String:
+    """The refusal of a refused fit that was given sample_weight: when the member refused what it was handed (`text`) and
+    the fit method of `e` reads no weights, Python's words for an argument the method does not take (an adapter whose fit
+    takes sample_weight for every class hands it on); any other refusal as it is. Refusal path only: one test for a
+    fit without weights, else one pass over the estimator's methods (none for a state not made by name)."""
+    if not call.weights.given() or (call.flags & MEMBER_PAIRED) != 0 or not state_refused_argument(text):
+        return text.copy()
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, refusal path only)
+        ref m = e.methods[i]
+        if m.op == operation and (operation == MEMBER_OP_PARTIAL_FIT or m.fit_output == call.fit_output):
+            if (m.inputs & SCHEMA_INPUT_WEIGHTS) != 0:
+                return text.copy()
+            return "TypeError: " + est + "." + m.name + "() got an unexpected keyword argument 'sample_weight'"
+    return text.copy()
+
+
 def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
                fit_values: List[SchemaValue], operation: Int, mut kept: MemberFitKept,
                classes_given: List[SchemaValue]) raises:
@@ -2318,7 +2335,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             _meta_nonfinite_refuse(error, record)
         # a member that does not know the caller's class names it `{estimator}` in its FIT refusals too (the
         # forecasters: lane w754; only `_apply` put the name in)
-        raise Error(schema_class_named(String(error), est))
+        raise Error(_fit_weights_unread(e, operation, call, est, schema_class_named(String(error), est)))
     if offered:
         resident_withdraw(call)  # the call names no scope past this fit (a reused call is offered afresh)
     _ = len(if_devices)  # read by the member through `call.devices` during FIT (D9): alive past it

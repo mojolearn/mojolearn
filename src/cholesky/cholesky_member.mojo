@@ -216,7 +216,8 @@ def _solve(slot: _SlotPtr, call: _CallPtr) raises:
     var nrhs = call[].x.cols
     _solve_b_shape(n, call[].x.rows, nrhs)
     if call[].dst.rows != n or call[].dst.cols != nrhs:
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Cholesky solve reads B and writes dst as n x nrhs")
+        raise Error("ValueError: the output buffer has B's shape, (" + String(n) + ", " + String(nrhs) + "); got ("
+            + String(call[].dst.rows) + ", " + String(call[].dst.cols) + ")")
     var info = Int(slot[].scalars[1])
     var nb = Int(slot[].scalars[2])
     var logdet = slot[].scalars[3]

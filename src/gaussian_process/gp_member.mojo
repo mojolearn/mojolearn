@@ -1107,7 +1107,7 @@ def _lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, mut gradient: List
         raise Error(String(_GPR_PUBLIC) + ": theta has " + String(count) + " entries, kernel_ has " + String(free)
                     + " free hyperparameters")
     if slot[].y_fit == 0:
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this Gp state holds no y_train_ (import it before log_marginal_likelihood)")
+        raise Error("ValueError: log_marginal_likelihood reads y_train_, which this loaded GaussianProcessRegressor does not hold; fit it again")
     var route = call[].route
     if (route.flags & GP_CAP_THETA) == 0:
         raise Error("ImportError: the connected GP provider does not support gp_theta_params")

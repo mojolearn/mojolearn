@@ -10319,8 +10319,12 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
     # group_id, pairs, pairs_weight as core/member_fit_arrays.mojo forwarded them into this call) handed to every
     # round's fit and the final fit, in the dtypes given (never narrowed). The held-out X keeps the caller's full
     # columns: each round reads its kept columns of it (`member_fit_extras_apply`); a held-out TABLE's keys cover every
-    # column, so a round on a selection refuses them in the member ABI's words
+    # column, so a round on a selection refuses them
     if call[].eval_x.given():
+        if call[].eval_x.cols != d:
+            # (the estimator's own refusal of another width, before a round picks its columns out of the wrong X)
+            raise Error("ValueError: mojolearn: eval_set X has " + String(call[].eval_x.cols) + " features for a fit on "
+                + String(d))
         plan.extras.eval_x = call[].eval_x.data
         plan.extras.eval_rows = call[].eval_x.rows
         plan.extras.eval_cols = call[].eval_x.cols

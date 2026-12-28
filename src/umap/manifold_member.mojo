@@ -1083,9 +1083,9 @@ def _target(slot: _SlotPtr, call: _CallPtr, y: MemberMatrix, n: Int, codes: Bool
             if y.rows * y.cols != n:
                 raise Error("UMAP categorical y must be one label per row")
             return UmapTargetWords(1, 1, Int(slot[].params[17]), slot[].params[18], y.data)
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UMAP member reads a continuous target; a categorical target "
-            + "(its label codes and the unknown label -1) or a refused target setting stays with the "
-            + "estimator's own fit")
+        raise Error("NotImplementedError: UMAP reads y as class labels (target_metric='categorical', the default) when it is "
+            + "fitted itself, not inside another estimator, a search or a cross-validation; give no y there, or a "
+            + "target_metric of numbers such as 'l2'")
     _dense(y, "y")
     var dims = umap_continuous_target_dims(2, y.rows, y.cols, n, y.data, y.rows * y.cols)
     return UmapTargetWords(2, dims, Int(slot[].params[17]), slot[].params[18], y.data)
@@ -1775,8 +1775,7 @@ def _graph_build(slot: _SlotPtr, call: _CallPtr, name: StaticString) raises:
     if kind == 2:
         _own_target(slot)  # an l2 target still borrowed is copied once (the lifetime rule already did on C)
     if kind != 0 and slot[].target_addr == 0:
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this UMAP state's categorical codes are its caller's (the Python door builds graph_ "
-            + "itself, MANIFOLD_GRAPH_OUT)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this UMAP state does not hold the class labels that graph_ is built from")
     _own_rows(slot, call)  # the rows the graph reads (owned already on the C path: one compare)
     var cfg = _config(slot, n)   # n_neighbors as the fit used it (`umap_neighbors_kept`)
     cfg.output_metric = 0   # (the graph reads none)

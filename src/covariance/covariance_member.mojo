@@ -548,6 +548,10 @@ def _outputs(call: _Call) raises:
         call[].out_cols = 1
     elif asked == MEMBER_OP_PREDICT:
         if d < 1:
+            if call[].state != 0:
+                # the state has no fit yet (a fitted one has a feature): the words of its other methods before fit
+                raise Error("NotFittedError: This " + cov_kind_name(kind) + " instance is not fitted yet. Call 'fit' "
+                    + "with appropriate arguments before using this estimator.")
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the width of get_precision is the fitted feature count")
         call[].out_cols = d
     else:

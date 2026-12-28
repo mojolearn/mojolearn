@@ -348,7 +348,8 @@ def msel_listed_sides_of_words(at: Int, count: Int) raises -> MselSides:
     it (its words for NaN and infinity). Refused in words: a malformed layout. Once per construction; one pass over the
     rows."""
     if count < 1:
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an _IterableCV's folds words are empty")
+        # (scikit-learn's words for a cv that yields no split)
+        raise Error("ValueError: No fits were performed. Was the CV iterator empty? Were there no candidates?")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
     var pairs = Int(w[unsafe_offset=0])
     if pairs < 0 or 1 + 2 * pairs > count:

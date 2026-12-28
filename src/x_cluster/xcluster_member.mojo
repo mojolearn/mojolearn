@@ -1077,8 +1077,9 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
         low = Int(slot[].stream[4])
         since = Int(slot[].stream[5])
         if len(slot[].centers) != k * cols or len(slot[].counts) != k:
-            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MiniBatchKMeans partial_fit continues from the state's centers and counts;"
-                + " this state holds no counts (an import that did not give them)")
+            raise Error("ValueError: MiniBatchKMeans.partial_fit continues from the centers of the last fit and the number of "
+                + "samples in each, and this model does not hold them for n_clusters=" + String(k) + " (it was fitted with "
+                + "another n_clusters, or loaded from a file without counts_); call fit first")
         if len(slot[].scalars) >= 3:
             prev_steps = slot[].scalars[1]
             prev_iter = slot[].scalars[2]

@@ -275,14 +275,14 @@ def _put_scalar(dst: MemberMatrix, value: Float64) raises:
     elif dst.dtype == MEMBER_F32:
         _F32P(unsafe_from_address=dst.data)[unsafe_offset=0] = Float32(value)
     else:
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a scalar output is float32 or float64")
+        raise Error("TypeError: the output buffer of a single value is float32 or float64")
 
 
 def _need_dst(dst: MemberMatrix, rows: Int, cols: Int, who: String, what: StaticString) raises:
     """A dense host output view of rows x cols; the refusal names `who` + `what` (built only when it refuses:
     care-trees-stats, was one String concatenation per call on the accepting path)."""
     if not dst.given() or dst.rows * dst.cols != rows * cols or dst.stride != dst.cols or dst.offset != 0:
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + who + String(what) + " is a dense " + String(rows) + " x " + String(cols) + " output")
+        raise Error("ValueError: " + who + String(what) + ": the output buffer has shape (" + String(rows) + ", " + String(cols) + "), contiguous and row-major")
 
 
 def _options(call: _CallPtr) -> Tuple[Int, Int]:

@@ -1057,9 +1057,9 @@ def member_fit_extras_apply(extras: MemberFitExtras, mut call: MemberCall, colum
         var address = extras.eval_x
         if member_eval_columns(extras.eval_x, extras.eval_rows, extras.eval_cols, columns, count, wide, held):
             if extras.eval_cat_keys != 0 or extras.eval_text != 0:
-                raise Error("mojolearn: internal error (please report it): a held-out set's categorical keys cover every column of the fit's X; "
-                            + "a fit on " + String(count) + " of its " + String(extras.eval_cols)
-                            + " columns cannot read them")
+                raise Error("NotImplementedError: an eval_set whose X is a table with text or categorical columns is supported only "
+                            + "for fits on every column; this one is on " + String(count) + " of its " + String(extras.eval_cols)
+                            + " columns (feature elimination drops some). Give eval_set's X as numbers")
             width = count
             address = Int(held.unsafe_ptr())
         call.eval_x = MemberMatrix(address, extras.eval_rows, width)

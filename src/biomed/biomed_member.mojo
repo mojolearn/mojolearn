@@ -349,7 +349,7 @@ def _tv_predict(slot: _SlotPtr, call: _CallPtr) raises:
             + " covariate columns of the fit, in the fit's order (no start, stop, event, id, weights or strata column)")
     var m = call[].x.rows
     if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != m:
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CoxTimeVaryingFitter prediction writes m float64 words")
+        raise Error("ValueError: the output buffer holds one value per row of X")
     var kind = COX_PARTIAL_HAZARD
     if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
         if call[].block != BIOMED_QUERY_LOG_PARTIAL_HAZARD:
@@ -481,7 +481,7 @@ def _combat_transform_into(slot: _SlotPtr, call: _CallPtr) raises:
     var spec = _combat_spec(slot)
     var d = Int(slot[].blocks[0][0])  # the scalars' feature count (COMBAT_S_FEATURES)
     if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != call[].x.rows or call[].dst.cols != d:
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a ComBat transform writes rows x features float32 words")
+        raise Error("ValueError: the output buffer holds " + String(d) + " values per row of X")
     combat_transform_blocks(slot[].blocks, spec, call[].x.data, call[].x.rows, call[].x.cols, call[].dst.data,
                             call[].route.device == DEVICE_CPU)
 

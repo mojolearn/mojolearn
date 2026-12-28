@@ -2246,8 +2246,8 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
     if have_cols != cols or (call.x.given() and call.dst.rows != rows):
         if kept_word != 0:
             return False
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_call: dst is " + String(call.dst.rows) + " x "
-            + String(call.dst.cols) + ", the call answers " + String(rows) + " x " + String(Int(form[1])))
+        raise Error("ValueError: the output buffer has shape (" + String(call.dst.rows) + ", " + String(call.dst.cols)
+            + "), the answer has shape (" + String(rows) + ", " + String(Int(form[1])) + ")")
     return True
 
 

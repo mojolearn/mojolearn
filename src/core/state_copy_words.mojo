@@ -4,8 +4,9 @@
 estimator handed to a meta-estimator, and a set_params of a fitted one, copy the fit block by block, and a member that
 cannot take its blocks refuses as an error of the library ("mojolearn: internal error (please report it): a fitted KMeans
 state needs its centers and scalars blocks"). In a copy, and in the load of a damaged model file, that is not what
-happened, so the reason is given without those words. Read on a refusal only: a copy or a load that works calls nothing
-here. No state; it imports nothing."""
+happened, so the reason is given without those words. The same for a fitted attribute the member keeps no array for and
+for a fit handed an argument its method does not take (`state_attribute_refusal`, `state_refused_argument`). Read on a
+refusal only: a copy, a load, a read or a fit that works calls nothing here. No state; it imports nothing."""
 
 #: how every refusal of the library's own invariants starts (the members' `raise` lines write it out)
 comptime _INTERNAL: StaticString = "mojolearn: internal error (please report it): "
@@ -53,3 +54,24 @@ def state_load_refusal(name: String, reason: String) -> String:
         return reason.copy()
     return ("ValueError: mojolearn: the saved " + name + " cannot be loaded: the file is damaged, or was saved by another "
             + "version of Mojolearn (" + state_copy_reason(reason) + ")")
+
+
+#: how the refusal of an attribute that the member keeps no array for ends: core/member_digest.mojo refuses the digest on
+#: it, where an attribute the class does not have for a fit is left out
+comptime ATTRIBUTE_NOT_KEPT: StaticString = ": this fit does not keep it"
+
+
+def state_refused_argument(reason: String) -> Bool:
+    """`reason` is a member's refusal of a word, a block, a query or an array it was handed: written for a caller of the C
+    functions mojolearn_member_*, so a caller of a named method or attribute is told something else."""
+    return reason.find(_RAW) >= 0
+
+
+def state_attribute_refusal(name: String, attribute: String, reason: String) -> String:
+    """The refusal of a read of the fitted attribute `attribute` of a `name` whose member answered `reason`: Python's
+    AttributeError where the member has no such block (the number of a block means nothing to the user of an
+    attribute); a reason in the user's own words (not fitted yet, an attribute another setting keeps) is raised as it
+    is, and so is an error of the library."""
+    if not state_refused_argument(reason):
+        return reason.copy()
+    return "AttributeError: '" + name + "' object has no attribute '" + attribute + "'" + String(ATTRIBUTE_NOT_KEPT)

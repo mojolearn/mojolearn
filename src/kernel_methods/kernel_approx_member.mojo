@@ -251,7 +251,7 @@ def _fit(slot: _Slot, call: _Call) raises:
         member_unsupported(_name(slot), call[].fit_output)
     if call[].weights.rows > 0:
         # No MEMBER_CAN_SAMPLE_WEIGHT: a given weight is refused, never ignored.
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member takes no sample weights")
+        raise Error("TypeError: " + _name(slot) + ".fit() got an unexpected keyword argument 'sample_weight'")
     _x(slot, call)
     var n = call[].x.rows
     var d = call[].x.cols

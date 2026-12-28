@@ -1390,8 +1390,9 @@ def _radius_tables(slot: _SlotPtr, call: _CallPtr, imported: Bool = False) raise
         # the fit-only block there, so a load with a given outlier_label was refused)
         if not imported:
             if call[].array_count != 1 or call[].arrays == 0:
-                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " with a given outlier_label is made and fitted by name "
-                    + "(mojolearn_estimator_new_named), which matches the label to the classes of y")
+                raise Error("NotImplementedError: " + _name(slot) + "(outlier_label=...) is supported when it is fitted "
+                    + "itself, where the label is matched to the classes of y, not inside another estimator, a search or a "
+                    + "cross-validation; use outlier_label=None or 'most_frequent' there")
             var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=MutPointer[
                 Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0])
             slot[].outlier_given = List[Int32](length=2 * outputs, fill=Int32(0))
