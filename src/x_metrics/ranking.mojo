@@ -148,6 +148,10 @@ def _clip01(x: Float32) -> Float32:
     return x
 
 
+# TOMBSTONE: C10_CURVE_COPY_UNIT (op 84, the unit of the unmeasured arm C10_RANK_REUSE) deleted 2026-12-28 by e70460f2e7; code recoverable at e70460f2e7^.
+# Restore: git apply experiments/removed/C10_CURVE_COPY_UNIT.patch
+
+
 def row_metric_unit(t: Int, f: FP, q: IP):
     """q = [S, k, Y, OUT, kind, K, D]; t = row. S is the (n, k) row-major
     score / probability matrix (k = 1: a vector), Y the true class code
