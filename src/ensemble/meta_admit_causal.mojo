@@ -20,7 +20,8 @@ THE CONTRACT (core/meta_admit_named.mojo, the E1 kind lanes' form):
                                                   fit-stage checks: it reads five of its fields and admits a fresh
                                                   member from a default template)
 and, for the causal function entry (causal/fn_entry.mojo, compute_propensity_score):
-  causal_logit_admit(spec, c, penalty_none, who)  the LogisticRegression member of `spec` on this column
+  causal_logit_admit(spec, c, penalty, who)       the LogisticRegression member of `spec` on this column
+  causal_logit_own(spec, handle, who)             a LogisticRegression state as itself
   causal_propensity_settings(handle)              a LogisticRegressionPropensityModel state's admitted settings
 
 THE DOOR'S ORDER IS KEPT. The doors read each field at FIT, after the data, and refuse there. Here nothing a Python
@@ -45,8 +46,6 @@ a handful of value reads, one route and one capability probe per nuisance model.
 Serial by nature.
 """
 from core.seed_u64 import seed_word_of
-# lane w612: penalty='deprecated' resolved by the LogisticRegression member's own rule
-from core.logistic_penalty_rule import logistic_schema_penalty, LOGISTIC_SCHEMA_PENALTY_FROM_RATIO
 from core.member_abi import (
     MemberPlan, MemberCall, member_call, member_kind_capabilities, MEMBER_OP_CAPABILITIES, MEMBER_CAN_FIT,
     MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR,
@@ -71,7 +70,9 @@ from core.member_lent import lent_len, lent_f64_ptr
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_state_entry import member_state_find
+from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_table
 from core.meta_words import MetaNested  # lane untangle2-meta: its definition (ensemble/meta_admit.mojo re-exported it)
+from ensemble.meta_admit import meta_nested_of_handle  # a nested estimator fitted as itself (lane w1061)
 # lane layer-rest (2026-12-10): this module moved unchanged from causal/ to ensemble/, beside the meta admission that
 # calls it (ensemble/meta_admit_named.mojo) and the meta unit that answers its seam; it reads the causal family only
 # through two leaves, the words (causal/causal_words.mojo) and the hand-off's words and types (causal/causal_plans.mojo;
@@ -267,45 +268,37 @@ def _nested_final(handle: Int, name: String) raises -> SchemaValue:
 
 
 struct _Logit(Copyable, Movable):
-    """The door's `logit_spec` result and what its `logit_member` writes into the template: C and penalty."""
+    """The door's `logit_spec` result and what its `logit_member` writes into the template: C and penalty. `handle`: the
+    LogisticRegression state that is fitted as itself (`causal_logit_own`), 0 for the template's."""
     var spec: LogitSpec
     var c: Float64
-    var penalty_none: Bool
+    var penalty: SchemaValue
+    var handle: Int
 
     def __init__(out self):
         self.spec = LogitSpec(1.0, 1.0e-4, 1000, True)
         self.c = 1.0
-        self.penalty_none = False
+        self.penalty = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2"))
+        self.handle = 0
 
 
-def _logit_fields(c_v: SchemaValue, pen_v: SchemaValue, l1r_v: SchemaValue, cw_v: SchemaValue, check_cw: Bool,
-                  tol_v: SchemaValue, it_v: SchemaValue, fi_v: SchemaValue, who: String, name: String) raises -> _Logit:
-    """`logit_spec`'s reads of a model's fields, in its order and words (bindings/causal_unpack.mojo:215-232).
-    penalty='deprecated' (scikit-learn 1.9's LogisticRegression default, lane w520-s1) is resolved from l1_ratio and C
-    by the LogisticRegression member's own rule (glm/logistic_schema.mojo `logistic_schema_penalty`): l1_ratio 0 (or
-    None) is 'l2', C = inf no penalty, and an l1 or elastic-net ratio is refused as an explicit 'l1' is (lane w612:
-    the default was refused, so every causal fit over a default LogisticRegression nuisance model failed)."""
+def _logit_fields(c_v: SchemaValue, pen_v: SchemaValue, own: Bool, tol_v: SchemaValue, it_v: SchemaValue,
+                  fi_v: SchemaValue, who: String, name: String) raises -> _Logit:
+    """`logit_spec`'s reads of a model's fields, in its order and words (bindings/causal_unpack.mojo:215-232). `own`: a
+    LogisticRegression, whose penalty and other parameters its own admission reads; a LogisticRegressionPropensityModel's
+    penalty is 'l1', 'l2' or None."""
     var out = _Logit()
     var c = _float(c_v)
     if not (c > 0.0):
         raise Error("ValueError: " + who + ": " + name + ".C must be positive")
     var l2 = 1.0 / c
-    if pen_v.kind == SCHEMA_VALUE_NONE:
-        l2 = 0.0
-        out.penalty_none = True
-    elif _is_text(pen_v, "deprecated"):
-        var ratio = 0.0 if l1r_v.kind == SCHEMA_VALUE_NONE else _float(l1r_v)
-        var code = logistic_schema_penalty(LOGISTIC_SCHEMA_PENALTY_FROM_RATIO, ratio, c)
-        if code == 0:  # LOGISTIC_NO_PENALTY (C = inf)
+    if not own:
+        if pen_v.kind == SCHEMA_VALUE_NONE:
             l2 = 0.0
-            out.penalty_none = True
-        elif code != 2:  # not LOGISTIC_L2
-            raise Error("NotImplementedError: " + who + ": " + name + ".penalty must be 'l2' or None in a causal fit "
-                        + "(penalty='deprecated' with l1_ratio=" + String(ratio) + " is not 'l2')")
-    elif not _is_text(pen_v, "l2"):
-        raise Error("NotImplementedError: " + who + ": " + name + ".penalty must be 'l2' or None in a causal fit")
-    if check_cw and cw_v.kind != SCHEMA_VALUE_NONE:
-        raise Error("NotImplementedError: " + who + ": " + name + ".class_weight must be None in a causal fit")
+        elif not (_is_text(pen_v, "l1") or _is_text(pen_v, "l2")):
+            raise Error("ValueError: " + who + ": " + name + ".penalty must be 'l1', 'l2' or None (an elastic-net propensity "
+                        + "takes a LogisticRegression(penalty='elasticnet', solver='saga', l1_ratio=...))")
+        out.penalty = pen_v.copy()
     var tol = _float(tol_v)
     if not (tol > 0.0):
         raise Error("ValueError: " + who + ": " + name + ".tol must be positive")
@@ -318,9 +311,9 @@ def _logit_fields(c_v: SchemaValue, pen_v: SchemaValue, l1r_v: SchemaValue, cw_v
 
 
 def _logit_of(v: SchemaValue, who: String, name: String) raises -> _Logit:
-    """`logit_spec(model)`: None or 'auto' is LogisticRegression(); a LogisticRegression or
-    LogisticRegressionPropensityModel state is read for C, penalty, tol, max_iter and fit_intercept; anything else is
-    refused in the door's words."""
+    """`logit_spec(model)`: None or 'auto' is LogisticRegression(); a LogisticRegression is fitted as itself
+    (`causal_logit_own`); a LogisticRegressionPropensityModel state is read for C, penalty, tol, max_iter and
+    fit_intercept; anything else is refused in the door's words."""
     if v.kind == SCHEMA_VALUE_NONE or _is_text(v, "auto"):
         return _Logit()
     var cls = _type_name(v)
@@ -329,14 +322,11 @@ def _logit_of(v: SchemaValue, who: String, name: String) raises -> _Logit:
             + "LogisticRegressionPropensityModel; a causal fit runs no other estimator (got " + cls + ")")
     var h = _handle(v)
     var lr = cls == "LogisticRegression"
-    var cw = _nested_final(h, "class_weight") if lr else SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None"))
-    var l1r = _nested_final(h, "l1_ratio") if lr else SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None"))
-    if lr and _is_text(_nested_final(h, "solver"), "liblinear") and _truthy(_nested_final(h, "fit_intercept")):
-        # its objective penalizes the intercept (glm/logistic_member.mojo `_bias_value`); the causal fits' does not
-        raise Error("NotImplementedError: " + who + ": " + name + ".solver='liblinear' penalizes the intercept, which a "
-            + "causal fit does not; use solver='lbfgs' or fit_intercept=False")
-    return _logit_fields(_nested_final(h, "C"), _nested_final(h, "penalty"), l1r, cw, lr, _nested_final(h, "tol"),
-                         _nested_final(h, "max_iter"), _nested_final(h, "fit_intercept"), who, name)
+    var out = _logit_fields(_nested_final(h, "C"), _nested_final(h, "penalty"), lr, _nested_final(h, "tol"),
+                            _nested_final(h, "max_iter"), _nested_final(h, "fit_intercept"), who, name)
+    if lr:
+        out.handle = h
+    return out^
 
 
 def _linear_of_handle(h: Int, kind: Int, cls: String, who: String, name: String) raises -> LinearSpec:
@@ -411,22 +401,42 @@ def _bool_value(b: Bool) -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if b else 0.0, Int64(1 if b else 0), String("True") if b else String("False"))
 
 
-def causal_logit_admit(mut spec: LogitSpec, c: Float64, penalty_none: Bool, who: String) raises:
+def causal_logit_own(mut spec: LogitSpec, handle: Int, who: String) raises:
+    """A LogisticRegression state as the propensity model, fitted as itself (lane w1061; econml takes any classifier): its
+    own words, fit options (the solver, intercept_scaling) and class weights, on the library it was made by. Its
+    construct- and fit-stage checks run here, in its own words. The treatment is the classes 0 and 1 of every fit, so a
+    class_weight dict's table is made once, here."""
+    var nested = meta_nested_of_handle(handle)
+    ref e = schema_estimator_ref(nested.index)[]
+    schema_check_on(e, nested.keys, nested.values, SCHEMA_STAGE_CONSTRUCT, True)
+    schema_check_on(e, nested.keys, nested.values, SCHEMA_STAGE_FIT, True)
+    if (nested.mask & (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT)) != (MEMBER_CAN_FIT | MEMBER_CAN_EXPORT):
+        raise Error("ImportError: " + who + ": the LogisticRegression member cannot fit and export its coefficients")
+    var plan = nested.plan.copy()
+    plan.classes = 2
+    if member_plan_cw_dict(plan):
+        member_plan_cw_table(plan, 2)
+    spec.parallel = (nested.mask & MEMBER_GIL_FREE) != 0 and plan.route.device == DEVICE_CPU
+    spec.release = (nested.mask & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) != 0
+    spec.plan = plan^
+
+
+def causal_logit_admit(mut spec: LogitSpec, c: Float64, penalty: SchemaValue, who: String) raises:
     """The door's `logit_member`: LogisticRegression with the door's overrides (C, penalty, tol, max_iter,
-    fit_intercept, class_weight None; every other parameter its default) as the linear family's member on this
-    library's column; `spec.plan`, `spec.parallel` (MEMBER_GIL_FREE on the CPU route) and `spec.release`
-    (bindings/causal_members_unpack.mojo `_on_workers` and its release rule)."""
+    fit_intercept, class_weight None; every other parameter its default, but for an l1 penalty's solver, 'saga') as the
+    linear family's member on this library's column; `spec.plan`, `spec.parallel` (MEMBER_GIL_FREE on the CPU route) and
+    `spec.release` (bindings/causal_members_unpack.mojo `_on_workers` and its release rule)."""
     var keys: List[String] = ["C", "penalty", "tol", "max_iter", "fit_intercept", "class_weight"]
     var values = List[SchemaValue]()
     values.append(SchemaValue(SCHEMA_VALUE_FLOAT, c, schema_float_repr(c)))
-    if penalty_none:
-        values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")))
-    else:
-        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))
+    values.append(penalty.copy())
     values.append(SchemaValue(SCHEMA_VALUE_FLOAT, spec.tol, schema_float_repr(spec.tol)))
     values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(spec.max_iter), Int64(spec.max_iter), String(spec.max_iter)))
     values.append(_bool_value(spec.intercept))
     values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")))
+    if _is_text(penalty, "l1"):
+        keys.append("solver")
+        values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("saga")))
     var plan = _leaf_plan(SCHEMA_INDEX_LOGISTICREGRESSION, keys, values)
     plan.classes = 2
     var mask = _admitted_flags(plan, who, "LogisticRegression")
@@ -489,7 +499,10 @@ def _seed(v: SchemaValue, who: String) raises -> Int:
 
 def _admit_logit(mut settings: CausalNested, lg: _Logit, who: String):
     try:
-        causal_logit_admit(settings.logit, lg.c, lg.penalty_none, who)
+        if lg.handle != 0:
+            causal_logit_own(settings.logit, lg.handle, who)
+        else:
+            causal_logit_admit(settings.logit, lg.c, lg.penalty, who)
     except error:
         _keep(settings, CAUSAL_R_ADMIT, error)
 
@@ -508,9 +521,8 @@ def _propensity(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
     var lg = _Logit()
     var spec_ok = True
     try:
-        lg = _logit_fields(_final(e, keys, values, "C"), _final(e, keys, values, "penalty"),
-                           _final(e, keys, values, "l1_ratio"),
-                           SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None")), False, _final(e, keys, values, "tol"),
+        lg = _logit_fields(_final(e, keys, values, "C"), _final(e, keys, values, "penalty"), False,
+                           _final(e, keys, values, "tol"),
                            _final(e, keys, values, "max_iter"), _final(e, keys, values, "fit_intercept"), who, "model")
         settings.logit = lg.spec.copy()
     except error:

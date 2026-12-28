@@ -29,7 +29,7 @@ from core.classical_host_predict import host_qn_decision_into
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_parallel import host_parallelize
 from core.member_abi import (
-    MemberPlan, MemberCall, MemberMatrix, member_call, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_fit_own, member_new, member_free, MEMBER_OP_FIT, MEMBER_OP_EXPORT,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64,
 )
 from core.member_fit_work import member_fit_work
@@ -87,6 +87,7 @@ def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P, wei
         call.x = MemberMatrix(Int(x), n, d)
         call.y = MemberMatrix(Int(t), n, 1)
         call.classes = 2
+        member_fit_own(spec.plan, call)  # a LogisticRegression given as itself: its fit options and class weights
         if weights != 0:
             call.weights = MemberMatrix(weights, n, 1)
         _ = member_call(spec.plan.member, MEMBER_OP_FIT, call)
