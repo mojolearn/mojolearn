@@ -137,7 +137,10 @@ from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize, host_in_region
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_CSS_ML, ARIMA_METHOD_MLE, css_body, css_refuse_short
-from arima.impl.fit_words import ARIMA_FIT_H, arima_fit_params
+from arima.impl.fit_words import (  # the settings as compile-time words: no field read, no division in a series' loop
+    ARIMA_FIT_DELTA, ARIMA_FIT_EPSILON, ARIMA_FIT_FTOL, ARIMA_FIT_H, ARIMA_FIT_LS_DEC, ARIMA_FIT_M,
+    ARIMA_FIT_MAX_LINESEARCH, ARIMA_FIT_MAX_STEP, ARIMA_FIT_MIN_STEP, ARIMA_FIT_PAST,
+)
 from arima.impl.kalman_init_body import init_kalman_matrices_body, kalman_init_state_body
 from arima.impl.linalg.batched.matrix import LYAP_R2_MAX
 from arima.impl.timeSeries.jones_body import jones_transform_body, test_invparams
@@ -148,9 +151,9 @@ from checks.numerics import (
     identical_sqrt,
 )
 from core.lbfgs_words import (
-    FLOAT_EPSILON, LBFGSParam, LS_INVALID_DIR, LS_INVALID_STEP, LS_INVALID_STEP_MAX, LS_INVALID_STEP_MIN,
+    FLOAT_EPSILON, LS_INVALID_DIR, LS_INVALID_STEP, LS_INVALID_STEP_MAX, LS_INVALID_STEP_MIN,
     LS_MAX_ITERS_REACHED, LS_SUCCESS, OPT_MAX_ITERS_REACHED, OPT_NUMERIC_ERROR, OPT_SUCCESS, lbfgs_armijo_ok,
-    lbfgs_converged, lbfgs_stop, lbfgs_value_ok,
+    lbfgs_change_small, lbfgs_gradient_small, lbfgs_stop, lbfgs_value_ok,
 )
 
 
@@ -1190,8 +1193,20 @@ def _nrm2_at(v: List[Float32], base: Int, n: Int) -> Float32:
     return ftz(identical_sqrt(_dot_at(v, base, v, base, n)))
 
 
+def _check_convergence(k: Int, fx: Float32, gnorm: Float32, mut fx_hist: List[Float32], hist_base: Int) -> Bool:
+    """`d_check_convergence` over a List: the walk over a series' history, its two tests core/lbfgs_words.mojo's (the
+    device's own). The settings are compile-time words, so the remainder by `past` is not a division."""
+    if lbfgs_gradient_small(fx, gnorm, ARIMA_FIT_EPSILON):
+        return True
+    if ARIMA_FIT_PAST > 0:
+        var at = hist_base + k % ARIMA_FIT_PAST
+        if k >= ARIMA_FIT_PAST and lbfgs_change_small(fx_hist[at], fx, ARIMA_FIT_EPSILON, ARIMA_FIT_DELTA):
+            return True
+        fx_hist[at] = fx
+    return False
+
+
 def _lbfgs_search_dir(
-    param: LBFGSParam,
     mut n_vec: Int,
     end_prev: Int,
     S: List[Float32],
@@ -1206,7 +1221,7 @@ def _lbfgs_search_dir(
     """`_search_dir` (arima/impl/lbfgs_device.mojo): the skipping test
     `ys <= eps * yy`, then the two-loop recursion for series `bid`."""
     var end = end_prev
-    var m = param.m
+    var m = ARIMA_FIT_M
     var sb = (bid * m + end) * n
     var yb = (bid * m + end) * n
     var gb = bid * n
@@ -1263,9 +1278,8 @@ def _batched_min_lbfgs[CSS: Bool = False](
     statement without the trace records (no arithmetic)."""
     var n = order_kf.complexity()
     var b_n = batch_size * n
-    var param = arima_fit_params(max_iterations)
-    var m = param.m
-    var past = param.past
+    var m = ARIMA_FIT_M
+    var past = ARIMA_FIT_PAST
 
     var x = x0.copy()
     var xp = _zeros(b_n)
@@ -1319,7 +1333,7 @@ def _batched_min_lbfgs[CSS: Bool = False](
             retcode[b] = Int32(OPT_NUMERIC_ERROR)
             active[b] = False
             n_iter[b] = Int32(0)
-        elif lbfgs_converged(param, 0, fx[b], gnorm[b], fx_hist, b * past):
+        elif _check_convergence(0, fx[b], gnorm[b], fx_hist, b * past):
             retcode[b] = Int32(OPT_SUCCESS)
             active[b] = False
             n_iter[b] = Int32(0)
@@ -1360,13 +1374,13 @@ def _batched_min_lbfgs[CSS: Bool = False](
             if dg_init[b] > Float32(0.0):
                 lsret[b] = LS_INVALID_DIR
                 continue
-            dg_test[b] = ftz(param.ftol * dg_init[b])
+            dg_test[b] = ftz(ARIMA_FIT_FTOL * dg_init[b])
             ls_iters[b] = 0
             lsret[b] = LS_MAX_ITERS_REACHED
             searching[b] = True
 
         # `:449-490`: the shared line search
-        for _t in range(param.max_linesearch):
+        for _t in range(ARIMA_FIT_MAX_LINESEARCH):
             var any_s = False
             for b in range(batch_size):
                 if searching[b]:
@@ -1394,14 +1408,14 @@ def _batched_min_lbfgs[CSS: Bool = False](
                 if lbfgs_armijo_ok(fx[b], fx_init[b], step[b], dg_test[b]):
                     lsret[b] = LS_SUCCESS
                     searching[b] = False
-                elif step[b] < param.min_step:
+                elif step[b] < ARIMA_FIT_MIN_STEP:
                     lsret[b] = LS_INVALID_STEP_MIN
                     searching[b] = False
-                elif step[b] > param.max_step:
+                elif step[b] > ARIMA_FIT_MAX_STEP:
                     lsret[b] = LS_INVALID_STEP_MAX
                     searching[b] = False
                 else:
-                    step[b] = ftz(step[b] * param.ls_dec)
+                    step[b] = ftz(step[b] * ARIMA_FIT_LS_DEC)
 
         # `:493-529`: verdict, history update, new direction
         for b in range(batch_size):
@@ -1411,8 +1425,8 @@ def _batched_min_lbfgs[CSS: Bool = False](
             var code = Int(retcode[b])
             var restore = False
             var valid = lbfgs_value_ok(fx[b])
-            var converged = valid and lbfgs_converged(param, k, fx[b], gnorm[b], fx_hist, b * past)
-            var stop = lbfgs_stop(valid, lsret[b], fx[b], fxp[b], param.ftol, converged, code, restore)
+            var converged = valid and _check_convergence(k, fx[b], gnorm[b], fx_hist, b * past)
+            var stop = lbfgs_stop(valid, lsret[b], fx[b], fxp[b], ARIMA_FIT_FTOL, converged, code, restore)
             retcode[b] = Int32(code)
             if restore:
                 fx[b] = fxp[b]
@@ -1432,7 +1446,7 @@ def _batched_min_lbfgs[CSS: Bool = False](
                     identical_mul_add(Float32(-1.0), gradp[b * n + i], grad[b * n + i])
                 )
             var nv = n_vec[b]
-            endv[b] = _lbfgs_search_dir(param, nv, e, S, Y, grad, drt, yhist, alpha, b, n)
+            endv[b] = _lbfgs_search_dir(nv, e, S, Y, grad, drt, yhist, alpha, b, n)
             n_vec[b] = nv
             step[b] = Float32(1.0)
         k += 1
