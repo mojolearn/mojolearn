@@ -23,18 +23,23 @@ Binomial, Poisson, Independence, Exchangeable, Autoregressive): NEW keeps their 
 
 MEMBER_OP_NEW parameters (float64 words) of a model, as core/schema/mixedmodels.json packs them:
   [0] kind  [1] family (MM_FAMILY_*: the hook `mm_family_hook`; MixedLM 0)  [2] cov_struct (MM_COV_*: GEE)
-  [3] update_dep (GEE)  [4..7] reserved
+  [3] update_dep (GEE)  [4] use_sqrt (MixedLM)  [5..7] reserved
   [8 + 3 a] array a given (0: None), [9 + 3 a] its element count, [10 + 3 a] its columns (0: a vector), for the
   arrays a = 0 endog, 1 exog, 2 groups, 3 time, 4 offset, 5 exposure, 6 exog_re (groups: the hook's FORM, count and
-  columns or TEXT byte count, mixedmodels/mixedmodels_schema.mojo `mm_groups_hook`); then, from word 29, the given
-  arrays' elements (row-major float64) in the kind's parameter order: GEE endog, exog, groups, time, offset,
-  exposure; MixedLM / MixedGLM endog, exog, exog_re, groups.
+  columns or TEXT byte count, mixedmodels/mixedmodels_schema.mojo `mm_groups_hook`), of GEE 7 weights, 8 dep_data, 9
+  constraint (its rows [L_i, R_i]), of MixedLM 7 exog_vc (`mm_vc_hook`); then, from word `_head` (GEE 38, MixedLM 32,
+  MixedGLM 29), the given arrays' elements (row-major float64) in the kind's parameter order: GEE endog, exog, groups,
+  dep_data, constraint, weights, time, offset, exposure; MixedLM endog, exog, exog_re, groups, exog_vc; MixedGLM endog,
+  exog, exog_re, groups.
 FIT option words (MEMBER_FIT_OPTIONS, the fit's keywords; absent: the defaults below):
   GEE      [0] maxiter (60)  [1] ctol (1e-6)  [2] cov_type (0 robust, 1 naive)  [3] ddof_scale given  [4] ddof_scale
-           [5] scaling_factor (1.0)  [6] start_params given  [7] its count  [8] its columns, its values from word 9
-  MixedLM  [0] reml (1)  [1] maxiter (1000)  [2] xatol (1e-6)  [3] fatol (1e-8)
+           [5] scaling_factor (1.0)  [6] start_params given  [7] its count  [8] its columns
+           [9] the scale's rule (gee_general_words.mojo GEE_SCALE_*)  [10] the scale given; start_params from word 11
+  MixedLM  [0] reml (1)  [1] maxiter (1000)  [2] xatol (1e-6)  [3] fatol (1e-8)  [4..6] start_params given / count /
+           columns  [7..9] free  [10..12] fe_pen  [13] cov_pen (0); start_params, fe_pen and free from word 14
   MixedGLM [0] maxiter (1000)  [1] xatol (1e-6)  [2] fatol (1e-8)
 PREDICT queries (MEMBER_FAMILY_QUERY, X-less; option words from the call's keywords; outputs are RESULT blocks):
+  4 score_test (GEE with a constraint; no keyword)                         -> FAMILY+16, 1 x 3
   1 conf_int   [0] alpha (0.05)                                            -> FAMILY+13, p x 2
   2 cov_params (no keyword)                                                -> FAMILY+4 (cov_params_default)
   3 predict    [0..2] exog given / count / columns, [3..5] offset, [6..8] exposure, their values from word 9 in that
@@ -65,7 +70,9 @@ that compile this file share it. SERIAL BY NATURE here: the store's bookkeeping,
 (the finite scans and the label encoder run across the host's cores inside), the coefficient table (p words); the
 fits are the entries' own parallel work (groups in leaves over the cores, or the device).
 """
+from std.math import sqrt
 from std.memory import unsafe_memcpy, bitcast
+from cholesky.chol_cell import chol_factor64
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_U8,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -92,7 +99,9 @@ from core.labels_prepare import labels_prepare_targets
 from core.member_labels import member_labels_encode_text, MEMBER_LABELS_TEXT
 from core.cluster_member_words import member_words_byte_slots
 from core.member_lent import member_tail_count, member_tail_slots, member_tail_lent, member_tail_address  # lane LENT
-from mixedmodels.common import F64P, MM_FAMILY_GAUSSIAN, mm_endog_bad, mm_theta_count, mm_normal_quantile
+from mixedmodels.common import (
+    F64P, I32P, MM_FAMILY_GAUSSIAN, mm_endog_bad, mm_theta_count, mm_theta_identity, mm_normal_quantile, mm_layout,
+)
 from mixedmodels.gee import MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1, MM_COV_ROBUST, MM_COV_NAIVE
 from mixedmodels.plan import (
     MM_NATIVE_OP_GEE_FIT, MM_NATIVE_OP_LMM_FIT, MM_NATIVE_OP_GLMM_FIT, MM_NATIVE_OP_CONF_INT, MM_NATIVE_OP_PREDICT,
@@ -107,8 +116,19 @@ from mixedmodels.plan import (
 from mixedmodels.results import mm_coef_table, mm_lmm_criteria, mm_glmm_criteria
 from mixedmodels.mixedmodels_schema import (
     MM_KIND_GEE, MM_KIND_MIXEDLM, MM_KIND_MIXEDGLM, MM_SPEC_GAUSSIAN, MM_SPEC_AUTOREGRESSIVE, MM_KIND_COUNT,
-    MM_SCHEMA_COV_INDEPENDENCE, MM_SCHEMA_COV_EXCHANGEABLE, MM_SCHEMA_COV_AR1, mm_is_spec,
-    MM_GROUPS_NONE, MM_GROUPS_F64, MM_GROUPS_I64, MM_GROUPS_TEXT,
+    MM_SCHEMA_COV_INDEPENDENCE, MM_SCHEMA_COV_EXCHANGEABLE, MM_SCHEMA_COV_AR1, MM_SCHEMA_COV_NESTED, MM_SPEC_NESTED,
+    mm_is_spec, MM_GROUPS_NONE, MM_GROUPS_F64, MM_GROUPS_I64, MM_GROUPS_TEXT,
+)
+from mixedmodels.gee_general_words import MMW_COV_NESTED, GEE_SCALE_DEFAULT, GEE_SCALE_GIVEN
+from mixedmodels.gee_general import (
+    MM_NATIVE_OP_GEE_GENERAL, GeeConstraint, gee_any_negative, GG_ADDRESSES, GG_Y, GG_X, GG_OFF, GG_EXPOSURE, GG_CODES,
+    GG_TIME, GG_BETA0, GG_WEIGHTS, GG_NEST, GG_BASIS, GG_PARAMS, GG_ROBUST, GG_NAIVE, GG_MU, GG_RESID, GG_SCALARS,
+    GG_COUNTS, GG_DEP, GG_LAST, GI_LEN, GI_HAS_WEIGHTS, GI_LEVELS, GI_FREE, GI_SCALE_MODE,
+)
+from mixedmodels.lmm_general import (
+    MM_NATIVE_OP_LMM_GENERAL, LG_ADDRESSES, LG_Y, LG_X, LG_Z, LG_CODES, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
+    LG_COV_FE, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_THETA, LG_SCALARS, LG_COUNTS, LI_LEN, LI_N, LI_P,
+    LI_Q0, LI_Q, LI_COMPS, LI_GROUPS, LI_REML, LI_MAXITER,
 )
 
 # ---- the NEW words (module note)
@@ -124,9 +144,27 @@ comptime MM_A_TIME = 3
 comptime MM_A_OFFSET = 4
 comptime MM_A_EXPOSURE = 5
 comptime MM_A_EXOG_RE = 6
-comptime MM_ARRAYS = 7
-#: the model's NEW words before the arrays' values (core/schema/mixedmodels.json "words")
+# lane w988: GEE's weights, dep_data and constraint (its rows [L_i, R_i]), MixedLM's exog_vc (one vector:
+# mixedmodels/mixedmodels_schema.mojo `mm_vc_hook`)
+comptime MM_A_WEIGHTS = 7
+comptime MM_A_DEP = 8
+comptime MM_A_CONSTRAINT = 9
+comptime MM_A_VC = 7
+comptime MM_ARRAYS = 10
+#: MixedLM's use_sqrt: how start_params states the covariance
+comptime MM_W_USE_SQRT = 4
+#: the fewest NEW words of a model before its arrays' values
 comptime MM_HEAD = 29
+
+
+def _head(kind: Int) -> Int:
+    """The model's NEW words before its arrays' values (core/schema/mixedmodels.json "words")."""
+    if kind == MM_KIND_GEE:
+        return MM_ARRAY_BASE + 3 * 10
+    return MM_ARRAY_BASE + 3 * 8 if kind == MM_KIND_MIXEDLM else MM_HEAD
+
+
+
 # ---- the fit's option words
 comptime _GEE_MAXITER = 0
 comptime _GEE_CTOL = 1
@@ -135,11 +173,18 @@ comptime _GEE_DDOF_GIVEN = 3
 comptime _GEE_DDOF = 4
 comptime _GEE_SCALING = 5
 comptime _GEE_START = 6       # given, count, columns
-comptime _GEE_OPTIONS = 9
+comptime _GEE_SCALE_MODE = 9  # mixedmodels/gee_general_words.mojo GEE_SCALE_*
+comptime _GEE_SCALE = 10
+comptime _GEE_OPTIONS = 11
 comptime _LMM_REML = 0
 comptime _LMM_MAXITER = 1
 comptime _LMM_XATOL = 2
 comptime _LMM_FATOL = 3
+comptime _LMM_START = 4       # given, count, columns, as the two after it
+comptime _LMM_FREE = 7
+comptime _LMM_FE_PEN = 10
+comptime _LMM_COV_PEN = 13
+comptime _LMM_OPTIONS = 14
 comptime _GLMM_MAXITER = 0
 comptime _GLMM_XATOL = 1
 comptime _GLMM_FATOL = 2
@@ -147,6 +192,7 @@ comptime _GLMM_FATOL = 2
 comptime MM_QUERY_CONF_INT = 1
 comptime MM_QUERY_COV_PARAMS = 2
 comptime MM_QUERY_PREDICT = 3
+comptime MM_QUERY_SCORE_TEST = 4  # GEE: the constraint's score test, read by its block right after the call
 comptime _PREDICT_OPTIONS = 9
 # ---- the blocks
 comptime MM_SCALAR_COUNT = 20
@@ -184,6 +230,8 @@ comptime MM_B_THETA = 11
 comptime MM_B_GROUPS = 12
 comptime MM_B_CONF_INT = 13
 comptime MM_B_PREDICT = 14
+comptime MM_B_VCOMP = 15  # GEE: Nested's components; MixedLM: the variance components (0 columns without any)
+comptime MM_B_SCORE_TEST = 16  # GEE: the statistic, its degrees of freedom, its p-value (0 columns without a constraint)
 comptime MM_B_COV_TYPE = 20
 comptime MM_B_METHOD = 21
 #: `model` (decision (d): a NEW state from [kind, the NEW words]; built at its read, never in the BY_INDEX walk)
@@ -219,6 +267,8 @@ def _kind_name(kind: Int) -> String:
         return String("Independence")
     if kind == MM_SPEC_GAUSSIAN + 4:
         return String("Exchangeable")
+    if kind == MM_SPEC_NESTED:
+        return String("Nested")
     return String("Autoregressive")
 
 
@@ -300,17 +350,21 @@ struct _Arr(ImplicitlyCopyable, Movable):
 def _order(kind: Int) -> List[Int]:
     """The arrays in the kind's parameter order (the order of their values after the NEW words)."""
     if kind == MM_KIND_GEE:
-        return [MM_A_ENDOG, MM_A_EXOG, MM_A_GROUPS, MM_A_TIME, MM_A_OFFSET, MM_A_EXPOSURE]
+        return [MM_A_ENDOG, MM_A_EXOG, MM_A_GROUPS, MM_A_DEP, MM_A_CONSTRAINT, MM_A_WEIGHTS, MM_A_TIME, MM_A_OFFSET,
+                MM_A_EXPOSURE]
+    if kind == MM_KIND_MIXEDLM:
+        return [MM_A_ENDOG, MM_A_EXOG, MM_A_EXOG_RE, MM_A_GROUPS, MM_A_VC]
     return [MM_A_ENDOG, MM_A_EXOG, MM_A_EXOG_RE, MM_A_GROUPS]
 
 
 def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
     """Every array of the state's NEW words (module note), once per fit or predict."""
-    if len(w) < MM_HEAD:
-        raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(MM_HEAD) + " NEW words and its "
+    var head = _head(kind)
+    if len(w) < head:
+        raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(head) + " NEW words and its "
             + "arrays' values")
     var found = List[_Arr](length=MM_ARRAYS, fill=_Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0, 0))
-    var at = MM_HEAD
+    var at = head
     var order = _order(kind)
     var words = Int(w.unsafe_ptr())
     for i in range(len(order)):  # small-loop(the arrays of one model: at most six)
@@ -365,9 +419,9 @@ def _owned_words(w: List[Float64], kind: Int) raises -> List[Float64]:
     if not lent:
         return w.copy()
     var dst = List[Float64](capacity=len(w))
-    for k in range(MM_HEAD):  # small-loop(the head words, once per read)
+    for k in range(_head(kind)):  # small-loop(the head words, once per read)
         dst.append(w[k])
-    var end = MM_HEAD
+    var end = _head(kind)
     var order = _order(kind)
     for i in range(len(order)):  # small-loop(the arrays of one model: at most six)
         var arr = found[order[i]]
@@ -618,7 +672,36 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
                 + " coefficients")
         for k in range(p):  # small-loop(coefficients)
             beta0[k] = sp[unsafe_offset=k]
-    var ddof = p
+    # weights, a constraint, a nested correlation or a stated scale: mixedmodels/gee_general.mojo
+    var wa = arr[MM_A_WEIGHTS]
+    var da = arr[MM_A_DEP]
+    var ca = arr[MM_A_CONSTRAINT]
+    var scale_mode = Int(_option(call, _GEE_SCALE_MODE, 0.0))
+    var scale_given = _option(call, _GEE_SCALE, 0.0)
+    var general = wa.given or ca.given or cov == MMW_COV_NESTED or scale_mode != GEE_SCALE_DEFAULT
+    if wa.given:
+        _vec(w, wa, who, "weights")
+        if wa.rows != n:
+            raise Error("ValueError: GEE: weights has " + String(wa.rows) + " values for " + String(n) + " rows")
+        if gee_any_negative(_ptr(w, wa), n):
+            raise Error("ValueError: GEE: weights must not be negative")
+    if da.given != (cov == MMW_COV_NESTED):
+        raise Error("ValueError: GEE: dep_data holds the labels of the nested groups inside each group: give it with "
+            + "cov_struct=Nested(), and only with it")
+    if da.given:
+        _mat(w, da, who, "dep_data")
+        if da.rows != n:
+            raise Error("ValueError: GEE: dep_data has " + String(da.rows) + " rows for " + String(n) + " endog values")
+    if scale_mode == GEE_SCALE_GIVEN and not (scale_given > 0.0 and scale_given - scale_given == 0.0):
+        raise Error("ValueError: GEE: scale must be positive")
+    var free = p
+    if ca.given:
+        _mat(w, ca, who, "constraint")
+        if ca.cols != p + 1:
+            raise Error("ValueError: GEE: constraint's L has " + String(ca.cols - 1) + " columns for " + String(p)
+                + " coefficients")
+        free = p - ca.rows
+    var ddof = free if free > 0 else p
     if _option(call, _GEE_DDOF_GIVEN, 0.0) != 0.0:
         ddof = Int(_option(call, _GEE_DDOF, Float64(p)))
     if not (n > ddof):
@@ -666,7 +749,72 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     words[GW_HAS_EXPOSURE] = 1 if ea.given else 0
     var floats: List[Float64] = [ctol, scaling]
     slot[].fitted = False
-    _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_GEE_FIT, addresses, words, floats)
+    var vcomp = List[Float64]()
+    var tested = List[Float64]()
+    if general:
+        var levels = da.cols if da.given else 0
+        var dep = List[Float64](length=2 * (levels + 1), fill=0.0)
+        var last = List[Float64](length=2 * p * p + p, fill=0.0)
+        # the free directions: the constraint's null space, or every coordinate
+        var basis = List[Float64](length=p * p, fill=0.0)
+        for k in range(p):  # small-loop(coefficients)
+            basis[k * p + k] = 1.0
+        var constraint = List[GeeConstraint]()
+        if ca.given:
+            var lhs = List[Float64](length=ca.rows * p, fill=0.0)
+            var rhs = List[Float64](length=ca.rows, fill=0.0)
+            for i in range(ca.rows):  # small-loop(the constraint's rows)
+                for k in range(p):  # small-loop(coefficients)
+                    lhs[i * p + k] = _ptr(w, ca)[unsafe_offset=i * (p + 1) + k]
+                rhs[i] = _ptr(w, ca)[unsafe_offset=i * (p + 1) + p]
+            constraint.append(GeeConstraint(F64P(unsafe_from_address=Int(lhs.unsafe_ptr())),
+                                            F64P(unsafe_from_address=Int(rhs.unsafe_ptr())), ca.rows, p, beta0))
+            _ = len(lhs)
+            _ = len(rhs)
+            basis = constraint[0].basis.copy()
+            beta0 = constraint[0].beta0.copy()
+        var ga = List[Int](length=GG_ADDRESSES, fill=dummy)
+        ga[GG_Y] = addresses[GA_Y]
+        ga[GG_X] = addresses[GA_X]
+        ga[GG_OFF] = addresses[GA_OFF]
+        ga[GG_EXPOSURE] = addresses[GA_EXPOSURE]
+        ga[GG_CODES] = addresses[GA_CODES]
+        ga[GG_TIME] = addresses[GA_TIME]
+        ga[GG_BETA0] = Int(beta0.unsafe_ptr())
+        if wa.given:
+            ga[GG_WEIGHTS] = Int(_ptr(w, wa))
+        if da.given:
+            ga[GG_NEST] = Int(_ptr(w, da))
+        ga[GG_BASIS] = Int(basis.unsafe_ptr())
+        ga[GG_PARAMS] = addresses[GA_PARAMS]
+        ga[GG_ROBUST] = addresses[GA_ROBUST]
+        ga[GG_NAIVE] = addresses[GA_NAIVE]
+        ga[GG_MU] = addresses[GA_MU]
+        ga[GG_RESID] = addresses[GA_RESID]
+        ga[GG_SCALARS] = addresses[GA_SCALARS]
+        ga[GG_COUNTS] = addresses[GA_COUNTS]
+        ga[GG_DEP] = Int(dep.unsafe_ptr())
+        ga[GG_LAST] = Int(last.unsafe_ptr())
+        var gi = List[Int](length=GI_LEN, fill=0)
+        for k in range(GW_LEN):  # small-loop(the plain fit's integer words: the general fit's first ones)
+            gi[k] = words[k]
+        gi[GI_HAS_WEIGHTS] = 1 if wa.given else 0
+        gi[GI_LEVELS] = levels
+        gi[GI_FREE] = free
+        gi[GI_SCALE_MODE] = scale_mode
+        var gf: List[Float64] = [ctol, scaling, scale_given]
+        _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_GEE_GENERAL, ga, gi, gf)
+        _ = len(basis)
+        if da.given:
+            for k in range(levels + 1):  # small-loop(the counts of shared labels)
+                vcomp.append(dep[levels + 1 + k])
+        if ca.given:
+            var test = constraint[0].score_test(last)
+            tested = [test[0], Float64(ca.rows), test[1]]
+        _ = len(dep)
+        _ = len(last)
+    else:
+        _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_GEE_FIT, addresses, words, floats)
     _ = len(none_word)  # the dummy word was read through its address above
     _ = len(beta0)
     _ = len(groups.codes)
@@ -681,6 +829,11 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     _set_groups(slot, groups)
     var code: List[Float64] = [Float64(cov_type)]
     _set(slot, MM_B_COV_TYPE, code^, 1, 1)
+    if len(vcomp) > 0:
+        var components = len(vcomp)
+        _set(slot, MM_B_VCOMP, vcomp^, 1, components)
+    if len(tested) > 0:
+        _set(slot, MM_B_SCORE_TEST, tested^, 1, 3)
     var s = List[Float64](length=MM_SCALAR_COUNT, fill=0.0)
     s[MM_S_SCALE] = scalars[0]
     s[MM_S_DEP] = scalars[1]
@@ -697,6 +850,236 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 # ---------------------------------------------------------------- MixedLM.fit and MixedGLM.fit
+
+
+struct _Components(Movable):
+    """exog_vc as the fit reads it: the components, and for each column of the random design past the free effects its
+    component (`columns`); `design` is the whole n x q design, the free effects' columns first."""
+    var count: Int
+    var columns: List[Int]
+    var design: List[Float64]
+
+    def __init__(out self):
+        self.count = 0
+        self.columns = List[Int]()
+        self.design = List[Float64]()
+
+
+def _components(vc: F64P, count: Int, codes: List[Int32], groups: Int, n: Int, z: Int, q0: Int) raises -> _Components:
+    """The random design [exog_re, E_1, E_2, ..] of exog_vc's packed vector (mixedmodels/mixedmodels_schema.mojo
+    `mm_vc_hook`: the components, then per matrix its component, its group's first row, m, k and its values): the rows
+    of a group take the rows of its matrix in the data's order; a component has as many columns as its widest matrix,
+    0 where a group has fewer or none. Data movement, once per fit."""
+    var made = _Components()
+    made.count = Int(vc[unsafe_offset=0])
+    var widest = List[Int](length=made.count, fill=0)
+    var at = 1
+    while at < count:  # small-loop(the matrices)
+        var c = Int(vc[unsafe_offset=at])
+        widest[c] = max(widest[c], Int(vc[unsafe_offset=at + 3]))
+        at += 4 + Int(vc[unsafe_offset=at + 2]) * Int(vc[unsafe_offset=at + 3])
+    for _ in range(q0):  # small-loop(the free effects)
+        made.columns.append(0)
+    var first = List[Int](length=made.count, fill=0)
+    for c in range(made.count):  # small-loop(the components)
+        if widest[c] < 1:
+            raise Error("ValueError: MixedLM: exog_vc has a component without a matrix")
+        first[c] = len(made.columns)
+        for _ in range(widest[c]):  # small-loop(one component's columns)
+            made.columns.append(c)
+    var q = len(made.columns)
+    made.design = List[Float64](length=n * q, fill=0.0)
+    var layout = mm_layout(I32P(unsafe_from_address=Int(codes.unsafe_ptr())), n, groups,
+                           F64P(unsafe_from_address=Int(codes.unsafe_ptr())), False)
+    var zp = F64P(unsafe_from_address=z)
+    for i in range(n if q0 > 0 else 0):  # data movement: one row of exog_re
+        for k in range(q0):  # small-loop(the free effects)
+            made.design[i * q + k] = zp[unsafe_offset=i * q0 + k]
+    at = 1
+    while at < count:  # data movement: the matrices into their groups' rows
+        var c = Int(vc[unsafe_offset=at])
+        var g = Int(codes[Int(vc[unsafe_offset=at + 1])])
+        var m = Int(vc[unsafe_offset=at + 2])
+        var k = Int(vc[unsafe_offset=at + 3])
+        if m != layout.starts[g + 1] - layout.starts[g]:
+            raise Error("ValueError: MixedLM: exog_vc has a matrix of " + String(m) + " rows for a group of "
+                + String(layout.starts[g + 1] - layout.starts[g]) + " rows")
+        for j in range(m):  # data movement: one group's rows, in the data's order
+            var row = layout.order[layout.starts[g] + j]
+            for l in range(k):  # small-loop(one matrix's columns)
+                made.design[row * q + first[c] + l] = vc[unsafe_offset=at + 4 + j * k + l]
+        at += 4 + m * k
+    return made^
+
+
+def _option_vector(a: _Arr, count: Int, name: String, what: String, scalar: Bool) raises -> List[Float64]:
+    """An array option of MixedLM.fit as `count` finite numbers; one number stands for all of them where `scalar`."""
+    if a.matrix and a.cols != 1:
+        raise Error("ValueError: MixedLM: " + name + " must be one-dimensional")
+    var src = F64P(unsafe_from_address=a.address)
+    if not host_all_finite_f64(src, a.rows):
+        raise Error("ValueError: MixedLM: " + name + " must be finite (NaN or infinity found)")
+    if a.rows != count and not (scalar and a.rows == 1):
+        raise Error("ValueError: MixedLM: " + name + " has " + String(a.rows) + " values for " + String(count) + " "
+            + what)
+    var made = List[Float64](length=count, fill=0.0)
+    for k in range(count):  # small-loop(the parameters)
+        made[k] = src[unsafe_offset=0 if a.rows == 1 else k]
+    return made^
+
+
+def _start_factor(mut start: List[Float64], p: Int, q0: Int, comps: Int) raises:
+    """start_params stated as a covariance (use_sqrt=False), made the factor's words in place: the lower triangle of Psi
+    to its Cholesky factor's, each component's variance to its root. Host, q0-sized, once per fit."""
+    var a = List[Float64](length=max(q0 * q0, 1), fill=0.0)
+    var t = p
+    for i in range(q0):  # small-loop
+        for j in range(i + 1):  # small-loop
+            a[i * q0 + j] = start[t]
+            a[j * q0 + i] = start[t]
+            t += 1
+    if q0 > 0 and chol_factor64(a, q0, q0) != 0:
+        raise Error("ValueError: MixedLM: start_params' random-effects covariance must be positive definite")
+    t = p
+    for i in range(q0):  # small-loop
+        for j in range(i + 1):  # small-loop
+            start[t] = a[i * q0 + j]
+            t += 1
+    for _ in range(comps):  # small-loop(the components)
+        if not (start[t] >= 0.0):
+            raise Error("ValueError: MixedLM: start_params' variance components must not be negative")
+        start[t] = sqrt(start[t])
+        t += 1
+
+
+def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups: _Groups, n: Int, p: Int, q0: Int,
+                     z_address: Int, reml: Bool, maxiter: Int, xatol: Float64, fatol: Float64, start_given: _Arr,
+                     free_given: _Arr, fe_pen_given: _Arr, cov_pen: Float64) raises:
+    """MixedLM.fit with exog_vc, start_params, free, fe_pen or cov_pen: mixedmodels/lmm_general.mojo on the route's
+    table, then the result's words as the plain fit's PACK writes them. start_params and free are statsmodels' packed
+    parameters: the coefficients, the lower triangle of the random effects' covariance row by row (of its Cholesky
+    factor with use_sqrt, as statsmodels), then each variance component (its root with use_sqrt)."""
+    ref w = slot[].params
+    var g_count = groups.count
+    var vc = arr[MM_A_VC]
+    var parts = _Components()
+    var z = z_address
+    if vc.given:
+        if not host_all_finite_f64(_ptr(w, vc), vc.rows):
+            raise Error("ValueError: MixedLM: exog_vc must be finite (NaN or infinity found)")
+        parts = _components(_ptr(w, vc), vc.rows, groups.codes, g_count, n, z_address, q0)
+        z = Int(parts.design.unsafe_ptr())
+    else:
+        for _ in range(q0):  # small-loop(the free effects)
+            parts.columns.append(0)
+    var q = len(parts.columns)
+    var comps = parts.count
+    var words = mm_theta_count(q0) + comps
+    var start = List[Float64](length=p + words, fill=0.0)
+    var identity = mm_theta_identity(q0)
+    for t in range(words):  # small-loop(the covariance's parameters)
+        start[p + t] = identity[t] if t < words - comps else 1.0
+    if start_given.given:
+        start = _option_vector(start_given, p + words, "start_params", "parameters", False)
+        if w[MM_W_USE_SQRT] == 0.0:
+            _start_factor(start, p, q0, comps)
+    var free = List[Float64](length=p + words, fill=1.0)
+    var held = 0
+    if free_given.given:
+        free = _option_vector(free_given, p + words, "free", "parameters", False)
+        for k in range(p + words):  # small-loop(the parameters)
+            if free[k] != 0.0 and free[k] != 1.0:
+                raise Error("ValueError: MixedLM: free holds 1 for a parameter to estimate and 0 for one held at its start")
+            if free[k] == 0.0:
+                held += 1
+    var fe_pen = List[Float64](length=p, fill=0.0)
+    if fe_pen_given.given:
+        fe_pen = _option_vector(fe_pen_given, p, "fe_pen", "fixed effects", True)
+        for k in range(p):  # small-loop(coefficients)
+            if fe_pen[k] < 0.0:
+                raise Error("ValueError: MixedLM: fe_pen must not be negative")
+    if cov_pen > 0.0 and q0 == 0:
+        raise Error("ValueError: MixedLM: cov_pen penalizes the random effects' covariance, which this model has not "
+            + "(exog_re is None and exog_vc given)")
+    var fe = List[Float64](length=p, fill=0.0)
+    var cov_fe = List[Float64](length=p * p, fill=0.0)
+    var cov_re = List[Float64](length=max(q0 * q0, 1), fill=0.0)
+    var vcomp = List[Float64](length=max(comps, 1), fill=0.0)
+    var re = List[Float64](length=g_count * q, fill=0.0)
+    var fitted = List[Float64](length=n, fill=0.0)
+    var resid = List[Float64](length=n, fill=0.0)
+    var theta = List[Float64](length=max(words, 1), fill=0.0)
+    var scalars = List[Float64](length=2, fill=0.0)
+    var counts = List[Int](length=3, fill=0)
+    var a = List[Int](length=LG_ADDRESSES, fill=0)
+    a[LG_Y] = Int(_ptr(w, arr[MM_A_ENDOG]))
+    a[LG_X] = Int(_ptr(w, arr[MM_A_EXOG]))
+    a[LG_Z] = z
+    a[LG_CODES] = Int(groups.codes.unsafe_ptr())
+    a[LG_COMP] = Int(parts.columns.unsafe_ptr())
+    a[LG_FREE] = Int(free.unsafe_ptr())
+    a[LG_START] = Int(start.unsafe_ptr())
+    a[LG_FE_PEN] = Int(fe_pen.unsafe_ptr())
+    a[LG_FE] = Int(fe.unsafe_ptr())
+    a[LG_COV_FE] = Int(cov_fe.unsafe_ptr())
+    a[LG_COV_RE] = Int(cov_re.unsafe_ptr())
+    a[LG_VCOMP] = Int(vcomp.unsafe_ptr())
+    a[LG_RE] = Int(re.unsafe_ptr())
+    a[LG_FITTED] = Int(fitted.unsafe_ptr())
+    a[LG_RESID] = Int(resid.unsafe_ptr())
+    a[LG_THETA] = Int(theta.unsafe_ptr())
+    a[LG_SCALARS] = Int(scalars.unsafe_ptr())
+    a[LG_COUNTS] = Int(counts.unsafe_ptr())
+    var i = List[Int](length=LI_LEN, fill=0)
+    i[LI_N] = n
+    i[LI_P] = p
+    i[LI_Q0] = q0
+    i[LI_Q] = q
+    i[LI_COMPS] = comps
+    i[LI_GROUPS] = g_count
+    i[LI_REML] = 1 if reml else 0
+    i[LI_MAXITER] = maxiter
+    var floats: List[Float64] = [xatol, fatol, cov_pen]
+    slot[].fitted = False
+    _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_LMM_GENERAL, a, i, floats)
+    _ = len(groups.codes)
+    _ = len(parts.columns)
+    _ = len(parts.design)
+    _ = len(free)
+    _ = len(start)
+    _ = len(fe_pen)
+    _empty_blocks(slot[])
+    _coefs(slot, fe^, cov_fe^, p)
+    if q0 > 0:
+        _set(slot, MM_B_COV_RE, cov_re^, q0, q0)
+    if comps > 0:
+        _set(slot, MM_B_VCOMP, vcomp^, 1, comps)
+    _set(slot, MM_B_RE, re^, g_count, q)
+    _set(slot, MM_B_FITTED, fitted^, 1, n)
+    _set(slot, MM_B_RESID, resid^, 1, n)
+    if words > 0:
+        _set(slot, MM_B_THETA, theta^, 1, words)
+    _set_groups(slot, groups)
+    var crit = mm_lmm_criteria(scalars[1], reml, p, q0, n, comps - held)
+    var s = List[Float64](length=MM_SCALAR_COUNT, fill=0.0)
+    s[MM_S_SCALE] = scalars[0]
+    s[MM_S_CONVERGED] = 1.0 if counts[2] != 0 else 0.0
+    s[MM_S_N_ITER] = Float64(counts[0])
+    s[MM_S_N_EVAL] = Float64(counts[1])
+    s[MM_S_NOBS] = Float64(n)
+    s[MM_S_GROUPS] = Float64(g_count)
+    s[MM_S_K_FE] = Float64(p)
+    s[MM_S_K_RE] = Float64(q0)
+    s[MM_S_FAMILY] = Float64(MM_FAMILY_GAUSSIAN)
+    s[MM_S_LLF] = crit[0]
+    s[MM_S_AIC] = crit[1]
+    s[MM_S_BIC] = crit[2]
+    s[MM_S_REML] = 1.0 if reml else 0.0
+    s[MM_S_OBJECTIVE] = scalars[1]
+    var method: List[Float64] = [0.0 if reml else 1.0]
+    _set(slot, MM_B_METHOD, method^, 1, 1)
+    slot[].scalars = s^
+    slot[].fitted = True
 
 
 def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
@@ -759,6 +1142,18 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
         if not (dof > 0):
             raise Error("ValueError: MixedLM: there must be more rows (" + String(n) + ") than fixed effects ("
                 + String(p) + ")")
+        var tails: List[Int] = [_LMM_START, _LMM_FE_PEN, _LMM_FREE]
+        var start = _option_tail(call, _LMM_OPTIONS, _LMM_START, tails)
+        var fe_pen = _option_tail(call, _LMM_OPTIONS, _LMM_FE_PEN, tails)
+        var free = _option_tail(call, _LMM_OPTIONS, _LMM_FREE, tails)
+        var cov_pen = _option(call, _LMM_COV_PEN, 0.0)
+        if arr[MM_A_VC].given or start.given or fe_pen.given or free.given or cov_pen != 0.0:
+            # statsmodels: variance components without exog_re are the model's only random effects
+            var q0 = 0 if arr[MM_A_VC].given and not za.given else q
+            _fit_lmm_general(slot, call, arr, groups, n, p, q0, z_address, reml, maxiter, xatol, fatol, start, free,
+                             fe_pen, cov_pen)
+            _ = len(ones)  # read through its address above (exog_re None)
+            return
     # RUN (the door's words, :157-191 / :251-285)
     var g_count = groups.count
     var tq = mm_theta_count(q)
@@ -1012,6 +1407,10 @@ def _query(slot: _SlotPtr, call: _CallPtr) raises:
         _fitted_check(slot)  # the RESULT is cov_params_default, read by its export right after this call
     elif query == MM_QUERY_PREDICT:
         _predict(slot, call)
+    elif query == MM_QUERY_SCORE_TEST and slot[].kind == MM_KIND_GEE:
+        _fitted_check(slot)
+        if slot[].cols[MM_B_SCORE_TEST] == 0:
+            raise Error("ValueError: GEE: score_test needs a model fitted with a constraint")
     else:
         raise Error("member ABI: a " + _kind_name(slot[].kind) + " member has no query " + String(query))
 
@@ -1027,12 +1426,15 @@ def _walk(kind: Int) -> List[Int]:
         common.append(MM_B_COV_ROBUST)
         common.append(MM_B_COV_NAIVE)
         common.append(MM_B_COV_TYPE)
+        common.append(MM_B_VCOMP)
+        common.append(MM_B_SCORE_TEST)
     else:
         common.append(MM_B_COV_RE)
         common.append(MM_B_RE)
         common.append(MM_B_THETA)
         if kind == MM_KIND_MIXEDLM:
             common.append(MM_B_METHOD)
+            common.append(MM_B_VCOMP)
     return common^
 
 
@@ -1125,14 +1527,15 @@ def _new(call: _CallPtr) raises:
     comptime assert MM_SCHEMA_COV_INDEPENDENCE == MM_COV_INDEPENDENCE, "the schema's cov codes are gee.mojo's"
     comptime assert MM_SCHEMA_COV_EXCHANGEABLE == MM_COV_EXCHANGEABLE, "the schema's cov codes are gee.mojo's"
     comptime assert MM_SCHEMA_COV_AR1 == MM_COV_AR1, "the schema's cov codes are gee.mojo's"
+    comptime assert MM_SCHEMA_COV_NESTED == MMW_COV_NESTED, "the schema's cov codes are gee_general_words.mojo's"
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: a mixed-models member takes its NEW words (word 0 the kind)")
     var words = F64P(unsafe_from_address=call[].params)
     var kind = Int(words[unsafe_offset=MM_W_KIND])
     if kind < 0 or kind >= MM_KIND_COUNT or Float64(kind) != words[unsafe_offset=MM_W_KIND]:
         raise Error("member ABI: unknown mixed-models member kind " + String(words[unsafe_offset=MM_W_KIND]))
-    if not mm_is_spec(kind) and call[].param_count < MM_HEAD:
-        raise Error("member ABI: a " + _kind_name(kind) + " member takes at least " + String(MM_HEAD) + " NEW words")
+    if not mm_is_spec(kind) and call[].param_count < _head(kind):
+        raise Error("member ABI: a " + _kind_name(kind) + " member takes at least " + String(_head(kind)) + " NEW words")
     call[].state = _mint(words, call[].param_count, kind)
 
 

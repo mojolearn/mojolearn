@@ -331,6 +331,26 @@ def gee_general_host(a: List[Int], i: List[Int], f: List[Float64]) raises:
     _ = column^
 
 
+def gee_any_negative(p: F64P, n: Int) -> Bool:
+    """Whether a weight is below 0 (the member's admission), one flag a task."""
+    var units = mm_tasks(n, n)
+    var chunk = host_predict_chunk(n, units)
+    var flags = List[Int](length=units, fill=0)
+    var fp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(flags.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm n, imm p, imm fp}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's weights
+            if p[unsafe_offset=i] < 0.0:
+                fp[unsafe_offset=unit] = 1
+                return
+
+    host_parallelize(scan, units)
+    for u in range(units):  # small-loop(tasks: at most the core count)
+        if flags[u] != 0:
+            return True
+    return False
+
+
 # ================================================================ the constraint (host, p-sized, once per fit)
 
 
