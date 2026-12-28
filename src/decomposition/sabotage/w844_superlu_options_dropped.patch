@@ -2,7 +2,7 @@ diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_di
 --- a/decomposition/sparse_direct_fn_entry.mojo
 +++ b/decomposition/sparse_direct_fn_entry.mojo
 @@ -426,7 +426,7 @@
-     var rules = LuRules(PERMC_COLAMD)
+     var rules = LuRules(PERMC_AUTO)
      var asked = _Asked(a, q, f)
      if operation != SD_FACTORIZED:
 -        if a[unsafe_offset=_A_OPTIONS] != 0 and q[unsafe_offset=_Q + 8] > 0:
