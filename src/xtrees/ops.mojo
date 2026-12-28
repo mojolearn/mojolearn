@@ -37,7 +37,6 @@ xtrees/checks/glue_check.mojo, one sabotage arm each):
   DEVIATION 5605  a zero row normalises to uniform 1 / k, never 0 / 0.
 """
 from std.sys.compile import is_defined
-from checks.fixture_rng import splitmix64_finalizer
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
 from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
 
@@ -49,6 +48,8 @@ comptime XTREES_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 from core.d64_words import dw, dv
 from core.special_d64 import sd_expit_core, sd_logit
 from core.tails64 import softplus64
+
+from checks.fixture_rng import splitmix64_finalizer  # SplitMix64's finalizer, the one body
 
 comptime GOLDEN: UInt64 = 0x9E3779B97F4A7C15
 

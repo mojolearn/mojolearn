@@ -22,7 +22,6 @@ before)."""
 from std.math import sqrt
 from std.sys.compile import is_defined
 
-from checks.fixture_rng import splitmix64_finalizer
 from checks.numerics import identical_mul64
 
 #: M3 A/B (lane/apple-fast-py2mojo-cluster 2b6f3bfd4, 2026-10-04, 1 run per
@@ -30,58 +29,12 @@ from checks.numerics import identical_mul64
 #: NEUTRAL; default unchanged (on).
 comptime X_ANN_PY2MOJO = not is_defined["MOJOLEARN_PY2MOJO_cluster_OFF"]()
 
+from checks.fixture_rng import splitmix64_finalizer
+from x_metrics.epilogue import fsum  # math.fsum, the one body (this file held a copy)
+
 comptime TSNE_INIT_GIVEN = 0
 comptime TSNE_INIT_RANDOM = 1
 comptime TSNE_INIT_PCA = 2
-
-
-def fsum(values: List[Float64]) -> Float64:
-    """CPython `math.fsum` (Shewchuk's exact partials, then the round-half-even
-    correction of the top two), for finite inputs."""
-    var partials = List[Float64]()
-    for v in values:
-        var x = v
-        var i = 0
-        for j in range(len(partials)):
-            var y = partials[j]
-            if abs(x) < abs(y):
-                var t = x
-                x = y
-                y = t
-            var hi = x + y
-            var lo = y - (hi - x)
-            if lo != Float64(0.0):
-                partials[i] = lo
-                i += 1
-            x = hi
-        while len(partials) > i:
-            _ = partials.pop()
-        partials.append(x)
-    var n = len(partials)
-    var hi = Float64(0.0)
-    if n > 0:
-        n -= 1
-        hi = partials[n]
-        var lo = Float64(0.0)
-        while n > 0:
-            var x = hi
-            n -= 1
-            var y = partials[n]
-            hi = x + y
-            var yr = hi - x
-            lo = y - yr
-            if lo != Float64(0.0):
-                break
-        if n > 0 and ((lo < Float64(0.0) and partials[n - 1] < Float64(0.0)) or (
-            lo > Float64(0.0) and partials[n - 1] > Float64(0.0)
-        )):
-            # w95-census-c (2026-12-14): pinned (exact either way; census sites tsne_init_y0, ann_ops_host_run)
-            var y = identical_mul64(lo, Float64(2.0))
-            var x = hi + y
-            var yr = x - hi
-            if y == yr:
-                hi = x
-    return hi
 
 
 def tsne_init_y0(

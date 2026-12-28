@@ -24,7 +24,6 @@ from std.memory import bitcast
 from std.bit import count_leading_zeros
 
 
-from checks.fixture_rng import splitmix64_finalizer, splitmix64_next
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_div, identical_exp, identical_log, identical_mul, identical_pow, identical_sqrt
 from mixture.nk_order import gmm_nk_fold_levels
 from neighbors.impl.distance.detail.distance_cells import (  # lane w530-t3: the one distance body
@@ -194,6 +193,8 @@ def meanshift_seed[REV: Bool = False](
 # the lane's splitmix64 stream is mix(seed + j * gamma), and the float32 of
 # its unit double is rounded from the integer, so a cell needs no stream
 # position and no Float64). Row 202; ap_noise_check.
+from checks.fixture_rng import splitmix64_finalizer, splitmix64_next
+
 comptime SPLITMIX_GAMMA = UInt64(0x9E3779B97F4A7C15)
 
 
