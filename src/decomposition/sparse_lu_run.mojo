@@ -274,6 +274,12 @@ struct SparseLu[DEVICE: Bool](Movable):
 
     def solve(mut self, width: Int) raises:
         """The `width` right sides in y, n rows of them, become the solutions, by the columns of A."""
+        self.sweep(width)
+        self._run[SV_ORDER](self.plan.n * width, 1, self._args(0, 0, width=width))
+
+    def sweep(mut self, width: Int) raises:
+        """The solutions of the `width` right sides in y, in s by the pivot columns: row k of them is that of A's column
+        `plan.column(k)`, the word of x at `plan.fronts + k` (y is written over)."""
         var levels = len(self.plan.small_at)
         var panel = self.rules.panel
         # the subtrees of few words, one thread each a right side: every level inside them in this one launch
@@ -321,7 +327,6 @@ struct SparseLu[DEVICE: Bool](Movable):
                     self._run[SV_UP_ROWS](self._sum(SUM_ROWS, middle, live) * width, panel + 8, block)
                     k0 -= panel
         self._run[SV_UP_RUN](self.plan.runs * width, LU_RUN_WORDS // 2, runs)
-        self._run[SV_ORDER](self.plan.n * width, 1, self._args(0, 0, width=width))
 
     # ------------------------------------------------------------ the factors
 
