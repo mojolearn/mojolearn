@@ -3062,7 +3062,7 @@
        {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
        {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
      ]},
-    {"name": "cases2_mixed_precision_float64_nadam", "fixture": "capi/tests/smoke_mixed_precision.h:84-110 (7346f9a9e9) mp_float64_scalars(None): Sequential linear(8) relu linear(1) compiled with nadam, grad_scaler (init_scale 1024, growth 2, backoff 0.5, interval 1), fitted 5 epochs (batch 12, seed 0) on the conformance fixture: trained (grad_scaler_state_ [32768, 2, 0.5, 1, 0]) on every column (autograd/step_scalars_d64.mojo; audit w985a: it was refused on a GPU)",
+    {"name": "cases2_mixed_precision_float64_nadam", "fixture": "capi/tests/smoke_mixed_precision.h:84-110 (7346f9a9e9) mp_float64_scalars(None): Sequential linear(8) relu linear(1) compiled with nadam, grad_scaler (init_scale 1024, growth 2, backoff 0.5, interval 1), fitted 5 epochs (batch 12, seed 0) on the conformance fixture: trained (grad_scaler_state_ [32768, 2, 0.5, 1, 0]) on every column (sequence/opt_torch_scalars64.mojo; audit w985a: it was refused on a GPU)",
      "estimator": "Sequential",
      "calls": [
        {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "out_features", "kind": "int", "integer": 1}]},

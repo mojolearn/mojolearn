@@ -150,9 +150,10 @@ struct SearchRun[DEVICE: Bool](Movable):
         for k in range(len(parts.at)):  # small-loop(the call's lent arrays: one to three)
             self.a.lend(parts.at[k], parts.address[k], parts.count[k])
 
-    def run[OP: Int](self, units: Int, work: Int = 0) raises:
-        """Units 0 .. units - 1 of OP. On the GPU: queued. `work`: one unit's scalar operations where they are not the
-        run's (the host's split alone reads it)."""
+    def run[OP: Int](self, units: Int, work: Int = 0, base: Int = 0) raises:
+        """Units base .. base + units - 1 of OP (lane w996: `base`, for a body whose unit numbers say which part of its
+        work a launch is: optimize/one_cells.mojo; 0 for every other). On the GPU: queued. `work`: one unit's scalar
+        operations where they are not the run's (the host's split alone reads it)."""
         if units < 1:
             return
         var a = self.a.at()
@@ -165,7 +166,7 @@ struct SearchRun[DEVICE: Bool](Movable):
             var first = 0
             while first < units:  # driver-loop: over the launch ranges (one unless the scratch is huge)
                 var count = min(self.span, units - first)
-                ctx.enqueue_function[search_kernel[OP]](a, q, s, ws, Int64(per), Int64(first), Int64(count),
+                ctx.enqueue_function[search_kernel[OP]](a, q, s, ws, Int64(per), Int64(base + first), Int64(count),
                                                         grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
                 first += count
         else:
@@ -173,10 +174,10 @@ struct SearchRun[DEVICE: Bool](Movable):
             var tasks = max(min(self.span, host_predict_task_count_work(units, units * each)), 1)
             var chunk = ceildiv(units, tasks)
 
-            def task(u: Int) {imm a, imm q, imm s, imm ws, imm per, imm units, imm chunk}:
+            def task(u: Int) {imm a, imm q, imm s, imm ws, imm per, imm units, imm chunk, imm base}:
                 var own = ws.unsafe_offset(u * per)
                 for t in range(u * chunk, min(units, (u + 1) * chunk)):  # native data loop (one host task's units)
-                    search_unit[OP](t, a, q, s, own)
+                    search_unit[OP](base + t, a, q, s, own)
 
             host_parallelize(task, tasks)
 

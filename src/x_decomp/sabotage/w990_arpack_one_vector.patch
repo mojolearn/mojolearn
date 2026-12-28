@@ -1,11 +1,10 @@
 --- a/x_decomp/pca_randomized.mojo
 +++ b/x_decomp/pca_randomized.mojo
-@@ -1265,7 +1265,7 @@
-             if alpha <= _LZ_ATTAIN * scale:
-                 alpha = 0.0
-             u = kit.ew(_OP_SCALE, u, scalar=1.0 / alpha if alpha > 0.0 else 0.0)
--            _lz_put(kit, left, u, j * rows)
-+            _lz_put(kit, left, kit.ew(_OP_SCALE, u, scalar=1.0 if j == 0 else 0.0), j * rows)  # SABOTAGE w990-arpack-one-vector: every vector past the first is zero, both columns
-             alphas[j] = alpha
-             var beta = 0.0
-             if j + 1 < cols:
+@@ -1283,6 +1283,7 @@
+                     u = kit.mm(a, current)
+                 _lz_step(kit, u, left, state, u, scratch,
+                          OrthStep(rows, j, j, j, 2 * (width + j), Float32(scale) if j == start else Float32(-1)))
++                _lz_put(kit, left, kit.ew(_OP_SCALE, u, scalar=1.0 if j == 0 else 0.0), j * rows)  # SABOTAGE w990-arpack-one-vector: every left vector past the first is zero, both columns
+                 if j + 1 < cols:
+                     var w: Int
+                     comptime if SPARSE:

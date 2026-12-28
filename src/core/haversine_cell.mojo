@@ -49,7 +49,25 @@ def as_asin(x_in: Float32) -> Float32:
 
 @always_inline
 def haversine(lat1: Float32, lon1: Float32, lat2: Float32, lon2: Float32, radius: Float32) -> Float32:
+    """2 radius asin(sqrt(h)), h = sin^2(dlat / 2) + cos lat1 cos lat2 sin^2(dlon / 2).
+
+    Past a quarter of the circle (h > 0.5) the arc sine of a number near 1 loses the angle: h rounded to float32 leaves
+    it 2.4e-4 radians, 0.014 degrees, at the antipodes. There the distance is half the circle less the distance from
+    point 1 to point 2's antipode (-lat2, lon2 + pi), whose own h is g = sin^2((lat1 + lat2) / 2) +
+    cos lat1 cos lat2 cos^2(dlon / 2) = 1 - h, summed from its small terms: the same formula, small again. Exactly
+    symmetric in the two points either way; a pair past a quarter pays one more sine and cosine."""
+    var half = as_m(Float32(0.5), as_s(lon2, lon1))
     var sp = as_sin(as_m(Float32(0.5), as_s(lat2, lat1)))
-    var sl = as_sin(as_m(Float32(0.5), as_s(lon2, lon1)))
-    var h = as_fma(as_m(as_cos(lat1), as_cos(lat2)), as_m(sl, sl), as_m(sp, sp))
-    return as_m(as_m(Float32(2.0), radius), as_asin(as_min(Float32(1.0), as_sqrt(h))))
+    var sl = as_sin(half)
+    var cc = as_m(as_cos(lat1), as_cos(lat2))
+    var h = as_fma(cc, as_m(sl, sl), as_m(sp, sp))
+    var angle: Float32
+    if h > Float32(0.5):
+        var sq = as_sin(as_m(Float32(0.5), as_a(lat1, lat2)))
+        var cl = as_cos(half)
+        var g = as_max(Float32(0.0), as_fma(cc, as_m(cl, cl), as_m(sq, sq)))
+        angle = as_s(AS_PIO2, as_asin(as_sqrt(g)))
+    else:
+        # (h below 0: the float32 cosine of 90 degrees is -4.4e-8, and two points a rounding apart at a pole have no more)
+        angle = as_asin(as_sqrt(as_max(Float32(0.0), h)))
+    return as_m(as_m(Float32(2.0), radius), angle)

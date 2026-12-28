@@ -1,0 +1,9 @@
+--- a/autograd/embedding_ops.mojo
++++ b/autograd/embedding_ops.mojo
+@@ -289,5 +289,5 @@ def op_emb_fold[FREQ: Bool = False](t: Int, a: Args):
+     comptime if FREQ:
+-        var count = Float32(hi - lo)
++        var count = Float32(1.0)  # SABOTAGE w995-embedding-freq-uncounted (lane w995): scale_grad_by_freq divides by 1
+         var scaled = Float32(0.0)
+         if a.i2 != 0:
+             scaled = a.p3.unsafe_load(t)

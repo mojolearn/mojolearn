@@ -21,7 +21,7 @@ optimizer step, word for word):
                        block's;
   the clip             clip_grad_norm_(max_norm) as the same optimizer over arrays clips (lane w703a; was the compiled
                        fit's one flat fold, whose bits differ): the contract's per-tensor norms and their norm
-                       (autograd/optim.mojo clip_tensors_norm, 3 launches), then OP_NNO_CLIP_APPLY, over the block's
+                       (autograd/optim.mojo clip_tensors_norm, 2 launches), then OP_NNO_CLIP_APPLY, over the block's
                        table of every tensor;
   the GradScaler       sequence/grad_unscale.mojo (launched by the device column: a host gradient is unscaled on the host);
   maximize             a range's own (torch's `maximize` is a group's option): the kernel's compile-time variant negates
@@ -44,7 +44,7 @@ from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_OPT, OP_OPT_NEG, OP_COPY
 from sequence.lamb_core import lamb_clip, lamb_core, lamb_core_scaled, lamb_table
 from sequence.adafactor_update import adafactor_update
-from autograd.optim import clip_tensor_table, clip_tensors_norm
+from autograd.optim import ClipPlan, clip_tensor_table, clip_tensors_norm
 from autograd.nn_optim_ops import OP_NNO_CLIP_APPLY, OP_NNO_RADAM, OP_NNO_ADADELTA, OP_NNO_OPT2_NEG
 from autograd.nn_optim import NN_OPT_RADAM, NN_OPT_ADADELTA  # lane w703: the two kinds nn_optim_ops.mojo steps
 from sequence.module_params_words import (
@@ -188,7 +188,7 @@ struct LiveRequest(ImplicitlyCopyable, Movable):
 struct LiveBufs(ImplicitlyCopyable, Movable):
     """The block's buffers as addresses of this column (sequence/model_live_device.mojo / _host.mojo own them): the
     stepped parameters (the session's or the packed words), the gradient the update reads, the three state slots,
-    the clip's nodes, leaf count, tensor count, table and cell, the GradScaler's cell, LAMB's table and scratch,
+    the clip's nodes, plan, table and cell, the GradScaler's cell, LAMB's table and scratch,
     Adafactor's scratch. An address a form does not use is the parameters' (never read: op_opt's unused slots, as
     opt_step_impl hands them)."""
     var P: Int
@@ -197,8 +197,7 @@ struct LiveBufs(ImplicitlyCopyable, Movable):
     var S2: Int
     var S3: Int
     var clip_nodes: Int
-    var clip_leaves: Int
-    var clip_tensors: Int
+    var clip: ClipPlan
     var clip_tab: Int
     var cell: Int
     var amp: Int
@@ -221,8 +220,7 @@ struct LiveBufs(ImplicitlyCopyable, Movable):
         self.S2 = 0
         self.S3 = 0
         self.clip_nodes = 0
-        self.clip_leaves = 0
-        self.clip_tensors = 0
+        self.clip = ClipPlan(0, 0, 1, 0)
         self.clip_tab = 0
         self.cell = 0
         self.amp = 0
@@ -271,11 +269,10 @@ def live_pack[E: Exec](mut ex: E, req: LiveRequest, packed: Int, into_block: Boo
 
 def live_clip[E: Exec](mut ex: E, b: LiveBufs, n: Int, max_norm: Float32) raises:
     """clip_grad_norm_(max_norm) of the gradient at b.G in place, as the same optimizer over arrays clips (lane w703a;
-    autograd/optim.mojo "the clip in the contract's order"): every tensor's norm and their norm, with the coefficient,
-    into b.cell [total_norm, coef], then the scale of every word (unconditional, the contract's clause 3.4c). Four
+    autograd/optim.mojo "clip_grad_norm_, ONE ORDER"): every tensor's norm and their norm, with the coefficient,
+    into b.cell [total_norm, coef], then the scale of every word (unconditional, the contract's clause 3.4c). Three
     launches whatever the tensor count; the cell is read by the column module (two words) for total_norm_."""
-    clip_tensors_norm(ex, _fp(b.G), n, _fp(b.clip_tab), _fp(b.clip_nodes), _fp(b.cell), b.clip_tensors, b.clip_leaves,
-                      max_norm)
+    clip_tensors_norm(ex, _fp(b.G), n, _fp(b.clip_tab), _fp(b.clip_nodes), _fp(b.cell), b.clip, max_norm)
     var c = Args()
     c.p0 = _fp(b.G)
     c.p1 = _fp(b.cell)
@@ -438,9 +435,9 @@ def live_lamb_tables(req: LiveRequest, mut tab: List[Float32], mut at: List[Int]
     return (most_blocks, most_tensors)
 
 
-def live_clip_table(req: LiveRequest, mut tab: List[Float32]) -> Int:
+def live_clip_table(req: LiveRequest, mut tab: List[Float32]) -> ClipPlan:
     """The clip's table over every tensor of the block (autograd/optim.mojo clip_tensor_table) into `tab`; answers its
-    leaf count (the nodes are that many words and one a tensor). Once, when the block is made."""
+    plan (the nodes are plan.leaves words). Once, when the block is made."""
     var count = req.tensors()
     var offs = List[Int](capacity=count + 1)
     for j in range(count):  # driver-loop: over the parameter tensors (block creation, once)

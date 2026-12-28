@@ -158,6 +158,7 @@ from checks.numerics import (
     identical_sqrt,
 )
 from core.nan_canon import nan_canon_value_f32  # lane w703d: a parameter that became NaN is stored as the one NaN word
+from sequence.opt_torch_body import torch_adam_element, torch_sgd_element  # lane w995: the one element body
 # lane nr-small D4/D12 (IDENTICAL): the gated refusal scan, the SGD
 # one-launch table and the batched clip in the step.
 from training.opt_gate import (
@@ -366,6 +367,23 @@ comptime ANY_SABOTAGE = (
     or SAB_MOMENTUM_FIRST_STEP
     or SAB_NESTEROV_ORDER
 )
+
+#: lane w995 (2026-12-28): the arms that respell a statement INSIDE the Adam element (SAB_ADAMW_AS_ADAM only flips
+#: the flag the one body reads) or the SGD element. A build with none of them, every shipped build, runs
+#: sequence/opt_torch_body.mojo's one element body in every kernel below; a build with one keeps the contract's
+#: statements written out around the arm it plants, as the arm needs the neighbours it differs from.
+comptime SAB_ADAM_ELEMENT = (
+    SAB_EPS_INSIDE_SQRT
+    or SAB_RSQRT
+    or SAB_RECIP_MUL
+    or SAB_DECAY_ADD_FORM
+    or SAB_MOMENT_LERP
+    or SAB_SQ_ASSOC
+    or SAB_MHAT_FORM
+    or SAB_UNFUSED_UPDATE
+    or SAB_FTZ_LATE
+)
+comptime SAB_SGD_ELEMENT = SAB_MOMENTUM_FIRST_STEP or SAB_NESTEROV_ORDER
 
 
 def optimizer_sabotage_name() -> String:
@@ -635,6 +653,26 @@ def _adam_update_body(
         # **INERT at weight_decay == 0**, which is the default.
         is_adamw = False
 
+    comptime if not SAB_ADAM_ELEMENT:
+        # lane w995: THE ONE ELEMENT BODY (sequence/opt_torch_body.mojo torch_adam_step at one element: seams O1
+        # .. O14, the statements written out below for the sabotage builds, in their order; the compiled fit's
+        # op_opt, the host oracle and the host's lane schedule run the same function). Inlined: the loads, the
+        # statements and the stores this thread made before, no call and no branch more. `lr`, `bc1` and `bc2`
+        # are not read here (SAB_MHAT_FORM's only).
+        var e = torch_adam_element[False](
+            param.unsafe_load(i), grad.unsafe_load(i), m_state.unsafe_load(i), v_state.unsafe_load(i), is_adamw,
+            weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
+        # (lane w703d) the store's own select: a NaN leaves as the one NaN word, so no pass follows the update
+        param.unsafe_store(i, nan_canon_value_f32(e[0]))
+        m_state.unsafe_store(i, e[1])
+        v_state.unsafe_store(i, e[2])
+        comptime if OPT_RECORD_INTERMEDIATES:
+            denom_out.unsafe_store(i, e[3])
+            q_out.unsafe_store(i, e[4])
+        return
+
+    # ---- SABOTAGE BUILDS ONLY from here (SAB_ADAM_ELEMENT): the contract's statements written out, each arm in
+    # the place of the seam it plants. Never compiled into a shipped build.
     var g = ftz(grad.unsafe_load(i))  # O1, seam
     var p = ftz(param.unsafe_load(i))  # O2, seam
     var mp = ftz(m_state.unsafe_load(i))  # O3, seam
@@ -765,41 +803,12 @@ def _adam_update_body(
 
 @always_inline
 def _adam_oop_cell(param_value: Float32,grad_value: Float32,m_value: Float32,v_value: Float32,is_adamw_in: Int32,beta1: Float32,beta2: Float32,eps: Float32,weight_decay: Float32,c1: Float32,c2: Float32,step_size: Float32,rt_bc2: Float32,decay_mul: Float32) -> Tuple[Float32,Float32,Float32]:
-    """One shared spelling of the clean OOP update; exact old seam order."""
-    var is_adamw = is_adamw_in != Int32(0)
-
-    var g = ftz(grad_value)  # O1, seam
-    var p = ftz(param_value)  # O2, seam
-    var mp = ftz(m_value)  # O3, seam
-    var vp = ftz(v_value)  # O3, seam
-
-    if weight_decay != Float32(0.0):
-        if is_adamw:
-            # O4b. DECOUPLED, a PRODUCT on the PARAMETER.
-            p = ftz(identical_mul(decay_mul, p))
-        else:
-            # O4a. COUPLED, ONE fused rounding into the GRADIENT.
-            g = ftz(identical_mul_add(weight_decay, p, g))
-
-    # O5 and O6, a PRODUCT then an FMA. Contract 7.2a.
-    var ms = ftz(identical_mul(beta1, mp))
-    var m = ftz(identical_mul_add(c1, g, ms))
-
-    # O7, O8, O9. Contract 7.2b, the square is formed FIRST.
-    var vs = ftz(identical_mul(beta2, vp))
-    var g2 = ftz(identical_mul(g, g))
-    var v = ftz(identical_mul_add(c2, g2, vs))
-
-    # O10 through O13, the denominator and the quotient.
-    var s = ftz(identical_sqrt(v))  # O10
-    var sd = ftz(identical_div(s, rt_bc2))  # O11
-    var dn = ftz(sd + eps)  # O12, eps OUTSIDE the root
-    var q = ftz(identical_div(m, dn))  # O13, a TRUE divide
-
-    # O14. ONE fused rounding. Contract 7.2d.
-    var p_new = ftz(identical_mul_add(-step_size, q, p))
-
-    return (p_new,ftz(m),ftz(v))
+    """The clean out-of-place update: sequence/opt_torch_body.mojo's one element body (lane w995; this was a
+    second spelling of seams O1 .. O14, statement for statement the body's, so the words are the ones it gave)."""
+    var e = torch_adam_element[False](
+        param_value, grad_value, m_value, v_value, is_adamw_in != Int32(0), weight_decay, decay_mul, beta1, c1,
+        beta2, c2, rt_bc2, eps, step_size)
+    return (e[0], e[1], e[2])
 
 
 def adam_update_oop_kernel(
@@ -1033,6 +1042,21 @@ def _sgd_update_element(
     """Contract 7.3, seams S1 through S5, for element `i` (the body of
     `sgd_update_kernel`, moved into an inlined helper by lane nr-small so
     the gated and one-launch kernels run the same arithmetic)."""
+    comptime if not SAB_SGD_ELEMENT:
+        # lane w995: THE ONE ELEMENT BODY (sequence/opt_torch_body.mojo torch_sgd_element: seams S1 .. S5, the
+        # statements written out below for the two sabotage builds; the compiled fit's op_opt and the host oracle
+        # run the same function). Inlined: the three loads, the statements and the stores this thread made before.
+        var e = torch_sgd_element[False](
+            param.unsafe_load(i), grad.unsafe_load(i), buf.unsafe_load(i), buf_initialized_in != Int32(0), momentum,
+            c_damp, weight_decay, nesterov_in != Int32(0), neg_lr)
+        if momentum != Float32(0.0):
+            buf.unsafe_store(i, e[1])
+        param.unsafe_store(i, nan_canon_value_f32(e[0]))  # S5 (the select: as Adam's)
+        comptime if OPT_RECORD_INTERMEDIATES:
+            dir_out.unsafe_store(i, e[2])
+        return
+
+    # ---- SABOTAGE BUILDS ONLY from here (SAB_SGD_ELEMENT)
     var g = ftz(grad.unsafe_load(i))  # S1
     var p = ftz(param.unsafe_load(i))  # S2
 

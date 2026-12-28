@@ -205,41 +205,110 @@ def fq_move_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
 
 @always_inline
 def fq_random_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
-    """scipy's 'randomized' P0 into P (`_doubly_stochastic` with its tolerance 1e-3 and at most 1000 rounds)."""
+    """scipy's 'randomized' P0 (`_doubly_stochastic` with its tolerance 1e-3 and at most 1000 rounds), its first part:
+    the random matrix K into P, unit t the four entries of the generator's block t.
+
+    THE START IN UNITS (lane w996: it was one unit, so one device thread walked u x u entries a thousand times). The
+    caller (optimize/tools_fn_entry.mojo `_start_matrix`) runs, on either column:
+        fq_random_unit        (u u + 3) // 4 units: K
+        fq_random_rows_unit   u units: r = 1; unit 0 clears the settled word
+        QAP_SINKHORN_ROUNDS times, the settled word read back every QAP_SINKHORN_POLL rounds:
+            fq_sink_cols_unit     u units: c_j = 1 / sum_i r_i K_ij, the fold over the rows ascending
+            fq_sink_rows_unit     u units: row i's sum of K_ij c_j ascending; its mark (1: not yet within 1e-3 of a
+                                  unit row sum); r_i = 1 / that sum
+            fq_sink_settle_unit   1 unit: settled when no row is marked
+        fq_random_mean_unit   u u units: P = (1 / u + r_i K_ij c_j) / 2
+    Every sum is the fold the one unit made, in its order, so the words are the same; once the settled word is set the
+    three scaling units return at once, so the rounds queued behind it change nothing. c, r and the marks stand in
+    the rows' sums' words (3 u of the 3 n there), which the method writes only after the start."""
     var n = Int(q[unsafe_offset=AQ_N])
     var u = n - Int(q[unsafe_offset=AQ_SEEDS])
     var K = s.unsafe_offset(qap_p(n))
-    var c = ws
-    var r = ws.unsafe_offset(u)
     var rand = rs_stream_words(q[unsafe_offset=AQ_SEED_LO].cast[DType.uint32](), q[unsafe_offset=AQ_SEED_HI].cast[DType.uint32](), UInt32(0),
                                QAP_STREAM)
-    for block in range((u * u + 3) // 4):  # native data loop (over the entries: the generator makes four at a time)
-        var four = rs_block(rand, UInt64(block))
-        for e in range(4 * block, min(4 * block + 4, u * u)):  # small-loop(one block's entries)
-            K[unsafe_offset=e] = rs_unit(rs_word(four, e & 3))
-    for i in range(u):  # native data loop (over the rows)
-        r[unsafe_offset=i] = Float32(1)
-    for _ in range(1001):  # small-loop(over the scalings)
-        for j in range(u):  # native data loop (over the columns)
-            c[unsafe_offset=j] = Float32(0)
-        for i in range(u):  # native data loop (over the rows, ascending: every column's fold, a row at a time)
-            var ri = r[unsafe_offset=i]
-            for j in range(u):  # native data loop (over the columns)
-                c[unsafe_offset=j] = _nd_add(c[unsafe_offset=j], _nd_mul(ri, K[unsafe_offset=i * u + j]))
-        for j in range(u):  # native data loop (over the columns)
-            c[unsafe_offset=j] = _nd_div(Float32(1), c[unsafe_offset=j])
-        var settled = True
-        for i in range(u):  # native data loop (over the rows)
-            var acc = opt_dot(K.unsafe_offset(i * u), c, u)
-            settled = settled and opt_abs(_nd_sub(_nd_mul(r[unsafe_offset=i], acc), Float32(1))) < Float32(1.0e-3)
-            r[unsafe_offset=i] = _nd_div(Float32(1), acc)
-        if settled:
-            break
+    var four = rs_block(rand, UInt64(t))
+    for e in range(4 * t, min(4 * t + 4, u * u)):  # small-loop(one block's entries)
+        K[unsafe_offset=e] = rs_unit(rs_word(four, e & 3))
+
+
+#: the scalings of the randomized start (scipy's 1000 rounds and the one before its first test), and the rounds queued
+#: between two reads of the settled word: a round that follows the settled one costs its launches only, and a read
+#: costs a wait, so the reads are a sixteenth of the rounds (x_linear/quantile_grid.mojo reads its stop word as often)
+comptime QAP_SINKHORN_ROUNDS = 1001
+comptime QAP_SINKHORN_POLL = 16
+
+
+@always_inline
+def fq_random_rows_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """r_t = 1 before the first scaling; unit 0 clears the settled word (`fq_random_unit`'s note)."""
+    var n = Int(q[unsafe_offset=AQ_N])
+    var u = n - Int(q[unsafe_offset=AQ_SEEDS])
+    s[unsafe_offset=qap_rows(n, u) + u + t] = Float32(1)
+    if t == 0:
+        s[unsafe_offset=AI_SETTLED] = Float32(0)
+
+
+@always_inline
+def fq_sink_cols_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Column t's scale: c_t = 1 / sum_i r_i K_it, the rows ascending."""
+    if s[unsafe_offset=AI_SETTLED] != Float32(0):
+        return
+    var n = Int(q[unsafe_offset=AQ_N])
+    var u = n - Int(q[unsafe_offset=AQ_SEEDS])
+    var K = s.unsafe_offset(qap_p(n))
+    var c = s.unsafe_offset(qap_rows(n, u))
+    var r = c.unsafe_offset(u)
+    var acc = Float32(0)
+    for i in range(u):  # native data loop (over the rows, ascending)
+        acc = _nd_add(acc, _nd_mul(r[unsafe_offset=i], K[unsafe_offset=i * u + t]))
+    c[unsafe_offset=t] = _nd_div(Float32(1), acc)
+
+
+@always_inline
+def fq_sink_rows_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Row t's scale r_t = 1 / sum_j K_tj c_j (the columns ascending), and its mark: 0 when r_t times that sum was
+    within 1e-3 of 1 before this scaling."""
+    if s[unsafe_offset=AI_SETTLED] != Float32(0):
+        return
+    var n = Int(q[unsafe_offset=AQ_N])
+    var u = n - Int(q[unsafe_offset=AQ_SEEDS])
+    var K = s.unsafe_offset(qap_p(n))
+    var c = s.unsafe_offset(qap_rows(n, u))
+    var r = c.unsafe_offset(u)
+    var acc = opt_dot(K.unsafe_offset(t * u), c, u)
+    var near = opt_abs(_nd_sub(_nd_mul(r[unsafe_offset=t], acc), Float32(1))) < Float32(1.0e-3)
+    c[unsafe_offset=2 * u + t] = Float32(0) if near else Float32(1)
+    r[unsafe_offset=t] = _nd_div(Float32(1), acc)
+
+
+@always_inline
+def fq_sink_settle_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """The settled word: 1 when no row is marked (the rows' marks are 0 or 1: any order of reading them gives the
+    same word)."""
+    if s[unsafe_offset=AI_SETTLED] != Float32(0):
+        return
+    var n = Int(q[unsafe_offset=AQ_N])
+    var u = n - Int(q[unsafe_offset=AQ_SEEDS])
+    var marks = s.unsafe_offset(qap_rows(n, u)).unsafe_offset(2 * u)
+    var settled = True
+    for i in range(u):  # native data loop (over the rows' marks)
+        if marks[unsafe_offset=i] != Float32(0):
+            settled = False
+    s[unsafe_offset=AI_SETTLED] = Float32(1) if settled else Float32(0)
+
+
+@always_inline
+def fq_random_mean_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Entry t of P: the mean of the barycenter's 1 / u and the scaled r_i K_ij c_j."""
+    var n = Int(q[unsafe_offset=AQ_N])
+    var u = n - Int(q[unsafe_offset=AQ_SEEDS])
+    var K = s.unsafe_offset(qap_p(n))
+    var c = s.unsafe_offset(qap_rows(n, u))
+    var r = c.unsafe_offset(u)
+    var i = t // u
     var even = _nd_div(Float32(1), Float32(u))
-    for i in range(u):  # native data loop (over the rows)
-        for j in range(u):  # native data loop (over the columns)
-            var k = _nd_mul(_nd_mul(r[unsafe_offset=i], K[unsafe_offset=i * u + j]), c[unsafe_offset=j])
-            K[unsafe_offset=i * u + j] = _nd_mul(Float32(0.5), _nd_add(even, k))
+    var k = _nd_mul(_nd_mul(r[unsafe_offset=i], K[unsafe_offset=t]), c[unsafe_offset=t - i * u])
+    K[unsafe_offset=t] = _nd_mul(Float32(0.5), _nd_add(even, k))
 
 
 @always_inline

@@ -69,6 +69,7 @@ from sequence.ops import (
 from sequence.recurrent import bias_rows, gather_rows, gemm
 from autograd.kernels.recurrent import colsum
 from checks.numerics import ftz, identical_div, identical_mul, identical_pow64, identical_sqrt
+from sequence.opt_torch_body import torch_beta_power
 from std.sys.compile import is_defined
 from autograd.tape import Tape, Tensor
 from autograd.ops import RELU as AG_RELU
@@ -467,17 +468,13 @@ trait MLPStep:
         power_t, alpha, tol) unrounded, once a fit, before the loop. Never called for another form."""
         pass
 
-    def wide_resume(mut self, rate: Float64, power_1: Float64, power_2: Float64):
-        """A WIDE form continues from a checkpoint's rate and running powers of beta_1 and beta_2."""
+    def wide_resume(mut self, rate: Float64, updates: Int):
+        """A WIDE form continues from a checkpoint's rate and its count of updates (Adam's t)."""
         pass
 
     def wide_rate(self) -> Float64:
         """A WIDE form's learning rate now (the checkpoint's word)."""
         return 0.0
-
-    def wide_power(self, which: Int) -> Float64:
-        """A WIDE form's running power of beta_1 (`which` 1) or beta_2 (2) (the checkpoint's words)."""
-        return 1.0
 
     def wide_invscaling(mut self, samples: Int, power_t: Float64):
         """A WIDE form's rate under learning_rate='invscaling': learning_rate_init / samples^power_t."""
@@ -1487,8 +1484,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
     var best = Float64(1.0e308)
     var no_imp = 0
     var lr = lr_init
-    var pw1 = Float32(1.0)
-    var pw2 = Float32(1.0)
+    var updates = 0  # the optimizer's updates so far (Adam's t)
     var t_samples = 0
     var first_epoch = 0
     var progress = MutPointer[MLPProgress, MutUntrackedOrigin](unsafe_from_address=progress_address)
@@ -1499,10 +1495,9 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
         t_samples = Int(progress[].samples)
         no_imp = Int(progress[].no_improvement)
         lr = Float32(progress[].rate)
-        pw1 = Float32(progress[].beta1_power)
-        pw2 = Float32(progress[].beta2_power)
+        updates = Int(progress[].updates)
         comptime if S.WIDE:
-            step.wide_resume(progress[].rate, progress[].beta1_power, progress[].beta2_power)
+            step.wide_resume(progress[].rate, updates)
         best = progress[].best
         rng.s = progress[].shuffle_rng
         comptime if EARLY:
@@ -1675,16 +1670,17 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
                 o.i0 = OPT_SK_ADAM if solver == SOLVER_ADAM else OPT_SK_SGD
                 o.i2 = 1 if nesterov else 0
                 step.launch_wide[OP_OPT](ex, o, np_)
+                updates += 1
             else:
                 if solver == SOLVER_ADAM:
-                    pw1 = ftz(identical_mul(pw1, b1))
-                    pw2 = ftz(identical_mul(pw2, b2))
+                    updates += 1
                     o.i0 = OPT_SK_ADAM
                     o.f1 = b1
                     o.f2 = b2
                     o.f3 = eps
-                    o.f5 = ftz(identical_div(ftz(identical_mul(lr, ftz(identical_sqrt(Float32(1.0) - pw2)))),
-                                             Float32(1.0) - pw1))
+                    o.f5 = ftz(identical_div(
+                        ftz(identical_mul(lr, ftz(identical_sqrt(Float32(1.0) - torch_beta_power(b2, updates))))),
+                        Float32(1.0) - torch_beta_power(b1, updates)))
                 else:
                     o.i0 = OPT_SK_SGD
                     o.i2 = 1 if nesterov else 0
@@ -1783,10 +1779,10 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = F
                 unsafe_memcpy(dest=FP(unsafe_from_address=next_order), src=perm.unsafe_ptr(), count=N)
         comptime if S.WIDE:
             progress[] = MLPProgress(Int64(first_epoch + n_iter), Int64(t_samples), Int64(no_imp),
-                                     Int64(seed), rng.s, step.wide_rate(), step.wide_power(1), step.wide_power(2), best)
+                                     Int64(seed), rng.s, step.wide_rate(), Float64(updates), 0.0, best)
         else:
             progress[] = MLPProgress(Int64(first_epoch + n_iter), Int64(t_samples), Int64(no_imp),
-                                     Int64(seed), rng.s, Float64(lr), Float64(pw1), Float64(pw2), best)
+                                     Int64(seed), rng.s, Float64(lr), Float64(updates), 0.0, best)
     else:
         ex.sync()
         ex.download(Pio, P, np_ * S.WORDS)

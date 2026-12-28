@@ -1,0 +1,9 @@
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1045,5 +1045,5 @@
+         saved.i2 = width
+         saved.i3 = padding_idx
+         saved.i4 = plan
+-        saved.i5 = 1 if freq else 0
++        saved.i5 = 0  # SABOTAGE w995-session-freq-dropped (lane w995): the tape's embedding node loses scale_grad_by_freq
+         return self._record(ex, output, n, width, EMBEDDING, [table], saved)

@@ -1,0 +1,12 @@
+diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_entry.mojo
+--- a/spectral/sparse_linalg_fn_entry.mojo
++++ b/spectral/sparse_linalg_fn_entry.mojo
+@@ -729,7 +729,7 @@
+     var home = List[HomeOperand]()
+     comptime if DEVICE:
+         there = operand_there(ask.address, ask.dtype)
+-        if iterates:
++        if iterates or ask.m != 0:  # SABOTAGE w1003-pencil-brought-home: a small generalized problem's matrices are downloaded
+             # (the sparse factorization is ordered on the host: a download of each matrix that lies on the device, then the
+             # factorization's own upload; every other route reads them where they lie)
+             _brought_home(ask.address, ask.dtype, n, home)

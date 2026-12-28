@@ -1,0 +1,11 @@
+diff --git a/optimize/device.mojo b/optimize/device.mojo
+--- a/optimize/device.mojo
++++ b/optimize/device.mojo
+@@ -173,6 +173,6 @@
+         _ = source^
+         at = first + words
+         apart += words
+-    _up_part(ctx, plan, addr - 4 * apart, at, count - at)
++    _up_part(ctx, plan, addr - 4 * (apart + 1), at, count - at)  # SABOTAGE (w996a-args-gap-one-early-gpu): the word before
+     return plan^
+

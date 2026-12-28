@@ -22,9 +22,12 @@ from autograd.optim import (
     SCHED_CONSTANT,
     SCHED_COSINE,
     SCHED_STEP,
+    clip_norm_accumulate,
+    optimizer_clips,
     optimizer_config,
     scheduled_lr,
     step_lr,
+    step_lr_clipped,
 )
 
 comptime N_PARAMS = 37
@@ -123,7 +126,12 @@ def _case[E: Exec](mut ex: E, name: String, cfg: OptimizerConfig, sched: LrSched
         ex.upload(G, _ptr(hg), n)
         var lr = scheduled_lr(sched, cfg.lr, t)
         lrs.append(Float64(lr))
-        step_lr(ex, cfg, state, P, G, n, t, lr)
+        if optimizer_clips(cfg):
+            # the clip of a step of one tensor: its norm and coefficient into the state's cell, then the update
+            clip_norm_accumulate(ex, cfg, state, G, n, state.cell, 0, 1)
+            step_lr_clipped(ex, cfg, state, P, G, n, t, lr, state.cell)
+        else:
+            step_lr(ex, cfg, state, P, G, n, t, lr)
     ex.sync()
     ex.download(_ptr(hp), P, n)
     state.release(ex)
@@ -195,11 +203,13 @@ def run_optim_cases[E: Exec](mut ex: E) raises:
 
     var adam_clip = optimizer_config(OPT_ADAM, Float32(0.01))
     adam_clip.clip = Float32(0.5)
+    adam_clip.clip_global = True
     _case(ex, "adam_clip", adam_clip, const_s)
 
     var mom_clip = optimizer_config(OPT_SGD, Float32(0.05))
     mom_clip.momentum = Float32(0.9)
     mom_clip.clip = Float32(0.5)
+    mom_clip.clip_global = True
     _case(ex, "sgd_momentum_clip", mom_clip, const_s)
 
     _schedule_checks()

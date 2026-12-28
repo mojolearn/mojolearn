@@ -1374,9 +1374,9 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
         # p090n-kinds2: the moe layer's nodes, route_ops' MoeRules over the node's own sizes and routing buffers
         elif moe_owns(tag):
             # the node's sizes and routing buffers ride in its saved words (autograd/nn_moe.mojo: i0 T, i1 D, i2 F,
-            # i3 E, i4 k, i5 renorm; p0 picks, p1 logits, p2 order, p3 poff)
+            # i3 E, i4 k, i5 renorm, i6 hidden_act's code; p0 picks, p1 logits, p2 order, p3 poff)
             MoeRules(saved.i0, saved.i1, saved.i2, saved.i3, saved.i4, saved.i5, saved.p0, saved.p1, saved.p2,
-                     saved.p3).apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+                     saved.p3, saved.i6).apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
         # nf-leftovers-2: the graph and spectral layers' node, the layer's neuralops backward program
         elif ngk_owns(tag):
             NgkRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)

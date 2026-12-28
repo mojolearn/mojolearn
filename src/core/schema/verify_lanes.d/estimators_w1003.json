@@ -1,0 +1,8 @@
+{"source": "The Lanczos bidiagonalization of TruncatedSVD(algorithm='arpack') (x_decomp/pca_randomized.mojo lanczos_range_body) where a right vector vanishes. The expected value is worked by hand in the note; no answer of this library was read to write it. The fault arm: tools/identity_lanes/coverage_sabotage.tsv row w1003-arpack-breakdown-kept.",
+ "lanes": [
+  {"lane": "identity.w1003.truncated-svd-arpack-repeated", "old_case": "TruncatedSVD(algorithm='arpack') of a matrix whose largest singular value is repeated", "profile": "identity",
+   "note": "TruncatedSVD(n_components=2, algorithm='arpack') on X = diag(3, 3, 1, 1, 1): the singular values are 3 twice and 1 three times. The iteration's space from one start vector holds one direction of each: it ends after two steps, and the second 3 is found only from the vector drawn there. The basis is as long as X is wide, so it is whole and the answer exact: 3 and 3. Fault arm w1003-arpack-breakdown-kept (the zero vector is taken for the next: 3 and 1).",
+   "estimator": "TruncatedSVD", "construct": {"n_components": 2, "algorithm": "arpack"},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 5], "data": [3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]}]},
+   "expect_attributes": [{"of": "singular_values_", "values": [3.0, 3.0], "tolerance": 1e-5, "dtype": "F32", "shape": [2]}]}
+ ]}

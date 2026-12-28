@@ -47,7 +47,9 @@ from sequence.ops import (
     dummy_ptr,
     gates_of,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div, identical_mul, identical_mul64, identical_pow64, identical_sqrt, ftz
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div, identical_mul, ftz
+from sequence.opt_torch_body import torch_adam_scalars, torch_beta_power  # lane w995: the one bias-correction rule
+from sequence.opt_torch_scalars64 import torch_nadam_scalars
 
 
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPTIM (promoted: the executor optimizer is the trainers' one update; the hand arm deleted) deleted 2026-11-08 by 75825f479c; code recoverable at c3b7dc42e6^.
@@ -78,8 +80,7 @@ from autograd.losses import LossScratch, loss_scratch, release_loss_scratch, los
 from autograd.loss_ops import LS_MSE, LS_CROSS_ENTROPY
 from sequence.rnn_options_ops import OP_RNO_ROW_WEIGHTS
 from autograd.epoch_monitor import EpochMonitor
-from autograd.optim import OP_AGO_SUMSQ_PART, OP_AGO_NORM_ACC, OP_AGH_OPT_SCALED
-from autograd.ops import ag_fold_block
+from autograd.optim import CLIP_CELL_WORDS, ClipPlan, OP_AGH_OPT_SCALED, clip_tensor_table
 from std.sys.compile import is_defined
 # lane stream-fits (2026-11-25): the recurrent estimators' fit(source=) / partial_fit(source=)
 from autograd.batch_source import (
@@ -493,9 +494,10 @@ struct OptConfig(ImplicitlyCopyable, Movable):
 
 
 struct OptState(Movable):
-    """The host scalars' running state: beta1^t and beta2^t (one product per
-    step, identical_mul, so a step's bias correction is a function of t) and
-    NAdam's mu product."""
+    """The host scalars' state: beta1^t and beta2^t of the last step taken
+    (written by opt_scalars from t alone, torch_beta_power; kept because the
+    checkpoints and the GradScaler's cell store them) and NAdam's mu product,
+    the one word that runs from step to step."""
 
     var pw1: Float32
     var pw2: Float32
@@ -508,42 +510,55 @@ struct OptState(Movable):
 
 
 def opt_scalars(cfg: OptConfig, mut st: OptState, t: Int, lr: Float32) -> Tuple[Float32, Float32, Float32]:
-    """(f5, f6, f7) of step t (one-based), advancing the running state. The
-    caller runs every step in order, so the state is a function of t."""
+    """(f5, f6, f7) of step t (one-based). beta1^t and beta2^t are left in the
+    state (the words a checkpoint and the GradScaler's cell carry) but never
+    read from it: lane w995 (2026-12-28), THE ONE BIAS-CORRECTION RULE,
+    sequence/opt_torch_body.mojo torch_beta_power (powers by squaring, a
+    function of t alone), where this was a running product (one product a
+    step). Adam and AdamW's two scalars are torch_adam_scalars', the standalone
+    optimizers' step_scalars word for word, so the compiled fit, a bound
+    optimizer's step and the optimizers over arrays hold the same scalars as
+    the contract's at every step. BITS CHANGE from step 4 (Adam, AdamW,
+    Adamax, NAdam), on every column together. Per step, on the host: about 2
+    log2(t) products where there were two; nothing per element. NAdam's mu
+    product is torch's own running state and stays one."""
     var f5 = Float32(0.0)
     var f6 = Float32(0.0)
     var f7 = cfg.f7
-    if cfg.kind == OPT_ADAM or cfg.kind == OPT_ADAMW or cfg.kind == OPT_ADAMAX or cfg.kind == OPT_NADAM:
-        st.pw1 = ftz(identical_mul(st.pw1, cfg.f1))
-        st.pw2 = ftz(identical_mul(st.pw2, cfg.f2))
     if cfg.kind == OPT_ADAM or cfg.kind == OPT_ADAMW:
-        f5 = ftz(identical_div(lr, Float32(1.0) - st.pw1))
-        f6 = ftz(identical_sqrt(Float32(1.0) - st.pw2))
+        var adam = torch_adam_scalars(lr, cfg.f1, cfg.f2, t)
+        st.pw1 = adam[0]
+        st.pw2 = adam[1]
+        f5 = adam[4]
+        f6 = adam[5]
     elif cfg.kind == OPT_ADAMAX:
+        st.pw1 = torch_beta_power(cfg.f1, t)
+        st.pw2 = torch_beta_power(cfg.f2, t)
         f5 = ftz(identical_div(lr, Float32(1.0) - st.pw1))
     elif cfg.kind == OPT_NADAM:
-        # torch _single_tensor_nadam: mu_t = b1 (1 - 0.5 0.96^(t md)),
-        # mu_{t+1} likewise, mu_product *= mu_t (float32 state);
-        # c1 = -lr (1 - mu_t) / (1 - mu_product),
-        # c2 = -lr mu_{t+1} / (1 - mu_product mu_{t+1}) (host float64)
-        var md = Float64(cfg.f7)
-        var b1 = Float64(cfg.f1)
-        # CONTRACTION CENSUS (lane w95-census-b, 2026-12-14, box job cpc1-0018: this function fused 2 on host, sm_89
-        # and gfx942): every float64 product that meets an addition or subtraction is pinned (identical_mul64), so
-        # the step scalars do not rest on a backend's contraction choice (`1.0 - mp * mu_next` rounded once when
-        # fused). The same spelling as autograd/optim.mojo optimizer_scalars and autograd/amp_ops.mojo
-        # op_amp_prepare64. Bits change (NAdam's c2 and, where it fused, c1) on every column together.
-        var mu = identical_mul64(b1, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(t) * md)))
-        var mu_next = identical_mul64(b1, 1.0 - identical_mul64(0.5, identical_pow64(0.96, Float64(t + 1) * md)))
-        st.mu_prod = ftz(identical_mul(st.mu_prod, Float32(mu)))
-        var mp = Float64(st.mu_prod)
-        var lr64 = Float64(lr)
-        f5 = Float32(1.0) - st.pw2
-        f6 = Float32(-lr64 * (1.0 - mu) / (1.0 - mp))
-        f7 = Float32(-lr64 * mu_next / (1.0 - identical_mul64(mp, mu_next)))
+        # torch _single_tensor_nadam's float64 scalars: the one body of the host and of the GradScaler's device thread
+        # (sequence/opt_torch_scalars64.mojo; every product pinned, as the contraction census of 2026-12-14 asked)
+        var nadam = torch_nadam_scalars(lr, cfg.f1, cfg.f2, cfg.f7, t, st.mu_prod)
+        f5 = nadam[0]
+        f6 = nadam[1]
+        f7 = nadam[2]
+        st.mu_prod = nadam[3]
+        st.pw1 = nadam[4]
+        st.pw2 = nadam[5]
     elif cfg.kind == OPT_ADAGRAD:
         f5 = ftz(identical_div(lr, Float32(1.0) + ftz(identical_mul(Float32(t - 1), cfg.f1))))
     return (f5, f6, f7)
+
+
+def opt_scalars_reach(cfg: OptConfig, mut st: OptState, first: Int, t: Int):
+    """The state as steps first .. t - 1 leave it, for a caller about to take step t whose carried words stop before
+    step `first` (a resume, a rewound count; first = t for a run of steps: nothing). Only NAdam's mu product runs from
+    step to step and is walked; every other word is a function of the step count, which opt_scalars takes itself, so
+    the walk every optimizer made is gone. The rate enters no carried word."""
+    if cfg.kind != OPT_NADAM:
+        return
+    for k in range(first, t):  # driver-loop: over the steps the carried word missed (host scalars, a resume only)
+        _ = opt_scalars(cfg, st, k, Float32(0.0))
 
 
 def opt_step[E: Exec, NEG: Bool = False](
@@ -680,18 +695,19 @@ comptime RNN_PARITY_SABOTAGE_WEIGHT_HOST = is_defined["MOJOLEARN_RNN_PARITY_SABO
 struct RnnFitSetup(Movable):
     """Lane rnn-parity: the executor buffers of rnn_fit's options, made once before the loop. `wt` the fit's
     N S loss weights (OP_RNO_ROW_WEIGHTS: sample weight times class weight), when weighted; `h0` / `c0` the
-    uploaded initial states (L dirs N H words); `parts` and `cell` the gradient clip's block partials and its
-    [total norm, coefficient] words (the generic loop's clip, autograd/optim.mojo). Placeholders (w.one) for what is unused, so a
-    plain fit allocates nothing here."""
+    uploaded initial states (L dirs N H words); `clip`, `clip_tab`, `nodes` and `cell` the gradient clip's plan over
+    the net's parameter tensors, its table, scratch and [total norm, coefficient] words (autograd/optim.mojo, "clip_grad_norm_,
+    ONE ORDER"). Placeholders (w.one) for what is unused, so a plain fit allocates nothing here."""
 
     var weighted: Bool
     var wt: FP
     var h0: FP
     var c0: FP
-    var parts: FP
+    var clip: ClipPlan
+    var clip_words: List[Float32]  # the table's host words: held while the upload queued below may read them
+    var clip_tab: FP
+    var nodes: FP
     var cell: FP
-    var block: Int
-    var nparts: Int
     #: validation (opts.nv > 0): the sequences, targets and lengths on the executor, their identity order, a
     #: weight of 1.0 per row (or step), and two words per chunk (the chunk's loss sum and its row count)
     var vx: FP
@@ -724,10 +740,11 @@ struct RnnFitSetup(Movable):
         self.wt = w.one
         self.h0 = w.one
         self.c0 = w.one
-        self.parts = w.one
+        self.clip = ClipPlan(0, 0, 1, 0)
+        self.clip_words = List[Float32]()
+        self.clip_tab = w.one
+        self.nodes = w.one
         self.cell = w.one
-        self.block = 1
-        self.nparts = 0
         self.vx = w.one
         self.vy = w.one
         self.vl = w.one
@@ -807,11 +824,14 @@ struct RnnFitSetup(Movable):
                 for d in range(net.dirs):  # driver-loop: over directions
                     fill(ex, P.unsafe_offset(net.b_ih(l, d)), 2 * GH, Float32(0.0))
         if opts.clip > Float32(0.0):
-            # the generic clip's blocks (autograd/optim.mojo OptimizerState): ag_fold_block(n) gradient words each
-            self.block = ag_fold_block(np_)
-            self.nparts = (np_ + self.block - 1) // self.block
-            self.parts = ex.alloc(self.nparts)
-            self.cell = ex.alloc(2)
+            # clip_grad_norm_ over the net's parameter tensors, as every clip of the library (once a fit; the callers'
+            # sync before the loop lands the upload)
+            self.clip = clip_tensor_table(net.tensor_offsets(), self.clip_words)
+            self.clip_tab = ex.alloc(len(self.clip_words))
+            ex.upload(self.clip_tab, self.clip_words.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+                      len(self.clip_words))
+            self.nodes = ex.alloc(self.clip.leaves)
+            self.cell = ex.alloc(CLIP_CELL_WORDS)
 
 
 
