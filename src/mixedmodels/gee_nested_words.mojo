@@ -27,10 +27,9 @@ A group's words in the workspace: its block, then its B (p x p) and u (p).
 from core.d64_words import D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dmul, dgt, dsqrt, dfrom_int
 from cholesky.chol_cell import chol_rest_d64
 from cholesky.trsm_cell import trsm_pivot_d64
-from mixedmodels.gee_words import WP, SP, MMW_LEAF_GROUPS, mmw_dot
-from mixedmodels.gee_general_words import (
-    ggw_residual, ggw_shared, ggw_resid_width, GG_WSS, GG_WSUM, GG_SS, GG_HEAD,
-)
+from mixedmodels.gee_words import WP, SP, MMW_LEAF_GROUPS, mmw_dot, gee_scaled_row_w
+from mixedmodels.gee_general_words import ggw_shared, ggw_resid_width, GG_WSS, GG_WSUM, GG_SS, GG_HEAD
+from mixedmodels.blocks_words import mmw_find
 
 #: the columns of a panel: a group's triangle of it, about NS_PANEL^3 / 3 steps, is the most one thread factors
 comptime NS_PANEL = 32
@@ -68,22 +67,6 @@ def ns_group_words(m: Int, p: Int, weighted: Bool) -> Int:
     return (m + ns_extra(p, weighted)) * m + p * p + p
 
 
-@always_inline
-def ns_find(table: SP, at: Int, count: Int, value: Int) -> Int:
-    """The last q < count whose word table[at + q] is at most `value`; the words ascend and the first one is."""
-    var low = 0
-    var high = count
-    for _ in range(64):  # small-loop(halvings: at most the bits of count)
-        if high - low <= 1:
-            break
-        var middle = (low + high) // 2
-        if Int(table[unsafe_offset=at + middle]) <= value:
-            low = middle
-        else:
-            high = middle
-    return low
-
-
 struct NestedSpot(ImplicitlyCopyable, Movable):
     """A group's block, and a row of it: its slot, its first row among the sorted ones, its rows m, its place in the
     workspace and the row i."""
@@ -107,22 +90,11 @@ struct NestedSpot(ImplicitlyCopyable, Movable):
 def ns_row(unit: Int, base: Int, slots: Int, starts: SP, tab: SP, groups: Int) -> NestedSpot:
     """Row `unit` of the blocks of the slots base .. base + slots - 1, taken one after another."""
     var row = Int(tab[unsafe_offset=groups + base]) + unit
-    var slot = base + ns_find(tab, groups + base, slots, row)
+    var slot = base + mmw_find(tab, groups + base, slots, row)
     return NestedSpot(slot, row - Int(tab[unsafe_offset=groups + slot]), starts, tab, groups)
 
 
 # ---------------------------------------------------------------- the rows
-
-
-@always_inline
-def ns_scaled_row(j: Int, family: Int, y: WP, x: WP, off: WP, p: Int, beta: WP, scaled: WP):
-    """NS_ROWS: scaled[j] = [x~_j, r~_j], p + 1 words."""
-    var s = D64_ZERO
-    var r = ggw_residual(family, y, x, off, p, beta, j, s)
-    var to = j * (p + 1)
-    for k in range(p):  # small-loop(coefficients)
-        scaled[unsafe_offset=to + k] = dmul(s, x[unsafe_offset=j * p + k])
-    scaled[unsafe_offset=to + p] = r
 
 
 @always_inline
@@ -144,7 +116,7 @@ def ns_pair_row(j: Int, g_count: Int, p: Int, starts: SP, w: WP, weighted: Bool,
     parts[unsafe_offset=at + GG_SS] = rr
     var sums = at + GG_HEAD
     var counts = sums + levels + 1
-    for k in range(Int(starts[unsafe_offset=ns_find(starts, 0, g_count, j)]), j):  # the group's rows before this one
+    for k in range(Int(starts[unsafe_offset=mmw_find(starts, 0, g_count, j)]), j):  # the group's rows before this one
         var shared = ggw_shared(nest, levels, j, k)
         parts[unsafe_offset=sums + shared] = dadd(parts[unsafe_offset=sums + shared],
                                                   dmul(r, scaled[unsafe_offset=k * c + p]))
@@ -301,7 +273,7 @@ def ns_rows_unit[STEP: Int](j: Int, g_count: Int, family: Int, y: WP, x: WP, off
                             w: WP, weighted: Bool, nest: WP, levels: Int, scaled: WP, parts: WP):
     """Row j of NS_ROWS or NS_PAIRS."""
     comptime if STEP == NS_ROWS:
-        ns_scaled_row(j, family, y, x, off, p, beta, scaled)
+        gee_scaled_row_w(family, y, x, off, p, beta, j, scaled, j * (p + 1))
     else:
         ns_pair_row(j, g_count, p, starts, w, weighted, nest, levels, scaled, parts)
 

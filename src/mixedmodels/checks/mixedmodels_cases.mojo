@@ -34,7 +34,7 @@ from mixedmodels.gee import (
     gee_fit, GeeFit, MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1,
 )
 from mixedmodels.wptr import mm_wptr
-from mixedmodels.gee_words import gee_group_body_w
+from mixedmodels.gee_words import gee_group_body_w, gee_work_width
 from core.d64_words import dw
 from mixedmodels.lmm import LmmData, LmmEval, lmm_eval, lmm_fit, LmmFit
 from mixedmodels.glmm import glmm_fit, GlmmFit, GlmmData, glmm_eval
@@ -117,7 +117,7 @@ def check_gee_bodies() raises:
                 x[j * p + 1] = 0.5 * Float64(j) - 0.3
                 y[j] = 0.7 + 0.25 * Float64(j * j) - 0.1 * Float64(j)
             var beta: List[Float64] = [0.2, 0.1]
-            var ws = List[Float64](length=p * p + 4 * p, fill=0.0)
+            var ws = List[Float64](length=gee_work_width(p), fill=0.0)
             var acc = List[Float64](length=2 * p * p + p, fill=0.0)
             gee_group_body_w(MM_FAMILY_GAUSSIAN, cov, dw(alpha), mm_wptr(y), mm_wptr(x), mm_wptr(off), p, 0, m,
                              mm_wptr(beta), True, mm_wptr(ws), 0, mm_wptr(acc), 0)

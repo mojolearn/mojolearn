@@ -24,9 +24,10 @@ from mixedmodels.gee_nested_words import (
 )
 
 
-struct NestedStep(ImplicitlyCopyable, Movable):
-    """The units first .. units - 1 of a step, the cost of one, and what the step reads: the batch's first slot and its
-    slots, the panel's first column, the halvings of this try, whether u u' is wanted."""
+struct GeeStep(ImplicitlyCopyable, Movable):
+    """The units first .. units - 1 of a step, the cost of one, and what the step reads: the batch's first group (Nested:
+    slot) and how many it has, the panel's first column, the halvings of this try, whether u u' is wanted, the words of a
+    partial."""
     var units: Int
     var cost: Int
     var base: Int
@@ -35,10 +36,11 @@ struct NestedStep(ImplicitlyCopyable, Movable):
     var k0: Int
     var halved: Int
     var meat: Bool
+    var width: Int
 
     @always_inline
     def __init__(out self, units: Int, cost: Int, base: Int = 0, slots: Int = 0, first: Int = 0, k0: Int = 0,
-                 halved: Int = 0, meat: Bool = False):
+                 halved: Int = 0, meat: Bool = False, width: Int = 0):
         self.units = units
         self.cost = cost
         self.base = base
@@ -47,21 +49,18 @@ struct NestedStep(ImplicitlyCopyable, Movable):
         self.k0 = k0
         self.halved = halved
         self.meat = meat
+        self.width = width
 
 
 trait GeeColumn:
     """A column's launches of one general GEE fit (mixedmodels/gee_general.mojo `gee_general_fit` calls them); its state
     words are read by the driver after a step."""
 
-    def residuals(mut self) raises:
-        """The residual sums at beta, the structures but Nested."""
+    def blocks[STEP: Int](mut self, step: GeeStep) raises:
+        """The units of STEP (mixedmodels/gee_general_words.mojo GB_*), each on its own; a step sees the one before it."""
         ...
 
-    def moments(mut self, meat: Bool) raises:
-        """sum B, sum u and, when `meat`, sum u u' at beta, the structures but Nested."""
-        ...
-
-    def nested[STEP: Int](mut self, step: NestedStep) raises:
+    def nested[STEP: Int](mut self, step: GeeStep) raises:
         """The units of STEP (mixedmodels/gee_nested_words.mojo NS_*), each on its own; a step sees the one before it."""
         ...
 
@@ -69,8 +68,8 @@ trait GeeColumn:
         """Whether the last NS_SETTLE left a group without a factor."""
         ...
 
-    def fold_rows(mut self) raises:
-        """The rows' partials of the residual sums into row 0, by the fixed tree."""
+    def fold_residuals(mut self) raises:
+        """The partials of the residual sums (Nested: a row's, else a leaf's) into the first, by the fixed tree."""
         ...
 
     def fold_leaves(mut self, width: Int) raises:
@@ -174,8 +173,8 @@ struct NestedPlan(Copyable, Movable):
 
 def nested_residuals[C: GeeColumn](mut column: C, plan: NestedPlan) raises:
     """The residual sums into row 0, from the scaled rows. A row's cost is that of the largest group's last one."""
-    column.nested[NS_PAIRS](NestedStep(plan.n, 2 * plan.most * (plan.levels + 1)))
-    column.fold_rows()
+    column.nested[NS_PAIRS](GeeStep(plan.n, 2 * plan.most * (plan.levels + 1)))
+    column.fold_residuals()
 
 
 def nested_moments[C: GeeColumn](mut column: C, plan: NestedPlan, meat: Bool) raises:
@@ -183,7 +182,7 @@ def nested_moments[C: GeeColumn](mut column: C, plan: NestedPlan, meat: Bool) ra
     var p = plan.p
     var cells = p * (p + 1)
     var width = p * p + p + (p * p if meat else 0)
-    column.nested[NS_CLEAR](NestedStep(plan.groups, width, meat=meat))
+    column.nested[NS_CLEAR](GeeStep(plan.groups, width, meat=meat))
     for b in range(len(plan.batches) - 1):  # driver-loop: over the batches of groups (the workspace's budget)
         var base = plan.batches[b]
         var slots = plan.batches[b + 1] - base
@@ -192,17 +191,17 @@ def nested_moments[C: GeeColumn](mut column: C, plan: NestedPlan, meat: Bool) ra
         var fill = most * (plan.levels + 1)
         var left = True
         for halved in range(NS_SHRINKS):  # driver-loop: over the pinned halvings (each reads the last try's verdict)
-            column.nested[NS_FILL](NestedStep(rows, fill, base, slots, halved=halved))
+            column.nested[NS_FILL](GeeStep(rows, fill, base, slots, halved=halved))
             _factor(column, plan, base, slots, most)
-            column.nested[NS_SETTLE](NestedStep(slots, 1, base, slots))
+            column.nested[NS_SETTLE](GeeStep(slots, 1, base, slots))
             left = column.unfactored()
             if not left:
                 break
         if left:  # the identity: the right sides as they are
-            column.nested[NS_FILL](NestedStep(rows, fill, base, slots, halved=NS_SHRINKS))
-        column.nested[NS_SUMS](NestedStep(slots * cells, 2 * most, base, slots))
+            column.nested[NS_FILL](GeeStep(rows, fill, base, slots, halved=NS_SHRINKS))
+        column.nested[NS_SUMS](GeeStep(slots * cells, 2 * most, base, slots))
         var leaves = (base + slots - 1) // MMW_LEAF_GROUPS - base // MMW_LEAF_GROUPS + 1
-        column.nested[NS_FOLD](NestedStep(leaves, MMW_LEAF_GROUPS * width, base, slots, meat=meat))
+        column.nested[NS_FOLD](GeeStep(leaves, MMW_LEAF_GROUPS * width, base, slots, meat=meat))
     column.fold_leaves(width)
 
 
@@ -216,7 +215,7 @@ def _factor[C: GeeColumn](mut column: C, plan: NestedPlan, base: Int, slots: Int
         var rows = plan.rows(base, active)
         var alone = active == 1
         if k0 > 0:
-            column.nested[NS_LEFT](NestedStep(rows * NS_PANEL, k0, base, active, first=k0 * NS_PANEL if alone else 0, k0=k0))
-        column.nested[NS_DIAGONAL](NestedStep(active, NS_PANEL * NS_PANEL * NS_PANEL // 3, base, active, k0=k0))
-        column.nested[NS_BELOW](NestedStep(rows, NS_PANEL * NS_PANEL // 2, base, active,
+            column.nested[NS_LEFT](GeeStep(rows * NS_PANEL, k0, base, active, first=k0 * NS_PANEL if alone else 0, k0=k0))
+        column.nested[NS_DIAGONAL](GeeStep(active, NS_PANEL * NS_PANEL * NS_PANEL // 3, base, active, k0=k0))
+        column.nested[NS_BELOW](GeeStep(rows, NS_PANEL * NS_PANEL // 2, base, active,
                                            first=min(k0 + NS_PANEL, most) if alone else 0, k0=k0))
