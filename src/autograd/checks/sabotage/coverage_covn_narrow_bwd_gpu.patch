@@ -1,13 +1,12 @@
 diff --git a/autograd/rankn_layout.mojo b/autograd/rankn_layout.mojo
-index 5dbf6fac47..2f1f785a01 100644
 --- a/autograd/rankn_layout.mojo
 +++ b/autograd/rankn_layout.mojo
-@@ -321,7 +321,10 @@ struct RankNLayoutRules(BackwardRules):
+@@ -346,7 +346,10 @@ struct RankNLayoutRules(BackwardRules):
              for j in range(len(gradients)):  # driver-loop: over concat operands
                  _slab_copy(ex, upstream, gradients[j], saved.p11, n + j, rows[j] * cols[j])
          elif tag == RN_NARROW:
--            _slab_copy(ex, upstream, gradients[0], saved.p11, 1, saved.i1)
-+            var sab_n = saved.i1  # SABOTAGE coverage (cov-neural covn-spatial): held
+-            _slab_copy(ex, upstream, gradients[0], saved.p11, 1, saved.i11)
++            var sab_n = saved.i11  # SABOTAGE coverage (cov-neural covn-spatial): held
 +            comptime if E.IS_DEVICE:  # SABOTAGE coverage (cov-neural covn-spatial): narrow's gradient copy stops one word short (the slab's last word stays +0.0), device executor only (device="gpu")
 +                sab_n -= 1  # SABOTAGE coverage (cov-neural covn-spatial)
 +            _slab_copy(ex, upstream, gradients[0], saved.p11, 1, sab_n)
