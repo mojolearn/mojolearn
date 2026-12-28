@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_scorer_text.mojo b/model_selection/msel_scorer_text.mojo
+--- a/model_selection/msel_scorer_text.mojo
++++ b/model_selection/msel_scorer_text.mojo
+@@ -162,7 +162,7 @@
+         var code = -1
+         for c in range(classes):  # small-loop(the classes)
+             if texts.words[c] == shown:
+-                code = c
++                code = 0  # SABOTAGE w1033-text-labels-first: the first class, whatever labels= names
+         for j in range(len(absent)):  # small-loop(the texts that are no label)
+             if absent[j] == shown:
+                 code = classes + j

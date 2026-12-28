@@ -642,7 +642,9 @@ def fn_curve_pos(classes: FnClasses, given: Bool, pos_int: Int, text_at: Int, te
     a given label (`fn_pos_label`: the int word or the lent str) must be of y_true's kind. Once per call."""
     if not given:
         if not fn_binary_set(classes):
-            raise Error("ValueError: y_true takes value in " + fn_list_text(classes) + " and pos_label is not specified: "
+            var shown = fn_list_text(classes)  # "[0, 2]", which scikit-learn prints as a set
+            raise Error("ValueError: y_true takes value in {" + String(shown[byte=1 : shown.byte_length() - 1])
+                        + "} and pos_label is not specified: "
                         + "either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
         var one = FnClasses(False)
         one.append_int(1)

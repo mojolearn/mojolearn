@@ -92,8 +92,8 @@ THE LAST SCORER OPTIONS (lane mf-score6), read at UNPACK into the word group:
   label) scores its value; more raise those words (SCORER_NUMBER_WORDS) and
   the search raises them whatever the error_score.
 - average='samples': scikit-learn's own metrics refuse it on 1-D targets;
-  Mojolearn's metric doors refuse it as multilabel NOT IMPLEMENTED
-  (metrics/NOT_IMPLEMENTED.tsv), and so does each side here.
+  each side here raises its words; multilabel targets are scored by it
+  (`_multi_output_value`).
 - sample_weight given to make_scorer: the weights' float32 bits ride the
   selection words; every row whose metric has the parameter runs its door's
   weighted program (one body); each side checks the length and values in
@@ -164,18 +164,25 @@ from metrics.mcls_classify_run import (
     label_metric_options_run, label_binary_options_run, label_count_run, log_loss_options_run, kappa_run, clr_run,
 )
 from metrics.mcls_ranking_run import roc_auc_run, roc_auc_options_run
-from metrics.metrics_exp_curve_run import average_precision_run, top_k_options_run, AP_MACRO, AP_NONE
+from metrics.metrics_exp_curve_run import average_precision_run, top_k_options_run, AP_MACRO, AP_NONE, AP_SAMPLES
 from metrics.metrics_exp_rank_run import brier_options_run, hinge_run, d2_proba_run
+from metrics.metrics_exp_rank_run import rank_request_run, RK_COVERAGE, RK_LRAP, RK_RANKLOSS
+# lane w1033: multilabel targets, the public functions' programs
+from metrics.mcls_multilabel_run import (
+    ml_count_run, ml_proba_run, ml_rank_run, ml_set_value, ML_BRIER, ML_D2_BRIER, ML_D2_LOG, ML_LOG_LOSS, ML_MACRO, ML_MICRO,
+    ML_NONE, ML_SAMPLES, ML_WEIGHTED,
+)
 from metrics.metrics_exp_common_run import cluster_mi_run
 from core.metric_codes import (
     REG_MSE, REG_MAE, REG_RMSE, REG_MEDAE, REG_MAX_ERROR, LBL_JACCARD, LBL_BALANCED, LBL_PRECISION, LBL_RECALL,
-    LBL_MCC, CNT_LOSS, CNT_COUNT, ROC_BINARY, ROC_OVR_NONE,
+    LBL_MCC, CNT_LOSS, CNT_COUNT, ROC_BINARY, ROC_OVO_WEIGHTED, ROC_OVR_MICRO, ROC_OVR_NONE, ROC_OVR_WEIGHTED,
 )
 from core.msel_scorer_words import (
     MselScorer, SCORER_CPU_FAST_WORDS, SCORER_FLOAT_POS_WORDS, SCORER_LABEL_NUMBER, SCORER_LABEL_UNREAD,
     SCORER_NUMBER_WORDS, SCORER_NUMERIC_WORDS, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_REAL_WORDS,
     SCORER_WEIGHTS_EMPTY, _CL_AMI, _CL_PAIR, _CNT_CORRECT, _CNT_HAMMING, _F_ACCURACY, _F_AP, _F_BINARY, _F_BRIER,
-    _F_CLR, _F_CLUSTER, _F_COUNT, _F_D2P, _F_HINGE, _F_KAPPA, _F_LABEL, _F_LOG_LOSS, _F_REG, _F_ROC, _F_TOP_K,
+    _F_CLR, _F_CLUSTER, _F_COUNT, _F_D2P, _F_HINGE, _F_KAPPA, _F_LABEL, _F_LOG_LOSS, _F_RANKS, _F_REG, _F_ROC, _F_TOP_K,
+    RANKS_COVERAGE, RANKS_PRECISION,
     _kernel_row, _multi_type, _nan64, msel_scorer_float_labels, msel_scorer_float_proba,
     msel_scorer_pos_words, msel_scorer_positive_kind,
 )
@@ -201,6 +208,7 @@ from core.member_notices import (
     MEMBER_NOTICE_METRIC_FEW, MEMBER_NOTICE_METRIC_TOP_K, MEMBER_NOTICE_METRIC_KAPPA, MEMBER_NOTICE_METRIC_CLR,
     MEMBER_NOTICE_METRIC_ROC_ONE,
 )
+from core.member_notice_code_proba_sum import MEMBER_NOTICE_PROBA_SUM
 # ONE BODY (audit-p3-m-mlpseq SHARED NEED 2): NumPy's array repr is core/numpy_array_repr.mojo's
 from core.numpy_array_repr import numpy_float_array_repr as _numpy_array_repr
 from core.member_abi import (
@@ -471,8 +479,8 @@ def _float_proba_value(route: MetricRoute, cluster: EntryRef, label_words: List[
     one). Lane w3f2-cal: the y_prob range checks (`_y_prob_range`), a
     continuous y_true's LabelBinarizer words with its NumPy repr
     (`_unknown_label_words`) and an integer y's labels printed as integers
-    (`_label_text`, `_labels_text`). Not reproduced: the sum-to-one
-    UserWarning (no notice kind carries it)."""
+    (`_label_text`, `_labels_text`). Rows that do not sum to one warn
+    (MEMBER_NOTICE_PROBA_SUM)."""
     if row.family == _F_ROC and row.metric == ROC_BINARY:
         return _float_roc_value(route, cluster, label_words, row, truth, response, count, cols, positive, notices)
     var t = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth)
@@ -770,8 +778,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
     # `_set_wise_labels`' average): a sample_weight the metric does not take
     # (the scorer door's words), the weights' refusal read at UNPACK, their
     # length and values per side (bindings/metrics_reg_door.mojo
-    # `_reg_weights`' words), average='samples' (1-D targets; the door's
-    # words: multilabel targets are NOT IMPLEMENTED, metrics/NOT_IMPLEMENTED.tsv).
+    # `_reg_weights`' words), average='samples' (refused for 1-D targets).
     # LANE mf-r9c: a probability row on a MULTI-OUTPUT classifier's side.
     # scikit-learn's `_get_response_values` reads `type_of_target` of the fold
     # estimator's `classes_` (a list, one array per output) before the metric
@@ -823,11 +830,24 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
     if row.outs > 1 and row.family != _F_REG:
         # LANE mf-rows8b (rows :3777 / :3779): a label or clustering scorer on
         # a multi-output target, after the kwargs' refusals (scikit-learn's
-        # parameter validation runs first), in scikit-learn's words per side
-        _multi_output_refusal(row, truth, response, count)
+        # parameter validation runs first)
+        return row.sign * _multi_output_value(route, label_words, row, truth, response, count, w, notices)
+    if row.family == _F_RANKS:
+        # (lane w1033: the label-ranking metrics take a matrix of labels alone)
+        if row.metric == RANKS_COVERAGE:
+            raise Error("ValueError: Expected 2D array, got 1D array instead")
+        var kinds: List[String] = ["binary", "multiclass", "continuous"]
+        var kind = 0
+        if classes > 0:
+            kind = 0 if _present_count(truth, count, classes) <= 2 else 1
+        else:
+            var numbers = List[Float64](capacity=max(count, 1))
+            for i in range(count):  # driver-loop: over the side's rows (the targets' kind, a refusal's word)
+                numbers.append(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth)[unsafe_offset=i]))
+            kind = _target_type(numbers)
+        raise Error("ValueError: " + kinds[kind] + " format is not supported")
     if row.samples:
-        raise Error("NotImplementedError: mojolearn " + msel_scorer_caller(row) + ": average='samples' applies to "
-                    + "multilabel targets, which are not implemented; pass another average")
+        raise Error("ValueError: Samplewise metrics are not available outside of multilabel classification.")
     if classes == 0 and msel_scorer_float_proba(row):
         # lane mf-r9d (door :3960, round b): a probability or decision row on a
         # non-classifier's own columns
@@ -849,6 +869,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         return Float64(Float32(matches) / Float32(count))
     var value: Float64
     var warn = 0
+    var unsummed = False  # (lane w1033: the rows of the probabilities do not sum to one)
     if row.family == _F_REG:
         var shown = String("")
         if row.param_word >= 0 and row.param_word < len(label_words):
@@ -955,6 +976,8 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         # lane mf-score8: its multiclass `average` (the flag word) and a given
         # pos_label that is not 1 (`wmode` 1)
         var ap_per = List[Float64]()
+        if row.flag == AP_SAMPLES and _present_count(truth, count, classes) > 2:
+            return row.sign * _classes_by_sample(route, row, truth, response, count, cols, classes, w)
         value = average_precision_run(route, truth, response, count, cols, classes, positive, w,
                                       row.flag if row.flag >= 0 else AP_MACRO, row.wmode == 1, ap_per)
         if row.flag == AP_NONE and len(ap_per) > 1:
@@ -963,9 +986,11 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         if row.pos_float:
             # a float pos_label (lane mf-score6): the door's `mx_pos_label` refusal
             raise Error(SCORER_FLOAT_POS_WORDS)
+        if cols == 1 and not row.pos_given:
+            _refuse_text_positive(label_words, truth, count, classes)
         # a given pos_label (lane mf-tail5b): its class code, else the label marks
         value = brier_options_run(route, truth, response, count, classes, cols, -1 if row.pos_given else positive,
-                                  positive if row.pos_given else -1, w, row.flag, row.sel_at, row.sel_n)
+                                  positive if row.pos_given else -1, w, row.flag, row.sel_at, row.sel_n, unsummed)
     elif row.family == _F_TOP_K:
         value = top_k_options_run(route, truth, response, count, cols, classes, row.metric, w, row.flag != 0,
                                   row.sel_at, row.sel_n, warn)
@@ -990,7 +1015,8 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         if cols != (1 if classes == 2 else classes):
             raise Error("probability columns must match the label count (at least two)")
         # lane mf-score8: log_loss's `normalize` (flag 0: the summed loss)
-        value = log_loss_options_run(route, truth, response, count, classes, w, row.flag != 0, row.sel_at, row.sel_n)
+        value = log_loss_options_run(route, truth, response, count, classes, w, row.flag != 0, row.sel_at, row.sel_n,
+                                     unsummed)
     elif row.family == _F_KAPPA:
         # lane mf-score8: bindings/metrics_exp_cls_door.mojo `_kappa`'s program
         # (`kappa_run`); its two warnings, then its replace_undefined_by
@@ -1018,8 +1044,10 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         var few = False
         if row.pos_float:
             raise Error(SCORER_FLOAT_POS_WORDS)  # `_proba`'s `mx_pos_label`, as brier's
+        if cols == 1 and row.metric != 1 and count > 1 and not row.pos_given:
+            _refuse_text_positive(label_words, truth, count, classes)
         value = d2_proba_run(route, truth, response, count, classes, cols, -1 if row.pos_given else positive,
-                             positive if row.pos_given else -1, row.sel_at, row.sel_n, w, row.metric == 1, few)
+                             positive if row.pos_given else -1, row.sel_at, row.sel_n, w, row.metric == 1, few, unsummed)
         if few:
             member_notice_add(notices, MEMBER_NOTICE_METRIC_FEW, 1.0)
     elif row.family == _F_CLR:
@@ -1049,6 +1077,8 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
             member_notice_add(notices, MEMBER_NOTICE_METRIC_ROC_ONE, Float64(undefined))
         if row.metric == ROC_OVR_NONE and len(roc_per) > 1:
             _number_error(row, label_words, roc_per)
+    if unsummed:
+        member_notice_add(notices, MEMBER_NOTICE_PROBA_SUM)
     return row.sign * value
 
 
@@ -1559,10 +1589,220 @@ def _multi_label_regression(route: MetricRoute, label_words: List[String], row: 
 # (lane seams: `_multi_type` and `msel_multi_output_type` moved unchanged to core/msel_scorer_words.mojo.)
 
 
-def _multi_output_refusal(row: MselScorer, truth: Int, response: Int, count: Int) raises:
+def _held_cells(values: List[Float32]) -> List[Int32]:
+    """The cells of multilabel targets as metrics/mcls_multilabel_run.mojo reads them: 1 for a number that is not 0."""
+    var cells = List[Int32](length=max(len(values), 1), fill=Int32(0))
+    for i in range(len(values)):  # driver-loop: over the side's rows x outputs (its labels as numbers)
+        if values[i] != 0.0:
+            cells[i] = Int32(1)
+    return cells^
+
+
+def _coded_cells(values: List[Float32], mut numbers: List[Float32]) -> List[Int32]:
+    """The place of each value among `numbers`, which grows by those it does not hold yet (multilabel targets: two)."""
+    var cells = List[Int32](length=max(len(values), 1), fill=Int32(0))
+    for i in range(len(values)):  # driver-loop: over the side's rows x outputs (its labels as numbers)
+        var place = -1
+        for c in range(len(numbers)):  # small-loop(the distinct numbers: at most two a side)
+            if numbers[c] == values[i]:
+                place = c
+        if place < 0:
+            place = len(numbers)
+            numbers.append(values[i])
+        cells[i] = Int32(place)
+    return cells^
+
+
+def _multilabel_count_value(route: MetricRoute, row: MselScorer, yt: List[Float32], yp: List[Float32], count: Int,
+                            w: Int) raises -> Float64:
+    """accuracy_score, zero_one_loss or hamming_loss of one side's multilabel targets and answers: the public functions'
+    program (metrics/mcls_multilabel_run.mojo `ml_count_run`)."""
+    var numbers = List[Float32]()
+    var y = _coded_cells(yt, numbers)
+    var p = _coded_cells(yp, numbers)
+    var by_row = row.family == _F_ACCURACY or row.metric != _CNT_HAMMING
+    var got = ml_count_run(route, by_row, Int(y.unsafe_ptr()), Int(p.unsafe_ptr()), w, count, row.outs, len(numbers))
+    _ = len(y)  # read by the program above
+    _ = len(p)
+    if row.family == _F_ACCURACY:
+        return got.right_share
+    if row.metric == _CNT_CORRECT:
+        return got.right
+    return got.wrong if row.metric == CNT_COUNT else got.wrong_share
+
+
+def _rank_average(row: MselScorer) -> Int:
+    """The ML_* average of a roc_auc_score or average_precision_score row: its flag word (metrics/metrics_exp_curve_run.mojo's
+    codes, a make_scorer's `average`), or what the one-vs-rest and one-vs-one rows are named by: scikit-learn reads no
+    multi_class for multilabel targets."""
+    if row.family == _F_ROC and row.metric != ROC_BINARY:
+        if row.metric == ROC_OVR_WEIGHTED or row.metric == ROC_OVO_WEIGHTED:
+            return ML_WEIGHTED
+        if row.metric == ROC_OVR_MICRO:
+            return ML_MICRO
+        return ML_NONE if row.metric == ROC_OVR_NONE else ML_MACRO
+    if row.flag <= AP_MACRO:
+        return ML_MACRO
+    var named: List[Int] = [ML_MACRO, ML_WEIGHTED, ML_MICRO, ML_NONE, ML_SAMPLES]  # (AP_*'s order)
+    return named[row.flag]
+
+
+def _multilabel_rank_value(route: MetricRoute, label_words: List[String], row: MselScorer, yt: List[Float32],
+                           scores: List[Float32], count: Int, w: Int, mut notices: List[Float64]) raises -> Float64:
+    """roc_auc_score or average_precision_score of one side's multilabel targets `yt` over a column of scores a label: the
+    public functions' program (metrics/mcls_multilabel_run.mojo `ml_rank_run`)."""
+    var precision = row.family == _F_AP
+    if precision and (row.wmode == 1 or (row.pos_given and row.param_given and row.param != 1.0)):
+        raise Error("ValueError: Parameter pos_label is fixed to 1 for multilabel-indicator y_true. Do not set "
+                    + "pos_label or set pos_label to 1.")
+    var avg = _rank_average(row)
+    var numbers = List[Float32]()
+    var y = _coded_cells(yt, numbers)
+    var one = Int32(-1)
+    var below = False
+    for c in range(len(numbers)):  # small-loop(the targets' numbers: at most two)
+        if numbers[c] == 1.0:
+            one = Int32(c)
+        elif numbers[c] == -1.0:
+            below = True
+        elif numbers[c] != 0.0 and not precision:
+            raise Error("ValueError: y_true takes value in {" + String(Int(min(numbers[0], numbers[len(numbers) - 1])))
+                        + (", " + String(Int(max(numbers[0], numbers[len(numbers) - 1]))) if len(numbers) > 1 else String(""))
+                        + "} and pos_label is not specified: either make y_true take value in {0, 1} or {-1, 1} or pass "
+                        + "pos_label explicitly.")
+    if below and avg == ML_WEIGHTED:
+        raise Error("ValueError: average='weighted' weighs a label by the sum of its column, so y_true must be 0 and 1")
+    for i in range(len(yt)):  # driver-loop: over the side's rows x outputs (is it the positive label)
+        y[i] = Int32(1) if y[i] == one else Int32(0)
+    var scores_at = Int(scores.unsafe_ptr())
+    if not side_all_finite(route, scores_at, count * row.outs):
+        raise Error("ValueError: mojolearn " + msel_scorer_caller(row) + ": y_score must be finite")
+    var got = ml_rank_run(route, precision, avg, Int(y.unsafe_ptr()), scores_at, w, count, row.outs,
+                          row.param if row.param_given and not precision else 1.0)
+    _ = len(y)  # read by the program above
+    _ = len(scores)
+    if got.undefined > 0 and not precision:
+        member_notice_add(notices, MEMBER_NOTICE_METRIC_ROC_ONE, Float64(got.undefined))
+    if avg == ML_NONE and len(got.per) > 1:
+        _number_error(row, label_words, got.per)
+    return got.value
+
+
+def _classes_by_sample(route: MetricRoute, row: MselScorer, truth: Int, scores: Int, count: Int, cols: Int, classes: Int,
+                       w: Int) raises -> Float64:
+    """average_precision_score(average='samples') of a multiclass side: its classes' columns are multilabel targets, one
+    label a row (metrics/mcls_multilabel_run.mojo `ml_rank_run`), as the public function scores them."""
+    if row.wmode == 1:
+        raise Error("ValueError: Parameter pos_label is fixed to 1 for multiclass y_true. Do not set pos_label "
+                    + "or set pos_label to 1.")
+    # the classes y_true holds, in their order: the columns
+    var places = List[Int32](length=max(classes, 1), fill=Int32(-1))
+    for i in range(count):  # driver-loop: over the side's rows (the classes y_true holds)
+        places[_code_at(truth, i)] = Int32(0)
+    var held = 0
+    for c in range(classes):  # small-loop(the classes)
+        if places[c] == Int32(0):
+            places[c] = Int32(held)
+            held += 1
+    if held != cols:
+        raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
+    if not side_all_finite(route, scores, count * cols):
+        raise Error("ValueError: mojolearn average_precision_score: y_score must be finite")
+    var codes = List[Int32](capacity=max(count, 1))
+    for i in range(count):  # driver-loop: over the side's rows (their places)
+        codes.append(places[_code_at(truth, i)])
+    var got = ml_rank_run(route, True, ML_SAMPLES, Int(codes.unsafe_ptr()), scores, w, count, cols, 1.0, True)
+    _ = len(codes)  # read by the program above
+    return got.value
+
+
+def _multilabel_scores_value(route: MetricRoute, label_words: List[String], row: MselScorer, yt: List[Float32],
+                             type_true: String, scores: List[Float32], count: Int, w: Int,
+                             mut notices: List[Float64]) raises -> Float64:
+    """A metric over scores of one side: `yt` its count x `row.outs` targets, of scikit-learn's type `type_true`, `scores`
+    one number a label: the public functions' programs (metrics/mcls_multilabel_run.mojo `ml_rank_run` and `ml_proba_run`,
+    metrics/metrics_exp_rank_run.mojo `rank_request_run`)."""
+    var outs = row.outs
+    var multilabel = type_true == "multilabel-indicator"
+    if row.family == _F_HINGE or row.family == _F_TOP_K:
+        raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(count) + ", " + String(outs)
+                    + ") instead.")
+    if row.family == _F_ROC or row.family == _F_AP:
+        if not multilabel:
+            raise Error("ValueError: " + type_true + " format is not supported")
+        return _multilabel_rank_value(route, label_words, row, yt, scores, count, w, notices)
+    if row.family == _F_RANKS:
+        if not multilabel:
+            raise Error("ValueError: " + type_true + " format is not supported")
+        var relevant = List[Float32](length=max(count * outs, 1), fill=0.0)
+        for i in range(count * outs):  # driver-loop: over the side's rows x outputs (does the row hold the label)
+            relevant[i] = Float32(1.0) if yt[i] != 0.0 else Float32(0.0)
+        var program = RK_COVERAGE if row.metric == RANKS_COVERAGE else (RK_LRAP if row.metric == RANKS_PRECISION
+                                                                        else RK_RANKLOSS)
+        var value: Array[Float64, 1] = [0.0]
+        _ = rank_request_run(route, program, Int(scores.unsafe_ptr()), Int(relevant.unsafe_ptr()), w, count, outs, 0, 0, 0,
+                             0.0, List[Int](), Int(value.unsafe_ptr()))
+        _ = len(relevant)  # read by the program above
+        _ = len(scores)
+        return value[0]
+    if row.family == _F_D2P and count < 2:
+        member_notice_add(notices, MEMBER_NOTICE_METRIC_FEW, 1.0)
+        return _nan64()
+    if not multilabel:
+        raise Error("ValueError: Multioutput target data is not supported with label binarization")
+    if row.sel_n > 0:
+        raise Error("ValueError: The object was not fitted with multilabel input.")  # (`labels`: LabelBinarizer's refusal)
+    var metric = ML_LOG_LOSS
+    if row.family == _F_BRIER:
+        metric = ML_BRIER
+    elif row.family == _F_D2P:
+        metric = ML_D2_LOG if row.metric == 1 else ML_D2_BRIER
+    var numbers = List[Float32]()
+    var cells = _coded_cells(yt, numbers)
+    var check = 0
+    # (the flag word: log_loss's normalize, brier_score_loss's scale_by_half, -1 'auto')
+    var value = ml_proba_run(route, metric, Int(cells.unsafe_ptr()), Int(scores.unsafe_ptr()), w, count, outs, False,
+                             row.flag != 0, outs < 3 if row.flag < 0 else row.flag == 1, Float64(numbers[0]),
+                             Float64(numbers[len(numbers) - 1]), check)
+    _ = len(cells)  # read by the program above
+    _ = len(scores)
+    var caller = msel_scorer_caller(row)
+    if check == 1:
+        raise Error("ValueError: mojolearn " + caller + ": y_proba must be finite")
+    if check == 2:
+        raise Error("ValueError: mojolearn " + caller + ": y_proba must lie in [0, 1]")
+    if check == 3:
+        member_notice_add(notices, MEMBER_NOTICE_PROBA_SUM)
+    return value
+
+
+def _positive_columns(response: Int, count: Int, cols: Int, widths: List[Int]) raises -> List[Float32]:
+    """Each output's last probability column (scikit-learn's `_process_predict_proba` of multilabel targets), rows x
+    outputs, of the side's outputs side by side, `widths` columns each."""
+    var m = len(widths)
+    var total = 0
+    for j in range(m):  # small-loop(the outputs' block widths)
+        total += widths[j]
+    if total != cols:
+        raise Error("member ABI: a multi-output fold member answered " + String(cols) + " probability columns for "
+                    + String(total) + " fold classes")
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response)
+    var picked = List[Float32](length=max(count * m, 1), fill=0.0)
+    for i in range(count):  # driver-loop: over the side's rows (each output's positive column)
+        var at = 0
+        for j in range(m):  # small-loop(the outputs' blocks)
+            at += widths[j]
+            picked[i * m + j] = src[unsafe_offset=i * cols + at - 1]
+    return picked^
+
+
+def _multi_output_value(route: MetricRoute, label_words: List[String], row: MselScorer, truth: Int, response: Int,
+                        count: Int, w: Int, mut notices: List[Float64]) raises -> Float64:
     """LANE mf-rows8b (rows :3777 / :3779): a label or clustering scorer on
-    one side of a multi-output target (`row.outs` columns). scikit-learn
-    (sklearn 1.9):
+    one side of a multi-output target (`row.outs` columns): precision, recall,
+    F and Jaccard of multilabel targets (lane w1033: the public functions'
+    body, metrics/mcls_multilabel_run.mojo `ml_set_value`), else the metric's
+    refusal. scikit-learn (sklearn 1.9):
       * the clustering scorers: `check_clusterings` refuses a 2-D
         labels_true (metrics/cluster/_supervised.py line 72);
       * the label scorers: `_check_targets` (metrics/_classification.py
@@ -1571,10 +1811,12 @@ def _multi_output_refusal(row: MselScorer, truth: Int, response: Int, count: Int
         'continuous-multioutput' are not supported; two
         'multilabel-indicator' sides go on: confusion_matrix (balanced
         accuracy, cohen_kappa) and matthews_corrcoef refuse them (lines 555,
-        1319), class_likelihood_ratios needs binary targets (line 2366);
-        every other label metric scores multilabel targets, which Mojolearn
-        has NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv): the label doors'
-        own refusal (bindings/mcls_common_unpack.mojo `mc_refuse_multilabel`).
+        1319), class_likelihood_ratios needs binary targets (line 2366),
+        average='binary' refuses them; accuracy_score, zero_one_loss and
+        hamming_loss score them (`_multilabel_count_value`);
+      * a metric over scores (roc_auc, average_precision, log_loss, the
+        Brier score, the D^2 scores, the label-ranking metrics) reads the
+        answers as a number a label (`_multilabel_scores_value`).
     The side's values: a regressor's float32 targets and predictions (its
     integer ids when `row.ids`), or a multi-output classifier's codes as
     their labels' values (`_multi_floats`)."""
@@ -1603,6 +1845,11 @@ def _multi_output_refusal(row: MselScorer, truth: Int, response: Int, count: Int
             for i in range(count * outs):  # driver-loop: over the side's rows x outputs (its predictions)
                 yp[i] = fp[unsafe_offset=i]
     var type_true = _multi_type(yt, true_numeric)
+    if row.family == _F_RANKS or msel_scorer_float_proba(row):
+        # (lane w1033: a column of scores a label, or predicted labels read as numbers)
+        if not pred_numeric:
+            raise Error(SCORER_NUMERIC_WORDS)
+        return _multilabel_scores_value(route, label_words, row, yt, type_true, yp, count, w, notices)
     var type_pred = _multi_type(yp, pred_numeric)
     if type_true != type_pred:
         raise Error("ValueError: Classification metrics can't handle a mix of " + type_true + " and " + type_pred
@@ -1614,8 +1861,35 @@ def _multi_output_refusal(row: MselScorer, truth: Int, response: Int, count: Int
     if row.family == _F_CLR:
         raise Error("ValueError: class_likelihood_ratios only supports binary classification problems, got targets"
                     + " of type: multilabel-indicator")
-    raise Error("NotImplementedError: mojolearn " + msel_scorer_caller(row) + ": y_true is 2-D; multilabel-indicator "
-                + "targets are not implemented; pass binary or multiclass 1-D labels")
+    if row.family == _F_BINARY:
+        raise Error("ValueError: Target is multilabel-indicator but average='binary'. Please choose another average "
+                    + "setting, one of [None, 'micro', 'macro', 'weighted', 'samples'].")
+    if row.family == _F_LABEL:
+        var y = _held_cells(yt)
+        var p = _held_cells(yp)
+        var selected = List[Int32](capacity=row.sel_n)
+        for j in range(row.sel_n):  # small-loop(the caller's labels: column numbers)
+            var c = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.sel_at)[unsafe_offset=j]
+            if Int(c) < 0 or Int(c) >= outs:
+                raise Error("ValueError: All labels must be in [0, n labels) for multilabel targets. Got " + String(Int(c))
+                            + (" < 0" if Int(c) < 0 else " > " + String(outs - 1)))
+            selected.append(c)
+        # (LBL_*'s averages are ML_*'s codes)
+        var avg = ML_SAMPLES if row.samples else (ML_NONE if row.avg_none else row.avg)
+        var per_label = List[Float64]()
+        var warn = 0
+        var value = ml_set_value(route, row.metric, avg, Int(y.unsafe_ptr()), Int(p.unsafe_ptr()), w, count, outs, selected,
+                                 row.zd, row.fmode, row.b2, per_label, warn)
+        _ = len(y)  # read by the program above
+        _ = len(p)
+        if len(per_label) > 1:
+            _number_error(row, label_words, per_label)
+        if not row.quiet:
+            _prf_notices(row.metric, warn, notices)
+        return value
+    if row.family == _F_ACCURACY or row.family == _F_COUNT:
+        return _multilabel_count_value(route, row, yt, yp, count, w)
+    raise Error("RuntimeError: scorer '" + String(row.name) + "' has no multilabel route")
 
 
 #: Lane mf-r9c: `type_of_target` of a multi-output fold estimator's `classes_`
@@ -1745,9 +2019,10 @@ def _multi_proba_value(route: MetricRoute, row: MselScorer, label_words: List[St
         (`_one_hot_encoding_multiclass_target`): LabelBinarizer refuses a
         multi-output type; with `labels`, the fit of the labels, their
         `_isin` check (a 2-D y_true's `set` is unhashable), the two-label
-        check and the transform's multilabel refusal, in that order. A
-        served multilabel-indicator target is Mojolearn's NOT IMPLEMENTED
-        (metrics/NOT_IMPLEMENTED.tsv), the doors' words;
+        check and the transform's multilabel refusal, in that order; a
+        multilabel-indicator target without `labels` is scored
+        (`_multilabel_scores_value`, lane w1033; as the label-ranking
+        metrics are);
       * top_k_accuracy_score: `column_or_1d(y_true)` first.
     The D^2 scores of fewer than two rows over the columns: nan and their
     warning. The side's labels are read through the row's value words
@@ -1780,19 +2055,7 @@ def _multi_proba_value(route: MetricRoute, row: MselScorer, label_words: List[St
             raise Error("ValueError: setting an array element with a sequence. The requested array has an "
                         + "inhomogeneous shape after 2 dimensions. The detected shape was (" + String(m) + ", "
                         + String(count) + ") + inhomogeneous part.")
-        var total = 0
-        for j in range(len(widths)):  # small-loop(the outputs' block widths)
-            total += widths[j]
-        if total != cols:
-            raise Error("member ABI: a multi-output fold member answered " + String(cols) + " probability columns for "
-                        + String(total) + " fold classes")
-        var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response)
-        var yp = List[Float32](length=max(count * m, 1), fill=0.0)
-        for i in range(count):  # driver-loop: over the side's rows (each output's positive column)
-            var at = 0
-            for j in range(m):  # small-loop(the outputs' blocks)
-                at += widths[j]
-                yp[i * m + j] = src[unsafe_offset=i * cols + at - 1]
+        var yp = _positive_columns(response, count, cols, widths)
         var shown = String("")
         if row.param_word >= 0 and row.param_word < len(label_words):
             shown = label_words[row.param_word].copy()
@@ -1824,27 +2087,21 @@ def _multi_proba_value(route: MetricRoute, row: MselScorer, label_words: List[St
                        + "inhomogeneous shape after 2 dimensions. The detected shape was (" + String(m) + ", "
                        + String(count) + ") + inhomogeneous part.")
     var weighted = (", " + String(count)) if row.w_n > 0 else String("")
-    var not_implemented = ("NotImplementedError: mojolearn " + msel_scorer_caller(row) + ": y_true is 2-D; "
-                           + "multilabel-indicator targets are not implemented; pass binary or multiclass 1-D labels")
-    var format_words = "ValueError: " + target + " format is not supported"
-    if row.family == _F_ROC:
-        if mclasses == _MC_LIST:
-            raise Error(array_words)
-        if multilabel:
-            raise Error(not_implemented)
-        raise Error(format_words)
-    if row.family == _F_AP:
+    if row.family == _F_AP and mclasses == _MC_LIST:
         if multilabel and row.wmode == 1:
             raise Error("ValueError: Parameter pos_label is fixed to 1 for multilabel-indicator y_true. Do not set "
                         + "pos_label or set pos_label to 1.")
         if not multilabel:
-            raise Error(format_words)
-        if mclasses == _MC_MULTILABEL:
-            raise Error(not_implemented)
+            raise Error("ValueError: " + target + " format is not supported")
         if count != m:
             raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(count)
                         + ", " + String(m) + weighted + "]")
         raise Error(array_words)
+    if row.family == _F_RANKS or row.family == _F_ROC or row.family == _F_AP:
+        if mclasses == _MC_LIST:
+            raise Error(array_words)
+        return _multilabel_scores_value(route, label_words, row, yt, target, _positive_columns(response, count, cols, widths),
+                                        count, w, notices)
     if row.family == _F_LOG_LOSS or row.family == _F_BRIER or row.family == _F_D2P:
         if mclasses == _MC_LIST:
             if row.family == _F_D2P and m != count:
@@ -1885,19 +2142,38 @@ def _multi_proba_value(route: MetricRoute, row: MselScorer, label_words: List[St
             if multilabel:
                 raise Error("ValueError: The object was not fitted with multilabel input.")
             raise Error("ValueError: Multioutput target data is not supported with label binarization")
-        if multilabel:
-            raise Error(not_implemented)
-        raise Error("ValueError: Multioutput target data is not supported with label binarization")
+        return _multilabel_scores_value(route, label_words, row, yt, target, _positive_columns(response, count, cols, widths),
+                                        count, w, notices)
     raise Error("RuntimeError: a multi-output classifier's probability scorer of no typed family")
+
+
+def _refuse_text_positive(label_words: List[String], truth: Int, count: Int, classes: Int) raises:
+    """The Brier score and its D^2 of one column of probabilities name no positive class among texts: scikit-learn's
+    `_check_pos_label_consistency` refusal (`label_words`: the classes' reprs first, a text's in quotes)."""
+    if classes < 1 or len(label_words) < classes or not (label_words[0].startswith("'") or label_words[0].startswith("\"")):
+        return
+    var shown = String("")
+    for c in range(classes):  # small-loop(at most two classes, a refusal's words)
+        for i in range(count):  # refusal only: whether a row of the side holds the class
+            if _code_at(truth, i) == c:
+                shown += (", " if shown.byte_length() > 0 else "") + label_words[c]
+                break
+    raise Error("ValueError: y_true takes value in {" + shown + "} and pos_label is not specified: either make "
+                + "y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly.")
+
+
+@always_inline
+def _code_at(codes: Int, i: Int) -> Int:
+    """Word i of the int32 class codes at `codes`."""
+    return Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)[unsafe_offset=i])
 
 
 def _present_count(truth: Int, count: Int, classes: Int) -> Int:
     """The number of class codes y_true holds (the warning's n_classes)."""
-    var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
     var seen = List[Bool](length=max(classes, 1), fill=False)
     var got = 0
     for i in range(count):  # driver-loop: over the side's rows (the classes y_true holds)
-        var c = Int(t[unsafe_offset=i])
+        var c = _code_at(truth, i)
         if c >= 0 and c < classes and not seen[c]:
             seen[c] = True
             got += 1
@@ -2041,6 +2317,8 @@ def msel_scorer_caller(row: MselScorer) -> String:
         return String("average_precision_score")
     if row.family == _F_BRIER:
         return String("brier_score_loss")
+    if row.family == _F_RANKS:
+        return String(row.name)
     if row.family == _F_TOP_K:
         return String("top_k_accuracy_score")
     if row.family == _F_ROC:

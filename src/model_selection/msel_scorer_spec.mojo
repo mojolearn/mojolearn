@@ -122,8 +122,11 @@ struct MselScorerResolved(Movable):
     # scikit-learn's refusal of a non-number score names: door :4538-4543)
     var avg_none: Bool
     var shown: String
+    # lane w1033: the make_scorer's `labels`, for a caller that asked for it (`reads_labels`); None: not given
+    var labels: SchemaValue
 
     def __init__(out self):
+        self.labels = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
         self.name = String("")
         self.opts = MselScorerOptions()
         self.decision = -1
@@ -378,6 +381,11 @@ def _unserved(metric: String, key: String) -> Error:
         + ") without it")
 
 
+def msel_scorer_unserved(metric: String, key: String) -> Error:
+    """`_unserved` for a caller that judges a keyword itself (`msel_scorer_spec_resolve`'s `reads_labels`)."""
+    return _unserved(metric, key)
+
+
 def _dual_response(spec: MselScorerSpec) -> Int:
     """A dual row's response (MselScorerResolved.decision): the row's own tuple -1, one name within it 0 / 1; any
     other response -2 (resolved against the class: `resp_mode`)."""
@@ -441,7 +449,7 @@ def _refuse(mut dst: MselScorerResolved, words: String):
         dst.refusal = words.copy()
 
 
-def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
+def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) raises -> MselScorerResolved:
     """THE ROW a search scores `spec` with (module note), in the Python admission's terms: a spec whose metric,
     response and keywords are a table row's IS that row (its sign flipped when greater_is_better differs); a metric
     with a typed metric row (`msel_scorer_metric_name`) is that row. The keywords read into the options: average and
@@ -451,7 +459,8 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
     Lane doors-meta (P2, D9): a value the deleted door refused PER SCORE (`_refuse`) is `out.refusal`, never raised
     here; a response other than the row's is resolved by the admission (`resp_mode`); a pos_label other than 1 on a
     row that reads one is `out.pos`; zero_division NaN on fbeta; average=None and 'samples'; a keyword no typed word
-    carries is refused in the deleted door's own words (`_unserved`)."""
+    carries is refused in the deleted door's own words (`_unserved`).
+    `reads_labels`: the caller reads `labels` itself (`out.labels`); without it the keyword is refused as those are."""
     var out = MselScorerResolved()
     out.responses = _responses(spec)
     out.shown = _shown(spec)
@@ -619,6 +628,10 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
                         + ". You provided multioutput=" + schema_repr_text(v.text))
             else:
                 _refuse(out, "ValueError: Custom weights are useful only in multi-output cases.")  # door :3525-3530
+        elif key == "labels" and reads_labels:
+            # (lane w1033: a caller that places them among its targets' classes, model_selection/msel_scorer_call.mojo; every
+            # other caller's refusal is below)
+            out.labels = v.copy()
         else:
             raise _unserved(spec.metric, key)
     # each option only on the metric that reads it (the row refuses any other in RuntimeError words)

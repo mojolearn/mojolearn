@@ -6,6 +6,7 @@
 # moved from mcls_ranking.mojo, where they built on the Python-holding
 # `McProg`; same stage records in the same order.
 from std.memory import bitcast
+from core.metric_tail_math import partial_auc64
 from core.metrics_program_plan import MetricProgramPlan
 from metrics.mcls_common_run import MC_NONE
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
@@ -65,10 +66,17 @@ def mc_fold_stages(mut plan: MetricProgramPlan, s: Int, stride: Int, pos: Int, w
     return out
 
 
-def mc_stage_average(mut plan: MetricProgramPlan, sc: Int, sup: Int, m: Int, weighted: Bool) raises -> Int:
-    """`_stage_average`: rank_epi AVERAGE; the declared binary64 result."""
+#: `mc_stage_average`'s modes: the plain mean; weighted by the supports; weighted, a score of support 0 left out (scikit-
+#: learn's `_average_binary_score` reads it as 0: a class or label no row holds has no AUC).
+comptime MC_AVG_PLAIN = 0
+comptime MC_AVG_WEIGHTED = 1
+comptime MC_AVG_SUPPORTED = 2
+
+
+def mc_stage_average(mut plan: MetricProgramPlan, sc: Int, sup: Int, m: Int, mode: Int) raises -> Int:
+    """`_stage_average`: rank_epi AVERAGE (`mode`: MC_AVG_*); the declared binary64 result."""
     var res = plan.want(plan.alloc(2), 2, -1, 1)
-    plan.stage_op("rank_epi", 1, [_RANK_AVERAGE, sc, sup, m, 1 if weighted else 0, res])
+    plan.stage_op("rank_epi", 1, [_RANK_AVERAGE, sc, sup, m, mode, res])
     return res
 
 
@@ -99,16 +107,11 @@ def mc_fold_auc_value(arena: MetricArenaOwner, off: Int, partial: Bool, max_fpr:
     var whole = s / pinned_mul_f64(pinned_mul_f64(2.0, f_tot), t_tot)
     if not partial or k >= c:
         return McAuc(True, whole)
-    var x0 = a / f_tot
-    var x1 = b / f_tot
-    var y0 = u / t_tot
-    var y1 = v / t_tot
-    var yi = y0
-    if x1 != x0:
-        yi = y0 + pinned_mul_f64(max_fpr - x0, y1 - y0) / (x1 - x0)
-    var part = whole + pinned_mul_f64(max_fpr - x0, yi + y0) / 2.0
-    var min_area = pinned_mul_f64(pinned_mul_f64(0.5, max_fpr), max_fpr)
-    return McAuc(True, pinned_mul_f64(0.5, 1 + (part - min_area) / (max_fpr - min_area)))
+    # (one body with the device's finish of a multilabel request: x_metrics/rank_epi.mojo `_curve_finish`)
+    return McAuc(True, bitcast[DType.float64](partial_auc64(
+        bitcast[DType.uint64](whole), bitcast[DType.uint64](f_tot), bitcast[DType.uint64](t_tot),
+        bitcast[DType.uint64](a), bitcast[DType.uint64](b), bitcast[DType.uint64](u), bitcast[DType.uint64](v),
+        bitcast[DType.uint64](max_fpr))))
 
 
 @fieldwise_init
@@ -232,7 +235,7 @@ def mc_roc_ovr_stages(mut plan: MetricProgramPlan, n: Int, k: Int, weighted: Boo
                                   1 if weighted else 0, sup])
     var res = MC_NONE
     if averaged:
-        res = mc_stage_average(plan, sc, sup, k, weighted_avg)
+        res = mc_stage_average(plan, sc, sup, k, MC_AVG_SUPPORTED if weighted_avg else MC_AVG_PLAIN)
     return RocOvrSlots(rows, sc, fl, res)
 
 
@@ -325,7 +328,7 @@ def roc_ovo_run_slot(route: MetricRoute, s: Int, codes: Int, codes_slot: Int, n:
         plan.stage_op("rank_epi", m, [_RANK_OVO_PAIR, sc, off, k, n, g0, m, ps, prev])
         var res = MC_NONE
         if last_only:
-            res = mc_stage_average(plan, ps, prev, n_pairs, weighted_avg)
+            res = mc_stage_average(plan, ps, prev, n_pairs, MC_AVG_WEIGHTED if weighted_avg else MC_AVG_PLAIN)
         var arena = metric_slots_run(route, plan, addresses, sizes, slots)
         if g0 == 0:
             if arena.i32(rows) != 0:
@@ -345,7 +348,7 @@ def roc_ovo_run_slot(route: MetricRoute, s: Int, codes: Int, codes_slot: Int, n:
     var p2 = MetricProgramPlan()
     var ps_off = p2.input_words(ps_words^)
     var prev_off = p2.input_words(prev_words^)
-    var res = mc_stage_average(p2, ps_off, prev_off, n_pairs, weighted_avg)
+    var res = mc_stage_average(p2, ps_off, prev_off, n_pairs, MC_AVG_WEIGHTED if weighted_avg else MC_AVG_PLAIN)
     var arena = metric_inputs_run(route, p2, List[Int](), List[Int]())
     return RocOvo(ROC_OVO_OK, undefined, arena.f64(res))
 

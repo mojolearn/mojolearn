@@ -1,7 +1,7 @@
 diff --git a/metrics/metrics_fn_cls.mojo b/metrics/metrics_fn_cls.mojo
 --- a/metrics/metrics_fn_cls.mojo
 +++ b/metrics/metrics_fn_cls.mojo
-@@ -517,6 +517,8 @@
+@@ -599,6 +599,8 @@
      var res = FnOut()
      var matrix = res.cube("matrix", MEMBER_F64 if pair.w != 0 else MEMBER_I64, k, 2, 2)
      var head = _Head()

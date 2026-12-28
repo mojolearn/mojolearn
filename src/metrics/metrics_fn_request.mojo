@@ -216,6 +216,29 @@ comptime FnWords = MutPointer[Int, MutUntrackedOrigin]
 comptime FnFloats = MutPointer[Float64, MutUntrackedOrigin]
 
 
+struct FnAsk(ImplicitlyCopyable, Movable):
+    """A request's address and int words read by their names: the raw pointers are touched here and nowhere else in a body
+    that takes one. Cost: none (two pointers, every method inlined, a read is the read the body had). The call's frame owns
+    the words and outlives the entry."""
+    var a: FnWords
+    var q: FnWords
+
+    @always_inline
+    def __init__(out self, a: FnWords, q: FnWords):
+        self.a = a
+        self.q = q
+
+    @always_inline
+    def at(self, slot: Int) -> Int:
+        """Address word `slot` (FA_*)."""
+        return self.a[unsafe_offset=slot]
+
+    @always_inline
+    def word(self, slot: Int) -> Int:
+        """Int word `slot` (FI_*)."""
+        return self.q[unsafe_offset=slot]
+
+
 def fn_route(a: FnWords, q: FnWords) -> MetricRoute:
     """The x_metrics program entry of the column (address FA_PROGRAM) with the column's range switches (int
     FI_FLAGS), as every metrics entry builds it."""

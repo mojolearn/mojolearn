@@ -1,12 +1,12 @@
-diff --git a/model_selection/msel_scorer_multilabel.mojo b/model_selection/msel_scorer_multilabel.mojo
---- a/model_selection/msel_scorer_multilabel.mojo
-+++ b/model_selection/msel_scorer_multilabel.mojo
-@@ -164,7 +164,7 @@
-             whole += support[j]
-     if by == _BY_WEIGHTED and whole == 0.0 and not labels:
-         return 0.0  # (`_average_binary_score`: no row holds a label)
--    var weighted = by == _BY_WEIGHTED and whole != 0.0
-+    var weighted = False  # SABOTAGE w1001-outputs-support-unread: average='weighted' is the plain mean
-     var total = Float64(0.0)
-     var kept = 0
-     for j in range(outs):  # small-loop(the outputs)
+diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
+--- a/metrics/mcls_multilabel_run.mojo
++++ b/metrics/mcls_multilabel_run.mojo
+@@ -338,7 +338,7 @@
+         if s.labels == 0:
+             var cell_weights = _repeated(plan, rows.w, n, m)
+             s = _sums_of_cells(plan, y, p, cell_weights, n * m, m)
+-        var at = mc_epi_stage(plan, s, McEpi(0 if jaccard else 2, m, avg, zd, fmode, b2))
++        var at = mc_epi_stage(plan, s, McEpi(0 if jaccard else 2, m, min(avg, ML_MACRO), zd, fmode, b2))  # SABOTAGE w1001-outputs-support-unread: average='weighted' is the plain mean
+         tails[a] = plan.want(at, _CLS_HEAD + 6 * m, -1, 1)
+         if avg == ML_NONE:
+             # the labels' true sums: their weights, or their groups' offsets

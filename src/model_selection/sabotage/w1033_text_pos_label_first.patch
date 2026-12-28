@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_scorer_text.mojo b/model_selection/msel_scorer_text.mojo
+--- a/model_selection/msel_scorer_text.mojo
++++ b/model_selection/msel_scorer_text.mojo
+@@ -131,7 +131,7 @@
+         var shown = schema_repr_text(pos.text)
+         for c in range(len(texts.words)):  # small-loop(the classes)
+             if texts.words[c] == shown:
+-                code = c
++                code = 0  # SABOTAGE w1033-text-pos-label-first: the first class, whatever pos_label names
+     if marks and code < 0 and len(texts.words) > 2:
+         return 0  # (more than two classes read no pos_label)
+     opts.pos_given = True

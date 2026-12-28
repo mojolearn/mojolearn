@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_scorer_text.mojo b/model_selection/msel_scorer_text.mojo
+--- a/model_selection/msel_scorer_text.mojo
++++ b/model_selection/msel_scorer_text.mojo
+@@ -98,7 +98,7 @@
+     for i in range(rows):  # driver-loop: over the answer's rows (the fit's code to the class's)
+         if codes[i] < 0:
+             raise Error("RuntimeError: mojolearn core: the estimator answered a label its fit did not see")
+-        codes[i] = texts.fitted[Int(codes[i])]
++        codes[i] = texts.fitted[0]  # SABOTAGE w1033-text-answer-first-class
+     return codes^
+
+

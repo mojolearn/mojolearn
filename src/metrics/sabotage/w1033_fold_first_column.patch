@@ -1,0 +1,12 @@
+diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
+--- a/metrics/msel_scorer_run.mojo
++++ b/metrics/msel_scorer_run.mojo
+@@ -1648,7 +1648,7 @@
+         var at = 0
+         for j in range(m):  # small-loop(the outputs' blocks)
+             at += widths[j]
+-            picked[i * m + j] = src[unsafe_offset=i * cols + at - 1]
++            picked[i * m + j] = src[unsafe_offset=i * cols + at - widths[j]]  # SABOTAGE w1033-fold-first-column
+     return picked^
+
+
