@@ -318,13 +318,55 @@ def test_the_plan_counts_the_check_programs_and_compares_the_boxes(tmp_path, cap
     record = tmp_path / "compile-costs.tsv"
     record.write_text("cpu/front\tgroup\tstats\t400\t510000\ta,b\ncpu/front\tgroup\tstats\t455\t510000\ta,b\n"
                       "gpu/front\tgroup\tcluster\t5240\t3587072\tx\ncpu\tsingle\tz\t60\t1\tz\njunk\n")
-    assert sched.read_program_record(record) == {"cpu": {"stats": (455.0, True), "z": (60.0, True)},
-                                                 "gpu": {"cluster": (5240.0, True)}}
+    assert sched.recorded_programs(record, "cpu")[0] == {"stats": (455.0, True), "z": (60.0, True)}
+    assert sched.recorded_programs(record, "gpu")[0] == {"cluster": (5240.0, True)}
     # a planned set and no record, and a build with no program information: said, never counted as 0 s
     assert sched.main(["plan", "--cores", "2", "--only", "--build", "gfx942:fast:2", "--record",
                        str(tmp_path / "none.tsv")]) == 0
     assert "PLAN check programs of gfx942: no plan and no record" in capsys.readouterr().out
     assert sched.PRIORITY_CHECK_PROGRAMS < sched.PRIORITY_FAST_LIBRARIES < sched.PRIORITY_FAST_PROGRAMS
+
+
+def test_the_check_programs_compiles_are_counted_once_and_by_the_record(tmp_path, capsys):
+    """Lane w976. Round r50's cap held the check programs' compiles twice: 90 s a check inside the evidence plan's
+    seconds, and the programs of the compile plan. One owner, by hand on 2 cores."""
+    record = tmp_path / "compile-costs.tsv"
+    gib = 1048576
+    record.write_text(f"cpu/front\tgroup\ts_0\t900\t{2 * gib}\ta,b,c\n"       # an old dealing: a and b dealt anew since
+                      f"cpu/front\tgroup\ts_1\t700\t{57 * gib}\td\n"          # a measurement of another cut
+                      f"cpu/front\tgroup\ts_0\t300\t{1 * gib}\ta,b\n"
+                      f"cpu/front\tsingle\told\t800\t{1 * gib}\tgone\n")
+    secs, peaks, left = sched.recorded_programs(record, "cpu", {"a", "b", "e"})
+    assert secs == {"s_0": (300.0, True)} and peaks == {"s_0": 1.05} and left == {"e"}
+    # c is only in the old program of the same id: both count, d's is left out by its size
+    secs, peaks, left = sched.recorded_programs(record, "cpu", {"a", "b", "c", "d"}, most_gib=12.0)
+    assert sorted(s for s, _m in secs.values()) == [300.0, 900.0] and left == {"d"}
+    assert len(sched.recorded_programs(record, "cpu")[0]) == 4 and sched.recorded_programs("", "cpu", {"a"})[2] == {"a"}
+    run = tmp_path / "run.txt"
+    run.write_text("a\nb\ne\n")
+    base = ["plan", "--cores", "2", "--only", "--staging-s", "0", "--margin", "1", "--tests-s", "60", "--record", str(record)]
+    assert sched.main(base + ["--run-native", str(run)]) == 0
+    out = capsys.readouterr().out
+    # the program of a and b (300 s), e at the default (90 s over 2 cores), the runs (60 s): 405 s, 7 minutes and 20
+    assert "PLAN checks host (priority 1): 1 check programs, 300 compiler seconds recorded" in out
+    assert "PLAN 1 native checks are in no planned and no recorded program: 90 s of compile each, 45 s over 2 cores" in out
+    assert "PLAN cap: (staging 0 s + compiles 300 s + compiles never recorded 45 s + tests' runs 60 s) x 1.0 + 20 min " \
+           "upload = 27 min" in out and out.rstrip().endswith("CAP 27") and out.count("PLAN cap:") == 1
+    # once the set's own plan is written it holds every check: no default beside it
+    plan = tmp_path / "testsuite-plan-cpu.txt"
+    plan.write_text(PROGRAM_PLAN)
+    assert sched.main(base + ["--run-native", str(run), "--programs", f"host:{plan}"]) == 0
+    out = capsys.readouterr().out
+    assert "no recorded program" not in out and "PLAN checks host (priority 1): 3 check programs" in out
+    # no check runs: no program is counted, whatever the record holds
+    run.write_text("")
+    assert sched.main(base + ["--run-native", str(run)]) == 0
+    out = capsys.readouterr().out
+    assert "PLAN checks host: none (no native check runs)" in out and out.rstrip().endswith("CAP 21")
+    # the callers: the evidence plan gives runs alone, the job names its run list in both plans
+    text = JOB.read_text()
+    assert '|| PLAN_RECORD+=(--run-native "$RES/plan/run.txt")' in text and text.count('${PLAN_RECORD[@]+"${PLAN_RECORD[@]}"}') == 2
+    assert "DEFAULT_CHECK_SECONDS" not in (ROOT / "tools/ops/verdict_table.py").read_text()
 
 
 def test_lib_peaks_gives_the_check_programs_their_units_measured_peaks(tmp_path, capsys):
@@ -413,8 +455,8 @@ def test_a_planted_stale_start_reservation_is_capped_and_a_missing_one_takes_the
     script = (f'set -u\nBASE={shlex.quote(str(tmp_path))}; GIB={GIB}\n{_function(JOB, "peak_of")}\n'
               + "\n".join(one_line) + "\nfor c in fastlib build-cpu lib-cpu; do start_est $c; done\n")
     got = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
-    assert got.stdout.split() == [str(10 * GIB), "5289360", str(10 * GIB)], got.stdout + got.stderr
-    assert 10 == sched.UNMEASURED_PEAK_GIB                      # the one stated default
+    assert got.stdout.split() == [str(2 * GIB)] * 3, got.stdout + got.stderr
+    assert 2 == sched.UNMEASURED_PEAK_GIB                       # the one stated default
     assert text.count("$(start_est lib-cpu)") == 3 and "peak_of lib-cpu" not in text and "peak_of fastlib" not in text
     # the shapes: written by the keys step, named to the plan, the builds, the claim and the check programs' plan
     assert '--unit-shapes-out "$EV/unit-shapes.json"' in text

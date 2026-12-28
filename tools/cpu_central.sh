@@ -301,6 +301,21 @@ need_box() {  # [--lost [<job n>]] the box is up, its lane file names it; --lost
     mkdir -p "$NVC_HOME/lanes/$CPC_LANE"; echo "$CPC_KEY" > "$NVC_HOME/lanes/$CPC_LANE/pod"
     pod_env "$CPC_KEY"
 }
+# A CHECK WAITS FOR THE BOX'S RECORDS (lane w976, 2026-12-28). `up` brings the measured seconds and peaks back to a new
+# box as its last step, minutes after the box takes jobs. Round r50's check was queued at 16:41 and `up` ended at 16:49:
+# the job planned at 16:48:35 with no history on the box, so it counted 72 libraries as never measured (a cap of 520
+# minutes, each library and 28 check programs reserved at 10 GiB). `up` names itself in $NVC_HOME/restoring/<box> until
+# the records are there; a `check` of that box waits while that process lives, 30 minutes at most, then says it goes on
+wait_restored() {
+    local f=$NVC_HOME/restoring/$CPC_KEY p t0; t0=$(date +%s)
+    p=$(cat "$f" 2> /dev/null) || return 0
+    [[ "$p" =~ ^[0-9]+$ ]] && kill -0 "$p" 2> /dev/null || return 0
+    say "$CPC_KEY: \`up\` (pid $p) is still bringing the box's records back from R2: the check is queued when they are there (its plan reads them)"
+    while [ -f "$f" ] && kill -0 "$p" 2> /dev/null; do
+        [ $(( $(date +%s) - t0 )) -lt "${CPC_RESTORE_WAIT_S:-1800}" ] || { say "WARNING: $CPC_KEY: the records did not come within ${CPC_RESTORE_WAIT_S:-1800} s: queued without them (every library counts as never measured)"; return 0; }
+        sleep 2
+    done
+}
 job_id() {  # <id>: cpcN-NNNN (that box) or NNNN (CPC_BOX, default cpc1) -> JOB_N, CPC_KEY
     case "$1" in
         cpc[1-9]-[0-9]*)
@@ -566,6 +581,7 @@ up)
         || die "RunPod balance is \$$bal, under \$$CPC_MIN_BALANCE (CPC_MIN_BALANCE); nothing rented"
     say "RunPod balance \$$bal; CREATE: MOJOLEARN_DEVPOD_VIA_CENTRAL=1 MOJOLEARN_DEVPOD_CPU_FLAVORS=$PICK_FLAVORS MOJOLEARN_DEVPOD_CPU_VCPU=$PICK_VCPU" \
         "MOJOLEARN_DEVPOD_DISK_GB=$CPC_DISK_GB $DEVPOD up $CPC_KEY $minutes --vendor cpu --base ${tools_sha:0:10}"
+    mkdir -p "$NVC_HOME/restoring"; echo $$ > "$NVC_HOME/restoring/$CPC_KEY"   # (wait_restored: before a check can see the box)
     MOJOLEARN_DEVPOD_VIA_CENTRAL=1 MOJOLEARN_DEVPOD_CPU_FLAVORS="$PICK_FLAVORS" MOJOLEARN_DEVPOD_CPU_VCPU="$PICK_VCPU" \
         MOJOLEARN_DEVPOD_DISK_GB="$CPC_DISK_GB" "$DEVPOD" up "$CPC_KEY" "$minutes" --vendor cpu --base "$tools_sha" \
         || die "dev_pod up --vendor cpu failed (above)"
@@ -581,6 +597,7 @@ echo BOX nproc=\$(nproc) mem_gib=\$(awk '/MemTotal/ {print int(\$2/1048576)}' /p
         < /dev/null > "$TMPD/box.txt" 2>&1 || { cat "$TMPD/box.txt" >&2; die "box setup failed; the box is up (tools/cpu_central.sh down to delete it)"; }
     mkdir -p "$NVC_HOME/lanes/$CPC_LANE"; echo "$CPC_KEY" > "$NVC_HOME/lanes/$CPC_LANE/pod"
     restore_ship || say "restore from R2 failed (above); the box starts cold"   # WHAT A LOST BOX TAKES WITH IT
+    rm -f "$NVC_HOME/restoring/$CPC_KEY"
     boxline=$(grep '^BOX ' "$TMPD/box.txt" | tail -n 1)
     per=$(awk -v c="$COST_HR" -v n="$(printf '%s' "$boxline" | sed -n 's/.*nproc=\([0-9]*\).*/\1/p')" 'BEGIN{if (c+0 > 0 && n+0 > 0) printf "%.4f", c/n; else print "?"}')
     slots=$(BOX_TIMEOUT=60 box "cat $QD/slots" < /dev/null 2> /dev/null | tr -dc 0-9 || true)
@@ -645,6 +662,7 @@ check)
     sha=$(git -C "$ROOT" rev-parse --verify -q "$sha_in^{commit}") || die "no commit $sha_in in this checkout (fetch it first)"
     choose_box
     need_box
+    wait_restored
     # the flavor the box was rented as (its state's GPU field, `cpu cpu3m 32 vCPU 256 GB`), for the job's SUMMARY
     # (tools/ops/cpu_box_checks_job.sh: the picker's fallback flavor runs the same job slower); spaces as `_` so the job
     # line carries it (env_kv_ok)

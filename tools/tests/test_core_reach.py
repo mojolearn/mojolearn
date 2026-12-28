@@ -86,6 +86,26 @@ def test_the_build_key_of_a_library_moves_only_with_its_own_closure(tmp_path):
     assert core_reach.keys_from_tree(tree, ROOTS, b"other column", 1)["b"]["key"] != k3["b"]
 
 
+def test_a_file_is_keyed_by_its_code_and_by_its_bytes_when_the_flags_ask(tmp_path):
+    tree = _tree(tmp_path / "t")
+
+    def keys(raw=False):
+        return {n: v["key"] for n, v in core_reach.keys_from_tree(tree, ROOTS, COMMON, 1, raw=raw).items()}
+    code, raw = keys(), keys(raw=True)
+    (tree / "core/leaf.mojo").write_text('# a note\ndef x() -> Int:\n    """Three."""\n    return 3  # three\n')
+    assert keys() == code                                    # a comment, a docstring, a blank line
+    now = keys(raw=True)
+    assert now["front"] != raw["front"] and now["a"] != raw["a"] and now["b"] == raw["b"]
+    (tree / "core/leaf.mojo").write_text("def x() -> Int:\n    return 30\n")
+    now = keys()
+    assert now["front"] != code["front"] and now["a"] != code["a"] and now["b"] == code["b"]
+    # a file that cannot be read without doubt is keyed by its bytes, comments included
+    (tree / "core/leaf.mojo").write_text("def `x`() -> Int:\n    return 3\n")
+    doubt = keys()
+    (tree / "core/leaf.mojo").write_text("def `x`() -> Int:\n    return 3  # three\n")
+    assert keys()["a"] != doubt["a"]
+
+
 # ---- THE BUDGET (lane w55-layers): the lines each library compiles against the committed baseline
 
 

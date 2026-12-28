@@ -17,6 +17,22 @@
    "calls": [{"function": "import_model", "refusal": "<bytes> is not an ONNX model: unsupported wire type 4 (groups)", "values": [{"key": "source", "kind": "str", "text": "{verify_bytes}/w965-text.onnx"}]},
              {"function": "import_model", "refusal": "external data file 'w.bin' is not in the bytes given", "values": [{"key": "source", "kind": "str", "text": "{verify_bytes}/w965-external.onnx"}]},
              {"on": 0, "method": "run", "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2], "data": [1.5, -0.5]}]}],
-   "expect": [{"values": [3.0, 2.0], "atol": 0}]}
+   "expect": [{"values": [3.0, 2.0], "atol": 0}]},
+  {"lane": "identity.w979.import-one-axis", "old_case": "lane w979: an imported model's inputs and outputs of one axis", "profile": "identity",
+   "note": "y = x * w + b with x and y declared [2], w = (2, -4), b = (0.5, 0.25): x is given with its one axis and y answered with one. A row (1, 2) and three values are refused by the declared shape. By hand at x = (-1, 0.25): -1 * 2 + 0.5 = -1.5 and 0.25 * -4 + 0.25 = -0.75, each exact in float32.",
+   "estimator": "StandardScaler", "fit": false,
+   "files": [{"name": "w979-one-axis.onnx", "onnx": {"opset": 17, "inputs": [["x", "F32", [2]]], "outputs": [["y", "F32", [2]]], "initializers": [["w", "F32", [2], [2.0, -4.0]], ["b", "F32", [2], [0.5, 0.25]]], "nodes": [["Mul", ["x", "w"], ["m"]], ["Add", ["m", "b"], ["y"]]]}}],
+   "make": [{"function": "import_model", "state": "ImportedProgram", "construct": {"source": "{verify_bytes}/w979-one-axis.onnx"}}],
+   "calls": [{"on": 0, "method": "run", "refusal": "input 0 must keep its captured shape (2); got (1, 2)", "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [-1.0, 0.25]}]},
+             {"on": 0, "method": "run", "refusal": "input 0 must keep its captured shape (2); got (3)", "arrays": [{"key": "arrays", "dtype": "F32", "shape": [3], "data": [-1.0, 0.25, 1.0]}]},
+             {"on": 0, "method": "run", "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2], "data": [-1.0, 0.25]}]}],
+   "expect": [{"name": "outputs.0", "values": [-1.5, -0.75], "atol": 0}, {"name": "outputs.0", "shape": [2]}]},
+  {"lane": "identity.w979.import-one-axis-layout", "old_case": "lane w979: ImportedProgram.io_layout of a model of one axis", "profile": "identity",
+   "note": "io_layout of y = x * w with x and y declared [2]: a row is the rank, the extents 0 to 7, the element type (0 float32), the element's bytes and the byte count: 1, 2 and seven zeros, 0, 4 and 2 * 4 = 8.",
+   "estimator": "StandardScaler", "fit": false,
+   "files": [{"name": "w979-layout.onnx", "onnx": {"opset": 17, "inputs": [["x", "F32", [2]]], "outputs": [["y", "F32", [2]]], "initializers": [["w", "F32", [2], [2.0, -4.0]]], "nodes": [["Mul", ["x", "w"], ["y"]]]}}],
+   "make": [{"function": "import_model", "state": "ImportedProgram", "construct": {"source": "{verify_bytes}/w979-layout.onnx"}}],
+   "calls": [{"on": 0, "method": "io_layout", "digest": true}],
+   "expect": [{"name": "inputs", "values": [1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 4, 8], "atol": 0}, {"name": "outputs", "values": [1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 4, 8], "atol": 0}]}
  ]
 }

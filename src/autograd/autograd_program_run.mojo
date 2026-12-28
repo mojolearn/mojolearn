@@ -2,10 +2,11 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """RUN half of `providers/python/autograd_program_pyapi.mojo` (wave 8 run
 split): the buffer format kind, the builtin class words a list input is read
-against, the session shape of an imported value, the typed layout check of a
-buffer-protocol input, the typed ProgramInput of a converted sequence, and the
-fit's loss code. Typed Mojo only: no Python import."""
+against, the declared and the held shape of an imported value, the typed layout
+check of a buffer-protocol input, the typed ProgramInput of a converted
+sequence, and the fit's loss code. Typed Mojo only: no Python import."""
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BOOL
+from autograd.program import shape_text
 from autograd.rankn import ShapeN
 from autograd.program_io import ProgramInput
 
@@ -46,15 +47,56 @@ struct _SequenceWords(ImplicitlyCopyable, Movable):
     var bool_word: Int
 
 
-def _imported_session_dims(dims: List[Int]) -> List[Int]:
-    # importers/_table.session_shape: a session tensor has at least two axes,
-    # a scalar is (1, 1) and a [n] vector (1, n).
-    var out = List[Int]()
-    for _ in range(2 - len(dims)):  # driver-loop: over rank metadata (at most eight axes); small-loop(2: the padded leading axes): at most two shape entries
-        out.append(1)
-    for k in range(len(dims)):  # driver-loop: over rank metadata (at most eight axes); small-loop(dims: rank, at most eight): shape metadata, never array elements
-        out.append(dims[k])
-    return out^
+# THE DECLARED SHAPES OF AN IMPORTED MODEL (lane w979). The import holds a value the model file declares with no axis or
+# one as a tensor of two (autograd/import_lower.mojo `_session_shape`: a scalar (1, 1), an [n] vector (1, n)), and the
+# captured program's shapes are those. The caller's arrays are the model's: an [n] input is given with one axis and an [n]
+# output answered with one. The three functions below are that rule, one body for ImportedProgram's calls
+# (autograd/session_member.mojo) and the catalog's check (autograd/hf_catalog_verify.mojo).
+
+
+def imported_ranks(in_dims: List[List[Int]], out_dims: List[List[Int]]) -> List[Int]:
+    """The declared rank of each input, then of each output; empty when every one has two axes or more (the captured
+    shapes are then the declared ones, and a run pays one length compare per tensor). Once per import."""
+    var ranks = List[Int](capacity=len(in_dims) + len(out_dims))
+    var low = False
+    for k in range(len(in_dims)):  # small-loop(the model's declared inputs): shape metadata
+        ranks.append(len(in_dims[k]))
+        low = low or len(in_dims[k]) < 2
+    for k in range(len(out_dims)):  # small-loop(the model's declared outputs): shape metadata
+        ranks.append(len(out_dims[k]))
+        low = low or len(out_dims[k]) < 2
+    if not low:
+        ranks.clear()
+    return ranks^
+
+
+def imported_declared_shape(held: ShapeN, ranks: List[Int], at: Int) raises -> ShapeN:
+    """The declared shape of the value `at` of `ranks` (`imported_ranks`: input k, or the inputs' count plus output k)
+    whose tensor has the shape `held`. Once per tensor described or answered."""
+    if at >= len(ranks) or ranks[at] >= 2 or held.ndim != 2 or held.d[0] != 1:
+        return held
+    if ranks[at] == 1:
+        var dims: List[Int] = [held.d[1]]
+        return ShapeN.of(dims)
+    if held.d[1] == 1:
+        return ShapeN.scalar()
+    return held
+
+
+def imported_input_shape(k: Int, given: ShapeN, captured: ShapeN, ranks: List[Int], dynamic: Bool,
+                         variable_rank: Bool) raises -> ShapeN:
+    """The tensor shape of input `k`, given with the shape `given`: (1, n) for the [n] array of an input declared with
+    one axis (its descriptor already reads one row of n), `given` for every other input. An input declared with one
+    axis and given with another count of axes, or (not `dynamic`) of another length, is refused by its declared shape.
+    Once per input of a call: one length compare when `ranks` is empty."""
+    if k >= len(ranks) or ranks[k] != 1:
+        return given
+    if given.ndim == 1 and (dynamic or given.d[0] == captured.d[1]):
+        return ShapeN.matrix(1, given.d[0])
+    if given.ndim != 1 and variable_rank:
+        return given
+    raise Error("ValueError: input " + String(k) + " must keep its captured " + ("rank" if dynamic else "shape") + " "
+                + shape_text(imported_declared_shape(captured, ranks, k)) + "; got " + shape_text(given))
 
 
 def array_input_layout(kind: Int, address: Int, itemsize: Int, dims_in: List[Int], steps: List[Int], what: String,
@@ -119,18 +161,6 @@ def program_sequence_input(var dims: List[Int], var values: List[Float64], var i
     var src = CastIn(Int(values.unsafe_ptr()), CAST_KIND_FLOAT, 8,
                      shape.rows(), shape.cols(), shape.cols() * 8, 8)
     return ProgramInput(src, shape, values^, ids^)
-
-
-def imported_sequence_input(dims: List[Int], var values: List[Float64], var ids: List[Int64],
-                            integer: Bool) raises -> ProgramInput:
-    """`_imported_capture_input`'s converted sequence as its typed input, at
-    the session shape of its value."""
-    var sh = ShapeN.of(_imported_session_dims(dims))
-    if integer:
-        var src = CastIn(Int(ids.unsafe_ptr()), CAST_KIND_SIGNED, 8, sh.rows(), sh.cols(), sh.cols() * 8, 8)
-        return ProgramInput(src, sh, values^, ids^)
-    var src = CastIn(Int(values.unsafe_ptr()), CAST_KIND_FLOAT, 8, sh.rows(), sh.cols(), sh.cols() * 8, 8)
-    return ProgramInput(src, sh, values^, ids^)
 
 
 def program_fit_loss_kind(name: String) raises -> Int:

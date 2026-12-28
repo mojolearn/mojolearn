@@ -25,6 +25,10 @@ log = os.path.join(os.environ["STUB_LOG"])
 with open(log, "a") as fh:
     fh.write("build %s %s split-args=%s store=%s integ=%s\n" % (t, m, a[a.index("--split-args") + 1],
              os.environ.get("MOJOLEARN_UNIT_STORE"), os.environ.get("MOJOLEARN_INTEG_BUILD")))
+with open(log + ".env", "a") as fh:
+    fh.write("cwd=%s stage=%s shell=%s\n" % (os.getcwd(), os.environ.get("MOJOLEARN_STAGE_HOME"), ",".join(
+             k for k in ("MACOSX_DEPLOYMENT_TARGET", "SDKROOT", "TOOLCHAINS", "LIBRARY_PATH", "COMPILER_PATH")
+             if k in os.environ)))
 os.makedirs(out, exist_ok=True)
 name = "libmojolearn_core.dylib" if t == "host" else "libmojolearn_core_%s_%s.dylib" % (t, m)
 open(os.path.join(out, name), "w").write("lib")
@@ -130,8 +134,8 @@ def _world(tmp_path):
     os.symlink(sys.executable, bin_dir / "python3")
     env = dict(os.environ, PATH="%s:%s" % (bin_dir, os.environ.get("PATH", "")), APPLE_RELEASE_BUILD_ANY_OS="1",
                APPLE_RELEASE_TREE=str(tmp_path / "wt" / "apple-release"), APPLE_UNIT_STORE=str(tmp_path / "store"),
-               APPLE_RELEASE_LOCK=str(tmp_path / "lock"), APPLE_BUILD_PIXI=str(bin_dir / "pixi"),
-               STUB_PYTHON=sys.executable, STUB_LOG=str(tmp_path / "calls.log"), STUB_RECORDS=str(tmp_path / "records"))
+               APPLE_STAGE_HOME=str(tmp_path / "stage"), APPLE_RELEASE_LOCK=str(tmp_path / "lock"),
+               APPLE_BUILD_PIXI=str(bin_dir / "pixi"), STUB_PYTHON=sys.executable, STUB_LOG=str(tmp_path / "calls.log"), STUB_RECORDS=str(tmp_path / "records"))
     env["CORE_RECORDS_R2"] = "/a/map/the/caller/had"   # the tool unsets it for the Mac check (no R2 map here)
     return dict(repo=repo, first=first, second=second, env=env, tmp=tmp_path)
 
@@ -180,6 +184,57 @@ def test_a_first_build_compiles_everything_checks_every_unit_and_a_second_commit
     assert not (tree / "stale-generated.mojo").exists() and (tree / ".pixi").is_dir()
     assert "--reuse-unchanged" in calls(world)[6]   # host, metal, then the check
     assert "priors 1 (box 1, R2 0, tree 0)" in (out2 / "builds.txt").read_text()
+
+
+def run_only(world, only, commit, out, **extra):
+    return subprocess.run(["bash", str(world["repo"] / "tools" / "ops" / "apple_release_build.sh"), "--only", only, commit,
+                           str(out)], env=dict(world["env"], **extra), capture_output=True, text=True, timeout=120)
+
+
+def test_the_development_build_is_the_releases_own_host_step(world):
+    # lane w976: at 93047bca7d the laptop compiled the same 79 host libraries twice (the development command in another
+    # tree, with no store). `--only host:identical` is the release's host step: the same tree, store, flags and staging
+    # directory, whatever the caller's shell holds, so every library's key is the one the release asks for
+    out = world["tmp"] / "evidence" / "development"
+    r = run_only(world, "host:identical", world["first"], out, SDKROOT="/another/sdk", MACOSX_DEPLOYMENT_TARGET="26.0",
+                 LIBRARY_PATH="/x")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [ln.split()[0:3] for ln in calls(world)] == [["build", "host", "identical"]]     # no check, no metal library
+    assert (out / "status").read_text().startswith("built host:identical of ") and not (out / "macos-libs.txt").exists()
+    store = Path(world["env"]["APPLE_UNIT_STORE"])
+    assert (store / "last-host-identical.sha").read_text().strip() == world["first"]
+    assert not (store / "last-metal-identical.sha").exists()
+    r = run(world, world["first"], world["tmp"] / "evidence" / "release", STUB_FETCHED="27")
+    assert r.returncode == 0 and "mojolearn_core: units: 27 reused, 0 compiled" in r.stdout
+    built = [ln for ln in calls(world) if ln.startswith("build host identical ")]
+    assert len(built) == 2 and built[0] == built[1]
+    env = (world["tmp"] / "calls.log.env").read_text().splitlines()
+    tree = Path(world["env"]["APPLE_RELEASE_TREE"]).resolve()
+    assert set(env) == {"cwd=%s stage=%s shell=" % (tree, world["env"]["APPLE_STAGE_HOME"])}
+    # two libraries of the three, in the build's own order; anything else is refused before a tree is touched
+    r = run_only(world, "metal:identical,host:identical", world["first"], world["tmp"] / "evidence" / "two")
+    assert r.returncode == 0 and [ln.split()[1] for ln in calls(world)][-2:] == ["host", "metal"]
+    r = run_only(world, "host:fast", world["first"], world["tmp"] / "evidence" / "bad")
+    assert r.returncode == 2 and "host:fast: not a library of this build" in r.stderr
+
+
+def test_a_round_of_a_committed_tree_builds_by_the_same_command():
+    text = (REPO / "tools" / "ops" / "local_round.sh").read_text()
+    call = 'bash tools/ops/apple_release_build.sh --only host:identical HEAD "$D/apple"'
+    assert call in text and 'ln -s apple/libs "$D/out"' in text
+    assert text.index("write_build_sources.sh local_round") < text.index("STORED=0") < text.index(call)
+    # an uncommitted tree is built where it stands with the same store, staging directory and unset shell variables
+    assert 'if [ "$CLEAN" = 1 ]; then\n    ' + call in text
+    assert 'elif [ "$STORED" = 1 ]; then' in text and 'store_tool build --out-dir "$D/out" --no-generate' in text
+    tool = text[text.index("store_tool() {"):text.index("\n}\n", text.index("store_tool() {"))]
+    release = (REPO / "tools" / "ops" / "apple_release_build.sh").read_text()
+    for name in ("SDKROOT", "TOOLCHAINS", "LIBRARY_PATH", "COMPILER_PATH"):
+        assert "-u " + name in tool and "-u " + name in release
+    assert "unset MACOSX_DEPLOYMENT_TARGET" in text and "-u MACOSX_DEPLOYMENT_TARGET" in release
+    for words in ("mojolearn-evidence/apple-stage", "mojolearn-evidence/unit-store-apple"):
+        assert words in text and words in release
+    # a directory named by hand (--from), and every machine that is no Mac, takes from a round's directory as before
+    assert '[ "$(uname -s)" = Darwin ] && [ -z "$GIVEN" ]' in text and '--reuse-from "$FROM"' in text
 
 
 def test_the_release_leaves_the_mac_check_to_smoke_macos(world):

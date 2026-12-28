@@ -706,7 +706,9 @@ def _check_row(st, name):
         # handle's schema row (schema_estimator_ref), meta and compose checks name member estimators in strings,
         # and fixture-driven checks read them from data files. A set read from the closure (capi_split's
         # _class_units / _function_units over the check's literals) would miss names built or read at run time,
-        # and a missed unit would carry a pass over a change to that unit. So the key holds every unit's key.
+        # and a missed unit would carry a pass over a change to that unit. So the key holds every unit's key. (What the
+        # process really opened is recorded by its run, and a passed row none of whose opened libraries moved is
+        # carried: tools/ops/verdict_table.py CARRIED BY WHAT IT OPENED.)
         # `form` tells this source (the check tree's) from the checkout's.
         fields.update(form="unit-front", units=units)
     elif closure & targets and whole_core:

@@ -70,7 +70,7 @@ from core.special_tails_eval import (
     ST_DISC_LAST, ST_DISC_MORE, ST_LAWS_LAST, ST_LEVY_STABLE, ST_POISSON_BINOM, TP_BEYOND, TP_FOURTH, disc_row,
     dist_discrete, dist_fourth, dist_third, law_row,
 )
-from core.contin_laws import law_shape_count
+from core.law_codes import law_shape_count  # (lane w976: its own module: contin_laws only passes it on; tails* and special no longer rebuild on a law edit)
 from core.discrete_d64 import disc_shape_count
 from core.contin_d64 import (
     CONT_COUNT, CONT_EXPON, CONT_UNIFORM, CONT_CAUCHY, CONT_LOGISTIC, CONT_LAPLACE, CONT_GUMBEL_R, CONT_GUMBEL_L, CONT_RAYLEIGH,

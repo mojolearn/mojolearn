@@ -445,8 +445,9 @@ def test_a_comment_or_docstring_edit_moves_no_key_and_a_string_edit_moves_it(tmp
 
 def test_a_flag_that_compiles_line_numbers_in_keys_every_file_raw(tmp_path):
     flags = FLAGS + ["--debug-level", "full"]
-    assert ur.raw_flags(flags) == "--debug-level" and ur.raw_flags(FLAGS) == ""
-    assert ur.raw_flags(["-D", "ASSERT=all"]) == "ASSERT=all" and ur.raw_flags(["-g"]) == "-g"
+    raw = ur.core_reach.raw_flags
+    assert raw(flags) == "--debug-level" and raw(FLAGS) == ""
+    assert raw(["-D", "ASSERT=all"]) == "ASSERT=all" and raw(["-g"]) == "-g"
     base = facts(staged(tmp_path, "a"), flags=flags)
     assert not base.code
     assert moved(base, facts(staged(tmp_path, "b", core__shared=COMMENTED), flags=flags)) == ["alpha", "front"]
@@ -475,6 +476,20 @@ def test_a_row_that_is_not_the_one_its_build_recorded_is_not_taken(tmp_path):
     r = reuse(staged(tmp_path, "tree2", core__shared=COMMENTED), tmp_path / "out2", out1)
     assert [n for n, _root in r.take(ROOTS)] == ["alpha"]
     assert r.why["alpha"] == "its seam with the front is not this tree's"
+
+
+def test_every_store_reads_the_one_code_key(tmp_path):
+    # lane w976a: this module's build key IS core_reach's, the one unit_store.py, the evidence keys and the release read
+    tree = staged(tmp_path, "a")
+    keys = ur.core_reach.keys_from_tree(tree, ROOTS, b"column" + repr(FLAGS).encode(), 1)
+    got = facts(tree)
+    for name, v in keys.items():
+        store = us.fields_of(TARGET, MODE, name, v["key"], FLAGS, {"os": "test"})
+        assert got.key[name] == bincache.key_of(dict(store, tool=ur.TOOL, compiler=COMPILER,
+                                                     link={"ld": "ld 1", "lief": "1.0.0"}, map_row=ur.map_row(MAP, name),
+                                                     runtime=str(capi_split.REPO / ".pixi/envs/default/lib")))
+    source = (ROOT / "tools/ops/unit_reuse.py").read_text()
+    assert "mojo_code" not in source.split('"""', 2)[2]  # no second reading of a file's code
 
 
 def test_the_code_reader_is_in_no_librarys_key():

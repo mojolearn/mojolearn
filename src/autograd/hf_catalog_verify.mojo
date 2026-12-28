@@ -56,6 +56,7 @@ from autograd.import_lower import OnnxImport, onnx_import_bytes, onnx_import
 from autograd.import_reader import BUF_MODEL, onnx_buffers, onnx_file_bytes, onnx_graph
 from autograd.import_refusal import import_refusal
 from autograd.session_member import session_member_graph_info
+from autograd.autograd_program_run import imported_input_shape, imported_ranks
 from autograd.program import same_shape, shape_text
 from autograd.program_io import ProgramInput
 from autograd.program_entries import program_execute_prepare, program_execute_run
@@ -191,13 +192,11 @@ def _import_refusal(r: OnnxImport, source: String) raises:
 
 
 def _input_shape(x: CatalogInput) raises -> ShapeN:
-    """A check input's tensor shape (the session's rule: rank 0 a (1, 1), rank 1 one column)."""
-    var dims = x.dims.copy()
-    if len(dims) == 0:
-        dims = [1, 1]
-    elif len(dims) == 1:
-        dims = [x.dims[0], 1]
-    return ShapeN.of(dims)
+    """A check input's shape as it was given (rank 0 a (1, 1), as the session reads it); an input the model declares with
+    one axis becomes the held (1, n) in `imported_input_shape`."""
+    if len(x.dims) == 0:
+        return ShapeN.matrix(1, 1)
+    return ShapeN.of(x.dims)
 
 
 def catalog_verify_run[E: Exec & Movable & Deinitable, KIND: Int](
@@ -292,10 +291,11 @@ def _catalog_verify_source[E: Exec & Movable & Deinitable, KIND: Int](
         if len(inputs) != plan.program.n_in:
             raise Error("ValueError: the model takes " + String(plan.program.n_in) + " inputs, got "
                         + String(len(inputs)))
+        var ranks = imported_ranks(imported.in_dims, imported.out_dims)
         var items = List[ProgramInput](capacity=len(inputs))
         for k in range(len(inputs)):  # driver-loop: over input descriptors, owners retained through the replay
             ref x = inputs[k]
-            var sh = _input_shape(x)
+            var sh = imported_input_shape(k, _input_shape(x), plan.program.in_shapes[k], ranks, False, False)
             if not same_shape(sh, plan.program.in_shapes[k]):
                 raise Error("ValueError: input " + String(k) + " must keep its captured shape "
                             + shape_text(plan.program.in_shapes[k]) + "; got " + shape_text(sh))

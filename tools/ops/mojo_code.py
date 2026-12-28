@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """THE CODE OF A MOJO FILE: its text without what no compile reads (lane w968, 2026-12-27; AGENTS.md part 5
-"Compilation and verification are untangled": "one change, the smallest compile"). tools/ops/unit_reuse.py keys a
+"Compilation and verification are untangled": "one change, the smallest compile"). tools/ops/core_reach.py keys a
 library by `code_digest` of every file of its closure, so that an edit of a comment or of a docstring moves no key.
 
 Why it is its own module: tools/ops/capi_split.py dropped such a reader on 2026-12-10 (the note above `_pin_bytes`)
@@ -42,8 +42,9 @@ WHAT A COMMENT EDIT CAN STILL CHANGE IN A LIBRARY: A LINE NUMBER IN A CRASH'S TE
 library's bounds check, on by default, compiles the caller's file, line and column into its abort message ("At:
 <file>:<line>:<col>: Assert Error: ..."), so a comment that adds a line moves that number for the code below it. A
 library taken on an equal code key prints the line of the source it was compiled from. No answer, refusal or bit reads
-it, and only a laptop round takes libraries on this key (tools/ops/unit_reuse.py; the boxes' store and the release key
-raw bytes). When a flag asks for a debug level or sets the assertions, unit_reuse.py keys every file raw (`raw_flags`).
+it. Every store and every build takes libraries on this key (tools/ops/core_reach.py BY THEIR CODE, which says why that
+is right for a release too). When a flag asks for a debug level or sets the assertions, every file is keyed raw
+(core_reach.raw_flags).
 A COMMENT A TOOL READS (`# driver-loop:`, `# small-loop(...)`, `# TOMBSTONE:`, a lint's allow mark) is a comment here:
 the compiler does not read it, and the tools that do read the source themselves, never this key. The mark of a fast-only
 file is read from the raw file by capi_split.identical_key_skip, which decides which files a key holds.
