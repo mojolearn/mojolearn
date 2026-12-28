@@ -64,15 +64,15 @@ from std.memory import bitcast
 from std.sys.info import is_apple_gpu
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
-    dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dfloor, dmax, dmin,
+    dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dfloor, dmax, dmin, dto_int,
 )
 from core.d64_math import dcospi, dsinpi
 from core.d64_pairs import pair_log_core, pair_log_split, pair_product, pair_sum
 from core.atan_d64 import datan_pos
 from core.special_bessel_d64 import sx_i0_scaled
 from core.special_d64 import (
-    sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1mexp, sd_log1p, sd_log_expit, sd_logaddexp, sd_logit, sd_ndtr, sd_ndtr_held,
-    sd_ndtri, sd_xlog1py, sd_xlogy,
+    sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_lgamma1p, sd_log1mexp, sd_log1p, sd_log_expit, sd_logaddexp, sd_logit, sd_ndtr,
+    sd_ndtr_held, sd_ndtri, sd_xlog1py, sd_xlogy,
 )
 from core.special_dist_d64 import gl16_at
 from core.special_erf_d64 import sx_erfcx
@@ -161,15 +161,13 @@ comptime _LOG_E300 = bitcast[DType.uint64](Float64(690.0))
 comptime _E100 = bitcast[DType.uint64](Float64(1.0e100))
 #: THE CAPS of the loops, each of which stops by its own rule (audit w760: what is answered where one would be reached):
 #: the mixture's terms, about 9 sqrt(lam) either way for lam = nc / 2 (ncx2, ncf): NaN above _MIX_LAM, where the cap
-#: would cut the sum; a trapezoid rule's nodes, a few hundred, but for nct at a tiny df, whose terms fall as e^(df v) only, or at
-#: an nc above some 5 10^4 df, whose step is held to 5 / (8 nc): NaN
-#: where the cap would cut them (_DECAY_LEAST); the bracket's doublings (every finite float64 is passed in fewer) and the
+#: would cut the sum; a trapezoid rule's nodes, a few hundred (nct's at a tiny df, whose terms fall as e^(df v) only, and at an nc
+#: far above df, whose Phi is a jump: `_nct_rule`'s note, A SLOW END and THE BENT RULE; both were NaN); the bracket's doublings
+#: (every finite float64 is passed in fewer) and the
 #: Newton steps (a bisection halves the bracket of float64 words, so 200 steps end any): the value reached
 comptime _MIX_TERMS = 200000000
 comptime _MIX_LAM = bitcast[DType.uint64](Float64(1.0e14))
 comptime CONT_NODES = 4000000
-#: 41.4 / (2 CONT_NODES), and a little: e^-41.4 is CONT_STOP
-comptime _DECAY_LEAST = bitcast[DType.uint64](Float64(5.5e-6))
 comptime _DOUBLINGS = 1100
 comptime _STEPS = 200
 #: words the elements of a law share, written out so that none of them forms one: pi - _PI, log(pi), log(2 / pi), phi(0),
@@ -1672,15 +1670,42 @@ def _ncf_logpdf(x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
 #   is above 0 at the peak: with the equation above it is 2 a (s^2 + 1) + (t s)^2 m (z + m).
 #   THE STEP OF Phi (nc > 0): Phi goes from 0 to 1 about t e^v = nc over a length 1 / nc of v, which the peak's own width does not see
 #   where the peak stands far inside Phi = 1. The rule then takes a step for a jump and errs by D there times h / pi e^(-2 pi^2 / (h nc)^2):
-#   3e-4 of P(T > 40) at 10 degrees of freedom and nc = 50. So h nc is held to 5/8, where that is e^-50, unless D there is below
-#   e^-45 of its largest (`_nct_jump_is_seen`; log s <= s - 1 gives D <= e^(-a (s - 1)^2) of it).
+#   3e-4 of P(T > 40) at 10 degrees of freedom and nc = 50. So h nc is held to 5/8, where that is e^-50, or from nc = 40 on the rule is
+#   the bent one below, unless D there is below e^-36 of its largest, 1e-17 of the tail (`_nct_jump_is_seen`). Where the peak has z <= 0 the
+#   mass is on the falling side of Phi and the peak's width knows Phi's scale there: nothing is asked.
+#   THE BENT RULE (audit w1002a, 2026-12-28; the held step alone took 5 nc / sqrt(df) nodes and more, and answered NaN above nc = 5 10^4 df,
+#   where they passed the cap). The jump's place v* = log(nc / t) is made the middle of the rule and the variable opens it:
+#   v = v* + sinh(w) / nc, trapezoid in w. Beside v* the argument of Phi is -+sinh w, a step of length 1 whatever nc is, and away from
+#   it v runs as e^|w|: an end that falls as e^(2 a v) falls doubly exponentially, so a wide range costs its logarithm. Both tails' D
+#   has its largest value at v* or falls from there on, but for the two cases that are read as 1 less the other tail (`_nct_turns`).
+#   The integrand is bounded for |Im w| < pi / 4 (Re sinh^2 (x + i y) = sinh^2 x cos^2 y - cosh^2 x sin^2 y), so at h = 1/12 the rule errs by
+#   e^(-2 pi 0.7 12) = e^-52 of the tail. The lower tail at a < 1 has one feature more, the fall of e^(-a s^2) at v = -log(a) / 2, `reach`
+#   past v*: a step of 1/8 in v there, h = 1 / (8 (1 + reach)), errs as the plain rule's 1/8 does, by e^-39. Some 130 nodes at nc = 1000.
+#   A SLOW END (a h < 1/100; the same audit). Left of the peak the terms fall as q = e^(-2 a h) once a s^2 < e^-42 and Phi has its value at
+#   s = 0 to e^-41: from there on their sum is the last one times q / (1 - q), exactly. (The stop at 1e-18 of the sum left up to
+#   1e-18 / (2 a h) of it out, 9e-14, and below a h = 5.5 10^-6 the cap cut it: NaN.) At a < 1/2 the density's norm is there 2 a times
+#   e^-(a - a log a + log Gamma(1 + a)): log Gamma(a) itself, 690 at a = 1e-300, would cost 7e-14 (`_nct_small_norm`).
+#   THE ERROR OF THE RULE is thus below 1e-16 of the tail at every df from 1e-323 on, every finite nc and every t, the sum of the
+#   strip's (e^-39 and less) and the stop's (1e-18 / (2 a h) <= 5e-17); what is left is rounding. Below df = 2e-290 at nc >= 40 the
+#   jump is not opened: the tail that is not 1 is below 1e-286 there and holds one digit.
 # The lower tail was the normal word under it and half of two Poisson mixtures of incomplete betas (AS 243), taken where the
 # upper tail was above nine tenths; that made nct's Apple kernels the largest of all, 934,889 instructions of the million, and no
 # room for a far tail's two words. BITS CHANGE on every column together: every lower tail below a half at 0 < t <= nc is its own
 # integral now (one rule where there were a rule and, below a tenth, two mixtures), and the upper ones whose step falls to 5 / (8 nc).
-# THE FAR TAILS (below e^-32) are `_nct_far_rule`'s.
+# THE FAR TAILS (below e^-32) are `_nct_far_sum`'s, and so is the bent rule at every level.
 comptime _JUMP_STEP = bitcast[DType.uint64](Float64(0.625))
-comptime _JUMP_LOST = bitcast[DType.uint64](Float64(45.0))
+comptime _JUMP_LOST = bitcast[DType.uint64](Float64(36.0))
+comptime _BENT_STEP = bitcast[DType.uint64](Float64(0.083333333333333333))
+#: a h below which an end is slow, and what the two flat conditions of its closing are: e^-42 = a s^2, e^-41.5 = t s (1 + |nc|)
+comptime _SLOW_END = bitcast[DType.uint64](Float64(0.01))
+comptime _FLAT_S = bitcast[DType.uint64](Float64(21.0))
+comptime _FLAT_T = bitcast[DType.uint64](Float64(41.5))
+#: the bent rule's: the shape a from which it is taken, that below which the upper tail is 1 less the lower one, the place past which
+#: a s^2 is above 1e10 there (its square stays a float64), and the nc past which its scale stays 1e-300
+comptime _BENT_LEAST = bitcast[DType.uint64](Float64(1.0e-290))
+comptime _TURN_BELOW = bitcast[DType.uint64](Float64(1.0e-4))
+comptime _PLACE_MOST = bitcast[DType.uint64](Float64(1.0e150))
+comptime _SCALE_MOST = bitcast[DType.uint64](Float64(1.0e300))
 
 
 def _nct_upper[LOG: Bool = False](t: D64, df: D64, nc: D64) -> D64:
@@ -1698,13 +1723,57 @@ def _nct_under[LOG: Bool = False](t: D64, df: D64, nc: D64) -> D64:
 
 
 @always_inline
-def _nct_jump_is_seen(t: D64, a: D64, nc: D64, lower: Bool) -> Bool:
-    """Whether the place t s = nc, nc > 0, where Phi jumps, has a part in the integral (the note above): always where the density's
-    peak s = 1 is on the side of Phi = 0, else where the density has not fallen below e^-45 there."""
-    var gap = ddiv(dsub(nc, t), t)
-    if dgt(gap, D64_ZERO) == lower:
+def _nct_jump_is_seen(place: D64, high: D64, a: D64, lower: Bool) -> Bool:
+    """Whether the place s = nc / t, nc > 0, `high` its logarithm, where Phi jumps, has a part in the integral (the note above): always
+    where the density's peak s = 1 is on the side of Phi = 0, else where the density, e^(-a (s^2 - 1 - 2 log s)) of its largest
+    value, has not fallen below e^-36 there."""
+    if dgt(place, D64_ONE) == lower:
         return True
-    return not dgt(dmul(a, dmul(gap, gap)), _JUMP_LOST)
+    var fallen = dmul(a, dsub(dmul(dsub(place, D64_ONE), dadd(place, D64_ONE)), dmul(D64_TWO, high)))
+    return not dgt(fallen, _JUMP_LOST)
+
+
+@always_inline
+def _nct_turns(place: D64, a: D64, lower: Bool) -> Bool:
+    """Whether the bent rule reads a tail as 1 less the other one: where the density's peak is on the side of Phi = 1 (the upper tail
+    past s = 1; the lower one before it at a >= 1), so that what is read is the mass past the jump alone, at most 0.64; and the upper
+    tail at a < 1e-4, whose own integral is as wide as 1 / a and which is 1 less at most 2 a (v_a - v*) < 0.2 there."""
+    if lower:
+        return dlt(place, D64_ONE) and dge(a, D64_ONE)
+    return dgt(place, D64_ONE) or dlt(a, _TURN_BELOW)
+
+
+@always_inline
+def _nct_bent_step(a: D64, high: D64, lower: Bool) -> D64:
+    """The bent rule's step (the note above) for the tail it integrates."""
+    if lower and dlt(a, D64_ONE):
+        var reach = dneg(dadd(dmul(D64_HALF, dlog(a)), high))
+        if dgt(reach, D64_ZERO):
+            return dmin(_BENT_STEP, ddiv(_EIGHTH, dadd(D64_ONE, reach)))
+    return _BENT_STEP
+
+
+@always_inline
+def _nct_small_norm(a: D64) -> D64:
+    """`chi_log_norm`(a) + log(2 a) for 0 < a < 1/2, near 0 for a small a: a - a log a + log Gamma(1 + a)."""
+    return dadd(dsub(a, dmul(a, dlog(a))), sd_lgamma1p(a))
+
+
+@always_inline
+def _nct_flat_nodes(t: D64, a: D64, nc: D64, v0: D64, step: D64) -> Int:
+    """The end of the rule's range of nodes below the peak where that end is slow: one past the first node from which on its terms fall as
+    e^(-2 a step) (A SLOW END, above)."""
+    var flat = dmax(dadd(_FLAT_S, dmul(D64_HALF, dlog(a))), dadd(_FLAT_T, dadd(dlog(t), dlog(dadd(D64_ONE, dabs(nc))))))
+    var steps = dmax(D64_ZERO, ddiv(dadd(v0, flat), step))
+    return 2 + dto_int(dmin(steps, dfrom_int(CONT_NODES - 2)))
+
+
+@always_inline
+def _nct_read(v: D64, turned: Bool, log: Bool) -> D64:
+    """The tail asked for, or its logarithm, from the one that was summed, v (for `log` its logarithm): that one, or for `turned` 1 less it."""
+    if turned:
+        return sd_log1p(dneg(dexp(v))) if log else dsub(D64_ONE, v)
+    return v if log else dmin(D64_ONE, v)
 
 
 @always_inline
@@ -1778,28 +1847,67 @@ def _nct_rule[GIVEN: Bool = False](t: D64, df: D64, nc: D64, lower: Bool, log: B
                     dmul(dmul(ts, m), dadd(dneg(D64_ONE) if lower else D64_ONE, dmul(ts, dadd(z, m)))))
     var step = dmin(_EIGHTH, ddiv(_FIFTH, dsqrt(bend)))
     # the jump of Phi (the note above): one product and one compare a call, and more only where the step is too long for it
-    if dgt(dmul(step, nc), _JUMP_STEP):
-        if _nct_jump_is_seen(t, a, nc, lower):
-            step = ddiv(_JUMP_STEP, nc)
-    if not plain and dlt(dmul(a, step), _DECAY_LEAST):
-        return D64_NAN  # (THE CAPS: below the peak the terms fall as e^(2 a v) only)
+    var bent = False
+    var turned = False
+    var below = lower  # the tail that is summed is the lower one
+    var place = D64_ONE
+    var widen = D64_ONE
+    if not plain and dgt(dmul(step, nc), _JUMP_STEP):
+        if dgt(z, D64_ZERO):
+            place = ddiv(nc, t)
+            var high = dlog(place)
+            if _nct_jump_is_seen(place, high, a, lower):
+                if dlt(nc, _FORTY):
+                    step = ddiv(_JUMP_STEP, nc)
+                elif dge(a, _BENT_LEAST):
+                    # (from nc = 40 on Phi(-nc) is 0 to 1e-349, so the lower tail has no floor under its narrow end)
+                    bent = True
+                    turned = _nct_turns(place, a, lower)
+                    below = lower != turned
+                    if below and dgt(place, _PLACE_MOST):  # (a s^2 is all of the level there, and above 1e10)
+                        return _nct_read(dneg(dmul(dmul(a, place), place)) if log else D64_ZERO, turned, log)
+                    step = _nct_bent_step(a, high, below)
+                    widen = ddiv(D64_ONE, dmin(nc, _SCALE_MOST))
+    var slow = not plain and not bent and dlt(dmul(a, step), _SLOW_END)
     var whole_norm = norm
-    comptime if not GIVEN:
-        if not plain:
-            whole_norm = chi_log_norm(a)
+    var scale = D64_ONE  # (times the sum: 2 a where the norm is less log(2 a))
+    if (slow or bent) and dlt(a, D64_HALF):
+        whole_norm = _nct_small_norm(a)
+        scale = dadd(a, a)
+    else:
+        comptime if not GIVEN:
+            if not plain:
+                whole_norm = chi_log_norm(a)
+    var ends = CONT_NODES
+    var stop = CONT_STOP
+    var share = D64_ZERO  # (of the last term: the slow end's terms past it, `scale` in it)
+    var lost = False
+    if slow:
+        lost = not dgt(step, D64_ZERO)  # (a bend above the float64 range: the tail is e^`top`, 0 or 1 to every digit)
+        if not lost:
+            var fall = dmul(dadd(a, a), step)
+            stop = dmul(CONT_STOP, fall)
+            share = ddiv(scale, sd_expm1(fall)) if dgt(fall, _E_300) else ddiv(D64_ONE, step)
+            ends = _nct_flat_nodes(t, a, nc, v0, step)
     var top = D64_ZERO
     var nearest = 0  # (an Apple kernel's first node: the peak itself, v0 + 0 step, whose exponent is `top`)
     comptime if not is_apple_gpu():
+        if bent:
+            return _nct_read(_nct_far_rule[True](t, a, nc, place, step, whole_norm, scale, widen, share, stop, ends, below, log),
+                             turned, log)
         top = dadd(chi_exponent(a, v0), d_log_ndtr(z))
+        if lost:
+            return top if log else dexp(top)
         if not plain and dlt(dsub(top, whole_norm), _FAR_LEVEL):
-            return _nct_far_rule(t, a, nc, v0, step, whole_norm, lower, log)
+            return _nct_far_rule[False](t, a, nc, dexp(v0), step, whole_norm, scale, widen, share, stop, ends, lower, log)
         nearest = 1
-    var far = False  # (an Apple kernel: found at its first node)
+    var far = bent  # (an Apple kernel: bent, or found at its first node)
     var total = D64_ONE
+    var term = D64_ZERO
     for side in range(2):  # small-loop(up from the peak, then down)
         if far:
             break
-        for k in range(nearest if side == 0 else 1, CONT_NODES):  # small-loop(the rule's nodes)
+        for k in range(nearest if side == 0 else 1, CONT_NODES if side == 0 else ends):  # small-loop(the rule's nodes)
             var v = dadd(v0, dmul(step, dfrom_int(k if side == 0 else -k)))
             var level = d_log_ndtr(word_at if plain else _nct_z(dmul(t, dexp(v)), nc, lower))
             if plain:
@@ -1808,20 +1916,27 @@ def _nct_rule[GIVEN: Bool = False](t: D64, df: D64, nc: D64, lower: Bool, log: B
             comptime if is_apple_gpu():
                 if k == 0:
                     top = e
+                    if lost:
+                        return top if log else dexp(top)
                     if dlt(dsub(top, whole_norm), _FAR_LEVEL):
                         far = True
                         break
                     continue
-            var term = dexp(dsub(e, top))
+            term = dexp(dsub(e, top))
             total = dadd(total, term)
-            if dle(term, dmul(CONT_STOP, total)):
+            if dle(term, dmul(stop, total)):
                 break
-    if far:
-        return _nct_far_rule(t, a, nc, v0, step, whole_norm, lower, log)
+    comptime if is_apple_gpu():
+        if far:
+            return _nct_read(_nct_far_sum(t, a, nc, place if bent else dexp(v0), step, whole_norm, scale, widen, share, stop, ends,
+                                          below, log, bent), turned, log)
     var whole = dsub(top, whole_norm)
+    var part = dmul(step, total)
+    if slow:
+        part = dmul(step, dadd(dmul(scale, total), dmul(term, share)))
     if log:
-        return dadd(whole, dlog(dmul(step, total)))
-    return dmin(D64_ONE, dmul(dexp(whole), dmul(step, total)))
+        return dadd(whole, dlog(part))
+    return dmin(D64_ONE, dmul(dexp(whole), part))
 
 
 @always_inline
@@ -1864,10 +1979,21 @@ def _normal_share(z: D64) -> D64:
     return dsub(D64_ONE, dmul(half, dexp(dneg(dmul(D64_HALF, dmul(z, z))))))
 
 
-def _nct_far_rule(t: D64, a: D64, nc: D64, v0: D64, step: D64, norm: D64, lower: Bool, log: Bool) -> D64:
-    """`_nct_rule`'s sum for a tail below e^-32, or its logarithm (`log`), with the level's last places (lane w1002; core/tails_d64.mojo's
+def _nct_far_rule[BENT: Bool](t: D64, a: D64, nc: D64, s0: D64, step: D64, norm: D64, scale: D64, widen: D64, share: D64, stop: D64,
+                              ends: Int, lower: Bool, log: Bool) -> D64:
+    """`_nct_far_sum` with its kind of node a compile-time word: every column's but an Apple kernel's, which holds the sum once."""
+    return _nct_far_sum(t, a, nc, s0, step, norm, scale, widen, share, stop, ends, lower, log, BENT)
+
+
+@always_inline
+def _nct_far_sum(t: D64, a: D64, nc: D64, s0: D64, step: D64, norm: D64, scale: D64, widen: D64, share: D64, stop: D64, ends: Int,
+                 lower: Bool, log: Bool, bent: Bool) -> D64:
+    """`_nct_rule`'s sum about s0 for a tail below e^-32, or for `bent` the bent rule's at any level (the notes above `_nct_upper`), or its
+    logarithm (`log`), with the level's last places (lane w1002; core/tails_d64.mojo's
     note at its imports has the reason: one word of a logarithm of -690 is 1.1e-13 from the next, and every node here is e to
     such a logarithm).
+    `scale`, `share`, `stop` and `ends` are `_nct_rule`'s: the sum times `scale`, and the last term of the lower end times `share`. For
+    `bent` s0 = nc / t to its last place, the nodes are d = widen sinh(w) and each has the weight widen cosh(w).
     THE LEVEL IN TWO WORDS (core/d64_pairs.mojo). The rule stands about s0 = e^v0, a float64, its peak to 2^-40. With e = s0 - 1 (exact
     for s0 in [1/2, 2]) and z0 = nc - t s0 (t s0 - nc below), whose product and sum are exact in two words,
         L(s0) = 2 a (log s0 - (s0^2 - 1) / 2) - z0^2 / 2 + log(Phi(z0) e^(z0^2 / 2)),
@@ -1882,9 +2008,7 @@ def _nct_far_rule(t: D64, a: D64, nc: D64, v0: D64, step: D64, norm: D64, lower:
     which only a wide peak reaches, 2 a d - a s0^2 E (2 + E) - (z - z0) (z0 + (z - z0) / 2), of the same size there. Where z0 or z is
     above 0 its square is left out as in the level.
     THE ERROR: the level's words 2^-104 of it and `norm`'s own rounding (one word: 2^-53 of log Gamma(a) at a shape below 10, of
-    log(a) / 2 above), the exponential's and the sum's last places: within 5e-15 of the tail, by these roundings.
-    Read for a far tail only. No state."""
-    var s0 = dexp(v0)
+    log(a) / 2 above), the exponential's and the sum's last places: within 5e-15 of the tail, by these roundings. No state."""
     var turn_low = D64_ZERO
     var turn = pair_product(t, s0, turn_low)  # t s0, and below its sign in z
     if not lower:
@@ -1935,9 +2059,16 @@ def _nct_far_rule(t: D64, a: D64, nc: D64, v0: D64, step: D64, norm: D64, lower:
     var cross = dmul(turn, z0)
     var slope = dsub(lean, cross)
     var total = D64_ZERO
+    var last = D64_ZERO
     for side in range(2):  # small-loop(from the peak up, then down)
-        for k in range(0 if side == 0 else 1, CONT_NODES):  # small-loop(the rule's nodes)
+        for k in range(0 if side == 0 else 1, CONT_NODES if side == 0 else ends):  # small-loop(the rule's nodes)
             var d = dmul(step, dfrom_int(k if side == 0 else -k))
+            var weight = D64_ONE
+            if bent:  # (d is w here: sinh beside 0 loses last places of a length 1 / nc, a place no float64 of v has)
+                var up = dexp(d)
+                var down = ddiv(D64_ONE, up)
+                d = dmul(widen, dmul(D64_HALF, dsub(up, down)))
+                weight = dmul(D64_HALF, dadd(up, down))
             var grown = sd_expm1(d)
             var moved = dmul(turn, grown)
             var z = dadd(z0, moved)
@@ -1960,11 +2091,15 @@ def _nct_far_rule(t: D64, a: D64, nc: D64, v0: D64, step: D64, norm: D64, lower:
                     drop = dadd(drop, bow)
                 if under:
                     drop = dsub(drop, dmul(D64_HALF, dmul(z, z)))
-            var term = dmul(dexp(drop), _normal_share(z))
-            total = dadd(total, term)
-            if dle(term, dmul(CONT_STOP, total)):
+            last = dmul(dexp(drop), _normal_share(z))
+            if bent:
+                last = dmul(last, weight)
+            total = dadd(total, last)
+            if dle(last, dmul(stop, total)):
                 break
-    return _d_part_far(dmul(step, total), level, lacks, True, log)
+    if bent:
+        total = dmul(widen, total)
+    return _d_part_far(dmul(step, dadd(dmul(scale, total), dmul(last, share))), level, lacks, True, log)
 
 
 def _nct_lower(t: D64, df: D64, nc: D64) -> D64:
