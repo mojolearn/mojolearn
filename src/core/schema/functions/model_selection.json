@@ -97,6 +97,7 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.msel.functions.v1", "operation": 1, "host": "model_selection/msel_fn_entry.mojo msel_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 12, "floats": 6},
       "dims": {"n": {"int": 0}, "d": null, "k": {"int": 7}},
+      "device_answers": {"int": 11},
       "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: [{expected}, {got}]",
       "arrays": [
         {"name": "arrays", "role": "data", "list": true, "min_items": 1, "min_text": "ValueError: At least one array required as input", "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: {lengths}", "dtypes": ["F32", "F64", "I32", "I64"], "device_read": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 8}, "doc": "The arrays to split, in order; every array has the same rows and is split in its own dtype and rank. The rows of an array in device memory are gathered there."},
