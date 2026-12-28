@@ -72,7 +72,7 @@ from decomposition.sparse_column_lu_run import (
 from core.native_json_value import (
     JSON_ARRAY, JSON_FALSE, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JSON_TRUE, JsonDoc, json_parse_unique,
 )
-from decomposition.sparse_lu_order import PERMC_COLAMD, PERMC_SYMMETRIC
+from decomposition.sparse_lu_order import PERMC_AUTO, PERMC_SYMMETRIC
 from decomposition.sparse_lu_plan import LU_SINGULAR
 from decomposition.sparse_lu_run import LU_PANEL, LU_RAN_DEVICE, LU_RAN_HOST, LU_RELAX, LuRules
 from decomposition.sparse_matrix64 import (
@@ -454,7 +454,7 @@ def _factor[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     if n == 0:
         raise Error("ValueError: mojolearn." + who + ": the matrix is empty")
     var single = _single(x, who)
-    var rules = LuRules(PERMC_COLAMD)
+    var rules = LuRules(PERMC_AUTO)
     var asked = _Asked(a, q, f)
     if operation != SD_FACTORIZED:
         if a[unsafe_offset=_A_OPTIONS] != 0 and q[unsafe_offset=_Q + 8] > 0:
@@ -681,7 +681,7 @@ def _inv[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
     var solution = SpCsr(n, n, 0)
     if n > 0:
         var matrix = sp_admit(x, who)
-        var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(PERMC_COLAMD))
+        var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(PERMC_AUTO))
         _served[DEVICE](lu.ran)
         if lu.singular:
             raise Error(LU_SINGULAR)

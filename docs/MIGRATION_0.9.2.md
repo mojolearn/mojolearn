@@ -333,6 +333,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `linalg.matmul` refused a 1-D operand | numpy's: a 1-D `a` is a row, a 1-D `b` a column, and the added axis is removed from the product (`transpose_a` / `transpose_b` with a 1-D operand are refused) | Nothing (code that reshaped a vector to `(1, k)` or `(k, 1)` keeps working) |
 | `linalg.matmul` refused an operand with a zero extent | a zero inner extent gives zeros, a zero outer extent an empty product (numpy's) | Nothing |
 | `mojolearn.linalg.expm_multiply` | `mojolearn.sparse.linalg.expm_multiply` (SciPy's module) | Import from `sparse.linalg` |
+| (SciPy's) `splu(A)`, `spsolve(A, b)`, `factorized(A)`, `inv(A)` with `permc_spec=None` order the columns by COLAMD | COLAMD too, unless A is chain-like (tridiagonal, banded) and an order with a shallow elimination tree costs less: that one is then taken, the same on every device, so `perm_c`, `L` and `U` can differ from COLAMD's while `Pr A Pc = L U` holds; `spilu` keeps COLAMD | Pass `permc_spec='COLAMD'` for COLAMD's own order |
 | `mojolearn.linalg_fast.to_bf16`, `from_bf16`, `matmul_bf16`, `has_bf16` | `linalg.to_bf16`, `from_bf16`, `matmul_bf16` (in the fast Apple library they run its own kernels); `linalg.profile().has_bf16` | Call the `linalg` names |
 | `linalg.to_bf16` flushed float32 subnormals to zero in the identical build | rounds them to nearest even, kept (one rounding in every build) | Nothing |
 

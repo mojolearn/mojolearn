@@ -15,7 +15,7 @@ CARE: once per call. Host loops are over the first column and row being laid out
 circulant matrix; every scaling, product and reduction is the column's own (the kit, XD_NORM). No state."""
 from std.memory import unsafe_memcpy
 from core.device_lent import LentAnswers, answer_land, device_view, lent_words
-from core.fn_entry_kit import FN_F32
+from core.fn_entry_kit import FN_F32, fn_lent
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
 from decomposition.eig_general_cells import GE_EPS
@@ -215,12 +215,13 @@ def tf_pair_product[DEVICE: Bool](a: MxIntPtr, there: Bool, c: Int, c_len: Int, 
             _ = whole^  # read by the transform, which has waited
             made_there = True
     if not made_there:
-        var ring = List[Float32](length=2 * p, fill=Float32(0.0))
-        unsafe_memcpy(dest=mx_at(ring), src=MxF32Ptr(unsafe_from_address=c), count=2 * c_len)
-        var row = MxF32Ptr(unsafe_from_address=r)
+        var ring = List[Float32](capacity=2 * p)
+        ring.extend(fn_lent[DType.float32](c, 2 * c_len))
+        ring.resize(2 * p, Float32(0.0))
+        var row = fn_lent[DType.float32](r, 2 * r_len)
         for i in range(1, r_len):  # small-loop(the ring's words, one copy each)
-            var im = row.unsafe_load(2 * i + 1)
-            ring[2 * (p - i)] = row.unsafe_load(2 * i)
+            var im = row[2 * i + 1]
+            ring[2 * (p - i)] = row[2 * i]
             ring[2 * (p - i) + 1] = -im if conj_r else im
         cw = ft_pairs[DEVICE](Int(ring.unsafe_ptr()), False, p, 1, 0, p, False)
         _ = len(ring)  # read through its address above
@@ -280,11 +281,12 @@ def tf_product[DEVICE: Bool](a: MxIntPtr, c: Int, c_there: Bool, c_len: Int, r: 
             _ = whole^  # read by the transform, which has waited
             made_there = True
     if not made_there:
-        var ring = List[Float32](length=p, fill=Float32(0.0))
-        unsafe_memcpy(dest=mx_at(ring), src=MxF32Ptr(unsafe_from_address=c), count=c_len)
-        var row = MxF32Ptr(unsafe_from_address=r)
+        var ring = List[Float32](capacity=p)
+        ring.extend(fn_lent[DType.float32](c, c_len))
+        ring.resize(p, Float32(0.0))
+        var row = fn_lent[DType.float32](r, r_len)
         for i in range(1, r_len):  # small-loop(the ring's words, one copy each)
-            ring[p - i] = row.unsafe_load(i)
+            ring[p - i] = row[i]
         fc = ft_forward[DEVICE](a, Int(ring.unsafe_ptr()), False, p, 1, 0, p)
         _ = len(ring)  # read through its address above
     var fx = ft_forward[DEVICE](a, x, x_there, r_len, cols, 0, p)
