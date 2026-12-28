@@ -294,6 +294,44 @@ def gather_i32_unit(t: Int, f: FP, q: IP):
     sti(f, p(q, 2) + t, ldi(f, p(q, 0) + ldi(f, p(q, 1) + t)))
 
 
+def value_code_unit(t: Int, f: FP, q: IP):
+    """q = [TAB, K, SRC, OUT, IDS]; t = i: OUT[i] is the code of the label SRC[i], a Float32 word, or with IDS an Int32 read
+    as a number: TAB holds the K distinct labels ascending, then their K codes. A label that is not among them has the code
+    -1. The comparison is of numbers (-0 is 0) and of the words as they are (no flush). OUT may be SRC. One unit a row;
+    nothing to plan."""
+    var tab = p(q, 0)
+    var k = p(q, 1)
+    var v = Float32(ldi(f, p(q, 2) + t)) if p(q, 4) != 0 else f.unsafe_load(p(q, 2) + t)
+    var lo = 0
+    var hi = k
+    while lo < hi:  # (the first label not below v)
+        var mid = (lo + hi) // 2
+        if f.unsafe_load(tab + mid) < v:
+            lo = mid + 1
+        else:
+            hi = mid
+    var code = -1
+    if lo < k:
+        if f.unsafe_load(tab + lo) == v:
+            code = ldi(f, tab + k + lo)
+    sti(f, p(q, 3) + t, code)
+
+
+def column_code_unit(t: Int, f: FP, q: IP):
+    """q = [TAB, SRC, OUT]; t = i, a cell of a row-major matrix of codes, each column's own: TAB holds the number of
+    columns, each column's first entry, then the entries of every column's codes; OUT[i] is the cell's entry, a word. OUT may
+    be SRC. One unit a cell; nothing to plan."""
+    var tab = p(q, 0)
+    var columns = ldi(f, tab)
+    var entry = ldi(f, tab + 1 + t % columns) + ldi(f, p(q, 1) + t)
+    sti(f, p(q, 2) + t, ldi(f, tab + 1 + columns + entry))
+
+
+def as_float_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, OUT]; t = i: the Int32 SRC[i] as a Float32. OUT may be SRC. One unit a row; nothing to plan."""
+    f.unsafe_store(p(q, 1) + t, Float32(ldi(f, p(q, 0) + t)))
+
+
 def permute_drawn_unit(t: Int, f: FP, q: IP):
     """q = [n, OUT, seed_lo, seed_hi, base_lo, base_hi, USED, n_used]; t = 0
     (lane ne2-b-search-workers, N086). `permute_unit` for a draw whose

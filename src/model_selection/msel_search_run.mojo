@@ -236,7 +236,7 @@ struct MselOtherTier(Copyable, Movable, Defaultable):
     # THE DEFAULT-OPTION KERNELS (lane w3f3-c, 2026-11-24; set by
     # core/ensemble_member.mojo `meta_plan_metric_kernels`, kept apart from
     # the other tier's words above): per candidate, the default tier's
-    # metrics image's float32 regression kernels (core/metrics_entry_table.mojo
+    # metrics image's default regression kernels (metrics/metrics_entry_table.mojo
     # MR_R2 / MR_MSE / MR_MAE / MR_RMSE) of the metrics module the native
     # scorer door would call for that candidate's estimator
     # (`MselMetricPrepared.prepare`: the CPU image for a host route, else the
@@ -2193,7 +2193,6 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         member_score = False
         codes[0] = SCORER_ACCURACY
         var accuracy = msel_scorer_row(SCORER_ACCURACY)
-        accuracy.own = True  # lane w3f3-c: the class's own score's program, not accuracy_score's kernel
         rows_of.append(accuracy)
         ops.append(accuracy.op)
         logs.append(False)
@@ -2213,7 +2212,6 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             member_score = False
             codes[0] = SCORER_ACCURACY if form == _WEIGHED_ACCURACY else msel_scorer_code(String("r2"), False)
             var own_row = msel_scorer_row(codes[0])
-            own_row.own = True
             own_score = True
             rows_of.append(own_row)
             ops.append(own_row.op)
@@ -2806,14 +2804,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     scored.given_dtype = plan.given_dtype
                     # lane w3f3-c: the public metric's default-option kernel of
                     # this candidate's metrics image (MselOtherTier.kernels,
-                    # resolved once by the UNPACK); the class's own score
-                    # (scoring=None) keeps a classifier's exact fraction
+                    # resolved once by the UNPACK)
                     var cand_k = (u0 + t // sides) // used
                     if cand_k < len(plan.other.kernel_ok) and plan.other.kernel_ok[cand_k] != UInt8(0):
                         scored.kernel = plan.other.kernels[cand_k]
                         scored.kernel_ok = True
-                    if own_score:
-                        scored.own = True
                     if plan.weighs and msel_scorer_weighted(scored):
                         # the side's row weights (over a make_scorer's own, as scikit-learn's `_Scorer._score` takes them)
                         scored.w_at = Int(side_w[s].unsafe_ptr())

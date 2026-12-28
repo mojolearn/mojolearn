@@ -31,8 +31,7 @@ v = 1 / (1 + b^2): the same number, and no beta overflows a float32.
 
 COUNTS ARE INTEGERS: unweighted, the rows or cells of a label, the right rows and the rows a mean is over are group sizes and
 Int32 words, exact for as many cells as a program holds (2^31); each is converted at its division. Weighted sums and the sums
-of losses are float32 pairwise sums (x_metrics/common.mojo PairSum), as the one-dimensional metrics' are; every division is
-binary64.
+of losses are binary64 pairwise sums (x_metrics/sum64.mojo), as the one-dimensional metrics' are; every division is binary64.
 
 HOME come a scalar, one value a label, or (samplewise) the matrices asked for: never a word a row otherwise.
 
@@ -41,12 +40,13 @@ from std.memory import bitcast
 from checks.numerics import pinned_mul_f64
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run
 from core.metric_tail_math import share_log_cost64
-from core.metrics_program_plan import MetricProgramPlan
+from core.metrics_program_plan import MetricProgramPlan, METRIC_FOLD_WORDS
 from core.metric_codes import LBL_F1, LBL_JACCARD, LBL_PRECISION, LBL_RECALL
 from metrics.mcls_classify_run import _cls_words, McEpi, McSums, mc_count_tail, mc_epi_stage, mc_sums_groups
 from metrics.mcls_ranking_run import MC_AVG_PLAIN, MC_AVG_SUPPORTED, mc_stage_average
 from metrics.metrics_exp_common_run import MX_NONE
-from metrics.metrics_exp_curve_run import CURVE_CF_OUT, curve_fold_stages
+from metrics.metric_side_run import side_coded
+from metrics.metrics_exp_curve_run import curve_fold_stages
 from metrics.metrics_exp_rank_run import ProbaShape, proba_stages
 
 #: The averages (x_metrics/cls_epi.mojo's words), and the average over the rows, which the epilogue has no word for.
@@ -145,10 +145,9 @@ def _one_group(mut plan: MetricProgramPlan, mut rows: _Rows) raises:
 
 
 def _sum_home(mut plan: MetricProgramPlan, rows: _Rows, values: Int, weights: Int) raises -> Int:
-    """The sum over the rows of values[r] x weights[r] (`values` MX_NONE: of the weights alone), a float32 word that comes
-    home."""
-    var dst = plan.want(plan.alloc(1), 1, -1, 1)
-    plan.stage_op("group_sum", 1, [rows.off, rows.order, values, 1, weights, dst, 1])
+    """The sum over the rows of values[r] x weights[r] (`values` MX_NONE: of the weights alone), a binary64 that comes home."""
+    var dst = plan.want(plan.alloc(2), 2, -1, 1)
+    plan.stage_op("group_sum64", 1, [rows.off, rows.order, values, 1, weights, dst, 1])
     return dst
 
 
@@ -303,11 +302,11 @@ def _rows_mean_value(arena: MetricArenaOwner, at: _RowMean, n: Int, zd: Int) -> 
     if kept == 0:
         return _NAN
     if at.weight < 0:
-        return arena.f32(at.total) / Float64(kept)
-    var weight = arena.f32(at.weight)
+        return arena.f64(at.total) / Float64(kept)
+    var weight = arena.f64(at.weight)
     if weight == 0.0 and at.plain >= 0:
-        return arena.f32(at.plain) / Float64(kept)
-    return arena.f32(at.total) / weight
+        return arena.f64(at.plain) / Float64(kept)
+    return arena.f64(at.total) / weight
 
 
 def ml_set_averages_run(route: MetricRoute, jaccard: Bool, which: Int, averages: List[Int], truth: Int, pred: Int, w: Int,
@@ -342,7 +341,7 @@ def ml_set_averages_run(route: MetricRoute, jaccard: Bool, which: Int, averages:
         tails[a] = plan.want(at, _CLS_HEAD + 6 * m, -1, 1)
         if avg == ML_NONE:
             # the labels' true sums: their weights, or their groups' offsets
-            _ = plan.want(s.groups[3] if rows.w >= 0 else s.groups[2], m if rows.w >= 0 else m + 1, -1, 1)
+            _ = plan.want(s.groups[3] if rows.w >= 0 else s.groups[2], 2 * m if rows.w >= 0 else m + 1, -1, 1)
     var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
     var answers = List[MlSetScores](capacity=len(averages))
     for a in range(len(averages)):  # small-loop(the averages asked for: at most five)
@@ -364,7 +363,7 @@ def ml_set_averages_run(route: MetricRoute, jaccard: Bool, which: Int, averages:
                 res.per.append(arena.f64(at + _CLS_HEAD + 2 * i))
             for i in range(m):  # small-loop(the labels' true sums)
                 if rows.w >= 0:
-                    res.support.append(arena.f32(s.groups[3] + i))
+                    res.support.append(arena.f64(s.groups[3] + 2 * i))
                 else:
                     res.support.append(Float64(arena.i32(s.groups[2] + i + 1) - arena.i32(s.groups[2] + i)))
         else:
@@ -534,10 +533,13 @@ struct MlRankScores(Movable):
 
 
 def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, scores: Int, w: Int, n: Int, k: Int,
-                max_fpr: Float64, classes: Bool = False) raises -> MlRankScores:
+                max_fpr: Float64, classes: Bool, other: Float64, table: List[Int32]) raises -> MlRankScores:
     """roc_auc_score (up to `max_fpr`; 0 or 1: the whole area) or average_precision_score (`precision`) of n x k multilabel
     targets and their finite scores: scikit-learn's `_average_binary_score`. An AUC of one class is NaN, and so is a mean
-    over it, except where its weight is 0. `classes`: `truth` is one class code 0 .. k - 1 a row, the one label it holds."""
+    over it, except where its weight is 0. `classes`: `truth` is one class code 0 .. k - 1 a row, the one label it holds, or
+    with a `table` (else empty) any code, which the program maps through it first.
+    `other`: the number the targets hold where a row does not hold the label (-1 for targets of -1 and 1): the average
+    'weighted' weighs a label by the sum of its column of numbers, as scikit-learn does, and is 0 where those sums add to 0."""
     var cells = n * k
     var partial = not precision and max_fpr > 0.0 and max_fpr != 1.0
     var fold = _FOLD_AP if precision else (_FOLD_PARTIAL if partial else _FOLD_AUC)
@@ -557,7 +559,7 @@ def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, score
         # a curve a row: the rows' flags lie as the curves read them, the scores are turned
         var turned = plan.scratch(cells)
         plan.stage_op("onehot", cells, [s, turned, n, k, _TURNED])
-        var folds = plan.scratch(CURVE_CF_OUT * n)
+        var folds = plan.scratch(METRIC_FOLD_WORDS * n)
         _ = curve_fold_stages(plan, turned, n, y, MX_NONE, k, n, not precision, partial, max_fpr, folds)
         var wide = plan.scratch(2 * n)
         var flags = plan.scratch(n)
@@ -572,16 +574,18 @@ def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, score
         if rows.w >= 0:
             lost = _sum_home(plan, rows, none, rows.w)
             weight = _sum_home(plan, rows, MX_NONE, rows.w)
+        if len(table) > 0:
+            plan = side_coded(plan, 1, n, table)
         var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
-        res.undefined = 1 if arena.f32(warned) != 0.0 else 0
-        if not precision and arena.f32(lost) != 0.0:
+        res.undefined = 1 if arena.f64(warned) != 0.0 else 0
+        if not precision and arena.f64(lost) != 0.0:
             res.value = _NAN
         else:
-            res.value = arena.f32(total) / (arena.f32(weight) if weight >= 0 else Float64(n))
+            res.value = arena.f64(total) / (arena.f64(weight) if weight >= 0 else Float64(n))
         return res^
     var micro = avg == ML_MICRO
     var curves = 1 if micro else k
-    var folds = plan.scratch(CURVE_CF_OUT * curves)
+    var folds = plan.scratch(METRIC_FOLD_WORDS * curves)
     var cell_weights = MX_NONE
     if micro or avg == ML_WEIGHTED:
         cell_weights = _repeated(plan, rows.w, n, k)
@@ -594,21 +598,37 @@ def ml_rank_run(route: MetricRoute, precision: Bool, avg: Int, truth: Int, score
         _ = curve_fold_stages(plan, s, k, turned, rows.w, n, k, not precision, partial, max_fpr, folds)
     var held = MX_NONE
     var support = 0
+    var low = 0
+    var whole = n
     if avg == ML_WEIGHTED:
         # the rows (or their weight) that hold each label
         var columns = plan.input_words(_columns(List[Int32](), k))
         var codes = _label_codes(plan, y, n, k, columns, k)
-        var got = plan.group(codes, cells, k, MX_NONE, 1, cell_weights, 1)
+        var got = plan.group64(codes, cells, k, MX_NONE, cell_weights)
         held = got[1] if rows.w >= 0 else got[0]
-        support = plan.scratch(2 * k)
+        support = plan.want(plan.alloc(2 * k), 2 * k, -1, 1)
+        if other != 0.0:
+            low = plan.input_f64(other)
+            if rows.w >= 0:
+                _one_group(plan, rows)
+                whole = _sum_home(plan, rows, MX_NONE, rows.w)
     var each = plan.want(plan.alloc(2 * curves), 2 * curves, -1, 1)
     var flags = plan.want(plan.alloc(curves), curves, -1, 1)
     plan.stage_op("rank_epi", curves, [_RANK_CURVE_SCORE, folds, curves, fold, each, flags, held, 1 if rows.w >= 0 else 0,
-                                       support, 0, fpr])
+                                       support, 0, fpr, low, whole])
     var mean = each
     if avg == ML_MACRO or avg == ML_WEIGHTED:
         mean = mc_stage_average(plan, each, support, k, MC_AVG_SUPPORTED if avg == ML_WEIGHTED else MC_AVG_PLAIN)
+    if len(table) > 0:
+        plan = side_coded(plan, 1, n, table)
     var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
+    if avg == ML_WEIGHTED:
+        var sums = Float64(0.0)
+        for c in range(k):  # small-loop(the labels: the sums of their columns)
+            sums += arena.f64(support + 2 * c)
+        if abs(sums) <= 1e-8:
+            # scikit-learn's `_average_binary_score` answers 0 here before it scores a label, so it warns of none
+            return res^
     var flag = _NO_POSITIVE if precision else _ONE_CLASS
     for c in range(curves):  # small-loop(the labels: their flags)
         if arena.i32(flags + c) == flag:
@@ -651,8 +671,8 @@ def ml_proba_run(route: MetricRoute, metric: Int, truth: Int, proba: Int, w: Int
         plan.stage_op("pair_key", cells, [0, 0, zeros, 1, _KEY_ZERO])
         var loss = plan.scratch(cells)
         plan.stage_op("row_metric", cells, [checked[0], 1, zeros, loss, _ROW_LOGLOSS, 0, MX_NONE])
-        losses = plan.group(y, cells, 2, loss, 1, cell_weights, 1)[1]
-        losses = plan.want(losses, 2, -1, 1)
+        losses = plan.group64(y, cells, 2, loss, cell_weights)[1]
+        losses = plan.want(losses, 4, -1, 1)
     else:
         var numbers = _table_of(plan, y, cells, [_bits(Float32(low)), _bits(Float32(high))])
         var squares = _term(plan, cells, numbers, checked[0], _TERM_SQ, MX_NONE, False)
@@ -668,8 +688,8 @@ def ml_proba_run(route: MetricRoute, metric: Int, truth: Int, proba: Int, w: Int
         # the rows of each label whose code is 1: a group's size, or its weight
         var columns = plan.input_words(_columns(List[Int32](), k))
         var codes = _label_codes(plan, y, n, k, columns, k)
-        var got = plan.group(codes, cells, k, MX_NONE, 1, cell_weights, 1)
-        held = plan.want(got[1], k, -1, 1) if rows.w >= 0 else plan.want(got[0], k + 1, -1, 1)
+        var got = plan.group64(codes, cells, k, MX_NONE, cell_weights)
+        held = plan.want(got[1], 2 * k, -1, 1) if rows.w >= 0 else plan.want(got[0], k + 1, -1, 1)
     var arena = metric_inputs_run(route, plan, inputs.addresses, inputs.sizes)
     check = 0
     for i in range(3):  # small-loop(3: the checks): fixed
@@ -677,17 +697,17 @@ def ml_proba_run(route: MetricRoute, metric: Int, truth: Int, proba: Int, w: Int
             check = i + 1
     if check == 1 or check == 2:
         return _NAN  # (refused by the caller)
-    var over = arena.f32(weight) if weight >= 0 else Float64(n)
-    var total = arena.f32(losses)
+    var over = arena.f64(weight) if weight >= 0 else Float64(n)
+    var total = arena.f64(losses)
     if logs:
-        total = pinned_mul_f64(low, total) + pinned_mul_f64(high, arena.f32(losses + 1))
+        total = pinned_mul_f64(low, total) + pinned_mul_f64(high, arena.f64(losses + 2))
     if not d2:
         var value = total / over if normalize else total
         return pinned_mul_f64(0.5, value) if half else value
     # the same loss of each label's own frequency
     var base = Float64(0.0)
     for j in range(k):  # small-loop(the labels)
-        var ones = arena.f32(held + j) if rows.w >= 0 else Float64(arena.i32(held + j + 1) - arena.i32(held + j))
+        var ones = arena.f64(held + 2 * j) if rows.w >= 0 else Float64(arena.i32(held + j + 1) - arena.i32(held + j))
         if logs:
             var told = pinned_mul_f64(high, ones) + pinned_mul_f64(low, over - ones)
             base += bitcast[DType.float64](share_log_cost64(bitcast[DType.uint64](told), bitcast[DType.uint64](over)))

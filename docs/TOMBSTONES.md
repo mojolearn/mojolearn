@@ -1726,6 +1726,7 @@ in the tables after the sections.
 | [`MOJOLEARN_CLASSICAL_C08_UNIQUE_SCAN_OFF`](#mojolearn_classical_c08_unique_scan_off-old-path-deleted-2026-11-15) | Prep (unique_cols one-thread-per-column walk, IDENTICAL old path) | removed (old path, superseded by the measured IDENTICAL default) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C08_UNIQUE_SCAN_OFF.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C08_UNIQUE_SCAN_OFF.patch) |
 | [`MOJOLEARN_CLASSICAL_C09_REG_BUNDLE`](#mojolearn_classical_c09_reg_bundle-unmeasured-arm-deleted-2026-11-15) | Metrics (regression metric bundle, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C09_REG_BUNDLE.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C09_REG_BUNDLE.patch) |
 | [`MOJOLEARN_CLASSICAL_C10_RANK_REUSE`](#mojolearn_classical_c10_rank_reuse-unmeasured-arm-deleted-2026-11-15) | Metrics (rank reuse across metrics, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C10_RANK_REUSE.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C10_RANK_REUSE.patch) |
+| [`C10_CURVE_COPY_UNIT`](#c10_curve_copy_unit-the-last-piece-of-mojolearn_classical_c10_rank_reuse-2026-12-28-lane-w1052-recorded-by-audit-w1052a) | Metrics (op 84, the unit of the arm above) | removed (unmeasured, no planner emitted it) | 2026-12-28 | [C10_CURVE_COPY_UNIT.patch](../experiments/removed/C10_CURVE_COPY_UNIT.patch) |
 | [`MOJOLEARN_CLASSICAL_C11_DRAW_GATHER`](#mojolearn_classical_c11_draw_gather-unmeasured-arm-deleted-2026-11-15) | Resample (bootstrap draw gather, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C11_DRAW_GATHER.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C11_DRAW_GATHER.patch) |
 | [`MOJOLEARN_CLASSICAL_C12_SPARSE_COUNTS`](#mojolearn_classical_c12_sparse_counts-unmeasured-arm-deleted-2026-11-15) | Metrics (sparse confusion counts, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C12_SPARSE_COUNTS.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C12_SPARSE_COUNTS.patch) |
 | [`MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT`](#mojolearn_classical_c08_grouped_output-unmeasured-arm-deleted-2026-11-15) | Prep (grouped one-hot emission, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.patch) |
@@ -28065,6 +28066,21 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
   statements, inlined); no file of src/umap, lane w1008's density-augmented layout included, names the module.
   Bits: none. Recoverable at: `770e5d0e56^`.
 - No patch: not experiments.
+
+## C10_CURVE_COPY_UNIT: the last piece of MOJOLEARN_CLASSICAL_C10_RANK_REUSE (2026-12-28, lane w1052; recorded by audit w1052a)
+
+- **What it was**: x_metrics/ranking.mojo `curve_copy_unit`, the unit of op 84 in x_metrics/units.mojo: a curve's
+  thresholds, counts and order copied from an adjacent problem whose scores, labels and weights lie at the same
+  offsets, so ranking_report's second metric sorts nothing again. Its emitter and its define went on 2026-11-15 (the
+  section "MOJOLEARN_CLASSICAL_C10_RANK_REUSE: unmeasured arm deleted"); the unit stayed with no planner naming it.
+- **Verdict**: no record: never compiled into a run and never measured (experiments/classical_identical_ideas
+  implementation_ledger.json, "NOT COMPILED", "NOT MEASURED"). Its Float32 counts do not exist any more: a curve's
+  counts are binary64 words since the same commit.
+- **Deleted by**: `e70460f2e7`; code recoverable at `e70460f2e7^`. Bits: none.
+- **Restore**: `git apply experiments/removed/C10_CURVE_COPY_UNIT.patch` (the unit and its row of the op table); a
+  planner that emits op 84 copies two words a count, not one. No refusal: the unit had no define of its own, and the
+  arm's define is refused already.
+- **Records**: `docs/apple-fast/EXPERIMENTS.md` row.
 
 ## IDN_MOE_REGTILE_ABOVE_ONE_BLOCK and EMB_TABLE_PER_FORWARD_FAST removed: a route whose words were not the host's, and a per-call upload (2026-12-28, lane w1051; recorded by audit w1051a)
 

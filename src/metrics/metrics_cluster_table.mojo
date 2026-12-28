@@ -38,7 +38,7 @@ CLUSTER_OP_ENTROPY (wave 4f): a [labels (n int32), 0, result (one float64)], p [
 CLUSTER_OP_KL_DIVERGENCE: a [P (n float32), Q (n float32), result], p [n, 0, 0]: the float32 answer widened.
 CLUSTER_OP_TRUSTWORTHINESS: a [X (n x m float32), X_embedded (n x d float32), result],
   p [n, m, d, n_neighbors, batch_size].
-CLUSTER_OP_ROC_AUC: a [flags (n int32 0/1), scores (n float32), out (one float32)], p [n, 0, 0]; answers 1.
+CLUSTER_OP_ROC_AUC: a [flags (n int32 0/1), scores (n float32), out (one float64)], p [n, 0, 0]; answers 1.
 CLUSTER_OP_PR_CURVE: a [flags, scores, precision (n + 1 float32), recall (n + 1), thresholds (n)], p [n, 0, 0];
   answers m (m + 1 precisions and recalls, m thresholds written).
 CLUSTER_OP_CONFUSION (lane FW-MS, wave 6: confusion_matrix's default, unweighted host-input route; the body of the
@@ -385,12 +385,16 @@ def cluster_trustworthiness_run(entry: EntryRef, x: Int, embedded: Int, n: Int, 
     return answer
 
 
-def cluster_roc_auc_run(entry: EntryRef, flags: Int, scores: Int, n: Int, dst: Int) raises:
-    """THE TYPED RUN of CLUSTER_OP_ROC_AUC in one call: the float32 AUC at `dst`."""
-    var a: Array[Int, 3] = [flags, scores, dst]
+def cluster_roc_auc_run(entry: EntryRef, flags: Int, scores: Int, n: Int) raises -> Float64:
+    """THE TYPED RUN of CLUSTER_OP_ROC_AUC in one call: the area."""
+    var value: Array[Float64, 1] = [0.0]
+    var a: Array[Int, 3] = [flags, scores, Int(value.unsafe_ptr())]
     var p: Array[Int, 3] = [n, 0, 0]
     var f: Array[Float64, 1] = [0.0]
     _ = entry_ref_call(entry, CLUSTER_OP_ROC_AUC, a, p, f)
+    var answer = value[0]
+    _ = value
+    return answer
 
 
 def cluster_pr_curve_run(entry: EntryRef, flags: Int, scores: Int, n: Int, precision: Int, recall: Int,

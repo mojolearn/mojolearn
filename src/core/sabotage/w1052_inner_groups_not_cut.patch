@@ -1,0 +1,12 @@
+diff --git a/core/meta_words.mojo b/core/meta_words.mojo
+--- a/core/meta_words.mojo
++++ b/core/meta_words.mojo
+@@ -432,7 +432,7 @@
+         if given.takes[j] == STEP_TAKES_GROUPS and len(rows) > 0:
+             words.append(Float64(n))
+             for i in range(n):  # driver-loop: over one fit's rows (their group ids; only for a search given groups)
+-                words.append(given.words[j][Int(rows[i])])
++                words.append(given.words[j][i])  # SABOTAGE w1052-inner-groups-not-cut: the first rows' groups, whatever the fold
+             continue
+         if given.takes[j] != STEP_TAKES_WEIGHTS:
+             words.append(Float64(len(given.words[j])))

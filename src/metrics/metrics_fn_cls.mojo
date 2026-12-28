@@ -38,11 +38,11 @@ from metrics.mcls_classify_run import (
     CLS_REPORT, CLS_HEAD_WORDS, mc_sums_stages, mc_count_tail, mc_confusion_weighted_stages,
 )
 from metrics.metrics_cluster_table import cluster_confusion_run, cluster_prf_run, cluster_slots_run
-from metrics.mcls_multilabel_run import MlSetScores
+from metrics.mcls_multilabel_run import MlSetScores, ml_count_run
 from metrics.metrics_fn_multilabel import (
     fn_ml_confusion, fn_ml_count, fn_ml_pair, fn_ml_selected, fn_ml_set, fn_ml_warn, fn_pair_multilabel,
 )
-from metrics.slot_ops import MS_ACCURACY, MS_ACCURACY_W, MS_CONFUSION, MS_PRFS
+from metrics.slot_ops import MS_ACCURACY, MS_CONFUSION, MS_PRFS
 from metrics.metrics_entry_table import metrics_accuracy_run
 from metrics.metrics_fn_labels import (
     FnClasses, FnLab, FnPair, fn_pair_of, fn_selected, fn_order, fn_index_in, fn_mapped, fn_compose,
@@ -999,8 +999,14 @@ def fn_union_count(t: FnLab, p: FnLab) -> Int:
 # ---- accuracy_score (bindings/mcls_classify_door.mojo:190-253)
 
 
+def _weighted_share(a: FnWords, q: FnWords, kept: MetricKeptInputs, t: Int, p: Int, w: Int, n: Int) raises -> Float64:
+    """The share of the weights that lies on the rows whose int32 labels are equal: the COUNT program every score and the
+    multilabel accuracy run (its weights summed in binary64), a row of one label."""
+    return ml_count_run(fn_route(a, q).with_kept(kept), True, t, p, w, n, 1, 1).right_share
+
+
 def _accuracy(a: FnWords, q: FnWords) raises -> Int:
-    """normalize (FI_FORM; a bool only: the schema). True: the R^2 table's MR_ACCURACY / MR_ACCURACY_WEIGHTED over
+    """normalize (FI_FORM; a bool only: the schema). True: the R^2 table's MR_ACCURACY, or with weights `_weighted_share`, over
     the raw int32 labels (`mc_i32_1d` each side, then `_pair_1d`'s length words; `metrics_accuracy_two_phase`'s body,
     core/metrics_entry_table.mojo): a float; False: the COUNT program over the pair's present labels
     (`accuracy_count`, `mc_pair`'s words): Python's int unweighted (an I64 field), the weighted sum otherwise."""
@@ -1035,10 +1041,9 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
         metric_check_weights(a[unsafe_offset=FA_WEIGHTS], n, "accuracy_score")
     # THE KEPT INPUTS (2026-12-17, metrics/metrics_fn_kept.mojo): inside the caller-held resident scope on a GPU image,
     # each side's int32 words (the caller's int32 buffer, or int64 labels' narrowed copy kept under the caller's
-    # buffer) and the weights stay in the scope, read by the device-input form of MR_ACCURACY /
-    # MR_ACCURACY_WEIGHTED (the cluster table's CLUSTER_OP_SLOTS, MS_ACCURACY / MS_ACCURACY_W: the same kernels on
-    # the same words); else the table's host-input form, as before. A side or weights lent on the device (lane w911) are
-    # read by the same form, from their own slots
+    # buffer) and the weights stay in the scope, read by the weighted count's program, or by the device-input form of
+    # MR_ACCURACY (the cluster table's CLUSTER_OP_SLOTS, MS_ACCURACY: the same kernel on the same words); else the
+    # table's host-input form, as before. A side or weights lent on the device (lane w911) are read from their own slots
     var route = fn_route(a, q)
     var keeping = fn_kept_open(route)
     if keeping:
@@ -1049,24 +1054,20 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
     if weighted:
         fn_kept_buffer(route, keeping and kept.active(), a[unsafe_offset=FA_WEIGHTS], n, kept)
     var value: Float64
-    if kept.active():
+    if weighted:
+        value = _weighted_share(a, q, kept, ta, pa, a[unsafe_offset=FA_WEIGHTS], n)
+        _ = len(kept.slots)
+    elif kept.active():
         var values = List[Float64]()
         var addrs: List[Int] = [ta, pa]
-        if weighted:
-            addrs.append(a[unsafe_offset=FA_WEIGHTS])
         var ints: List[Int] = [n]
         _ = cluster_slots_run(fn_companion(a, FA_CLUSTER, "cluster label-pair table"),
-                              MS_ACCURACY_W if weighted else MS_ACCURACY, kept, addrs, ints, List[Float64](),
-                              List[Int](), values)
+                              MS_ACCURACY, kept, addrs, ints, List[Float64](), List[Int](), values)
         _ = len(kept.slots)
         value = values[0]
     else:
         var entry = fn_companion(a, FA_R2, "regression default table")
-        # care-classical (2026-12-08): the one-call MR_ACCURACY / MR_ACCURACY_WEIGHTED. The two-phase form
-        # (MR_ACC_LOAD, MR_ON_LOADED, MR_FREE) exists only so the Python door copies with the GIL held; a C call
-        # holds no GIL, so it paid a heap handle and two more entry calls per call for nothing. The same body and
-        # copies (same bits).
-        value = metrics_accuracy_run(entry, weighted, ta, pa, a[unsafe_offset=FA_WEIGHTS], n)
+        value = metrics_accuracy_run(entry, ta, pa, n)
     _ = len(held_t)  # read through its address above
     _ = len(held_p)
     res.f64("score", value)
@@ -1078,8 +1079,7 @@ def _accuracy_text_fraction(a: FnWords, q: FnWords) raises -> Int:
     fraction of rows whose labels are equal, a float64; the int32 path refused text "must be an integer label array").
     The pair as the COUNT form takes it (`_pair`: the multilabel refusals, each side's rank rule and THE core encoder,
     the lengths, the label-type check, the weights), the union codes (`_present_codes`: equal codes exactly where the
-    labels are equal), then the R^2 table's MR_ACCURACY / MR_ACCURACY_WEIGHTED over them on the call's column, as
-    `_accuracy_float`'s normalize=True. Once per call: two encoder passes, a merge of the class lists, two row passes."""
+    labels are equal), then `_accuracy_of_codes` over them on the call's column, as `_accuracy_float`'s normalize=True. Once per call: two encoder passes, a merge of the class lists, two row passes."""
     var n = q[unsafe_offset=FI_N]
     if n == 0:
         raise Error("ValueError: mojolearn metrics: y_true is empty")
@@ -1096,22 +1096,22 @@ def _accuracy_text_fraction(a: FnWords, q: FnWords) raises -> Int:
 
 
 def _accuracy_of_codes(a: FnWords, q: FnWords, pair: FnPair) raises -> Float64:
-    """The fraction of rows (of the weights) whose labels are equal, over the pair's union codes: the R^2 table's
-    MR_ACCURACY / MR_ACCURACY_WEIGHTED, or for a side or weights lent on the device (lane w911) its device-input form (the
-    same kernels), each side's codes mapped into the union on the device. Once per call."""
+    """The fraction of rows whose labels are equal, over the pair's union codes: the R^2 table's MR_ACCURACY, or for a side or
+    weights lent on the device (lane w911) its device-input form (the same kernel), each side's codes mapped into the union
+    on the device; with weights the fraction of the weights (`_weighted_share`). Once per call."""
     var n = pair.true.n
     var weighted = pair.w != 0
     if pair.lent():
         var kept = MetricKeptInputs()
         _kept_pair(a, q, fn_route(a, q), pair, pair.t_union.copy(), pair.p_union.copy(), kept)
         var addrs: List[Int] = [Int(pair.true.codes.unsafe_ptr()), Int(pair.pred.codes.unsafe_ptr())]
-        if weighted:
-            addrs.append(pair.w)
-        var ints: List[Int] = [n]
         var values = List[Float64]()
-        _ = cluster_slots_run(fn_companion(a, FA_CLUSTER, "cluster label-pair table"),
-                              MS_ACCURACY_W if weighted else MS_ACCURACY, kept, addrs, ints, List[Float64](),
-                              List[Int](), values)
+        if weighted:
+            values.append(_weighted_share(a, q, kept, addrs[0], addrs[1], pair.w, n))
+        else:
+            var ints: List[Int] = [n]
+            _ = cluster_slots_run(fn_companion(a, FA_CLUSTER, "cluster label-pair table"),
+                                  MS_ACCURACY, kept, addrs, ints, List[Float64](), List[Int](), values)
         _ = len(kept.slots)
         _ = len(pair.true.codes)  # read through their addresses above (a host side's)
         _ = len(pair.pred.codes)
@@ -1119,8 +1119,12 @@ def _accuracy_of_codes(a: FnWords, q: FnWords, pair: FnPair) raises -> Float64:
     var t = List[Int32]()
     var p = List[Int32]()
     _present_codes(pair, t, p)
-    var entry = fn_companion(a, FA_R2, "regression default table")
-    var value = metrics_accuracy_run(entry, weighted, Int(t.unsafe_ptr()), Int(p.unsafe_ptr()), pair.w, n)
+    var value: Float64
+    if weighted:
+        value = _weighted_share(a, q, MetricKeptInputs(), Int(t.unsafe_ptr()), Int(p.unsafe_ptr()), pair.w, n)
+    else:
+        value = metrics_accuracy_run(fn_companion(a, FA_R2, "regression default table"), Int(t.unsafe_ptr()),
+                                     Int(p.unsafe_ptr()), n)
     _ = len(t)  # read through its address above
     _ = len(p)
     return value
@@ -1176,8 +1180,8 @@ def _accuracy_float(a: FnWords, q: FnWords) raises -> Int:
     the doors refused them): each side encoded by THE core encoder as numbers (core/metrics_fn_labels.mojo
     `fn_lab_number`: float order keys, an int side compared as its float values, NumPy's `y_true == y_pred`), the
     pair's union codes (`_present_codes`, one parallel row pass per side), then the SAME programs as integer labels:
-    normalize=False the COUNT program (`_accuracy_count`, a float64 count), normalize=True the R^2 table's MR_ACCURACY /
-    MR_ACCURACY_WEIGHTED over the int32 union codes (equal codes exactly where the labels are equal), on the call's
+    normalize=False the COUNT program (`_accuracy_count`, a float64 count), normalize=True `_accuracy_of_codes` over the int32
+    union codes (equal codes exactly where the labels are equal), on the call's
     column. Each form's refusals in the integer path's words and order (rank / columns, then the lengths). Once per
     call: two encoder passes, a merge of the class lists, two parallel row passes."""
     var n = q[unsafe_offset=FI_N]

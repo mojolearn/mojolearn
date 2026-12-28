@@ -27,14 +27,7 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
   `host_canonicalize_nan`  `canonicalize_nan`, `pinned_sum.mojo:183`.
   `host_accuracy_score`    `accuracy_score`, `metrics/impl/stats/detail/
                            scores.mojo:106`: the integer count of agreeing
-                           positions, `Float32(count) / Float32(n)`.
-  `host_r2_score`          `r2_score_parts_traced`, `scores.mojo:262`: the
-                           tree over `y`, `ratio = ftz(1 / n)`, `y_bar =
-                           ftz(y_sum * ratio)` (two roundings, as
-                           `mean.cuh` does), `d1 = ftz(y - y_hat)`, `d2 =
-                           ftz(y - y_bar)`, the trees over `ftz(d1 * d1)`
-                           and `ftz(d2 * d2)`, then `r2_epilogue`
-                           (`scores.mojo:352`, DEVIATION 657).
+                           positions over n, in binary64.
   `host_count_unique`      `count_unique`, `metrics/impl/stats/detail/
                            adjusted_rand_index.mojo:66`: the min and max
                            label, the histogram, the nonzero bins.
@@ -77,11 +70,12 @@ THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` shifts every slab
 tree's chunk boundaries by one value (`values[(i + 1) % n]` fills slot
 `i`), the partition `pinned_sum.mojo::sabotage_shifted_host_tree_sum`
 measured to move the sums where a rotation inside a chunk cannot; it
-reaches r2's three sums, the silhouette's `a`, `b` and mean. The integer
+reaches the silhouette's `a`, `b` and mean. The integer
 metrics have no fold and do not move under it, and on the `hashed`, `wide`,
 `denormal` and `denormal_ftz` fixtures the shifted tree rounded to the same
-r2 and silhouette bits (lane/metrics-sabotage-coverage, 2026-09-15), so the
-same define also perturbs a VALUE each metric reads:
+silhouette bits (lane/metrics-sabotage-coverage, 2026-09-15), so the
+same define also perturbs a VALUE each metric reads (the regression metrics'
+own arm: metrics/regression_sums.mojo):
 
   `host_accuracy_score`    sample 0's prediction is read as a label that
                            flips its agreement (the count moves by one).
@@ -95,8 +89,6 @@ same define also perturbs a VALUE each metric reads:
                            homogeneity's zero-entropy branch also returns the
                            deliberately wrong 0.0 instead of 1.0 under the
                            define. This reaches the all-negative H/C/V fixture.
-  `host_r2_score`          every prediction is read as `y_hat + 1 + |y|`,
-                           so the residual outgrows the scale of `y`.
   `host_silhouette`        its own arm (metrics/host/silhouette_oracle.mojo);
                            `host_l2sqrt_unexpanded` itself is unchanged
                            (trustworthiness reads it).
@@ -116,8 +108,8 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 
-from checks.numerics import ftz, identical_div, identical_log, identical_mul_add, identical_sqrt
-from core.host_predict_threads import HOST_MIN_TASK_WORK, host_predict_chunk, host_predict_task_count_work
+from checks.numerics import ftz, identical_log, identical_mul_add, identical_sqrt
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 #: lane fam2-prep-metrics: the IDENTICAL label epilogues are soft binary64 in a chunked
 #: order (metrics/impl/stats/detail/sf_epilogue_core.mojo), on the device and here alike
 from metrics.impl.stats.detail.sf_epilogue_core import IDN_METRIC_EPI, entropy_sf_list, mi_sf_list
@@ -221,38 +213,6 @@ def _host_first_stage(values: List[Float32], n: Int) -> List[Float32]:
     return partials^
 
 
-#: Where R^2's passes split over the cores (lane w904a): from twice the grain of core/host_predict_threads.mojo
-#: (HOST_MIN_TASK_WORK: a task's work must cover the pool's dispatch, 0.3 to 1.5 ms measured), over the operations of
-#: one item: a row's two residuals and squares are 8, a summed value's load and add 2. A cost of the split, no shape:
-#: below it the rule gives one task, so a score of fewer rows takes the serial pass and asks the pool nothing (a search
-#: scores every candidate on every fold).
-comptime _R2_ROW_WORK = 8
-comptime _SUM_VALUE_WORK = 2
-comptime _R2_SPLIT_ROWS = 2 * HOST_MIN_TASK_WORK // _R2_ROW_WORK
-comptime _SUM_SPLIT_VALUES = 2 * HOST_MIN_TASK_WORK // _SUM_VALUE_WORK
-
-
-def _host_tree_sum_split(values: List[Float32], n: Int) -> Float32:
-    """`host_tree_sum` with the chunks' trees across the host's cores (lane w904): each chunk is its own, so the same
-    words. For a sum taken once a call (R^2's three); a sum inside a loop over rows or resamples is `host_tree_sum`, and
-    so is one too small to split (`_SUM_SPLIT_VALUES`): one compare, no split asked."""
-    if n < _SUM_SPLIT_VALUES:
-        return host_tree_sum(values, n)
-    var chunks = host_chunk_count(n)
-    var partials = List[Float32](length=max(chunks, 1), fill=Float32(0.0))
-    var tasks = host_predict_task_count_work(chunks, _SUM_VALUE_WORK * n)
-    var per = host_predict_chunk(chunks, tasks)
-    var dst = partials.unsafe_ptr()
-
-    def task(w: Int) {imm values, imm dst, imm per, imm chunks, imm n}:
-        var slab = List[Float32](length=PINNED_SUM_W, fill=Float32(0.0))
-        for c in range(w * per, min((w + 1) * per, chunks)):
-            dst[unsafe_offset=c] = _host_chunk_tree(values, n, c, slab)
-
-    host_parallelize(task, tasks)
-    return host_fold_partials(partials, chunks)
-
-
 def host_canonicalize_nan(x: Float32) -> Float32:
     if x != x:
         return bitcast[DType.float32](CANONICAL_NAN_BITS)
@@ -292,8 +252,8 @@ def host_sabotage_label0(labels: List[Int32], n: Int) -> List[Int32]:
 
 def host_accuracy_score(
     y_true: List[Int32], y_pred: List[Int32], n: Int
-) raises -> Float32:
-    """`accuracy_score`, `scores.mojo:106`: the count, one division."""
+) raises -> Float64:
+    """`accuracy_score`, `scores.mojo`: the count, one division."""
     if n <= 0:
         raise Error(
             "ValueError: accuracy_score: n must be positive, got "
@@ -310,14 +270,14 @@ def host_accuracy_score(
                 p = y_true[0] + Int32(1) if p == y_true[0] else y_true[0]
         if y_true[i] == p:
             count += 1
-    return Float32(count) / Float32(n)
+    return Float64(count) / Float64(n)
 
 
 def host_accuracy_score_ptr(
     y_true: MutPointer[Int32, MutUntrackedOrigin],
     y_pred: MutPointer[Int32, MutUntrackedOrigin],
     n: Int,
-) raises -> Float32:
+) raises -> Float64:
     """Pointer/parallel form of `host_accuracy_score`; integer counts merge exactly."""
     if n <= 0:
         raise Error(
@@ -350,60 +310,7 @@ def host_accuracy_score_ptr(
     var count = Int64(0)
     for task in range(tasks):
         count += partials[task]
-    return Float32(count) / Float32(n)
-
-
-# ===========================================================================
-# r2_score (DEVIATIONS 653, 657)
-# ===========================================================================
-
-
-def host_r2_epilogue(sse: Float32, ssto: Float32) -> Float32:
-    """`r2_epilogue`, `scores.mojo:352`."""
-    if ssto == Float32(0.0):
-        return Float32(1.0) if sse == Float32(0.0) else Float32(0.0)
-    var r2 = ftz(Float32(1.0) - ftz(sse / ssto))
-    return host_canonicalize_nan(r2)
-
-
-def host_r2_score(
-    y: List[Float32], y_hat: List[Float32], n: Int
-) raises -> Float32:
-    """`r2_score_parts_traced`, `scores.mojo:262`, the ratio."""
-    if n <= 0:
-        raise Error("ValueError: r2_score: n must be positive, got " + String(n))
-    var y_sum = _host_tree_sum_split(y, n)
-    var ratio = ftz(Float32(1.0) / Float32(n))
-    var y_bar = ftz(y_sum * ratio)
-    var se = List[Float32](length=n, fill=Float32(0.0))
-    var st = List[Float32](length=n, fill=Float32(0.0))
-    var se_at = se.unsafe_ptr()
-    var st_at = st.unsafe_ptr()
-    # each row's squares are its own: the split moves no bit. One compare below `_R2_SPLIT_ROWS`, no split asked
-    var tasks = host_predict_task_count_work(n, _R2_ROW_WORK * n) if n >= _R2_SPLIT_ROWS else 1
-    var per = host_predict_chunk(n, tasks)
-
-    def squares(w: Int) {imm y, imm y_hat, imm se_at, imm st_at, imm y_bar, imm per, imm n}:
-        for i in range(w * per, min((w + 1) * per, n)):
-            var yi = y[i]
-            var yhi = y_hat[i]
-            comptime if METRICS_ORACLE_HOST_SABOTAGE:
-                # THE VALUE SABOTAGE ARM: every prediction read as
-                # `y_hat + 1 + |y|`. Wrong on purpose.
-                var ya = yi if yi >= Float32(0.0) else -yi
-                yhi = ftz(ftz(yhi + Float32(1.0)) + ya)
-            var d1 = ftz(yi - yhi)
-            var d2 = ftz(yi - y_bar)
-            se_at[unsafe_offset=i] = ftz(d1 * d1)
-            st_at[unsafe_offset=i] = ftz(d2 * d2)
-
-    if tasks == 1:
-        squares(0)
-    else:
-        host_parallelize(squares, tasks)
-    var sse = _host_tree_sum_split(se, n)
-    var ssto = _host_tree_sum_split(st, n)
-    return host_r2_epilogue(sse, ssto)
+    return Float64(count) / Float64(n)
 
 
 # ===========================================================================
@@ -551,142 +458,6 @@ def _host_adjusted_rand_score(
     if span != 0.0:
         return (index - expected_index) / span
     return 0.0
-
-
-# ===========================================================================
-# weighted accuracy_score and weighted r2_score
-# (metrics/impl/weighted_scores.mojo; the sabotage arm is host_tree_sum's)
-# ===========================================================================
-
-
-def host_weighted_accuracy(
-    y_true: List[Int32], y_pred: List[Int32], w: List[Float32], n: Int
-) raises -> Float32:
-    """`weighted_accuracy_score`: `tree(w where equal) / tree(w)` through
-    `identical_div`."""
-    if n <= 0:
-        raise Error("ValueError: weighted accuracy_score: n must be positive, got " + String(n))
-    var num = List[Float32](length=n, fill=Float32(0.0))
-    var den = List[Float32](length=n, fill=Float32(0.0))
-    for i in range(n):
-        var wi = ftz(w[i])
-        comptime if METRICS_ORACLE_HOST_SABOTAGE:
-            # THE WEIGHTED SABOTAGE ARM: sample 0's weight dropped. Wrong on
-            # purpose; the tree shift alone cannot move a tied fixture.
-            if i == 0 and n > 1:
-                wi = Float32(0.0)
-        den[i] = wi
-        if y_true[i] == y_pred[i]:
-            num[i] = wi
-    var sn = host_tree_sum(num, n)
-    var sd = host_tree_sum(den, n)
-    if sd <= Float32(0.0):
-        raise Error("ValueError: weighted accuracy_score: the weights must have positive total")
-    return ftz(identical_div(sn, sd))
-
-
-def host_weighted_accuracy_ptr(
-    y_true: MutPointer[Int32, MutUntrackedOrigin],
-    y_pred: MutPointer[Int32, MutUntrackedOrigin],
-    w: MutPointer[Float32, MutUntrackedOrigin],
-    n: Int,
-) raises -> Float32:
-    """Pointer/slab spelling with the pinned tree unchanged."""
-    if n <= 0:
-        raise Error("ValueError: weighted accuracy_score: n must be positive, got " + String(n))
-    var chunks = host_chunk_count(n)
-    var num_partials = List[Float32](length=chunks, fill=Float32(0.0))
-    var den_partials = List[Float32](length=chunks, fill=Float32(0.0))
-    var num_slab = List[Float32](length=PINNED_SUM_W, fill=Float32(0.0))
-    var den_slab = List[Float32](length=PINNED_SUM_W, fill=Float32(0.0))
-    for c in range(chunks):
-        for t in range(PINNED_SUM_W):
-            var i = c * PINNED_SUM_W + t
-            if i < n:
-                comptime if METRICS_ORACLE_HOST_SABOTAGE:
-                    i = (i + 1) % n
-                var wi = ftz(w.unsafe_load(i))
-                comptime if METRICS_ORACLE_HOST_SABOTAGE:
-                    if i == 0 and n > 1:
-                        wi = Float32(0.0)
-                den_slab[t] = wi
-                num_slab[t] = wi if y_true.unsafe_load(i) == y_pred.unsafe_load(i) else Float32(0.0)
-            else:
-                num_slab[t] = Float32(0.0)
-                den_slab[t] = Float32(0.0)
-        var step = PINNED_SUM_W // 2
-        while step > 0:
-            for t in range(step):
-                num_slab[t] = ftz(num_slab[t] + num_slab[t + step])
-                den_slab[t] = ftz(den_slab[t] + den_slab[t + step])
-            step //= 2
-        num_partials[c] = num_slab[0]
-        den_partials[c] = den_slab[0]
-    var sn = host_fold_partials(num_partials, chunks)
-    var sd = host_fold_partials(den_partials, chunks)
-    if sd <= Float32(0.0):
-        raise Error("ValueError: weighted accuracy_score: the weights must have positive total")
-    return ftz(identical_div(sn, sd))
-
-
-def host_weighted_r2(
-    y: List[Float32], y_hat: List[Float32], w: List[Float32], n: Int
-) raises -> Float32:
-    """`weighted_r2_score`: the weighted mean, then `tree(w * (y - y_hat)^2)`
-    and `tree(w * (y - y_avg)^2)`, then the unweighted metric's epilogue."""
-    if n <= 0:
-        raise Error("ValueError: weighted r2_score: n must be positive, got " + String(n))
-    var wy = List[Float32](length=n, fill=Float32(0.0))
-    var ww = List[Float32](length=n, fill=Float32(0.0))
-    var wy_at = wy.unsafe_ptr()
-    var ww_at = ww.unsafe_ptr()
-    # each row's terms are its own: the split moves no bit. One compare below `_R2_SPLIT_ROWS`, no split asked
-    var tasks = host_predict_task_count_work(n, _R2_ROW_WORK * n) if n >= _R2_SPLIT_ROWS else 1
-    var per = host_predict_chunk(n, tasks)
-
-    def weighed(t: Int) {imm y, imm w, imm wy_at, imm ww_at, imm per, imm n}:
-        for i in range(t * per, min((t + 1) * per, n)):
-            var wi = ftz(w[i])
-            comptime if METRICS_ORACLE_HOST_SABOTAGE:
-                # THE WEIGHTED SABOTAGE ARM, as in host_weighted_accuracy.
-                if i == 0 and n > 1:
-                    wi = Float32(0.0)
-            wy_at[unsafe_offset=i] = ftz(wi * ftz(y[i]))
-            ww_at[unsafe_offset=i] = wi
-
-    if tasks == 1:
-        weighed(0)
-    else:
-        host_parallelize(weighed, tasks)
-    var swy = _host_tree_sum_split(wy, n)
-    var sw = _host_tree_sum_split(ww, n)
-    if sw <= Float32(0.0):
-        raise Error("ValueError: weighted r2_score: the weights must have positive total")
-    var y_avg = ftz(identical_div(swy, sw))
-    var se = List[Float32](length=n, fill=Float32(0.0))
-    var st = List[Float32](length=n, fill=Float32(0.0))
-    var se_at = se.unsafe_ptr()
-    var st_at = st.unsafe_ptr()
-
-    def squares(t: Int) {imm y, imm y_hat, imm w, imm se_at, imm st_at, imm y_avg, imm per, imm n}:
-        for i in range(t * per, min((t + 1) * per, n)):
-            var wi = ftz(w[i])
-            comptime if METRICS_ORACLE_HOST_SABOTAGE:
-                if i == 0 and n > 1:
-                    wi = Float32(0.0)
-            var yi = ftz(y[i])
-            var d1 = ftz(yi - ftz(y_hat[i]))
-            var d2 = ftz(yi - y_avg)
-            se_at[unsafe_offset=i] = ftz(wi * ftz(d1 * d1))
-            st_at[unsafe_offset=i] = ftz(wi * ftz(d2 * d2))
-
-    if tasks == 1:
-        squares(0)
-    else:
-        host_parallelize(squares, tasks)
-    var sse = _host_tree_sum_split(se, n)
-    var ssto = _host_tree_sum_split(st, n)
-    return host_r2_epilogue(sse, ssto)
 
 
 # ===========================================================================
