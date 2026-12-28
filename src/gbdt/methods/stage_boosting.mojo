@@ -295,9 +295,16 @@ def fit_stage_trees[count_drawn: Bool](
         raise Error("one tree per class per stage is the MultiClass loss's")
     if bootstrap_type >= 0 and bootstrap_type != BOOTSTRAP_KERNEL_BERNOULLI:
         raise Error("the stage driver draws the Bernoulli bootstrap only")
+    # (lane w1070) the category-set columns of HistGradientBoosting's categorical_features are one-hot columns of this
+    # driver's own (one tree per class per stage of a categorical fit): scikit-learn's bounded search grows its trees
+    # (`rows_rule`), over a third plane of rows. Every other one-hot column is refused as before
+    var sets_fit = len(split_constraints) == 1 and split_constraints[0].has_sets()
+    var rows_rule = len(split_constraints) == 1 and split_constraints[0].rows_rule
     for f in range(len(one_hot)):  # small-loop(one flag per feature): an option check that only raises
-        if one_hot[f]:
+        if one_hot[f] and not sets_fit:
             raise Error("the stage driver reads numeric columns only")
+    if sets_fit and warm:
+        raise Error("a warm start continues a model of numeric columns only")
     var classes = num_classes if options.class_trees else 1
     var approx_dim = num_classes - 1 if options.class_trees else 1
     var tree_objective = OBJECTIVE_LOGLOSS if options.class_trees else objective
@@ -357,7 +364,7 @@ def fit_stage_trees[count_drawn: Bool](
         )
 
     # ---- the planes, the row order and the reductions ----
-    var stats = ctx.enqueue_create_buffer[DType.float32](2 * n_rows)
+    var stats = ctx.enqueue_create_buffer[DType.float32]((3 if rows_rule else 2) * n_rows)  # (the rows: a third plane)
     var row_index = ctx.enqueue_create_buffer[DType.uint32](n_rows)
     var mse_blocks = (n_rows + MSE_BLOCK_SIZE - 1) // MSE_BLOCK_SIZE
     var value_blocks = max(mse_blocks, multilogit_blocks(n_rows))

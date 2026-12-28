@@ -1327,7 +1327,12 @@ def train(
         # lane w707: refused before the Ordered arm, which reads none of them
         stage_options_admission(
             stage_options[0], policy == GROW_SYMMETRIC, loss == "MultiClass",
-            len(class_weights), len(cat_features) > 0 or len(one_hot) > 0,
+            len(class_weights),
+            # (lane w1070) the category-set columns of HistGradientBoosting's
+            # categorical_features are the stage driver's own
+            (len(cat_features) > 0 or len(one_hot) > 0) and not (
+                len(split_constraints) == 1 and split_constraints[0].has_sets()
+            ),
             len(split_constraints) > 0,
             boosting_type == "Ordered" or use_pointwise_searcher
             or random_strength != Float32(0.0),
@@ -2690,6 +2695,16 @@ def train(
             )
         )
     else:
+        # (lane w1070) a fit with category-set columns: each one's category
+        # count, by column, for its grid (one test a fit without them)
+        var column_set_counts = List[Int]()
+        if len(split_constraints) == 1 and split_constraints[0].has_sets():
+            column_set_counts = List[Int](length=n_columns, fill=0)
+            for c in range(n_columns):  # small-loop(n_columns: column plan entries): a set column's count, once per fit
+                if column_src_feature[c] >= 0:
+                    var set_at = split_constraints[0].set_at(column_src_feature[c])
+                    if set_at >= 0:
+                        column_set_counts[c] = split_constraints[0].set_count[set_at]
         var grid = _quantize_training_columns(
             ctx, columns, column_one_hot, column_ctr_grid,
             dep_ordinal_of_column, dep_dev_by_perm, ctr_grids, n_rows,
@@ -2704,6 +2719,7 @@ def train(
             pre_folds=symctr_pre_f,
             tree_slot_folds=tree_slot_folds,
             cols_on_device=x_on_device,
+            set_counts=column_set_counts,
         )
         borders = grid[0].copy()
         fold_counts = grid[1].copy()
@@ -3656,6 +3672,10 @@ def _quantize_training_columns(
     # lane vdf2-gbdtcat: `column_ptrs` are device addresses (`train`'s copy
     # of a fold slot); the one-hot scan reads them in place
     cols_on_device: Bool = False,
+    # lane w1070: empty, or one word per column: the categories a
+    # category-set column's map holds (`TSplitConstraints.set_count`), 0 for
+    # every other column. Such a one-hot column takes one border a category
+    set_counts: List[Int] = List[Int](),
 ) raises -> Tuple[List[List[Float32]], List[Int], List[Int]]:
     """Shared grid builder for ordinary training and reusable numeric pools.
 
@@ -3771,9 +3791,16 @@ def _quantize_training_columns(
                 continue
         var flagged = column_one_hot[f]
         if flagged:
-            var maxc = onehot_column_max_code(
-                ctx, cps[f], n_rows, f, cols_on_device
-            )
+            var maxc = 0
+            if len(set_counts) == n_columns and set_counts[f] > 0:
+                # (lane w1070) a category-set column: its codes are its
+                # map's, 0 .. count (the unseen category's), so its grid
+                # needs no scan of the column and no wait
+                maxc = set_counts[f]
+            else:
+                maxc = onehot_column_max_code(
+                    ctx, cps[f], n_rows, f, cols_on_device
+                )
             if maxc > 254:
                 raise Error("one-hot feature " + String(f)
                             + " has more than 255 categories")
