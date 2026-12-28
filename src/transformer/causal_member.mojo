@@ -49,7 +49,7 @@ THE ATTRIBUTES (EXPORT blocks MEMBER_BLOCK_FAMILY + k, per kind: the module's `_
 ONE BODY: every decision is the core's (transformer/causal_lm_core.mojo, hf_tokenizer_core.mojo, safetensors_core.mojo,
 checkpoint_plan.mojo, hf_config_plan.mojo, core/native_json_value.mojo); this file is the member's store and dispatch.
 
-SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV7`
+SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV8`
 (a handle of another library's store is refused by its generation check). Its heap records (a model, a state, a
 stream, a tokenizer) belong to the library that made them: a model's GPU block sessions and a tokenizer's device tables
 are its column's, freed with the state. A stream or a state names its model by its store handle and HOLDS it (lane
@@ -99,6 +99,7 @@ from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
 from std.os.path import isdir, isfile, getsize
 from transformer.hf_config_plan import hf_plan_for, causal_layer_weights
+from transformer.causal_generation_core import CausalGeneration, causal_generation_of
 from core.py_str_repr import py_str_repr
 from core.text_utf8 import text_of_file  # the text rule: config.json is checked once where it enters
 from transformer.safetensors_core import (
@@ -311,6 +312,7 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
     var saved: List[CausalNamed]
     var saved_texts: List[String]
     var saved_words: List[Int64]
+    var generation: CausalGeneration  # a loaded CausalLM's own defaults (lane w1054); load_state_dict keeps them
 
     def __init__(out self):
         self.kind = -1
@@ -343,6 +345,7 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
         self.saved = List[CausalNamed]()
         self.saved_texts = List[String]()
         self.saved_words = List[Int64]()
+        self.generation = CausalGeneration()
 
 
 # THE STORE (lane dedup-core, 2026-12-10, the neural pilot of the one member state store): core/member_store.mojo, the
@@ -352,8 +355,8 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
 # concurrency, THE RULE); V4 rt4r2-rest: content_sha; V5 (lane dedup-core): the store became
 # MemberStoreTable[LmCausalSlot] (generation / live moved from the slot to the store's cell).
 # V6 / 6 (lane w776): LmCausalSlot.saved, saved_texts, saved_words. V7 / 7 (audit w981a): the model record a slot points at
-# holds its tables (CausalCoreModel.prim, sessions; NNBlockSlot.entries).
-comptime _STORE = MemberStore[LmCausalSlot, "MojolearnLmCausalMemberStoreV7", 7, "LM_CAUSAL", _CHUNK, _INDEX_SPAN]
+# holds its tables (CausalCoreModel.prim, sessions; NNBlockSlot.entries). V8 / 8 (lane w1054): LmCausalSlot.generation.
+comptime _STORE = MemberStore[LmCausalSlot, "MojolearnLmCausalMemberStoreV8", 8, "LM_CAUSAL", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[LmCausalSlot, MutUntrackedOrigin]
 
 
@@ -1067,7 +1070,9 @@ def _new(call: _CallPtr) raises:
             var config_path = _strip(path) + "/config.json"
             if not isfile(config_path):
                 raise Error("FileNotFoundError: config.json does not exist")
-            var plan_text = _plan_text_of_config(_read_text(config_path))
+            var config_text = _read_text(config_path)
+            var plan_text = _plan_text_of_config(config_text)
+            slot.generation = causal_generation_of(_generation_source(_strip(path), config_text))
             var m = causal_core_load(path, slot.pending_format, slot.pending_positions_given, slot.pending_positions,
                                      slot.pending_device, slot.pending_profile, slot.pending_profile_given, plan_text,
                                      slot.pending_mask)
@@ -1349,14 +1354,35 @@ def _model_of(slot: _SlotPtr) raises -> _ModelPtr:
     return _ModelPtr(unsafe_from_address=slot[].heap)
 
 
-def _options_of(v: LmCall, first: Int, vocab: Int) raises -> CausalOptions:
+def _generation_source(root: String, config_text: String) raises -> String:
+    """What `causal_generation_of` reads of a checkpoint directory: its generation_config.json, else its config.json. A
+    file read, once per load."""
+    var path = root + "/generation_config.json"
+    if isfile(path):
+        return "generation_config.json\n" + _read_text(path)
+    return "config.json\n" + config_text
+
+
+def _new_tokens_of(v: LmCall, i: Int, slot: _SlotPtr, prompt: Int) raises -> Int:
+    """max_new_tokens at `i`, else the model's own length (`CausalGeneration.new_tokens`)."""
+    if v.given(i):
+        return v.int(i, "generation: max_new_tokens must be an integer")
+    var m = _model_of(slot)
+    return slot[].generation.new_tokens(prompt, m[].max_positions if m[].limited else 0)
+
+
+def _options_of(v: LmCall, first: Int, vocab: Int, own: CausalGeneration) raises -> CausalOptions:
     """The seven generation options from the finals at `first` (do_sample, seed, temperature, top_k, top_p,
-    eos_token_id, pad_token_id), admitted as the door's `_options` reads its tuple (:2935-2977)."""
+    eos_token_id, pad_token_id), admitted as the door's `_options` reads its tuple (:2935-2977). `own`: the model's
+    defaults, for the words that are None (transformer/causal_generation_core.mojo THE ORDER)."""
     var o = CausalOptions()
+    o.greedy = not own.do_sample
     var g = v.at(first)
-    if g.kind != SCHEMA_VALUE_BOOL:
+    if g.kind == SCHEMA_VALUE_BOOL:
+        o.greedy = g.integer == 0
+    elif g.kind != SCHEMA_VALUE_NONE:
         raise Error("generation: do_sample must be bool")
-    o.greedy = g.integer == 0
+    own.admit(o.greedy)
     var seed = v.at(first + 1)
     if seed.kind != SCHEMA_VALUE_NONE:
         o.seed_given = True
@@ -1381,10 +1407,16 @@ def _options_of(v: LmCall, first: Int, vocab: Int) raises -> CausalOptions:
             o.seed = acc
         else:
             raise Error("generation: seed must be an integer in [0, 2**64)")
-    o.temperature = v.number(first + 2, "generation: invalid temperature, top_k or top_p")
-    if v.at(first + 3).kind != SCHEMA_VALUE_NONE:  # None: no cut, as 0
+    if not o.greedy:  # (greedy decoding reads none of the three: a file's are left unread too)
+        o.temperature = own.temperature
+        o.top_k = own.top_k
+        o.top_p = own.top_p
+    if v.given(first + 2):
+        o.temperature = v.number(first + 2, "generation: invalid temperature, top_k or top_p")
+    if v.given(first + 3):
         o.top_k = v.int(first + 3, "generation: invalid temperature, top_k or top_p")
-    o.top_p = v.number(first + 4, "generation: invalid temperature, top_k or top_p")
+    if v.given(first + 4):
+        o.top_p = v.number(first + 4, "generation: invalid temperature, top_k or top_p")
     var eos = v.at(first + 5)
     if eos.kind == SCHEMA_VALUE_INT:
         o.eos.append(Int(eos.integer))
@@ -1399,10 +1431,16 @@ def _options_of(v: LmCall, first: Int, vocab: Int) raises -> CausalOptions:
                 o.eos.append(Int(eos.numbers[k]))
     elif eos.kind != SCHEMA_VALUE_NONE:
         raise Error("generation: eos_token_id must be integer or sequence of integers")
-    var pad = v.at(first + 6)
-    if pad.kind != SCHEMA_VALUE_NONE:
+    else:
+        for k in range(len(own.eos)):  # small-loop(the model's end ids)
+            if own.eos[k] >= 0 and own.eos[k] < vocab:  # an id past the vocabulary is never produced: it ends no row
+                o.eos.append(own.eos[k])
+    if v.given(first + 6):
         o.pad_given = True
         o.pad = v.int(first + 6, "generation: pad id is outside vocabulary")
+    else:
+        o.pad_given = own.pad_given
+        o.pad = own.pad
     return o^
 
 
@@ -1762,9 +1800,9 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var ids = List[Int32]()
         var b = 0
         var l = 0
-        var maximum = v.int(0, "generation: max_new_tokens must be an integer")
         _ids_of(v, 0, m[].v, False, ids, b, l)
-        var o = _options_of(v, 1, m[].v)
+        var o = _options_of(v, 1, m[].v, slot[].generation)
+        var maximum = _new_tokens_of(v, 0, slot, l)
         if query == LM_M_STREAM:
             _mint_stream(call, causal_stream_new(m[], ids^, b, l, maximum, o))
             return
@@ -1779,6 +1817,10 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
                 raise Error("generation: resident=True decodes on one device; a CausalLM whose layers are placed on "
                             + "several devices (devices=...) decodes layer by layer on their devices: pass "
                             + "resident=False")
+            if (not o.greedy and not v.given(1)) or (len(o.eos) > 0 and not v.given(6)):
+                raise Error("generation: resident=True decodes greedily to max_new_tokens, and the model's "
+                    + slot[].generation.file + " sets " + ("do_sample" if not o.greedy and not v.given(1) else "eos_token_id")
+                    + ": pass do_sample=False and eos_token_id=[]")
             if not o.greedy or len(o.eos) > 0:
                 raise Error("generation: resident=True decodes greedily to max_new_tokens; it takes do_sample=False and no eos_token_id")
             if m[].route != CAUSAL_CORE_ROUTE_RESIDENT:
@@ -1822,7 +1864,6 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         # its template and its special tokens, as encode's defaults (Hugging Face's text-generation call), one row; a
         # stream holding the tokenizer
         var text = v.text(0, "text")
-        var maximum = v.int(1, "generation: max_new_tokens must be an integer")
         var tok = _tokenizer_of(v, 2)
         var ids64 = hf_tok_encode(tok[], _bytes(text), True, True, True)
         var prompt = List[Int32](capacity=len(ids64))
@@ -1833,7 +1874,8 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var l = len(prompt)
         if l < 1:
             raise Error("generation: ids must be nonempty, with one token per row for step")
-        var o = _options_of(v, 3, m[].v)
+        var o = _options_of(v, 3, m[].v, slot[].generation)
+        var maximum = _new_tokens_of(v, 1, slot, l)
         var s = causal_stream_new(m[], prompt^, 1, l, maximum, o)
         s.tokenizer = _handle_of(v, 2)
         # CARE (audit-lm): the tokenizer's fingerprint (a SHA-256 over its whole vocabulary) is taken only when a
@@ -2562,9 +2604,9 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 # ---------------------------------------------------------------- the saved parts (lane w776; core/saved_parts.mojo)
 #
 #   a CausalLM       part 0 texts [the plan's JSON, weight_format, the profile, each tensor's checkpoint name, each
-#                    unused checkpoint name]; part 1 int64 [positions limited, max_positions, the profile's parts mask,
-#                    the tensor count, the unused count, placed on devices, the device count, the devices, then each
-#                    tensor's rank and dims]; then state_dict's tensors. The weights are the words the model computes with
+#                    unused checkpoint name, its own generation defaults' source]; part 1 int64 [positions limited,
+#                    max_positions, the profile's parts mask, the tensor count, the unused count, placed on devices, the
+#                    device count, the devices, then each tensor's rank and dims]; then state_dict's tensors. The weights are the words the model computes with
 #                    (a packed format's already unpacked), so the load builds from them as float32: the same words
 #   a CausalLMState  part 0 int64 [batch, capacity, positions, usable, profiles published, the layer count, each layer's
 #                    words (mamba/nn_block_member.mojo `nn_state_words`)]; part 1 texts, each layer's profile; then each
@@ -2599,6 +2641,7 @@ def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
         for i in range(len(slot[].saved)):  # small-loop(the model's tensors)
             texts.append(slot[].saved[i].name.copy())
         texts.extend(m[].unused.copy())
+        texts.append(slot[].generation.source.copy())
         slot[].view_bytes = saved_texts(texts)
         call[].dst = saved_row_u8(slot[].view_bytes)
     elif part == 1:
@@ -2702,7 +2745,7 @@ def _take_model_words(slot: _SlotPtr, words: List[Int64]) raises:
     var owner = String("CausalLM")
     if len(words) < _SAVED_MODEL_WORDS or words[3] < 1 or words[4] < 0 or words[6] < 0 or (
             Int(words[3]) > len(words) or Int(words[6]) > len(words) - _SAVED_MODEL_WORDS
-            or len(slot[].saved_texts) != 3 + Int(words[3]) + Int(words[4])):
+            or len(slot[].saved_texts) != 4 + Int(words[3]) + Int(words[4])):
         raise saved_damaged(owner, "its counts do not fit its texts and words")
     var at = _SAVED_MODEL_WORDS + Int(words[6])
     var named = List[CausalNamed](capacity=Int(words[3]))
@@ -2732,8 +2775,9 @@ def _model_from_saved(slot: _SlotPtr, handle: Int) raises:
     if format != "float32" and format != "bfloat16" and format != "int8":
         raise saved_damaged("CausalLM", "its weight_format is '" + format + "'")
     var unused = List[String]()
-    for i in range(3 + len(slot[].saved), len(texts)):  # small-loop(the unused checkpoint names)
+    for i in range(3 + len(slot[].saved), len(texts) - 1):  # small-loop(the unused checkpoint names)
         unused.append(texts[i].copy())
+    slot[].generation = causal_generation_of(texts[len(texts) - 1])
     var tensors = Dict[String, CausalTensor]()
     for i in range(len(slot[].saved)):  # driver-loop: over the model's tensors (moved into the build, once per load)
         var data = List[Float32]()
