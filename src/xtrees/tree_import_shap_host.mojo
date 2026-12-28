@@ -52,6 +52,12 @@ from xtrees.tree_import_host import import_release
 comptime _BUF_FLOATS = 32 * 1024 * 1024
 
 
+@always_inline
+def _at[D: DType](mut words: List[Scalar[D]]) -> MutPointer[Scalar[D], MutAnyOrigin]:
+    """The words of a list as the units take them; the list is named again after its last unit."""
+    return words.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+
 struct _ImpShap(Movable):
     var id: Int
     var model: Int
@@ -211,15 +217,15 @@ def _node_means(mut f: ImportedForest, mut e: _ImpShap) -> List[Float32]:
     var nt = e.n_trees
     var mean = List[Float32](length=max(nn, 1), fill=0.0)
     var level = List[Int32](length=max(nn, 1), fill=0)
-    var mp = mean.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var lp = level.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var off = f.tree_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var feat = f.feat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var left = f.left.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var right = f.right.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var value = f.value.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var parent = e.parent.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var cover = e.cover.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var mp = _at(mean)
+    var lp = _at(level)
+    var off = _at(f.tree_off)
+    var feat = _at(f.feat)
+    var left = _at(f.left)
+    var right = _at(f.right)
+    var value = _at(f.value)
+    var parent = _at(e.parent)
+    var cover = _at(e.cover)
     def _level(u: Int) {imm off, imm nt, imm parent, imm lp}:
         shap_imp_level_unit(u, off, nt, parent, lp)
     _tasks_over(_level, nn, 16)
@@ -236,7 +242,7 @@ def _nan_for_missing(x: Int, cells: Int, missing: Float32) -> List[Float32]:
     """X with the model's extra missing value written as NaN (`imp_missing_unit`): a copy, the caller's rows stay."""
     var src = F32P(unsafe_from_address=x)
     var out = List[Float32](length=max(cells, 1), fill=0.0)
-    var dp = out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var dp = _at(out)
     def _cell(u: Int) {imm src, imm dp, imm missing}:
         dp[unsafe_offset=u] = src[unsafe_offset=u]
         imp_missing_unit(u, missing, dp)
@@ -425,7 +431,7 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
     var means = List[Float32]()
     if approx:
         means = _node_means(f, e)
-    var mp = means.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var mp = _at(means)
     var phic = List[Float32](length=max(n * sd * k, 1) if split else 1, fill=0.0)
     var cp = phic.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     # the tables a tree indexes start at tree t0 (the first tree but for a prediction's own range)
@@ -454,10 +460,10 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
     if pairs:
         rows = max(1, min(rows, _BUF_FLOATS // max(sd * sd * k, 1)))
     var psi = List[Float32](length=max(rows * sd * sd * k, 1) if pairs else 1, fill=0.0)
-    var sip = psi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var foff = f.shap_feat_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # (read under `split` alone)
-    var fcls = f.shap_feat_cls.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var coff = f.shap_cls_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var sip = _at(psi)
+    var foff = _at(f.shap_feat_off)  # (read under `split` alone)
+    var fcls = _at(f.shap_feat_cls)
+    var coff = _at(f.shap_cls_off)
     var vbuf = List[Float32](length=max(rows * nt * sl, 1), fill=0.0)
     var ibuf = List[Float32](length=max(rows * nt * sl * sl, 1) if inter else 1, fill=0.0)
     var phi = List[Float32](length=max(n * d * k, 1) if inter else 1, fill=0.0)
@@ -601,19 +607,19 @@ def _margin_pass[CB: Int](mut f: ImportedForest, mut e: _ImpShap, nt: Int, x: F3
     var k = e.k
     var xd = e.xd
     var avg = Float32(f.n_trees() // f.per_iter) if f.average else Float32(0.0)
-    var off = f.tree_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var tgroup = f.tree_group.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var feat = f.feat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var thr = f.thr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var left = f.left.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var right = f.right.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var flags = f.flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var cat_off = f.cat_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var cat_len = f.cat_len.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var cats = f.cats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var value = f.value.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var base = f.base.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var tscale = e.tscale.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var off = _at(f.tree_off)
+    var tgroup = _at(f.tree_group)
+    var feat = _at(f.feat)
+    var thr = _at(f.thr)
+    var left = _at(f.left)
+    var right = _at(f.right)
+    var flags = _at(f.flags)
+    var cat_off = _at(f.cat_off)
+    var cat_len = _at(f.cat_len)
+    var cats = _at(f.cats)
+    var value = _at(f.value)
+    var base = _at(f.base)
+    var tscale = _at(e.tscale)
     def _margin(u: Int) {imm k, imm xd, imm nt, imm off, imm tgroup, imm feat, imm thr, imm left, imm right, imm flags,
                          imm cat_off, imm cat_len, imm cats, imm value, imm tscale, imm base, imm avg, imm x, imm margin}:
         shap_imp_margin_unit[CB](u, k, xd, nt, off, tgroup, feat, thr, left, right, flags, cat_off, cat_len, cats, value,
@@ -623,7 +629,7 @@ def _margin_pass[CB: Int](mut f: ImportedForest, mut e: _ImpShap, nt: Int, x: F3
 
 def _margins(mut f: ImportedForest, mut e: _ImpShap, nt: Int, x: F32P, n: Int) -> List[Float32]:
     var out = List[Float32](length=max(n * e.k, 1), fill=0.0)
-    var mp = out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var mp = _at(out)
     comptime for CB in range(3):  # one instantiation per decision rule
         if e.rule == CB:
             _margin_pass[CB](f, e, nt, x, n, mp)
@@ -645,7 +651,7 @@ def import_shap_background(handle: Int, bg: Int, nb: Int, out_code: Int, scale: 
     else:
         e.bg = List[Float32](length=nb * e.d, fill=0.0)
         var src = F32P(unsafe_from_address=bg)
-        var dp = e.bg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var dp = _at(e.bg)
         def _copy(u: Int) {imm src, imm dp}:
             dp[unsafe_offset=u] = src[unsafe_offset=u]
         _tasks_over(_copy, nb * e.d, 1)
@@ -653,9 +659,9 @@ def import_shap_background(handle: Int, bg: Int, nb: Int, out_code: Int, scale: 
     if out_code == SHAP_OUT_LOGISTIC:
         var k = e.k
         var every = e.n_trees  # (copies: the explainer is passed mutably beside them)
-        var held = e.bg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var held = _at(e.bg)
         var mb = _margins(f, e, every, held, nb)
-        var mp = mb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var mp = _at(mb)
         var ev = F32P(unsafe_from_address=ev_out)
         var odds = scale * f.scale  # (LightGBM's sigmoid; 1 for every other model)
         def _mean(j: Int) {imm nb, imm k, imm odds, imm mp, imm ev}:
@@ -671,22 +677,22 @@ def _indep_pass[W: Int, CB: Int](mut f: ImportedForest, mut e: _ImpShap, nt: Int
     """One chunk's interventional cells (tree x background row x row)."""
     var sd = e.sd
     var xd = e.xd
-    var off = f.tree_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var feat = f.feat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var off = _at(f.tree_off)
+    var feat = _at(f.feat)
     var sfeat = feat
-    if CB == SHAP_IMP_RULE_CB_SPLIT:
-        sfeat = f.shap_feat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var thr = f.thr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var left = f.left.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var right = f.right.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var flags = f.flags.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var cat_off = f.cat_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var cat_len = f.cat_len.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var cats = f.cats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var value = f.value.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var tscale = e.tscale.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var slot = e.slot.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var meta = e.meta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    comptime if CB == SHAP_IMP_RULE_CB_SPLIT:
+        sfeat = _at(f.shap_feat)
+    var thr = _at(f.thr)
+    var left = _at(f.left)
+    var right = _at(f.right)
+    var flags = _at(f.flags)
+    var cat_off = _at(f.cat_off)
+    var cat_len = _at(f.cat_len)
+    var cats = _at(f.cats)
+    var value = _at(f.value)
+    var tscale = _at(e.tscale)
+    var slot = _at(e.slot)
+    var meta = _at(e.meta)
     def _cells(u: Int) {imm rc, imm bc, imm sd, imm xd, imm sl, imm off, imm feat, imm sfeat, imm thr, imm left,
                         imm right, imm flags, imm cat_off, imm cat_len, imm cats, imm value, imm tscale, imm slot,
                         imm wp, imm xp, imm bp, imm buf, imm meta}:
@@ -732,28 +738,28 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
         prepared = cb_project_host(f.catboost_features, x, n, d, 0, 0, 0)
         xbase = Int(prepared.unsafe_ptr())
     var weights = shap_indep_weights(width)
-    var wp = weights.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var bg = e.bg.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var wp = _at(weights)
+    var bg = _at(e.bg)
     var mxs = List[Float32](length=1, fill=0.0)
     var mbs = List[Float32](length=1, fill=0.0)
     if out_code != SHAP_OUT_RAW:
         mxs = _margins(f, e, nt, F32P(unsafe_from_address=xbase), n)
         mbs = _margins(f, e, nt, bg, nb)
-    var mx = mxs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var mb = mbs.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var mx = _at(mxs)
+    var mb = _at(mbs)
     var yp = F32P(unsafe_from_address=y) if y != 0 else mx  # (read for a loss only, which has labels)
     var sl = max(slots, 1)
     var bgs = max(1, min(nb, _BUF_FLOATS // (nt * sl)))
     var rows = max(1, min(n, _BUF_FLOATS // (nt * sl * bgs)))
     var cells = List[Float32](length=rows * bgs * nt * sl, fill=0.0)
-    var buf = cells.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var buf = _at(cells)
     var total = n * sd * k
     var his = List[Float32](length=max(total, 1), fill=0.0)
     var los = List[Float32](length=max(total, 1), fill=0.0)
-    var hi = his.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var lo = los.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var tgroup = f.tree_group.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var slot = e.slot.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var hi = _at(his)
+    var lo = _at(los)
+    var tgroup = _at(f.tree_group)
+    var slot = _at(e.slot)
     var r0 = 0
     while r0 < n:  # driver-loop: over chunks of rows and background rows (the cells' buffer)
         var rc = min(rows, n - r0)
@@ -775,16 +781,16 @@ def import_shap_interventional(handle: Int, x: Int, dst: Int, n: Int, slots: Int
         r0 += rc
     var out = F32P(unsafe_from_address=dst)
     var held = List[Float32](length=max(total, 1) if (split or twice) else 1, fill=0.0)
-    var phi = held.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() if (split or twice) else out
+    var phi = _at(held) if (split or twice) else out
     def _mean(u: Int) {imm nb, imm hi, imm lo, imm phi}:
         shap_imp_indep_mean_unit(u, nb, hi, lo, phi)
     _tasks_over(_mean, total, 4)
     var spread = List[Float32](length=max(n * d * k, 1) if (split and twice) else 1, fill=0.0)
     if split:
-        var sp = spread.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]() if twice else out
-        var foff = f.shap_feat_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var fcls = f.shap_feat_cls.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var coff = f.shap_cls_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var sp = _at(spread) if twice else out
+        var foff = _at(f.shap_feat_off)
+        var fcls = _at(f.shap_feat_cls)
+        var coff = _at(f.shap_cls_off)
         def _spread(u: Int) {imm d, imm k, imm sd, imm foff, imm fcls, imm coff, imm phi, imm sp}:
             shap_imp_class_spread_unit(u, d, k, sd, False, foff, fcls, coff, phi, sp)
         _tasks_over(_spread, n * d * k, 4)

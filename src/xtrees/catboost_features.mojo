@@ -209,6 +209,7 @@ struct CatBoostFeatures(Movable):
             self.credit.append(Int32(credit[f]))
         self.credit_off.append(Int32(len(self.credit)))
         return col
+
     def start_projection(mut self) raises -> Int:
         var col = self.width()
         if col >= 2147483647 or len(self.words) >= 2147483647:
