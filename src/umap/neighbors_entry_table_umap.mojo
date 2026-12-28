@@ -72,6 +72,17 @@ rounding the Python exports apply, so the bits are unchanged.
                      the option word's components bit); `out` the fitted graph's CSR, as the supplied-graph fits
                      publish it. On the device column x may be a slot word.)
 
+THE METRIC WORDS (an output metric other than euclidean, or a continuous target under another metric than euclidean):
+UMAP_FIT_METRIC_INTS Int words after the operation's own, and UMAP_FIT_METRIC_FLOATS float words after its own, sent
+by UMAP_OP_FIT_EX, UMAP_OP_FIT_GRAPH, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN, UMAP_OP_FIT_DENS and UMAP_OP_TRANSFORM:
+  p [output metric code (umap/output_metric_words.mojo), the target's k-NN metric code (UMAP's `metric` codes; -1
+     euclidean), the output metric's values' count, their host address (float64 each, rounded to Float32 by the entry;
+     0 for none), rescale (1: the start is laid into [0, 10] first; 0: used as given)]
+  f [the output metric's argument, the target metric's argument]
+A fit sends them with bit 2 of its option word (`UMAP_FIT_WORD_METRICS`), whose word is then always sent; a request with
+one and not the other is refused. The transform sends them after its longest form. Every request without them is what
+it was, and no reader tests for them past the counts it already compared.
+
 THE FITTED OUTPUTS (lane sc-ann-1-umap, 2026-11-28): UMAP_OP_FIT and UMAP_OP_FIT_EX take four more addresses
 after their own (6 and 8 in all): the fitted graph's CSR `indptr` (n + 1 int64), `indices` (int32) and `data`
 (float32), each `umap_graph_capacity` words (umap/graph_out.mojo), and `ab` (2 float32, the curve's a and b
@@ -135,6 +146,10 @@ comptime UMAP_TAIL_EXTRAS = 2
 #: when it is not 0.
 comptime UMAP_FIT_WORD_IVF = 1
 comptime UMAP_FIT_WORD_COMPONENTS = 2
+comptime UMAP_FIT_WORD_METRICS = 4
+#: THE METRIC WORDS' counts (module docstring)
+comptime UMAP_FIT_METRIC_INTS = 5
+comptime UMAP_FIT_METRIC_FLOATS = 2
 
 
 def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
@@ -146,8 +161,12 @@ def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
     elif operation == UMAP_OP_FIT_EX:
         if (na == 4 or na == 8) and (np == 11 or np == 12) and nf == 10:
             return
+        if (na == 4 or na == 8) and np == 12 + UMAP_FIT_METRIC_INTS and nf == 10 + UMAP_FIT_METRIC_FLOATS:
+            return
     elif operation == UMAP_OP_TRANSFORM:
         if na == 4 and ((np == 7 and nf == 4) or (np == 8 and nf == 6) or (np == 9 and nf == 9)):
+            return
+        if na == 4 and np == 9 + UMAP_FIT_METRIC_INTS and nf == 9 + UMAP_FIT_METRIC_FLOATS:
             return
     elif operation == UMAP_OP_ROWS_READ:
         if na == 2 and np == 1 and nf == 0:
@@ -161,13 +180,19 @@ def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
         # lane w530-t16: 9 addresses when the caller also asks the graph's k-NN, sigmas and rhos
         if (na == 5 or na == 9) and (np == 11 or np == 12) and nf == 10:
             return
+        if (na == 5 or na == 9) and np == 12 + UMAP_FIT_METRIC_INTS and nf == 10 + UMAP_FIT_METRIC_FLOATS:
+            return
     # the supplied-graph fits after every earlier operation (lane sc-umap-graph-1): the others' tests are unchanged
     elif operation == UMAP_OP_FIT_KNN or operation == UMAP_OP_FIT_CONN:
         if na == 10 and np == 13 and nf == 10:
             return
+        if na == 10 and np == 13 + UMAP_FIT_METRIC_INTS and nf == 10 + UMAP_FIT_METRIC_FLOATS:
+            return
     # the density fit after every earlier operation (lane w1008): the others' tests are unchanged
     elif operation == UMAP_OP_FIT_DENS:
         if na == 13 and np == 14 and nf == 13:
+            return
+        if na == 13 and np == 14 + UMAP_FIT_METRIC_INTS and nf == 13 + UMAP_FIT_METRIC_FLOATS:
             return
     else:
         raise Error("umap ops: unknown operation " + String(operation))
@@ -234,12 +259,12 @@ def umap_ops_entry(key: NeighborsEntryKey) raises -> NativeDescriptorCall:
 # ---------------------------------------------------------------- typed calls
 
 
-@fieldwise_init
 struct UmapConfigWords(Copyable, Movable):
     """UMAP's validated configuration as plain words: the owner's `config`
     (11 values) and `extras` (4 values) of
     bindings/umap_parameters_native.mojo `umap_parameters_fields`, read once
-    at UNPACK."""
+    at UNPACK; then THE METRIC WORDS (module docstring), at their euclidean
+    values unless the owner sets them."""
     var n_neighbors: Int
     var n_components: Int
     var n_epochs: Int
@@ -255,6 +280,54 @@ struct UmapConfigWords(Copyable, Movable):
     var metric_arg: Float64
     var curve_a: Float64
     var curve_b: Float64
+    var output_metric: Int
+    var output_arg: Float64
+    var output_count: Int
+    var output_values: Int    # the host address of `output_count` float64; the owner holds them through the call
+    var output_rescale: Bool
+    var target_metric: Int
+    var target_arg: Float64
+
+    def __init__(out self, n_neighbors: Int, n_components: Int, n_epochs: Int, min_dist: Float64, spread: Float64,
+                 set_op_mix_ratio: Float64, local_connectivity: Float64, seed: Int, learning_rate: Float64,
+                 repulsion_strength: Float64, negative_sample_rate: Int, metric: Int, metric_arg: Float64,
+                 curve_a: Float64, curve_b: Float64):
+        self.n_neighbors = n_neighbors
+        self.n_components = n_components
+        self.n_epochs = n_epochs
+        self.min_dist = min_dist
+        self.spread = spread
+        self.set_op_mix_ratio = set_op_mix_ratio
+        self.local_connectivity = local_connectivity
+        self.seed = seed
+        self.learning_rate = learning_rate
+        self.repulsion_strength = repulsion_strength
+        self.negative_sample_rate = negative_sample_rate
+        self.metric = metric
+        self.metric_arg = metric_arg
+        self.curve_a = curve_a
+        self.curve_b = curve_b
+        self.output_metric = 0
+        self.output_arg = 0.0
+        self.output_count = 0
+        self.output_values = 0
+        self.output_rescale = False
+        self.target_metric = -1
+        self.target_arg = 2.0
+
+    def metrics_given(self) -> Bool:
+        """Whether a request carries THE METRIC WORDS."""
+        return self.output_metric != 0 or self.target_metric != -1
+
+    def put_metrics(self, mut ints: List[Int], mut floats: List[Float64]):
+        """THE METRIC WORDS after the operation's own."""
+        ints.append(self.output_metric)
+        ints.append(self.target_metric)
+        ints.append(self.output_count)
+        ints.append(self.output_values if self.output_count > 0 else 0)
+        ints.append(1 if self.output_rescale else 0)
+        floats.append(self.output_arg)
+        floats.append(self.target_arg)
 
     def legacy_rates(self) -> Bool:
         """`config[8:] == [1.0, 1.0, 5]`: the rates the legacy layout
@@ -262,8 +335,9 @@ struct UmapConfigWords(Copyable, Movable):
         return self.learning_rate == 1.0 and self.repulsion_strength == 1.0 and self.negative_sample_rate == 5
 
     def default_extras(self) -> Bool:
-        """`extras == (-1, 2.0, 0.0, 0.0)`."""
-        return self.metric == -1 and self.metric_arg == 2.0 and self.curve_a == 0.0 and self.curve_b == 0.0
+        """`extras == (-1, 2.0, 0.0, 0.0)`, and no metric words."""
+        return (self.metric == -1 and self.metric_arg == 2.0 and self.curve_a == 0.0 and self.curve_b == 0.0
+                and not self.metrics_given())
 
 
 @fieldwise_init
@@ -374,7 +448,7 @@ def umap_fit_supplied_call(entry: NativeDescriptorCall, operation: Int, embeddin
     ints.append(target.kind)
     ints.append(target.dims)
     ints.append(target.n_neighbors)
-    ints.append(options)
+    ints.append(options | (UMAP_FIT_WORD_METRICS if cfg.metrics_given() else 0))
     ints.append(nnz)
     floats.append(cfg.learning_rate)
     floats.append(cfg.repulsion_strength)
@@ -382,6 +456,8 @@ def umap_fit_supplied_call(entry: NativeDescriptorCall, operation: Int, embeddin
     floats.append(cfg.curve_a)
     floats.append(cfg.curve_b)
     floats.append(target.weight)
+    if cfg.metrics_given():
+        cfg.put_metrics(ints, floats)
     return native_descriptor_call(entry, operation, addresses, ints, floats)
 
 
@@ -414,7 +490,7 @@ def umap_fit_dens_call(entry: NativeDescriptorCall, x: Int, embedding: Int, init
     ints.append(target.kind)
     ints.append(target.dims)
     ints.append(target.n_neighbors)
-    ints.append(options)
+    ints.append(options | (UMAP_FIT_WORD_METRICS if cfg.metrics_given() else 0))
     ints.append(nnz)
     ints.append(1 if dens.densmap else 0)
     floats.append(cfg.learning_rate)
@@ -426,6 +502,8 @@ def umap_fit_dens_call(entry: NativeDescriptorCall, x: Int, embedding: Int, init
     floats.append(dens.dens_lambda)
     floats.append(dens.dens_frac)
     floats.append(dens.dens_var_shift)
+    if cfg.metrics_given():
+        cfg.put_metrics(ints, floats)
     return native_descriptor_call(entry, UMAP_OP_FIT_DENS, addresses, ints, floats)
 
 
@@ -441,14 +519,17 @@ def _fit_ex_words(mut ints: List[Int], mut floats: List[Float64], cfg: UmapConfi
     ints.append(target.kind)
     ints.append(target.dims)
     ints.append(target.n_neighbors)
-    if options != 0:
-        ints.append(options)
+    var metrics = cfg.metrics_given()
+    if options != 0 or metrics:
+        ints.append(options | (UMAP_FIT_WORD_METRICS if metrics else 0))
     floats.append(cfg.learning_rate)
     floats.append(cfg.repulsion_strength)
     floats.append(cfg.metric_arg)
     floats.append(cfg.curve_a)
     floats.append(cfg.curve_b)
     floats.append(target.weight)
+    if metrics:
+        cfg.put_metrics(ints, floats)
 
 
 def umap_transform_call(entry: NativeDescriptorCall, training: Int, fitted: Int, queries: Int, dst: Int,
@@ -468,6 +549,8 @@ def umap_transform_call(entry: NativeDescriptorCall, training: Int, fitted: Int,
         floats.append(cfg.metric_arg)
         floats.append(cfg.curve_a)
         floats.append(cfg.curve_b)
+        if cfg.metrics_given():  # (then `default_extras` is False, so the owner's tail is this one)
+            cfg.put_metrics(ints, floats)
     return native_descriptor_call(entry, UMAP_OP_TRANSFORM, addresses, ints, floats)
 
 
