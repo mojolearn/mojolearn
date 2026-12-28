@@ -25,7 +25,7 @@ THE RULE
 - The stream is the draw's own and is a counter, never the device, the launch
   or the block:
       n     = tree x 2^32 + depth x 2^16 + leaf
-      key   = (random_seed XOR 0x36C086B753504C49)
+      key   = (random_seed XOR 0x52534D53504C4954)
               + 0x9E3779B97F4A7C15 x n                        (mod 2^64)
       state = AdvanceSeed applied 4 times to key
       draw i (0 .. K - 1): state = AdvanceSeed(state);
@@ -38,17 +38,20 @@ THE RULE
   multiply-with-carry halves, v' = 36969 (v and 0xFFFF) + (v >> 16) on the
   high word and u' = 18000 (u and 0xFFFF) + (u >> 16) on the low one), and
   `word` is its uniform draw's mixed word (`next_uniform_f`). `tree` is the
-  tree's number in the fit, `depth` the leaf's depth (the root 0) and `leaf`
-  its id in the tree (the root 0; a split's left side keeps the id, its
-  right side takes the next free one). The odd multiplier (2^64 over the
-  golden ratio) gives every leaf its own key in both words: a word's top
-  bits come from the high half, which a counter added to the low half alone
-  would leave the same for every leaf of a tree.
-  The first constant only keeps this stream apart from the others; any value
-  serves. This one was taken so that the two draws of the verify test
-  (identity.w1074.rsm-two-levels: seed 0, the root and its left side) come
-  out of round numbers a reader can follow by hand: the root's high word is
-  1000 x 2^16 + 40000 after its five steps.
+  tree's number in the fit: the trees this fit's draw has begun before it
+  (`TSplitDraw.begin_tree` counts them; the draw is built once per fit and
+  begun once per tree, by both columns, so no caller hands the number in).
+  `depth` is the leaf's depth (the root 0) and `leaf` its id in the tree (the
+  root 0; a split's left side keeps the id, its right side takes the next
+  free one). The odd multiplier (2^64 over the golden ratio) gives every leaf
+  its own key in both words: a word's top bits come from the high half, which
+  a counter added to the low half alone would leave the same for every leaf
+  of a tree.
+  The first constant keeps this stream apart from the others and is taken as
+  the once-a-tree draw's is (`gbdt/gpu_data/feature_sampling.mojo`: the ASCII
+  bytes of "FEATURES", 0x4645415455524553): the ASCII bytes of "RSMSPLIT".
+  A symmetric tree takes the draw of (`tree`, the level, leaf 0) for the
+  whole level: its one split selection a level.
 - It moves no other stream: the bootstrap, the score noise and the
   once-a-tree draw read their own seeds, so a fit with rsm 1 or None is the
   fit without the word.
@@ -60,9 +63,9 @@ from std.math import fma
 
 from gbdt.gpu_util.kernel.random_gen import advance_seed, advance_seed_k
 
-#: the draw's own stream (the once-a-tree draw's is 0x4645415455524553); the
-#: module note says how the value was taken
-comptime SPLIT_DRAW_STREAM = UInt64(0x36C086B753504C49)
+#: the draw's own stream: the ASCII bytes of "RSMSPLIT" (the once-a-tree
+#: draw's is "FEATURES", 0x4645415455524553)
+comptime SPLIT_DRAW_STREAM = UInt64(0x52534D53504C4954)
 #: the key's step from one leaf to the next: 2^64 over the golden ratio, odd,
 #: so no two (tree, depth, leaf) share a key
 comptime SPLIT_DRAW_STEP = UInt64(0x9E3779B97F4A7C15)
@@ -89,15 +92,16 @@ struct TSplitDraw(Movable):
     def __init__(out self, n_features: Int, rsm: Float64, seed: UInt64):
         self.rsm = rsm
         self.seed = seed
-        self.tree = 0
+        self.tree = -1
         self.folds = List[Int](capacity=n_features)
         self.eligible = List[Int](capacity=n_features)
         self.row = List[UInt8](length=n_features, fill=UInt8(0))
 
-    def begin_tree(mut self, folds: List[Int], tree: Int):
-        """The tree's number and fold counts, one a feature (a feature with
-        borders has a count above 0): kept for the tree's leaves."""
-        self.tree = tree
+    def begin_tree(mut self, folds: List[Int]):
+        """The next tree of the fit (the first is tree 0) and its fold
+        counts, one a feature (a feature with borders has a count above 0):
+        kept for the tree's leaves. Once per tree, by a fit that draws."""
+        self.tree += 1
         self.folds.clear()
         for f in range(len(folds)):  # driver-loop: over features (the tree's fold counts)
             self.folds.append(folds[f])

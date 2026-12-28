@@ -4335,7 +4335,10 @@ def fit_with_test(
         )
     )
     var ns_variant = ns_variant_for(
-        min_child_hessian, len(split_constraints) > 0, draws_counted
+        min_child_hessian, len(split_constraints) > 0, draws_counted,
+        # (lane w1074, audit w1074a) rsm below 1 or monotone_constraints_method
+        # 'intermediate' / 'advanced': the extended instantiation; once per fit
+        len(split_constraints) > 0 and split_constraints[0].extended(),
     )
     # lane gbdt-constraints-3: whether the leaf walker runs its constrained
     # form (clamp to the leaf's bounds and the step limit, the L1
@@ -5521,9 +5524,6 @@ def fit_with_test(
                 mags_dev=ns_mags_opt^,
                 device_plan=device_plan,
                 cons_spec=split_constraints,
-                # lane w1074: the tree's number, which keys a per-leaf feature
-                # draw (rsm below 1); no other fit reads it
-                tree_index=iteration,
             )
             loop_times.stop_host("iter_tree_search", t_search)
             var n_bins = tree.bin_count()

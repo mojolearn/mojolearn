@@ -205,6 +205,7 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     monotone_child_bounds,
     monotone_gain_factor,
     monotone_sign_word,
+    REFRESH_UPDATE_MAX,
     refresh_neighbour_bound,
     refresh_walker_bounds,
     rows_plane_bound,
@@ -215,6 +216,7 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
 # leaves a split touches) and CatBoost's rsm (a leaf's drawn features): the
 # host bodies the device driver stages
 from gbdt.methods.greedy_subsets_searcher.monotone_refresh_plan import (
+    ADVANCED_ENTRY_WORDS,
     TAdvancedPlan,
     TMonotonePlan,
 )
@@ -223,6 +225,8 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_CONSTRAINED,
     NS_VARIANT_DRAWN,
     NS_VARIANT_DRAWN_CONSTRAINED,
+    NS_VARIANT_DRAWN_EXTENDED,
+    NS_VARIANT_EXTENDED,
     NS_VARIANT_HESSIAN_GUARD,
     NS_VARIANT_PLAIN,
     ns_variant_for,
@@ -639,6 +643,9 @@ struct _NsConstraintState(Movable):
     var refresh: Bool
     var advanced: Bool
     var value: List[Float32]
+    #: 'advanced': a leaf's value again under its node's number (the device's
+    #: `node_value`: the split that makes leaf id r makes nodes 2 r - 1, 2 r)
+    var node_value: List[Float32]
     var plan: TMonotonePlan
     var adv: List[TAdvancedPlan]
     var moved: List[Bool]
@@ -679,6 +686,7 @@ struct _NsConstraintState(Movable):
         self.refresh = spec.refreshes()
         self.advanced = self.refresh and spec.monotone_method == 2
         self.value = List[Float32]()
+        self.node_value = List[Float32]()
         self.adv = List[TAdvancedPlan]()
         self.moved = List[Bool]()
         var plain_sign = List[Int32](length=n_features, fill=Int32(0))
@@ -695,7 +703,8 @@ struct _NsConstraintState(Movable):
                         hot_signed = f
                     plain_sign[f] = spec.monotone[f]
             if self.advanced:
-                self.adv.append(TAdvancedPlan(n_features))
+                self.adv.append(TAdvancedPlan(n_features, plain_sign, hot))
+                self.node_value = List[Float32](length=2 * max_leaves, fill=Float32(0.0))
         self.plan = TMonotonePlan(plain_sign, hot)
         self.plain_sign = plain_sign^
         self.one_hot = hot^
@@ -720,8 +729,14 @@ struct _NsConstraintState(Movable):
         'intermediate' the new values into the bounds of the leaves next to
         them (`refresh_update_kernel`) and whether each moved, under
         'advanced' the two sides' ranges and related leaves."""
+        # the prospect words are the winning cell's rows and the rest: the
+        # left and the right side of an ordered column, the right and the
+        # left of a one-hot one (the device's install, its record's last word)
         var value_left = self.prospect[4 * left]
         var value_right = self.prospect[4 * left + 1]
+        if self.one_hot[feature]:
+            value_left = self.prospect[4 * left + 1]
+            value_right = self.prospect[4 * left]
         var feature_sign = self.plain_sign[feature]
         var left_lower = self.lower[left]
         var left_upper = self.upper[left]
@@ -743,8 +758,14 @@ struct _NsConstraintState(Movable):
         self.moved.clear()
         var n = len(self.plan.target_leaf)
         if self.advanced:
-            self.adv[0].split(left, feature, bin, feature_sign, self.one_hot[feature])
-            for _ in range(n):  # driver-loop: over the leaves next to the split (each is scored again)
+            self.node_value[2 * right - 1] = value_left
+            self.node_value[2 * right] = value_right
+            self.adv[0].split(left, feature, bin)
+            for k in range(n):  # driver-loop: over the leaves the split reaches (the bounded side's entries found again; each is scored again)
+                self.adv[0].refresh(
+                    self.plan.target_leaf[k],
+                    (self.plan.target_flags[k] & REFRESH_UPDATE_MAX) != 0,
+                )
                 self.moved.append(True)
             return
         for k in range(n):  # driver-loop: over the leaves next to the split (their bounds)
@@ -762,20 +783,21 @@ struct _NsConstraintState(Movable):
         """(lane w1074) One leaf's bounds for the leaf walk under
         'intermediate' or 'advanced' (the device's `refresh_bin_bounds_kernel`
         / `advanced_bin_bounds_kernel`): the mid-points of its bounds and its
-        own value; under 'advanced' the bounds are its related leaves'
-        values as they stand."""
+        own value; under 'advanced' the bounds are the values of the leaves
+        the constraint orders it with (`TAdvancedPlan.final_pairs`, which the
+        caller ran once for the tree)."""
         var lower = self.lower[leaf]
         var upper = self.upper[leaf]
         if self.advanced:
             lower = -GBDT_FLOAT32_MAX
             upper = GBDT_FLOAT32_MAX
             var e = 0
-            while e < len(self.adv[0].related[leaf]):  # driver-loop: over one leaf's related leaves
+            while e < len(self.adv[0].entries[leaf]):  # driver-loop: over one leaf's entries
                 advanced_entry_bound(
-                    (self.adv[0].related[leaf][e + 1] & 1) != 0,
-                    self.value[self.adv[0].related[leaf][e]], lower, upper,
+                    (self.adv[0].entries[leaf][e + 1] & 1) != 0,
+                    self.node_value[self.adv[0].entries[leaf][e]], lower, upper,
                 )
-                e += 2
+                e += ADVANCED_ENTRY_WORDS
         refresh_walker_bounds(lower, upper, self.value[leaf], walk_lower, walk_upper)
 
     def begin_tree(mut self, spec: TSplitConstraints):
@@ -787,20 +809,24 @@ struct _NsConstraintState(Movable):
             self.factor[leaf] = Float32(1.0)
         self.factor[0] = monotone_gain_factor(spec.monotone_penalty, 0)
         self.rows.begin_tree()
-        if self.refresh:
-            self.plan.begin_tree()
-            if self.advanced:
-                self.adv[0].begin_tree()
 
-    def begin_draw(mut self, layout: CompressedIndexLayout, tree: Int):
-        """(lane w1074, rsm below 1) The tree's number and its fold counts,
+    def begin_refresh(mut self):
+        """(lane w1074) The plans of 'intermediate' / 'advanced' back to one
+        leaf. Once per tree, by the extended instantiation of such a fit (the
+        plans are built at one leaf, so a fit's first tree may call it too)."""
+        self.plan.begin_tree()
+        if self.advanced:
+            self.adv[0].begin_tree()
+
+    def begin_draw(mut self, layout: CompressedIndexLayout):
+        """(lane w1074, rsm below 1) The fit's next tree and its fold counts,
         one a feature (the eligible features are those with borders), then
         the root's own draw. Once per tree, of a fit that draws."""
         var nf = self.rows.n_features
         var folds = List[Int](capacity=nf)
         for f in range(nf):  # driver-loop: over features (the tree's fold counts)
             folds.append(Int(layout.features[f].folds) if f < len(layout.features) else 0)
-        self.draw[0].begin_tree(folds, tree)
+        self.draw[0].begin_tree(folds)
         self.fill_leaf_draw(0, 0)
 
     def fill_leaf_draw(mut self, depth: Int, leaf: Int):
@@ -940,7 +966,11 @@ def _constrained_parent_host(
 
 
 def _score_leaves_constrained[
-    rows_rule: Bool
+    rows_rule: Bool,
+    # (audit w1074a) the fit's `TSplitConstraints.extended()`: each leaf's own
+    # draw of features and the two values of 'intermediate' are read by that
+    # instantiation only
+    extended: Bool = False,
 ](
     hist: List[Float32],
     hist_cells: Int,
@@ -983,9 +1013,10 @@ def _score_leaves_constrained[
     # each visited leaf's allowed-feature flags, laid out per visit before
     # the tasks start (the tasks read plain Int words)
     var visit_allowed = List[Int](length=n_visit * n_features, fill=1)
-    if len(cons.draw) == 1:
+    if extended and len(cons.draw) == 1:
         # (lane w1074) rsm below 1: each leaf's own flags, its draw under its
-        # interaction row (`_NsConstraintState.fill_leaf_draw`)
+        # interaction row (`_NsConstraintState.fill_leaf_draw`). (`extended`
+        # is a compile-time False for every other fit.)
         for v in range(n_visit):  # driver-loop: over the visited leaves (their allowed flags)
             var leaf_base = visit[v] * n_features
             for ft in range(n_features):  # driver-loop: over features (one visited leaf's allowed set)
@@ -1105,13 +1136,14 @@ def _score_leaves_constrained[
                 soft_threshold_l1(sum_right, reg_alpha), weight_right,
                 lambda_l2, max_delta_step, cons.lower[leaf], cons.upper[leaf],
             )
-        if cons.refresh:
-            # (lane w1074) 'intermediate': the two sides' VALUES at the
-            # winner, the device's `refresh_prospect_kernel`; the split's
-            # install reads them
-            cons.prospect[4 * leaf] = value_left
-            cons.prospect[4 * leaf + 1] = value_right
-            continue
+        comptime if extended:
+            if cons.refresh:
+                # (lane w1074) 'intermediate': the two sides' VALUES at the
+                # winner (the cell's rows, then the rest), the device's
+                # `refresh_prospect_kernel`; the split's install reads them
+                cons.prospect[4 * leaf] = value_left
+                cons.prospect[4 * leaf + 1] = value_right
+                continue
         var left_lower = cons.lower[leaf]
         var left_upper = cons.upper[leaf]
         var right_lower = cons.lower[leaf]
@@ -1174,21 +1206,24 @@ def _score_leaves_advanced(
             var row_base = cons.rows.row_of(visit[v]) * n_features
             for ft in range(n_features):  # driver-loop: over features (one visited leaf's allowed set)
                 visit_allowed[v * n_features + ft] = Int(cons.rows.allowed[row_base + ft])
-    # each visited leaf's related leaves, laid out per visit before the tasks
-    # start (the device's `TRefreshWorkspace.stage_visit`), each with its value
+    # each visited leaf's entries, laid out per visit before the tasks start
+    # (the device's `TRefreshWorkspace.stage_visit`), each with its node's
+    # value; `rel_leaf` holds the entry's NODE, `rel_tag` its tag plus one
     var rel_off = List[Int](capacity=n_visit + 1)
     var rel_leaf = List[Int]()
     var rel_word = List[Int]()
+    var rel_tag = List[Int]()
     var rel_value = List[Float32]()
-    for v in range(n_visit):  # driver-loop: over the visited leaves (their related leaves)
+    for v in range(n_visit):  # driver-loop: over the visited leaves (their entries)
         rel_off.append(len(rel_leaf))
-        ref entries = cons.adv[0].related[visit[v]]
+        var v_leaf = visit[v]
         var e = 0
-        while e < len(entries):  # driver-loop: over one leaf's related leaves
-            rel_leaf.append(entries[e])
-            rel_word.append(entries[e + 1])
-            rel_value.append(cons.value[entries[e]])
-            e += 2
+        while e < len(cons.adv[0].entries[v_leaf]):  # driver-loop: over one leaf's entries
+            rel_leaf.append(cons.adv[0].entries[v_leaf][e])
+            rel_word.append(cons.adv[0].entries[v_leaf][e + 1])
+            rel_tag.append(cons.adv[0].entries[v_leaf][e + 2])
+            rel_value.append(cons.node_value[cons.adv[0].entries[v_leaf][e]])
+            e += ADVANCED_ENTRY_WORDS
     rel_off.append(len(rel_leaf))
     var units = _gbdt_units(items, 16 * n_visit * hist_cells)
     var hist_p = rebind[HostF32Ptr](hist.unsafe_ptr())
@@ -1205,10 +1240,11 @@ def _score_leaves_advanced(
     var other_p = rebind[GbdtIntPtr](rel_leaf.unsafe_ptr())
     var word_p = rebind[GbdtIntPtr](rel_word.unsafe_ptr())
     var value_p = rebind[HostF32Ptr](rel_value.unsafe_ptr())
-    var low_p = Pointer(to=cons.adv[0].low_edge)
-    var high_p = Pointer(to=cons.adv[0].high_edge)
+    var tag_p = rebind[GbdtIntPtr](rel_tag.unsafe_ptr())
+    var low_p = rebind[GbdtIntPtr](cons.adv[0].low_edge.unsafe_ptr())
+    var high_p = rebind[GbdtIntPtr](cons.adv[0].high_edge.unsafe_ptr())
 
-    def score_blocks(unit: Int) {imm units, imm items, imm argmax_blocks, imm hist_cells, imm lambda_l2, imm cosine, imm min_child_hessian, imm score_std_dev, imm level_seed, imm hist_p, imm part_p, imm visit_p, imm feat_p, imm thr_p, imm gain_p, imm bin_p, imm factor_p, imm sign_p, imm allowed_p, imm n_features, imm reg_alpha, imm max_delta_step, imm off_p, imm other_p, imm word_p, imm value_p, imm low_p, imm high_p}:
+    def score_blocks(unit: Int) {imm units, imm items, imm argmax_blocks, imm hist_cells, imm lambda_l2, imm cosine, imm min_child_hessian, imm score_std_dev, imm level_seed, imm hist_p, imm part_p, imm visit_p, imm feat_p, imm thr_p, imm gain_p, imm bin_p, imm factor_p, imm sign_p, imm allowed_p, imm n_features, imm reg_alpha, imm max_delta_step, imm off_p, imm other_p, imm word_p, imm value_p, imm tag_p, imm low_p, imm high_p}:
         var item = unit
         while item < items:
             var slot = item // argmax_blocks
@@ -1252,10 +1288,12 @@ def _score_leaves_advanced(
                     var right_upper = GBDT_FLOAT32_MAX
                     for entry in range(first, last):
                         var word = word_p[unsafe_offset=entry]
+                        var tag = tag_p[unsafe_offset=entry]
                         var edge = other_p[unsafe_offset=entry] * n_features + feature
                         advanced_entry_sides(
-                            (word & 1) != 0, (word >> 1) == feature, value_p[unsafe_offset=entry],
-                            Int(low_p[][edge]) - 1, Int(high_p[][edge]), threshold,
+                            (word & 1) != 0, tag == 0 or tag == feature + 1, (word >> 1) == feature,
+                            value_p[unsafe_offset=entry],
+                            low_p[unsafe_offset=edge], high_p[unsafe_offset=edge], threshold,
                             left_lower, left_upper, right_lower, right_upper,
                         )
                     var rejected = False
@@ -1305,8 +1343,9 @@ def _score_leaves_advanced(
         for entry in range(rel_off[v], rel_off[v + 1]):  # driver-loop: over the leaf's related leaves (the winner's bounds)
             var edge = rel_leaf[entry] * n_features + feature
             advanced_entry_sides(
-                (rel_word[entry] & 1) != 0, (rel_word[entry] >> 1) == feature, rel_value[entry],
-                Int(cons.adv[0].low_edge[edge]) - 1, Int(cons.adv[0].high_edge[edge]), threshold,
+                (rel_word[entry] & 1) != 0, rel_tag[entry] == 0 or rel_tag[entry] == feature + 1,
+                (rel_word[entry] >> 1) == feature, rel_value[entry],
+                cons.adv[0].low_edge[edge], cons.adv[0].high_edge[edge], threshold,
                 left_lower, left_upper, right_lower, right_upper,
             )
         var leaf_base = leaf * 2 * hist_cells
@@ -1336,6 +1375,7 @@ def _score_leaves_advanced(
     _ = rel_off^
     _ = rel_leaf^
     _ = rel_word^
+    _ = rel_tag^
     _ = rel_value^
 
 
@@ -1493,9 +1533,6 @@ def _grow_non_symmetric_tree[
     cons_spec: List[TSplitConstraints],
     mut cons_state: List[_NsConstraintState],
     draws: List[Float32],
-    # lane w1074: the tree's number in the fit, which keys a per-leaf feature
-    # draw (rsm below 1; the device driver's `tree_index`)
-    tree_index: Int = 0,
 ) raises -> _NsTree:
     """`fit_non_symmetric_tree` (see the module docstring, stage 3). `stats`
     arrives in document order and leaves permuted by the splits, as the
@@ -1564,29 +1601,34 @@ def _grow_non_symmetric_tree[
     # the per-leaf records. The scalars are read by the last one only.
     # NS_VARIANT_DRAWN and NS_VARIANT_DRAWN_CONSTRAINED (lanes w707b, w707c):
     # those two with `min_leaf_size` counting a leaf's drawn rows
+    # NS_VARIANT_EXTENDED and NS_VARIANT_DRAWN_EXTENDED (lane w1074, audit
+    # w1074a): the constrained ones for a fit that draws features per leaf
+    # (rsm below 1) or runs LightGBM's 'intermediate' / 'advanced' monotone
+    # methods (one leaf a round, the leaves a split bounds scored again);
+    # every statement those ask for is under `cons_extended`, a compile-time
+    # False in the five other instantiations
     comptime count_drawn = (
         ns_variant == NS_VARIANT_DRAWN
         or ns_variant == NS_VARIANT_DRAWN_CONSTRAINED
+        or ns_variant == NS_VARIANT_DRAWN_EXTENDED
     )
     comptime hessian_guard = (
         ns_variant == NS_VARIANT_HESSIAN_GUARD
         or ns_variant == NS_VARIANT_DRAWN
     )
+    comptime cons_extended = (
+        ns_variant == NS_VARIANT_EXTENDED
+        or ns_variant == NS_VARIANT_DRAWN_EXTENDED
+    )
     comptime cons_full = (
         ns_variant == NS_VARIANT_CONSTRAINED
         or ns_variant == NS_VARIANT_DRAWN_CONSTRAINED
+        or cons_extended
     )
     var cons_shaping = False
     var cons_alpha = Float32(0.0)
     var cons_delta = Float32(0.0)
     var cons_penalty = Float32(0.0)
-    # (lane w1074) the device driver's three flags of the same names: the
-    # per-leaf feature draw (rsm below 1), and LightGBM's 'intermediate' /
-    # 'advanced' monotone methods (one leaf a round, the leaves a split
-    # bounds scored again)
-    var cons_draw = False
-    var cons_refresh = False
-    var cons_advanced = False
     comptime if cons_full:
         if len(cons_spec) != 1:
             raise Error(
@@ -1597,9 +1639,6 @@ def _grow_non_symmetric_tree[
         cons_delta = cons_spec[0].max_delta_step
         cons_penalty = cons_spec[0].monotone_penalty
         cons_shaping = cons_spec[0].shapes_tree()
-        cons_draw = cons_spec[0].draws()
-        cons_refresh = cons_spec[0].refreshes()
-        cons_advanced = cons_refresh and cons_spec[0].monotone_method == 2
         if len(cons_state) == 0:
             cons_state.append(
                 _NsConstraintState(
@@ -1608,15 +1647,21 @@ def _grow_non_symmetric_tree[
             )
         else:
             cons_state[0].begin_tree(cons_spec[0])
-        if cons_draw:
-            # (lane w1074) the tree's fold counts and the root's own draw
-            cons_state[0].begin_draw(layout, tree_index)
+        comptime if cons_extended:
+            if cons_state[0].refresh:
+                # (lane w1074) the plans back to one leaf
+                cons_state[0].begin_refresh()
+            if len(cons_state[0].draw) == 1:
+                # (lane w1074) a leaf's own draw is per-leaf state too; the
+                # tree's fold counts and the root's own draw
+                cons_shaping = True
+                cons_state[0].begin_draw(layout)
 
     var max_iterations = max_depth + 2
     if lossguide:
         max_iterations = max_leaves + 1
-    comptime if cons_full:
-        if cons_refresh:
+    comptime if cons_extended:
+        if cons_state[0].refresh:
             # (lane w1074) one leaf a round under either policy
             max_iterations = max_leaves + 1
     var iteration = 0
@@ -1716,7 +1761,7 @@ def _grow_non_symmetric_tree[
                 part_stats[i] = level_stats[i]
             # ((lane w1074) 'intermediate' and 'advanced' score again the
             # leaves a split bounded, beside its two new ones)
-            if lossguide and len(visit) > 2 and not cons_refresh:
+            if lossguide and len(visit) > 2 and not (cons_extended and cons_state[0].refresh):
                 raise Error(
                     "mojolearn: internal error in the Lossguide search: it scored "
                     + String(len(visit))
@@ -1737,9 +1782,10 @@ def _grow_non_symmetric_tree[
                         cons_alpha, cons_delta, fixed_scale, rows_bound,
                         cons_state[0], leaves,
                     )
-                elif cons_advanced:
+                elif cons_extended and cons_state[0].advanced:
                     # (lane w1074) each side of a candidate under the bounds
-                    # of the leaves next to it at its threshold
+                    # of its leaf's entries at its threshold (a compile-time
+                    # False outside the extended instantiation)
                     _score_leaves_advanced(
                         hist, hist_cells, part_stats, visit, lambda_l2, cosine,
                         params.min_child_hessian, noise, level_seed,
@@ -1747,7 +1793,7 @@ def _grow_non_symmetric_tree[
                         cons_alpha, cons_delta, cons_state[0], leaves,
                     )
                 else:
-                    _score_leaves_constrained[False](
+                    _score_leaves_constrained[False, cons_extended](
                         hist, hist_cells, part_stats, visit, lambda_l2, cosine,
                         params.min_child_hessian, noise, level_seed,
                         argmax_blocks, bf_feature, bf_bin, layout,
@@ -1790,13 +1836,14 @@ def _grow_non_symmetric_tree[
                     accepted.append(to_split[k])
             to_split = accepted^
         # (lane w1074) 'intermediate' and 'advanced': one leaf a round, the
-        # shallowest of the chosen, then the least id (the device driver's
-        # statement and reason)
-        comptime if cons_full:
-            if cons_refresh and len(to_split) > 1:
+        # one of the best gain among the chosen, the least id on a tie:
+        # LightGBM's leaf-wise order (the device driver's statement and
+        # reason; the stored gain is the negated improvement)
+        comptime if cons_extended:
+            if cons_state[0].refresh and len(to_split) > 1:
                 var r_pick = to_split[0]
-                for k in range(1, len(to_split)):  # driver-loop: over the leaves chosen this round (the shallowest)
-                    if leaves[to_split[k]].depth() < leaves[r_pick].depth():
+                for k in range(1, len(to_split)):  # driver-loop: over the leaves chosen this round (the best gain)
+                    if leaves[to_split[k]].best_gain < leaves[r_pick].best_gain:
                         r_pick = to_split[k]
                 var r_one = List[Int]()
                 r_one.append(r_pick)
@@ -1868,12 +1915,13 @@ def _grow_non_symmetric_tree[
                         _ = cons_state[0].rows.child_row(
                             left_id, split_f, cons_spec[0]
                         )
-                        if cons_draw:
-                            # (lane w1074) each side's own draw, under its
-                            # interaction row
-                            cons_state[0].fill_leaf_draw(parent.depth() + 1, left_id)
-                            cons_state[0].fill_leaf_draw(parent.depth() + 1, c_right)
-                        if cons_refresh:
+                        comptime if cons_extended:
+                            if len(cons_state[0].draw) == 1:
+                                # (lane w1074) each side's own draw, under its
+                                # interaction row
+                                cons_state[0].fill_leaf_draw(parent.depth() + 1, left_id)
+                                cons_state[0].fill_leaf_draw(parent.depth() + 1, c_right)
+                        if cons_extended and cons_state[0].refresh:
                             # (lane w1074) the round's one split under
                             # 'intermediate' / 'advanced'
                             cons_state[0].refresh_split(
@@ -1914,8 +1962,8 @@ def _grow_non_symmetric_tree[
                         leaves[to_split[i]].is_terminal = True
                     if Float64(drawn[leaves_count + i]) <= params.min_leaf_size:
                         leaves[leaves_count + i].is_terminal = True
-            comptime if cons_full:
-                if cons_refresh:
+            comptime if cons_extended:
+                if cons_state[0].refresh:
                     # (lane w1074) the leaves the split bounded are scored
                     # again next round: those whose bound moved
                     # ('intermediate'), every one ('advanced'); a terminal
@@ -1958,9 +2006,15 @@ def _grow_non_symmetric_tree[
             var id_tree = _build_flat_tree(leaves, id_weights)
             cons_state[0].bin_lower.clear()
             cons_state[0].bin_upper.clear()
+            comptime if cons_extended:
+                if cons_state[0].advanced:
+                    # (audit w1074a) the search is over: every leaf's entries
+                    # become the tree's ordered pairs, which the mid-points
+                    # below read (the device's `TRefreshWorkspace.bin_bounds`)
+                    cons_state[0].adv[0].final_pairs()
             for b in range(len(id_tree.leaf_weights)):  # driver-loop: over the model's bins (their bounds)
                 var id_leaf = Int(id_tree.leaf_weights[b])
-                if cons_refresh:
+                if cons_extended and cons_state[0].refresh:
                     # (lane w1074) 'intermediate' / 'advanced': the mid-points
                     # of the leaf's bounds and its own value
                     # (`leafwise_score_body.refresh_walker_bounds`)
@@ -1992,39 +2046,48 @@ def _grow_selected_tree[count_drawn: Bool](
     cons_spec: List[TSplitConstraints],
     mut cons_state: List[_NsConstraintState],
     draws: List[Float32],
-    # lane w1074: the tree's number (`_grow_non_symmetric_tree`'s); 0 from a
-    # caller whose fits draw no features
-    tree_index: Int = 0,
 ) raises -> _NsTree:
     """One tree under the instantiation the fit resolved once
     (`ns_variant_for`), `fit_non_symmetric_tree_selected` on the host: one
     compare a tree for a plain fit, two for the others. `count_drawn` is the
     driver's own instantiation, so no other fit tests for the drawn-row
-    variants."""
+    variants. The two extended instantiations (audit w1074a) are tested
+    after the ones the other fits reach: one more compare a tree for a
+    constrained fit (the old fall-through of each half), none for the rest."""
     comptime if count_drawn:
         if ns_variant == NS_VARIANT_DRAWN:
             return _grow_non_symmetric_tree[NS_VARIANT_DRAWN](
                 n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params,
-                random_strength, tree_seed, cons_spec, cons_state, draws, tree_index,
+                random_strength, tree_seed, cons_spec, cons_state, draws,
             )
-        return _grow_non_symmetric_tree[NS_VARIANT_DRAWN_CONSTRAINED](
+        if ns_variant == NS_VARIANT_DRAWN_CONSTRAINED:
+            return _grow_non_symmetric_tree[NS_VARIANT_DRAWN_CONSTRAINED](
+                n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params,
+                random_strength, tree_seed, cons_spec, cons_state, draws,
+            )
+        return _grow_non_symmetric_tree[NS_VARIANT_DRAWN_EXTENDED](
             n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params,
-            random_strength, tree_seed, cons_spec, cons_state, draws, tree_index,
+            random_strength, tree_seed, cons_spec, cons_state, draws,
         )
     else:
         if ns_variant == NS_VARIANT_PLAIN:
             return _grow_non_symmetric_tree[NS_VARIANT_PLAIN](
                 n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params,
-                random_strength, tree_seed, cons_spec, cons_state, draws, tree_index,
+                random_strength, tree_seed, cons_spec, cons_state, draws,
             )
         if ns_variant == NS_VARIANT_HESSIAN_GUARD:
             return _grow_non_symmetric_tree[NS_VARIANT_HESSIAN_GUARD](
                 n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params,
-                random_strength, tree_seed, cons_spec, cons_state, draws, tree_index,
+                random_strength, tree_seed, cons_spec, cons_state, draws,
             )
-        return _grow_non_symmetric_tree[NS_VARIANT_CONSTRAINED](
+        if ns_variant == NS_VARIANT_CONSTRAINED:
+            return _grow_non_symmetric_tree[NS_VARIANT_CONSTRAINED](
+                n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params,
+                random_strength, tree_seed, cons_spec, cons_state, draws,
+            )
+        return _grow_non_symmetric_tree[NS_VARIANT_EXTENDED](
             n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params,
-            random_strength, tree_seed, cons_spec, cons_state, draws, tree_index,
+            random_strength, tree_seed, cons_spec, cons_state, draws,
         )
 
 
@@ -2675,6 +2738,8 @@ def _ns_fit_loop[count_drawn: Bool](
     var ns_variant = ns_variant_for(
         Float64(params.min_child_hessian), len(split_constraints) > 0,
         count_drawn,
+        # (lane w1074, audit w1074a) the extended instantiation; once per fit
+        len(split_constraints) > 0 and split_constraints[0].extended(),
     )
     var draws = List[Float32]()  # each tree's, of a `count_drawn` fit only
     var cons_state = List[_NsConstraintState]()
@@ -2828,14 +2893,13 @@ def _ns_fit_loop[count_drawn: Bool](
                 ns_variant, n_rows, n_features, t_layout, t_blocks, t_cindex,
                 stats, fixed_scale, t_bf_feature, t_bf_bin, params,
                 tree_strength, tree_seed, split_constraints, cons_state, draws,
-                iteration,
             )
         else:
             tree = _grow_selected_tree[count_drawn](
                 ns_variant, n_rows, n_features, layout, blocks,
                 cindexes[learn_p], stats, fixed_scale, bf_feature, bf_bin,
                 params, tree_strength, tree_seed, split_constraints,
-                cons_state, draws, iteration,
+                cons_state, draws,
             )
         var n_bins = len(tree.node_feature) + 1
 

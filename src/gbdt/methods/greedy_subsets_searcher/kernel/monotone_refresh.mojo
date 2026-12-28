@@ -1,27 +1,38 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE DEVICE KERNELS OF LIGHTGBM'S 'intermediate' AND 'advanced' MONOTONE
-METHODS (lane w1074, 2026-12-28). The rule and its arithmetic are
-`leafwise_score_body.mojo`'s "LIGHTGBM'S INTERMEDIATE AND ADVANCED METHODS"
-(one body with the host's `gbdt/host/gbdt_oracle_depthwise.mojo`); which
-leaves a split touches is the host's answer
-(`monotone_refresh_plan.mojo`), staged as the small lists these kernels read.
+METHODS (lane w1074, 2026-12-28; audit w1074a). The rule and its arithmetic
+are `leafwise_score_body.mojo`'s "LIGHTGBM'S INTERMEDIATE AND ADVANCED
+METHODS" (one body with the host's `gbdt/host/gbdt_oracle_depthwise.mojo`);
+which leaves a split touches and which entries bound a leaf is the host's
+answer (`monotone_refresh_plan.mojo`), staged as the small lists these
+kernels read.
 
 Only a fit with monotone_constraints and one of the two methods launches any
-of them: the driver's constrained instantiation
-(`greedy_search_helper_depthwise.mojo`) takes them in place of
-`constraint_prospect_kernel`, `constraint_install_kernel` and
-`constraint_bin_bounds_kernel`, and 'advanced' takes its own score kernel.
+of them: the driver's leaf-round instantiations
+(`greedy_search_helper_depthwise.mojo`, NS_VARIANT_LEAF_ROUNDS and its
+drawn-row form) take them in place of `constraint_prospect_kernel`,
+`constraint_install_kernel` and `constraint_bin_bounds_kernel`, and
+'advanced' takes its own score kernel.
 
 THE LEAF RECORD is `compute_scores.mojo`'s (`PART_CONS_WORDS` words a leaf
 id), read here as:
   [0] lower bound, [1] upper bound ('intermediate'; 'advanced' reads its
-      bounds off the related leaves and leaves these two alone)
+      bounds off the leaf's entries and leaves these two alone)
   [2] the gain factor on constrained features, [3] the allowed-set row
-  [4] [5] the two values its sides take if it splits at its winner (left,
-      right), written by a prospect kernel after the winner fold
+  [4] [5] the two values its sides take if it splits at its winner: the
+      winning CELL's rows, then the rest (the low and the high side of an
+      ordered column; the category and the rest of a one-hot column),
+      written by a prospect kernel after the winner fold
   [6] the leaf's own value: the side's value its parent's split was scored
       with (the root has none and no bound)
+
+THE NODE VALUES (`node_value`, one word a node of the tree): a leaf's value
+again, under the number of the node the split made
+(`monotone_refresh_plan.mojo` `TAdvancedPlan`: the split that makes leaf id
+r makes the nodes 2 r - 1 and 2 r). A leaf id is reused by its left side, a
+node number never is, so an entry of 'advanced' that names a leaf as it
+stood reads the value it had.
 
 ONE BATCHED PROGRAM A ROUND: a round splits one leaf, and its bounds reach
 every leaf they touch in one launch over the host's list
@@ -51,17 +62,18 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     refresh_walker_bounds,
     soft_threshold_l1,
 )
+from gbdt.methods.greedy_subsets_searcher.monotone_refresh_plan import (
+    ADVANCED_ENTRY_WORDS,
+)
 
 #: one split's install record: left id (the parent's), right id, the
 #: children's gain factor (Float32 bits), their allowed-set row, the split
-#: feature's sign (Int32 bits)
-comptime REFRESH_PAIR_WORDS = 5
+#: feature's sign (Int32 bits), and 1 where the feature is a one-hot column
+#: (the winning cell's rows are then the RIGHT side)
+comptime REFRESH_PAIR_WORDS = 6
 #: one bound to move: the leaf, the split's left and right ids, the flags
 #: (`leafwise_score_body` REFRESH_*), and the kernel's answer (1: it moved)
 comptime REFRESH_UPDATE_WORDS = 5
-#: one related leaf of 'advanced': its id and its entry word
-#: (`monotone_refresh_plan` ADVANCED_ENTRY_UPPER and the ordering feature)
-comptime ADVANCED_ENTRY_WORDS = 2
 comptime REFRESH_UNIT_BLOCK = 64
 
 
@@ -82,11 +94,11 @@ def refresh_prospect_kernel[
     part_cons: MutPointer[UInt32, MutAnyOrigin],
 ):
     """'intermediate': the two values each scored leaf's sides take if it
-    splits at its winner, into words [4] and [5]. One thread per scored leaf,
-    after `leaf_winner_fold_kernel` (record words: [0] feature, [3] status,
-    1 = defined, [4] the winning cell). The values are the scan's own
-    statements on the winning cell's sums (`constraint_prospect_kernel`'s),
-    under the leaf's bounds."""
+    splits at its winner, into words [4] (the cell's rows) and [5] (the
+    rest). One thread per scored leaf, after `leaf_winner_fold_kernel`
+    (record words: [0] feature, [3] status, 1 = defined, [4] the winning
+    cell). The values are the scan's own statements on the winning cell's
+    sums (`constraint_prospect_kernel`'s), under the leaf's bounds."""
     var v = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if v >= Int(visit_count):
         return
@@ -125,14 +137,20 @@ def refresh_install_kernel[
     pairs: MutPointer[UInt32, MutAnyOrigin],
     pair_count: Int32,
     part_cons: MutPointer[UInt32, MutAnyOrigin],
+    node_value: MutPointer[UInt32, MutAnyOrigin],
 ):
     """Give the two sides of each split their records (`constraint_install_
     kernel` for these two methods): each side's bounds are the parent's with
     the other side's value where the feature is constrained
-    (`intermediate_child_bounds`), and its own value is its prospect word. One
-    thread per split; the left side keeps the parent's id, so the parent's
-    words are read before its record is rewritten. `leaf_rows`: each side's
-    allowed-set row is its own id's (a fit that draws features per leaf)."""
+    (`intermediate_child_bounds`), and its own value is its prospect word,
+    written under its leaf id (word [6]) and under its node's number. The
+    prospect words are the winning cell's rows and the rest: the left and the
+    right side of an ordered column, the right and the left of a one-hot one
+    (`leafwise_score_body.mojo`, rule 6), so the two are read in the order
+    the record's last word says. One thread per split; the left side keeps
+    the parent's id, so the parent's words are read before its record is
+    rewritten. `leaf_rows`: each side's allowed-set row is its own id's (a
+    fit that draws features per leaf)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(pair_count):
         return
@@ -152,6 +170,9 @@ def refresh_install_kernel[
     var upper = bitcast[DType.float32](part_cons.unsafe_load(left + 1))
     var value_left_bits = part_cons.unsafe_load(left + 4)
     var value_right_bits = part_cons.unsafe_load(left + 5)
+    if pairs.unsafe_load(p + 5) != UInt32(0):
+        value_left_bits = part_cons.unsafe_load(left + 5)
+        value_right_bits = part_cons.unsafe_load(left + 4)
     var left_lower = lower
     var left_upper = upper
     var right_lower = lower
@@ -172,6 +193,9 @@ def refresh_install_kernel[
     part_cons.unsafe_store(right + 2, factor)
     part_cons.unsafe_store(right + 3, right_row)
     part_cons.unsafe_store(right + 6, value_right_bits)
+    # the two nodes this split made: 2 r - 1 and 2 r for the right id r
+    node_value.unsafe_store(2 * Int(right_id) - 1, value_left_bits)
+    node_value.unsafe_store(2 * Int(right_id), value_right_bits)
 
 
 def refresh_update_kernel(
@@ -236,11 +260,12 @@ def refresh_bin_bounds_kernel(
 
 
 # ===========================================================================
-# 'advanced': the bounds of each side at each threshold, read off the related
-# leaves inside the score launch. `rel_off[k] .. rel_off[k + 1]` are the
-# entries of the launch's k-th leaf in `rel` (`ADVANCED_ENTRY_WORDS` words
-# each); `edges` holds two bytes a (leaf, feature): one more than the largest
-# bin under the leaf's range (0: none) and the largest bin in it (255: none).
+# 'advanced': the bounds of each side at each threshold, read off the scored
+# leaf's entries inside the score launch. `rel_off[k] .. rel_off[k + 1]` are
+# the entries of the launch's k-th leaf in `rel` (`ADVANCED_ENTRY_WORDS`
+# words each: the node, `ordering x 2 + upper`, the tag plus one); `edges`
+# holds two bytes a (node, feature): the first bin of the node's range and
+# the last (255: open); `node_value` one word a node.
 # ===========================================================================
 
 
@@ -271,15 +296,16 @@ def compute_optimal_splits_region_advanced_kernel[
     rel_off: MutPointer[UInt32, MutAnyOrigin],
     rel: MutPointer[UInt32, MutAnyOrigin],
     edges: MutPointer[UInt8, MutAnyOrigin],
+    node_value: MutPointer[UInt32, MutAnyOrigin],
 ):
     """`compute_optimal_splits_region_constrained_kernel` under 'advanced':
     the same grid, tests and record layout, so the winner fold after it is
     unchanged. Per candidate, after the allowed set and the child-Hessian
-    rejection: each side's bounds from the leaf's related leaves at this
-    threshold (`advanced_entry_sides`), then the one candidate body, each
-    side under its own pair. The leaf's own term is under the pair of all its
-    related leaves, formed once per thread. Both grow policies launch this
-    form: a round may score more leaves than Lossguide's two."""
+    rejection: each side's bounds from the leaf's entries at this threshold
+    (`advanced_entry_sides`), then the one candidate body, each side under
+    its own pair. The leaf's own term is under the pair of all its entries,
+    formed once per thread. Both grow policies launch this form: a round may
+    score more leaves than Lossguide's two."""
     var slot = Int(block_idx.y)
     var this_part_id = Int(part_ids.unsafe_load(slot))
     var bin_feature_count = Int(bin_feature_count_in)
@@ -299,13 +325,11 @@ def compute_optimal_splits_region_advanced_kernel[
     var upper = FLOAT32_MAX
     var entry = first
     while entry < last:
-        var other = Int(rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS))
-        var word = rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS + 1)
+        var own_node = Int(rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS))
+        var own_word = rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS + 1)
         advanced_entry_bound(
-            (word & UInt32(1)) != UInt32(0),
-            bitcast[DType.float32](
-                part_cons.unsafe_load(other * PART_CONS_WORDS + 6)
-            ),
+            (own_word & UInt32(1)) != UInt32(0),
+            bitcast[DType.float32](node_value.unsafe_load(own_node)),
             lower, upper,
         )
         entry += 1
@@ -343,16 +367,16 @@ def compute_optimal_splits_region_advanced_kernel[
         var right_upper = FLOAT32_MAX
         entry = first
         while entry < last:
-            var other = Int(rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS))
+            var node = Int(rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS))
             var word = rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS + 1)
-            var edge = 2 * (other * feature_count + feature_id)
+            var tag = Int(rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS + 2))
+            var edge = 2 * (node * feature_count + feature_id)
             advanced_entry_sides(
                 (word & UInt32(1)) != UInt32(0),
+                tag == 0 or tag == feature_id + 1,
                 Int(word >> UInt32(1)) == feature_id,
-                bitcast[DType.float32](
-                    part_cons.unsafe_load(other * PART_CONS_WORDS + 6)
-                ),
-                Int(edges.unsafe_load(edge)) - 1,
+                bitcast[DType.float32](node_value.unsafe_load(node)),
+                Int(edges.unsafe_load(edge)),
                 Int(edges.unsafe_load(edge + 1)),
                 threshold,
                 left_lower, left_upper, right_lower, right_upper,
@@ -404,6 +428,7 @@ def advanced_prospect_kernel[
     rel_off: MutPointer[UInt32, MutAnyOrigin],
     rel: MutPointer[UInt32, MutAnyOrigin],
     edges: MutPointer[UInt8, MutAnyOrigin],
+    node_value: MutPointer[UInt32, MutAnyOrigin],
 ):
     """'advanced': `refresh_prospect_kernel` with each side under its own
     bounds at the winning threshold, the scan's own statements. One thread
@@ -427,16 +452,16 @@ def advanced_prospect_kernel[
     var entry = Int(rel_off.unsafe_load(v))
     var last = Int(rel_off.unsafe_load(v + 1))
     while entry < last:
-        var other = Int(rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS))
+        var node = Int(rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS))
         var word = rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS + 1)
-        var edge = 2 * (other * feature_count + feature_id)
+        var tag = Int(rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS + 2))
+        var edge = 2 * (node * feature_count + feature_id)
         advanced_entry_sides(
             (word & UInt32(1)) != UInt32(0),
+            tag == 0 or tag == feature_id + 1,
             Int(word >> UInt32(1)) == feature_id,
-            bitcast[DType.float32](
-                part_cons.unsafe_load(other * PART_CONS_WORDS + 6)
-            ),
-            Int(edges.unsafe_load(edge)) - 1,
+            bitcast[DType.float32](node_value.unsafe_load(node)),
+            Int(edges.unsafe_load(edge)),
             Int(edges.unsafe_load(edge + 1)),
             threshold,
             left_lower, left_upper, right_lower, right_upper,
@@ -469,12 +494,14 @@ def advanced_bin_bounds_kernel(
     bin_count: Int32,
     rel_off: MutPointer[UInt32, MutAnyOrigin],
     rel: MutPointer[UInt32, MutAnyOrigin],
+    node_value: MutPointer[UInt32, MutAnyOrigin],
     bin_bounds: MutPointer[Float32, MutAnyOrigin],
 ):
     """'advanced': the finished tree's bounds for the leaf walker, in the
-    MODEL's bin order: each leaf's pair off its related leaves' values
-    (`rel_off` by LEAF ID here: every leaf's list), then the mid-points with
-    its own value (`refresh_walker_bounds`). One thread per bin."""
+    MODEL's bin order: each leaf's pair off the values of the leaves the
+    constraint orders it with (`rel_off` by LEAF ID here: every leaf's list,
+    `TAdvancedPlan.final_pairs`), then the mid-points with its own value
+    (`refresh_walker_bounds`). One thread per bin."""
     var b = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if b >= Int(bin_count):
         return
@@ -484,13 +511,11 @@ def advanced_bin_bounds_kernel(
     var entry = Int(rel_off.unsafe_load(leaf))
     var last = Int(rel_off.unsafe_load(leaf + 1))
     while entry < last:
-        var other = Int(rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS))
+        var node = Int(rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS))
         var word = rel.unsafe_load(entry * ADVANCED_ENTRY_WORDS + 1)
         advanced_entry_bound(
             (word & UInt32(1)) != UInt32(0),
-            bitcast[DType.float32](
-                part_cons.unsafe_load(other * PART_CONS_WORDS + 6)
-            ),
+            bitcast[DType.float32](node_value.unsafe_load(node)),
             lower, upper,
         )
         entry += 1

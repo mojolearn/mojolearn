@@ -817,50 +817,87 @@ def monotone_gain_factor(penalty: Float32, depth: Int) -> Float32:
 # LIGHTGBM'S INTERMEDIATE AND ADVANCED METHODS (lane w1074, 2026-12-28):
 # `monotone_constraints_method`, written once for the device
 # (`kernel/monotone_refresh.mojo`) and the host
-# (`gbdt/host/gbdt_oracle_depthwise.mojo`). The rule is LightGBM's as recorded
-# from its public documentation and `src/treelearner/monotone_constraints.hpp`
-# (behaviour facts, PROVENANCE.md; the record and what it did not read:
-# docs/plans/MONOTONE_METHODS_0.9.2.md).
+# (`gbdt/host/gbdt_oracle_depthwise.mojo`). The rule is LightGBM's, read for
+# behaviour from its MIT-licensed source at v4.6.0 (audit w1074a;
+# PROVENANCE.md): `src/treelearner/monotone_constraints.hpp` (cited below as
+# MC), `feature_histogram.hpp` (FH) and `serial_tree_learner.cpp` (STL).
 #
-# 'basic' (rule 3 above) bounds a split's two sides by the mid-point of their
-# values and touches no other leaf. It over-constrains: the mid-point is a
-# bound neither side asked for.
+# 'basic' (rule 3 above; `BasicLeafConstraints::Update`, MC :487) bounds a
+# split's two sides by the mid-point of their values and touches no other
+# leaf. It over-constrains: the mid-point is a bound neither side asked for.
 #
-# 'intermediate' (`IntermediateLeafConstraints`):
+# 'intermediate' (`IntermediateLeafConstraints`, MC :516):
 # - each side of a split on a constrained feature is bounded by the OTHER
-#   side's value, the values the split's own candidate was scored with
-#   (`intermediate_child_bounds`); a bound moves only to a tighter one;
-# - then, from the split node up to the root, one ancestor split at a time:
-#   where the ancestor's feature is constrained, the leaves under its other
-#   child that are next to the new leaves take the new values as a bound (the
-#   larger as a lower bound, the smaller as an upper one, of whichever of the
-#   two new leaves each is next to: `refresh_neighbour_bound`), and a leaf
-#   whose bound moved is scored again. Which leaves are next to the new ones
-#   is a question of the tree's structure alone and is answered on the host,
-#   once per split (`monotone_refresh_plan.mojo`, where the walk is written
-#   down); the values never leave the device.
-# - A split therefore changes what other leaves may do, so one leaf splits a
-#   round under this method and the next, on either grow policy.
+#   side's value (`UpdateConstraintsWithOutputs`, MC :545;
+#   `intermediate_child_bounds`); a bound moves only to a tighter one. The
+#   two values are the ones the split's candidate was scored with: each
+#   side's Newton step held to that side's bounds, before the learning rate
+#   (`CalculateSplittedLeafOutput<USE_MC>`, FH :740-755, written into the
+#   split at FH :1034-1049 and handed to `Update` at STL :909-913);
+# - then, from the split node up to the root, one ancestor split at a time
+#   (`GoUpToFindLeavesToUpdate`, MC :624): where the ancestor's feature is
+#   constrained, the leaves under its other child that are next to the new
+#   leaves take the new values as a bound (the larger as a lower bound, the
+#   smaller as an upper one, of whichever of the two new leaves each is next
+#   to: MC :719-751, `refresh_neighbour_bound`), and a leaf whose bound moved
+#   has its best split found again over the histogram it already holds, and
+#   nothing else is done to it (`RecomputeBestSplitForLeaf`, STL :915-917,
+#   :1019). Which leaves are next to the new ones is a question of the tree's
+#   structure alone and is answered on the host, once per split
+#   (`monotone_refresh_plan.mojo`, where the walk is written down); the
+#   values never leave the device.
+# - A split therefore changes what other leaves may do, so ONE LEAF SPLITS A
+#   ROUND, and it is the leaf of the best gain, as in LightGBM's leaf-wise
+#   growth (`ArgMax(best_split_per_leaf_)`, STL :225): Lossguide's own
+#   choice, and under Depthwise the best of its improving leaves, so a
+#   Depthwise tree of depth d is LightGBM's tree of max_depth d.
 #
-# 'advanced' (`AdvancedLeafConstraints`): a bound is not one pair a leaf but
-# one pair for each threshold of each feature: a candidate's side is bounded
-# only by the leaves next to THAT side (`advanced_entry_sides`), read from
-# the values the leaves hold now, so a bound is recomputed each time and may
-# loosen. The leaves a split sends back to be scored are the ones
-# 'intermediate' reaches, every one of them.
+# 'advanced' (`AdvancedLeafConstraints`, MC :858): a bound is not one pair a
+# leaf but one pair for each side of each threshold of each feature. A
+# leaf's bound is a list of entries, each a leaf as it stood when the entry
+# was made, and a candidate's side reads the entries that hold a bin of the
+# candidate's feature on that side (`advanced_entry_sides`). Where the
+# entries come from (a split's two sides copy the split leaf's and take each
+# other; a leaf the walk above reaches has the side that split bounds found
+# again from the tree) is `monotone_refresh_plan.mojo` `TAdvancedPlan`. The
+# leaves a split sends back to be scored are the ones 'intermediate'
+# reaches, every one of them (MC :442-458 always answer "changed").
 #
-# OURS, and not LightGBM's: the leaves' values. LightGBM's leaf keeps the
-# value its split was scored with. Here the leaves are estimated after the
-# tree is grown (CatBoost's order: every permutation's own walk), so a bound
-# that is another leaf's SEARCH value does not hold two estimates in order by
-# itself. The walker is therefore given, for every method, bounds that do:
-# each leaf between the mid-point of its lower bound and its own search value
-# and the mid-point of that value and its upper bound
-# (`refresh_walker_bounds`). Two leaves the constraint orders have search
-# values in that order and each other's value as a bound (or a tighter one),
-# so the low one's upper mid-point is at or below the high one's lower
-# mid-point: the prediction is monotone whatever the estimates. 'basic' needs
-# no such step: its bounds are those mid-points already.
+# WHAT LIGHTGBM DOES AND WE DO NOT, each stated:
+# - A leaf with no valid split (its gain `kMinScore`, MC :715) is neither
+#   bounded nor scored again there. Here its bound is still moved under
+#   'intermediate' (the leaf walker reads it) and it is not scored again when
+#   it is terminal, so the trees searched are the same.
+# - A split that breaks the feature's direction has gain 0 there (FH :788)
+#   and is forbidden here (rule 3): neither is taken.
+# - The leaf's own term (LightGBM's `min_gain_shift`, FH :198) is the leaf's
+#   unbounded gain there and the gain at its bounded value here, as under
+#   'basic' (rule 2): the candidates of one leaf keep their order; a leaf
+#   whose own value a bound holds reads as a larger improvement here.
+# - A constraint on a categorical feature: LightGBM's categorical split
+#   carries no monotone type (FH sets `output->monotone_type` on the
+#   numerical paths only, :196, :214) and its walks step over a categorical
+#   split (MC :601-619), so the sign has no effect there. Here it is refused
+#   by name under these two methods ('basic' serves a one-hot column, rule 6).
+#
+# THE LEAVES' VALUES. LightGBM's leaf keeps the value its split was scored
+# with (the side's Newton step held to the side's bounds as they stood then,
+# FH :1034-1049, STL :794-806); nothing touches it after the tree is grown,
+# and every later bound is consistent with it (MC :736-742). Here the leaves
+# are estimated after the tree is grown (CatBoost's order: every
+# permutation's own walk) and the walker holds each estimate to a pair. The
+# pair given under these two methods is each leaf between the mid-point of
+# its lower bound and its own search value and the mid-point of that value
+# and its upper bound (`refresh_walker_bounds`). A leaf's search value lies
+# within its bounds, so it lies within that pair: where the estimate is the
+# step the search scored (one Newton step from the same sums, the default of
+# a monotone fit), the walker returns LightGBM's value. Where the estimate is
+# another (more leaf iterations, another fold's rows), the reference's own
+# pair would not hold two estimates in order (each could go as far as the
+# other's search value); the mid-points do: two leaves the constraint orders
+# hold each other's value as a bound (or a tighter one), so the low one's
+# upper mid-point is at or below the high one's lower mid-point. 'basic'
+# needs no such step: its bounds are those mid-points already.
 # ===========================================================================
 
 #: `refresh_neighbour_bound`'s flag bits: the bound is an upper one (else a
@@ -964,8 +1001,10 @@ def refresh_walker_bounds(
 def advanced_entry_bound(
     entry_upper: Bool, value: Float32, mut lower: Float32, mut upper: Float32
 ):
-    """One related leaf's value into a leaf's own pair: an upper bound takes
-    the least of its leaves' values, a lower bound the greatest."""
+    """One entry's value into a leaf's own pair ('advanced': the pair the
+    leaf's own term is scored under, and at the end of a tree the pair the
+    leaf walker's mid-points are taken from): an upper bound takes the least
+    of its entries' values, a lower bound the greatest."""
     if entry_upper:
         if value < upper:
             upper = value
@@ -976,26 +1015,35 @@ def advanced_entry_bound(
 @always_inline
 def advanced_entry_sides(
     entry_upper: Bool,
+    entry_read: Bool,
     same_feature: Bool,
     value: Float32,
-    low_edge: Int,
-    high_edge: Int,
+    first_bin: Int,
+    last_bin: Int,
     threshold: Int,
     mut left_lower: Float32,
     mut left_upper: Float32,
     mut right_lower: Float32,
     mut right_upper: Float32,
 ):
-    """One related leaf's value into the bounds of the two sides a candidate
-    at `threshold` of a feature would make ('advanced'). The related leaf
-    holds the bins `(low_edge, high_edge]` of that feature; the left side
-    would hold the leaf's bins at or under `threshold`, the right side those
-    above it, so the related leaf is next to the left side when `low_edge <
-    threshold` and to the right side when `high_edge > threshold`.
-    `same_feature`: the candidate's feature is the one that orders the two
-    leaves, and the related leaf lies beyond both sides: it bounds both."""
-    var on_left = same_feature or low_edge < threshold
-    var on_right = same_feature or high_edge > threshold
+    """One entry's value into the bounds of the two sides a candidate at
+    `threshold` of a feature would make ('advanced'; LightGBM's
+    `CumulativeFeatureConstraint`, MC :217-259, over the runs
+    `UpdateConstraints` wrote). The entry's node holds the bins `first_bin ..
+    last_bin` of that feature; the low side of the candidate holds the bins
+    at or under `threshold` and the high side those above it, so the entry
+    bounds the low side when `first_bin <= threshold` and the high side when
+    `last_bin > threshold`. `same_feature`: the candidate's feature is the
+    one that orders the leaf and the entry, whose node lies beyond the whole
+    leaf: it bounds both sides. `entry_read`: the entry has no tag or the
+    candidate's feature as its tag (`monotone_refresh_plan.mojo`, THE WALK);
+    an entry not read bounds neither. The four bounds are the cell's side
+    (`left_*`: the low side of an ordered column) and the other's; a one-hot
+    column's boxes are never narrowed, so each of its entries bounds both."""
+    if not entry_read:
+        return
+    var on_left = same_feature or first_bin <= threshold
+    var on_right = same_feature or last_bin > threshold
     if entry_upper:
         if on_left and value < left_upper:
             left_upper = value

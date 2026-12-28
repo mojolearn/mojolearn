@@ -230,8 +230,9 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
             )
 
 
-# THE FIVE INSTANTIATIONS OF THE NON-SYMMETRIC SEARCHER (lanes
-# gbdt-constraints-2 and -3, 2026-11-29). A fit resolves ONE of them, once,
+# THE INSTANTIATIONS OF THE NON-SYMMETRIC SEARCHER (lanes
+# gbdt-constraints-2 and -3, 2026-11-29; the two extended ones, audit w1074a,
+# 2026-12-28). A fit resolves ONE of them, once,
 # and every tree of the fit runs that instantiation; the device driver
 # (`fit_non_symmetric_tree`) and the CPU driver (`_grow_non_symmetric_tree`)
 # take the value as a comptime parameter, so what a variant does not need is
@@ -251,14 +252,34 @@ comptime NS_VARIANT_CONSTRAINED = 2
 comptime NS_VARIANT_DRAWN = 3
 #: (lane w707c) NS_VARIANT_CONSTRAINED with that count
 comptime NS_VARIANT_DRAWN_CONSTRAINED = 4
+#: (audit w1074a) NS_VARIANT_CONSTRAINED for a `TSplitConstraints` that is
+#: `extended()`: each leaf draws its own features (CatBoost's rsm below 1), or
+#: a split bounds leaves beyond its own two sides (LightGBM's
+#: monotone_constraints_method 'intermediate' / 'advanced': one leaf a round,
+#: the leaves it bounds scored again). What those ask of the search is
+#: compiled into this instantiation and its drawn-row form only, so a
+#: constrained fit that asks for neither runs the statements it ran.
+comptime NS_VARIANT_EXTENDED = 5
+#: NS_VARIANT_EXTENDED with the drawn-row count
+comptime NS_VARIANT_DRAWN_EXTENDED = 6
 
 
-def ns_variant_for(min_child_hessian: Float64, has_split_constraints: Bool, drawn_rows: Bool = False) -> Int:
+def ns_variant_for(
+    min_child_hessian: Float64,
+    has_split_constraints: Bool,
+    drawn_rows: Bool = False,
+    extended: Bool = False,
+) -> Int:
     """The instantiation a fit runs; called once per fit. `drawn_rows`: a
-    leaf's rows are the tree's sample's."""
+    leaf's rows are the tree's sample's. `extended`: the fit's
+    `TSplitConstraints.extended()` (read with `has_split_constraints`)."""
     if drawn_rows:
+        if has_split_constraints and extended:
+            return NS_VARIANT_DRAWN_EXTENDED
         return NS_VARIANT_DRAWN_CONSTRAINED if has_split_constraints else NS_VARIANT_DRAWN
     if has_split_constraints:
+        if extended:
+            return NS_VARIANT_EXTENDED
         return NS_VARIANT_CONSTRAINED
     if min_child_hessian >= Float64(0):
         return NS_VARIANT_HESSIAN_GUARD
@@ -354,6 +375,12 @@ struct TSplitConstraints(Copyable, Movable):
         the leaves it bounds are scored again before the next."""
         return self.monotone_method != 0 and self.has_monotone()
 
+    def extended(self) -> Bool:
+        """Whether the fit runs the extended instantiation of the search
+        (NS_VARIANT_EXTENDED): it draws features per leaf, or its splits
+        bound other leaves. Read once per fit."""
+        return self.draws() or self.refreshes()
+
     def draw_only(self) -> Bool:
         """Whether the draw is all the spec asks: no value bound, no allowed
         set, no L1 penalty and no step limit. Such a fit takes the constrained
@@ -368,9 +395,11 @@ struct TSplitConstraints(Copyable, Movable):
         )
 
     def shapes_tree(self) -> Bool:
-        """Whether per-leaf state (value bounds, allowed-feature sets, drawn
-        features) propagates down the tree."""
-        return self.has_monotone() or self.group_count() > 0 or self.draws()
+        """Whether per-leaf state (value bounds, allowed-feature sets)
+        propagates down the tree. (A fit that draws features per leaf holds
+        per-leaf state too: the extended instantiation of the search adds
+        `draws()` itself, so this test is the one the others ran.)"""
+        return self.has_monotone() or self.group_count() > 0
 
     def check(self, n_features: Int) raises:
         """Refuse a spec the searcher cannot honor, by name."""
