@@ -1,0 +1,13 @@
+diff --git a/sequence/forecast_interval.mojo b/sequence/forecast_interval.mojo
+--- a/sequence/forecast_interval.mojo
++++ b/sequence/forecast_interval.mojo
+@@ -155,7 +155,8 @@
+         var r_b = _div(Float32(i - 1), Float32(i + 2))
+         var hv = mul(Float32(0.5), v)
+         # u = D q + (v / 2) g: the new covariance is D P D' + u g' + g u'
+-        var u_l = fma3(hv, alpha, mul(oma, q_l))
++        # SABOTAGE w989-theta-alpha-dropped (lane w989): a step's error does not move the level (both columns)
++        var u_l = mul(oma, q_l)
+         var u_m = fma3(hv, g_m, mul(r_m, q_m))
+         var u_b = fma3(hv, g_b, sub(mul(r_b, q_b), mul(g_b, q_m)))
+         var d_lm = sub(mul(r_b, p_lb), mul(g_b, p_lm))
