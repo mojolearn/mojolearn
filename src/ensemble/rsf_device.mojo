@@ -18,7 +18,7 @@ launches over row ranges (the range decides which thread runs a row, never what 
 """
 from std.math import ceildiv
 from std.memory import unsafe_memcpy
-from max.gpu import block_dim, block_idx, thread_idx
+from core.launch_words import launch_tid as _gid
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -53,11 +53,6 @@ comptime _RSF_POOL = ("MojolearnSurvxRsfTransferStagesIdenticalV1" if TRANSFER_T
 #: The forest builder's criterion word for the classification objective (ensemble/decisiontree CRITERION GINI = 0):
 #: `RsfObjective` never reads it; it keeps the parameter checks of `DecisionTreeParams` satisfied.
 comptime _RSF_BUILDER_CRITERION = 0
-
-
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline

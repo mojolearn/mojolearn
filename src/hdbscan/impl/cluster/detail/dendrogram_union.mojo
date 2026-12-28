@@ -38,7 +38,7 @@ ends with no synchronize (the condense that follows is on the same queue).
 """
 
 from std.atomic import Atomic, Ordering
-from max.gpu import block_dim, block_idx, thread_idx
+from core.launch_words import launch_tid as _du_gid
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from hierarchy.impl.cluster.detail.dendrogram_device import (
@@ -54,11 +54,6 @@ from hierarchy.impl.cluster.detail.dendrogram_device import (
 )
 
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
-
-
-@always_inline
-def _du_gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline

@@ -133,6 +133,12 @@ def pool_params(raw: List[Int]) raises -> List[Int32]:
     return out^
 
 
+def pool_counts(prm: List[Int32]) -> Tuple[Int, Int]:
+    """The input and output words of a pooling layer's block (`pool_params`): N C H W and N C OH OW."""
+    var nc = Int(prm[PP_N]) * Int(prm[PP_C])
+    return (nc * Int(prm[PP_H]) * Int(prm[PP_W]), nc * Int(prm[PP_OH]) * Int(prm[PP_OW]))
+
+
 def pad_params(p: List[Int]) raises -> List[Int32]:
     """The nine pad words [N, C, H, W, top, bottom, left, right, mode], validated. The one body of the `_pad_prm`
     copies the device entries (x_cnn/entry_runs.mojo) and the CPU column's (x_cnn/host/entry_runs_host.mojo)

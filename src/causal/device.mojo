@@ -92,7 +92,7 @@ def upi(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int6
     )
 
 
-from causal.device_words import down64, downi
+from core.array_copy_device import array_down as down64, array_down as downi
 
 
 

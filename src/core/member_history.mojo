@@ -35,7 +35,8 @@ SERIAL BY NATURE: one row of a few words per iteration of a loop that is itself 
 previous one); nothing here is split across workers.
 """
 
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_HISTORY
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_BLOCK_HISTORY
+from core.member_call_words import member_option
 # the table itself and `history_at` live in the leaf core/fit_history.mojo (no imports), which the solver loops import
 # directly so their binaries never compile in the member ABI; this module is the members' half
 from core.fit_history import FitHistory
@@ -45,9 +46,7 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 
 def fit_option(call: MutPointer[MemberCall, MutUntrackedOrigin], option: Int) -> Float64:
     """The FIT option word `option` (MEMBER_FIT_OPTIONS), 0 when the caller sends none. Read once per fit."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= option:
-        return 0.0
-    return _F64P(unsafe_from_address=call[].params)[unsafe_offset=option]
+    return member_option(call, option, 0.0)
 
 
 def history_asked(call: MutPointer[MemberCall, MutUntrackedOrigin], option: Int) -> Bool:

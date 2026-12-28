@@ -28,7 +28,7 @@ from causal.bodies import (
     WP64, WPI, WPB, WPU, nearest_body, propose_row, control_key, accept_row, emit_row, sq_dev, sqrt_canon,
 )
 from causal.device_fold import cf_grid, CF_TPB, dev_sums, dev_iscan
-from causal.device_words import down64 as _down64, downi as _downi
+from core.array_copy_device import array_down as _down64, array_down as _downi
 from causal.request import WordReader
 
 #: Rounds enqueued between two reads of the proposal count (the count of the batch's last round).

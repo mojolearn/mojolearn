@@ -88,6 +88,7 @@ from gemm.host.identical_gemm import contract_leaf_size
 from gemm.host.gemm_host_rows import gemm_host_rows
 from gemm.host.identical_gemm import OP_TN
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt, identical_mul64
+from core.splitmix64 import splitmix64_finalizer
 from solver.host.profile_dot_host import (
     column_as_list,
     profile_dot_host,
@@ -132,14 +133,11 @@ def oracle_sabotage_name() -> String:
 
 def _u01(row: Int, k: Int, salt: Int) -> Float64:
     """A hashed uniform in [0, 1): splitmix-style mixing of (row, k, salt)."""
-    var z = (
+    var z = splitmix64_finalizer(
         UInt64(row) * 0x9E3779B97F4A7C15
         + UInt64(k + 1) * 0xBF58476D1CE4E5B9
         + UInt64(salt + 1) * 0x94D049BB133111EB
     )
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EB
-    z = z ^ (z >> 31)
     return Float64(z >> 11) / Float64(1 << 53)
 
 

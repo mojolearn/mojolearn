@@ -38,7 +38,7 @@ Slots holding keys or row indices are words (`ldu`/`ldi`).
 """
 from x_metrics.common import FP, IP, p, ld, st, ldi, sti, ldu, stu, key
 from x_metrics.tail import ld64, st64, is0
-from checks.fixture_rng import splitmix_pair
+from core.splitmix64 import splitmix_pair
 from core.d64_words import D64, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dle, dmul, dsub
 from core.metrics_program_plan import (
     METRIC_FOLD_S, METRIC_FOLD_F, METRIC_FOLD_T, METRIC_FOLD_K, METRIC_FOLD_C, METRIC_FOLD_A, METRIC_FOLD_B,

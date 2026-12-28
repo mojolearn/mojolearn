@@ -1035,6 +1035,7 @@ def ftz_simd[w: Int](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
     return x
 
 
+@always_inline
 def identical_mul_add_simd[
     w: Int
 ](
@@ -1048,6 +1049,7 @@ def identical_mul_add_simd[
     return a * b + c
 
 
+@always_inline
 def _fma_f32_simd[
     w: Int
 ](

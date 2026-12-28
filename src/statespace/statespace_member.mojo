@@ -1364,11 +1364,7 @@ def _uc_keep(slot: _SlotPtr, var job: SsMemberJob):
     slot[].has_result = True
 
 
-def _options(call: _CallPtr) -> Tuple[Int, Int]:
-    """(address, count) of the call's option words, or (0, 0) without MEMBER_FIT_OPTIONS."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0:
-        return (call[].params, call[].param_count)
-    return (0, 0)
+from core.member_call_words import member_option_span as _options
 
 
 # ---------------------------------------------------------------- UnobservedComponents' predict and forecast

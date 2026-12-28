@@ -55,7 +55,7 @@ compile-time CELL of each walk kernel, chosen once per launch (AGENTS.md part 6)
 (cluster/clext_context.mojo NCA_DEVCTX_SLOT)."""
 from std.atomic import Atomic, Ordering
 from std.memory import bitcast
-from max.gpu import block_dim, block_idx, thread_idx
+from core.launch_words import launch_tid as _tid
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.numerics import ftz  # lane w749b: the density's norm less a caller's logarithm
@@ -101,11 +101,6 @@ comptime _FLAG_BY_DISTANCE = 16
 comptime _FLAG_WEIGHTED = 32
 comptime _FLAG_LOG = 64
 comptime _FLAG_TRUTH = 128
-
-
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline

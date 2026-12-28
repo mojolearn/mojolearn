@@ -248,6 +248,7 @@ def knn_metric_from_name(name: String) raises -> Int:
         )
     raise Error("mojolearn k-NN: unknown metric '" + name + "'")
 from neighbors.checks.radius_distances import rbc_edge_distances
+from neighbors.radius_shapes import radius_check_shapes  # the shapes' refusals, both columns'
 from neighbors.impl.ball_cover.common import (
     RBC_METRIC_DEFAULT,
     rbc_validate_metric,
@@ -2826,35 +2827,6 @@ def _rbc_index_and_count(
     return nnz
 
 
-def _radius_check_shapes(
-    n_index: Int, n_queries: Int, n_features: Int, radius: Float32, who: String
-) raises:
-    """Every shape the ball cover cannot serve, refused by name.
-
-    Same discipline as `knn_search`: a clamp would return a wrong answer
-    quietly, and this repository has paid for that more than once.
-    """
-    if n_index <= 0:
-        raise Error(who + ": n_index must be positive, got " + String(n_index))
-    if n_queries <= 0:
-        raise Error(
-            who + ": n_queries must be positive, got " + String(n_queries)
-        )
-    if n_features <= 0:
-        raise Error(
-            who + ": n_features must be positive, got " + String(n_features)
-        )
-    if not (radius > Float32(0.0)):
-        raise Error(
-            who
-            + ": radius must be positive and finite, got "
-            + String(radius)
-            + ". A radius of zero returns each query's exact duplicates only,"
-            " which the index is not built to answer, and a negative or NaN"
-            " radius has no neighbourhood at all."
-        )
-
-
 def radius_neighbors_count(
     ctx: DeviceContext,
     index_ptr: MutPointer[Float32, MutUntrackedOrigin],
@@ -2881,7 +2853,7 @@ def radius_neighbors_count(
     and returns the total edge count. The caller sizes its index and distance
     arrays from the return value and calls `radius_neighbors_fill`.
     """
-    _radius_check_shapes(
+    radius_check_shapes(
         n_index, n_queries, n_features, radius, "radius_neighbors_count"
     )
     # DEVIATION 564: refuse a non-metric BEFORE anything is allocated or
@@ -2978,7 +2950,7 @@ def radius_neighbors_fill(
     (`neighbors/checks/radius_distances.mojo`), never stored by the search
     kernel; that file carries the reasoning and the bit-equality argument.
     """
-    _radius_check_shapes(
+    radius_check_shapes(
         n_index, n_queries, n_features, radius, "radius_neighbors_fill"
     )
     rbc_validate_metric(metric, metric_arg)  # DEVIATION 564
@@ -3164,7 +3136,7 @@ def rbc_knn_search(
     achieved, and it is returned rather than printed because a caller and a
     benchmark both want it.
     """
-    _radius_check_shapes(
+    radius_check_shapes(
         n_index, n_queries, n_features, Float32(1.0), "rbc_knn_search"
     )
     rbc_validate_metric(metric, metric_arg)  # DEVIATION 564

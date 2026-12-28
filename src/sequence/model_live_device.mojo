@@ -33,11 +33,10 @@ model entry, the device-work lock (the order training/module_live_params.mojo LO
 stepped by two calls at once. SECOND BINARY: the store is by name and never moved (core/shared_slot.mojo THE RULE);
 the session store is its module's.
 """
-from std.atomic import Atomic, Ordering
 from std.memory import bitcast, unsafe_memset_zero
 from max.gpu.host import DeviceBuffer, HostBuffer
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from sequence.ops import FP
 from sequence.exec_device import DeviceExec, _pcopy
 from sequence.adafactor_update import adafactor_partial_words
@@ -47,8 +46,13 @@ from sequence.model_train_session_device import (
     model_train_session_live_open, model_train_session_live_find, model_train_session_unpin,
 )
 from sequence.model_live_step import (
-    LiveRequest, LiveBufs, live_copy, live_pack, live_clip, live_update, live_adafactor_rows_cols,
+    LiveRequest, live_copy, live_pack, live_clip, live_update, live_adafactor_rows_cols,
     live_clip_table, live_lamb_tables,
+)
+from sequence.model_live_blocks import (  # the block's buffers in order, its search and its addresses: both columns'
+    LiveBlocks, live_block_bufs, live_block_find, _B_G, _B_S1, _B_S2, _B_S3, _B_PF, _B_CLIP_NODES, _B_CELL, _B_AMP,
+    _B_LAMB_U, _B_LAMB_TAB, _B_LAMB_A, _B_LAMB_B, _B_LAMB_NRM, _B_LAMB_RATIO, _B_LAMB_SCAL, _B_AF_U, _B_AF_SC,
+    _B_AF_PARTS, _B_CLIP_TAB, _BUFFERS,
 )
 from sequence.model_live_amsgrad import live_update_amsgrad
 from sequence.grad_unscale import grad_unscale  # lane w703b: the one unscale launch, the array optimizers' too
@@ -61,33 +65,11 @@ from sequence.module_params_words import (
     LS_M_PARAMS, LS_M_GRAD, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
 )
 
-#: the block's device buffers, in this order
-comptime _B_G = 0        # the kept gradient (N)
-comptime _B_S1 = 1       # the state slots (N, or Adafactor's rows / columns; 1 when the form keeps none)
-comptime _B_S2 = 2
-comptime _B_S3 = 3
-comptime _B_PF = 4       # the packed parameters (N when packed, else 1)
-comptime _B_CLIP_NODES = 5  # the clip's leaves (autograd/optim.mojo clip_tensors_norm)
-comptime _B_CELL = 6     # the clip's cell [total_norm, coef, ...] (CLIP_CELL_WORDS)
-comptime _B_AMP = 7      # the GradScaler's cell (AMP_CELL_WORDS; only the flag word is read)
-comptime _B_LAMB_U = 8
-comptime _B_LAMB_TAB = 9
-comptime _B_LAMB_A = 10
-comptime _B_LAMB_B = 11
-comptime _B_LAMB_NRM = 12
-comptime _B_LAMB_RATIO = 13
-comptime _B_LAMB_SCAL = 14
-comptime _B_AF_U = 15
-comptime _B_AF_SC = 16
-comptime _B_AF_PARTS = 17
-comptime _B_CLIP_TAB = 18   # the clip's table of every tensor
-comptime _BUFFERS = 19
-
 comptime _I64W = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F32W = MutPointer[Float32, MutUntrackedOrigin]
 
 
-struct _LiveBlockStore(Defaultable, Movable):
+struct _LiveBlockStore(Defaultable, LiveBlocks, Movable):
     var keys: List[Int]
     var ns: List[Int]
     var forms: List[Int]
@@ -113,6 +95,18 @@ struct _LiveBlockStore(Defaultable, Movable):
         self.small = List[HostBuffer[DType.float32]]()
         self.lock = List[Int64](length=1, fill=Int64(0))
 
+    @always_inline
+    def block_address(self, i: Int, k: Int) -> Int:
+        return Int(self.bufs[i * _BUFFERS + k].unsafe_ptr())
+
+    @always_inline
+    def block_clip(self, i: Int) -> ClipPlan:
+        return self.clips[i]
+
+    @always_inline
+    def block_lamb_at(self, i: Int) -> Int:
+        return Int(self.lamb_at[i].unsafe_ptr())
+
 
 comptime _LIVE_STORE_NAME = (
     "MojolearnSequentialLiveBlocksIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
@@ -126,27 +120,9 @@ def _store() raises -> _StoreP:
     return _STORE.get_or_create_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _lock(store: _StoreP):
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    while True:  # driver-loop: spin on the store's lock word (held for one lookup, make or free)
-        var expected = Int64(0)
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.RELAXED,
-        ](word, expected, Int64(1)):
-            return
-
-
-def _unlock(store: _StoreP):
-    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    Atomic.store[ordering=Ordering.RELEASE](word, Int64(0))
-
-
-def _find_locked(store: _StoreP, key: Int) -> Int:
-    for i in range(len(store[].keys)):  # driver-loop: over the kept blocks (one an optimizer bound to a model)
-        if store[].keys[i] == key:
-            return i
-    return -1
+@always_inline
+def _lock_word(store: _StoreP) -> _I64W:
+    return rebind[_I64W](store[].lock.unsafe_ptr())
 
 
 def _buffer(mut ex: DeviceExec, n: Int) raises -> DeviceBuffer[DType.float32]:
@@ -256,35 +232,7 @@ def _free_locked(store: _StoreP, mut ex: DeviceExec, i: Int) raises:
 
 @always_inline
 def _addr(store: _StoreP, i: Int, k: Int) -> Int:
-    return Int(store[].bufs[i * _BUFFERS + k].unsafe_ptr())
-
-
-def _bufs_of(store: _StoreP, i: Int) -> LiveBufs:
-    """Block i's addresses (the stepped parameters are set by the caller)."""
-    var b = LiveBufs()
-    b.G = _addr(store, i, _B_G)
-    # every slot the form's kinds read is sized by the request's LS_SLOTS mask (N words); the others are one-word
-    # buffers op_opt never reads for those kinds (a model of one parameter has one-word slots that ARE read)
-    b.S1 = _addr(store, i, _B_S1)
-    b.S2 = _addr(store, i, _B_S2)
-    b.S3 = _addr(store, i, _B_S3)
-    b.clip_nodes = _addr(store, i, _B_CLIP_NODES)
-    b.clip_tab = _addr(store, i, _B_CLIP_TAB)
-    b.clip = store[].clips[i]
-    b.cell = _addr(store, i, _B_CELL)
-    b.amp = _addr(store, i, _B_AMP)
-    b.lamb_U = _addr(store, i, _B_LAMB_U)
-    b.lamb_tab = _addr(store, i, _B_LAMB_TAB)
-    b.lamb_a = _addr(store, i, _B_LAMB_A)
-    b.lamb_b = _addr(store, i, _B_LAMB_B)
-    b.lamb_nrm = _addr(store, i, _B_LAMB_NRM)
-    b.lamb_ratio = _addr(store, i, _B_LAMB_RATIO)
-    b.lamb_scal = _addr(store, i, _B_LAMB_SCAL)
-    b.lamb_at = Int(store[].lamb_at[i].unsafe_ptr())  # host words the store keeps (the lock is held for the step)
-    b.af_U = _addr(store, i, _B_AF_U)
-    b.af_scales = _addr(store, i, _B_AF_SC)
-    b.af_parts = _addr(store, i, _B_AF_PARTS)
-    return b
+    return store[].block_address(i, k)
 
 
 def _host_in(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest) raises:
@@ -408,7 +356,7 @@ def _step_locked(store: _StoreP, mut ex: DeviceExec, i: Int, req: LiveRequest, a
     """One step (module note): the gradient's intake, the device unscale, the clip, the update, the packed words
     back. The caller holds the block store's lock (a block's index is stable only under it) and pinned
     every model's session (their buffers' addresses in the request's LS_M_PARAMS words)."""
-    var b = _bufs_of(store, i)
+    var b = live_block_bufs(store[], i)
     var n = req.n()
     var packed = req.packed()
     var grad = req.grad()
@@ -511,9 +459,9 @@ def model_live_device(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) rais
                     req.model(m, LS_M_OWNER), req.model(m, LS_M_TOKEN), req.model(m, LS_M_N)))
                 pinned = m + 1
         var store = _store()
-        _lock(store)  # held for the whole phase: a block's index is stable only under it (blocks are freed by pop)
+        shared_slot_lock(_lock_word(store))  # held for the whole phase: a block's index is stable only under it (blocks are freed by pop)
         try:
-            var i = _find_locked(store, req.key())
+            var i = live_block_find(store[].keys, req.key())
             if phase == LIVE_PHASE_RELEASE:
                 if i >= 0:
                     _free_locked(store, ex, i)
@@ -539,9 +487,9 @@ def model_live_device(aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int) rais
                 else:
                     raise Error("RuntimeError: mojolearn core: unknown bound optimizer phase " + String(phase))
         except error:
-            _unlock(store)
+            shared_slot_unlock(_lock_word(store))
             raise error^
-        _unlock(store)
+        shared_slot_unlock(_lock_word(store))
     except error:
         for m in range(pinned):  # driver-loop: over the pinned sessions (one a model)
             model_train_session_unpin(req.model(m, LS_M_OWNER))

@@ -47,9 +47,9 @@ index 51756d77cc..98c9780a5d 100644
 -    for f in range(d):
 +    for ff_ in range(d):
 +        var f = d - 1 - ff_
-         var diff = ftz_v[EPS_W](SIMD[DType.float32, EPS_W](q.unsafe_load(f)) - (xt.unsafe_offset(f * mp).unsafe_offset(pos0)).unsafe_load[width=EPS_W]())
-         acc = ftz_v[EPS_W](mul_add_v[EPS_W](diff,diff,acc))
-     return acc
+         acc = l2_unexp_core_v[EPS_W](  # the one distance body, lane by lane
+             acc, SIMD[DType.float32, EPS_W](q.unsafe_load(f)), (xt.unsafe_offset(f * mp).unsafe_offset(pos0)).unsafe_load[width=EPS_W]()
+         )
 @@ -421,7 +422,8 @@ def host_brute_eps_row(
          var j0 = 0
          while j0 < n_rows:
@@ -58,7 +58,7 @@ index 51756d77cc..98c9780a5d 100644
 +            for kk_ in range(n_cols):
 +                var k = n_cols - 1 - kk_
                  var qv = SIMD[DType.float32, EPS_W](x[x_base + k])
-                 var diff = ftz_v[EPS_W](qv - (xtp.unsafe_offset(k * mp).unsafe_offset(j0)).unsafe_load[width=EPS_W]())
+                 var yv = (xtp.unsafe_offset(k * mp).unsafe_offset(j0)).unsafe_load[width=EPS_W]()
                  if metric == DBSCAN_METRIC_L1:
 diff --git a/hierarchy/host/linkage_host.mojo b/hierarchy/host/linkage_host.mojo
 index e55b7449f3..a44b506af6 100644

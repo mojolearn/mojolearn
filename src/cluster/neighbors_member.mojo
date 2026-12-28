@@ -2098,12 +2098,7 @@ def _radius_fill_wide(call: _CallPtr, request: RadiusRequest, edges: Int, sort: 
 # value check of the query are made here. Nothing per row or neighbour is added to any entry.
 
 
-def _option(call: _CallPtr, at: Int, default: Float64) -> Float64:
-    """Option word `at` of this call's method keywords (MEMBER_FIT_OPTIONS: the schema packed every keyword of the
-    method, given or default), else `default` (a call made without keywords)."""
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or at >= call[].param_count:
-        return default
-    return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=at]
+from core.member_call_words import member_option as _option
 
 
 def _lowest_i32(address: Int, count: Int) raises -> Int:

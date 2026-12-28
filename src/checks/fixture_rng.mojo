@@ -17,24 +17,22 @@ fixture used. Never merge two of them, and never "fix" one to match
 another. `checks/fixture_rng_gate.mojo` proves every existing copy equals
 its counterpart here bit for bit (pixi run check-fixture-rng).
 
-New check and binding code imports from here. Integer arithmetic only,
+New check code imports from here; product code never does. Integer arithmetic only,
 except where a behavior's own output mapping is a float; `+` and `*` on
 `UInt64`/`UInt32` wrap, and are NEVER written `&+` (in Mojo `&+` is a
 bitwise AND and compiles silently).
 """
 
-comptime GOLDEN64 = UInt64(0x9E3779B97F4A7C15)
-comptime SPLITMIX_M1 = UInt64(0xBF58476D1CE4E5B9)
-comptime SPLITMIX_M2 = UInt64(0x94D049BB133111EB)
+# The bodies the PRODUCT draws with are the product's own leaves (audit w1029a, lane w1078): splitmix64 (the step),
+# splitmix64_finalizer (no increment), splitmix64_next (the stream) and splitmix_pair (the finalizer of
+# `(i + 1) * GOLDEN + (salt + 1) * M1`) in core/splitmix64.mojo, murmur3_fmix32 (Murmur3's 32-bit finalizer) in
+# core/murmur3.mojo. No product file reads THIS module, so a fixture's edit here moves no product unit's key. They are
+# imported back under their names for the fixtures below, the checks and the gate.
+from core.murmur3 import murmur3_fmix32
+from core.splitmix64 import splitmix64, splitmix64_finalizer, splitmix64_next, splitmix_pair
 
 
 # --- 64-bit mixers of one word -------------------------------------------
-
-
-# splitmix64 (the step), splitmix64_finalizer (no increment) and splitmix64_next (the stream) are core/splitmix64.mojo's,
-# the product's own leaf (audit w1029a: no product file reads THIS module for them, so a fixture's edit here moves no
-# drawing unit's key); imported back under their names for the fixtures below, the checks and the gate.
-from core.splitmix64 import splitmix64, splitmix64_finalizer, splitmix64_next
 
 
 def splitmix64_fold(h: UInt64, v: UInt64) -> UInt64:
@@ -54,20 +52,6 @@ def murmur3_fmix64(x: UInt64) -> UInt64:
 
 
 # --- 32-bit mixers of one word -------------------------------------------
-
-
-@always_inline
-def murmur3_fmix32(x: UInt32) -> UInt32:
-    """Murmur3's 32-bit finalizer (16/13/16 shifts). THE ONE BODY: MurmurHash3 (core/murmur3.mojo), the
-    extra-trees split rank and selection hash, the byte LM's draw and the MLP epoch permutation call it (inlined,
-    so a kernel and the host column run the same five statements)."""
-    var h = x
-    h ^= h >> 16
-    h *= 0x85EBCA6B
-    h ^= h >> 13
-    h *= 0xC2B2AE35
-    h ^= h >> 16
-    return h
 
 
 def seeded_fmix32(x: UInt32) -> UInt32:
@@ -110,17 +94,6 @@ def splitmix64_of_sum(i: Int, salt: Int) -> UInt64:
     var z = UInt64(i) + UInt64(salt) + UInt64(0x9E3779B97F4A7C15)
     z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
     z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
-
-
-def splitmix_pair(i: Int, salt: Int) -> UInt64:
-    """Finalizer of `(i + 1) * GOLDEN + (salt + 1) * M1`."""
-    var z = (
-        UInt64(i + 1) * 0x9E3779B97F4A7C15
-        + UInt64(salt + 1) * 0xBF58476D1CE4E5B9
-    )
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EB
     return z ^ (z >> 31)
 
 

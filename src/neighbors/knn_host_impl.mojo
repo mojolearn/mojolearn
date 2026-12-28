@@ -13,6 +13,7 @@ from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32, u32_ptr
 from neighbors.impl.ball_cover.common import rbc_validate_metric
 from neighbors.impl.ball_cover.knn import RBC_KNN_MAX_K
 from neighbors.impl.distance.detail.distance_ops import DIST_INNER_PRODUCT
+from neighbors.radius_shapes import radius_check_shapes  # the shapes' refusals, both columns'
 from neighbors.knn_host_predict import (
     host_rbc_radius_counts,
     host_rbc_radius_fill_rows,
@@ -335,31 +336,6 @@ def knn_regress_neighbors_host(
             host_regress_avg(idx, y, nq, kk, out, no, i)
     for j in range(nq * no):
         op[unsafe_offset=j] = out[j]
-
-
-def radius_check_shapes(
-    n_index: Int, n_queries: Int, n_features: Int, radius: Float32, who: String
-) raises:
-    """`neighbors/estimator.mojo::_radius_check_shapes`, its words."""
-    if n_index <= 0:
-        raise Error(who + ": n_index must be positive, got " + String(n_index))
-    if n_queries <= 0:
-        raise Error(
-            who + ": n_queries must be positive, got " + String(n_queries)
-        )
-    if n_features <= 0:
-        raise Error(
-            who + ": n_features must be positive, got " + String(n_features)
-        )
-    if not (radius > Float32(0.0)):
-        raise Error(
-            who
-            + ": radius must be positive and finite, got "
-            + String(radius)
-            + ". A radius of zero returns each query's exact duplicates only,"
-            " which the index is not built to answer, and a negative or NaN"
-            " radius has no neighbourhood at all."
-        )
 
 
 def radius_neighbors_count_host(

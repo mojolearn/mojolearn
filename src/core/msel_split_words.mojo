@@ -27,7 +27,7 @@ comptime MSEL_SPLIT_GOLDEN: UInt64 = 0x9E3779B97F4A7C15
 
 @always_inline
 def msel_split_mix64(x: UInt64) -> UInt64:
-    """splitmix64's finalizer, the one body (checks/fixture_rng.mojo), under the name the splitters'
+    """splitmix64's finalizer, the one body (core/splitmix64.mojo), under the name the splitters'
     plans import."""
     return splitmix64_finalizer(x)
 

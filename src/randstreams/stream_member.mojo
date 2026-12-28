@@ -93,7 +93,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
+    MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE  # lane w776: a position handed to a save and back
 from core.member_walk import walk_row_i32, walk_take_i32, walk_take_i64
@@ -357,6 +357,9 @@ def _mint(var slot_in: RandStreamSlot) raises -> Int:
 # ---------------------------------------------------------------- the call's option words
 
 
+from core.member_call_words import member_option_span, member_word, member_word_pair
+
+
 @fieldwise_init
 struct _Options(ImplicitlyCopyable, Movable):
     """The call's option words (the method's keywords packed by its schema view): `count` 0 when the caller gave no
@@ -368,15 +371,11 @@ struct _Options(ImplicitlyCopyable, Movable):
         return self.count > 0
 
     def word(self, k: Int, default: Float64) -> Float64:
-        if k < 0 or k >= self.count:
-            return default
-        return _F64P(unsafe_from_address=self.address)[unsafe_offset=k]
+        return member_word(self.address, self.count, k, default)
 
     def bits(self, k: Int) -> UInt64:
         """A split32 pair (low 32 bits at k, high at k + 1) as its 64-bit word."""
-        var lo = UInt64(Int(self.word(k, 0.0))) & UInt64(0xFFFFFFFF)
-        var hi = UInt64(Int(self.word(k + 1, 0.0))) & UInt64(0xFFFFFFFF)
-        return (hi << 32) | lo
+        return member_word_pair(self.address, self.count, k)
 
     def dims(self, given_at: Int, count_at: Int, mut dims: List[Int]) raises -> Bool:
         """`size` (none_flag_word `given_at`, count_tail `count_at`): False for None (one draw, Python's scalar),
@@ -393,9 +392,8 @@ struct _Options(ImplicitlyCopyable, Movable):
 
 
 def _options(call: _CallPtr) -> _Options:
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= 0:
-        return _Options(0, 0)
-    return _Options(call[].params, call[].param_count)
+    var span = member_option_span(call)
+    return _Options(span[0], span[1])
 
 
 def _missing(method: String, name: String) -> Error:

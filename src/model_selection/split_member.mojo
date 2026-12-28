@@ -1078,14 +1078,7 @@ def _split(slot: _SlotPtr, call: _CallPtr) raises:
     _flatten(sides.test, slot[].test, slot[].test_ends)
 
 
-def _gcd(a: Int, b: Int) -> Int:
-    var x = a
-    var y = b
-    while y != 0:  # small-loop(Euclid's steps over two small factors)
-        var t = x % y
-        x = y
-        y = t
-    return x
+from core.gcd import gcd_int as _gcd
 
 
 def _comb_exact(n: Int, k_in: Int) -> Int:

@@ -10,7 +10,8 @@ definition whose NAME belongs to the fixture-RNG family and fails when one
 is neither imported by the gate nor listed in NOT_RNG below (a name
 collision that is not a fixture RNG: a digest step, a lerp, a formatter).
 
-New check and binding code imports `checks/fixture_rng.mojo`. A new copy
+New check code imports `checks/fixture_rng.mojo`; product code imports the
+product's leaves (PRODUCT_LEAVES), never the fixture file. A new copy
 fails here by file and name; the fix is to import the canonical function,
 not to add the copy to the gate.
 
@@ -35,6 +36,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC_DIR = "src"
 GATE = "checks/fixture_rng_gate.mojo"
 CANONICAL = "checks/fixture_rng.mojo"
+#: the product's own leaves, which CANONICAL imports back: the one bodies the product draws with
+PRODUCT_LEAVES = ("core/splitmix64.mojo", "core/murmur3.mojo")
 
 # The family, by name. A definition of one of these names, or of a name
 # with one of the suffixes, is a fixture-RNG definition.
@@ -57,6 +60,11 @@ NOT_RNG = {
     ("holtwinters/impl/internal/hw_eval.mojo", "_mix"),     # pinned a*x + (1-a)*y
     ("holtwinters/impl/internal/hw_estimate.mojo", "_mix"),  # pinned a*x + (1-a)*y
     ("holtwinters/host/hw_oracle.mojo", "_mix"),            # pinned a*x + (1-a)*y
+    ("core/dist_law_cells.mojo", "_mix"),                   # a mixture's weighted component value
+    ("core/resident_scope.mojo", "_mix"),                   # the resident stamp's multiply and rotate step
+    ("core/member_digest.mojo", "_values_hashed"),          # whether a class's digest covers its values
+    ("core/msel_split_words.mojo", "msel_split_mix64"),     # the splitters' name for splitmix64_finalizer (it calls it)
+    ("randstreams/numpy_pcg64.mojo", "_mix"),               # NumPy SeedSequence's mix
 }
 
 SKIP_DIRS = {".git", ".pixi", "node_modules", "__pycache__"}
@@ -79,7 +87,7 @@ def definitions(root: Path) -> set[tuple[str, str]]:
             rel = os.path.relpath(os.path.join(dirpath, f), root).replace(os.sep, "/")
             if rel.startswith(SRC_DIR + "/"):
                 rel = rel[len(SRC_DIR) + 1:]
-            if rel.startswith(SKIP_PREFIXES) or rel in (GATE, CANONICAL):
+            if rel.startswith(SKIP_PREFIXES) or rel in (GATE, CANONICAL) or rel in PRODUCT_LEAVES:
                 continue
             with open(os.path.join(dirpath, f), errors="replace") as fh:
                 for line in fh:

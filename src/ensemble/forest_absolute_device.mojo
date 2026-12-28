@@ -24,7 +24,8 @@ No unsafe memory operation of this file's own (audit w1048a: it had three one-li
 launch through the tree family's one helper (xtrees/ops_device.mojo `_dp`, which the forest image imports already), a host
 list goes up and a buffer's words come home through the one form of the transfers (core/transfer.mojo: each waits
 inside, so the queue never reads a list after the call and a read-back is complete on return)."""
-from max.gpu import block_dim, block_idx, grid_dim, thread_idx
+from max.gpu import block_dim, grid_dim
+from core.launch_words import launch_tid as _gid
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
@@ -56,11 +57,6 @@ def _up[dt: DType](ctx: DeviceContext, held: List[Scalar[dt]]) raises -> DeviceB
     """A new buffer holding the list's words (one word for an empty list), by the transfers' one upload: copied from
     the list's storage in place and waited for inside."""
     return transfer_upload_list[dt](ctx, held, len(held), max(len(held), 1))
-
-
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline

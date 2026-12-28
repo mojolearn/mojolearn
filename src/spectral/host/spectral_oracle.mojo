@@ -101,6 +101,7 @@ from spectral.diffmap_words import (
     DptPtr, dpt_distance_cell, dpt_max_step, dpt_max_pair, dpt_scale, dpt_weights, DPT_NO_SCALE,
 )
 from core.hostptr import f32_ptr
+from core.splitmix64 import splitmix64_finalizer
 
 
 # THE HOST FILE (workstream E batch 2, lane/cpu-training-e2, 2026-09-14).
@@ -130,10 +131,7 @@ def lanczos_v0(seed: UInt64, n: Int) -> List[Float32]:
     hashed uniform `[0, 1)`, 24 bits, exact."""
     var out = List[Float32]()
     for i in range(n):
-        var z = seed * UInt64(0x9E3779B97F4A7C15) + UInt64(i) + UInt64(1)
-        z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-        z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-        z = z ^ (z >> 31)
+        var z = splitmix64_finalizer(seed * UInt64(0x9E3779B97F4A7C15) + UInt64(i) + UInt64(1))
         var top = UInt32((z >> 40) & UInt64(0xFFFFFF))
         out.append(Float32(top) * Float32(5.9604644775390625e-08))
     return out^
@@ -437,10 +435,7 @@ def lanczos_breakdown_start(seed: UInt64, n: Int) -> List[Float32]:
     2^-24` (exact)."""
     var out = List[Float32]()
     for i in range(n):
-        var z = seed * UInt64(0x9E3779B97F4A7C15) + UInt64(i) + UInt64(1)
-        z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-        z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-        z = z ^ (z >> 31)
+        var z = splitmix64_finalizer(seed * UInt64(0x9E3779B97F4A7C15) + UInt64(i) + UInt64(1))
         var top = Int32(UInt32((z >> 40) & UInt64(0xFFFFFF))) - Int32(8388608)
         out.append(Float32(top) * Float32(5.9604644775390625e-08))
     return out^

@@ -4,7 +4,7 @@ diff --git a/x_metrics/par.mojo b/x_metrics/par.mojo
 @@ -39,7 +39,7 @@
  from x_metrics.common import FP, IP, p, ld, st, ldi, sti, ldu, stu, key
  from x_metrics.tail import ld64, st64, is0
- from checks.fixture_rng import splitmix_pair
+ from core.splitmix64 import splitmix_pair
 -from core.d64_words import D64, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dle, dmul, dsub
 +from core.d64_words import D64, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dle, dmul, dsub, dto_f32
  from core.metrics_program_plan import (

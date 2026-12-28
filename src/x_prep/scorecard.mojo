@@ -73,6 +73,17 @@ comptime ScF = MutPointer[Float32, MutAnyOrigin]
 comptime ScI = MutPointer[Int32, MutAnyOrigin]
 comptime ScU = MutPointer[UInt64, MutAnyOrigin]
 
+
+@always_inline
+def sc_f32(address: Int) -> ScF:
+    return ScF(unsafe_from_address=address)
+
+
+@always_inline
+def sc_i32(address: Int) -> ScI:
+    return ScI(unsafe_from_address=address)
+
+
 comptime SC_PREBIN_CART = 0
 comptime SC_PREBIN_QUANTILE = 1
 comptime SC_PREBIN_UNIFORM = 2

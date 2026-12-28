@@ -49,40 +49,10 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.math import ceildiv
 from max.gpu.host import DeviceBuffer, DeviceContext
 from ensemble.launch_clock import log_launch_ctx
-from ensemble.pcg_body import wb_draw_row
+from ensemble.pcg_body import wb_draw_row, weight_quantum
 
 #: elements per scan / max tile, and threads per block
 comptime WB_TILE = 256
-
-
-@always_inline
-def weight_quantum(bits: UInt32, max_bits: UInt32) -> UInt64:
-    """The integer weight of a non-negative Float32 given by its bit
-    pattern, on the scale that puts the largest weight (`max_bits`, sign
-    cleared) in [2^30, 2^31). Zero stays zero; any other weight is at
-    least 1. `host_weight_quantum` in `ensemble/host/rf_oracle.mojo` is
-    this function, statement for statement."""
-    if (bits & UInt32(0x7FFFFFFF)) == UInt32(0):
-        return UInt64(0)
-    var e = Int((bits >> 23) & UInt32(0xFF))
-    var sig = UInt64(Int(bits & UInt32(0x7FFFFF)))
-    if e == 0:
-        # subnormal: the exponent of e == 1, no hidden bit
-        e = 1
-    else:
-        sig = sig | UInt64(0x800000)
-    var em = Int((max_bits >> 23) & UInt32(0xFF))
-    if em == 0:
-        em = 1
-    var d = e - em + 7
-    var q = UInt64(0)
-    if d >= 0:
-        q = sig << UInt64(d)
-    elif d > -24:
-        q = sig >> UInt64(-d)
-    if q == UInt64(0):
-        q = UInt64(1)
-    return q
 
 
 def wb_max_tile_kernel(

@@ -29,14 +29,8 @@ from holtwinters.resident_state import (
 )
 
 from tsa.estimator import kpss_test_host, select_d_host
-from tsa.mojolearn_tsa_run import _f32_ptr, _i32_ptr
-
-
-def _u8_ptr(addr: Int) raises -> MutPointer[UInt8, MutUntrackedOrigin]:
-    # kpss_test's uint8 flags (core/tsa_entry_table.mojo TSA_OP_KPSS_TEST)
-    if addr == 0:
-        raise Error("mojolearn: null uint8 buffer address")
-    return MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=addr)
+from core.hostptr import f32_ptr as _f32_ptr, i32_ptr as _i32_ptr
+from core.hostptr_wide import u8_ptr as _u8_ptr  # kpss_test's uint8 flags (core/tsa_entry_table.mojo TSA_OP_KPSS_TEST)
 
 comptime _VENDOR_CODE = (1 if COMPILED_VENDOR == "metal" else 2 if COMPILED_VENDOR == "cuda" else 3 if COMPILED_VENDOR == "hip" else -1)
 

@@ -87,7 +87,7 @@ the root's two cluster children, written by one thread in `eom_init_kernel`.
 
 """
 
-from max.gpu import block_dim, block_idx, thread_idx
+from core.launch_words import launch_tid as _gid
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from hdbscan.checks.hdbscan_sabotage import (
@@ -117,11 +117,6 @@ comptime CLUSTER_SELECTION_LEAF = 1
 
 comptime I32P = MutPointer[Int32, MutAnyOrigin]
 comptime F32P = MutPointer[Float32, MutAnyOrigin]
-
-
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 def eom_init_kernel(

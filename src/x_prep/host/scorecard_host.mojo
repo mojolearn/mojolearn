@@ -25,7 +25,7 @@ from x_prep.scorecard_mlogit import (
     sc_mlogit_units, sc_mlogit_factor_unit, sc_mlogit_leverage_unit,
 )
 from x_prep.scorecard import (
-    ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_COV_NONROBUST, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit,
+    sc_f32 as _f, sc_i32 as _i, ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_COV_NONROBUST, sc_wi_stride, sc_wf_stride, sc_bin_fit_unit,
     sc_apply_unit, sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_unit, sc_ks_unit, sc_logit_entries,
     sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit, SC_LOGIT_ROW,
     SC_COV_HC2, sc_logit_factor_unit, sc_logit_leverage_unit,
@@ -36,16 +36,6 @@ from x_prep.ks_record import sc_ks_tail_asked
 from x_prep.host.seam_ks_tail import seam_ks_tail_host
 from x_prep.host.seam_score_tail import seam_gamma_tail_host
 from core.host_sort64 import host_sort_ids64
-
-
-@always_inline
-def _f(address: Int) -> ScF:
-    return ScF(unsafe_from_address=address)
-
-
-@always_inline
-def _i(address: Int) -> ScI:
-    return ScI(unsafe_from_address=address)
 
 
 def sc_bin_fit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],

@@ -258,6 +258,37 @@ def custom_next_uniform_int_u64(
 
 
 @always_inline
+def weight_quantum(bits: UInt32, max_bits: UInt32) -> UInt64:
+    """The integer weight of a non-negative Float32 given by its bit
+    pattern, on the scale that puts the largest weight (`max_bits`, sign
+    cleared) in [2^30, 2^31). Zero stays zero; any other weight is at
+    least 1. The one body of the device's integer CDF
+    (ensemble/weighted_bootstrap_device.mojo) and the host column's
+    (ensemble/host/rf_oracle.mojo `host_weight_qcdf`)."""
+    if (bits & UInt32(0x7FFFFFFF)) == UInt32(0):
+        return UInt64(0)
+    var e = Int((bits >> 23) & UInt32(0xFF))
+    var sig = UInt64(Int(bits & UInt32(0x7FFFFF)))
+    if e == 0:
+        # subnormal: the exponent of e == 1, no hidden bit
+        e = 1
+    else:
+        sig = sig | UInt64(0x800000)
+    var em = Int((max_bits >> 23) & UInt32(0xFF))
+    if em == 0:
+        em = 1
+    var d = e - em + 7
+    var q = UInt64(0)
+    if d >= 0:
+        q = sig << UInt64(d)
+    elif d > -24:
+        q = sig >> UInt64(-d)
+    if q == UInt64(0):
+        q = UInt64(1)
+    return q
+
+
+@always_inline
 def wb_draw_row(cdf: MutPointer[UInt64, MutAnyOrigin], n_rows: Int, seed: UInt64, sub: UInt64) -> Int32:
     """One weighted-bootstrap row: an integer in [0, total) from the PCG stream (seed, subsequence `sub`), then
     `upper_bound` over the integer CDF -- the first row whose cumulative quantum is STRICTLY GREATER than the draw,

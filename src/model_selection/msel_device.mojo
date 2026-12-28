@@ -26,7 +26,8 @@ set by any thread that sees an out-of-range index.
 """
 
 from std.atomic import Atomic
-from max.gpu import block_dim, block_idx, grid_dim, thread_idx
+from max.gpu import block_dim, grid_dim
+from core.launch_words import launch_tid as _tid
 from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
@@ -52,11 +53,6 @@ comptime _U64 = MutPointer[UInt64, MutAnyOrigin]
 comptime _I32 = MutPointer[Int32, MutAnyOrigin]
 comptime _I64 = MutPointer[Int64, MutAnyOrigin]
 comptime _F32 = MutPointer[Float32, MutAnyOrigin]
-
-
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 @always_inline

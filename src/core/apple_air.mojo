@@ -26,7 +26,9 @@ twin is `apple-m1-metal4`), so the wheel installs on macOS 15. A chip
 spelling `apple-m<n>` without `metal4` is pre-Metal-4 AIR and takes the
 4-argument load, whatever the chip; the family spellings keep their rule."""
 
+from std.ffi import external_call
 from std.sys.info import _accelerator_arch
+from max.gpu.memory import AddressSpace
 
 
 @always_inline
@@ -40,3 +42,39 @@ def simdgroup_load_legacy_air() -> Bool:
         or "apple-m" in arch
     ) and "metal4" not in arch
     return legacy
+
+
+# THE MATRIX UNIT'S TWO WORDS, one spelling each (lane w1078, 2026-12-28: gemm/checks/gemm_identical.mojo,
+# gemm/afn_apple_fast.mojo, neighbors/impl/detail/fast_mma_knn.mojo and sequence/moe_mma_fast.mojo each held them, equal
+# word for word). The intrinsic itself, inlined; the kernels, their tiles and their fold orders stay each family's.
+# Apple only: a kernel of another target must not reach them (gfx942 lld: undefined air.simdgroup_matrix_*).
+
+#: one 8 x 8 float32 fragment
+comptime SIMDGROUP_M64 = SIMD[DType.float32, 64]
+#: the matrix intrinsics' pair of whole numbers
+comptime SIMDGROUP_V2 = SIMD[DType.int64, 2]
+
+
+@always_inline
+def simdgroup_load_t(
+    p: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
+    stride: Int,
+) -> SIMDGROUP_M64:
+    """Fragment M[r][c] = p[c * stride + r] (the transposed load), in the spelling the target's AIR takes."""
+    comptime if simdgroup_load_legacy_air():
+        return external_call["air.simdgroup_matrix_8x8_load.v64f32.p3f32", SIMDGROUP_M64](
+            p, Int64(stride), SIMDGROUP_V2(0, 0), True
+        )
+    else:
+        return external_call["air.simdgroup_matrix_8x8_load.v64f32.p3f32", SIMDGROUP_M64](
+            p, SIMDGROUP_V2(Int64(stride), 8), SIMDGROUP_V2(Int64(stride), 1), SIMDGROUP_V2(0, 0)
+        )
+
+
+@always_inline
+def simdgroup_mma(a: SIMDGROUP_M64, b: SIMDGROUP_M64, c: SIMDGROUP_M64) -> SIMDGROUP_M64:
+    """a . b + c on the matrix unit."""
+    return external_call[
+        "air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f32.v64f32.v64f32",
+        SIMDGROUP_M64,
+    ](a, b, c)

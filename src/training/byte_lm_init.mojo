@@ -26,7 +26,7 @@ those are where cross-vendor bit agreement actually breaks (DEVIATIONS 2260-2266
 Element `i` depends on `i` alone, so a thread layout cannot change a value and
 the device kernel is launch invariant by its SHAPE.
 
-`fmix32` is Murmur3's 32-bit finalizer, checks/fixture_rng.mojo `murmur3_fmix32` (the one
+`fmix32` is Murmur3's 32-bit finalizer, core/murmur3.mojo `murmur3_fmix32` (the one
 body the extra-trees split rank calls too, for the same reason): a full-avalanche bijection
 on UInt32, so consecutive indices do not produce correlated draws.
 
@@ -47,7 +47,7 @@ retained arrays hold 128 exact ones and why a draw-only implementation would dif
 precisely those four tensors.
 """
 from training.byte_lm_config import ByteConfig
-from checks.fixture_rng import murmur3_fmix32
+from core.murmur3 import murmur3_fmix32
 
 #: The identifier the retained captures record, and the contract this file
 #: implements. The gate compares it to `capture.json`'s own `initialization`.
@@ -64,7 +64,7 @@ comptime INIT_SCALE = Float32(0.0009765625)
 comptime INIT_CENTER = Int(128)
 
 
-# Murmur3's 32-bit finalizer is checks/fixture_rng.mojo `murmur3_fmix32` (ONE BODY, audit w550-a17a: this file's
+# Murmur3's 32-bit finalizer is core/murmur3.mojo `murmur3_fmix32` (ONE BODY, audit w550-a17a: this file's
 # wrapper `fmix32` is deleted; the same five UInt32 statements, always inlined, wrapping modulo 2^32 as the numpy
 # generator's explicit `& 0xffffffff` after every step).
 

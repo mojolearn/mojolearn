@@ -83,15 +83,7 @@ def _line(mut h: Sha256, text: String):
     h.update_text(String("\n"))
 
 
-def _less(a: String, b: String) -> Bool:
-    """Python's str ordering (code points; for UTF-8 the byte order is the code point order)."""
-    var x = a.as_bytes()
-    var y = b.as_bytes()
-    var n = min(len(x), len(y))
-    for i in range(n):  # small-loop(one key's bytes)
-        if x[i] != y[i]:
-            return x[i] < y[i]
-    return len(x) < len(y)
+from core.lent_text import text_before as _less  # Python's str ordering
 
 
 def causal_checkpoint_checksum(w: CausalCheckpointHashInput) raises -> String:
