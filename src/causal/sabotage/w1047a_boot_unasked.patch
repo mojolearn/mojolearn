@@ -1,7 +1,7 @@
 diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
 --- a/causal/causal_member.mojo
 +++ b/causal/causal_member.mojo
-@@ -1404,7 +1404,7 @@
+@@ -1402,7 +1402,7 @@
          raise _not_fitted(who)
      var kind = Int(slot[].scalars[CAUSAL_S_DR_BOOT if dr else CAUSAL_S_META_BOOT]) - 1
      if kind < BOOT_PIVOT:

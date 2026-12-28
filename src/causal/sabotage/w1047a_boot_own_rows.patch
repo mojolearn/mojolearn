@@ -1,12 +1,12 @@
 diff --git a/causal/bootstrap.mojo b/causal/bootstrap.mojo
 --- a/causal/bootstrap.mojo
 +++ b/causal/bootstrap.mojo
-@@ -179,7 +179,7 @@
-     def draw(unit: Int) {imm chunk, imm n, imm t, imm cp, imm tp, imm n0, imm n1, imm key, imm replicate, imm dp}:
+@@ -187,7 +187,7 @@
          for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-             if t[unsafe_offset=i] == 1.0:
--                dp[unsafe_offset=i] = tp[unsafe_offset=Int(draw_row_index(key, replicate, i, n1))]
-+                dp[unsafe_offset=i] = i  # SABOTAGE w1047a-boot-own-rows: a resample's treated rows are the fit's own, both columns
+             var row = 0
+             if arms.load(i) == 1.0:
+-                row = treated[Int(draw_row_index(key, replicate, i, n1))]
++                row = i  # SABOTAGE w1047a-boot-own-rows: a resample's treated rows are the fit's own, both columns
              else:
-                 dp[unsafe_offset=i] = cp[unsafe_offset=Int(draw_row_index(key, replicate, i, n0))]
-
+                 row = controls[Int(draw_row_index(key, replicate, i, n0))]
+             dp[unsafe_offset=i] = row

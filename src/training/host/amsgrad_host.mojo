@@ -14,6 +14,9 @@ from core.nan_canon import NAN_CANON_ON, nan_canon_value_f32, nan_f32
 from sequence.opt_torch_body import torch_amsgrad_step
 from training.amsgrad_scalars import amsgrad_update
 from training.optimizer_host_rows import ADAM_ELEMENT_WORK, HostLanes
+from core.step_words import StepWords
+
+comptime _Words = StepWords[DType.float32]  # a word by its place: the raw pointer is touched there alone
 
 
 def amsgrad_host_rows(
@@ -29,36 +32,41 @@ def amsgrad_host_rows(
     var c1 = ftz(Float32(1.0) - beta1)
     var c2 = ftz(Float32(1.0) - beta2)
 
-    def _elements(task: Int) {imm p, imm g, imm m, imm v, imm vmax, imm n, imm chunk, imm adamw, imm maximize, imm beta1,
+    var pw = _Words(p)
+    var gw = _Words(g)
+    var mw = _Words(m)
+    var vw = _Words(v)
+    var xw = _Words(vmax)
+
+    def _elements(task: Int) {imm pw, imm gw, imm mw, imm vw, imm xw, imm n, imm chunk, imm adamw, imm maximize, imm beta1,
                               imm beta2, imm eps, imm weight_decay, imm lr, imm step_size, imm rt_bc2, imm decay_mul, imm c1,
                               imm c2}:
         var i = task * chunk
         var hi = min((task + 1) * chunk, n)
         comptime if lanes_are_identical:
             while i + HOST_FW <= hi:
-                var grad = g.unsafe_load[width=HOST_FW](i)
+                var grad = gw.lanes[HOST_FW](i)
                 if maximize:
                     grad = bitcast[DType.float32](bitcast[DType.uint32](grad) ^ U32V(0x80000000))
                 var r = torch_amsgrad_step(
-                    HostLanes(p.unsafe_load[width=HOST_FW](i)), HostLanes(grad), HostLanes(m.unsafe_load[width=HOST_FW](i)),
-                    HostLanes(v.unsafe_load[width=HOST_FW](i)), HostLanes(vmax.unsafe_load[width=HOST_FW](i)), adamw,
-                    weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
+                    HostLanes(pw.lanes[HOST_FW](i)), HostLanes(grad), HostLanes(mw.lanes[HOST_FW](i)),
+                    HostLanes(vw.lanes[HOST_FW](i)), HostLanes(xw.lanes[HOST_FW](i)), adamw, weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
                 var stepped = r[0].v
                 comptime if NAN_CANON_ON:
                     stepped = stepped.ne(stepped).select(F32V(nan_f32()), stepped)
-                p.unsafe_store(i, stepped)
-                m.unsafe_store(i, r[1].v)
-                v.unsafe_store(i, r[2].v)
-                vmax.unsafe_store(i, r[3].v)
+                pw.put_lanes(i, stepped)
+                mw.put_lanes(i, r[1].v)
+                vw.put_lanes(i, r[2].v)
+                xw.put_lanes(i, r[3].v)
                 i += HOST_FW
         while i < hi:
             var e = amsgrad_update(
-                p[unsafe_offset=i], g[unsafe_offset=i], m[unsafe_offset=i], v[unsafe_offset=i], vmax[unsafe_offset=i], adamw,
-                maximize, beta1, beta2, eps, weight_decay, lr, step_size, rt_bc2)
-            p[unsafe_offset=i] = nan_canon_value_f32(e[0])
-            m[unsafe_offset=i] = e[1]
-            v[unsafe_offset=i] = e[2]
-            vmax[unsafe_offset=i] = e[3]
+                pw.load(i), gw.load(i), mw.load(i), vw.load(i), xw.load(i), adamw, maximize, beta1, beta2, eps,
+                weight_decay, lr, step_size, rt_bc2)
+            pw.store(i, nan_canon_value_f32(e[0]))
+            mw.store(i, e[1])
+            vw.store(i, e[2])
+            xw.store(i, e[3])
             i += 1
 
     if tasks <= 1:

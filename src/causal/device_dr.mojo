@@ -38,6 +38,7 @@ comptime EF_LINEAR = 3
 
 
 from core.launch_words import launch_tid as _tid
+from core.step_words import StepUInt64s
 
 
 @always_inline
@@ -399,8 +400,8 @@ def k_boot(reps: WP64, m: Int32, count: Int32, estimate: WP64, kind: Int32, low:
            lower: WP64, upper: WP64):
     var i = _tid()
     if i < Int(m):
-        boot_interval_row(i, reps, Int(m), Int(count), estimate[unsafe_offset=i], Int(kind), Int(low), given[unsafe_offset=0],
-                          Int(high), given[unsafe_offset=1], given[unsafe_offset=2], lower, upper)
+        boot_interval_row(i, StepUInt64s(reps), Int(m), Int(count), StepUInt64s(estimate), Int(kind), Int(low), Int(high),
+                          StepUInt64s(given), StepUInt64s(lower), StepUInt64s(upper))
 
 
 def op_boot(ctx: DeviceContext, mut r: WordReader) raises:

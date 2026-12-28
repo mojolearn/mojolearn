@@ -81,6 +81,17 @@ def ptr64(values: List[Float64]) -> F64P:
 
 
 @always_inline
+def f64_at(address: Int) -> F64P:
+    """The float64 words a caller or a kept block lends by address; its owner must outlive every use of the result."""
+    return F64P(unsafe_from_address=address)
+
+
+@always_inline
+def f32_at(address: Int) -> F32P:
+    return F32P(unsafe_from_address=address)
+
+
+@always_inline
 def ptr32(values: List[Float32]) -> F32P:
     return F32P(unsafe_from_address=Int(values.unsafe_ptr()))
 

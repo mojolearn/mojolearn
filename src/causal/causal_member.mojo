@@ -63,10 +63,10 @@ from core.entry_table import EntryRef, entry_ref_call
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_finite_scan import host_all_finite_f64, host_all_finite_f32
 from causal.common import (
-    F64P, F32P, U8P, I64P, ptr32, ptr64, inference, Inference, copy64, any_not_binary, count_treated, hstack_f32,
+    F64P, F32P, U8P, I64P, f32_at, f64_at, ptr32, ptr64, inference, Inference, copy64, any_not_binary, count_treated, hstack_f32,
     mean_of, to_i64, fixed_sum, scale64, gather_f64, gather_rows_f32, to_f32,
 )
-from causal.bootstrap import BOOT_PIVOT, boot_intervals, boot_level, boot_rows, gather_rows_f64
+from causal.bootstrap import BOOT_PIVOT, StepFloat64s, boot_intervals, boot_level, boot_rows, gather_rows_f64
 from causal.causal_schema import CAUSAL_FORM_BOOTSTRAP, CAUSAL_FORM_OTHER
 from core.host_parallel import host_parallelize
 from causal.request import Words, DOP_PREDICT, DOP_IPW, DOP_DR, DOP_MATCH, DOP_X_IMPUTE, DOP_EFFECT, DOP_BOOT
@@ -1291,7 +1291,8 @@ def _boot_fit(slot: _SlotPtr, call: _CallPtr, at: Int) raises:
     reps.data = List[UInt8](length=8 * count * width, fill=UInt8(0))
     reps.rows = count
     reps.cols = width
-    var rp = F64P(unsafe_from_address=reps.address())
+    var kept = StepFloat64s(f64_at(reps.address()))
+    var kept_at = reps.address()
     var failures = List[String](length=count, fill=String(""))
     var fail = failures.unsafe_ptr()
     var words = opts.words
@@ -1299,55 +1300,52 @@ def _boot_fit(slot: _SlotPtr, call: _CallPtr, at: Int) raises:
     var weights_at = call[].weights.data if call[].weights.given() else 0
 
     def replicate(r: Int) {imm slot, imm call, imm at, imm dr, imm ta, imm wa, imm ga, imm y, imm n, imm d, imm xp, imm seed,
-                           imm width, imm rp, imm fail, imm words, imm total, imm weights_at}:
+                           imm width, imm kept, imm kept_at, imm fail, imm words, imm total, imm weights_at}:
         try:
-            var rows = boot_rows(F64P(unsafe_from_address=ta.address), n, seed, r)
+            var rows = boot_rows(f64_at(ta.address), n, seed, r)
             var x = List[Float32](length=n * d, fill=0.0)
             if d > 0:
-                gather_rows_f32(F32P(unsafe_from_address=xp), d, rows, ptr32(x))
+                gather_rows_f32(f32_at(xp), d, rows, ptr32(x))
             var outcome = List[Float64](length=n, fill=0.0)
             gather_f64(y.ptr(), rows, ptr64(outcome))
             var weights = List[Float32](length=n if weights_at != 0 else 0, fill=0.0)
             if weights_at != 0:
-                gather_rows_f32(F32P(unsafe_from_address=weights_at), 1, rows, ptr32(weights))
+                gather_rows_f32(f32_at(weights_at), 1, rows, ptr32(weights))
             # the call's option words with no inference, W's and the groups' rows drawn (T's words are the fit's own)
             var given = List[Float64](length=total, fill=0.0)
-            copy64(F64P(unsafe_from_address=words), total, ptr64(given))
+            copy64(f64_at(words), total, ptr64(given))
             given[at] = 0.0
+            var own = Int(ptr64(given))
             if wa.given:
-                gather_rows_f64(F64P(unsafe_from_address=wa.address), wa.count // n, rows,
-                                ptr64(given).unsafe_offset((wa.address - words) // 8))
+                gather_rows_f64(f64_at(wa.address), wa.count // n, rows, f64_at(own + wa.address - words))
             if ga.given:
-                gather_f64(F64P(unsafe_from_address=ga.address), rows,
-                           ptr64(given).unsafe_offset((ga.address - words) // 8))
+                gather_f64(f64_at(ga.address), rows, f64_at(own + ga.address - words))
             var made = CausalSlot()
             made.kind = slot[].kind
             made.params = slot[].params.copy()
             made.nested = slot[].nested.copy()
             var again = MemberCall(call[].route)
             if d > 0:
-                again.x = MemberMatrix(Int(x.unsafe_ptr()), n, d)
-            again.y = MemberMatrix(Int(outcome.unsafe_ptr()), n, 1, MEMBER_F64)
+                again.x = MemberMatrix(Int(ptr32(x)), n, d)
+            again.y = MemberMatrix(Int(ptr64(outcome)), n, 1, MEMBER_F64)
             if weights_at != 0:
-                again.weights = MemberMatrix(Int(weights.unsafe_ptr()), n, 1)
-            again.params = Int(given.unsafe_ptr())
+                again.weights = MemberMatrix(Int(ptr32(weights)), n, 1)
+            again.params = own
             again.param_count = total
             again.flags = MEMBER_FIT_OPTIONS
             var sp = _SlotPtr(unsafe_from_address=Int(MutPointer(to=made)))
             var cp = _CallPtr(unsafe_from_address=Int(MutPointer(to=again)))
-            var into = rp.unsafe_offset(r * width)
+            var into = kept_at + 8 * r * width
             if dr:
                 _dr_fit(sp, cp)
-                into[unsafe_offset=0] = made.scalars[CAUSAL_S_DR_ATE]
-                into[unsafe_offset=1] = made.scalars[CAUSAL_S_DR_ATT]
-                into[unsafe_offset=2] = made.scalars[CAUSAL_S_DR_INTERCEPT]
+                kept.store(r * width, made.scalars[CAUSAL_S_DR_ATE])
+                kept.store(r * width + 1, made.scalars[CAUSAL_S_DR_ATT])
+                kept.store(r * width + 2, made.scalars[CAUSAL_S_DR_INTERCEPT])
                 if d > 0:
-                    member_convert(made.blocks[CAUSAL_B_DR_COEF].address(), MEMBER_F32, d, Int(into) + 24, MEMBER_F64, 1, d,
-                                   False)
+                    member_convert(made.blocks[CAUSAL_B_DR_COEF].address(), MEMBER_F32, d, into + 24, MEMBER_F64, 1, d, False)
             else:
                 _meta_fit(sp, cp)
-                member_convert(made.blocks[CAUSAL_B_META_COEF].address(), MEMBER_F32, width, Int(into), MEMBER_F64, 1,
-                               width, False)
+                member_convert(made.blocks[CAUSAL_B_META_COEF].address(), MEMBER_F32, width, into, MEMBER_F64, 1, width, False)
             _ = again.param_count  # each read through its address by the fit above
             _ = len(x)
             _ = len(outcome)
@@ -1378,8 +1376,8 @@ def _boot_interval(slot: _SlotPtr, reps: F64P, count: Int, kind: Int, estimate: 
     """One estimate's interval from its `count` replicates (sorted in place) as the call's two scalar outputs."""
     var level = boot_level(count, alpha)
     var words: List[Float64] = [estimate, 0.0, 0.0]
-    var wp = ptr64(words)
-    boot_intervals(reps, 1, count, wp, kind, level, wp.unsafe_offset(1), wp.unsafe_offset(2))
+    var at = Int(ptr64(words))
+    boot_intervals(reps, 1, count, f64_at(at), kind, level, f64_at(at + 8), f64_at(at + 16))
     var ends: List[Float64] = [words[1], words[2]]
     _result_scalars(slot, ends)
 
@@ -1387,10 +1385,10 @@ def _boot_interval(slot: _SlotPtr, reps: F64P, count: Int, kind: Int, estimate: 
 def _boot_column(slot: _SlotPtr, column: Int, estimate: Float64, alpha: Float64) raises:
     """DRLearner's interval of a kept estimate: `column` 0 the ATE, 1 the ATT, 2 the one effect of a fit without X."""
     ref held = slot[].blocks[CAUSAL_B_DR_BOOT]
-    var src = F64P(unsafe_from_address=held.address())
+    var src = StepFloat64s(f64_at(held.address()))
     var reps = List[Float64](length=held.rows, fill=0.0)
     for r in range(held.rows):  # small-loop(the replicates: one word each)
-        reps[r] = src[unsafe_offset=r * held.cols + column]
+        reps[r] = src.load(r * held.cols + column)
     _boot_interval(slot, ptr64(reps), len(reps), Int(slot[].scalars[CAUSAL_S_DR_BOOT]) - 1, estimate, alpha)
     _ = len(reps)
 
@@ -1422,26 +1420,28 @@ def _effect_interval(slot: _SlotPtr, call: _CallPtr, alpha: Float64, mean: Bool)
     var words = d + 1 if dr else held.cols
     # the fit's coefficient words, then each replicate's, float32 as fitted (DRLearner's: the coefficients, the intercept)
     var coefs = List[Float32](length=(count + 1) * words, fill=0.0)
-    unsafe_memcpy(dest=coefs.unsafe_ptr(), src=F32P(unsafe_from_address=fitted.address()), count=d if dr else words)
+    var at = Int(ptr32(coefs))
+    var model = d if dr else words
+    member_convert(fitted.address(), MEMBER_F32, model, at, MEMBER_F32, 1, model, False)
     if dr:
         coefs[d] = Float32(slot[].scalars[CAUSAL_S_DR_INTERCEPT])
+    var src = StepFloat64s(f64_at(held.address()))
     for r in range(count):  # small-loop(the replicates: a model's few words each)
-        var src = F64P(unsafe_from_address=held.address()).unsafe_offset(r * held.cols)
-        to_f32(src.unsafe_offset(3 if dr else 0), d if dr else words, ptr32(coefs).unsafe_offset((r + 1) * words))
+        to_f32(f64_at(held.address() + 8 * (r * held.cols + (3 if dr else 0))), model, f32_at(at + 4 * (r + 1) * words))
         if dr:
-            coefs[(r + 1) * words + d] = Float32(src[unsafe_offset=2])
+            coefs[(r + 1) * words + d] = Float32(src.load(r * held.cols + 2))
     var held_x = List[Float32]()
     var xp = _x32(call[].x, held_x)
     var n = call[].x.rows
     var mk = 0 if dr else _meta_kind(slot[].kind)
     var ef = 3 if dr else mk
-    var at = Int(coefs.unsafe_ptr())
     if mean:
         var eff = List[Float64](length=n, fill=0.0)
-        var estimate = _effect_rows_call(call, ef, xp, d, n, at, True, Int(eff.unsafe_ptr()), dr, mk)
+        var into = Int(ptr64(eff))
+        var estimate = _effect_rows_call(call, ef, xp, d, n, at, True, into, dr, mk)
         var reps = List[Float64](length=count, fill=0.0)
         for r in range(count):  # driver-loop: over the replicates' fitted models
-            reps[r] = _effect_rows_call(call, ef, xp, d, n, at + 4 * (r + 1) * words, True, Int(eff.unsafe_ptr()), dr, mk)
+            reps[r] = _effect_rows_call(call, ef, xp, d, n, at + 4 * (r + 1) * words, True, into, dr, mk)
         _boot_interval(slot, ptr64(reps), count, kind, estimate, alpha)
         _ = len(eff)
         _ = len(reps)
@@ -1457,13 +1457,12 @@ def _effect_interval(slot: _SlotPtr, call: _CallPtr, alpha: Float64, mean: Bool)
             for first in range(0, n, most):  # driver-loop: over the blocks of rows
                 var m = min(most, n - first)
                 var x = xp + 4 * first * d
-                _ = _effect_rows_call(call, ef, x, d, m, at, False, Int(eff.unsafe_ptr()), dr, mk)
+                _ = _effect_rows_call(call, ef, x, d, m, at, False, Int(ptr64(eff)), dr, mk)
                 for r in range(count):  # driver-loop: over the replicates' fitted models
                     _ = _effect_rows_call(call, ef, x, d, m, at + 4 * (r + 1) * words, False,
-                                          Int(reps.unsafe_ptr()) + 8 * r * m, dr, mk)
-                boot_intervals(ptr64(reps), m, count, ptr64(eff), kind, level,
-                               F64P(unsafe_from_address=lower.address() + 8 * first),
-                               F64P(unsafe_from_address=upper.address() + 8 * first))
+                                          Int(ptr64(reps)) + 8 * r * m, dr, mk)
+                boot_intervals(ptr64(reps), m, count, ptr64(eff), kind, level, f64_at(lower.address() + 8 * first),
+                               f64_at(upper.address() + 8 * first))
             _ = len(reps)
             _ = len(eff)
         else:
@@ -1479,7 +1478,7 @@ def _effect_interval(slot: _SlotPtr, call: _CallPtr, alpha: Float64, mean: Bool)
             w.put(kind)
             w.put(level.low)
             w.put(level.high)
-            w.put(Int(given.unsafe_ptr()))
+            w.put(Int(ptr64(given)))
             w.put(lower.address())
             w.put(upper.address())
             _run(call, w)

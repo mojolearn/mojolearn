@@ -5,7 +5,10 @@ training/amsgrad_scalars.mojo. The step over arrays (training/amsgrad_step.mojo)
 (sequence/model_live_amsgrad.mojo) launch it."""
 from max.gpu import block_dim, block_idx, thread_idx
 from core.nan_canon import nan_canon_value_f32
+from core.step_words import StepWords
 from training.amsgrad_scalars import amsgrad_update
+
+comptime _Words = StepWords[DType.float32]  # a word by its place: the raw pointer is touched there alone
 
 comptime AMSGRAD_TPB = 256
 
@@ -37,12 +40,15 @@ def adam_amsgrad_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(n_in):
         return
+    var p = _Words(param)
+    var m = _Words(m_state)
+    var v = _Words(v_state)
+    var x = _Words(vmax_state)
     var r = amsgrad_update(
-        param.unsafe_load(i), grad.unsafe_load(i), m_state.unsafe_load(i), v_state.unsafe_load(i),
-        vmax_state.unsafe_load(i), is_adamw_in != 0, maximize_in != 0, beta1, beta2, eps, weight_decay, lr, step_size,
-        bc2_sqrt,
+        p.load(i), _Words(grad).load(i), m.load(i), v.load(i), x.load(i), is_adamw_in != 0, maximize_in != 0, beta1, beta2,
+        eps, weight_decay, lr, step_size, bc2_sqrt,
     )
-    param.unsafe_store(i, nan_canon_value_f32(r[0]))
-    m_state.unsafe_store(i, r[1])
-    v_state.unsafe_store(i, r[2])
-    vmax_state.unsafe_store(i, r[3])
+    p.store(i, nan_canon_value_f32(r[0]))
+    m.store(i, r[1])
+    v.store(i, r[2])
+    x.store(i, r[3])

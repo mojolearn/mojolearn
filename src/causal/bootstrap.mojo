@@ -23,8 +23,11 @@ from core.d64_words import D64, D64_ZERO, dadd, ddiv, dfrom_int, dlt, dmul, dsqr
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.resample_index_map import draw_row_index, resample_key
-from causal.bodies import WP64, w64
+from core.step_words import StepUInt64s, StepWords  # a word by its place: the raw pointer is touched there alone
+from causal.bodies import w64
 from causal.common import F64P, normal_inv_cdf64, ptr64, ptri, rows_where, tasks_for
+
+comptime StepFloat64s = StepWords[DType.float64]  # host columns only
 
 comptime CAUSAL_KIND_BOOTSTRAP: UInt64 = 0xCF02
 
@@ -57,49 +60,54 @@ def boot_level(count: Int, alpha: Float64) raises -> BootLevel:
 
 
 @always_inline
-def _sift(w: WP64, stride: Int, start: Int, count: Int):
-    """One heap step: the word at `start` down to its place among the first `count` (a max-heap, stride words apart)."""
+def _sift(w: StepUInt64s, i: Int, stride: Int, start: Int, count: Int):
+    """One heap step: the word at `start` down to its place among the first `count` (a max-heap, stride words apart, its
+    first word at i)."""
     var at = start
-    var value = w[unsafe_offset=at * stride]
+    var value = w.load(i + at * stride)
     while 2 * at + 1 < count:  # small-loop(the heap's levels)
         var child = 2 * at + 1
-        if child + 1 < count and dlt(w[unsafe_offset=child * stride], w[unsafe_offset=(child + 1) * stride]):
-            child += 1
-        if not dlt(value, w[unsafe_offset=child * stride]):
+        var larger = w.load(i + child * stride)
+        if child + 1 < count:
+            var other = w.load(i + (child + 1) * stride)
+            if dlt(larger, other):
+                child += 1
+                larger = other
+        if not dlt(value, larger):
             break
-        w[unsafe_offset=at * stride] = w[unsafe_offset=child * stride]
+        w.store(i + at * stride, larger)
         at = child
-    w[unsafe_offset=at * stride] = value
+    w.store(i + at * stride, value)
 
 
 @always_inline
-def _quantile(w: WP64, stride: Int, count: Int, rank: Int, part: D64) -> D64:
-    var a = w[unsafe_offset=rank * stride]
+def _quantile(w: StepUInt64s, i: Int, stride: Int, count: Int, rank: Int, part: D64) -> D64:
+    var a = w.load(i + rank * stride)
     if rank + 1 >= count:
         return a
-    return dadd(a, dmul(dsub(w[unsafe_offset=(rank + 1) * stride], a), part))
+    return dadd(a, dmul(dsub(w.load(i + (rank + 1) * stride), a), part))
 
 
 @always_inline
 def boot_interval_row(
-    i: Int, reps: WP64, m: Int, count: Int, estimate: D64, kind: Int, low: Int, low_part: D64, high: Int, high_part: D64,
-    z: D64, lower: WP64, upper: WP64,
+    i: Int, w: StepUInt64s, m: Int, count: Int, estimates: StepUInt64s, kind: Int, low: Int, high: Int, given: StepUInt64s,
+    lower: StepUInt64s, upper: StepUInt64s,
 ):
-    """Row i's interval from its `count` replicates reps[r m + i], which a quantile interval sorts in place (heapsort: no
-    second buffer, about 2 B log2 B compares)."""
-    var w = reps.unsafe_offset(i)
+    """Row i's interval from its `count` replicates w[r m + i], which a quantile interval sorts in place (heapsort: no
+    second buffer, about 2 B log2 B compares). `given`: the level's two fractions and its normal quantile."""
+    var estimate = estimates.load(i)
     if kind == BOOT_NORMAL:
         var total = D64_ZERO
         for r in range(count):  # the replicates
-            total = dadd(total, w[unsafe_offset=r * m])
+            total = dadd(total, w.load(r * m + i))
         var mean = ddiv(total, dfrom_int(count))
         var squares = D64_ZERO
         for r in range(count):  # the replicates
-            var away = dsub(w[unsafe_offset=r * m], mean)
+            var away = dsub(w.load(r * m + i), mean)
             squares = dadd(squares, dmul(away, away))
-        var half = dmul(z, dsqrt(ddiv(squares, dfrom_int(count))))
-        lower[unsafe_offset=i] = dsub(estimate, half)
-        upper[unsafe_offset=i] = dadd(estimate, half)
+        var half = dmul(given.load(2), dsqrt(ddiv(squares, dfrom_int(count))))
+        lower.store(i, dsub(estimate, half))
+        upper.store(i, dadd(estimate, half))
         return
     # one loop of heap steps: the first count // 2 build the heap, the rest each take its largest word out
     var build = count // 2
@@ -109,19 +117,19 @@ def boot_interval_row(
         if step >= build:
             size = count - 1 - (step - build)
             start = 0
-            var largest = w[unsafe_offset=0]
-            w[unsafe_offset=0] = w[unsafe_offset=size * m]
-            w[unsafe_offset=size * m] = largest
-        _sift(w, m, start, size)
-    var q0 = _quantile(w, m, count, low, low_part)
-    var q1 = _quantile(w, m, count, high, high_part)
+            var largest = w.load(i)
+            w.store(i, w.load(size * m + i))
+            w.store(size * m + i, largest)
+        _sift(w, i, m, start, size)
+    var q0 = _quantile(w, i, m, count, low, given.load(0))
+    var q1 = _quantile(w, i, m, count, high, given.load(1))
     if kind == BOOT_PERCENTILE:
-        lower[unsafe_offset=i] = q0
-        upper[unsafe_offset=i] = q1
+        lower.store(i, q0)
+        upper.store(i, q1)
     else:
         var twice = dadd(estimate, estimate)
-        lower[unsafe_offset=i] = dsub(twice, q1)
-        upper[unsafe_offset=i] = dsub(twice, q0)
+        lower.store(i, dsub(twice, q1))
+        upper.store(i, dsub(twice, q0))
 
 
 # ---------------------------------------------------------------- the host
@@ -132,16 +140,15 @@ def boot_intervals(reps: F64P, m: Int, count: Int, estimates: F64P, kind: Int, l
     var units = tasks_for(m, 32 * m * count)
     var chunk = host_predict_chunk(m, units)
     var words: List[Float64] = [level.low_part, level.high_part, level.z]
-    var given = w64(Int(words.unsafe_ptr()))
-    var rw = w64(Int(reps))
-    var ew = w64(Int(estimates))
-    var lw = w64(Int(lower))
-    var uw = w64(Int(upper))
+    var given = StepUInt64s(w64(Int(ptr64(words))))
+    var rw = StepUInt64s(w64(Int(reps)))
+    var ew = StepUInt64s(w64(Int(estimates)))
+    var lw = StepUInt64s(w64(Int(lower)))
+    var uw = StepUInt64s(w64(Int(upper)))
 
     def rows(unit: Int) {imm chunk, imm m, imm count, imm kind, imm level, imm given, imm rw, imm ew, imm lw, imm uw}:
         for i in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
-            boot_interval_row(i, rw, m, count, ew[unsafe_offset=i], kind, level.low, given[unsafe_offset=0], level.high,
-                              given[unsafe_offset=1], given[unsafe_offset=2], lw, uw)
+            boot_interval_row(i, rw, m, count, ew, kind, level.low, level.high, given, lw, uw)
 
     host_parallelize(rows, units)
     _ = len(words)
@@ -150,14 +157,15 @@ def boot_intervals(reps: F64P, m: Int, count: Int, estimates: F64P, kind: Int, l
 def gather_rows_f64(src: F64P, width: Int, rows: List[Int], dst: F64P):
     """dst row r = src row rows[r] (width float64 words each), split over the host's cores."""
     var m = len(rows)
-    var rp = ptri(rows)
     var units = tasks_for(m, m * width)
     var chunk = host_predict_chunk(m, units)
+    var given = StepFloat64s(src)
+    var taken = StepFloat64s(dst)
 
-    def take(unit: Int) {imm chunk, imm m, imm rp, imm src, imm width, imm dst}:
+    def take(unit: Int) {imm chunk, imm m, imm rows, imm given, imm width, imm taken}:
         for r in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's rows
             for c in range(width):
-                dst[unsafe_offset=r * width + c] = src[unsafe_offset=rp[unsafe_offset=r] * width + c]
+                taken.store(r * width + c, given.load(rows[r] * width + c))
 
     host_parallelize(take, units)
 
@@ -166,8 +174,7 @@ def boot_rows(t: F64P, n: Int, seed: UInt64, replicate: Int) -> List[Int]:
     """THE RESAMPLE's rows of one replicate, split over the host's cores."""
     var controls = rows_where(t, n, 0.0)
     var treated = rows_where(t, n, 1.0)
-    var cp = ptri(controls)
-    var tp = ptri(treated)
+    var arms = StepFloat64s(t)
     var n0 = Int32(len(controls))
     var n1 = Int32(len(treated))
     var key = resample_key(seed, CAUSAL_KIND_BOOTSTRAP)
@@ -176,14 +183,14 @@ def boot_rows(t: F64P, n: Int, seed: UInt64, replicate: Int) -> List[Int]:
     var units = tasks_for(n, 32 * n)
     var chunk = host_predict_chunk(n, units)
 
-    def draw(unit: Int) {imm chunk, imm n, imm t, imm cp, imm tp, imm n0, imm n1, imm key, imm replicate, imm dp}:
+    def draw(unit: Int) {imm chunk, imm n, imm arms, imm controls, imm treated, imm n0, imm n1, imm key, imm replicate, imm dp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            if t[unsafe_offset=i] == 1.0:
-                dp[unsafe_offset=i] = tp[unsafe_offset=Int(draw_row_index(key, replicate, i, n1))]
+            var row = 0
+            if arms.load(i) == 1.0:
+                row = treated[Int(draw_row_index(key, replicate, i, n1))]
             else:
-                dp[unsafe_offset=i] = cp[unsafe_offset=Int(draw_row_index(key, replicate, i, n0))]
+                row = controls[Int(draw_row_index(key, replicate, i, n0))]
+            dp[unsafe_offset=i] = row
 
     host_parallelize(draw, units)
-    _ = len(controls)
-    _ = len(treated)
     return drawn^
