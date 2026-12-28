@@ -49,7 +49,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`scoring` of `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`** takes the name of a scorer
   (`'accuracy'`, `'roc_auc'`, `'neg_mean_absolute_error'`, ...) or `None`: early stopping then reads that score of the
   validation rows, or of the training rows with `validation_fraction=None`. `train_score_` and `validation_score_`
-  begin with the starting point's score, as scikit-learn's, and hold `n_iter_ + 1` values.
+  begin with the starting point's score, as scikit-learn's, and hold `n_iter_ + 1` values. It is taken beside
+  `monotonic_cst` and `interaction_cst`, and what the scorer's metric warns of (an undefined precision) is a warning of
+  the fit. `RFE` over a ranking `GradientBoosting` hands the held-out query ids of `eval_set` on.
 - **`eval_metric='PFound'` of `GradientBoosting`**, CatBoost's metric, also as `'PFound:top=<positions>;decay=<probability>'`:
   the held-out queries of a ranking loss are judged by it, and `test_loss_curve_`, the overfitting detector and
   `use_best_model` read 1 - PFound. `eval_set=(X, y, group_id, subgroup_id)` names each held-out row's subgroup.
