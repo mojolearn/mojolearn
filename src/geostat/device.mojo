@@ -37,8 +37,8 @@ from geostat.items import (
     centre_finish_item, aniso_item, drift_row_item, offset_item,
     models_of, MODELS_COVARIANCE, MODELS_PERIODIC, MODELS_UNBOUNDED, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
     local_general_item, GEO_SPHERE, any_sill, pinv_scale_item, pinv_cell_item, stat_factor_item,
-    stat_merges, stat_border, stat_same_item, stat_cell_item, stat_wave_first, stat_wave_pairs, stat_turn_item,
-    stat_turn_cell, stat_left_item, stat_parts, stat_part_item, stat_keep_item,
+    stat_merges, stat_border, stat_same_item, stat_cell_item, StatPlan, STAT_BLOCK, stat_wave_tiles, stat_wave_width,
+    stat_tile_item, stat_sweep_item, stat_left_item, stat_parts, stat_part_item, stat_keep_item,
     stat_scale_item, stat_sum_item, stat_finish_item, drift_wells_item, drift_external_item,
 )
 from geostat.fit import fit_item, fit_words
@@ -56,10 +56,11 @@ comptime GEO_TPB = 128
 #: the largest right-hand-side block (n x chunk words) or local workspace (chunk x words) of one chunk: 2^25 words
 comptime GEO_DEV_CELLS = 33554432
 
-#: cells of the statistics' elimination between two waits, a wave counted for at least GEO_WAVE_CELLS (so at most 1024
-#: waves are queued). A cell is a dozen scalar operations and one launch holds at most GEO_DEV_CELLS of them (or one
-#: rotation's row), 4e8 operations: macOS ends a command buffer that holds the GPU for seconds. No cell depends on where a
-#: wait or a slice falls
+#: the turned cells of one launch of the statistics' elimination, at most 2^28 of about fourteen scalar operations: 4e9,
+#: under the 6e9 a slice is known to hold on macOS, which ends a command buffer that holds the GPU for seconds
+#: (gemm/launch_slices.mojo). Slices of one wave touch no common word, so no cell depends on where one ends
+comptime GEO_TURN_CELLS = 268435456
+#: and the cells between two waits, a wave counted for at least GEO_WAVE_CELLS (so at most 1024 waves are queued)
 comptime GEO_WAIT_CELLS = 1073741824
 comptime GEO_WAVE_CELLS = 1048576
 

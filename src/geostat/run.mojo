@@ -29,8 +29,8 @@ from geostat.items import (
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
     models_of, MODELS_COVARIANCE, MODELS_PERIODIC, MODELS_UNBOUNDED, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
     local_general_item, GEO_SPHERE, any_sill, pinv_scale_item, pinv_cell_item, stat_factor_item,
-    stat_merges, stat_border, stat_same_item, stat_cell_item, stat_wave_first, stat_wave_pairs, stat_turn_item,
-    stat_turn_cell, stat_left_item, stat_parts, stat_part_item, stat_keep_item,
+    stat_merges, stat_border, stat_same_item, stat_cell_item, StatPlan, STAT_BLOCK, STAT_TILE_WORDS, stat_wave_tiles,
+    stat_wave_width, stat_tile_item, stat_sweep_item, stat_left_item, stat_parts, stat_part_item, stat_keep_item,
     stat_scale_item, stat_sum_item, stat_finish_item, drift_wells_item, drift_external_item,
 )
 from geostat.fit import fit_item, fit_words
@@ -1013,7 +1013,7 @@ def pinv_host(q: PinvRequest) raises:
 
 def stats_host(q: StatsRequest) raises:
     """The cross-validation statistics: one point an item from the factor, or the general route's one elimination
-    (geostat/items.mojo): a wave's rotations across the cores, each with its two rows' cells."""
+    (geostat/items.mojo): a wave's tiles across the cores, then the columns they turn."""
     var n = q.n
     var d = q.d
     var m = q.m
@@ -1026,16 +1026,17 @@ def stats_host(q: StatsRequest) raises:
     var p_pos = fp(q.pos)
     var p_z = fp(q.z)
     var p_st = ip(q.status)
-    # every point's delta, sigma, epsilon, epsilon^2, log sigma^2 and kept word, then the sums' parts and the sums
-    var held = List[Float32](length=6 * n + 4 * stat_parts(n) + 4, fill=Float32(0.0))
-    var p_delta = fp(Int(held.unsafe_ptr()))
-    var p_sigma = p_delta.unsafe_offset(n)
-    var p_eps = p_sigma.unsafe_offset(n)
-    var p_sq = p_eps.unsafe_offset(n)
-    var p_logs = p_sq.unsafe_offset(n)
-    var p_kept = p_logs.unsafe_offset(n)
-    var p_parts = p_kept.unsafe_offset(n)
-    var p_sums = p_parts.unsafe_offset(4 * stat_parts(n))
+    var s = StatPlan(n, m)
+    var held = List[Float32](length=s.short if route == 0 else s.words, fill=Float32(0.0))
+    var v = fp(Int(held.unsafe_ptr()))
+    var p_delta = v.unsafe_offset(s.delta)
+    var p_sigma = v.unsafe_offset(s.sigma)
+    var p_eps = v.unsafe_offset(s.eps)
+    var p_sq = v.unsafe_offset(s.sq)
+    var p_logs = v.unsafe_offset(s.logs)
+    var p_kept = v.unsafe_offset(s.kept)
+    var p_parts = v.unsafe_offset(s.parts)
+    var p_sums = v.unsafe_offset(s.sums)
     if route == 0:
         var p_l = fp(q.l)
         var p_gr = fp(q.gr)
@@ -1048,18 +1049,14 @@ def stats_host(q: StatsRequest) raises:
 
         _items(_point, n, n * n * (d + 6))
     else:
-        var w = n + m
-        var ld = w + 1
         var merge = stat_merges(route, nugget)
         var border = stat_border(kind, nu, psill, nugget)
-        # the matrix, then each point's step and each row's product, diagonal and last cell
-        var work = List[Float32](length=w * ld + n + 3 * w, fill=Float32(0.0))
         var same = List[Int32](length=n, fill=Int32(-1))
-        var p_a = fp(Int(work.unsafe_ptr()))
-        var p_step = p_a.unsafe_offset(w * ld)
-        var p_turned = p_step.unsafe_offset(n)
-        var p_diag = p_turned.unsafe_offset(w)
-        var p_last = p_diag.unsafe_offset(w)
+        var p_a = v.unsafe_offset(s.a)
+        var p_step = v.unsafe_offset(s.step)
+        var p_turned = v.unsafe_offset(s.turned)
+        var p_diag = v.unsafe_offset(s.diag)
+        var p_last = v.unsafe_offset(s.last)
         var p_same = ip(Int(same.unsafe_ptr()))
 
         def _same(i: Int) {imm m, imm p_pos, imm p_z, imm d, imm route, imm p_same, imm p_step, imm p_turned}:
@@ -1071,30 +1068,27 @@ def stats_host(q: StatsRequest) raises:
                            imm border, imm merge, imm p_same, imm p_step, imm p_a, imm route}:
             stat_cell_item(t, p_pos, p_z, n, d, m, kind, nu, psill, rng, nugget, border, merge, p_same, p_step, p_a, route)
 
-        _items(_cell, w * ld, w * ld * (d + 8))
-        for t in range(1, 2 * w - 2):  # driver-loop: over the waves of the elimination
+        _items(_cell, s.w * s.ld, s.w * s.ld * (d + 8))
+        for t in range(2 * s.blocks - 1):  # driver-loop: over the waves of the elimination
             var wave = t
-            var first = stat_wave_first(wave, w)
-            var pairs = stat_wave_pairs(wave, w)
+            var tiles = stat_wave_tiles(wave, s.blocks)
 
-            def _turn(at: Int) {imm wave, imm first, imm m, imm ld, imm merge, imm p_same, imm p_a, imm p_turned,
-                                imm p_diag, imm p_last}:
-                var j = first + at
-                var k = wave - j
-                var turn = stat_turn_item(j, k, m, ld, merge, p_same, p_a, p_turned, p_diag, p_last)
-                var c = turn[0]
-                var s = turn[1]
-                for col in range(j, ld):
-                    stat_turn_cell(j, k, col, ld, c, s, p_a)
+            def _tile(at: Int) {imm wave, imm s, imm merge, imm p_same, imm v}:
+                stat_tile_item(at, wave, s, merge, p_same, v)
 
-            _items(_turn, pairs, pairs * (ld - first) * 6)
+            _items(_tile, tiles, tiles * STAT_BLOCK * STAT_TILE_WORDS * 2)
+            var cells = tiles * stat_wave_width(wave, s)
 
-        def _left(i: Int) {imm n, imm m, imm merge, imm nugget, imm p_same, imm p_a, imm p_turned, imm p_diag,
-                           imm p_last, imm p_delta, imm p_sigma, imm p_st, imm route}:
-            stat_left_item(i, n, m, merge, nugget, p_same, p_a, p_turned, p_diag, p_last, p_delta, p_sigma, p_st, route)
+            def _sweep(at: Int) {imm wave, imm s, imm v}:
+                stat_sweep_item(at, wave, s, v)
+
+            _items(_sweep, cells, cells * STAT_TILE_WORDS * 2)
+
+        def _left(i: Int) {imm m, imm merge, imm nugget, imm p_same, imm p_turned, imm p_diag, imm p_last, imm p_delta,
+                           imm p_sigma, imm p_st, imm route}:
+            stat_left_item(i, m, merge, nugget, p_same, p_turned, p_diag, p_last, p_delta, p_sigma, p_st, route)
 
         _items(_left, n, n * n)
-        _ = len(work)
         _ = len(same)
 
     def _scale(i: Int) {imm p_delta, imm p_sigma, imm p_eps, imm p_sq, imm p_logs, imm p_kept}:
