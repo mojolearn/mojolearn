@@ -434,7 +434,7 @@ from core.seam_scorer import seam_msel_scorer_value
 from model_selection.msel_route_entries import meta_route_entries
 from model_selection.msel_helpers_calls import (  # lane w973: the row steps of the fits below
     msel_place_i32, msel_rows_where_i32, msel_self_round, msel_f64_column, msel_place_w64, msel_pair_rows, msel_rows_equal,
-    msel_class_counts_i32, msel_class_counts_lists,
+    msel_class_counts_i32,
 )
 from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted  # lane w973: `_rows_right`, staged_score
 from core.seam_metrics import seam_score_r2_weighted  # lane w550-a7: RegressorChain.score (TTR's one R^2 body)
@@ -465,7 +465,7 @@ from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_
     meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places, meta_semi_binary_refusal,
     meta_kept_tell, meta_kept_untell, meta_kept_given, meta_kept_narrow,  # lane w974: where -1 stands in one fit
 )
-from model_selection.msel_search_run import msel_keeps_classes  # lane w965a: `_unit_keeps_classes`
+from model_selection.msel_search_run import msel_keeps_classes, msel_fold_classes  # `_unit_keeps_classes`, `_cal_tells`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
 # handles' states and copies each fitted state into its unit by the one walk
 from core.member_state_entry import member_state_find
@@ -5644,24 +5644,14 @@ def _cal_semi_codes(slot: _SlotPtr, k: Int, places: List[Int32], codes: Int, n: 
     _codes_taken(slot, table, codes, n, own)
 
 
-def _held_of(counts: List[Int32], first: Int, k: Int) -> List[Int32]:
-    """The classes with rows among the `k` counts from word `first` on, ascending; none when every one has."""
-    var held = List[Int32]()
-    for c in range(k):  # small-loop(the classes)
-        if counts[first + c] != Int32(0):
-            held.append(Int32(c))
-    if len(held) == k:
-        held = List[Int32]()
-    return held^
-
-
-def _cal_tells(slot: _SlotPtr, mut run: MemberSetRun, k: Int, codes: Int, n: Int, tr_at: List[Int], tr_n: List[Int],
+def _cal_tells(slot: _SlotPtr, mut run: MemberSetRun, k: Int, codes: Int, tr_at: List[Int], tr_n: List[Int],
                semi: Bool, ensemble: Bool) raises:
     """WHERE THE LABEL -1 STANDS, for a calibration's units that ask it (`kept_form`: a search or another calibration that
     ends in an estimator that reads it as no label; lane w974): scikit-learn's calibration.py fits each fold's estimator on
     y as given, so on the classes that the fold's rows hold, -1 among them or not, and with ensemble=False on y's codes, in
-    which no label is -1, but for the last, on every row of y as given. Nothing for a leaf estimator or a y without -1; one
-    counting step for all the folds, once per such fit."""
+    which no label is -1, but for the last, on every row of y as given. Nothing for a leaf estimator or a y without -1; else
+    one pass over y's labels, which are host words here as the folds are, a host task a fold that stops when it has seen
+    every class (`msel_fold_classes`), once per such fit and before any of its units: nothing goes to a device or back."""
     if kept_form(slot[].base_plans[0]) == KEPT_NONE:
         return
     var kept = List[Int]()
@@ -5674,17 +5664,14 @@ def _cal_tells(slot: _SlotPtr, mut run: MemberSetRun, k: Int, codes: Int, n: Int
     if len(kept) == 0:
         return
     var used = len(tr_at)
-    var counts = List[Int32]()
+    var held = List[List[Int32]]()
+    var unlabelled = List[Bool]()  # (not asked: -1 is a class of these codes)
     if ensemble and kept[0] != 0:
-        var lists = List[Int](capacity=2 * used)
-        for f in range(used):  # small-loop(the folds)
-            lists.append(tr_at[f])
-            lists.append(tr_n[f])
-        msel_class_counts_lists(_rows_entry(), codes, n, 1, k, lists, counts)
+        msel_fold_classes(codes, [k], tr_at, tr_n, False, held, unlabelled)
     for f in range(used):  # small-loop(the folds: a few words each)
         var told: List[Int] = [0]
-        if len(counts) > 0:
-            told = meta_kept_narrow(kept, _held_of(counts, f * (k + 1) + 1, k), False, False)
+        if len(held) > 0:
+            told = meta_kept_narrow(kept, held[f], False, False)
         meta_kept_tell(run.plans[f], [told^])
     if not ensemble:
         meta_kept_tell(run.plans[used], [kept^])
@@ -5850,7 +5837,7 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     elif not ensemble:
         _add(slot, run, used, k, draw_codes, 0, index, n if indexed else 0)
     if not some and (semi or len(slot[].kepts) > 0 or kept_form(slot[].base_plans[0]) == KEPT_ALL):
-        _cal_tells(slot, run, k, draw_codes, x_rows, tr_x, tr_n, semi, ensemble)
+        _cal_tells(slot, run, k, draw_codes, tr_x, tr_n, semi, ensemble)
     var offered = _offer_scope(slot, run, call)
     # THE SCORES' METHOD (wave 4j; the door's `_cal_native` checks, moved, in its order, before any fit): the
     # base's kind-exact mask was read at its admission (`base_masks`), so nothing is minted here.
@@ -7428,8 +7415,6 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
                               call[].x.cols, y_at, k, slot[].folds, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
     plan.semi = semi
-    if classifier:
-        plan.steps_entry = _rows_entry()  # (the folds' classes)
     if classifier and len(slot[].kepts) > 0:
         # lane w974: the candidates that ask where the label -1 stands are told it in every fold and in the refit
         var asked = False
@@ -7759,12 +7744,25 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
     var codes = List[Int32]()
     if k > 0 and len(slot[].search_kept) == k + 1:
         # lane w941a: the scorer's words are of more classes than the frozen classifier's: y's codes, which are of the
-        # classifier's, become theirs (a label it never saw stays -1). One step on this column, once per score call
-        var table: List[Int32] = [Int32(-1)]
-        for c in range(k):  # small-loop(the classifier's classes)
-            table.append(Int32(slot[].search_kept[1 + c]))
-        _codes_placed(table, y, n, codes)
-        y = Int(codes.unsafe_ptr())
+        # classifier's, become theirs (a label it never saw stays -1). y is in host memory and the scorers read it there, so
+        # this is one pass over the host's cores before the predict, once per score call: no launch, upload or download
+        codes = List[Int32](length=max(n, 1), fill=Int32(-1))
+        var dst = Int(codes.unsafe_ptr())
+        var held = Int(slot[].search_kept.unsafe_ptr())
+        var tasks = max(host_predict_task_count_work(n, n), 1)
+        var chunk = host_predict_chunk(n, tasks)
+
+        def recode(t: Int) {imm y, imm dst, imm held, imm k, imm n, imm chunk}:
+            var src = _I32P(unsafe_from_address=y)
+            var into = _I32P(unsafe_from_address=dst)
+            var places = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held)
+            for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: one host task's labels
+                var c = Int(src[i])
+                if c >= 0 and c < k:
+                    into[i] = Int32(places[1 + c])
+
+        host_parallelize(recode, tasks)
+        y = dst
     call[].value = _search_state_score(slot, slot[].plans[0], slot[].masks[0], slot[].states[0], call[].x.data, n,
                                        call[].x.cols, call[].x.steps, y, k, outputs)
     _ = len(codes)  # read through its address by the score above

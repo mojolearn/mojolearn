@@ -90,9 +90,7 @@ from ensemble.ensemble_member import (
 )
 from core.msel_scorer_words import MselScorerOptions, msel_scorer_group_words, SCORER_GROUP_WORDS  # lane seams
 from core.arena_prog_run import MetricRoute
-from core.entry_table import entry_ref_unresolved, entry_ref_word
-from model_selection.msel_entry_table import MH_OP_COUNT
-from model_selection.msel_helpers_host import msel_helpers_host_v1
+from core.entry_table import entry_ref_unresolved
 from core.member_abi import MEMBER_OP_SCORE
 from model_selection.msel_search_run import MselSearchPlan, msel_search_run
 from core.entry_table import entry_ref_gil_free
@@ -1088,7 +1086,6 @@ def check_search() raises:
         masks.append(member_kind_capabilities(plans[c]))
     var plan = MselSearchPlan(plans.copy(), masks^, Int(x.unsafe_ptr()), N, D, Int(y.unsafe_ptr()), K, 3, _glue(),
                               MetricRoute(entry_ref_unresolved().call, False, False))
-    plan.steps_entry = EntryRef(msel_helpers_host_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, MH_OP_COUNT))
     var res = msel_search_run(plan)
     var view = member_call_of(meta.plan, state)
     view.block = META_BLOCK_SEARCH

@@ -153,9 +153,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
 from model_selection.msel_search_stats_run import msel_row_means, msel_row_stds, msel_rank_scores, msel_rank_best
 from core.device_route import DEVICE_CPU
-from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_word
-from model_selection.msel_entry_table import MH_OP_COUNT
-from model_selection.msel_helpers_host import msel_helpers_host_v1
+from core.entry_table import EntryRef, entry_ref_unresolved
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
@@ -203,11 +201,6 @@ comptime CASES = 22
 
 def _glue() raises -> EntryRef:
     return xt_ref(TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
-
-
-def _steps() -> EntryRef:
-    """The host column's row steps, which a search on class codes counts and places its folds' classes by."""
-    return EntryRef(msel_helpers_host_v1, entry_ref_word(Int(GLOBAL_NUMERIC_MODE), 0, MH_OP_COUNT))
 
 
 def _x() -> List[Float32]:
@@ -362,7 +355,6 @@ def _plan(var plans: List[MemberPlan], x: List[Float32], y: List[Int32], scoring
     var plan = MselSearchPlan(plans^, masks^, Int(x.unsafe_ptr()), N, D, Int(y.unsafe_ptr()), K, F, _glue(),
                               MetricRoute(metrics_program_host_v1, False, False))
     plan.scoring = scoring
-    plan.steps_entry = _steps()
     return plan^
 
 
@@ -1103,7 +1095,6 @@ def check_ap_absent() raises:
     var plan = MselSearchPlan([one.copy()], masks^, Int(x.unsafe_ptr()), N, D, Int(y.unsafe_ptr()), 2, F, _glue(),
                               MetricRoute(metrics_program_host_v1, False, False))
     plan.scoring = code
-    plan.steps_entry = _steps()
     plan.positives = [SCORER_POSITIVE_ABSENT]
     plan.label_words = ["0", "2"]
     plan.refit = False
@@ -1118,7 +1109,6 @@ def check_ap_absent() raises:
     var plan2 = MselSearchPlan([one.copy()], masks2^, Int(x.unsafe_ptr()), N, D, Int(y.unsafe_ptr()), 2, F, _glue(),
                                MetricRoute(metrics_program_host_v1, False, False))
     plan2.scoring = code
-    plan2.steps_entry = _steps()
     plan2.positives = [SCORER_POSITIVE_ABSENT]
     plan2.label_words = ["0", "2"]
     plan2.refit = False
@@ -1549,7 +1539,6 @@ def check_lacking_four() raises:
     var plan = MselSearchPlan([one.copy()], masks^, Int(x.unsafe_ptr()), N, D, Int(y.unsafe_ptr()), 4, F, _glue(),
                               MetricRoute(metrics_program_host_v1, False, False))
     plan.scoring = ap
-    plan.steps_entry = _steps()
     _given(plan, given)
     plan.refit = False
     plan.positives = [1]
@@ -1563,7 +1552,6 @@ def check_lacking_four() raises:
     var plan2 = MselSearchPlan([one.copy()], masks2^, Int(x.unsafe_ptr()), N, D, Int(y.unsafe_ptr()), 4, F, _glue(),
                                MetricRoute(metrics_program_host_v1, False, False))
     plan2.scoring = brier
-    plan2.steps_entry = _steps()
     _given(plan2, given)
     plan2.refit = False
     plan2.positives = [0]

@@ -503,7 +503,7 @@ def msel_helpers_device_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
     var ctx = process_ctx[MSEL_CONTEXT_SLOT]()
     if op == MH_PLACE_I32:
         device_place_i32(ctx, msel_word(aa, 0), msel_word(pp, 0), msel_word(aa, 1), msel_word(pp, 1), msel_word(pp, 2),
-                         msel_word(pp, 3), msel_word(aa, 2))
+                         msel_word(aa, 2))
         return 0
     if op == MH_ROWS_WHERE_I32:
         return device_rows_where_i32(ctx, msel_word(aa, 0), msel_word(pp, 0), msel_word(pp, 1), msel_word(aa, 1),
@@ -528,9 +528,8 @@ def msel_helpers_device_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
         return device_rows_equal(ctx, msel_word(aa, 0), msel_word(aa, 1), msel_word(aa, 2), msel_word(aa, 3),
                                  msel_word(pp, 0), msel_word(pp, 1), msel_word(pp, 2), msel_word(pp, 3) != 0)
     if op == MH_CLASS_COUNTS_I32:
-        device_class_counts(ctx, msel_word(aa, 0), msel_word(aa, 1), msel_word(aa, 2), msel_word(pp, 0),
-                            msel_word(pp, 1), msel_word(pp, 2), msel_word(pp, 3))
-        return 0
+        return device_class_counts(ctx, msel_word(aa, 0), msel_word(aa, 1), msel_word(aa, 2), msel_word(pp, 0),
+                                   msel_word(pp, 1), msel_word(pp, 2))
     raise Error("model-selection helpers: unknown operation " + String(op))
 
 

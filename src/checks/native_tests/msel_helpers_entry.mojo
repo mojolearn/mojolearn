@@ -37,7 +37,7 @@ from model_selection.msel_helpers_calls import (
     msel_group_fold_perm_i32, msel_store_put, msel_store_take_rows,
     msel_first_seen_res, msel_strat_fold_assign_res, msel_select_folds_res, msel_fold_ids_res,
     msel_group_class_counts_res, msel_place_i32, msel_rows_where_i32, msel_self_round, msel_f64_column,
-    msel_place_w64, msel_pair_rows, msel_rows_equal, msel_class_counts_i32, msel_class_counts_lists,
+    msel_place_w64, msel_pair_rows, msel_rows_equal, msel_class_counts_i32,
 )
 
 comptime MSEL_HELPER_CASES = 26
@@ -500,11 +500,6 @@ def _operation(unit: Int) raises:
         var want_both: List[Int32] = [6, 9, 4, 6, 0, 0, 1, 0]
         for i in range(8):
             require(both[i] == want_both[i], "place_i32 of two tables " + String(i))
-        # the same words as two rows of two columns, a table a column: (1, -1), (0, 1)
-        var paired: List[Int32] = [9, 4, 6, 7, 1, 2]
-        _ = msel_place_i32(k, _a32(paired), 3, _a32(codes), 2, _a32(dst), 1, 2)
-        require(dst[0] == 6 and dst[1] == 7 and dst[2] == 4 and dst[3] == 2, "place_i32 of two columns")
-        _ = paired
         _ = tables
         _ = table
         _ = codes
@@ -611,18 +606,6 @@ def _operation(unit: Int) raises:
             raise Error("a row number outside the codes did not refuse")
         except problem:
             _refuses(problem, "a row step's sizes and addresses do not fit")
-        # two lists of three rows of two columns, (0, 1), (1, none), (0, 0): the rows 0 and 2, no row, then every row
-        var wide: List[Int32] = [0, 1, 1, -1, 0, 0]
-        var some: List[Int32] = [0, 2]
-        var lists: List[Int] = [_a32(some), 2, _a32(some), 0, 0, 3]
-        var each = List[Int32]()
-        msel_class_counts_lists(k, _a32(wide), 3, 2, 2, lists, each)
-        var want_each: List[Int32] = [0, 2, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 1, 1]
-        require(len(each) == 18, "class_counts_lists words")
-        for i in range(18):
-            require(each[i] == want_each[i], "class_counts_lists " + String(i))
-        _ = wide
-        _ = some
         _ = codes
         _ = rows
         _ = counts
