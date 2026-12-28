@@ -213,9 +213,10 @@ def simulated_tail(mut prog: EncProgram, op: Int, one: Law, two: Law, n: Int, m:
 
 
 def simulated_lines(mut prog: EncProgram, op: Int, one: Law, two: Law, n: Int, m: Int, reps: Int, seed: UInt64, dst: Int, alt: Int,
-                    popmean: Int):
+                    popmean: Int, cut: Int = 0, cut_two: Int = 0):
     """Row unit `op` (SN_ROW, or SN_TEST with its alternative and the word of its popmean) of `reps` drawn lines, a value each at `dst`.
-    The first sample is stream 1 of the seed's Monte Carlo key, the second stream 2."""
+    The first sample is stream 1 of the seed's Monte Carlo key, the second stream 2. `cut` and `cut_two`: how many values Yuen's
+    test leaves out at each end of a sample, whose lines are then sorted where they lie."""
     var seedw = seed_words(prog, resample_key(seed, RESAMPLE_KIND_MONTE_CARLO))
     var batch = max(1, min(reps, _BATCH_WORDS // max(1, n + m)))
     var x = prog.work(2 * batch * n)
@@ -227,7 +228,11 @@ def simulated_lines(mut prog: EncProgram, op: Int, one: Law, two: Law, n: Int, m
         draw_lines(prog, one, seedw, 1, first, rows, n, u, x)
         if m > 0:
             draw_lines(prog, two, seedw, 2, first, rows, m, u, y)
-        prep_program_stage(prog.program, op, rows, x, n, y, m, dst + 2 * first, alt, popmean)
+        if cut > 0:
+            _ = sorted_lines64(prog, x, n, rows, x)
+        if cut_two > 0:
+            _ = sorted_lines64(prog, y, m, rows, y)
+        prep_program_stage(prog.program, op, rows, x, n, y, m, dst + 2 * first, alt, popmean, cut, cut_two)
         first += rows
 
 
