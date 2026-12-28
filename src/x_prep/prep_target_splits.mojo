@@ -31,6 +31,7 @@ from core.msel_split_words import MselSplitSpec, MSEL_SPEC_NONE
 from model_selection.msel_member_splits import (  # (one body with a nested fit's)
     msel_call_sides, msel_record_sides, msel_split_rows,
 )
+from model_selection.msel_split_spec_run import msel_sides_within
 # lane split-seams-b: the splitter's spec through core/seam_split.mojo (the SPLIT family's member, its unit in a split
 # build); once per construction / set_params
 from core.seam_split import seam_split_spec_of_handle
@@ -78,6 +79,7 @@ def prep_target_splits(record: MemberSchemaRecord, mut call: MemberCall, est: St
         return False  # an integer cv (or a splitter no longer live at construction: refused by its reading then)
     if explicit:
         held.sides = msel_record_sides(record)
+        msel_sides_within(held.sides, call.x.rows)
     else:
         # the spec copied at construction (`prep_target_cv_capture`): read in place, no handle lookup per fit
         held.sides = msel_call_sides(record.cv_spec[0], call, call.x.rows)

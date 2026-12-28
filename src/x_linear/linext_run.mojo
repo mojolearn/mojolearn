@@ -75,12 +75,11 @@ def lx_roles_kfold(n: Int, folds: Int) -> List[Float32]:
 
 def _role(mut roles: List[Float32], n: Int, split: Int, rows: List[Int], role: Float32, estimator: String) raises:
     """One side of a split marked; what one role a row cannot say is refused, as RidgeCV's splits are
-    (x_linear/door_run.mojo `xl_cv_roles_run`)."""
+    (x_linear/door_run.mojo `xl_cv_roles_run`). Every number is a row's (model_selection/msel_split_spec_run.mojo
+    `msel_sides_within`)."""
     if len(rows) == 0:
         raise Error("mojolearn " + estimator + ": every cv split needs training and test rows")
     for k in range(len(rows)):  # the split's index list (plan words)
-        if rows[k] < 0 or rows[k] >= n:
-            raise Error("mojolearn " + estimator + ": a cv split holds an index outside [0, n_samples)")
         if roles[split * n + rows[k]] != Float32(0):
             raise Error("mojolearn " + estimator + ": a cv split repeats a row, or puts a row on both sides")
         roles[split * n + rows[k]] = role
