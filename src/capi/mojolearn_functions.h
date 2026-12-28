@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4573
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 779105586499933112LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 338222019348806670LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -11065,10 +11065,11 @@
  */
 
 #define MOJOLEARN_FN_IMPORT_MODEL "import_model"
-/* import_model: Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
+/* import_model: Import an exported ONNX model: an ImportedProgram with input / output descriptors and run / save methods, which trains like any other program when it is given a `session`.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  source               estimator              construct default null
  *   value  shapes               dict                   construct default null
+ *   value  session              estimator              construct default null
  *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   output program              state  I64 
