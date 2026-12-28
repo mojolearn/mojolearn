@@ -8,10 +8,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
   sigmoid of twice `decision_function`. **`GradientBoostingRegressor(loss='huber')`**, its threshold the
-  `alpha`-quantile of the absolute residuals taken again at every stage (with `subsample=1.0`).
-  **`HistGradientBoostingRegressor(loss='gamma')`**, the gamma deviance under the log link, and
-  `loss='quantile'` at the levels 0 and 1.
-- **`min_samples_split` and `min_samples_leaf` as fractions of the rows** in the GradientBoosting pair;
+  `alpha`-quantile of the absolute residuals taken again at every stage, `subsample` below 1 included.
+  **`HistGradientBoostingRegressor(loss='gamma')`**, the gamma deviance under the log link. `loss='quantile'` at the
+  levels 0 and 1 is refused in scikit-learn's words.
+- **The absolute error and the quantile loss of `GradientBoostingRegressor` and `HistGradientBoostingRegressor` take
+  scikit-learn's percentiles**: without `sample_weight` the fit starts at NumPy's median or percentile, between the two
+  middle values of an even count, and so do the leaves of `HistGradientBoostingRegressor`; with weights, and in every
+  leaf of `GradientBoostingRegressor`, it is the lower value. (Every one was the lower value, the start 1e-6 beside it.)
+- **`min_samples_split` and `min_samples_leaf` as fractions of the rows** in the GradientBoosting pair, `1.0` for
+  `min_samples_split` included;
   `n_iter_no_change` of any size; `interaction_cst='pairwise'` and `'no_interactions'` and
   `class_weight='balanced'` in the HistGradientBoosting pair.
 - **A multiclass boosting classifier's raw scores start centred over the classes**, as scikit-learn's:

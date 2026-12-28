@@ -136,8 +136,13 @@ def stage_options_admission(
         raise Error("class_weights do not apply to one tree per class per stage; pass sample weights")
 
 
+#: the count of the module note's words: `stage_options_text` writes them and `stage_options_of_text` reads them, and
+#: nothing else holds the count. A new word goes at the end of both and one here
+comptime GBDT_STAGE_WORDS = 13
+
+
 def stage_options_text(options: GbdtStageOptions) -> String:
-    """The tenth option string (the module note's twelve words)."""
+    """The tenth option string (the module note's words, `GBDT_STAGE_WORDS` of them)."""
     var trees = 0
     if options.class_trees:
         trees = 2 if options.whole_step else 1
@@ -151,12 +156,12 @@ def stage_options_text(options: GbdtStageOptions) -> String:
 
 
 def stage_options_of_text(text: String) raises -> GbdtStageOptions:
-    """`stage_options_text` read back; anything but twelve words in range is refused."""
-    var words = List[Int](capacity=13)
-    for part in text.split(" "):  # small-loop(thirteen words, once per fit)
+    """`stage_options_text` read back; anything but its `GBDT_STAGE_WORDS` words in range is refused."""
+    var words = List[Int](capacity=GBDT_STAGE_WORDS)
+    for part in text.split(" "):  # small-loop(the option words, once per fit)
         words.append(Int(String(part)))
-    if len(words) != 13:
-        raise Error("gbdt_fit: the stage options hold thirteen words, got " + String(len(words)))
+    if len(words) != GBDT_STAGE_WORDS:
+        raise Error("gbdt_fit: the stage options hold " + String(GBDT_STAGE_WORDS) + " words, got " + String(len(words)))
     var o = GbdtStageOptions()
     o.ccp_alpha = bitcast[DType.float64](UInt64(words[0]))
     o.bag_gain = words[1] != 0
