@@ -38,7 +38,6 @@ from mixedmodels.gee_words import (
     WP, mmw_tree_fold_host, mmw_tree_pair, gee_row_w, gee_sums_width, GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR,
     GEE_ST_ALPHA, GEE_ST_LEN, MMW_COV_EXCHANGEABLE, MMW_LEAF_GROUPS,
 )
-from mixedmodels.blocks_words import MMW_BLOCK_ROWS
 from mixedmodels.blocks import BlockPlan, mm_rows_long
 from mixedmodels.gee_general_words import (
     ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_dep, ggw_step, ggw_final, MMW_COV_NESTED,
@@ -224,12 +223,11 @@ def _batch_sums[C: GeeColumn, SUMS: Int, LEAF: Int](mut column: C, g: GeeGeneral
     """Every batch: SUMS over its blocks of rows (`units` units a block, a partial of `width` words), the groups' blocks
     folded where a group has more than one, then LEAF over its leaves. `cost` is a unit's of SUMS for one row."""
     ref plan = g.rows
-    var rows = min(g.max_size, MMW_BLOCK_ROWS)  # of the longest block
     for b in range(len(plan.batches) - 1):  # driver-loop: over the batches of groups (the workspace's budget)
         var base = plan.batches[b]
         var count = plan.batches[b + 1] - base
         var blocks = plan.cut[base + count] - plan.cut[base]
-        column.blocks[SUMS](GeeStep(blocks * units, cost * rows, base, count))
+        column.blocks[SUMS](GeeStep(blocks * units, cost * plan.rows, base, count))
         if blocks > count:
             column.blocks[GB_FOLD](GeeStep(count * width, plan.most, base, count, width=width))
         var leaves = (count + MMW_LEAF_GROUPS - 1) // MMW_LEAF_GROUPS

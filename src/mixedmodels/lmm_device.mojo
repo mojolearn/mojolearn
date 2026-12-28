@@ -5,7 +5,8 @@
 arithmetic step a launch of a kernel over mixedmodels/lmm_words.mojo's body (the body the host column runs).
 
 ONCE PER FIT: the rows uploaded in input order, gathered into group order (one thread per position), the
-sufficient statistics (one thread per element of a block of rows, then one per element of a group). ONE OBJECTIVE EVALUATION: theta (the optimizer's trial point, its
+sufficient statistics (one thread per element of a block of rows, then one per element of a group for its blocks:
+mixedmodels/blocks_words.mojo). ONE OBJECTIVE EVALUATION: theta (the optimizer's trial point, its
 q (q + 1) / 2 words) uploaded, the factor L (one thread), the leaves (one thread per leaf of MMW_LEAF_GROUPS groups),
 the tree levels (one launch each), the finish (one thread: the p x p Cholesky, beta, RSS, the objective); the driver
 reads the three result words. The Nelder-Mead decisions (mixedmodels/nm.mojo) are the driver loop of both columns:
@@ -24,7 +25,6 @@ from mixedmodels.device_common import (
     MMW_TPB, MMW_CTX_SLOT, mmw_gid, mmw_grid, mmw_up, mmw_zeros, mmw_tree_device, mmw_gather_device, _dp,
 )
 from mixedmodels.blocks import BlockPlan, MMW_LAUNCH_STEPS
-from mixedmodels.blocks_words import MMW_BLOCK_ROWS
 from mixedmodels.lmm_words import (
     I32W, lmm_stat_width, lmm_eval_width, lmm_work_width, mmw_theta_lower, lmm_suff_unit_w, lmm_suff_fold_w, lmm_leaf_w,
     lmm_finish_w, lmm_cov_w, lmm_blup_w, mm_fitted_row_w, LMM_EV_F, LMM_EV_RSS, LMM_EV_LEN,
@@ -127,7 +127,7 @@ def lmm_suff_device(ctx: DeviceContext, y: DeviceBuffer[DType.uint64], x: Device
     group for its blocks; `cut` is plan.cut and `more` has `lmm_suff_words`. The caller holds the buffers past its wait."""
     var width = lmm_stat_width(p, q)
     var units = plan.blocks() * width
-    var most = MMW_LAUNCH_STEPS // (4 * MMW_BLOCK_ROWS)
+    var most = MMW_LAUNCH_STEPS // (4 * plan.rows)
     for first in range(0, units, most):  # driver-loop: over the slices of a step (a launch's length)
         var count = min(most, units - first)
         ctx.enqueue_function[lmm_suff_kernel](_dp(y), _dp(x), _dp(z), Int32(p), Int32(q), _dp(starts), _dp(cut),

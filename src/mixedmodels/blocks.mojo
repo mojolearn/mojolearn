@@ -40,12 +40,13 @@ def mm_rows_long(starts: List[Int], most: Int, cost: Int) -> Bool:
 struct BlockPlan(Copyable, Movable):
     """`cut`; the batches (the first group of each, and the end): runs of whole leaves whose partial sums, `width` words a
     block, fit `budget` words together, a leaf above it a batch of its own; the words of the largest batch; the blocks of the
-    largest group."""
+    largest group; the rows of the longest block (what a unit over a block costs is stated with them)."""
     var groups: Int
     var cut: List[Int]
     var batches: List[Int]
     var words: Int
     var most: Int
+    var rows: Int
 
     def __init__(out self):
         """No blocks."""
@@ -54,6 +55,7 @@ struct BlockPlan(Copyable, Movable):
         self.batches = List[Int]()
         self.words = 0
         self.most = 0
+        self.rows = 0
 
     def __init__(out self, starts: List[Int], width: Int, budget: Int):
         var groups = len(starts) - 1
@@ -63,8 +65,11 @@ struct BlockPlan(Copyable, Movable):
         self.batches.append(0)
         self.words = 0
         self.most = 1
+        self.rows = 1
         for g in range(groups):  # serial by nature (an inclusive prefix; integers)
-            var own = max((starts[g + 1] - starts[g] + MMW_BLOCK_ROWS - 1) // MMW_BLOCK_ROWS, 1)
+            var m = starts[g + 1] - starts[g]
+            var own = max((m + MMW_BLOCK_ROWS - 1) // MMW_BLOCK_ROWS, 1)
+            self.rows = max(self.rows, min(m, MMW_BLOCK_ROWS))
             self.most = max(self.most, own)
             self.cut[g + 1] = self.cut[g] + own
         var words = 0
