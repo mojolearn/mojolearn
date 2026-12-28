@@ -13,12 +13,13 @@ from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, deq, dgt, dlog, dlt, dmul, dneg, dsub,
 )
 from core.discrete_d64 import (
-    DISC_BERNOULLI, DISC_BINOM, DISC_COUNT, DISC_FIRST, DISC_GEOM, DISC_HYPERGEOM, DISC_NBINOM, DISC_POISSON, DISC_RANDINT,
+    DISC_BERNOULLI, DISC_BINOM, DISC_CDF, DISC_COUNT, DISC_FIRST, DISC_GEOM, DISC_HYPERGEOM, DISC_LOGPMF, DISC_NBINOM, DISC_POISSON,
+    DISC_RANDINT,
     disc_eval, disc_eval_inlined, disc_lower, disc_ok, disc_upper,
 )
 from core.law_codes import (
-    COUNT_FIRST, COUNT_ROWS, ST_BERNOULLI, ST_BETA, ST_BINOM, ST_CHI2, ST_CONTINUOUS, ST_F, ST_GAMMA, ST_GEOM, ST_HYPERGEOM, ST_MORE,
-    ST_NBINOM, ST_NORM, ST_POISSON, ST_RANDINT, ST_T, disc_row,
+    COUNT_FIRST, COUNT_ROWS, ST_BERNOULLI, ST_BETA, ST_BINOM, ST_CDF, ST_CHI2, ST_F, ST_GAMMA, ST_GEOM, ST_HYPERGEOM, ST_LOGPDF,
+    ST_MORE, ST_NBINOM, ST_NORM, ST_POISSON, ST_RANDINT, ST_T, disc_row,
 )
 from core.law_table import _FAR_LEAST, _std_far_done, LawTable
 from core.special_d64 import sd_log1p  # audit w656a: the special functions' one log1p (logcdf / logsf)
@@ -262,6 +263,8 @@ def check_count_rows():
     """core/law_codes.mojo's numbers of the laws on whole numbers are core/discrete_d64.mojo's own (no code at run time)."""
     comptime assert COUNT_FIRST == DISC_FIRST and COUNT_ROWS == DISC_COUNT, (
         "core/law_codes.mojo: COUNT_FIRST and COUNT_ROWS are core/discrete_d64.mojo's DISC_FIRST and DISC_COUNT")
+    comptime assert DISC_CDF == ST_CDF and DISC_LOGPMF == ST_LOGPDF, (
+        "core/law_codes.mojo: the methods have the numbers core/discrete_d64.mojo gives them (x_prep/stats_rows.mojo names them)")
     comptime assert (disc_row(ST_BINOM) == DISC_BINOM and disc_row(ST_BERNOULLI) == DISC_BERNOULLI
                      and disc_row(ST_POISSON) == DISC_POISSON and disc_row(ST_GEOM) == DISC_GEOM
                      and disc_row(ST_NBINOM) == DISC_NBINOM and disc_row(ST_HYPERGEOM) == DISC_HYPERGEOM

@@ -40,7 +40,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.seam_split import seam_split_resample_of_handle
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
-from core.special_tails_eval import ST_NORM
+from core.law_codes import ST_NORM
 from x_prep.axis_plan import _Plan, _aligned, _broadcast, _count, _plan_of
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input

@@ -25,7 +25,8 @@ on the laptop that builds the Apple library they pass its memory (x_prep/launch.
 from max.gpu.host import DeviceContext
 from core.device_launch_ranges import DEVICE_LAUNCH_BLOCK
 from core.prep_stage_words import SH_FIRST
-from core.special_tails_eval import dist_discrete, ST_DISC_LAST
+from core.law_all import AllLaws
+from core.law_codes import dist_discrete, ST_DISC_LAST
 from x_prep.common import FP, IP
 from x_prep.fam2 import is_f2_op
 from x_prep.func_special import se_served
@@ -90,9 +91,9 @@ def _launch_distribution[ROWS: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, 
         comptime if not dist_discrete(d):
             if op == ROWS + d:
                 comptime if ROWS == STAGE_ROWS:
-                    _launch_form[d](Int(hq[6]), ctx, f, q, total)
+                    _launch_form[AllLaws, d](Int(hq[6]), ctx, f, q, total)
                 else:
-                    ctx.enqueue_function[censored_kernel[ROWS + d]](
+                    ctx.enqueue_function[censored_kernel[AllLaws, ROWS + d]](
                         f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
                     )
                 return
@@ -102,7 +103,7 @@ def _launch_distribution[ROWS: Int](op: Int, hq: IP, ctx: DeviceContext, f: FP, 
         comptime for d in range(STAGE_ROW_COUNT):
             comptime if dist_discrete(d) and d < ST_DISC_LAST:
                 if op == ROWS + d:
-                    ctx.enqueue_function[laws_kernel[ROWS + d]](
+                    ctx.enqueue_function[laws_kernel[AllLaws, ROWS + d]](
                         f, q, Int32(total), grid_dim=(total + BLOCK - 1) // BLOCK, block_dim=BLOCK,
                     )
                     return
