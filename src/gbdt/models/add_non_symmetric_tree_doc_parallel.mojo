@@ -49,19 +49,109 @@ from gbdt.methods.kernel_add_model_value import (
     ABMV_ELEMENTS,
     add_bin_model_value_kernel,
 )
+from core.transfer import transfer_upload_list
 from gbdt.models.kernel.add_bin_values import (
     compute_non_symmetric_decision_tree_bins_kernel,
+    compute_set_tree_bins_kernel,
 )
 from gbdt.models.non_symmetric_tree import (
     TNonSymmetricTree,
     TNonSymmetricTreeStructure,
 )
-from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_BIN
+from gbdt.models.non_symmetric_walk_body import NS_NODE_KIND_SET
+from gbdt.models.oblivious_model import (
+    BIN_SPLIT_TAKE_BIN,
+    BIN_SPLIT_TAKE_SET,
+    SET_SPLIT_WORDS,
+)
 
 #: their `ComputeNonSymmetricDecisionTreeBins` launch shape
 #: (`add_model_value.cu:399-412`): 256 threads, `CeilDivide(size, 256)`
 #: blocks, strided.
 comptime NS_BINS_BLOCK_SIZE = 256
+
+
+def ns_node_take_kind(
+    structure: TNonSymmetricTreeStructure, i: Int, one_hot_feature: Bool, fid: Int
+) raises -> UInt8:
+    """(lane w1070) The walkers' kind of node `i` of a tree (0 TakeGreater, 1
+    TakeBin, `NS_NODE_KIND_SET` TakeSet) with the cross-check against the
+    layout the three staging loops below made inline: a TakeBin node is on a
+    one-hot column and a TakeGreater node on an ordered one, in the words they
+    had; a TakeSet node (scikit-learn's category sets) is on a column the
+    layout holds one bin a code, which is the one-hot form, and names a set
+    its tree holds. Once per node at staging (model structure): the old code
+    made the first compare here, a set node adds one."""
+    var st = Int(structure.split_types[i])
+    if st == BIN_SPLIT_TAKE_SET:
+        if not one_hot_feature:
+            raise Error(
+                "non-symmetric node " + String(i) + " is a TakeSet split on"
+                " feature " + String(fid) + ", which the layout says is"
+                " ordered"
+            )
+        if (Int(structure.nodes[i].bin) + 1) * SET_SPLIT_WORDS > len(structure.set_words):
+            raise Error(
+                "non-symmetric node " + String(i) + " names category set "
+                + String(Int(structure.nodes[i].bin)) + " of "
+                + String(len(structure.set_words) // SET_SPLIT_WORDS)
+            )
+        return UInt8(NS_NODE_KIND_SET)
+    var take_bin = st == BIN_SPLIT_TAKE_BIN
+    if take_bin != one_hot_feature:
+        raise Error(
+            "non-symmetric node " + String(i) + " is a "
+            + String("TakeBin" if take_bin else "TakeGreater")
+            + " split on feature " + String(fid)
+            + ", which the layout says is "
+            + String("one-hot" if one_hot_feature else "ordered")
+        )
+    return UInt8(1) if take_bin else UInt8(0)
+
+
+def ns_set_plane_words(
+    structure: TNonSymmetricTreeStructure, base: Int, mut words: List[UInt32]
+):
+    """(lane w1070) The set of each TakeSet node of one tree into `words`, the
+    walk kernel's `node_sets` plane (`SET_SPLIT_WORDS` words a node SLOT, the
+    caller's zeros elsewhere), node `i` at slot `base + i`. Called after
+    `ns_node_take_kind` passed every node of the tree, which proved each set
+    is inside the tree's words. Model structure only; once per staging of a
+    tree with a set node."""
+    for i in range(len(structure.nodes)):  # small-loop(the nodes of one tree, model structure)
+        if Int(structure.split_types[i]) != BIN_SPLIT_TAKE_SET:
+            continue
+        var first = Int(structure.nodes[i].bin) * SET_SPLIT_WORDS
+        for w in range(SET_SPLIT_WORDS):  # small-loop(the eight words of one set)
+            words[(base + i) * SET_SPLIT_WORDS + w] = structure.set_words[first + w]
+
+
+def ns_set_plane_of(
+    ctx: DeviceContext,
+    trees: List[TNonSymmetricTree],
+    node_at: List[Int],
+    total_slots: Int,
+) raises -> Optional[DeviceBuffer[DType.uint32]]:
+    """(lane w1070) The `node_sets` plane of a packed ensemble on the device
+    (`SET_SPLIT_WORDS` words a node slot, tree `t`'s nodes from slot
+    `node_at[t]`), or nothing when no tree holds a category-set node: such an
+    ensemble pays one length test a tree here, no buffer and no copy. The
+    upload waits inside (`transfer_upload_list`), once per staging of a model
+    with a set node. Called after the staging loops passed every node through
+    `ns_node_take_kind`."""
+    var plane = Optional[DeviceBuffer[DType.uint32]]()
+    var any_sets = False
+    for t in range(len(trees)):  # small-loop(the trees of the ensemble, model structure)
+        if len(trees[t].model_structure.set_words) > 0:
+            any_sets = True
+    if not any_sets:
+        return plane^
+    var slots = total_slots if total_slots > 0 else 1
+    var words = List[UInt32](length=slots * SET_SPLIT_WORDS, fill=UInt32(0))
+    for t in range(len(trees)):  # small-loop(the trees of the ensemble, model structure)
+        ns_set_plane_words(trees[t].model_structure, node_at[t], words)
+    plane = transfer_upload_list[DType.uint32](ctx, words, len(words), len(words))
+    return plane^
 
 
 def compute_non_symmetric_bins_for_model(
@@ -122,22 +212,16 @@ def compute_non_symmetric_bins_for_model(
                 + String(len(layout.features))
             )
         ref f = layout.features[fid]
-        var take_bin = Int(structure.split_types[i]) == BIN_SPLIT_TAKE_BIN
-        if take_bin != f.one_hot_feature:
-            raise Error(
-                "non-symmetric node " + String(i) + " is a "
-                + String("TakeBin" if take_bin else "TakeGreater")
-                + " split on feature " + String(fid)
-                + ", which the layout says is "
-                + String("one-hot" if f.one_hot_feature else "ordered")
-            )
+        # (lane w1070) the same cross-check, in its words, and a TakeSet
+        # node's kind (`ns_node_take_kind`)
+        var kind = ns_node_take_kind(structure, i, f.one_hot_feature, fid)
         # their `feature.Offset` is a COLUMN index and the kernel adds the
         # row; ours is the column times the row count, which is how this
         # implementation lays the compressed index out
         h_off.unsafe_ptr().unsafe_store(i, UInt32(Int(f.offset) * n_rows))
         h_mask.unsafe_ptr().unsafe_store(i, f.mask)
         h_shift.unsafe_ptr().unsafe_store(i, f.shift)
-        h_oh.unsafe_ptr().unsafe_store(i, UInt8(1) if take_bin else UInt8(0))
+        h_oh.unsafe_ptr().unsafe_store(i, kind)
         h_bin.unsafe_ptr().unsafe_store(i, UInt32(Int(n.bin)))
         h_ls.unsafe_ptr().unsafe_store(i, UInt32(Int(n.left_subtree)))
         h_rs.unsafe_ptr().unsafe_store(i, UInt32(Int(n.right_subtree)))
@@ -160,18 +244,41 @@ def compute_non_symmetric_bins_for_model(
     var blocks = (n_rows + NS_BINS_BLOCK_SIZE - 1) // NS_BINS_BLOCK_SIZE
     if blocks < 1:
         blocks = 1
-    ctx.enqueue_function[compute_non_symmetric_decision_tree_bins_kernel](
-        d_off.unsafe_ptr(), d_mask.unsafe_ptr(), d_shift.unsafe_ptr(),
-        d_oh.unsafe_ptr(), d_bin.unsafe_ptr(),
-        d_ls.unsafe_ptr(), d_rs.unsafe_ptr(),
-        Int32(n_nodes),
-        cindex.unsafe_ptr(),
-        Int32(n_rows),
-        out_bins.unsafe_ptr(),
-        grid_dim=(blocks, 1, 1),
-        block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
-    )
-    ctx.synchronize()
+    if len(structure.set_words) > 0:
+        # (lane w1070) a tree with a category-set node: the same walk with
+        # the nodes' set plane (one length test a tree without one)
+        var set_words = List[UInt32](length=slots * SET_SPLIT_WORDS, fill=UInt32(0))
+        ns_set_plane_words(structure, 0, set_words)
+        var d_sets = transfer_upload_list[DType.uint32](
+            ctx, set_words, len(set_words), len(set_words)
+        )
+        ctx.enqueue_function[compute_set_tree_bins_kernel](
+            d_off.unsafe_ptr(), d_mask.unsafe_ptr(), d_shift.unsafe_ptr(),
+            d_oh.unsafe_ptr(), d_bin.unsafe_ptr(),
+            d_ls.unsafe_ptr(), d_rs.unsafe_ptr(),
+            d_sets.unsafe_ptr(),
+            Int32(n_nodes),
+            cindex.unsafe_ptr(),
+            Int32(n_rows),
+            out_bins.unsafe_ptr(),
+            grid_dim=(blocks, 1, 1),
+            block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
+        )
+        ctx.synchronize()
+        _ = d_sets^  # past the drain
+    else:
+        ctx.enqueue_function[compute_non_symmetric_decision_tree_bins_kernel](
+            d_off.unsafe_ptr(), d_mask.unsafe_ptr(), d_shift.unsafe_ptr(),
+            d_oh.unsafe_ptr(), d_bin.unsafe_ptr(),
+            d_ls.unsafe_ptr(), d_rs.unsafe_ptr(),
+            Int32(n_nodes),
+            cindex.unsafe_ptr(),
+            Int32(n_rows),
+            out_bins.unsafe_ptr(),
+            grid_dim=(blocks, 1, 1),
+            block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
+        )
+        ctx.synchronize()
     # [[mojo-buffer-freed-at-last-use]]: every plane's last textual use is
     # the launch above; the keep-alives sit past the drain
     _ = d_off^
@@ -354,23 +461,15 @@ def add_non_symmetric_trees_packed(
                     + String(len(layout.features))
                 )
             ref f = layout.features[fid]
-            var take_bin = Int(structure.split_types[i]) == BIN_SPLIT_TAKE_BIN
-            if take_bin != f.one_hot_feature:
-                raise Error(
-                    "non-symmetric node " + String(i) + " is a "
-                    + String("TakeBin" if take_bin else "TakeGreater")
-                    + " split on feature " + String(fid)
-                    + ", which the layout says is "
-                    + String("one-hot" if f.one_hot_feature else "ordered")
-                )
+            # (lane w1070) the same cross-check, in its words, and a TakeSet
+            # node's kind
+            var kind = ns_node_take_kind(structure, i, f.one_hot_feature, fid)
             h_off.unsafe_ptr().unsafe_store(
                 base + i, UInt32(Int(f.offset) * n_rows)
             )
             h_mask.unsafe_ptr().unsafe_store(base + i, f.mask)
             h_shift.unsafe_ptr().unsafe_store(base + i, f.shift)
-            h_oh.unsafe_ptr().unsafe_store(
-                base + i, UInt8(1) if take_bin else UInt8(0)
-            )
+            h_oh.unsafe_ptr().unsafe_store(base + i, kind)
             h_bin.unsafe_ptr().unsafe_store(base + i, UInt32(Int(n.bin)))
             h_ls.unsafe_ptr().unsafe_store(
                 base + i, UInt32(Int(n.left_subtree))
@@ -417,24 +516,45 @@ def add_non_symmetric_trees_packed(
     var add_blocks = (n_rows + per_block - 1) // per_block
     if add_blocks < 1:
         add_blocks = 1
+    # (lane w1070) the nodes' set plane, for an ensemble that holds a
+    # category-set node: none, and one length test a tree, for any other
+    var d_sets = ns_set_plane_of(ctx, trees, node_at, total_slots)
     for t in range(n_trees):
         var base = node_at[t]
         var vbase = val_at[t]
-        ctx.enqueue_function[compute_non_symmetric_decision_tree_bins_kernel](
-            d_off.unsafe_ptr().unsafe_offset(base),
-            d_mask.unsafe_ptr().unsafe_offset(base),
-            d_shift.unsafe_ptr().unsafe_offset(base),
-            d_oh.unsafe_ptr().unsafe_offset(base),
-            d_bin.unsafe_ptr().unsafe_offset(base),
-            d_ls.unsafe_ptr().unsafe_offset(base),
-            d_rs.unsafe_ptr().unsafe_offset(base),
-            Int32(len(trees[t].model_structure.nodes)),
-            cindex.unsafe_ptr(),
-            Int32(n_rows),
-            bins.unsafe_ptr(),
-            grid_dim=(bin_blocks, 1, 1),
-            block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
-        )
+        if len(trees[t].model_structure.set_words) > 0:
+            ctx.enqueue_function[compute_set_tree_bins_kernel](
+                d_off.unsafe_ptr().unsafe_offset(base),
+                d_mask.unsafe_ptr().unsafe_offset(base),
+                d_shift.unsafe_ptr().unsafe_offset(base),
+                d_oh.unsafe_ptr().unsafe_offset(base),
+                d_bin.unsafe_ptr().unsafe_offset(base),
+                d_ls.unsafe_ptr().unsafe_offset(base),
+                d_rs.unsafe_ptr().unsafe_offset(base),
+                d_sets.value().unsafe_ptr().unsafe_offset(base * SET_SPLIT_WORDS),
+                Int32(len(trees[t].model_structure.nodes)),
+                cindex.unsafe_ptr(),
+                Int32(n_rows),
+                bins.unsafe_ptr(),
+                grid_dim=(bin_blocks, 1, 1),
+                block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[compute_non_symmetric_decision_tree_bins_kernel](
+                d_off.unsafe_ptr().unsafe_offset(base),
+                d_mask.unsafe_ptr().unsafe_offset(base),
+                d_shift.unsafe_ptr().unsafe_offset(base),
+                d_oh.unsafe_ptr().unsafe_offset(base),
+                d_bin.unsafe_ptr().unsafe_offset(base),
+                d_ls.unsafe_ptr().unsafe_offset(base),
+                d_rs.unsafe_ptr().unsafe_offset(base),
+                Int32(len(trees[t].model_structure.nodes)),
+                cindex.unsafe_ptr(),
+                Int32(n_rows),
+                bins.unsafe_ptr(),
+                grid_dim=(bin_blocks, 1, 1),
+                block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
+            )
         ctx.enqueue_function[add_bin_model_value_kernel](
             d_vals.unsafe_ptr().unsafe_offset(vbase),
             bins.unsafe_ptr(),
@@ -448,6 +568,7 @@ def add_non_symmetric_trees_packed(
     ctx.synchronize()
     # past the drain (step-33 race class): every buffer's last use above was
     # an enqueue
+    _ = d_sets^
     _ = bins^
     _ = d_vals^
     _ = d_rs^
@@ -517,6 +638,10 @@ struct NsResidentPack(Movable):
     var d_ls: DeviceBuffer[DType.uint32]
     var d_rs: DeviceBuffer[DType.uint32]
     var d_vals: DeviceBuffer[DType.float32]
+    #: (lane w1070) the nodes' set plane (`compute_set_tree_bins_kernel`), held only by a model with a category-set
+    #: node, and whether each tree holds one
+    var d_sets: Optional[DeviceBuffer[DType.uint32]]
+    var set_tree: List[Bool]
     #: the row count `d_off` holds offsets for; -1 before the first call
     var off_rows: Int
     var bins: Optional[DeviceBuffer[DType.uint32]]
@@ -603,21 +728,13 @@ struct NsResidentPack(Movable):
                         + String(len(layout.features))
                     )
                 ref f = layout.features[fid]
-                var take_bin = Int(structure.split_types[i]) == BIN_SPLIT_TAKE_BIN
-                if take_bin != f.one_hot_feature:
-                    raise Error(
-                        "non-symmetric node " + String(i) + " is a "
-                        + String("TakeBin" if take_bin else "TakeGreater")
-                        + " split on feature " + String(fid)
-                        + ", which the layout says is "
-                        + String("one-hot" if f.one_hot_feature else "ordered")
-                    )
+                # (lane w1070) the same cross-check, in its words, and a
+                # TakeSet node's kind
+                var kind = ns_node_take_kind(structure, i, f.one_hot_feature, fid)
                 off_unit[base + i] = Int(f.offset)
                 h_mask.unsafe_ptr().unsafe_store(base + i, f.mask)
                 h_shift.unsafe_ptr().unsafe_store(base + i, f.shift)
-                h_oh.unsafe_ptr().unsafe_store(
-                    base + i, UInt8(1) if take_bin else UInt8(0)
-                )
+                h_oh.unsafe_ptr().unsafe_store(base + i, kind)
                 h_bin.unsafe_ptr().unsafe_store(base + i, UInt32(Int(n.bin)))
                 h_ls.unsafe_ptr().unsafe_store(
                     base + i, UInt32(Int(n.left_subtree))
@@ -654,6 +771,13 @@ struct NsResidentPack(Movable):
         _ = h_shift^
         _ = h_mask^
 
+        # (lane w1070) the nodes' set plane and which trees read it; nothing
+        # for a model without a category-set node
+        var set_tree = List[Bool](capacity=n_trees)
+        for t in range(n_trees):  # small-loop(n_trees: trees): once per model, model structure
+            set_tree.append(len(trees[t].model_structure.set_words) > 0)
+        self.d_sets = ns_set_plane_of(ctx, trees, node_at, total_slots)
+        self.set_tree = set_tree^
         self.n_trees = n_trees
         self.total_slots = slot_cap
         self.node_at = node_at^
@@ -720,21 +844,41 @@ def ns_resident_apply(
     for t in range(pack.n_trees):
         var base = pack.node_at[t]
         var vbase = pack.val_at[t]
-        ctx.enqueue_function[compute_non_symmetric_decision_tree_bins_kernel](
-            pack.d_off.unsafe_ptr().unsafe_offset(base),
-            pack.d_mask.unsafe_ptr().unsafe_offset(base),
-            pack.d_shift.unsafe_ptr().unsafe_offset(base),
-            pack.d_oh.unsafe_ptr().unsafe_offset(base),
-            pack.d_bin.unsafe_ptr().unsafe_offset(base),
-            pack.d_ls.unsafe_ptr().unsafe_offset(base),
-            pack.d_rs.unsafe_ptr().unsafe_offset(base),
-            Int32(pack.nodes_of[t]),
-            cindex.unsafe_ptr(),
-            Int32(n_rows),
-            pack.bins.value().unsafe_ptr(),
-            grid_dim=(bin_blocks, 1, 1),
-            block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
-        )
+        if pack.set_tree[t]:
+            # (lane w1070) a tree with a category-set node (one flag test a
+            # tree per call for every other)
+            ctx.enqueue_function[compute_set_tree_bins_kernel](
+                pack.d_off.unsafe_ptr().unsafe_offset(base),
+                pack.d_mask.unsafe_ptr().unsafe_offset(base),
+                pack.d_shift.unsafe_ptr().unsafe_offset(base),
+                pack.d_oh.unsafe_ptr().unsafe_offset(base),
+                pack.d_bin.unsafe_ptr().unsafe_offset(base),
+                pack.d_ls.unsafe_ptr().unsafe_offset(base),
+                pack.d_rs.unsafe_ptr().unsafe_offset(base),
+                pack.d_sets.value().unsafe_ptr().unsafe_offset(base * SET_SPLIT_WORDS),
+                Int32(pack.nodes_of[t]),
+                cindex.unsafe_ptr(),
+                Int32(n_rows),
+                pack.bins.value().unsafe_ptr(),
+                grid_dim=(bin_blocks, 1, 1),
+                block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[compute_non_symmetric_decision_tree_bins_kernel](
+                pack.d_off.unsafe_ptr().unsafe_offset(base),
+                pack.d_mask.unsafe_ptr().unsafe_offset(base),
+                pack.d_shift.unsafe_ptr().unsafe_offset(base),
+                pack.d_oh.unsafe_ptr().unsafe_offset(base),
+                pack.d_bin.unsafe_ptr().unsafe_offset(base),
+                pack.d_ls.unsafe_ptr().unsafe_offset(base),
+                pack.d_rs.unsafe_ptr().unsafe_offset(base),
+                Int32(pack.nodes_of[t]),
+                cindex.unsafe_ptr(),
+                Int32(n_rows),
+                pack.bins.value().unsafe_ptr(),
+                grid_dim=(bin_blocks, 1, 1),
+                block_dim=(NS_BINS_BLOCK_SIZE, 1, 1),
+            )
         ctx.enqueue_function[add_bin_model_value_kernel](
             pack.d_vals.unsafe_ptr().unsafe_offset(vbase),
             pack.bins.value().unsafe_ptr(),

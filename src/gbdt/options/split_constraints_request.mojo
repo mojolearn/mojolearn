@@ -15,6 +15,9 @@ comptime SPLIT_CONSTRAINTS_TEXT_VERSION = 1
 #: the same format, for a fit grown by scikit-learn's bounded search
 #: (`SplitConstraintsRequest.rows_rule`)
 comptime SPLIT_CONSTRAINTS_TEXT_ROWS_RULE = 2
+#: (lane w1070) format 2 with the fit's CATEGORY-SET columns after the groups
+#: (`SplitConstraintsRequest.sets`): `S (feature count missing){S}`
+comptime SPLIT_CONSTRAINTS_TEXT_SETS = 3
 
 
 struct SplitConstraintsRequest(Copyable, Movable):
@@ -26,9 +29,19 @@ struct SplitConstraintsRequest(Copyable, Movable):
     Group `g` of interaction_constraints is
     `group_features[group_offsets[g]:group_offsets[g + 1]]`. `rows_rule`:
     HistGradientBoosting's fit, grown by scikit-learn's bounded search
-    (`TSplitConstraints.rows_rule`)."""
+    (`TSplitConstraints.rows_rule`). `sets` (lane w1070): that fit with
+    scikit-learn's `categorical_features`; column `set_features[k]` is a
+    category-set column of `set_counts[k]` fitted categories whose missing
+    word is `set_missing[k]` (`TSplitConstraints.set_missing`). The three
+    lists are empty in the request a constructor packs (the columns, their
+    category counts and their missing codes are the fit's:
+    gbdt/gbdt_member.mojo `_sk_sets_request` writes them)."""
 
     var rows_rule: Bool
+    var sets: Bool
+    var set_features: List[Int]
+    var set_counts: List[Int]
+    var set_missing: List[Int]
     var reg_alpha: Float64
     var max_delta_step: Float64
     var monotone_penalty: Float64
@@ -40,6 +53,10 @@ struct SplitConstraintsRequest(Copyable, Movable):
 
     def __init__(out self):
         self.rows_rule = False
+        self.sets = False
+        self.set_features = List[Int]()
+        self.set_counts = List[Int]()
+        self.set_missing = List[Int]()
         self.reg_alpha = 0.0
         self.max_delta_step = 0.0
         self.monotone_penalty = 0.0
@@ -60,6 +77,7 @@ struct SplitConstraintsRequest(Copyable, Movable):
             or self.max_delta_step > 0.0
             or len(self.monotone_features) > 0
             or self.group_count() > 0
+            or self.sets
         )
 
 
@@ -74,6 +92,8 @@ def split_constraints_text(request: SplitConstraintsRequest) -> String:
     var version = SPLIT_CONSTRAINTS_TEXT_VERSION
     if request.rows_rule:
         version = SPLIT_CONSTRAINTS_TEXT_ROWS_RULE
+    if request.sets:
+        version = SPLIT_CONSTRAINTS_TEXT_SETS
     var text = String(version)
     text += " " + _bits_text(request.reg_alpha)
     text += " " + _bits_text(request.max_delta_step)
@@ -91,6 +111,27 @@ def split_constraints_text(request: SplitConstraintsRequest) -> String:
         text += " " + String(last - first)
         for k in range(first, last):  # driver-loop: over one group's features
             text += " " + String(request.group_features[k])
+    if request.sets:
+        text += split_constraints_sets_tail(request.set_features, request.set_counts, request.set_missing)
+    return text^
+
+
+def split_constraints_text_sets(text: String) -> Bool:
+    """(lane w1070) Whether a fit's request string is format 3 (a fit with
+    category-set columns), from its first word alone: what an admission that
+    runs before the string is read asks (the stage options', on both
+    columns). One prefix test, once per fit."""
+    return text.startswith(String(SPLIT_CONSTRAINTS_TEXT_SETS) + " ")
+
+
+def split_constraints_sets_tail(features: List[Int], counts: List[Int], missing: List[Int]) -> String:
+    """(lane w1070) The words of a format-3 request after its groups, with
+    their leading space: ` S (feature count missing){S}`. One body for the
+    packer (no column yet: " 0") and for the fit, which writes its own columns
+    in the packed tail's place. Once per fit."""
+    var text = String(" ") + String(len(features))
+    for k in range(len(features)):  # driver-loop: over the fit's category-set columns (once per fit)
+        text += " " + String(features[k]) + " " + String(counts[k]) + " " + String(missing[k])
     return text^
 
 

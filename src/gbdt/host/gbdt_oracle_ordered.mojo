@@ -3209,7 +3209,7 @@ def gbdt_ordered_host_fit(
             x_colmajor, y, n_rows, n_features, params, flags,
             opts.permutation_count, -1, opts.permutation_block,
             eval.x_colmajor, eval.n_rows, max_ctr_complexity, grid, pidx,
-            test_cindex, cat_one_hot, cat_tables, cat_tree_state,
+            test_cindex, cat_one_hot, cat_tables, cat_tree_state, List[GbdtHostGrid](),
         )
         n_cols = shape.n_columns
         cat_base_columns = shape.n_base_columns

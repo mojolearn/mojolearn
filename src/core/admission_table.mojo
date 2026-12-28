@@ -117,11 +117,17 @@ comptime TABLE_CELL_OTHER = 8      # a cell of any other kind
 #: the words of one keyed feature's info row (`MemberCall.x_text_info`): feature, then (why, row, where) as a
 #: number, then (why, row, where) as a category; why 0 = nothing refuses it in that role. Then (lane w938a) the feature
 #: AS GIVEN in the caller's table, whatever order or selection of its columns this X is, and 1 when a piece of it is
-#: fixed-width text (text in every cell, even one that spells a number), else 0. After the last keyed feature's
-#: row comes ONE word more, the address of the caller's `mojolearn_table` (lane w938: `table_column_texts` reads it)
-comptime TABLE_INFO_WORDS = 9
+#: fixed-width text (text in every cell, even one that spells a number), else 0. Then (audit w1070a) 1 when the
+#: caller's table gives the column AS A CATEGORICAL, whatever its categories are (a CODES piece: a pandas Categorical,
+#: R's factor, Julia's CategoricalArray; or an Arrow dictionary, of text or of numbers: a Polars Categorical / Enum,
+#: a pyarrow dictionary; a dictionary of numbers' feature is keyed for this word), else 0: the column's KIND as the table states it, for whoever reads a column's kind off its dtype
+#: (scikit-learn's categorical_features='from_dtype': gbdt/gbdt_member.mojo `_sk_dtype_columns`). After the last keyed
+#: feature's row comes ONE word more, the address of the caller's `mojolearn_table` (lane w938: `table_column_texts`
+#: reads it)
+comptime TABLE_INFO_WORDS = 10
 comptime TABLE_INFO_GIVEN = 7
 comptime TABLE_INFO_FIXED = 8
+comptime TABLE_INFO_CATEGORICAL = 9
 comptime TABLE_WHY_NONE = 0
 comptime TABLE_WHY_NOT_NUMBER = 1        # a text, None or other cell in a numeric column
 comptime TABLE_WHY_TEXT_NOT_NUMBER = 2   # a fixed-width text cell that does not spell a number
@@ -532,6 +538,14 @@ comptime _ARROW_F16 = 3
 comptime _ARROW_F32 = 4
 comptime _ARROW_F64 = 5
 comptime _ARROW_BOOL = 6
+
+
+def _arrow_is_dictionary(schema: Int) -> Bool:
+    """(audit w1070a) Whether an ARROW piece's schema is a dictionary's (a categorical column as its table states it:
+    a Polars Categorical / Enum, a pyarrow dictionary, of text or of numbers). False for no schema. One word read."""
+    if schema == 0:
+        return False
+    return Int(_I64P(unsafe_from_address=schema)[unsafe_offset=_SCHEMA_DICTIONARY]) != 0
 
 
 def _arrow_number_kind(schema: Int, mut width: Int) -> Int:
@@ -1029,8 +1043,13 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
         covered[feature] = checked_add(covered[feature], piece_rows, "a table column's piece rows")
         var number_width = 0
         if kind != TABLE_COLUMN_NUMBERS and not (kind == TABLE_COLUMN_ARROW
-                                                 and _arrow_number_kind(Int(w[unsafe_offset=5]), number_width) != 0):
-            # (audit doors-data K: a numeric Arrow piece is numbers, as a NUMBERS piece: its feature stays unkeyed)
+                                                 and _arrow_number_kind(Int(w[unsafe_offset=5]), number_width) != 0
+                                                 and not _arrow_is_dictionary(Int(w[unsafe_offset=5]))):
+            # (audit doors-data K: a numeric Arrow piece is numbers, as a NUMBERS piece: its feature stays unkeyed.
+            # audit w1070a: not a DICTIONARY of numbers, which the table gives as a categorical: its feature is
+            # keyed, as a pandas Categorical of numbers (a CODES piece) always was, so its info row says so,
+            # TABLE_INFO_CATEGORICAL; its numbers and its keys are the decoded column's, `_arrow_numbers`. One word
+            # read an Arrow piece; a table without such a column is admitted as before)
             keyed_of[feature] = 0
     var keyed = 0
     var first_keyed = -1
@@ -1100,12 +1119,22 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
             if _arrow_number_kind(Int(w[unsafe_offset=5]), arrow_width) != 0:
                 # audit doors-data K (ADDITIONS): an Arrow-backed number column read as numbers (the old door's read)
                 _arrow_numbers(name, Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]), n, feature, dst, cols, kdst)
+                # (audit w1070a) a dictionary of numbers is a categorical column too, whatever its categories are
+                # (scikit-learn's 'from_dtype' reads the dtype, not the categories' kind); its feature is keyed (above)
+                if n > 0 and k >= 0 and _arrow_is_dictionary(Int(w[unsafe_offset=5])):
+                    ip[unsafe_offset=k * TABLE_INFO_WORDS + TABLE_INFO_CATEGORICAL] = Int64(1)
             else:
                 _arrow(name, Int(w[unsafe_offset=4]), Int(w[unsafe_offset=5]), n, feature, kdst)
                 _fill_nan(n, dst, cols)
                 got.num_why = TABLE_WHY_ARROW_OUTSIDE
+                # (audit w1070a) a dictionary of text is a categorical column (TABLE_INFO_CATEGORICAL); `_arrow` has
+                # proved the schema. One word read a piece
+                if n > 0 and _arrow_is_dictionary(Int(w[unsafe_offset=5])):
+                    ip[unsafe_offset=k * TABLE_INFO_WORDS + TABLE_INFO_CATEGORICAL] = Int64(1)
         else:
             got = _codes(name, w, n, feature, dst, cols, kdst)
+            if n > 0:  # (audit w1070a) a CODES piece is a categorical column; its feature is keyed (no NUMBERS piece)
+                ip[unsafe_offset=k * TABLE_INFO_WORDS + TABLE_INFO_CATEGORICAL] = Int64(1)
             if got.num_why == TABLE_WHY_OVERFLOW or got.key_why == TABLE_WHY_OVERFLOW:
                 var row = got.num_row if got.num_why == TABLE_WHY_OVERFLOW else got.key_row
                 raise Error(table_refusal(name, TABLE_WHY_OVERFLOW, row, TABLE_WHERE_CATEGORIES, feature))

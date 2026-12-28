@@ -1,0 +1,7 @@
+--- a/gbdt/methods/greedy_subsets_searcher/set_split_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/set_split_body.mojo
+@@ -193,3 +193,3 @@
+     if word >= Int32(0) and Int(word) == unseen_code and cells == unseen_code and cells < SET_CODES:
+-        return cells
++        return -1  # SABOTAGE w1070a-spare-code-unread: the missing value of a column of 255 categories has no sums: it never enters a node's search
+     return -1
