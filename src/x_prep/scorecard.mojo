@@ -2638,9 +2638,10 @@ def sc_logit_factor_unit(pf: Int, icpt: Int, lam: Float32, hmat: ScF, work: ScF,
     status[unsafe_offset=0] = Int32(0)
 
 
-def sc_logit_leverage_unit(i: Int, x: ScF, pf: Int, icpt: Int, cov_type: Int, work: ScF, wrow: ScF):
-    """Row i's residual for the meat of HC2 or HC3: r / sqrt(1 - h) or r / (1 - h), where h = w z' H^-1 z = w |L^-1 z|^2 is
-    the row's leverage in the weighted regression the fit ends on (w its weight, L^-1 of `sc_logit_factor_unit`)."""
+@always_inline
+def sc_logit_leveraged(i: Int, x: ScF, pf: Int, icpt: Int, cov_type: Int, work: ScF, weight: Float32, r: Float32) -> Float32:
+    """Row i's residual r for the meat of HC2 or HC3: r / sqrt(1 - h) or r / (1 - h), where h = w z' H^-1 z = w |L^-1 z|^2 is
+    the row's leverage in the weighted regression the fit ends on (w its `weight`, L^-1 of `sc_logit_factor_unit`)."""
     var k = pf + icpt
     var linv = work.unsafe_offset(k * k)
     var h = Float32(0)
@@ -2649,9 +2650,14 @@ def sc_logit_leverage_unit(i: Int, x: ScF, pf: Int, icpt: Int, cov_type: Int, wo
         for a in range(qx + 1):
             s = add(s, mul(linv[unsafe_offset=qx * k + a], _z(x, i, pf, icpt, a)))
         h = add(h, mul(s, s))
-    var left = max(sub(Float32(1), mul(wrow[unsafe_offset=SC_LOGIT_ROW * i], h)), Float32(0))
-    var r = wrow[unsafe_offset=SC_LOGIT_ROW * i + 1]
-    wrow[unsafe_offset=SC_LOGIT_ROW * i + 1] = div(r, sqrtf(left) if cov_type == SC_COV_HC2 else left)
+    var left = max(sub(Float32(1), mul(weight, h)), Float32(0))
+    return div(r, sqrtf(left) if cov_type == SC_COV_HC2 else left)
+
+
+def sc_logit_leverage_unit(i: Int, x: ScF, pf: Int, icpt: Int, cov_type: Int, work: ScF, wrow: ScF):
+    """Row i's residual in its words as the meat of HC2 or HC3 takes it (`sc_logit_leveraged`)."""
+    wrow[unsafe_offset=SC_LOGIT_ROW * i + 1] = sc_logit_leveraged(
+        i, x, pf, icpt, cov_type, work, wrow[unsafe_offset=SC_LOGIT_ROW * i], wrow[unsafe_offset=SC_LOGIT_ROW * i + 1])
 
 
 @always_inline
