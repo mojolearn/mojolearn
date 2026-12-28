@@ -302,7 +302,7 @@ from x_decomp.decomp_factor_api import (
     LDARequest, lda_call, LDA_REFUSAL_FIT, LDA_REFUSAL_TRANSFORM, LDA_REFUSAL_PARTIAL_FIT,
 )
 from x_decomp.decomp_entry_table import decomp_table_call
-from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_FREE, XD_DEV_UPLOAD
+from x_decomp.descriptor_schema import XD_DEV_ALLOC, XD_DEV_DOWNLOAD, XD_DEV_FREE, XD_DEV_UPLOAD
 from x_decomp.jl_run import jl_bound
 from x_decomp.ipca_run import ipca_batch_size, ipca_check_features, ipca_check_inverse, ipca_reads_previous
 from x_decomp.fa_native_run import (
@@ -322,10 +322,10 @@ from core.member_history import fit_option  # lane w749b: FactorAnalysis' svd_me
 # lane w749b: Isomap's and LocallyLinearEmbedding's neighbors_algorithm='kd_tree' / 'ball_tree' through the one
 # neighbour-search entry
 from cluster.neighbor_words import (
-    NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_name, neighbor_algorithm_refuse, neighbor_tree_serves,
-    neighbor_kept_word, neighbor_radius_word,
+    NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse, neighbor_tree_serves,
 )
-from cluster.seam_neighbor_tree import seam_neighbor_tree_knn_f32
+from cluster.seam_neighbor_tree import seam_neighbor_tree, seam_neighbor_tree_drop
+from cluster.tree_state import NEIGHBOR_EXEC_COLUMN, NEIGHBOR_EXEC_KEPT, StateTree  # lane w997: the tree a state holds
 from core.host_finite_scan import host_all_finite_f32
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 from x_decomp.nmf_words import NMF_INIT_NNDSVD, NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
@@ -573,6 +573,11 @@ comptime XDECOMP_BLOCK_MBNMF_ERROR = MEMBER_BLOCK_FAMILY + 4102
 #: BernoulliRBM gibbs' answer (audit w743a): EXPORT by name only, the last call's visible rows, rows x n_features_in_
 #: bytes 0 or 1 (MEMBER_U8, scikit-learn's boolean array).
 comptime XDECOMP_BLOCK_RBM_DRAWN = MEMBER_BLOCK_FAMILY + 4103
+#: Isomap and LocallyLinearEmbedding `execution_` (audit w997a): EXPORT by name only, a view of the state's
+#: NEIGHBOR_EXEC_KEPT int32 words about its last neighbour search (cluster/tree_state.mojo StateTree.report); refused in
+#: Python's words while no search has run (a loaded model before its first transform). Never an index block: a save and
+#: the digest do not read it.
+comptime XDECOMP_BLOCK_EXECUTION = MEMBER_BLOCK_FAMILY + 4104
 
 comptime XDECOMP_ROUTE_RESIDENT = 1
 comptime XDECOMP_ROUTE_NMF_INVERSE = 2
@@ -594,7 +599,7 @@ comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 
 
-struct XDecompMemberSlot(Copyable, Movable, Defaultable):
+struct XDecompMemberSlot(Movable, Defaultable):
     var words: List[Float64]
     var fitted: Bool
     var count: Int
@@ -655,14 +660,14 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     # FastICA's last fit raised an eigenvalue of the 'eigh' whitening to its floor (audit w768a; `_export_notices`);
     # False for every other kind and after a load.
     var ica_floored: Bool
-    # Isomap / LocallyLinearEmbedding under a tree word (lane w997): the key under which the neighbour-search entry
-    # keeps this state's tree between calls (`_mani_kept`: the state's handle), 0 none kept. NOT one of the fitted
-    # words (`clear` leaves it): `_release` and `_free` drop the tree by it and zero it, so a kept tree never
-    # outlives the rows it was built over.
-    var tree_key: Int
+    # Isomap / LocallyLinearEmbedding under a tree word (lane w997): THE TREE over the fitted rows, built by the fit and
+    # walked by every transform (`_mani_tree_ask`), and the words of `execution_` (cluster/tree_state.mojo StateTree).
+    # NOT one of the fitted words (`clear` leaves it, as it leaves the handles): `_release` and `_free` drop it, so it
+    # never outlives the rows it was built over. Empty for every other kind. Move-only, and so is the slot.
+    var tree: StateTree
 
     def __init__(out self):
-        self.tree_key = 0
+        self.tree = StateTree()
         self.words = List[Float64]()
         self.fitted = False
         self.count = 0
@@ -729,7 +734,7 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
 # to the store's cell; the store became MemberStoreTable[XDecompMemberSlot]). V6: slot als_ids / als_scores /
 # als_found (lane AUDIT-P3-M-XDEC); V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3:
 # users / release_owed (lane FZ).
-# V13 / 13 (lane w997): slot tree_key (the tree an Isomap or LocallyLinearEmbedding state has kept by the entry).
+# V13 / 13 (lane w997): slot tree (the tree an Isomap or LocallyLinearEmbedding state holds, and its execution_).
 comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV13", 13, "XDecomp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -812,8 +817,10 @@ def _free(handle: Int) raises:
     state freed after the unlock (the device free is the kernel's, never under this store's lock), as before."""
     var gone = _STORE.release(handle)
     var pool = len(gone.words) > 0 and _pooled(gone.kind())
-    _free_handles(gone.handle_entry, gone.handles, pool)
-    _mani_kept_drop(gone.tree_key)  # lane w997: a tree the entry kept for this state goes with it (0: one compare)
+    try:
+        _free_handles(gone.handle_entry, gone.handles, pool)
+    finally:
+        seam_neighbor_tree_drop(gone.tree)  # lane w997: the state's tree and its device words (none: one compare)
 
 
 def _release(slot: _Slot) raises:
@@ -822,11 +829,12 @@ def _release(slot: _Slot) raises:
     var entry = slot[].handle_entry
     slot[].handles = List[Int](length=_HANDLES, fill=-1)
     slot[].handle_entry = entry_ref_unresolved()
-    _free_handles(entry, held, _pooled(slot[].kind()))
-    # lane w997: a tree the entry kept for this state was built over the rows that are about to change
-    var kept = slot[].tree_key
-    slot[].tree_key = 0
-    _mani_kept_drop(kept)
+    # lane w997: the state's tree was built over the rows that are about to change (none: one compare)
+    try:
+        seam_neighbor_tree_drop(slot[].tree)
+        slot[].tree.started()
+    finally:
+        _free_handles(entry, held, _pooled(slot[].kind()))
 
 
 # THE REFIT RELEASE (lane FZ, wave 6). The old doors' refit dropped the model's resident record before the fit
@@ -4213,106 +4221,111 @@ def _mani_tree_code(kind: Int) -> Int:
     return -1
 
 
-def _mani_tree_rows(call: _Call, mut run: MRun, m: Int) raises -> Int:
-    """The host address of a tree-word fit's or transform's rows: the caller's own words when they are the whole host X
-    (nothing moves), else the kit matrix's (a fold taken on the device, or a hand-off X, comes down once)."""
-    if call[].row_index.rows == 0 and call[].x.data > 0:
+def _mani_rows_word(call: _Call, mut run: MRun, k: Int, a: Int, given: Bool, mut held: HandedSlot) raises -> Int:
+    """The address word a tree reads matrix `a`'s rows at (lane w997, audit w997a), nothing brought to the host for it on
+    a GPU library:
+      `given` (a is this call's X) and the call has no row index: the caller's own words, a host address, or the word
+      of the slot a device step left X in;
+      a matrix on the device (a fold taken there, a fitted matrix the fit left there): one device-to-device copy into a
+      slot `held` makes and owns, whose word is answered (the kit's download writes a slot: x_decomp/resident.mojo
+      `dev_download_run`). THE CALLER names `held` again after the tree's call;
+      else the kit's host words."""
+    if given and call[].row_index.rows == 0 and call[].x.data != 0:
         return call[].x.data
-    return run.addr(m)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if run.images[k].resident and run.on_dev(a) and member_handoff_route(call[].route):
+            var word = held.make(call[].route, run.r(a), run.c(a))
+            _ = run.hcall(k, XD_DEV_DOWNLOAD, [word], [run.device(k, a), run.n(a)])
+            return word
+    return run.addr(a)
 
 
-def _mani_tree_knn(call: _Call, mut run: MRun, k: Int, estimator: String, word: Int, rows_address: Int, n: Int,
-                   d: Int, queries_address: Int, nq: Int, nn_asked: Int, others: Bool, kind: Int,
-                   power: Float64, kept_key: Int = 0, radius: Float64 = -1.0) raises -> Tuple[Int, Int]:
-    """`kept_key` and `radius` (lane w997; OPEN_WORK E2 "the tree words: left"):
-    - `kept_key` above 0 (the state's handle: `_mani_kept`): THE TREE IS KEPT between calls under that key by the
-      entry (cluster/neighbor_search.mojo THE KEPT FORM), so a transform walks the tree its fit built, where each
-      transform built it again; a fit (`others`) always builds. The state drops its key at its next fit, import and
-      free (`_mani_kept_drop`).
-    - `radius` at least 0: THE RADIUS FORM, Isomap(radius=..., neighbors_algorithm=<tree>): the rows within `radius`
-      of each query from ONE radius query of the tree, in THE PADDED FORM (the entry's `_tree_radius_padded`): the
-      two matrices are nq x W, W = n (n - 1 with `others`), each row its neighbours ascending, the places after the
-      last repeating the first (-1 and 0 for a query with none). `nn_asked` is then not read.
-
-    THE NEIGHBOURS OF A TREE WORD (lane w749b; AGENTS.md part 2 "A name runs what it names"; Isomap and
+def _mani_tree_ask(slot: _Slot, call: _Call, mut run: MRun, k: Int, estimator: String, word: Int, fitted: Int,
+                   queries: Int, nn: Int, kind: Int, power: Float64,
+                   radius: Float64 = -1.0) raises -> Tuple[Int, Int]:
+    """THE NEIGHBOURS OF A TREE WORD (lane w749b; AGENTS.md part 2 "A name runs what it names"; Isomap and
     LocallyLinearEmbedding with neighbors_algorithm='kd_tree' / 'ball_tree': scikit-learn's
-    `NearestNeighbors(algorithm=neighbors_algorithm)`). The tree of `word` is built over the `n` x `d` fitted host
-    rows at `rows_address` (scikit-learn's default leaf size, 30: these estimators have no leaf_size) on this
-    library's column through the one neighbour-search entry (cluster/neighbor_search.mojo); ONE k-NN query of `nn`
-    gives the neighbours of the `nq` query rows at `queries_address`, or with `others` each fitted row's nearest
-    OTHER rows (a fit: the walk leaves a row out of its own); the tree is dropped. The answer comes back as two
-    kit matrices nq x nn in the form the fit's own search gives them (`MRun.graph_knn`): the row numbers as exact
-    floats (written so by the search) and the distances. A metric no tree searches is refused by name. The
-    fit's later stages and the transform's are unchanged. Once per fit or transform call."""
+    `NearestNeighbors(algorithm=neighbors_algorithm)`), from the tree THE STATE HOLDS (lane w997: `slot.tree`,
+    cluster/tree_state.mojo): a fit builds it over its rows, a transform walks it. The kit matrices `fitted` (the rows
+    the tree is over) and `queries` (-1: a fit, each fitted row asks for its nearest OTHER rows). One query, on this
+    library's column, through cluster/seam_neighbor_tree.mojo; scikit-learn's default leaf size, 30 (these estimators
+    have no leaf_size). The fitted rows are handed over only for a build: a transform whose tree stands reads none of
+    them (before, a GPU library's first transform brought them down, and every transform scanned them).
+
+    The answer is the kit's own form:
+      the `nn` nearest (`radius` below 0): two matrices nq x nn, the row numbers as exact floats and the distances
+      (`MRun.graph_knn`'s); LocallyLinearEmbedding reads the row numbers only, and its distances are neither asked of
+      the tree nor made (-1);
+      Isomap(radius=...) (`radius` at least 0; `nn` is not read): no row numbers (-1) and the nq x n distances in THE
+      DENSE FORM, positive infinity beyond the radius (cluster/neighbor_search.mojo `_tree_radius_dense`).
+    A GPU library's answer STAYS ON THE DEVICE (OPEN_WORK E2 (1)): the tree writes each matrix into a slot OWNED HERE,
+    and it becomes a device matrix of the kit by one device-to-device copy (the kit's upload reads a slot's word:
+    x_decomp/device.mojo `_up_into`; it waits, so a slot is done with when it is named below and freed).
+
+    A metric no tree searches is refused by name. The rows are finite: the kit tested the call's X when it took it, and
+    a loaded model's rows are tested before its first build. Once per fit or transform call."""
+    var fit = queries < 0
+    var lle = estimator == "LocallyLinearEmbedding"
+    var by_radius = radius >= 0.0
+    var n = run.r(fitted)
+    var d = run.c(fitted)
+    var nq = n if fit else run.r(queries)
     var code = _mani_tree_code(kind)
     if not neighbor_tree_serves(word, code):
         var name = String("precomputed") if kind == -2 else String("cosine")
         neighbor_algorithm_refuse(estimator, word, name)
-    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=rows_address), n * d):
-        raise Error("X: input must be finite; NaN/inf are unsupported")
-    # the answer's width and the two words of the seam that name the form (once a call)
-    var nn = nn_asked
-    var k_word = nn_asked
-    if radius >= 0.0:
-        nn = n - 1 if others else n
-        k_word = neighbor_radius_word(radius)
-    var leaf_word = neighbor_kept_word(kept_key) if kept_key > 0 else 30
-    if nq < 1 or nn < 1:
+    if nq < 1 or n < 1 or (nn < 1 and not by_radius):
         raise Error(estimator + ": a nonempty two-dimensional input is required")
+    if not by_radius and nn > (n - 1 if fit else n):
+        raise Error("Expected n_neighbors <= n_samples_fit, but n_neighbors = " + String(nn) + ", n_samples_fit = "
+                    + String(n) + ", n_samples = " + String(nq))
     if n > F32_INDEX_MAX:
         raise Error("member ABI: a tree's row number does not fit the kit's float index")
+    var rows_slot = HandedSlot()
+    var query_slot = HandedSlot()
+    var rows_word = 0
+    if fit or not slot[].tree.answers(word, n, d, code, power):
+        rows_word = _mani_rows_word(call, run, k, fitted, fit, rows_slot)
+        if not fit and rows_word > 0 and not host_all_finite_f32(
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=rows_word), n * d):
+            raise Error("X: input must be finite; NaN/inf are unsupported")
+    var query_word = rows_word if fit else _mani_rows_word(call, run, k, queries, True, query_slot)
+    var width = n if by_radius else nn
+    var idx = -1
+    var dst = -1
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if run.images[k].resident and member_handoff_route(call[].route):
-            # lane w997 (OPEN_WORK E2 (1)): THE NEIGHBOURS STAY ON THE DEVICE. The tree writes the two matrices into
-            # two slots OWNED HERE (the row numbers as the kit's exact float32), and each becomes a device matrix of
-            # the kit by one device-to-device copy (the kit's upload reads a slot's word: x_decomp/device.mojo
-            # `_up_into`; it waits, so the slots are done with when they are named below and freed). Before: both
-            # came down into the kit's host words and went up again at the first device stage that read them.
-            # LocallyLinearEmbedding reads the row numbers only: its distances are not asked of the tree (0) and no
-            # matrix is made for them (-1; before, n x nn distances came down and nobody read them).
-            var lle = estimator == "LocallyLinearEmbedding"
             var idx_slot = HandedSlot()
             var dst_slot = HandedSlot()
-            var idx_word = idx_slot.make(call[].route, nq, nn)
-            var dst_word = 0
-            if not lle:
-                dst_word = dst_slot.make(call[].route, nq, nn)
-            seam_neighbor_tree_knn_f32(lle, word, leaf_word, rows_address, n, d, code, power,
-                                       rows_address if others else queries_address, nq, k_word, others, dst_word,
-                                       idx_word)
-            var count = nq * nn
-            var idx_dev = run.dout(k, nq, nn)  # (pool ids of image k, returned at the run's close as every `dout`)
-            _ = run.hcall(k, XD_DEV_UPLOAD, [idx_word], [run.did_of(idx_dev), count])
-            var dst_dev = -1
-            if not lle:
-                dst_dev = run.dout(k, nq, nn)
-                _ = run.hcall(k, XD_DEV_UPLOAD, [dst_word], [run.did_of(dst_dev), count])
+            var idx_word = 0 if by_radius else idx_slot.make(call[].route, nq, width)
+            var dst_word = 0 if lle else dst_slot.make(call[].route, nq, width)
+            seam_neighbor_tree(slot[].tree, lle, word, rows_word, n, d, code, power, query_word, nq, nn, radius, fit,
+                               dst_word, idx_word)
+            _ = rows_slot^  # the tree's build and its query waited: their rows are read
+            _ = query_slot^
+            # (pool ids of image k, returned at the run's close as every `dout`)
+            if idx_word < 0:
+                idx = run.dout(k, nq, width)
+                _ = run.hcall(k, XD_DEV_UPLOAD, [idx_word], [run.did_of(idx), nq * width])
+            if dst_word < 0:
+                dst = run.dout(k, nq, width)
+                _ = run.hcall(k, XD_DEV_UPLOAD, [dst_word], [run.did_of(dst), nq * width])
             _ = idx_slot^  # each copy was waited for inside the kit's upload
             _ = dst_slot^
-            return (idx_dev, dst_dev)
-    # the search writes the kit's own two matrices, the row numbers as the kit's float32 (audit w761: three lists, a cast
-    # on the host's cores and two copies stood in between, on a GPU library too)
-    var idx = run.zeros(nq, nn)
-    var dst = run.zeros(nq, nn)
-    seam_neighbor_tree_knn_f32(estimator == "LocallyLinearEmbedding", word, leaf_word, rows_address, n, d, code,
-                               power, rows_address if others else queries_address, nq, k_word, others,
-                               run.addr(dst), run.addr(idx))
+            return (idx, dst)
+    # the search writes the kit's own matrices, the row numbers as the kit's float32 (audit w761: three lists, a cast on
+    # the host's cores and two copies stood in between, on a GPU library too)
+    if not by_radius:
+        idx = run.zeros(nq, width)
+    if not lle:
+        dst = run.zeros(nq, width)
+    var idx_at = run.addr(idx) if idx >= 0 else 0
+    var dst_at = run.addr(dst) if dst >= 0 else 0
+    seam_neighbor_tree(slot[].tree, lle, word, rows_word, n, d, code, power, query_word, nq, nn, radius, fit, dst_at,
+                       idx_at)
+    _ = rows_slot^
+    _ = query_slot^
     return (idx, dst)
-
-
-def _mani_kept(slot: _Slot, call: _Call) -> Int:
-    """The key under which this state's tree is kept between calls (lane w997): the state's handle, remembered in
-    the state so that its next fit, import and free drop the tree (`_mani_kept_drop`). One store a tree-word call."""
-    slot[].tree_key = call[].state
-    return call[].state
-
-
-def _mani_kept_drop(key: Int) raises:
-    """The tree kept under `key` dropped by the entry (THE KEPT FORM's drop: no row, no query): the state's fitted
-    rows are about to change, or the state is freed. 0: nothing was kept (one compare)."""
-    if key > 0:
-        seam_neighbor_tree_knn_f32(False, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_kept_word(key), 0, 0, 0, 0, 2.0, 0, 0,
-                                   0, False, 0, 0)
 
 
 def _fit_iso(slot: _Slot, call: _Call) raises:
@@ -4345,34 +4358,21 @@ def _fit_iso(slot: _Slot, call: _Call) raises:
         var tree_word = Int(slot[].words[XDECOMP_ISOMAP_ALGORITHM_WORD])
         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
             # lane w749b: neighbors_algorithm='kd_tree' / 'ball_tree' (NEW word 12: 2 / 3): the fit's neighbours are
-            # that tree's (`_mani_tree_knn`); one compare per fit for 'auto' and 'brute', whose fit is the call it was
-            # lane w997: the fit's tree is KEPT for the state's transforms (`_mani_kept`), and a radius model is served
-            var key = _mani_kept(slot, call)
-            if plan.use_radius:
-                # Isomap(radius=..., neighbors_algorithm=<tree>) (it was refused: "no entry for a tree's radius lists
-                # yet"): scikit-learn's `radius_neighbors_graph(nbrs_, radius, mode='distance')`. ONE radius query of
-                # the tree gives each row's other rows within the radius in the padded form, rows x (rows - 1), which
-                # the graph stage reads as it reads a k-NN answer: one graph cell a place, W[i, j] = the distance
-                # (the cell `radius_cell` writes for the same pair), a repeated place writing its cell again, a
-                # place of -1 skipped (x_decomp/graph_cells.mojo `knn_dense_row`). The same graph as the
-                # brute-force cut's, from the tree; the later stages are unchanged.
-                if rows < 2:
-                    raise Error("ValueError: mojolearn Isomap: a radius graph needs at least 2 samples, got "
-                        + String(rows))
-                var given = _mani_tree_knn(call, run, k, estimator, tree_word, _mani_tree_rows(call, run, m), rows,
-                                           features, 0, rows, 0, True, plan.kind, plan.pw, key, plan.radius)
-                plan.given_idx = given[0]
-                plan.given_dst = given[1]
-                plan.use_radius = False
-                plan.nn = run.c(given[0])  # the padded width, rows - 1: below the rows, as the graph stage asks
-            else:
-                if plan.nn >= rows:
-                    raise Error("Expected n_neighbors <= n_samples_fit, but n_neighbors = " + String(plan.nn + 1)
-                                + ", n_samples_fit = " + String(rows) + ", n_samples = " + String(rows))
-                var given = _mani_tree_knn(call, run, k, estimator, tree_word, _mani_tree_rows(call, run, m), rows,
-                                           features, 0, rows, plan.nn, True, plan.kind, plan.pw, key)
-                plan.given_idx = given[0]
-                plan.given_dst = given[1]
+            # that tree's (`_mani_tree_ask`); one compare per fit for 'auto' and 'brute', whose fit is the call it was
+            # lane w997: the fit's tree stays in the state for its transforms, and a radius model is served
+            # (scikit-learn's `radius_neighbors_graph(nbrs_, radius, mode='distance')`; it was refused: "no entry for a
+            # tree's radius lists yet"): ONE radius query of the tree gives the rows x rows distances cut at the radius,
+            # and the graph stage reads them where it read all the pairwise distances (x_decomp/graph_cells.mojo
+            # `radius_cell`: a row is not its own neighbour, a zero distance keeps its edge)
+            if not plan.use_radius and plan.nn >= rows:
+                raise Error("Expected n_neighbors <= n_samples_fit, but n_neighbors = " + String(plan.nn + 1)
+                            + ", n_samples_fit = " + String(rows) + ", n_samples = " + String(rows))
+            var given = _mani_tree_ask(slot, call, run, k, estimator, tree_word, m, -1, plan.nn, plan.kind, plan.pw,
+                                       plan.radius if plan.use_radius else -1.0)
+            plan.given_idx = given[0]
+            plan.given_dst = given[1]
+        else:
+            slot[].tree.ran_brute()
         var fit = iso_fit_run(run, k, m, plan)
         var nc = run.c(fit.em)
         if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -4449,38 +4449,17 @@ def _query_iso(slot: _Slot, call: _Call) raises:
         st.iv = _mani_fitted(slot, call, run, _ISO_IV)
         var tree_word = Int(w[unsafe_offset=XDECOMP_ISOMAP_ALGORITHM_WORD])
         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
-            # lane w749b: a tree word's transform takes the queries' neighbours from that tree (`_mani_tree_knn`; a
-            # fitted matrix's host words are read, it does not move); one compare per call for 'auto' and 'brute'.
-            # lane w997: the tree is the one the fit built, KEPT by the entry under the state's key (built here
-            # only when none is kept: a loaded model's first transform), and a radius model is served.
-            var key = _mani_kept(slot, call)
-            if st.knn >= 0:
-                var given = _mani_tree_knn(call, run, k, estimator, tree_word, run.addr(st.fit_x), run.r(st.fit_x),
-                                           slot[].features, _mani_tree_rows(call, run, q), run.r(q), st.knn, False,
-                                           st.kind, st.pw, key)
-                st.given_idx = given[0]
-                st.given_dst = given[1]
-            else:
-                # the radius model: each query's fitted rows within the radius from one radius query of the tree,
-                # padded to the fitted rows (a repeat of a query's first neighbour changes no least value), which the
-                # transform's neighbour stage then reads; a query with none is refused in the radius transform's
-                # own words (the least row number is -1 only then: one word down)
-                var given = _mani_tree_knn(call, run, k, estimator, tree_word, run.addr(st.fit_x), run.r(st.fit_x),
-                                           slot[].features, _mani_tree_rows(call, run, q), run.r(q), 0, False,
-                                           st.kind, st.pw, key, st.radius)
-                if run.at(run.reduce(k, given[0], 2), 0) < 0.0:
-                    var width = run.c(given[0])
-                    var found = run.ptr(given[0])
-                    var first = 0
-                    for i in range(run.r(q)):  # cpu-route: the refusal names the first query row with no fitted row in reach
-                        if Float64(found[unsafe_offset=i * width]) < 0.0:
-                            first = i
-                            break
-                    raise Error("Isomap.transform: query row " + String(first) + " has no training row within radius "
-                                + st.radius_text)
-                st.given_idx = given[0]
-                st.given_dst = given[1]
-                st.knn = run.c(given[0])
+            # lane w749b: a tree word's transform takes the queries' neighbours from that tree (`_mani_tree_ask`); one
+            # compare per call for 'auto' and 'brute'. lane w997: the tree is the one the fit built, which the state
+            # holds (built here only when none stands: a loaded model's first transform), and a radius model is served:
+            # its distances come cut at the radius and the radius transform reads them where it read all of them,
+            # refusing a query with no fitted row in reach in its own words (x_decomp/mani_decomp_run.mojo)
+            var given = _mani_tree_ask(slot, call, run, k, estimator, tree_word, st.fit_x, q, st.knn, st.kind, st.pw,
+                                       st.radius if st.knn < 0 else -1.0)
+            st.given_idx = given[0]
+            st.given_dst = given[1]
+        else:
+            slot[].tree.ran_brute()
         var out = iso_transform_run(run, k, q, st)
         _mani_out(call, run, out, estimator)
         _mani_keep(slot, call, run, st.fit_x, _ISO_FITX)
@@ -4577,11 +4556,12 @@ def _fit_lle(slot: _Slot, call: _Call) raises:
         var tree_word = Int(slot[].words[XDECOMP_LLE_ALGORITHM_WORD])
         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
             # lane w749b: neighbors_algorithm='kd_tree' / 'ball_tree' (NEW word 15: 2 / 3): the fit's neighbours are
-            # that tree's (`_mani_tree_knn`, euclidean); one compare per fit for 'auto' and 'brute'
-            # (lane w997: kept for the state's transforms)
-            var given = _mani_tree_knn(call, run, k, estimator, tree_word, _mani_tree_rows(call, run, m), n, features,
-                                       0, n, nn, True, 0, 2.0, _mani_kept(slot, call))
+            # that tree's (`_mani_tree_ask`, euclidean); one compare per fit for 'auto' and 'brute'
+            # (lane w997: the tree stays in the state for its transforms)
+            var given = _mani_tree_ask(slot, call, run, k, estimator, tree_word, m, -1, nn, 0, 2.0)
             plan.given_idx = given[0]
+        else:
+            slot[].tree.ran_brute()
         var fit = lle_fit_run(run, k, hk, m, plan)
         if fit.refusal == 1:
             raise Error("RuntimeError: LocallyLinearEmbedding: the shift-invert subspace iteration did not settle in "
@@ -4758,12 +4738,13 @@ def _query_lle(slot: _Slot, call: _Call) raises:
         var given_idx = -1
         var tree_word = Int(settings[unsafe_offset=XDECOMP_LLE_ALGORITHM_WORD])
         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
-            # lane w749b: a tree word's transform takes the queries' neighbours from that tree, built over the
-            # fitted rows for this call (`_mani_tree_knn`); one compare per call for 'auto' and 'brute'
-            var given = _mani_tree_knn(call, run, k, estimator, tree_word, run.addr(fit_x), run.r(fit_x),
-                                       slot[].features, _mani_tree_rows(call, run, q), run.r(q),
-                                       Int(settings[unsafe_offset=5]), False, 0, 2.0, _mani_kept(slot, call))
+            # lane w749b: a tree word's transform takes the queries' neighbours from that tree, the state's
+            # (`_mani_tree_ask`); one compare per call for 'auto' and 'brute'
+            var given = _mani_tree_ask(slot, call, run, k, estimator, tree_word, fit_x, q,
+                                       Int(settings[unsafe_offset=5]), 0, 2.0)
             given_idx = given[0]
+        else:
+            slot[].tree.ran_brute()
         var out = lle_transform_run(run, k, q, fit_x, em, Int(settings[unsafe_offset=5]), settings[unsafe_offset=7], given_idx)
         _mani_out(call, run, out, estimator)
         _mani_keep(slot, call, run, fit_x, _LLE_FITX)
@@ -5400,6 +5381,13 @@ def _export(slot: _Slot, call: _Call) raises:
     if ((call[].block == XDECOMP_BLOCK_ALS_IDS or call[].block == XDECOMP_BLOCK_ALS_SCORES)
             and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and slot[].kind() == XDECOMP_KIND_ALS):
         _export_als_result(slot, call)  # recommend / similar_items' RESULT (lane AUDIT-P3-M-XDEC)
+        return
+    if (call[].block == XDECOMP_BLOCK_EXECUTION and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0
+            and (slot[].kind() == XDECOMP_KIND_ISOMAP or slot[].kind() == XDECOMP_KIND_LLE)):
+        if slot[].tree.report[NEIGHBOR_EXEC_COLUMN] == Int32(0):
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'execution_'")
+        call[].dst = MemberMatrix(Int(slot[].tree.report.unsafe_ptr()), 1, NEIGHBOR_EXEC_KEPT, MEMBER_I32)
+        call[].block = XDECOMP_BLOCK_EXECUTION
         return
     if slot[].kind() == XDECOMP_KIND_NMF:
         _export_nmf(slot, call)
