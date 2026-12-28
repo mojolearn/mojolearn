@@ -1,7 +1,7 @@
 diff --git a/ensemble/forest_inference_model.mojo b/ensemble/forest_inference_model.mojo
 --- a/ensemble/forest_inference_model.mojo
 +++ b/ensemble/forest_inference_model.mojo
-@@ -1073,7 +1073,7 @@
+@@ -1056,7 +1056,7 @@
              # word is a slot of the hand-off store (core/fold_x_device.mojo, as `x` above): the votes go there device
              # to device and none comes home (the copy waits; the status pair is read under the synchronize below, as
              # before). One compare for a prediction into host words, which runs the statements it ran

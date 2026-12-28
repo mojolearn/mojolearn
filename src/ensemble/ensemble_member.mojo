@@ -16639,7 +16639,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].vote_form.unsafe_ptr()), 1, len(slot[].vote_form), MEMBER_F64)
     elif block == META_BLOCK_EXECUTION and call[].flags != MEMBER_BLOCK_BY_INDEX:
         # lane w1027 (L15), by name only (never in the restore walk): a view of the hand-over's four report words about
-        # the last fit; zeros for a state whose fit used no estimator as it was given, and for a loaded one
+        # the last fit; zeros for a state whose fit used no estimator as it was given, and for a loaded one (their four
+        # words are made here, at the read: audit w1027a)
+        if len(slot[].handed.report) != FITTED_HAND_WORDS:
+            slot[].handed.begin()
         call[].dst = MemberMatrix(Int(slot[].handed.report.unsafe_ptr()), 1, FITTED_HAND_WORDS, MEMBER_I32)
     elif block == META_BLOCK_CAL and slot[].kind == META_CALIBRATED:
         call[].dst = MemberMatrix(Int(slot[].cal_words.unsafe_ptr()), 1, len(slot[].cal_words), MEMBER_F64)

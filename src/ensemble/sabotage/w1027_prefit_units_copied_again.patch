@@ -1,9 +1,9 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -13250,7 +13250,7 @@
-     every block of every kept estimator and freed the copies of the fit before. One scan of the few units set aside
-     (none at a first fit)."""
+@@ -13631,7 +13631,7 @@
+     adoption: it begins with `_prefit_drop`, which frees what was set aside) and `_prefit_from_fit` (a load into a
+     state that keeps none, so nothing was copied from any): a unit copied from other estimators is never handed on."""
      var key = u * FITTED_HAND_UNIT + kept
 -    var taken = slot[].handed.take(key)
 +    var taken = 0  # SABOTAGE w1027-prefit-units-copied-again: nothing is taken over, every fit copies each kept estimator again
