@@ -59,6 +59,12 @@
              {"method": "predict", "keywords": {"prediction_type": "LogProbability"}, "refusal": "prediction_type='LogProbability' needs a classification loss_function; this model was fitted with 'RMSE'", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 1]}]},
              {"method": "predict", "keywords": {"prediction_type": "Exponent"}, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 1]}]}]},
 
+  {"lane": "identity.w1057.logloss-partial-dependence", "old_case": "lane w1057: partial_dependence of a GradientBoosting Logloss model", "profile": "identity",
+   "note": "By hand, THE BINARY STUMP: partial_dependence of GradientBoosting reads the raw score, asked for by name, never the class predict answers by default. The stump reads its one feature alone, so every row put at 0 scores -1 and every row put at 1 scores 1/4, and so do their averages, exactly. Fault arm w1057-form-word-unread: the classes, 0 and 1: WRONG.",
+   "expect": [{"name": "grid_values.0", "values": [0.0, 1.0], "atol": 0}, {"name": "average", "values": [-1.0, 0.25], "atol": 0}, {"name": "notices", "absent": true}],
+   "estimator": "GradientBoosting.from_text", "construct": {"loss_function": "Logloss", "text": "format mojolearn-model 2\nfeatures 1 0\ntrees 1\nlosses 0\nbias 0.5/3fe0000000000000\nfeature 0 folds 1 one_hot 0 type float nan as_false borders 1 0.5/3f000000\ntree 0 depth 1 dim 1 weights 0\nsplit 0 0 0 0\nleaf 0 0 -1.5/bfc00000\nleaf 0 1 -0.25/be800000\n", "n_features_in": 1, "approx_dim": 1, "bias": 0.5}, "fit": false,
+   "calls": [{"function": "inspection.partial_dependence", "digest": true, "tamper": true, "values": [{"key": "estimator", "ref": "lane"}, {"key": "features", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, 0.0]}]}]},
+
   {"lane": "identity.w1057.aliases-taken", "old_case": "lane w1057: GradientBoosting(n_estimators=1, eta=0.5, max_depth=1, reg_lambda=0, objective='RMSE', random_state=0)", "profile": "identity",
    "note": "By hand: every parameter under CatBoost's other name for it: one tree of one split from the start 0, without a penalty, at the rate 1/2: the leaves are half the groups' means 0 and 8: 0 and 4. Any of them left out gives another number: a thousand trees reach 8, the penalty 3 gives 1.6, the rate 0.03 gives 0.24. Fault arm w1057-alias-dropped (an alias is left out without a word): WRONG.",
    "expect": {"values": [0, 4], "atol": 1e-5},

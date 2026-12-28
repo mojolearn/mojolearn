@@ -10,7 +10,13 @@ thing. The value is stored under CatBoost's name, and `get_params` reports that 
 built with `n_estimators=500` reports `iterations=500`.
 
 - A name is accepted in the constructor, in `set_params` and as a key of a search's grid.
-- Giving two names of one parameter raises `ValueError`, whatever the values.
+- Giving two names of one parameter raises `ValueError`, whatever the values. (In the constructor, a
+  parameter's own name at its default value counts as not given: `iterations=1000, n_estimators=8`
+  is 8 trees.)
+- Every language takes these names. A typed parameter, such as a struct field or a builder's setter,
+  has CatBoost's name only; the other names go through the language's open keywords: `**kwargs` in
+  Python, `...` in R, keywords in Julia, name-value pairs in MATLAB, `Params::kwargs` in C++, `set`
+  in Rust, `Set` in Go, `make` in Lean, and `kwargs_keys` with `kwargs_values` in Mojo.
 - A name that means something different in another library raises `ValueError` and names the
   parameter to use instead. It is never mapped.
 - `OrderedRMSE` accepts `num_boost_round`, `n_estimators` and `num_trees` for `iterations`,
