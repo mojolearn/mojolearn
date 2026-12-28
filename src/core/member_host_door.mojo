@@ -222,7 +222,7 @@ from core.member_host_sparse import (
 from core.member_partial_classes import (
     member_partial_takes_classes, member_partial_classes_named, member_partial_classes_split,
     member_partial_classes_refused, member_partial_classes_codes, member_partial_labels, member_labels_given_order,
-    member_labels_given_value, member_partial_classes_outputs,
+    member_labels_given_value, member_partial_classes_outputs, member_warm_same_classes,
 )
 from core.split_grid_words import split_grid_words  # lane untangle-front: moved unchanged out of model_selection/
 from core.member_names import member_feature_names
@@ -322,6 +322,7 @@ from core.member_host_make import (
     member_host_named_refusal, member_host_new_named, member_host_set_params_refusal, member_host_adopt,
 )
 from core.member_host_make import _fit_takes_labels, _has_stage, _aux_copy, _aux_view, _exported_words, _new_made
+from core.member_host_make import _warm_start_given
 
 
 def member_host_record(plan: MemberPlan, state: Int) raises -> MemberSchemaRecord:
@@ -1765,8 +1766,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             + String(call.y.cols) + ") instead.")
     if early:
         try:
+            # (the flag of MLPClassifier alone: one family compare a call of any other)
             partial_count = member_partial_labels(record.labels, True, classes_given, call.y, record.name, codes,
-                                                  classes)
+                                                  classes, plan.family == MEMBER_FAMILY_MLP and _warm_start_given(keys, values))
         finally:
             _partial_table_kept(classes, kept)
     var x_given = call.x.given()
@@ -1967,6 +1969,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 classes.append(MemberLabels(MEMBER_I64, columns^))
             else:
                 classes.append(member_labels_encode(call.y, est, codes, any_numbers))
+                if (plan.family == MEMBER_FAMILY_MLP and not partial and record.fitted and len(record.labels) == 1
+                        and _warm_start_given(keys, values)):
+                    # MLPClassifier(warm_start=True) goes on from its fit: the same classes, or scikit-learn's refusal.
+                    # One family compare for every other labelled fit
+                    member_warm_same_classes(record.labels[0], classes[0])
             if call.eval_y.given() and (plan.family == MEMBER_FAMILY_GBDT or plan.family == MEMBER_FAMILY_ENSEMBLE):
                 # (lane capi-root2, checks-a gap 3: an RFE over a GradientBoostingClassifier is handed the booster's
                 # raw eval labels too, core/member_fit_arrays.mojo `_forwarded_to`; coded here against RFE's classes,

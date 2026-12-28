@@ -18,6 +18,9 @@ from sequence.ops import TSA2_STL, TSA2_VAR
 from sequence.ops import FP, OP_STL, OP_SEG_SUMSQ, OP_LAMB_UPD, OP_LAMB_RATIO, OP_LAMB_BLK, OP_LAMB_SEGFOLD, OP_LAMB_CLIP, OP_LAMB_TRUST, OP_LAMB_APPLY_ALL, OP_THETA, OP_CROSTON, OP_ETS, OP_GARCH, OP_PROPHET_FEATURES, OP_PROPHET_FIT, OP_PROPHET_PREDICT, OP_DIVS, OP_FILL, OP_VAR_DESIGN, OP_COLSCALE, OP_CHOLSOLVE, OP_ROWSCALE, OP_VAR_FORECAST, OP_SUB, OP_SCALE, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_SGD, OPT_LION, OPT_SK_ADAM, OPT_SK_SGD, OPT_NADAM
 from sequence.recurrent import gemm
 from sequence.mlp_fit import MLPNet, MLPStep, MLPStepF32, mlp_fit_step, mlp_predict_step  # lane w951: the step's form
+from sequence.mlp import ACT_EXP, LOSS_POISSON  # lane w987
+from sequence.mlp_fit import SOLVER_LBFGS
+from sequence.mlp_lbfgs import mlp_fit_lbfgs_step
 from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars, opt_step
 from sequence.rnn_fit import rnn_fit  # lane untangle-nn: the fit loops moved unchanged to sequence/rnn_fit.mojo
 from sequence.rnn_fit import rnn_fit_stream  # lane stream-fits
@@ -683,7 +686,7 @@ def _mlp_net(ip: List[Int], at: Int, D: Int, O: Int, act: Int, out_act: Int) rai
             raise Error("mlp: every hidden layer needs at least one unit")
         sizes.append(h)
     sizes.append(O)
-    if act < 0 or act > 3 or out_act < 0 or out_act > 4:
+    if act < 0 or act > 3 or out_act < 0 or out_act > ACT_EXP:
         raise Error("mlp: unknown activation code")
     return MLPNet(sizes^, act, out_act)
 
@@ -706,9 +709,13 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     fp = [lr, beta1, beta2, eps, momentum, power_t, alpha, tol]. Returns n_iter.
     EARLY STOPPING (lane w698): twelve addresses (the checkpoint's five are 0 without one), the last two the N float32
     order words [training rows | held-out rows] and the max_iter float64 validation scores (out), and one more ip word
-    after the target-codes flag (then always given): the held-out row count."""
-    if ((len(addrs) != 4 and len(addrs) != 5 and len(addrs) != 10 and len(addrs) != 12) or len(fp) != 8
-            or len(ip) < 15):
+    after the target-codes flag (then always given): the held-out row count.
+    THE EXTENDED REQUEST (lane w987; loss 3 (Poisson) needs none of it): thirteen addresses, the twelve (each 0 where the
+    fit has none) and the N float32 sample weights (0: none), and two more ip words after the target-codes flag: the
+    held-out row count (0: none) and max_fun, solver 2's evaluation cap. Solver 2 (lbfgs) is served by this request only;
+    it reads neither the rate, the momenta, the batch, the shuffle words nor a checkpoint's addresses."""
+    if ((len(addrs) != 4 and len(addrs) != 5 and len(addrs) != 10 and len(addrs) != 12 and len(addrs) != 13)
+            or len(fp) != 8 or len(ip) < 15):
         raise Error("mlp_fit: invalid descriptor length")
     var N = ival(ip, 0)
     var D = ival(ip, 1)
@@ -720,8 +727,13 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     # cpu2-l11-neural: an optional trailing flag: 1 = Y holds N int32 class
     # codes and the one-hot target is built on the executor, 2 = the codes
     # are the (N, 1) float target.
+    var extended = len(addrs) == 13
     var early = len(addrs) == 12
-    if early:
+    if extended:
+        if len(ip) != n_ip + 3:
+            raise Error("mlp_fit: the hidden layer count does not match the sizes given")
+        early = ival(ip, n_ip + 1) != 0
+    elif early:
         if len(ip) != n_ip + 2:
             raise Error("mlp_fit: the hidden layer count does not match the sizes given")
     elif len(ip) != n_ip and len(ip) != n_ip + 1:
@@ -747,7 +759,17 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     # image's member store; only the device dispatch resolves it.
     if addrs[0] < 0 and not x_device:
         raise Error("mlp_fit: a device-store X needs the device image's dispatch")
-    var checkpoint = len(addrs) == 10 or (early and addrs[5] != 0)
+    var checkpoint = len(addrs) == 10 or (len(addrs) >= 12 and addrs[5] != 0)
+    var loss = ival(ip, 5)
+    var solver = ival(ip, 6)
+    var weights = Optional[FP](None)
+    if extended and addrs[12] != 0:
+        weights = Optional[FP](fptr(addrs[12], "sample_weight"))
+    var general = Bool(weights) or loss == LOSS_POISSON
+    if (loss == LOSS_POISSON) != (net.out_act == ACT_EXP) or loss < 0 or loss > LOSS_POISSON:
+        raise Error("mlp_fit: the loss code does not match the output activation")
+    if solver < 0 or solver > SOLVER_LBFGS or (solver == SOLVER_LBFGS and not extended):
+        raise Error("mlp_fit: unknown solver code")
     if checkpoint and (addrs[5] == 0 or addrs[7] == 0):
         raise Error("mlp_fit: missing optimizer checkpoint storage")
     # A WIDE form (lane w972; sequence/mlp_fit.mojo, the note above trait MLPStep: operand_format='float64') takes the
@@ -755,7 +777,30 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     comptime if S.WIDE:
         step.wide_reals(fp)
     var n_iter: Int
-    if early:
+    if solver == SOLVER_LBFGS:
+        n_iter = mlp_fit_lbfgs_step(
+            ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+            fptr(addrs[3], "loss_curve"), loss, max_iter, ival(ip, n_ip + 2), fval(fp, 6), fp[7], y_codes, addrs[4],
+            x_device, weights)
+    elif early and general:
+        n_iter = mlp_fit_step[True, True](
+            ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+            fptr(addrs[3], "loss_curve"), loss, solver, ival(ip, 7), ival(ip, 8) != 0,
+            batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
+            fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
+            fp[5], fval(fp, 6), fp[7], y_codes, addrs[4], x_device, addrs[5], addrs[6], addrs[7],
+            addrs[8], addrs[9], n_val, addrs[10], addrs[11], weights)
+    elif general:
+        n_iter = mlp_fit_step[False, True](
+            ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
+            fptr(addrs[3], "loss_curve"), loss, solver, ival(ip, 7), ival(ip, 8) != 0,
+            batch, max_iter, ival(ip, 11) != 0, UInt64(ival(ip, 12)), ival(ip, 13),
+            fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4),
+            fp[5], fval(fp, 6), fp[7], y_codes, addrs[4] if len(addrs) >= 5 else 0, x_device,
+            addrs[5] if checkpoint else 0, addrs[6] if checkpoint else 0,
+            addrs[7] if checkpoint else 0, addrs[8] if checkpoint else 0,
+            addrs[9] if checkpoint else 0, 0, 0, 0, weights)
+    elif early:
         n_iter = mlp_fit_step[True](
             ex, step, net, fptr(addrs[0], "X"), fptr(addrs[1], "Y"), N, fptr(addrs[2], "params"),
             fptr(addrs[3], "loss_curve"), ival(ip, 5), ival(ip, 6), ival(ip, 7), ival(ip, 8) != 0,
