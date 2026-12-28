@@ -1,0 +1,12 @@
+diff --git a/x_ann/tsne_core.mojo b/x_ann/tsne_core.mojo
+--- a/x_ann/tsne_core.mojo
++++ b/x_ann/tsne_core.mojo
+@@ -586,7 +586,7 @@
+         var filled = 0
+         for j in range(n):
+-            if j == i:
++            if j == i or filled == nn:  # SABOTAGE w1050-tsne-farthest-rows: a nearer row never replaces one held
+                 continue
+             filled = ts_knn_offer(ftz(dm.unsafe_load(at + j)), j, base, nn, filled, nn_d, nn_i)
+     for s in range(nn):
+         var v = nn_d.unsafe_load(base + s)

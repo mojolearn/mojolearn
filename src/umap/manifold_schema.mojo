@@ -27,6 +27,7 @@ never raise).
                          to float32. Run on the default too (the schema's "hook_default").
   umap_target_metric_kwds_hook  UMAP `target_metric_kwds`: minkowski's 'p' (2) into the pack word (NEW word 69); every
                          other key refused.
+  tsne_metric_hook       TSNE `metric` with its `metric_params`: any metric of pairwise_distances, or 'precomputed'.
   THE FORMS of both dicts are `metric_params`' (neighbors/metric_params_schema.mojo): a number, a list, a list of rows,
                          or a flat dict that names each element ('sigma.0', 'vinv.0.1').
 
@@ -34,11 +35,16 @@ A dict value of the C library is MOJOLEARN_VALUE_DICT (ABI 8): text keys in `key
 numeric keys leave `keys` empty (n keys then n values in `numbers`), which is Python's non-str key. Python-free;
 once per construction (and set_params). Serial by nature: a handful of keys.
 """
-from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT
-from core.member_schema_text import (
-    schema_param_index, schema_word_put, schema_hook_refuse, schema_repr_text, schema_number_of,
+from core.member_schema_types import (
+    SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE,
 )
+from core.member_schema_text import (
+    schema_param_index, schema_word_put, schema_hook_refuse, schema_repr_text, schema_number_of, schema_text_format,
+)
+from core.pairwise_ask import PAIRWISE_METRIC_BASE
+from neighbors.impl.distance.detail.distance_cells import PD_CITYBLOCK, PD_EUCLIDEAN, PD_MINKOWSKI, PD_PRECOMPUTED
 from neighbors.metric_params_schema import _Entry, _TREE, _dotted, _tree  # the one reader of a metric's keywords
+from neighbors.metric_params_schema import pairwise_params_words
 from umap.output_metric_words import (
     OM_DEFAULT_P, OM_DEFAULT_Z, OM_MAHALANOBIS, OM_SEUCLIDEAN, OM_WMINKOWSKI, om_code, om_components_refusal,
     om_keyword, om_scalar_keyword, om_values_count,
@@ -237,6 +243,51 @@ def umap_output_metric_kwds_hook(e: SchemaEstimator, at: Int, finals: List[Schem
         schema_word_put(words, _OUTPUT_COUNT_WORD, Float64(len(values)))
         for k in range(len(values)):  # small-loop(the metric's own values)
             schema_word_put(words, _OUTPUT_VALUES_WORD + k, values[k])
+
+
+def tsne_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                     validate: Bool) raises:
+    """TSNE metric with metric_params (lane w1050): the code into the pack word (NEW word 11: 0 the euclidean distance, else
+    core/pairwise_ask.mojo PAIRWISE_METRIC_BASE + the PD_* code), minkowski's power into the next, metric_params' values
+    into the tail. minkowski of the powers 2 and 1 without weights is the euclidean and the manhattan distance.
+    'precomputed' reads no keyword."""
+    ref p = e.params[at]
+    ref value = finals[at]
+    if value.kind != SCHEMA_VALUE_TEXT:
+        _ = schema_hook_refuse(validate, schema_text_format(p.kind_texts[value.kind], value, e.name))
+        return
+    var found = -1
+    for k in range(len(p.spellings)):  # small-loop(the metric spellings of one parameter)
+        if p.spellings[k] == value.text:
+            found = k
+            break
+    if found < 0:
+        _ = schema_hook_refuse(validate, schema_text_format(p.enum_text, value, e.name))
+        return
+    var code = Int(p.codes[found])
+    var power = 0.0
+    if code != PAIRWISE_METRIC_BASE + PD_PRECOMPUTED:
+        var given = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+        var given_at = schema_param_index(e, "metric_params")
+        if given_at >= 0 and given_at < len(finals):
+            given = finals[given_at].copy()
+        var tail = List[Float64]()
+        try:
+            power = pairwise_params_words(code - PAIRWISE_METRIC_BASE if code != 0 else PD_EUCLIDEAN, value.text, given,
+                                          2.0, True, tail, 0)
+        except error:
+            _ = schema_hook_refuse(validate, String(error))
+            return
+        if code != PAIRWISE_METRIC_BASE + PD_MINKOWSKI:
+            power = 0.0
+        elif len(tail) == 0 and power == 2.0:
+            code = 0
+        elif len(tail) == 0 and power == 1.0:
+            code = PAIRWISE_METRIC_BASE + PD_CITYBLOCK
+        for k in range(len(tail)):  # small-loop(the metric's own values)
+            schema_word_put(words, p.index + 2 + k, tail[k])
+    schema_word_put(words, p.index, Float64(code))
+    schema_word_put(words, p.index + 1, power)
 
 
 def umap_target_metric_kwds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

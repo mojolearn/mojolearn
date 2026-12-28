@@ -1,0 +1,12 @@
+diff --git a/x_ann/mani_tsne_run.mojo b/x_ann/mani_tsne_run.mojo
+--- a/x_ann/mani_tsne_run.mojo
++++ b/x_ann/mani_tsne_run.mojo
+@@ -150,7 +150,7 @@
+
+ def tsne_check_input_status(status: Int) raises:
+     """X's status word from the device upload; nonzero refuses X."""
+-    if status == TSNE_INPUT_NEGATIVE:
++    if status == TSNE_INPUT_NEGATIVE and status < 0:  # SABOTAGE w1050-tsne-negative-misnamed
+         raise Error("ValueError: Negative values in data passed to TSNE.fit(). With metric='precomputed', X should "
+                     + "contain positive distances.")
+     if status != 0:

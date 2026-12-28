@@ -21,8 +21,12 @@ from core.device_fold import host_sum_f32_fixed
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from x_ann.tsne_core import (
     F32P, I32P, ts_kl_cell, ts_perplexity_cell, ts_step_cell,
-    ts_all_cell, ts_grad_square_cell, ts_sum_cell, tsne_nn, tsne_symmetrize, tsne_validate,
+    ts_all_cell, ts_given_cell, ts_grad_square_cell, ts_sum_cell, tsne_block_rows, tsne_nn, tsne_symmetrize, tsne_validate,
 )
+# lane w1050: the affinities by another metric, its distances pairwise_distances' own run
+from core.pairwise_ask import PairwiseAsk, pairwise_ask_of_ints
+from neighbors.impl.distance.detail.distance_cells import PD_PRECOMPUTED
+from spatial.seam_pairwise import seam_pairwise_rows
 from x_ann.tsne_core import TS_LANE_FOLD, TS_LANES
 from x_ann.mani_tsne_run import TS_ITER_CHECK, TSNE_NO_STOPS, TsneRules
 from core.fit_history import history_at
@@ -187,12 +191,64 @@ def _kl_rows_host(yfin: F32P, n: Int, zp: F32P, mut kl: List[Float32], ipp: I32P
     return host_sum_f32_fixed(kl, n)
 
 
+def _given_rows_host(dm: F32P, rows: Int, first: Int, n: Int, nn: Int, nn_d: F32P, nn_i: I32P):
+    """`ts_given_cell` for a block's rows, split over the host's cores."""
+    var tasks = ann_task_count(rows, n * 4)
+
+    def given_rows(t: Int) {imm}:
+        var span = ann_span(t, tasks, rows)
+        for r in range(span[0], span[1]):
+            ts_given_cell(r, first + r, dm, n, nn, nn_d, nn_i)
+
+    ann_tasks(given_rows, tasks)
+
+
+def tsne_any_negative_host(mut dm: List[Float32], count: Int) -> Bool:
+    """Whether a precomputed matrix holds a distance below 0, its words split over the host's cores."""
+    var p = fp(dm)
+    var tasks = ann_task_count(count, 1)
+    var flags = List[Int32](length=tasks, fill=Int32(0))
+    var pf = ip(flags)
+
+    def scan(t: Int) {imm}:
+        var span = ann_span(t, tasks, count)
+        for k in range(span[0], span[1]):
+            if p.unsafe_load(k) < Float32(0.0):
+                pf.unsafe_store(t, Int32(1))
+                break
+
+    ann_tasks(scan, tasks)
+    var found = False
+    for t in range(tasks):  # driver-loop: over the tasks' flags
+        found = found or flags[t] != 0
+    return found
+
+
+def _asked_rows_host(mut x: List[Float32], n: Int, d: Int, nn: Int, ask: PairwiseAsk, nn_d: F32P, nn_i: I32P) raises:
+    """x_ann/tsne_device.mojo `_asked_rows` on the CPU column: the same blocks, the same cell; a precomputed matrix is X."""
+    if ask.code == PD_PRECOMPUTED:
+        _given_rows_host(fp(x), n, 0, n, nn, nn_d, nn_i)
+        return
+    var block = tsne_block_rows(n)
+    var held = List[Float32](length=block * n, fill=Float32(0.0))
+    var dm = fp(held)
+    var first = 0
+    while first < n:  # driver-loop: over the blocks of rows
+        var rows = min(block, n - first)
+        seam_pairwise_rows(Int(fp(x)), n, d, first, rows, ask, Int(dm))
+        _given_rows_host(dm, rows, first, n, nn, nn_d, nn_i)
+        first += rows
+    _ = held^
+
+
 def tsne_fit_host(
     x_in: List[Float32], n: Int, d: Int, y0: List[Float32], perplexity: Float32, exaggeration: Float32,
     learning_rate: Float32, post_exaggeration_lr_factor: Float32, max_iter: Int, exploration: Int,
     mut y_out: List[Float32], mut kl_out: Float32, loop_word: Int = 0, history: Int = 0,
     exact: Bool = False, patience: Int = TSNE_NO_STOPS, min_grad_norm: Float64 = 0.0,
+    asked: List[Int] = List[Int](),
 ) raises -> Int:
+    # `asked` (lane w1050; empty: the euclidean distance): another metric's words, as x_ann/tsne_device.mojo tsne_fit_device
     # Returns the steps run. `exact`, `patience` and `min_grad_norm` (lane w849; x_ann/mani_tsne_run.mojo TsneRules):
     # method='exact' and the stops tested every TS_ITER_CHECK steps; the defaults are neither
     # `loop_word`: when nonzero, the host address of one Int that receives
@@ -213,7 +269,9 @@ def tsne_fit_host(
     var nn_i = List[Int32](length=n * nn, fill=Int32(0))
     var p_cond = List[Float32](length=n * nn, fill=Float32(0.0))
     var log_perp = identical_log(perplexity)
-    if rules.exact:
+    if len(asked) > 0:
+        _asked_rows_host(x, n, d, nn, pairwise_ask_of_ints(asked, 0), fp(nn_d), ip(nn_i))
+    elif rules.exact:
         var xp = fp(x)
         var adp = fp(nn_d)
         var aip = ip(nn_i)
