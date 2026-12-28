@@ -164,6 +164,7 @@ from neighbors.spatial_stats_run import (
     NhoodRunRequest, NhoodOutcome, spatial_nhood_run, CooccurRunRequest, CooccurOutcome, spatial_cooccur_run,
 )
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
+from neighbors.impl.distance.detail.distance_cells import PD_EUCLIDEAN, PD_HAVERSINE  # lane w1012: ripley's metric
 from x_neighbors.spatial_par import (
     SP_SOURCE_DELAUNAY, SP_SOURCE_KNN, SP_SOURCE_RADIUS, SP_TRANSFORM_NONE,
 )
@@ -1131,6 +1132,14 @@ def _ripley(a: _IP, q: _IP, ff: Int) raises:
     if corr != RP_CORR_SQUIDPY and (mode == RP_MODE_F or mode == RP_MODE_G):
         raise Error("ValueError: " + who + ": edge_correction applies to mode 'K' and 'L' (spatstat's Kest); "
                     + "mode 'F' and 'G' take None")
+    # the metric (lane w1012): the distance body's code (0 the euclidean distance), refused where neither reference has it
+    var metric = q[unsafe_offset=6]
+    if metric != PD_EUCLIDEAN and corr != RP_CORR_SQUIDPY:
+        raise Error("ValueError: " + who + ": edge_correction is spatstat's (Kest), whose distances are euclidean; pass "
+                    + "metric='euclidean', or edge_correction=None (Squidpy's estimator) with another metric")
+    if metric == PD_HAVERSINE and (mode == RP_MODE_L or mode == RP_MODE_K):
+        raise Error("ValueError: Unknown Distance Metric: haversine (" + who + ": mode 'L' and 'K' count pairs as scipy's "
+                    + "pdist does, which has no haversine; mode 'F' and 'G' take it)")
     var window = Int(_f(ff, 2))
     var wx0 = 0.0
     var wx1 = 0.0
@@ -1161,7 +1170,7 @@ def _ripley(a: _IP, q: _IP, ff: Int) raises:
     var coords = _lent_word(slots, a[unsafe_offset=0], 2 * n, q[unsafe_offset=14])
     var outcome = spatial_ripley_run(_xn(a), RipleyRunRequest(coords, Int(labels.codes.unsafe_ptr()), support, n, k,
                                                              mode, n_neigh, n_sims, n_obs, steps, seed, corr, window,
-                                                             max_dist, area, wx0, wx1, wy0, wy1))
+                                                             metric, max_dist, area, wx0, wx1, wy0, wy1))
     slots.keep()
     # PACK: Squidpy's result (bindings/neighbors_spatial_native_door.mojo:601-608)
     _keep_f32(a, _mode_name(mode) + "_stat", Int(outcome.obs.unsafe_ptr()), k, steps)
