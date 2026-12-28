@@ -1,0 +1,12 @@
+--- a/autograd/nn_scatter.mojo
++++ b/autograd/nn_scatter.mojo
+@@ -488,7 +488,8 @@
+         # PyTorch's scatter_add and index reductions save their indices alone. Lane w1051: the three reductions keep the
+         # segment ids' own words (saved.p0), so a write of the ids tensor is the tape's to find; scatter_add's keys
+         # are the forward's own
+-        return k == READS_KEPT_IDS and tag != NN_SCATTER_ADD_TAG
++        # SABOTAGE w1051-segment-ids-not-said: the segment reductions' rule says it reads no ids where they lie
++        return False
+
+     def apply[E: Exec](
+         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,

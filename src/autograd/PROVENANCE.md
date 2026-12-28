@@ -10,6 +10,9 @@ Modular source (`docs/MODULAR_LICENSE_REVIEW.md`; `AGENTS.md`, "Modular MAX lice
 | A tie for the greatest difference (`'chebyshev'`, `'minkowski'` with `p=inf`): every tied coordinate takes the whole gradient | `pair_adjoint_ops.mojo`, `function_rules_metrics.mojo` | `torch.cdist` with `p=inf`, by the run below |
 | A tie for a norm (`linalg.norm`, `linalg.cond`): shared equally | `function_rules_linalg.mojo`, `function_rules_linalg2.mojo` | The documentation of `torch.amax` in the installed package (`torch/_torch_docs.py`: "evenly distribute gradients between equal values") |
 | Which in-place writes of an expanded tensor are made, when its `reshape` is a copy, and `embedding(max_norm=)` of an expanded table | `tape.mojo` (`_write_chain`, `reshaped`, `_embedding_to`), `function_node.mojo` (`FN_SP_FILLS`) | PyTorch, by the second run below |
+| The integer ids of an embedding, of `index_select` and of a reduction by index are saved with their version; an upload into a tensor is an in-place write | `tape.mojo` (`_kept_ids`), `nn_scatter.mojo`, `gnn_rules.mojo`, `rules_step_ops.mojo`, `ops_api.mojo` (`_overwrite`) | PyTorch's meaning of a saved tensor (BSD-3-Clause), read for behaviour |
+| Which optimizers step a table whose gradient is sparse, in a captured program | `optim.mojo` (`optimizer_refuse_sparse`), `program.mojo` (`program_sparse_tables`) | `torch/optim` of the installed package (BSD-3-Clause), read for behaviour |
+| `hidden_act` 'gelu_10', 'laplace' and 'relu2' of the mixture-of-experts block, and 'prelu' | `../sequence/moe_act.mojo`, `../sequence/moe_act_words.mojo`, `kernels/moe.mojo` | The formulas and constants of `transformers/activations.py`, 5.17.0 (Apache-2.0), read for behaviour; 'laplace' is arXiv 2209.10655, 'relu2' arXiv 2109.08668, 'gelu_10' arXiv 2004.09602; the slopes are their derivatives |
 
 ## The run of `torch.cdist`
 

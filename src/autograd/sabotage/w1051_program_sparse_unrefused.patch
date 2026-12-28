@@ -1,0 +1,12 @@
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -1963,7 +1963,8 @@
+         a fit, a distribution or a partition: before anything is trained."""
+         var tables = program_sparse_tables(p)
+         for j in range(len(tables)):  # driver-loop: over program parameters
+-            if tables[j] and trainable[j]:
++            # SABOTAGE w1051-program-sparse-unrefused: a program's admission takes any optimizer for a sparse table
++            if tables[j] and trainable[j] and j < 0:
+                 optimizer_refuse_sparse(self.opts[self._sparse_member(oi, p.params[j], what)].cfg)
+
+     def _snapshot(mut self, src: FP, slot: Int) raises -> Int:
