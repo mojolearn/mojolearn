@@ -128,7 +128,7 @@ def select_univariate_support(mode: Int, param: Float64, scores: List[Float32], 
         _percentile_support(param, scores, d, support)
         return support^
     if mode != SELECT_MODE_FPR and mode != SELECT_MODE_FDR and mode != SELECT_MODE_FWE:
-        raise Error("member ABI: no univariate selection rule " + String(mode) + " (k_best is the top-k stage)")
+        raise Error("mojolearn: internal error (please report it): no univariate selection rule " + String(mode) + " (k_best is the top-k stage)")
     if len(pvalues) != d:
         # scikit-learn sets pvalues_ None for a score function that returns scores only; these modes then read it
         if mode == SELECT_MODE_FPR:

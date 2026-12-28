@@ -66,8 +66,13 @@ its epochs by the device permutation in every build.
 VIEWS: X dense row-major host float32. Regressor: y host float32, rows x
 outputs (multi-output allowed). Classifier: y host int32 class codes
 0 .. classes-1 (rows x 1) and `call.classes` >= 2 at fit; predict writes int32
-codes (rows x 1), predict_proba float32 rows x classes. SAMPLE WEIGHTS (lane w987): `call.weights` of a FIT or a
-PARTIAL_FIT, one finite float32 a row, by scikit-learn's rules (sequence/mlp.mojo, the section of that name), in every
+codes (rows x 1), predict_proba float32 rows x classes. MULTILABEL (lane w1047; scikit-learn's MLPClassifier of a
+multilabel indicator): y a float32 matrix of 0 / 1, rows x L with L > 1, and `call.classes` L (core/member_labels.mojo
+`member_labels_indicator` makes it of the caller's y). The network ends in one logistic output a label (SCALARS[4]
+logistic, [5] and [6] L) and its loss is the binary log loss summed over the labels, a mean over the rows; predict writes
+int32 0 / 1 rows x L (p > 0.5), predict_proba the L probabilities, the held-out score is the subset accuracy and its
+split is not stratified. Every solver, operand format, sample weight and checkpoint as any other fit.
+SAMPLE WEIGHTS (lane w987): `call.weights` of a FIT or a PARTIAL_FIT, one finite float32 a row, by scikit-learn's rules (sequence/mlp.mojo, the section of that name), in every
 operand format and solver. LOSS: FIT option word 3 (the regressor's 'poisson': an exponential output, SCALARS[4] 5).
 WARM START (FIT option word 2; a fitted state): scikit-learn's, the fit starts from the fitted weights, and t_,
 loss_curve_, best_loss_, validation_scores_ and the count of epochs without improvement go on, with a NEW optimizer
@@ -635,7 +640,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         var hidden_now = List[Int]()
         _checked_words(call, renewed, hidden_now)
         if (renewed[0] == 1.0) != slot[].classifier:
-            raise Error("member ABI: PARTIAL_FIT's NEW words name another MLP member kind")
+            raise Error("mojolearn: internal error (please report it): PARTIAL_FIT's NEW words name another MLP member kind")
         # A WIDE STATE (module note; lane w972): a fitted state continues in the width it was fitted in; an unfitted one
         # takes the renewed format's. One table read a renewal.
         var wide_now = _words_wide(renewed, len(hidden_now))
@@ -686,10 +691,25 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var n_out: Int
     var out_act: Int
     var loss_code: Int
-    if slot[].classifier:
+    # A LABEL INDICATOR (module note, MULTILABEL): y is the 0 / 1 float32 matrix of the labels, one logistic output each
+    var multilabel = slot[].classifier and call[].y.cols > 1
+    if (partial or warm) and slot[].fitted and slot[].classifier and multilabel != _multilabel(slot):
+        # a fit that goes on from a fitted network keeps its kind of target. The first is scikit-learn's LabelBinarizer's
+        # refusal of an indicator after labels
+        if multilabel:
+            raise Error("ValueError: The object was not fitted with multilabel input.")
+        raise Error("ValueError: this " + estimator + " was fitted on a label indicator: y must be of shape (n_samples, "
+            + String(Int(slot[].scalars[5])) + ")")
+    if multilabel:
+        _dense(call[].y, MEMBER_F32, "y (a label indicator)", estimator)
+        o = call[].y.cols
+        if call[].classes != o:
+            raise Error("member ABI: a label indicator's class count is its column count")
+        n_out = 0  # the target is the matrix itself, not codes
+        out_act = 1
+        loss_code = 1
+    elif slot[].classifier:
         _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
-        if call[].y.cols != 1:
-            raise Error("NotImplementedError: multilabel targets are not implemented")
         var k = call[].classes
         mlp_admit_classes(k)  # the door's words (lane fam1-g; was the same sentence without "ValueError: ")
         if k == 2:
@@ -878,7 +898,9 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var n_iter = 0
     try:
         if early:
-            var words = _held_out_order(rows, n_val, held.y if slot[].classifier else 0, call[].classes, shuffle_seed)
+            # (stratified by class; a label indicator's rows are drawn plainly, as scikit-learn's)
+            var words = _held_out_order(rows, n_val, held.y if (slot[].classifier and not multilabel) else 0,
+                call[].classes, shuffle_seed)
             n_iter = xseq_run_mlp_fit(model, request, floats, held.x, held.y, base,
                 curve_at, Int(loop.unsafe_ptr()) if keep else 0, progress_at, 0,
                 moments_at if keep else 0, 0, Int(order.unsafe_ptr()) if want_order else 0,
@@ -987,9 +1009,16 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     slot[].fitted = True
 
 
+def _multilabel(slot: _SlotP) -> Bool:
+    """Whether a fitted classifier's network ends in one logistic output a label (module note, MULTILABEL): SCALARS[4]
+    logistic with SCALARS[5] > 1, which no fit on class codes makes. Three reads a public call."""
+    return (slot[].classifier and len(slot[].scalars) == _SCALAR_WORDS and slot[].scalars[4] == 1.0
+            and slot[].scalars[5] > 1.0)
+
+
 def _require_fitted(slot: _SlotP, estimator: String) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
 
 
 def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int, estimator: String) raises:
@@ -1040,9 +1069,13 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     # an int32 one gets them narrowed.
     var wide = call[].dst.dtype == MEMBER_I64
     _dense(call[].dst, MEMBER_I64 if wide else MEMBER_I32, "the class-code buffer", estimator)
-    if call[].dst.rows != rows or call[].dst.cols != 1:
-        raise Error("ValueError: the class-code buffer holds one code per row of X")
-    var codes = List[Int64](length=0 if wide else rows, fill=0)
+    # MULTILABEL (module note): a 0 / 1 word a label, each by the one-output network's own threshold p > 0.5
+    var multilabel = _multilabel(slot)
+    var cells = rows * outputs if multilabel else rows
+    if call[].dst.rows != rows or call[].dst.cols != (outputs if multilabel else 1):
+        raise Error("ValueError: the class-code buffer holds one code per row of X, or one word per label of a "
+            + "multilabel model")
+    var codes = List[Int64](length=0 if wide else cells, fill=0)
     var codes_at = call[].dst.data if wide else Int(codes.unsafe_ptr())
     # the probabilities in the state's width: float32 words, or a WIDE state's float64 words (the other list empty)
     var scores = List[Float32](length=0 if slot[].wide else rows * max(outputs, 1), fill=0.0)
@@ -1052,21 +1085,21 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         # float32 path's output-helper entry runs (core/hotpath_impl_rows.mojo `threshold_labels_i64`: p > 0.5, a NaN
         # takes class 0; core/host_helpers_impl.mojo `argmax_rows_f64`: the first largest), with their float64 code
         _forward(slot, call, False, outputs, Int(wide_scores.unsafe_ptr()), estimator)
-        if outputs == 1:
-            _ = threshold_labels_i64(Int(wide_scores.unsafe_ptr()), HP_F64, rows, 0.5, True, 0, 1, codes_at)
+        if outputs == 1 or multilabel:
+            _ = threshold_labels_i64(Int(wide_scores.unsafe_ptr()), HP_F64, cells, 0.5, True, 0, 1, codes_at)
         else:
             argmax_rows_f64(_F64P(unsafe_from_address=Int(wide_scores.unsafe_ptr())), rows, outputs,
                 _I64P(unsafe_from_address=codes_at))
     else:
         _forward(slot, call, False, outputs, Int(scores.unsafe_ptr()), estimator)
-        if outputs == 1:
-            # p > 0.5 per row (NaN takes class 0), as the estimator's own predict
-            xseq_run_threshold(_output_entry(call[].route), Int(scores.unsafe_ptr()), codes_at, rows)
+        if outputs == 1 or multilabel:
+            # p > 0.5 per row, or per label (NaN takes class 0), as the estimator's own predict
+            xseq_run_threshold(_output_entry(call[].route), Int(scores.unsafe_ptr()), codes_at, cells)
         else:
             xseq_run_argmax(_output_entry(call[].route), Int(scores.unsafe_ptr()), codes_at, rows, outputs)
     if not wide:
         # Narrowed across the host pool (lane fx-audit, audit-neural finding 1).
-        host_narrow_codes_i32(Int(codes.unsafe_ptr()), call[].dst.data, rows)
+        host_narrow_codes_i32(Int(codes.unsafe_ptr()), call[].dst.data, cells)
     _ = scores^
     _ = wide_scores^
     _ = codes^
@@ -1155,7 +1188,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot[].classifier) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot[].classifier) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     # lane w3-core (Python test_a_pickled_one_epoch_mlp_resumes_to_the_two_epoch_fit): a state holding its own
     # optimizer checkpoint (not one lent for the next PARTIAL_FIT) saves it too: by index 4 the progress words, 5 the
@@ -1167,7 +1200,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var by_index = (7 if owns_checkpoint else 4) + (1 if early else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= by_index:
-            raise Error("member ABI: an MLP member has " + String(by_index) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): an MLP member has " + String(by_index) + " fitted blocks")
         if early and block == by_index - 1:
             block = _BLOCK_VAL_SCORES
         elif block >= 4:
@@ -1242,7 +1275,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         if not slot[].checkpoint:
             raise Error("ValueError: this fitted MLP has no saved optimizer state; fit it again before partial_fit")
         if slot[].prior_moments != 0 or slot[].prior_order != 0:
-            raise Error("member ABI: an imported MLP checkpoint is lent until the next PARTIAL_FIT")
+            raise Error("mojolearn: internal error (please report it): an imported MLP checkpoint is lent until the next PARTIAL_FIT")
         if block == _BLOCK_MOMENTS:
             if slot[].wide:
                 call[].dst = MemberMatrix(Int(slot[].wide_moments.unsafe_ptr()), 1, len(slot[].wide_moments),
@@ -1258,7 +1291,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         else:
             call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, len(slot[].loop), MEMBER_I64)
     else:
-        raise Error("member ABI: an MLP member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): an MLP member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = by_index
 
@@ -1319,7 +1352,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         _dense(call[].x, MEMBER_F64, "a fitted block", estimator)
         var count = call[].x.rows * call[].x.cols
         if block == MEMBER_BLOCK_SCALARS and count != _SCALAR_WORDS and count != _SCALAR_WORDS_DOOR:
-            raise Error("member ABI: the MLP scalars block is eight (or nine) host float64 words")
+            raise Error("mojolearn: internal error (please report it): the MLP scalars block is eight (or nine) host float64 words")
         var words = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
         slot[].fitted = False
@@ -1333,7 +1366,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         # lane w3-core: a SAVED checkpoint (the state's own, written by the save walk after its progress block) is
         # copied into the slot, so a loaded state resumes partial_fit from it; its progress block came first
         if not slot[].checkpoint:
-            raise Error("member ABI: an MLP checkpoint's moments / order are imported after its progress block")
+            raise Error("mojolearn: internal error (please report it): an MLP checkpoint's moments / order are imported after its progress block")
         # (a WIDE state's moments are float64 words; a shuffle order is float32 row numbers in every state)
         var moments_wide = slot[].wide and block == _BLOCK_MOMENTS
         if call[].x.rows * call[].x.cols > 0:
@@ -1373,11 +1406,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].tags = [Int(slot[].words[2]), Int(slot[].words[1]), call[].route.mode]
         slot[].checkpoint = True
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: an MLP member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): an MLP member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _SCALAR_WORDS or len(slot[].widths) < 2 or _params_count(slot) == 0:
-        raise Error("member ABI: a fitted MLP state needs its scalars, parameter and layer-width blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted MLP state needs its scalars, parameter and layer-width blocks")
     var sizes = List[Int]()
     for l in range(len(slot[].widths)):  # driver-loop: over network layers
         var width = Int(slot[].widths[l])
@@ -1391,7 +1424,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if call[].classes != 0:
             slot[].scalars[6] = Float64(call[].classes)
         if Int(slot[].scalars[6]) < 2:
-            raise Error("member ABI: a fitted MLPClassifier state needs its class count")
+            raise Error("mojolearn: internal error (please report it): a fitted MLPClassifier state needs its class count")
     slot[].scalars[8] = Float64(len(sizes) - 1)
     slot[].sizes = sizes^
     _name_params(slot)
@@ -1400,7 +1433,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
 
 def _outputs(call: _CallP) raises:
     """OUTPUTS with or without a state (item 10): the classifier's predict
-    one int32 code column, predict_proba float32 x classes; the regressor's
+    one int32 code column (a fitted multilabel model's: one a label), predict_proba float32 x classes; the regressor's
     predict float32 x targets (the fitted net's outputs, else the caller's
     `y.cols`). Another operation is refused, never sized."""
     var asked = call[].flags
@@ -1410,11 +1443,13 @@ def _outputs(call: _CallP) raises:
     # A WIDE STATE (module note; lane w972): its float answers are float64 rows. With a state, its own word; without
     # one, the NEW words' operand format when they carry it (the `22 + H` form).
     var wide = False
+    var labels = 1  # predict's int32 columns: a fitted multilabel model's labels, else one code
     if call[].state != 0:
         var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         classifier = slot[].classifier
         wide = slot[].wide
         if slot[].fitted:
+            labels = Int(slot[].scalars[5]) if _multilabel(slot) else 1
             outputs = Int(slot[].scalars[5])
             classes = Int(slot[].scalars[6])
     elif call[].params and call[].param_count >= 1:
@@ -1424,12 +1459,12 @@ def _outputs(call: _CallP) raises:
             var word = Int(given[unsafe_offset=_FIXED_WORDS])
             wide = word >= 0 and word <= OPERAND_FORMAT_LAST and operand_format_wide(word)
     else:
-        raise Error("member ABI: an MLP member's OUTPUTS without a state needs its NEW words")
+        raise Error("mojolearn: internal error (please report it): an MLP member's OUTPUTS without a state needs its NEW words")
     var real = MEMBER_F64 if wide else MEMBER_F32
     call[].classes = classes if classifier else 0
     if classifier:
         if asked == MEMBER_OP_PREDICT:
-            call[].out_cols = 1
+            call[].out_cols = labels
             call[].out_dtype = MEMBER_I32
         elif asked == MEMBER_OP_PREDICT_PROBA:
             call[].out_cols = classes
@@ -1464,14 +1499,14 @@ def _checked_words(call: _CallP, mut words: List[Float64], mut hidden: List[Int]
     """The NEW words of `call`, checked and copied (NEW; PARTIAL_FIT's
     current settings)."""
     if call[].param_count < _FIXED_WORDS or not call[].params:
-        raise Error("member ABI: an MLP member takes at least twenty-one parameters")
+        raise Error("mojolearn: internal error (please report it): an MLP member takes at least twenty-one parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     var layers = Int(w[unsafe_offset=19])
     # THE OPERAND FORMAT'S WORD (module note; lane w951): the schema's `22 + H` words carry it at [21], before the
     # widths; the `21 + H` form has none and is float32. One compare more a NEW or a PARTIAL_FIT's renewal.
     var formed = layers >= 0 and call[].param_count == _FIXED_WORDS + 1 + layers
     if layers < 0 or (not formed and call[].param_count != _FIXED_WORDS + layers):
-        raise Error("member ABI: an MLP member takes 21 + (hidden layer count) parameters, or 22 + (hidden layer "
+        raise Error("mojolearn: internal error (please report it): an MLP member takes 21 + (hidden layer count) parameters, or 22 + (hidden layer "
             + "count) with the operand format's word")
     if formed and (w[unsafe_offset=_FIXED_WORDS] < Float64(MLP_OPERAND_F32) or w[unsafe_offset=_FIXED_WORDS] > Float64(OPERAND_FORMAT_LAST)
                    or w[unsafe_offset=_FIXED_WORDS] != Float64(Int(w[unsafe_offset=_FIXED_WORDS]))):
@@ -1480,13 +1515,13 @@ def _checked_words(call: _CallP, mut words: List[Float64], mut hidden: List[Int]
         raise Error(operand_format_refusal())
     var tail = _FIXED_WORDS + (1 if formed else 0)
     if w[unsafe_offset=0] != 0.0 and w[unsafe_offset=0] != 1.0:
-        raise Error("member ABI: unknown MLP member kind")
+        raise Error("mojolearn: internal error (please report it): unknown MLP member kind")
     if w[unsafe_offset=1] < 0.0 or w[unsafe_offset=1] > 3.0 or w[unsafe_offset=2] < 0.0 or w[unsafe_offset=2] > Float64(MLP_SOLVER_LBFGS) or w[unsafe_offset=3] < 0.0 or w[unsafe_offset=3] > 2.0:
-        raise Error("member ABI: an MLP member's activation, solver or learning-rate code is out of range")
+        raise Error("mojolearn: internal error (please report it): an MLP member's activation, solver or learning-rate code is out of range")
     if w[unsafe_offset=20] != 0.0 and w[unsafe_offset=20] != 1.0:
-        raise Error("member ABI: an MLP member's fresh-seed word is 0 or 1")
+        raise Error("mojolearn: internal error (please report it): an MLP member's fresh-seed word is 0 or 1")
     if w[unsafe_offset=14] < 0.0 or w[unsafe_offset=16] < 1.0:
-        raise Error("member ABI: an MLP member's batch_size or n_iter_no_change word is out of range")
+        raise Error("mojolearn: internal error (please report it): an MLP member's batch_size or n_iter_no_change word is out of range")
     xseq_run_mlp_scalars_check(w[unsafe_offset=4], w[unsafe_offset=15], w[unsafe_offset=10])
     words = List[Float64](length=call[].param_count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=call[].param_count)

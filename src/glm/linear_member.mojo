@@ -38,9 +38,7 @@ caller's UNPACK admits the data (finite, shapes) exactly as the estimator's
 own door does (MEMBER_CAN_TEST_ROWS clear: the fit and predict entries do
 not test finiteness). OUTPUTS answers PREDICT only: one float32 column
 (`out_dtype` MEMBER_F32). `call.fit_output = MEMBER_OP_PREDICT` writes the training
-rows' predictions to `dst` in the fit call. A weighted score is not
-published (no MEMBER_CAN_WEIGHTED_SCORE): the caller predicts and runs its
-own weighted metric.
+rows' predictions to `dst` in the fit call. SCORE reads sample weights.
 
 Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 `MEMBER_BLOCK_COEF` float32 1 x features; `MEMBER_BLOCK_SCALARS` float64
@@ -204,7 +202,8 @@ def _name(ridge: Bool) -> String:
     return String("Ridge") if ridge else String("LinearRegression")
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole
+from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole, member_score_weights
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE  # lane w1047: score(sample_weight=)
 
 
 def _x_untested(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
@@ -485,7 +484,7 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].state.fitted:
-        raise Error("NotFittedError: this " + _name(slot[].ridge) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot[].ridge) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     # the fitted blocks: coefficients, scalars, means, the solver_ code of a fit by another solver than 'eig' (lane
     # w708a), and an 'lsqr' fit's iterations (lane w768a)
@@ -494,7 +493,7 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         count = 5 if len(slot[].iterations) > 0 else 4
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: this linear member state has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): this linear member state has " + String(count) + " fitted blocks")
         var walk: List[Int] = [MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, LINEAR_MEMBER_BLOCK_SOLVER,
                                LINEAR_MEMBER_BLOCK_N_ITER]
         block = walk[block]
@@ -517,7 +516,7 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         var n_iter = len(slot[].iterations)
         call[].dst = MemberMatrix(Int(slot[].iterations.unsafe_ptr()), 1 if n_iter > 0 else 0, n_iter, MEMBER_F64)
     else:
-        raise Error("member ABI: a linear member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a linear member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -550,7 +549,7 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     elif call[].block == MEMBER_BLOCK_SCALARS:
         var count = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or count < 2:
-            raise Error("member ABI: the linear scalars block is host float64 words (each target's intercept, y mean)")
+            raise Error("mojolearn: internal error (please report it): the linear scalars block is host float64 words (each target's intercept, y mean)")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the targets' intercepts and the y mean)
@@ -558,29 +557,29 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     elif call[].block == LINEAR_MEMBER_BLOCK_SOLVER and slot[].ridge:
         # the fit's solver_ code (lanes w708a, w768a); a state without the block is the eigen solve's
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("member ABI: the Ridge solver block is 1 host float64 word")
+            raise Error("mojolearn: internal error (please report it): the Ridge solver block is 1 host float64 word")
         var word = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[unsafe_offset=0]
         if not (word >= 0.0 and word <= Float64(RIDGE_SOLVER_SPARSE_CG)):
-            raise Error("member ABI: the Ridge solver block holds solver code " + String(word))
+            raise Error("mojolearn: internal error (please report it): the Ridge solver block holds solver code " + String(word))
         slot[].code = Int(word)
         slot[].solver = List[Float64]()
     elif call[].block == LINEAR_MEMBER_BLOCK_N_ITER and slot[].ridge:
         # an 'lsqr' fit's iterations, a word a target (lane w768a)
         var count = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or count != slot[].targets:
-            raise Error("member ABI: the Ridge n_iter_ block is one host float64 word a target")
+            raise Error("mojolearn: internal error (please report it): the Ridge n_iter_ block is one host float64 word a target")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].iterations = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the targets' iterations)
             slot[].iterations[i] = source[unsafe_offset=i]
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a linear member has no fitted block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a linear member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var targets = slot[].targets
     var cols = len(slot[].coef) // targets
     if cols == 0 or len(slot[].scalars) != targets + 1 or cols * targets != len(slot[].coef):
-        raise Error("member ABI: a fitted linear state needs its coefficient and scalars blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted linear state needs its coefficient and scalars blocks")
     if len(slot[].mean) != cols:
         slot[].mean = List[Float32](length=cols, fill=0.0)
     if targets > 1:
@@ -643,7 +642,7 @@ def _predict_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     var cols = call[].x.cols
     var targets = slot[].targets
     if not slot[].state.fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var untested = _x_untested(call)
     if untested and cols != slot[].state.features:
         # scikit-learn refuses a non-finite X before the feature count
@@ -688,9 +687,7 @@ def _score_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: M
         # THE 2-D y (lane w3f3-k): r2_score's uniform average over the targets.
         if call[].y.cols != slot[].targets or call[].y.rows != call[].x.rows:
             raise Error("ValueError: a " + estimator + " member scores its " + String(slot[].targets) + " targets")
-        if call[].weights.rows > 0:
-            raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-                + " member is not published; the caller predicts and runs its own weighted metric")
+        var of_rows = member_score_weights(call, estimator)
         # The predictions live for this call only, as the public door's own
         # buffer did (7f24405063^ providers/python/linear_score_boundary_unpack.mojo
         # `_score_targets`): a slot buffer kept rows x targets words alive in
@@ -698,21 +695,19 @@ def _score_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: M
         var predictions = List[Float32](length=max(call[].x.rows * slot[].targets, 1), fill=0.0)
         _predict_targets(slot, call, Int(predictions.unsafe_ptr()))
         call[].value = seam_score_r2_weighted(call[].y.data, Int(predictions.unsafe_ptr()), call[].x.rows,
-            slot[].targets, 0)
+            slot[].targets, of_rows)
         _ = predictions^  # read through its address above
         return
     if call[].y.cols != 1:
         raise Error("ValueError: a " + estimator + " member scores one target column")
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-            + " member is not published; the caller predicts and runs its own weighted metric")
+    var weights = member_score_weights(call, estimator)
     if call[].y.rows != call[].x.rows:
         raise Error("mojolearn score: y_true and y_pred have different shapes (" + String(call[].y.rows)
             + ", 1) and (" + String(call[].x.rows) + ", 1)")
     var prediction = List[Float32](length=max(call[].x.rows, 1), fill=0.0)
     _predict_one(slot, call, Int(prediction.unsafe_ptr()))
     # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
-    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, 0)
+    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, weights)
     _ = len(prediction)  # read through its address above
 
 
@@ -839,7 +834,7 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         # state, which a temporary factor no longer touches). On a GPU route
         # the callers run one worker (several threads enqueueing on one
         # device context is not proven).
-        comptime _BOTH = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT
+        comptime _BOTH = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT
             | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_GIL_FREE)
         # MEMBER_CAN_MULTI_OUTPUT (lane w3f3-k): Ridge's kind (a 2-D y, as
         # scikit-learn's Ridge), asked kind-exact with a live state; the
@@ -871,10 +866,10 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         return _BOTH | MEMBER_CAN_MULTI_OUTPUT | reads
     if operation == MEMBER_OP_NEW:
         if call[].param_count != 3 or not call[].params:
-            raise Error("member ABI: a linear member takes three parameters (kind, fit_intercept, alpha)")
+            raise Error("mojolearn: internal error (please report it): a linear member takes three parameters (kind, fit_intercept, alpha)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if words[unsafe_offset=0] != 0.0 and words[unsafe_offset=0] != 1.0:
-            raise Error("member ABI: unknown linear member kind")
+            raise Error("mojolearn: internal error (please report it): unknown linear member kind")
         if words[unsafe_offset=0] == 1.0 and words[unsafe_offset=2] < 0.0:
             raise Error("alpha must be non-negative, got " + String(words[unsafe_offset=2]))
         call[].state = _mint(words[unsafe_offset=0] == 1.0, words[unsafe_offset=1] != 0.0, words[unsafe_offset=2])

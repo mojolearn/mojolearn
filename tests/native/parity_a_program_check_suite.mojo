@@ -302,7 +302,7 @@ def _f32_of(r: NamedOutputs, k: Int) raises -> List[Float32]:
     var data = r.bytes_of(r.name_at(k))
     var n = len(data) // 4
     var out = List[Float32](length=n, fill=0.0)
-    var p = data.unsafe_ptr().bitcast[Float32]()
+    var p = data.unsafe_ptr().unsafe_bitcast[Float32]()
     for i in range(n):  # small-loop(a small output)
         out[i] = p[i]
     _ = len(data)

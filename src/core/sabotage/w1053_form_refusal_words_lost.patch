@@ -1,0 +1,12 @@
+diff --git a/core/member_schema.mojo b/core/member_schema.mojo
+--- a/core/member_schema.mojo
++++ b/core/member_schema.mojo
+@@ -1563,7 +1563,7 @@
+         if not _form_accepts(p.forms[i], value):
+             continue
+         if p.forms[i].text.byte_length() > 0:
+-            return _refuse(validate, schema_format_at(p.forms[i].text, value, e, finals, at))
++            return _refuse(validate, String("TypeError: refused"))  # SABOTAGE w1053-form-refusal-words-lost
+         if value.cols > 0 and value.kind == SCHEMA_VALUE_ARRAY and p.forms[i].vector_text.byte_length() > 0:
+             # parity-large-c (G15 leftover): a vector-only array form refuses a 2-D array in the door's words, before
+             # anything is packed (origin/main providers/python/member_xneighbors_boundary_door.mojo:644, NearestCentroid

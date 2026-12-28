@@ -49,7 +49,7 @@
 \item homogeneity_completeness_v_measure(labels_true, labels_pred, ..., beta = 1.0, device = NULL): Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).
 \item homogeneity_score(labels_true, labels_pred, ..., device = NULL): Homogeneity of a clustering (scikit-learn's homogeneity_score).
 \item kl_divergence(P, Q, ..., device = NULL): Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).
-\item mutual_info_score(labels_true, labels_pred, ..., contingency = NULL, device = NULL): Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).
+\item mutual_info_score(labels_true = NULL, labels_pred = NULL, ..., contingency = NULL, device = NULL): Mutual information of two labelings, in nats (scikit-learn's mutual_info_score). With contingency the labels are not read and may be None. Example: mutual_info_score(None, None, contingency=contingency_matrix(a, b)) is mutual_info_score(a, b).
 \item rand_score(labels_true, labels_pred, ..., device = NULL): Rand index (scikit-learn's rand_score).
 \item silhouette_samples(X, labels, ..., metric = "euclidean", p = NULL, w = NULL, V = NULL, VI = NULL, chunksize = NULL, device = NULL): Silhouette coefficient of each sample (scikit-learn's silhouette_samples).
 \item silhouette_score(X, labels, ..., metric = "euclidean", sample_size = NULL, random_state = NULL, p = NULL, w = NULL, V = NULL, VI = NULL, chunksize = NULL, device = NULL): Mean silhouette coefficient (scikit-learn's silhouette_score).
@@ -73,7 +73,7 @@
 \item hinge_loss(y_true, pred_decision, ..., labels = NULL, sample_weight = NULL, numeric_mode = NULL, device = NULL): Average hinge loss of decision values (scikit-learn's hinge_loss).
 \item adjusted_mutual_info_score(labels_true, labels_pred, ..., average_method = "arithmetic", numeric_mode = NULL, device = NULL): Mutual information adjusted for chance (scikit-learn's adjusted_mutual_info_score).
 \item calinski_harabasz_score(X, labels, ..., numeric_mode = NULL, device = NULL): Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score).
-\item contingency_matrix(labels_true, labels_pred, ..., eps = NULL, sparse = FALSE, dtype = "int64", numeric_mode = NULL, device = NULL): Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).
+\item contingency_matrix(labels_true, labels_pred, ..., eps = NULL, sparse = FALSE, dtype = "int64", numeric_mode = NULL, device = NULL): Contingency matrix of two labelings (scikit-learn's contingency_matrix): a row a true class, a column a predicted one, at most 2^24 cells; with sparse=True its nonzero counts as a CSR matrix. Example: contingency_matrix([0, 0, 1], [1, 2, 2]) is [[1, 1], [0, 1]].
 \item davies_bouldin_score(X, labels, ..., numeric_mode = NULL, device = NULL): Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score).
 \item normalized_mutual_info_score(labels_true, labels_pred, ..., average_method = "arithmetic", numeric_mode = NULL, device = NULL): Normalized mutual information (scikit-learn's normalized_mutual_info_score).
 \item pair_confusion_matrix(labels_true, labels_pred, ..., numeric_mode = NULL, device = NULL): Pair confusion matrix of two clusterings (scikit-learn's pair_confusion_matrix).

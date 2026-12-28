@@ -275,7 +275,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
-        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "F64"}
+        {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64"}
       ],
       "attributes": [
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},

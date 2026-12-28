@@ -1484,19 +1484,19 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new GEE "GEE"
 
-/-- Fit the generalized estimating equations on the data given to the constructor (endog, exog, groups and the optional time, offset and exposure): iterate up to `maxiter` times, updating the working correlation and the coefficients, until the norm of the estimating function is below `ctol`. Returns the fitted model, whose params, bse, cov_params and the other results are then available. Keywords: `maxiter` (default 60): Most iterations; each updates the working correlation's parameter, then takes one Gauss-Newton step; `ctol` (default 1e-06): The fit stops when the norm of the estimating function falls below ctol; `start_params` (default null): Starting coefficients, shape (n_params,); None starts from zeros; `params_niter` (default 1): Must be 1; `first_dep_update` (default 0): Must be 0: the working correlation is updated from the first iteration; `cov_type` (default "robust"): The covariance behind bse: 'robust' (sandwich) or 'naive'; `ddof_scale` (default null): Degrees of freedom removed in the scale and correlation estimates; None is the number of coefficients; `scaling_factor` (default 1.0): Multiplies both covariances; `scale` (default null): The scale of the naive covariance: None estimates it for the Gaussian family and takes 1 for the binomial and Poisson families, 'X2' estimates it from Pearson's chi-squared for every family, a number is used as given. -/
+/-- Fit the generalized estimating equations on the data given to the constructor (endog, exog, groups and the optional time, offset and exposure): iterate up to `maxiter` times, updating the working correlation and the coefficients, until the norm of the estimating function is below `ctol`. Returns the fitted model, whose params, bse, cov_params and the other results are then available. Keywords: `maxiter` (default 60): Most iterations; each updates the working correlation's parameter, then takes one Gauss-Newton step; `ctol` (default 1e-06): The fit stops when the norm of the estimating function falls below ctol; `start_params` (default null): Starting coefficients, shape (n_params,). None starts the Gaussian family at zero, whose first step is the least-squares fit, and the binomial and Poisson families at one weighted least-squares step from the responses (statsmodels starts at its GLM fit; the estimate is the same); `params_niter` (default 1): How many steps of the coefficients are taken for each update of the working correlation; `first_dep_update` (default 0): The iteration, counted from 0, after which the working correlation is first updated; it is 0 until then. A fit does not count as converged before the first update; `cov_type` (default "robust"): The covariance behind bse: 'robust' (sandwich) or 'naive'; `ddof_scale` (default null): Degrees of freedom removed in the scale and correlation estimates; None is the number of coefficients; `scaling_factor` (default 1.0): Multiplies both covariances; `scale` (default null): The scale of the naive covariance: None estimates it for the Gaussian family and takes 1 for the binomial and Poisson families, 'X2' estimates it from Pearson's chi-squared for every family, a number is used as given. -/
 def fit (m : GEE) (maxiter : Arg := .unset) (ctol : Arg := .unset) (startParams : Arg := .unset) (paramsNiter : Arg := .unset) (firstDepUpdate : Arg := .unset) (covType : Arg := .unset) (ddofScale : Arg := .unset) (scalingFactor : Arg := .unset) (scale : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 787 "fit" Option.none Option.none Option.none (Runtime.given #[("maxiter", maxiter), ("ctol", ctol), ("start_params", startParams), ("params_niter", paramsNiter), ("first_dep_update", firstDepUpdate), ("cov_type", covType), ("ddof_scale", ddofScale), ("scaling_factor", scalingFactor), ("scale", scale)] kwargs)
 
-/-- Confidence intervals of the fitted fixed-effect coefficients at level 1 - `alpha`: a float64 array of shape (n_params, 2), lower and upper bound per coefficient, params - /+ z * bse with z the normal quantile. Raises NotFittedError before fit. Keywords: `alpha` (default 0.05): The intervals cover each coefficient with level 1 - alpha. Outputs: `conf_int`: Lower and upper bounds, params - /+ z * bse with the normal quantile z. -/
-def confInt (m : GEE) (alpha : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 788 "conf_int" Option.none Option.none Option.none (Runtime.given #[("alpha", alpha)] kwargs)
+/-- Confidence intervals of the fitted fixed-effect coefficients at level 1 - `alpha`: a float64 array of shape (n_params, 2), lower and upper bound per coefficient, params - /+ z * bse with z the normal quantile. Raises NotFittedError before fit. Keywords: `alpha` (default 0.05): The intervals cover each coefficient with level 1 - alpha; `cov_type` (default null): The covariance whose standard errors the intervals take: 'robust' or 'naive'. None takes the one fit was asked for. Outputs: `conf_int`: Lower and upper bounds, params - /+ z times the standard error, with the normal quantile z. -/
+def confInt (m : GEE) (alpha : Arg := .unset) (covType : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 788 "conf_int" Option.none Option.none Option.none (Runtime.given #[("alpha", alpha), ("cov_type", covType)] kwargs)
 
 /-- The estimated covariance matrix of the fitted fixed-effect coefficients, a float64 array of shape (n_params, n_params), in the column order of exog; its diagonal is bse squared. Raises NotFittedError before fit. Outputs: `cov_params`: The covariance matrix of the coefficients. -/
 def covParams (m : GEE) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 789 "cov_params" Option.none Option.none Option.none kwargs
 
-/-- The score test of the model's constraint against the unconstrained model: a float64 array of three numbers, the statistic, its degrees of freedom (the number of constraints) and its chi-squared p-value. Raises NotFittedError before fit, and ValueError for a model without a constraint. Outputs: `score_test`: The statistic, the degrees of freedom and the p-value. -/
+/-- The score test of the model's constraint against the unconstrained model: a dict with 'statistic', 'df' (its degrees of freedom, the number of constraints) and 'p_value' (its chi-squared p-value). Raises NotFittedError before fit, and ValueError for a model without a constraint. Outputs: `statistic`: The score statistic; `df`: Its degrees of freedom; `p_value`: The chi-squared p-value. -/
 def scoreTest (m : GEE) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 790 "score_test" Option.none Option.none Option.none kwargs
 
@@ -1962,12 +1962,14 @@ namespace Autoregressive
 
 /-- The parameters of `Autoregressive` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Must be True: the moment estimator of the autoregressive parameter. Default: `true`. -/
+  /-- A Python callable is not supported; anything but None raises TypeError. Default: `none`. -/
+  distFunc : Arg := .unset
+  /-- Must be True: the moment estimator of the autoregressive parameter from neighbouring rows. False, the least-squares estimate over every pair, is refused by the model that is given it, and so is None, which statsmodels reads as False and has for its default. Default: `true`. -/
   grid : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("grid", p.grid)]
+  #[("dist_func", p.distFunc), ("grid", p.grid)]
 
 mojolearn_new Autoregressive "Autoregressive"
 

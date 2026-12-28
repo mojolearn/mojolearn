@@ -1,0 +1,26 @@
+--- a/sequence/layer_ops_impl.mojo
++++ b/sequence/layer_ops_impl.mojo
+@@ -153,10 +153,10 @@
+     c.p0 = H
+     c.p1 = Dn
+     c.p2 = Sel
+-    c.p3 = W
++    c.p3 = Sel  # SABOTAGE w1051-moe-many-experts-unweighted: the picks weighted by the experts' numbers
+     c.p4 = Y
+     c.p5 = S
+     c.p6 = Order
+     c.p7 = Poff
+     c.i0 = D
+     c.i1 = F
+@@ -269,10 +269,10 @@
+     c.p0 = H
+     c.p1 = Dn
+     c.p2 = Sel
+-    c.p3 = W
++    c.p3 = Sel  # SABOTAGE w1051-moe-many-experts-unweighted: the picks weighted by the experts' numbers
+     c.p4 = Y
+     c.p5 = S
+     c.p6 = Order
+     c.p7 = Poff
+     c.p8 = BoffO
+     c.i0 = D

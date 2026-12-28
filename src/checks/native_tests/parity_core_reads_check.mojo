@@ -56,7 +56,7 @@ def test_conv2d_config_pairs() raises:
     finals.append(_int(0))
     finals.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
     var slot = nn_cnn_slot_new(nn_cnn_construct_words(NN_CNN_CONV2D, finals, 0))
-    var p = _SlotP(unsafe_from_address=Int(UnsafePointer(to=slot)))
+    var p = _SlotP(unsafe_from_address=Int(Pointer(to=slot)))
     var kernel = _pair_at(p, 0)
     require(kernel[0] == 3.0 and kernel[1] == 2.0, "kernel_size (3, 2)")
     var stride = _pair_at(p, 1)

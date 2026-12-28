@@ -145,7 +145,7 @@ def _outputs(mut f: _Fitted, operation: Int) raises -> MemberCall:
 def _native(mut f: _Fitted, operation: Int, class_cols: Int, weight: Float64) raises -> VoteMember:
     """The member as a native VoteMember: RUN calls it (its plan by address)."""
     var asked = _outputs(f, operation)
-    return VoteMember(Int(UnsafePointer(to=f.plan)), f.state, operation, asked.out_cols, asked.out_dtype,
+    return VoteMember(Int(Pointer(to=f.plan)), f.state, operation, asked.out_cols, asked.out_dtype,
                       class_cols, weight)
 
 

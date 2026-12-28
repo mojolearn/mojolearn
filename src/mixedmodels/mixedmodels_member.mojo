@@ -378,7 +378,7 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
     """Every array of the state's NEW words (module note), once per fit or predict."""
     var head = _head(kind)
     if len(w) < head:
-        raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(head) + " NEW words and its "
+        raise Error("mojolearn: internal error (please report it): a " + _kind_name(kind) + " member takes " + String(head) + " NEW words and its "
             + "arrays' values")
     var found = List[_Arr](length=MM_ARRAYS, fill=_Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0, 0))
     var at = head
@@ -399,12 +399,12 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
             var nbytes = Int(w[base + 2])
             var slots = member_words_byte_slots(nbytes)
             if count < 0 or nbytes < count or at + slots > len(w):
-                raise Error("member ABI: the " + _kind_name(kind) + " member's group labels overrun its NEW words")
+                raise Error("mojolearn: internal error (please report it): the " + _kind_name(kind) + " member's group labels overrun its NEW words")
             found[a] = _Arr(True, at, count, 1, False, form, nbytes, words + 8 * at)
             at += slots
             continue
         if form != MM_GROUPS_F64 and form != MM_GROUPS_I64:
-            raise Error("member ABI: the " + _kind_name(kind) + " member's array " + String(a) + " has form "
+            raise Error("mojolearn: internal error (please report it): the " + _kind_name(kind) + " member's array " + String(a) + " has form "
                 + String(form))
         var cols = Int(w[base + 2])
         var matrix = cols > 0
@@ -412,9 +412,9 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
         var rows = count // width if width > 0 else 0
         var slots = member_tail_slots(count_word)  # its elements, or one address word (lane LENT)
         if count < 0 or at + slots > len(w) or rows * width != count:
-            raise Error("member ABI: the " + _kind_name(kind) + " member's array " + String(a) + " overruns its NEW words")
+            raise Error("mojolearn: internal error (please report it): the " + _kind_name(kind) + " member's array " + String(a) + " overruns its NEW words")
         if member_tail_lent(count_word) and (form != MM_GROUPS_F64 or count == 0):
-            raise Error("member ABI: the " + _kind_name(kind) + " member's lent array " + String(a) + " is not float64")
+            raise Error("mojolearn: internal error (please report it): the " + _kind_name(kind) + " member's lent array " + String(a) + " is not float64")
         found[a] = _Arr(True, at, rows, width, matrix, form, 0, member_tail_address(words, count_word, at))
         at += slots
     return found^
@@ -519,7 +519,7 @@ def _groups(w: List[Float64], a: _Arr, n: Int, who: String) raises -> _Groups:
             if src[unsafe_offset=b] == 0:
                 nuls += 1
         if nuls != count or (a.bytes > 0 and src[unsafe_offset=a.bytes - 1] != 0):
-            raise Error("member ABI: the " + who + " member's TEXT group labels are not " + String(count)
+            raise Error("mojolearn: internal error (please report it): the " + who + " member's TEXT group labels are not " + String(count)
                 + " NUL-ended values")
         if count != n:
             raise Error("ValueError: " + who + ": groups has " + String(count) + " labels for " + String(n) + " rows")
@@ -1332,7 +1332,7 @@ def _conf_int(slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 1 or call[].params == 0:
         # the default lives in the schema only (core/schema/mixedmodels.json alpha 0.05): the host packs it for a
         # call given no keyword (audit-p3-m-gp SHARED NEED S1); the member restated it (audit-p3-n-mixbayes)
-        raise Error("member ABI: conf_int reads its option word alpha (the host packs the schema's default)")
+        raise Error("mojolearn: internal error (please report it): conf_int reads its option word alpha (the host packs the schema's default)")
     var alpha = F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
     var first = MM_B_PACKED if slot[].kind == MM_KIND_MIXEDLM else MM_B_PARAMS  # MixedLM: of every packed parameter
     var p = slot[].cols[first]
@@ -1499,7 +1499,7 @@ def _query(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].cols[MM_B_SCORE_TEST] == 0:
             raise Error("ValueError: GEE: score_test needs a model fitted with a constraint")
     else:
-        raise Error("member ABI: a " + _kind_name(slot[].kind) + " member has no query " + String(query))
+        raise Error("mojolearn: internal error (please report it): a " + _kind_name(slot[].kind) + " member has no query " + String(query))
 
 
 # ---------------------------------------------------------------- the blocks
@@ -1541,7 +1541,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > len(walk):
-            raise Error("member ABI: a " + _kind_name(slot[].kind) + " member has " + String(len(walk) + 1)
+            raise Error("mojolearn: internal error (please report it): a " + _kind_name(slot[].kind) + " member has " + String(len(walk) + 1)
                 + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + walk[block - 1]
     if block == MEMBER_BLOCK_SCALARS:
@@ -1568,7 +1568,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             _set(slot, MM_B_MODEL, made^, 1, count + 1)
             known = True
         if not known or k < 0 or k >= MM_BLOCKS:
-            raise Error("member ABI: a " + _kind_name(slot[].kind) + " member has no fitted block " + String(block))
+            raise Error("mojolearn: internal error (please report it): a " + _kind_name(slot[].kind) + " member has no fitted block " + String(block))
         call[].dst = MemberMatrix(Int(slot[].blocks[k].unsafe_ptr()), slot[].rows[k], slot[].cols[k],
                                   slot[].dtypes[k])
     call[].block = block
@@ -1591,14 +1591,14 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].scalars = words^
     else:
         if len(slot[].scalars) != MM_SCALAR_COUNT:
-            raise Error("member ABI: the " + name + " state imports its scalars block first")
+            raise Error("mojolearn: internal error (please report it): the " + name + " state imports its scalars block first")
         var k = block - MEMBER_BLOCK_FAMILY
         var walk = _walk(kind)
         var known = False
         for i in range(len(walk)):  # small-loop(the kind's blocks)
             known = known or walk[i] == k
         if not known:
-            raise Error("member ABI: a " + name + " member imports no fitted block " + String(block))
+            raise Error("mojolearn: internal error (please report it): a " + name + " member imports no fitted block " + String(block))
         slot[].blocks[k] = walk_take_words(call[].x, name, "fitted")
         slot[].rows[k] = call[].x.rows if call[].x.rows > 0 else 0
         slot[].cols[k] = call[].x.cols if call[].x.cols > 0 else 0
@@ -1609,7 +1609,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     if (p < 1 or slot[].rows[MM_B_PARAMS] * slot[].cols[MM_B_PARAMS] != p
             or slot[].rows[MM_B_COV] * slot[].cols[MM_B_COV] != p * p
             or slot[].rows[MM_B_BSE] * slot[].cols[MM_B_BSE] != p):
-        raise Error("member ABI: a loaded " + name + " state needs its scalars and every fitted block of the walk "
+        raise Error("mojolearn: internal error (please report it): a loaded " + name + " state needs its scalars and every fitted block of the walk "
             + "(params, bse and cov_params of k_fe = " + String(p) + ")")
     slot[].fitted = True
 
@@ -1625,13 +1625,13 @@ def _new(call: _CallPtr) raises:
     comptime assert MM_SCHEMA_COV_AR1 == MM_COV_AR1, "the schema's cov codes are gee.mojo's"
     comptime assert MM_SCHEMA_COV_NESTED == MMW_COV_NESTED, "the schema's cov codes are gee_general_words.mojo's"
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: a mixed-models member takes its NEW words (word 0 the kind)")
+        raise Error("mojolearn: internal error (please report it): a mixed-models member takes its NEW words (word 0 the kind)")
     var words = F64P(unsafe_from_address=call[].params)
     var kind = Int(words[unsafe_offset=MM_W_KIND])
     if kind < 0 or kind >= MM_KIND_COUNT or Float64(kind) != words[unsafe_offset=MM_W_KIND]:
-        raise Error("member ABI: unknown mixed-models member kind " + String(words[unsafe_offset=MM_W_KIND]))
+        raise Error("mojolearn: internal error (please report it): unknown mixed-models member kind " + String(words[unsafe_offset=MM_W_KIND]))
     if not mm_is_spec(kind) and call[].param_count < _head(kind):
-        raise Error("member ABI: a " + _kind_name(kind) + " member takes at least " + String(_head(kind)) + " NEW words")
+        raise Error("mojolearn: internal error (please report it): a " + _kind_name(kind) + " member takes at least " + String(_head(kind)) + " NEW words")
     call[].state = _mint(words, call[].param_count, kind)
 
 

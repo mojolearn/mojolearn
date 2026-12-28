@@ -265,10 +265,10 @@ def xl_logcv_sizes(n: Int, d: Int, kp: Int, folds: Int, n_cs: Int) -> XlFitSizes
 
 
 def xl_logcv_work(n: Int, d: Int, kp: Int) -> Int:
-    """`logcv_fit`'s float words: theta P | C, ratio, l1 weight | objective scratch n (K' + 1) | the L-BFGS work and
+    """`logcv_fit`'s float words: theta P | C, ratio, two l1 weights, s | objective scratch n (K' + 1) | the L-BFGS work and
     the l1 driver's 3 P (P = K' (d + 1))."""
     var p = kp * (d + 1)
-    return p + 3 + n * (kp + 1) + xl_lbfgs_work(p) + 3 * p
+    return p + 5 + n * (kp + 1) + xl_lbfgs_work(p) + 3 * p
 
 
 def xl_enetcv_sizes(d: Int, grid: Int, folds: Int, l1s: Int) -> XlFitSizes:

@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 4573
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 986913227195965163LL
+#define MOJOLEARN_FUNCTION_COUNT 4574
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 743557698601127915LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -234,12 +234,12 @@
  */
 
 #define MOJOLEARN_FN_ASTRO_GEODETIC2ECEF "astro.geodetic2ecef"
-/* astro.geodetic2ecef: Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).
+/* astro.geodetic2ecef: Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 or the ellipsoid given (pymap3d geodetic2ecef).
  *   devices cpu, gpu, modes identical, fast
  *   array  lat                  data       F32 [...]
  *   array  lon                  data       F32 [...]
  *   array  alt                  data       F32 [...]
- *   value  ell                  ignored                construct default null
+ *   value  ell                  union                  construct default null
  *   value  deg                  truthy                 construct default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -249,12 +249,12 @@
  */
 
 #define MOJOLEARN_FN_ASTRO_ECEF2GEODETIC "astro.ecef2geodetic"
-/* astro.ecef2geodetic: Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).
+/* astro.ecef2geodetic: Earth-centred Earth-fixed to geodetic coordinates on WGS-84 or the ellipsoid given (pymap3d ecef2geodetic).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    data       F32 [...]
  *   array  y                    data       F32 [...]
  *   array  z                    data       F32 [...]
- *   value  ell                  ignored                construct default null
+ *   value  ell                  union                  construct default null
  *   value  deg                  truthy                 construct default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -272,7 +272,7 @@
  *   array  lat0                 data       F32 [...]
  *   array  lon0                 data       F32 [...]
  *   array  h0                   data       F32 [...]
- *   value  ell                  ignored                construct default null
+ *   value  ell                  union                  construct default null
  *   value  deg                  truthy                 construct default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -290,7 +290,7 @@
  *   array  lat0                 data       F32 [...]
  *   array  lon0                 data       F32 [...]
  *   array  h0                   data       F32 [...]
- *   value  ell                  ignored                construct default null
+ *   value  ell                  union                  construct default null
  *   value  deg                  truthy                 construct default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -308,7 +308,7 @@
  *   array  lat0                 data       F32 [...]
  *   array  lon0                 data       F32 [...]
  *   array  h0                   data       F32 [...]
- *   value  ell                  ignored                construct default null
+ *   value  ell                  union                  construct default null
  *   value  deg                  truthy                 construct default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -326,7 +326,7 @@
  *   array  lat0                 data       F32 [...]
  *   array  lon0                 data       F32 [...]
  *   array  h0                   data       F32 [...]
- *   value  ell                  ignored                construct default null
+ *   value  ell                  union                  construct default null
  *   value  deg                  truthy                 construct default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -344,7 +344,7 @@
  *   array  lat0                 data       F32 [...]
  *   array  lon0                 data       F32 [...]
  *   array  h0                   data       F32 [...]
- *   value  ell                  ignored                construct default null
+ *   value  ell                  union                  construct default null
  *   value  deg                  truthy                 construct default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -362,7 +362,7 @@
  *   array  lat0                 data       F32 [...]
  *   array  lon0                 data       F32 [...]
  *   array  h0                   data       F32 [...]
- *   value  ell                  ignored                construct default null
+ *   value  ell                  union                  construct default null
  *   value  deg                  truthy                 construct default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -380,7 +380,7 @@
  *   array  lat0                 data       F32 [...]
  *   array  lon0                 data       F32 [...]
  *   array  h0                   data       F32 [...]
- *   value  ell                  ignored                construct default null
+ *   value  ell                  union                  construct default null
  *   value  deg                  truthy                 construct default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -398,7 +398,7 @@
  *   array  lat0                 data       F32 [...]
  *   array  lon0                 data       F32 [...]
  *   array  h0                   data       F32 [...]
- *   value  ell                  ignored                construct default null
+ *   value  ell                  union                  construct default null
  *   value  deg                  truthy                 construct default true
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -2172,7 +2172,7 @@
  */
 
 #define MOJOLEARN_FN_DATASETS_MAKE_SPARSE_SPD_MATRIX "datasets.make_sparse_spd_matrix"
-/* datasets.make_sparse_spd_matrix: A symmetric positive definite matrix with many zeros, as sklearn.datasets.make_sparse_spd_matrix: L'L with L = -I plus entries uniform on [smallest_coef, largest_coef) at random places, each off-diagonal place zero with probability alpha. Returns the matrix, float32 of shape (n_dim, n_dim), exactly symmetric. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse_format='csr' returns it as a CSR matrix. Example: P = make_sparse_spd_matrix(20, alpha=0.9, random_state=0).
+/* datasets.make_sparse_spd_matrix: A symmetric positive definite matrix with many zeros, as sklearn.datasets.make_sparse_spd_matrix: L'L with L = -I plus entries uniform on [smallest_coef, largest_coef) at random places, each off-diagonal place zero with probability alpha. Returns the matrix, float32 of shape (n_dim, n_dim), exactly symmetric. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse_format returns it as a sparse matrix of that format. Example: P = make_sparse_spd_matrix(20, alpha=0.9, random_state=0).
  *   devices cpu, gpu, modes identical, fast
  *   value  n_dim                number                 fit       default 1
  *   value  alpha                number                 fit       default 0.95
@@ -2183,6 +2183,15 @@
  *   value  random_state         number                 fit       default null
  *   value  device               device                 construct default null
  *   output precision            data   F32 [...]
+ *   output format               data   TEXT [...]
+ *   output shape                data   I64 [...]
+ *   output nnz                  data   I64 [...]
+ *   output data                 data   F32 [...]
+ *   output indices              data   I32 [...]
+ *   output indptr               data   entry [...]
+ *   output row                  data   I32 [...]
+ *   output col                  data   I32 [...]
+ *   output offsets              data   I32 [...]
  */
 
 #define MOJOLEARN_FN_DATASETS_MAKE_MULTILABEL_CLASSIFICATION "datasets.make_multilabel_classification"
@@ -3832,7 +3841,7 @@
  */
 
 #define MOJOLEARN_FN_INTEGRATE_ODEINT "integrate.odeint"
-/* integrate.odeint: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration cannot reach a time its row is NaN; mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
+/* integrate.odeint: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  y0                   data       F32 [...]
  *   array  t                    data       F64 [...]
@@ -8136,13 +8145,13 @@
  */
 
 #define MOJOLEARN_FN_MEDIMG_COMPUTE_DICE "medimg.compute_dice"
-/* medimg.compute_dice: Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
+/* medimg.compute_dice: Dice coefficient per batch item and class of segmentations, one-hot or label maps (monai.metrics.compute_dice).
  *   devices cpu, gpu, modes identical, fast
  *   array  y_pred               y_pred     F32/U8 [...]
  *   array  y                    y_true     F32/U8 [...]
  *   value  include_background   truthy                 fit       default true
  *   value  ignore_empty         truthy                 fit       default true
- *   value  num_classes          ignored                construct default null
+ *   value  num_classes          number                 construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
  *   output out                  data   F32 [...]
@@ -8858,11 +8867,11 @@
  */
 
 #define MOJOLEARN_FN_METRICS_MUTUAL_INFO_SCORE "metrics.mutual_info_score"
-/* metrics.mutual_info_score: Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).
+/* metrics.mutual_info_score: Mutual information of two labelings, in nats (scikit-learn's mutual_info_score). With contingency the labels are not read and may be None. Example: mutual_info_score(None, None, contingency=contingency_matrix(a, b)) is mutual_info_score(a, b).
  *   devices cpu, gpu, modes identical, fast
- *   array  labels_true          labels     labels [n] or [n,ct]
- *   array  labels_pred          labels     labels [n] or [n,cp]
- *   value  contingency          refuse_unless_default  construct default null
+ *   array  labels_true          labels     labels [n] or [n,ct] (optional)
+ *   array  labels_pred          labels     labels [n] or [n,cp] (optional)
+ *   array  contingency          data       F32/F64/I32/I64 [r,s] (optional)
  *   value  device               device                 construct default null
  *   output score                scalar F64 
  */
@@ -9172,7 +9181,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_CONTINGENCY_MATRIX "metrics.contingency_matrix"
-/* metrics.contingency_matrix: Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).
+/* metrics.contingency_matrix: Contingency matrix of two labelings (scikit-learn's contingency_matrix): a row a true class, a column a predicted one, at most 2^24 cells; with sparse=True its nonzero counts as a CSR matrix. Example: contingency_matrix([0, 0, 1], [1, 2, 2]) is [[1, 1], [0, 1]].
  *   devices cpu, gpu, modes identical, fast
  *   array  labels_true          labels     labels [n] or [n,ct]
  *   array  labels_pred          labels     labels [np] or [np,cp]
@@ -13526,7 +13535,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   value  device               device                 construct default null
- *   value  axis                 refuse_unless_default  construct default 0
+ *   value  axis                 number                 construct default 0
  *   value  with_mean            truthy                 construct default true
  *   value  with_std             truthy                 construct default true
  *   value  copy                 ignored                construct default true
@@ -13539,7 +13548,7 @@
  *   array  X                    x          F32 [n,d]
  *   value  device               device                 construct default null
  *   value  feature_range        numbers                construct default [0.0, 1.0]
- *   value  axis                 refuse_unless_default  construct default 0
+ *   value  axis                 number                 construct default 0
  *   value  copy                 ignored                construct default true
  *   output X_tr                 array  F32 [n,d]
  */
@@ -13549,7 +13558,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   value  device               device                 construct default null
- *   value  axis                 refuse_unless_default  construct default 0
+ *   value  axis                 number                 construct default 0
  *   value  copy                 ignored                construct default true
  *   output X_tr                 array  F32 [n,d]
  */
@@ -13559,7 +13568,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   value  device               device                 construct default null
- *   value  axis                 refuse_unless_default  construct default 0
+ *   value  axis                 number                 construct default 0
  *   value  with_centering       truthy                 construct default true
  *   value  with_scaling         truthy                 construct default true
  *   value  quantile_range       numbers                construct default [25.0, 75.0]
@@ -13569,16 +13578,16 @@
  */
 
 #define MOJOLEARN_FN_PREPROCESSING_NORMALIZE "preprocessing.normalize"
-/* preprocessing.normalize: Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
+/* preprocessing.normalize: Scale each sample, or with axis=0 each feature, to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   value  device               device                 construct default null
  *   value  norm                 enum                   construct default "l2"
- *   value  axis                 refuse_unless_default  construct default 1
+ *   value  axis                 number                 construct default 1
  *   value  copy                 ignored                construct default true
  *   value  return_norm          truthy                 construct default false
  *   output X_tr                 array  F32 [n,d]
- *   output norms                array  F32 [n]
+ *   output norms                data   F32 [...]
  */
 
 #define MOJOLEARN_FN_PREPROCESSING_BINARIZE "preprocessing.binarize"
@@ -13607,7 +13616,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   value  device               device                 construct default null
- *   value  axis                 refuse_unless_default  construct default 0
+ *   value  axis                 number                 construct default 0
  *   value  n_quantiles          number                 construct default 1000
  *   value  output_distribution  enum                   construct default "uniform"
  *   value  ignore_implicit_zeros truthy                 construct default false
@@ -13618,14 +13627,14 @@
  */
 
 #define MOJOLEARN_FN_PREPROCESSING_LABEL_BINARIZE "preprocessing.label_binarize"
-/* preprocessing.label_binarize: Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels).
+/* preprocessing.label_binarize: Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels). Example: label_binarize([1, 6], classes=[1, 2, 4, 6]) is [[1, 0, 0, 0], [0, 0, 0, 1]].
  *   devices cpu, gpu, modes identical, fast
  *   array  y                    x          F32 [n]
  *   array  classes              x          F32 [k]
  *   value  device               device                 construct default null
  *   value  neg_label            number                 construct default 0
  *   value  pos_label            number                 construct default 1
- *   value  sparse_output        refuse_unless_default  construct default false
+ *   value  sparse_output        truthy                 construct default false
  *   output Y                    data   I32 [...]
  */
 
@@ -13871,7 +13880,7 @@
  *   value  divergence           enum                   construct default "iv"
  *   value  solver               enum                   construct default "cp"
  *   value  max_pvalue           number                 construct default null
- *   value  gamma                refuse_unless_default  construct default 0
+ *   value  gamma                number                 construct default 0
  *   value  cat_unknown          number                 construct default null
  *   value  class_weight         union                  construct default null
  *   value  outlier_detector     enum                   construct default null
@@ -16558,15 +16567,18 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_LOMBSCARGLE_FALSE_ALARM_PROBABILITY "signal.lombscargle_false_alarm_probability"
-/* signal.lombscargle_false_alarm_probability: The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
+/* signal.lombscargle_false_alarm_probability: The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability: the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive', 'single' (one frequency), or 'bootstrap', which draws the observations y anew n_bootstraps times and counts the series whose own highest peak is at least as high. normalization names what the power is: 'standard' (lombscargle(..., normalize=True, floating_mean=True)), z; 'model', z / (1 - z); 'log', -ln(1 - z); 'psd', z times half the sum of (y - mean)^2 / dy^2. fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
  *   devices cpu, gpu, modes identical, fast
  *   array  power                data       F64 [p]
  *   array  x                    data       F64 [n]
  *   array  dy                   weights    F64 [n] (optional)
+ *   array  y                    data       F64 [n] (optional)
  *   value  fmax                 number                 construct default null
  *   value  method               enum                   construct default "baluev"
  *   value  normalization        enum                   construct default "standard"
  *   value  frequency_unit       enum                   construct default "angular"
+ *   value  n_bootstraps         number                 construct default 1000
+ *   value  random_seed          number                 construct default null
  *   value  device               device                 construct default null
  *   output false_alarm_probability array  F64 [p]
  */
@@ -20533,6 +20545,17 @@
  *   output result               data   entry [...]
  */
 
+#define MOJOLEARN_FN_SPECIAL_ROUND "special.round"
+/* special.round: The nearest whole number, as a floating-point one, element by element (scipy.special.round): exact, a half to the even neighbour, NaN and +-inf as they are. Example: round([0.5, 1.5, -2.7]) is [0.0, 2.0, -3.0].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  x                    data       F32/F64 [...]
+ *   array  out                  data       F32/F64/C64/C128 [...] (optional)
+ *   array  where                mask       BOOL/F64 [...] (optional)
+ *   value  casting              refuse_unless_default  construct default "same_kind"
+ *   value  device               device                 construct default null
+ *   output result               data   entry [...]
+ */
+
 #define MOJOLEARN_FN_SPECIAL_SINDG "special.sindg"
 /* special.sindg: The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose sine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0, 180.0]) is [1.0, 0.0].
  *   devices cpu, gpu, modes identical, fast
@@ -23448,7 +23471,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_IQR "stats.iqr"
-/* stats.iqr: Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's quantile methods), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
+/* stats.iqr: Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of the methods of stats.quantile), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    x          F32 [...]
  *   value  axis                 union                  fit       default null
@@ -48209,7 +48232,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_RANDOM_TABLE_RVS "stats.random_table.rvs"
-/* stats.random_table.rvs: Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm: the observations' columns are shuffled against their rows and counted. One seed gives the same tables on every device (they are not NumPy's). Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
+/* stats.random_table.rvs: Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
  *   devices cpu, gpu, modes identical, fast
  *   array  row                  row        F64 [...]
  *   array  col                  col        F64 [...]

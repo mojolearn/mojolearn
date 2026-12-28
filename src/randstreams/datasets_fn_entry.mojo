@@ -17,8 +17,8 @@ THE REQUEST (descriptor; every word borrowed until return):
     11 the form of address 1's value (0 None, 1 an int, 2 a list), 12 the int, 13 the count, 14 its columns (0 a
     vector), 15 the form of address 2's value (0 None, 1 a number, 2 a list), 16 its count, 17 the form of address 3's
     value, 18 its count, 19 effective_rank (-1 None), 20 the answer's extra fields asked (return_centers, coef,
-    return_distributions, hole), 21 hypercube, 22 return_X_y, 23 the X (or the matrix) asked as a CSR matrix, 24 the Y,
-    25 return_indicator given as a bool, 26 that bool, 27 the caller keeps device answers (the schema's
+    return_distributions, hole), 21 hypercube, 22 return_X_y, 23 the X asked as a CSR matrix (or the matrix' format + 1),
+    24 the Y, 25 return_indicator given as a bool, 26 that bool, 27 the caller keeps device answers (the schema's
     "device_answers": core/function_call.mojo writes 1 for a device Session's function node, 0 for every other caller)
   floats (DATASETS_FN_FLOATS = 6): 0 noise (-1 None), 1 factor / flip_y / bias / alpha / cov, 2 class_sep /
     tail_strength / smallest_coef / minval, 3 largest_coef / maxval, 4 cluster_std or shift given as a number,
@@ -38,7 +38,7 @@ caller: host fields, written by the column's `finish`, as before."""
 from std.math import isfinite
 from checks.numerics import identical_mul64, identical_sqrt
 from core.device_lent import LentAnswers, lent_home_counted  # lane w1009: the answers a caller keeps on its device
-from core.fn_entry_kit import fn_numbers
+from core.fn_entry_kit import field_i64, fn_numbers
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_text_field,
 )
@@ -47,6 +47,8 @@ from core.member_dtypes import member_dtype_bytes
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
+from core.sparse_admit import SPARSE_CANONICAL, SPARSE_CSR
+from formats.seam_sparse_make import seam_sparse_formatted  # make_sparse_spd_matrix in the formats beside csr
 from randstreams.datasets_cells import (
     ClassPlan, DS_FRIEDMAN1, DS_FRIEDMAN2, DS_FRIEDMAN3, DS_HASTIE, DS_S_CURVE, DS_SWISS_HOLE, DS_SWISS_ROLL,
     DS_UNCORRELATED, DsF,
@@ -148,11 +150,14 @@ struct DsOut(Movable):
     var fields: List[ResultArray]
     var stay: LentAnswers
     var there: Bool
+    #: the RESULT another entry made that is this call's whole answer (`_x_formatted`); 0: the fields above are it
+    var handle: Int
 
     def __init__(out self, there: Bool):
         self.fields = List[ResultArray]()
         self.stay = LentAnswers(there)
         self.there = there
+        self.handle = 0
 
     def words(mut self, var name: String, dtype: Int, shape: List[Int]) raises -> DsWords:
         """One more numeric field of the answer, of `dtype` and `shape`, after the fields made so far: where a column
@@ -201,6 +206,38 @@ def _x_csr[C: DsColumn](mut c: C, name: String, rows: Int, cols: Int, mut made: 
     var data = made.words(name + ".data", MEMBER_F32, [entries])
     made.extents(name + ".shape", rows, cols)
     c.x_compress(rows, cols, entries, indptr.to, indices.to, data.to)
+
+
+def _x_matrix[C: DsColumn](mut c: C, rows: Int, cols: Int, mut made: DsOut) raises:
+    """`_x_csr` as the record mojolearn.sparse's constructors answer (formats/sparse_make_entry.mojo `_answer`): the format,
+    the shape and the count of entries, then the three arrays by scipy.sparse's names."""
+    var entries = c.x_entries(rows, cols)
+    made.fields.append(f5_text_field("format", [String("csr")], 0))
+    made.extents("shape", rows, cols)
+    made.fields.append(field_i64("nnz", entries))
+    var data = made.words("data", MEMBER_F32, [entries])
+    var indices = made.words("indices", MEMBER_I32, [entries])
+    var indptr = made.words("indptr", MEMBER_I64, [rows + 1])
+    c.x_compress(rows, cols, entries, indptr.to, indices.to, data.to)
+
+
+def _x_formatted[C: DsColumn](mut c: C, rows: Int, cols: Int, format: Int, mut made: DsOut) raises -> Int:
+    """The column's answer x (a column over words it keeps, for host answers) in another of scipy.sparse's formats, by the
+    constructors' one conversion (formats/seam_sparse_make.mojo): the entries come out of the column as `_x_matrix`'s, and
+    the RESULT the conversion made is the call's. Where the launches ran."""
+    var entries = c.x_entries(rows, cols)
+    var indptr = List[Int64](length=rows + 1, fill=Int64(0))
+    var indices = List[Int32](length=max(entries, 1), fill=Int32(0))
+    var data = List[Float32](length=max(entries, 1), fill=Float32(0))
+    c.x_compress(rows, cols, entries, Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()), Int(data.unsafe_ptr()))
+    var ran = c.finish()  # (it waits: the entries are here)
+    # the descriptor of a CSR matrix (core/sparse_admit.mojo `sparse_csr_descriptor`'s words, int64 offsets)
+    var words: List[Int64] = [Int64(SPARSE_CSR), Int64(rows), Int64(cols), Int64(entries), Int64(Int(data.unsafe_ptr())),
+                              Int64(MEMBER_F32), Int64(Int(indices.unsafe_ptr())), Int64(MEMBER_I32),
+                              Int64(Int(indptr.unsafe_ptr())), Int64(MEMBER_I64), Int64(SPARSE_CANONICAL), Int64(0)]
+    made.handle = seam_sparse_formatted(Int(words.unsafe_ptr()), rows, cols, format)
+    _ = len(words) + len(indptr) + len(indices) + len(data)  # read through their addresses above
+    return ran
 
 
 def _l_csr[C: DsColumn](mut c: C, name: String, rows: Int, cols: Int, mut made: DsOut) raises:
@@ -553,12 +590,17 @@ def _sparse_spd[C: DsColumn](q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut made:
     if f[unsafe_offset=3] < f[unsafe_offset=2]:
         raise Error("ValueError: high - low < 0")
     var count = _places(f[unsafe_offset=1], _matrix(n, n)[0])
-    if q[unsafe_offset=_X_SPARSE] != 0:
+    var format = q[unsafe_offset=_X_SPARSE]  # 1 csr, 2 csc, 3 coo, 4 dia, 5 bsr: formats/sparse_make_run.mojo's codes + 1
+    if format != 0:
         # (owners.tsv, make_sparse_spd_matrix as CSR: the dense matrix is the column's own and dies with it; the CSR
-        # arrays are made by `_x_csr` once the entries are counted)
-        var c = ds_sparse_spd[C](made.answer(ds_kept(n * n)), n, count, q[unsafe_offset=_I8] != 0, Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]), seed)
+        # arrays are made by `_x_matrix` once the entries are counted. Another format is made on the host's entries: the
+        # column then answers to the host whatever the caller keeps)
+        var over = made.answer(ds_kept(n * n)) if format == 1 else DsAnswer(ds_kept(n * n))
+        var c = ds_sparse_spd[C](over, n, count, q[unsafe_offset=_I8] != 0, Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]), seed)
         try:
-            _x_csr(c, "precision", n, n, made)
+            if format != 1:
+                return _x_formatted(c, n, n, format - 1, made)
+            _x_matrix(c, n, n, made)
         except error:
             c.settle()  # (owners.tsv D2: a raise with the generator's launches queued waits before the column goes)
             raise error^
@@ -707,6 +749,9 @@ def _run[DEVICE: Bool](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, 
     else:
         ran = _generated[DsHost](operation, a, q, f, made)
     _served[DEVICE](ran)
+    if made.handle != 0:  # (one compare a call)
+        f5_ints(result)[unsafe_offset=0] = made.handle
+        return
     # the hand-over: the host fields are moved out of `made` (AGENTS.md part 6: an owned field is transferred by a swap
     # with an empty value), then each device answer becomes the RESULT field that owns its words from here on, in its
     # place among them. Nothing is given for a call that made none (one length test)

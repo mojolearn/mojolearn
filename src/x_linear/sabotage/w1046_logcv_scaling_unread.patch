@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -4086,7 +4086,7 @@
+     `_fit_liblinear`)."""
+     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= _FIT_OPTION_LCV_SCALING:
+         return 1.0
+-    var scaling = fit_option(call, _FIT_OPTION_LCV_SCALING)
++    var scaling = 1.0  # SABOTAGE w1046-logcv-scaling-unread: intercept_scaling is 1 whatever the caller gives
+     if not (scaling > 0.0):
+         raise Error("ValueError: Intercept scaling is " + String(scaling) + " but needs to be greater than 0. To disable "
+             + "fitting an intercept, set fit_intercept=False.")

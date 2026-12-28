@@ -559,7 +559,7 @@ def bench_remaining_phases(n_rows: Int, repeats: Int) raises:
         ctx.enqueue_function[split_and_make_sequence_kernel](
             cindex.unsafe_ptr(), row_index.unsafe_ptr(), p_off.unsafe_ptr(),
             p_sz.unsafe_ptr(), one.unsafe_ptr(),
-            sp_feats.unsafe_ptr().bitcast[CFeature](),
+            sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
             sp5.unsafe_ptr(), flags.unsafe_ptr(), seq.unsafe_ptr(),
             grid_dim=(wide, 1, 1), block_dim=(SPLIT_BLOCK_SIZE, 1, 1),
         )

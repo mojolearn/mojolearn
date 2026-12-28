@@ -669,7 +669,7 @@ def _parse_spec(call: _Call) raises -> Int:
         else:
             _ = gp_spec_counts(words, 0, count)
     except:
-        raise Error("member ABI: a Gp kernel specification's words do not match their counts")
+        raise Error("mojolearn: internal error (please report it): a Gp kernel specification's words do not match their counts")
     return _mint(words^, GPKernelStorage(), List[Int32](), List[Float32](), List[Int]())
 
 
@@ -692,7 +692,7 @@ def _kernel_table(words: List[Float64], first: Int, nodes: Int, scale_words: Int
         var target = Int(words[at + i])
         var values = gp_target_values(target, Int(base.lengths[i]))
         if values < 0:
-            raise Error("member ABI: a Gp member kernel node target is one of 0 .. 4")
+            raise Error("mojolearn: internal error (please report it): a Gp member kernel node target is one of 0 .. 4")
         taken += values
         targets.append(target)
         # the provider's free flag (gaussian_process/gp_grad_items.mojo A NODE'S FREE FLAG): 1 every value, 2 the first
@@ -707,17 +707,17 @@ def _parse(call: _Call) raises -> Int:
     if count >= 1 and call[].params and gp_spec_is_state(Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])):
         return _parse_spec(call)
     if count < _HEADER or not call[].params:
-        raise Error("member ABI: a Gp member takes at least " + String(_HEADER) + " parameters")
+        raise Error("mojolearn: internal error (please report it): a Gp member takes at least " + String(_HEADER) + " parameters")
     var source = _F64P(unsafe_from_address=call[].params)
     var kind = Int(source[unsafe_offset=0])
     if kind != _KIND_GPR and kind != _KIND_GPC:
-        raise Error("member ABI: unknown Gp member kind " + String(kind))
+        raise Error("mojolearn: internal error (please report it): unknown Gp member kind " + String(kind))
     var nodes = Int(source[unsafe_offset=8])
     var scale_words = Int(source[unsafe_offset=9])
     var free = Int(source[unsafe_offset=10])
     var bound_words = Int(source[unsafe_offset=11])
     if nodes < 1 or scale_words < 0 or free < 0 or bound_words < 0 or count != _HEADER + 4 * nodes + scale_words + bound_words:
-        raise Error("member ABI: the Gp member's kernel table does not match its counts")
+        raise Error("mojolearn: internal error (please report it): the Gp member's kernel table does not match its counts")
     var words = List[Float64](length=count, fill=0.0)
     for i in range(count):  # small-loop(the member's parameter words)
         words[i] = source[unsafe_offset=i]
@@ -725,13 +725,13 @@ def _parse(call: _Call) raises -> Int:
     var flags = List[Int32]()
     var targets = List[Int]()
     if _kernel_table(words, _HEADER, nodes, scale_words, base, flags, targets) != free:
-        raise Error("member ABI: the Gp member's free values do not match its kernel table")
+        raise Error("mojolearn: internal error (please report it): the Gp member's free values do not match its kernel table")
     var at = _HEADER + 3 * nodes + scale_words
     if words[3] != 0.0 and (free < 1 or bound_words != 2 * free):
-        raise Error("member ABI: a Gp member optimizes the free values of its kernel, each with its two bounds")
+        raise Error("mojolearn: internal error (please report it): a Gp member optimizes the free values of its kernel, each with its two bounds")
     if kind == _KIND_GPC and Int(words[1]) < 1:
         # the classifier's Newton loop runs at least once
-        raise Error("member ABI: a Gp classifier member takes max_iter_predict >= 1")
+        raise Error("mojolearn: GaussianProcessClassifier takes max_iter_predict >= 1")
     at += nodes
     var bounds = List[Float32]()
     for i in range(bound_words):  # driver-loop: over the free values' bound words
@@ -810,7 +810,7 @@ def _fit(slot: _Slot, call: _Call) raises:
         # `_gpr_normalize`: the scaler provider's StandardScaler fit and
         # transform of y (route slots two and three).
         if not route.has_second or not route.has_third:
-            raise Error("member ABI: a Gp member with normalize_y needs the scaler route slots")
+            raise Error("mojolearn: internal error (please report it): a Gp member with normalize_y needs the scaler route slots")
         slot[].y_owned = List[Float32](length=n * outputs, fill=Float32(0))
         # The direct route word is the scaler table's own answer (lane fam2-b, 2026-12-06): the value the Python
         # door packed as NEW word 7 from the same entry it put in `second`
@@ -1107,7 +1107,7 @@ def _lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, mut gradient: List
         raise Error(String(_GPR_PUBLIC) + ": theta has " + String(count) + " entries, kernel_ has " + String(free)
                     + " free hyperparameters")
     if slot[].y_fit == 0:
-        raise Error("member ABI: this Gp state holds no y_train_ (import it before log_marginal_likelihood)")
+        raise Error("mojolearn: internal error (please report it): this Gp state holds no y_train_ (import it before log_marginal_likelihood)")
     var route = call[].route
     if (route.flags & GP_CAP_THETA) == 0:
         raise Error("ImportError: the connected GP provider does not support gp_theta_params")
@@ -1148,7 +1148,7 @@ def _lml(slot: _Slot, call: _Call) raises:
         _dense(call[].x, MEMBER_F64, "theta")
     _dense(call[].dst, MEMBER_F64, "the gradient output")
     if call[].dst.rows * call[].dst.cols != max(free, 1):
-        raise Error("member ABI: a Gp log_marginal_likelihood gradient holds max(1, F) float64 words")
+        raise Error("mojolearn: internal error (please report it): a Gp log_marginal_likelihood gradient holds max(1, F) float64 words")
     var gradient = List[Float64]()
     var lml = _lml_at(slot, call, call[].x.data, count, gradient)
     var dst = _F64P(unsafe_from_address=call[].dst.data)
@@ -1176,7 +1176,7 @@ def _lml_call(slot: _Slot, call: _Call) raises:
     NEED S1), so a call without option words is refused here. clone_kernel=False moves kernel_ to theta (`_lml_at`);
     without a theta there is nothing to move it to, as in scikit-learn."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < _LML_WORDS or not call[].params:
-        raise Error("member ABI: a Gp log_marginal_likelihood call takes " + String(_LML_WORDS)
+        raise Error("mojolearn: internal error (please report it): a Gp log_marginal_likelihood call takes " + String(_LML_WORDS)
                     + " option words (MEMBER_FIT_OPTIONS; the schema packs the keywords' defaults), then theta")
     var words = _F64P(unsafe_from_address=call[].params)
     var eval_value = words[unsafe_offset=0]
@@ -1184,7 +1184,7 @@ def _lml_call(slot: _Slot, call: _Call) raises:
     var theta_given = words[unsafe_offset=2] != 0.0
     var count = Int(words[unsafe_offset=3])
     if theta_given and (count < 0 or call[].param_count < _LML_WORDS + count):
-        raise Error("member ABI: a Gp log_marginal_likelihood call's theta words do not match its count")
+        raise Error("mojolearn: internal error (please report it): a Gp log_marginal_likelihood call's theta words do not match its count")
     slot[].call_lml = List[Float64](length=1, fill=0.0)
     slot[].call_grad = List[Float64]()
     if not theta_given:
@@ -1233,16 +1233,16 @@ def _sample_options(call: _Call) raises -> _SampleOptions:
     here, never answered with defaults stated a second time. Once per sample_y call."""
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0:
         if call[].param_count < 3 or not call[].params:
-            raise Error("member ABI: a Gp sample_y call takes three option words (n_samples, seed low, seed high)")
+            raise Error("mojolearn: internal error (please report it): a Gp sample_y call takes three option words (n_samples, seed low, seed high)")
         var words = _F64P(unsafe_from_address=call[].params)
         return _SampleOptions(Int(words[unsafe_offset=0]), Int(words[unsafe_offset=1]), Int(words[unsafe_offset=2]))
     if call[].y.given():
         _dense(call[].y, MEMBER_I64, "the seed words")
         if call[].y.rows * call[].y.cols != 2:
-            raise Error("member ABI: a Gp sample_y seed is two int64 words (low, high)")
+            raise Error("mojolearn: internal error (please report it): a Gp sample_y seed is two int64 words (low, high)")
         var seed = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
         return _SampleOptions(call[].classes, Int(seed[unsafe_offset=0]), Int(seed[unsafe_offset=1]))
-    raise Error("member ABI: a Gp sample_y call carries its keywords' option words (MEMBER_FIT_OPTIONS: n_samples, "
+    raise Error("mojolearn: internal error (please report it): a Gp sample_y call carries its keywords' option words (MEMBER_FIT_OPTIONS: n_samples, "
                 + "seed low, seed high; the schema packs their defaults) or the door's seed words in y")
 
 
@@ -1257,12 +1257,12 @@ def _family_query(slot: _Slot, call: _Call) raises:
             return
         if which == GP_QUERY_LML:
             raise Error(String(_GPR_PUBLIC) + ": call fit() first")
-        raise Error("NotFittedError: this GaussianProcessRegressor member is not fitted yet")
+        raise Error("NotFittedError: This GaussianProcessRegressor instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if which == GP_QUERY_LML:
         _lml(slot, call)
         return
     if which != GP_QUERY_COVARIANCE and which != GP_QUERY_SAMPLE:
-        raise Error("member ABI: a Gp regressor has no family query " + String(which))
+        raise Error("mojolearn: internal error (please report it): a Gp regressor has no family query " + String(which))
     _whole(call)
     _dense(call[].x, MEMBER_F32, "X")
     var q = call[].x.rows
@@ -1373,14 +1373,14 @@ def _export(slot: _Slot, call: _Call) raises:
     normalize_y) is the caller's fit view or the imported words; the rest is
     owned here. Valid until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this GaussianProcessRegressor member is not fitted yet")
+        raise Error("NotFittedError: This GaussianProcessRegressor instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         _own_views(slot)
         return
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:
-            raise Error("member ABI: this Gp member has " + String(_BLOCKS) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): this Gp member has " + String(_BLOCKS) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else (
             _B_STATS if block == _BLOCKS - 1 else MEMBER_BLOCK_FAMILY + block - 1)
     var free = len(slot[].theta) if slot[].optimized else 0
@@ -1449,7 +1449,7 @@ def _export(slot: _Slot, call: _Call) raises:
         else:
             call[].dst = MemberMatrix(Int(slot[].n_clamped.unsafe_ptr()), 1, 1, MEMBER_F64)
     else:
-        raise Error("member ABI: a Gp member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a Gp member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _BLOCKS
 
@@ -1490,15 +1490,15 @@ def _kernel_words(slot: _Slot, kernel: GPKernelStorage) raises -> List[Float64]:
     scales[S] replaced by `kernel`'s (float32 widened exactly); the root (the last postfix node) names the kind."""
     ref p = slot[].params
     if len(p) < 12:
-        raise Error("member ABI: a Gp state holds no kernel table")
+        raise Error("mojolearn: internal error (please report it): a Gp state holds no kernel table")
     var n = Int(p[8])
     var s = Int(p[9])
     if n < 1 or len(kernel.kinds) != n or len(p) < 12 + 4 * n + s:
-        raise Error("member ABI: the Gp state's fitted kernel does not match its table")
+        raise Error("mojolearn: internal error (please report it): the Gp state's fitted kernel does not match its table")
     var root = Int(kernel.kinds[n - 1])
     var kind = gp_spec_of_node(root)
     if kind < 0:
-        raise Error("member ABI: the Gp kernel's root node code " + String(root) + " names no kernel class")
+        raise Error("mojolearn: internal error (please report it): the Gp kernel's root node code " + String(root) + " names no kernel class")
     var words = List[Float64](capacity=2 + len(p) - 8)
     words.append(Float64(kind))
     for k in range(8, len(p)):  # small-loop(the kernel table's words, once per kernel_ read)
@@ -1515,7 +1515,7 @@ def _call_lml_export(slot: _Slot, call: _Call, block: Int) raises:
     gradient (F float64; empty when eval_gradient was false or no theta was given). Read right after that call by
     core/member_host_door.mojo `member_host_call` (the method's `out_blocks`)."""
     if len(slot[].call_lml) == 0:
-        raise Error("member ABI: this Gp state answered no log_marginal_likelihood call yet")
+        raise Error("mojolearn: internal error (please report it): this Gp state answered no log_marginal_likelihood call yet")
     if block == _B_LML_CALL:
         call[].dst = MemberMatrix(Int(slot[].call_lml.unsafe_ptr()), 1, 1, MEMBER_F64)
     else:
@@ -1560,12 +1560,12 @@ def _import(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "the scalars block")
         if call[].x.rows * call[].x.cols != _SCALARS:
-            raise Error("member ABI: the Gp scalars block is sixteen float64 words")
+            raise Error("mojolearn: internal error (please report it): the Gp scalars block is sixteen float64 words")
         var words = _F64P(unsafe_from_address=call[].x.data)
         if Int(words[unsafe_offset=0]) != Int(slot[].params[0]):
-            raise Error("member ABI: the Gp scalars block holds another kind")
+            raise Error("mojolearn: internal error (please report it): the Gp scalars block holds another kind")
         if Int(words[unsafe_offset=15]) != len(slot[].base.kinds):
-            raise Error("member ABI: the Gp scalars block holds another kernel")
+            raise Error("mojolearn: internal error (please report it): the Gp scalars block holds another kernel")
         slot[].clear()
         slot[].rows = Int(words[unsafe_offset=1])
         slot[].cols = Int(words[unsafe_offset=2])
@@ -1596,14 +1596,14 @@ def _import(slot: _Slot, call: _Call) raises:
             slot[].values = words^
         else:
             if call[].x.cols != 4 and count > 0:
-                raise Error("member ABI: the Gp optimizer runs block is runs x 4 float64 words")
+                raise Error("mojolearn: internal error (please report it): the Gp optimizer runs block is runs x 4 float64 words")
             slot[].runs = words^
     elif block == _B_STATS:
         # `_export`'s: 2 x T. One target's are the scalars block's words 8 and 9 already
         _dense(call[].x, MEMBER_F64, "the target means and deviations")
         var outputs = call[].x.cols
         if call[].x.rows != 2 or outputs < 1:
-            raise Error("member ABI: the Gp target means and deviations are 2 x T float64 words")
+            raise Error("mojolearn: internal error (please report it): the Gp target means and deviations are 2 x T float64 words")
         if outputs > 1:
             var words = _F64P(unsafe_from_address=call[].x.data)
             slot[].scales = List[Float32](length=2 * outputs, fill=Float32(0))
@@ -1612,12 +1612,12 @@ def _import(slot: _Slot, call: _Call) raises:
                 slot[].scales[outputs + t] = Float32(words[unsafe_offset=t])
     elif block == _B_X:
         if call[].x.rows != slot[].rows or call[].x.cols != slot[].cols:
-            raise Error("member ABI: the Gp X_train_ block does not match the scalars block")
+            raise Error("mojolearn: internal error (please report it): the Gp X_train_ block does not match the scalars block")
         _take_x(slot, call)
     elif block == _B_Y:
         var count = call[].x.rows * call[].x.cols
         if slot[].rows < 1 or count < slot[].rows or count % slot[].rows != 0:
-            raise Error("member ABI: the Gp y_train_ block does not match the scalars block")
+            raise Error("mojolearn: internal error (please report it): the Gp y_train_ block does not match the scalars block")
         slot[].outputs = count // slot[].rows
         if _lent(call):
             _dense(call[].x, MEMBER_F32, "y_train_")
@@ -1628,33 +1628,33 @@ def _import(slot: _Slot, call: _Call) raises:
             slot[].y_fit = Int(slot[].y_owned.unsafe_ptr())
     elif block == _B_L:
         if call[].x.rows * call[].x.cols != slot[].rows * slot[].rows:
-            raise Error("member ABI: the Gp L_ block does not match the scalars block")
+            raise Error("mojolearn: internal error (please report it): the Gp L_ block does not match the scalars block")
         slot[].factor = _copy_f32(call[].x, "L_")
     elif block == _B_DUAL:
         var count = call[].x.rows * call[].x.cols
         if slot[].rows < 1 or count < slot[].rows or count % slot[].rows != 0 or (
                 slot[].y_fit != 0 and count != slot[].rows * slot[].outputs):
-            raise Error("member ABI: the Gp alpha_ block does not match the scalars block")
+            raise Error("mojolearn: internal error (please report it): the Gp alpha_ block does not match the scalars block")
         slot[].outputs = count // slot[].rows
         slot[].dual = _copy_f32(call[].x, "alpha_")
     elif block == _B_KPARAMS:
         if call[].x.rows * call[].x.cols != len(slot[].kernel.parameters):
-            raise Error("member ABI: the Gp kernel parameter block does not match the kernel table")
+            raise Error("mojolearn: internal error (please report it): the Gp kernel parameter block does not match the kernel table")
         slot[].kernel.parameters = _copy_f32(call[].x, "the kernel parameters")
     elif block == _B_KSCALES:
         if call[].x.rows * call[].x.cols != len(slot[].kernel.scales):
-            raise Error("member ABI: the Gp kernel length-scale block does not match the kernel table")
+            raise Error("mojolearn: internal error (please report it): the Gp kernel length-scale block does not match the kernel table")
         slot[].kernel.scales = _copy_f32(call[].x, "the kernel length scales")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a Gp member imports no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a Gp member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if slot[].rows < 1 or slot[].x_fit == 0 or len(slot[].factor) != slot[].rows * slot[].rows or len(slot[].dual) != slot[].rows * slot[].outputs:
-        raise Error("member ABI: a fitted Gp state needs its scalars, X_train_, L_ and alpha_ blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted Gp state needs its scalars, X_train_, L_ and alpha_ blocks")
     if slot[].outputs > 1 and len(slot[].scales) != 2 * slot[].outputs:
-        raise Error("member ABI: a fitted Gp state of several targets needs their means and deviations")
+        raise Error("mojolearn: internal error (please report it): a fitted Gp state of several targets needs their means and deviations")
     if slot[].optimized and (len(slot[].theta) != len(slot[].values) or len(slot[].runs) != 4 * slot[].run_count):
-        raise Error("member ABI: an optimized Gp state needs its theta, free values and optimizer runs blocks, of "
+        raise Error("mojolearn: internal error (please report it): an optimized Gp state needs its theta, free values and optimizer runs blocks, of "
             + "the scalars block's counts")
     slot[].fitted = True
 
@@ -1765,7 +1765,7 @@ def _gpc_open(slot: _Slot, call: _Call) raises:
         var c0 = word // GP_CLASS_RANGE_SPAN
         var c1 = word % GP_CLASS_RANGE_SPAN
         if c0 < 0 or c1 <= c0 or c1 > slot[].members:
-            raise Error("member ABI: a Gp classifier's one-class fit names fits [" + String(c0) + ", " + String(c1)
+            raise Error("mojolearn: internal error (please report it): a Gp classifier's one-class fit names fits [" + String(c0) + ", " + String(c1)
                 + ") of " + String(slot[].members))
         var columns = List[Int](capacity=c1 - c0)
         for c in range(c0, c1):  # small-loop(the range's class columns)
@@ -1952,7 +1952,7 @@ def _pairs_query(slot: _Slot, call: _Call) raises:
         return
     var m = slot[].members
     if len(slot[].pairs) != m or m != _gpc_members(slot, slot[].classes):
-        raise Error("member ABI: this Gp classifier state holds only some of its one-vs-one fits")
+        raise Error("mojolearn: internal error (please report it): this Gp classifier state holds only some of its one-vs-one fits")
     var held = List[Float64](unsafe_uninit_length=2 * m * q)
     for u in range(m):  # driver-loop: over the class pairs (model structure)
         var inner = MemberCall(call[].route, slot[].pairs[u])
@@ -1992,7 +1992,7 @@ def _pairs_export(slot: _Slot, call: _Call, block: Int) raises -> Bool:
     if block >= _B_ESTIMATORS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         var u = (block - _B_ESTIMATORS) // _ESTIMATOR_STEP
         if u >= m:
-            raise Error("member ABI: a Gp classifier of " + String(m) + " binary fits has no estimators_ block "
+            raise Error("mojolearn: internal error (please report it): a Gp classifier of " + String(m) + " binary fits has no estimators_ block "
                         + String(block - _B_ESTIMATORS))
         _gpc_estimator_export(_pair(slot, u), call, (block - _B_ESTIMATORS) % _ESTIMATOR_STEP)
         return True
@@ -2048,7 +2048,7 @@ def _pairs_restore(slot: _Slot) raises:
     var n = slot[].rows
     var d = slot[].cols
     var m = slot[].members
-    var wrong = String("member ABI: a fitted Gp classifier state of multi_class='one_vs_one' needs its scalars, "
+    var wrong = String("mojolearn: internal error (please report it): a fitted Gp classifier state of multi_class='one_vs_one' needs its scalars, "
                        + "X_train_, y_train_, L_, pi_ and W_sr_ blocks, each as long as its pairs' rows")
     if n < 1 or slot[].x_fit <= 0 or len(slot[].y01) != m * n:
         raise Error(wrong)
@@ -2246,7 +2246,7 @@ def _gpc_family_query(slot: _Slot, call: _Call) raises:
             raise Error(String(_GPC_PUBLIC) + ": call fit() first")
         if call[].block == GP_QUERY_LATENT:
             raise Error(String(_GPC_PUBLIC) + ": call fit() or load() first")
-        raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
+        raise Error("NotFittedError: This GaussianProcessClassifier instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if call[].block == GP_QUERY_LML:
         _gpc_lml_call(slot, call)
         return
@@ -2286,7 +2286,7 @@ def _gpc_lml_call(slot: _Slot, call: _Call) raises:
     every later query, over the fit's L_, pi_ and W_sr_ (scikit-learn: `kernel = self.kernel_; kernel.theta = theta`),
     one kernel for every fit or, given n_classes thetas, one each (`class_kernels`)."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < _LML_WORDS or not call[].params:
-        raise Error("member ABI: a Gp log_marginal_likelihood call takes " + String(_LML_WORDS)
+        raise Error("mojolearn: internal error (please report it): a Gp log_marginal_likelihood call takes " + String(_LML_WORDS)
                     + " option words (MEMBER_FIT_OPTIONS; the schema packs the keywords' defaults), then theta")
     var words = _F64P(unsafe_from_address=call[].params)
     var want_gradient = words[unsafe_offset=1] != 0.0 and words[unsafe_offset=0] != 0.0
@@ -2298,7 +2298,7 @@ def _gpc_lml_call(slot: _Slot, call: _Call) raises:
         return
     var count = Int(words[unsafe_offset=3])
     if count < 0 or call[].param_count < _LML_WORDS + count:
-        raise Error("member ABI: a Gp log_marginal_likelihood call's theta words do not match its count")
+        raise Error("mojolearn: internal error (please report it): a Gp log_marginal_likelihood call's theta words do not match its count")
     var m = slot[].members
     var free = Int(slot[].params[10])
     if m > 1 and want_gradient:
@@ -2315,7 +2315,7 @@ def _gpc_lml_call(slot: _Slot, call: _Call) raises:
         raise Error("ValueError: multi_class='one_vs_one' has " + String(m) + " class pairs, more than its "
                     + String(slot[].classes) + " classes: give one theta for all of them")
     if own and m != slot[].classes:
-        raise Error("member ABI: this Gp classifier state holds only some of its one-vs-rest fits")
+        raise Error("mojolearn: internal error (please report it): this Gp classifier state holds only some of its one-vs-rest fits")
     var theta = call[].params + _LML_WORDS * size_of[Float64]()
     if len(slot[].pairs) == 0:
         _gpc_lml_at(slot, call, theta, count, own, want_gradient)
@@ -2382,9 +2382,9 @@ def _gpc_lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, own: Bool, wan
 
 def _gpc_latent_query(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
+        raise Error("NotFittedError: This GaussianProcessClassifier instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if call[].block != GP_QUERY_LATENT:
-        raise Error("member ABI: a Gp classifier has no family query " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a Gp classifier has no family query " + String(call[].block))
     if slot[].members != 1:
         raise Error("ValueError: Returning the mean and variance of the latent function f is only supported for binary "
                     + "classification, received " + String(slot[].classes) + " classes.")
@@ -2438,7 +2438,7 @@ def _gpc_lml_value(slot: _Slot) raises -> Float64:
 def _gpc_block(block: Int) raises -> Int:
     """MEMBER_BLOCK_BY_INDEX -> the classifier's block word."""
     if block < 0 or block >= _GPC_BLOCKS:
-        raise Error("member ABI: this Gp classifier member has " + String(_GPC_BLOCKS) + " fitted blocks")
+        raise Error("mojolearn: internal error (please report it): this Gp classifier member has " + String(_GPC_BLOCKS) + " fitted blocks")
     if block == 0:
         return MEMBER_BLOCK_SCALARS
     if block <= 3:
@@ -2460,7 +2460,7 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
     """A view of one fitted classifier block; X_train_ is the caller's fit
     view or the imported words. Valid until the next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
+        raise Error("NotFittedError: This GaussianProcessClassifier instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # The classifier borrows X_train_ only (its 0 / 1 targets are owned).
         _own_views(slot)
@@ -2552,7 +2552,7 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
     elif block >= _B_ESTIMATORS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         _gpc_estimator_export(slot, call, block - _B_ESTIMATORS)  # estimators_ (lane lack-a3)
     else:
-        raise Error("member ABI: a Gp classifier member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a Gp classifier member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _GPC_BLOCKS
 
@@ -2567,7 +2567,7 @@ def _gpc_estimator_export(slot: _Slot, call: _Call, offset: Int) raises:
     var m = slot[].members
     var n = slot[].rows
     if u >= m or j > 8:
-        raise Error("member ABI: a Gp classifier of " + String(m) + " binary fits has no estimators_ block "
+        raise Error("mojolearn: internal error (please report it): a Gp classifier of " + String(m) + " binary fits has no estimators_ block "
             + String(offset))
     if j == 0:
         var words = List[Float64](capacity=1 + len(slot[].params))
@@ -2627,65 +2627,65 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "the scalars block")
         if count != _SCALARS:
-            raise Error("member ABI: the Gp scalars block is sixteen float64 words")
+            raise Error("mojolearn: internal error (please report it): the Gp scalars block is sixteen float64 words")
         var words = _F64P(unsafe_from_address=call[].x.data)
         if Int(words[unsafe_offset=0]) != Int(slot[].params[0]):
-            raise Error("member ABI: the Gp scalars block holds another kind")
+            raise Error("mojolearn: internal error (please report it): the Gp scalars block holds another kind")
         if Int(words[unsafe_offset=15]) != len(slot[].base.kinds):
-            raise Error("member ABI: the Gp scalars block holds another kernel")
+            raise Error("mojolearn: internal error (please report it): the Gp scalars block holds another kernel")
         var k = Int(words[unsafe_offset=3])
         if k < 2 or Int(words[unsafe_offset=4]) != _gpc_members(slot, k) or Int(words[unsafe_offset=1]) < 1:
-            raise Error("member ABI: the Gp classifier scalars block holds no valid class count")
+            raise Error("mojolearn: internal error (please report it): the Gp classifier scalars block holds no valid class count")
         slot[].clear()
         _gpc_layout(slot, Int(words[unsafe_offset=1]), Int(words[unsafe_offset=2]), k)
         slot[].kernel = slot[].base.copy()
         slot[].binary_item = k == 2 and words[unsafe_offset=13] == 1.0  # leftovers2: an estimators_ item (nb_)
     elif block == _B_X:
         if call[].x.rows != n or call[].x.cols != slot[].cols:
-            raise Error("member ABI: the Gp X_train_ block does not match the scalars block")
+            raise Error("mojolearn: internal error (please report it): the Gp X_train_ block does not match the scalars block")
         _take_x(slot, call)
     elif block == _B_Y:
         if count != m * n:
-            raise Error("member ABI: the Gp classifier y_train_ block does not match the scalars block")
+            raise Error("mojolearn: internal error (please report it): the Gp classifier y_train_ block does not match the scalars block")
         slot[].y01 = _copy_f32(call[].x, "y_train_")
     elif block == _B_L:
         if count != m * n * n and not joined:
-            raise Error("member ABI: the Gp classifier L_ block does not match the scalars block")
+            raise Error("mojolearn: internal error (please report it): the Gp classifier L_ block does not match the scalars block")
         slot[].factor = _copy_f32(call[].x, "L_")
     elif block == _B_PI:
         if count != m * n and not joined:
-            raise Error("member ABI: the Gp classifier pi_ block does not match the scalars block")
+            raise Error("mojolearn: internal error (please report it): the Gp classifier pi_ block does not match the scalars block")
         slot[].pis = _copy_f32(call[].x, "pi_")
     elif block == _B_WSR:
         if count != m * n and not joined:
-            raise Error("member ABI: the Gp classifier W_sr_ block does not match the scalars block")
+            raise Error("mojolearn: internal error (please report it): the Gp classifier W_sr_ block does not match the scalars block")
         slot[].wsrs = _copy_f32(call[].x, "W_sr_")
     elif block == _B_KPARAMS:
         if count != len(slot[].kernel.parameters):
-            raise Error("member ABI: the Gp kernel parameter block does not match the kernel table")
+            raise Error("mojolearn: internal error (please report it): the Gp kernel parameter block does not match the kernel table")
         slot[].kernel.parameters = _copy_f32(call[].x, "the kernel parameters")
     elif block == _B_KSCALES:
         if count != len(slot[].kernel.scales):
-            raise Error("member ABI: the Gp kernel length-scale block does not match the kernel table")
+            raise Error("mojolearn: internal error (please report it): the Gp kernel length-scale block does not match the kernel table")
         slot[].kernel.scales = _copy_f32(call[].x, "the kernel length scales")
     elif block == _B_MEMBERS:
         _dense(call[].x, MEMBER_F64, "the fits' scalar block")
         if count != 3 * m:
-            raise Error("member ABI: the Gp classifier fit scalars block is three float64 words per fit")
+            raise Error("mojolearn: internal error (please report it): the Gp classifier fit scalars block is three float64 words per fit")
         slot[].member_scalars = List[Float64](length=3 * m, fill=0.0)
         var words = _F64P(unsafe_from_address=call[].x.data)
         for i in range(3 * m):  # small-loop(three words per binary fit)
             slot[].member_scalars[i] = words[unsafe_offset=i]
     elif block == _B_MODES:
         if count != 0 and count != m * n and not joined:
-            raise Error("member ABI: the Gp classifier modes block does not match the scalars block")
+            raise Error("mojolearn: internal error (please report it): the Gp classifier modes block does not match the scalars block")
         if count > 0:
             slot[].modes = _copy_f32(call[].x, "the kept modes")
     elif block == _B_CLASS_KERNELS:
         var nodes = len(slot[].kernel.parameters)
         var width = nodes + len(slot[].kernel.scales)
         if count != 0 and count != m * width:
-            raise Error("member ABI: the Gp classifier's kernels per class do not match the kernel table")
+            raise Error("mojolearn: internal error (please report it): the Gp classifier's kernels per class do not match the kernel table")
         slot[].class_kernels = List[GPKernelStorage]()
         if count > 0:
             _dense(call[].x, MEMBER_F32, "the kernels per class")
@@ -2698,7 +2698,7 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
                     kernel.scales[j] = words[unsafe_offset=c * width + nodes + j]
                 slot[].class_kernels.append(kernel^)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a Gp classifier member imports no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a Gp classifier member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if joined:
@@ -2709,7 +2709,7 @@ def _gpc_import(slot: _Slot, call: _Call) raises:
         return
     if (slot[].rows < 1 or slot[].x_fit == 0 or len(slot[].y01) != m * n or len(slot[].factor) != m * n * n
             or len(slot[].pis) != m * n or len(slot[].wsrs) != m * n):
-        raise Error("member ABI: a fitted Gp classifier state needs its scalars, X_train_, y_train_, L_, pi_ "
+        raise Error("mojolearn: internal error (please report it): a fitted Gp classifier state needs its scalars, X_train_, y_train_, L_, pi_ "
                     + "and W_sr_ blocks")
     if len(slot[].member_scalars) != 3 * m:
         slot[].member_scalars = List[Float64](length=3 * m, fill=0.0)
@@ -2779,7 +2779,7 @@ def _compound_export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 2:
-            raise Error("member ABI: a Gp kernel specification has 3 blocks")
+            raise Error("mojolearn: internal error (please report it): a Gp kernel specification has 3 blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else (_B_SPEC_THETA if block == 1 else _B_SPEC_BOUNDS)
     var parts = gp_compound_parts(slot[].params)
     var kernels = len(parts) // 2
@@ -2814,7 +2814,7 @@ def _compound_export(slot: _Slot, call: _Call) raises:
         slot[].spec = words^
         call[].dst = MemberMatrix(Int(slot[].spec.unsafe_ptr()), 1, len(slot[].spec), MEMBER_F64)
     else:
-        raise Error("member ABI: a Gp CompoundKernel has no block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a Gp CompoundKernel has no block " + String(block))
     call[].block = block
     call[].out_cols = 3
 
@@ -2833,7 +2833,7 @@ def _spec_export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 2:
-            raise Error("member ABI: a Gp kernel specification has 3 blocks")
+            raise Error("mojolearn: internal error (please report it): a Gp kernel specification has 3 blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else (_B_SPEC_THETA if block == 1 else _B_SPEC_BOUNDS)
     var counts = gp_spec_counts(slot[].params, 0, len(slot[].params))
     var n = counts[0]
@@ -2863,7 +2863,7 @@ def _spec_export(slot: _Slot, call: _Call) raises:
         slot[].values = logs^
         call[].dst = MemberMatrix(Int(slot[].values.unsafe_ptr()), b // 2, 2, MEMBER_F64)
     else:
-        raise Error("member ABI: a Gp kernel specification has no block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a Gp kernel specification has no block " + String(block))
     call[].block = block
     call[].out_cols = 3
 
@@ -3026,7 +3026,7 @@ def _spec_query(slot: _Slot, call: _Call) raises:
         slot[].kernel_said = [UInt8(1 if stationary else 0)]
         return
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params:
-        raise Error("member ABI: a Gp kernel query carries its keywords' option words (MEMBER_FIT_OPTIONS)")
+        raise Error("mojolearn: internal error (please report it): a Gp kernel query carries its keywords' option words (MEMBER_FIT_OPTIONS)")
     var options = _F64P(unsafe_from_address=call[].params)
     if which == GP_QUERY_KERNEL:
         _kernel_x(call)
@@ -3042,7 +3042,7 @@ def _spec_query(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: X and Y must have the same number of columns, got " + String(call[].x.cols) + " and "
                         + String(cols))
         if call[].param_count < _KERNEL_WORDS + (rows * cols + 1) // 2:
-            raise Error("member ABI: a Gp kernel query's Y words do not match their header")
+            raise Error("mojolearn: internal error (please report it): a Gp kernel query's Y words do not match their header")
         var other = call[].params + _KERNEL_WORDS * size_of[Float64]()
         if not host_all_finite_f32(_f32p(other), rows * cols):
             raise Error("ValueError: " + admitted_finite_wording("Kernel", "Y"))
@@ -3064,7 +3064,7 @@ def _spec_query(slot: _Slot, call: _Call) raises:
         slot[].kernel_made = [Int64(kind), Int64(_mint(words^, GPKernelStorage(), List[Int32](), List[Float32](),
                                                        List[Int]()))]
         return
-    raise Error("member ABI: a Gp kernel specification has no query " + String(which))
+    raise Error("mojolearn: internal error (please report it): a Gp kernel specification has no query " + String(which))
 
 
 def _spec_query_export(slot: _Slot, call: _Call) raises -> Bool:
@@ -3074,7 +3074,7 @@ def _spec_query_export(slot: _Slot, call: _Call) raises -> Bool:
         ref shape = slot[].kernel_shape
         var at = 0 if block == _B_KERNEL_VALUES else 2
         if len(shape) < 3 + at:
-            raise Error("member ABI: this Gp kernel answered no such query yet")
+            raise Error("mojolearn: internal error (please report it): this Gp kernel answered no such query yet")
         var address = Int(slot[].kernel_values.unsafe_ptr())
         if at > 0:
             address = Int(slot[].kernel_gradient.unsafe_ptr())
@@ -3083,12 +3083,12 @@ def _spec_query_export(slot: _Slot, call: _Call) raises -> Bool:
         return True
     if block == _B_KERNEL_STATIONARY:
         if len(slot[].kernel_said) == 0:
-            raise Error("member ABI: this Gp kernel answered no such query yet")
+            raise Error("mojolearn: internal error (please report it): this Gp kernel answered no such query yet")
         call[].dst = MemberMatrix(Int(slot[].kernel_said.unsafe_ptr()), 1, 1, MEMBER_U8)
         return True
     if block == _B_KERNEL_CLONE:
         if len(slot[].kernel_made) != 2:
-            raise Error("member ABI: this Gp kernel answered no such query yet")
+            raise Error("mojolearn: internal error (please report it): this Gp kernel answered no such query yet")
         call[].dst = MemberMatrix(Int(slot[].kernel_made.unsafe_ptr()), 1, 2, MEMBER_I64)
         return True
     if block == _B_SPEC_WORDS:
@@ -3202,7 +3202,7 @@ def _gp_query_outputs(slot: _Slot, call: _Call, classifier: Bool) raises:
         if targets > 1 and samples > 0:
             call[].dst.steps = samples
         return
-    raise Error("member ABI: a Gp member sizes no family query " + String(which))
+    raise Error("mojolearn: internal error (please report it): a Gp member sizes no family query " + String(which))
 
 
 def _gp_member(operation: Int, address: Int) raises -> Int:

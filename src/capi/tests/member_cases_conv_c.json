@@ -49293,7 +49293,7 @@
   },
   {
    "name": "py189_ipw_refusals",
-   "fixture": "test_parity_causal.py:22-24, 128-145 (archive) test_ipw_refusals: IPWEstimator().fit(None, T, Y4 [1, 2, 3, 5], p=0.5 x 4) with treatment [0, 2, 0, 1] 'binary', [1, 1, 1, 1] 'both treated', y holding NaN 'finite'; estimand='atc' 'estimand'; weighting='raw' 'weighting'; no p and no X 'X is required'; clip_bounds (0, 1) 'clip_bounds'; compute_propensity_score(calibrate_p=True) NotImplementedError 'calibrate_p'; trim_propensity([0, 0.5]) 'strictly between', method='tails' 'method'. The propensity_model=object() row is the Python adapter's (checks-a missing-python 189)",
+   "fixture": "test_parity_causal.py:22-24, 128-145 (archive) test_ipw_refusals: IPWEstimator().fit(None, T, Y4 [1, 2, 3, 5], p=0.5 x 4) with treatment [0, 2, 0, 1] 'binary', [1, 1, 1, 1] 'both treated', y holding NaN 'finite'; estimand='atc' 'estimand'; weighting='raw' 'weighting'; no p and no X 'X is required'; clip_bounds (0, 1) 'clip_bounds'; trim_propensity([0, 0.5]) 'strictly between', method='tails' 'method'. The propensity_model=object() row is the Python adapter's (checks-a missing-python 189)",
    "calls": [
     {
      "make": {
@@ -49659,51 +49659,6 @@
       "contains": [
        "ValueError",
        "clip_bounds"
-      ]
-     }
-    },
-    {
-     "function": "causal.compute_propensity_score",
-     "values": [
-      {
-       "key": "calibrate_p",
-       "kind": "bool",
-       "integer": 1
-      }
-     ],
-     "arrays": [
-      {
-       "key": "X",
-       "dtype": "F32",
-       "shape": [
-        4,
-        1
-       ],
-       "data": [
-        0,
-        0,
-        0,
-        0
-       ]
-      },
-      {
-       "key": "treatment",
-       "dtype": "F64",
-       "shape": [
-        4
-       ],
-       "data": [
-        0,
-        1,
-        0,
-        1
-       ]
-      }
-     ],
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "calibrate_p"
       ]
      }
     },

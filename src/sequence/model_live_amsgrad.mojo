@@ -1,19 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
-# fast-only: imported only inside a fast branch; no identical build reads this file
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""The update of a bound Adam / AdamW with amsgrad=True (LIVE_FORM_AMSGRAD) in a `fast` GPU library (lane w703c):
-sequence/model_live_device.mojo `_step_locked` takes it in place of `live_update`, inside its fast branch. The gradient's
-intake, the clip, the unscale, the state's moves and the packing are every bound optimizer's; before, a bound amsgrad
-stepped host copies of the model's parameters and refused a device gradient.
+"""The update of a bound Adam / AdamW with amsgrad=True (LIVE_FORM_AMSGRAD) in a GPU library (lane w703c; both modes since
+lane w1047a): sequence/model_live_device.mojo `_step_locked` takes it in place of `live_update`. The gradient's intake, the
+clip, the unscale, the state's moves and the packing are every bound optimizer's. The CPU column's is
+sequence/model_live_host.mojo `_amsgrad_update`.
 
-One launch a parameter group of training/adam_amsgrad_fast.mojo's kernel, on the model's own parameters, the step's
+One launch a parameter group of training/amsgrad_kernel.mojo's kernel, on the model's own parameters, the step's
 gradient and the block's three state slots: exp_avg (S1), exp_avg_sq (S2) and max_exp_avg_sq (S3), each of the block's N
 floats. Nothing is allocated, read back or waited for here."""
 from max.gpu.host import DeviceContext
 from sequence.model_live_step import LiveBufs, LiveRequest
 from sequence.module_params_words import LS_R_HI, LS_R_KIND, LS_R_LO, LS_R_NEGATE
 from sequence.ops import FP, OPT_ADAMW
-from training.adam_amsgrad_fast import AMSGRAD_TPB, adam_amsgrad_kernel, amsgrad_grid_for
+from training.amsgrad_kernel import AMSGRAD_TPB, adam_amsgrad_kernel, amsgrad_grid_for
 
 
 def live_update_amsgrad(ctx: DeviceContext, req: LiveRequest, b: LiveBufs) raises:

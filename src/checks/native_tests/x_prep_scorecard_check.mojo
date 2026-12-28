@@ -96,9 +96,9 @@ def _fit(mut x: List[Float32], mut y: List[Int32], n: Int, trend: Int, min_nb: I
     var entry: NativeDescriptorCall = scorecard_ops_host_v1
     var addrs: List[Int] = [_fa(x), _ia(y), _ia(kinds), _fa(special), _ia(outi), _fa(outf), _fa(cv), _ia(cb)]
     # n, d, s, method, M, min_prebin, min_bin, max_bin, min_nb, max_nb, trend, min_ev, min_nev, cat_cutoff's low word,
-    # has_cat, max_ev, max_nev, cat_cutoff's high word
-    var ints: List[Int] = [n, 1, s, SC_PREBIN_QUANTILE, 3, 1, 0, 0, min_nb, 3, trend, 0, 0, 0, 0, 0, 0, 0]
-    var floats: List[Float64] = [0.0, 0.0, 0.0]
+    # has_cat, max_ev, max_nev, cat_cutoff's high word, the tree's leaves
+    var ints: List[Int] = [n, 1, s, SC_PREBIN_QUANTILE, 3, 1, 0, 0, min_nb, 3, trend, 0, 0, 0, 0, 0, 0, 0, 3]
+    var floats: List[Float64] = [0.0, 0.0, 0.0, 0.0]
     _ = native_descriptor_call(entry, SC_OP_BIN_FIT, addrs, ints, floats)
     _ = kinds^
     _ = cv^
@@ -421,9 +421,9 @@ def _refused(op: Int, na: Int, np: Int, nf: Int) -> Bool:
 
 
 def test_table_spans() raises:
-    require(SC_OPERATION_COUNT == 9, "nine operations")
-    require(not _refused(SC_OP_BIN_FIT, 8, 18, 3), "BIN_FIT's spans")
-    require(_refused(SC_OP_BIN_FIT, 8, 15, 3), "BIN_FIT with 15 integers")
+    require(SC_OPERATION_COUNT == 10, "ten operations")
+    require(not _refused(SC_OP_BIN_FIT, 8, 19, 4), "BIN_FIT's spans")
+    require(_refused(SC_OP_BIN_FIT, 8, 15, 4), "BIN_FIT with 15 integers")
     require(not _refused(SC_OP_LOGIT, 7, 4, 2), "LOGIT's spans")
     require(_refused(SC_OPERATION_COUNT, 0, 0, 0), "an unknown operation")
     require(not _refused(SC_OP_IV_SELECT, 3, 5, 0), "IV_SELECT's spans")

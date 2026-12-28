@@ -32,8 +32,7 @@ codes (the QN entries' own output word) to `dst`, rows x 1. DECISION writes
 float32 scores, rows x 1 for two classes, rows x classes for more.
 PREDICT_PROBA writes float64 probabilities, rows x 2 for two classes, rows x
 classes for more. SCORE is the mean accuracy of the predicted codes against
-`y` (the same codes); a weighted score is not published (the caller predicts
-and runs its own weighted metric). Views: X dense row-major host float32;
+`y` (the same codes), weighted by the sample weights given. Views: X dense row-major host float32;
 sample weights host float32, one per row. A device-home view, a column index
 and a nonzero `fit_output` are refused in words; a host row index of the whole
 X on a GPU route is a model-selection fold taken on the device (`_fold_op`).
@@ -101,6 +100,9 @@ from core.member_history import fit_option, history_asked, history_export, histo
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.member_convert import member_convert  # w31-pa: int32 codes narrowed from the int64 predict
 from core.seam_metrics import seam_score_accuracy  # the library's one accuracy body
+from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
+from core.member_refusals import member_score_weights
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
@@ -268,7 +270,7 @@ def _features_check(slot: _SlotP, cols: Int) raises:
 
 def _fitted(slot: _SlotP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this LogisticRegression member is not fitted yet")
+        raise Error("NotFittedError: This LogisticRegression instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
 
 
 # REMOVED (audit w90a-seq, 2026-12-14): `_resident` / `_resident_store`, THE RESIDENT FOLD (a device-home X store
@@ -504,9 +506,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
     var rows = call[].x.rows
     _codes_view(call[].y, rows, "y")
     _finite(call[].y, "y")
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a LogisticRegression member is not "
-            + "published; the caller predicts and runs its own weighted metric")
+    var weights = member_score_weights(call, "LogisticRegression")
     if rows == 0:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
     var predicted = List[Int64](length=rows, fill=0)
@@ -520,7 +520,10 @@ def _score(slot: _SlotP, call: _CallP) raises:
         truth = List[Int32](length=rows, fill=0)
         truth_at = Int(truth.unsafe_ptr())
         member_convert(call[].y.data, call[].y.dtype, 1, truth_at, MEMBER_I32, rows, 1, False)
-    call[].value = seam_score_accuracy(truth_at, Int(narrow.unsafe_ptr()), rows)
+    if weights != 0:
+        call[].value = seam_score_accuracy_weighted(truth_at, Int(narrow.unsafe_ptr()), rows, slot[].classes, weights)
+    else:
+        call[].value = seam_score_accuracy(truth_at, Int(narrow.unsafe_ptr()), rows)
     _ = len(predicted)  # each read through its address above (AGENTS.md part 6)
     _ = len(narrow)
     _ = len(truth)
@@ -546,7 +549,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var count = 4 + history_walk_count(slot[].history)  # the save walk carries a kept history last (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: a logistic member has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a logistic member has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_INTERCEPT if block == 1 else (
             MEMBER_BLOCK_SCALARS if block == 2 else (MEMBER_BLOCK_FAMILY if block == 3 else MEMBER_BLOCK_HISTORY)))
     if block == MEMBER_BLOCK_HISTORY:
@@ -564,7 +567,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == MEMBER_BLOCK_FAMILY:
         call[].dst = MemberMatrix(Int(slot[].weights.unsafe_ptr()), 1, len(slot[].weights))
     else:
-        raise Error("member ABI: a logistic member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a logistic member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -584,7 +587,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].weights = words^
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 5:
-            raise Error("member ABI: the logistic scalars block is five host float64 words "
+            raise Error("mojolearn: internal error (please report it): the logistic scalars block is five host float64 words "
                 + "(n_iter, objective, retcode, features, classes)")
         var source = _F64P(unsafe_from_address=call[].x.data)
         slot[].fitted = False
@@ -597,12 +600,12 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].history.clear()  # the walk's first block: a model saved without a history keeps none
 
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a logistic member imports its scalars and weight blocks, not block "
+        raise Error("mojolearn: internal error (please report it): a logistic member imports its scalars and weight blocks, not block "
             + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 5 or len(slot[].weights) == 0:
-        raise Error("member ABI: a fitted logistic state needs its scalars and weight blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted logistic state needs its scalars and weight blocks")
     var features = Int(slot[].scalars[3])
     var classes = Int(slot[].scalars[4])
     var targets = logistic_fit_target_count(classes)
@@ -670,15 +673,15 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
             # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X (`_handoff_op`)
             fold |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
-            | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
+            | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
             | MEMBER_CAN_COEF | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_TEST_ROWS | MEMBER_GIL_FREE | fold)
     if operation == MEMBER_OP_NEW:
         # ten words, or ten and a class-weight tail (lane mf-adm3)
         if not call[].params or (call[].param_count != _PARAMS and call[].param_count < _PARAMS + MEMBER_CW_HEAD):
-            raise Error("member ABI: a logistic member takes ten parameters (and a class-weight tail)")
+            raise Error("mojolearn: internal error (please report it): a logistic member takes ten parameters (and a class-weight tail)")
         var words = _F64P(unsafe_from_address=call[].params)
         if words[unsafe_offset=0] != 0.0:
-            raise Error("member ABI: unknown logistic member kind")
+            raise Error("mojolearn: internal error (please report it): unknown logistic member kind")
         var count = call[].param_count
         var params = List[Float64](length=count, fill=0.0)
         for i in range(count):  # driver-loop: over the parameter words

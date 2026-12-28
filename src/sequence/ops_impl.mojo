@@ -40,6 +40,7 @@ from sequence.ops import OP_ETS_FORECAST
 from sequence.garch import GARCH_GRID, GARCH_GRID_N, garch_general_words, garch_nm_words, garch_snap_words
 from sequence.garch_spec import OP_GARCH_LAW, GarchSpec
 from sequence.garch_words import GARCH_DIST_COUNT, GARCH_DIST_NORMAL
+from sequence.adafactor import af_col_floats, af_elements
 from sequence.adafactor_update import adafactor_core
 from std.os import getenv as _getenv_seq
 from std.sys.compile import is_defined
@@ -916,7 +917,8 @@ def adafactor_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp:
     var t = ival(ip, 2)
     if R < 1 or C < 0 or t < 1:
         raise Error("adafactor_step: R >= 1, C >= 0 and the one-based step t >= 1")
-    var n = R * C if C > 0 else R
+    var n = af_elements(R, C)  # C the columns word (sequence/adafactor.mojo): 0, a matrix's columns or a stack's
+    var wide = max(af_col_floats(C), 1)
     var hp = fptr(addrs[0], "param")
     var h1 = fptr(addrs[2], "row_var / variance")
     var P: FP
@@ -928,24 +930,24 @@ def adafactor_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp:
         G = ex.bind(fptr(addrs[1], "grad"), n)
         S1 = ex.bind(h1, n if C == 0 else R)
         if C > 0:
-            S2 = ex.bind(fptr(addrs[3], "col_var"), C)
+            S2 = ex.bind(fptr(addrs[3], "col_var"), wide)
         else:
             S2 = ex.alloc(1)
     else:
         P = ex.alloc(n)
         G = ex.alloc(n)
         S1 = ex.alloc(n if C == 0 else R)
-        S2 = ex.alloc(C if C > 0 else 1)
+        S2 = ex.alloc(wide)
         ex.upload(P, hp, n)
         ex.upload(G, fptr(addrs[1], "grad"), n)
         ex.upload(S1, h1, n if C == 0 else R)
         if C > 0:
-            ex.upload(S2, fptr(addrs[3], "col_var"), C)
+            ex.upload(S2, fptr(addrs[3], "col_var"), wide)
     adafactor_core(ex, P, G, S1, S2, R, C, t, fp, maximize)
     ex.download_async(hp, P, n)
     ex.download_async(h1, S1, n if C == 0 else R)
     if C > 0:
-        ex.download_async(fptr(addrs[3], "col_var"), S2, C)
+        ex.download_async(fptr(addrs[3], "col_var"), S2, wide)
     ex.sync()
     return n
 

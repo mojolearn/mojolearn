@@ -24,7 +24,7 @@ from astro.checks.support import close
 from astro.math import as_atan2, as_asin, AS_DEG
 from astro.geodesy import (
     geodetic_to_ecef, ecef_to_geodetic, ecef_delta_to_enu, enu_to_ecef_delta, to_local, from_local,
-    earth_rotation_angle, haversine, vincenty_inverse, vincenty_direct, WGS84_A, WGS84_B,
+    earth_rotation_angle, haversine, vincenty_inverse, vincenty_direct, WGS84_A, WGS84_B, wgs84,
 )
 
 comptime _PI = 3.141592653589793
@@ -54,9 +54,9 @@ def check_geodetic() raises:
     var x = Float32(0)
     var y = Float32(0)
     var z = Float32(0)
-    geodetic_to_ecef(Float32(0), Float32(0), Float32(0), x, y, z)
+    geodetic_to_ecef(wgs84(), Float32(0), Float32(0), Float32(0), x, y, z)
     require(close(x, _A, 0.5) and close(y, 0.0, 1e-3) and close(z, 0.0, 1e-3), "the equator at lon 0 is (a, 0, 0)")
-    geodetic_to_ecef(_rad(90.0), Float32(0), Float32(0), x, y, z)
+    geodetic_to_ecef(wgs84(), _rad(90.0), Float32(0), Float32(0), x, y, z)
     require(close(z, Float64(WGS84_B), 1.0) and close(x, 0.0, 1.0), "the pole is (0, 0, b)")
     var lats: List[Float64] = [45.123, -33.86, 89.5, 0.25]
     var lons: List[Float64] = [7.5, 151.2, -120.0, -179.9]
@@ -68,13 +68,13 @@ def check_geodetic() raises:
         var wx = (n + hs[k]) * cos(phi) * cos(lam)
         var wy = (n + hs[k]) * cos(phi) * sin(lam)
         var wz = (n * (1.0 - _E2) + hs[k]) * sin(phi)
-        geodetic_to_ecef(_rad(lats[k]), _rad(lons[k]), Float32(hs[k]), x, y, z)
+        geodetic_to_ecef(wgs84(), _rad(lats[k]), _rad(lons[k]), Float32(hs[k]), x, y, z)
         require(close(x, wx, 2.0) and close(y, wy, 2.0) and close(z, wz, 2.0),
                 "geodetic2ecef point " + String(k) + " off the float64 closed form")
         var lat = Float32(0)
         var lon = Float32(0)
         var h = Float32(0)
-        ecef_to_geodetic(Float32(wx), Float32(wy), Float32(wz), lat, lon, h)
+        ecef_to_geodetic(wgs84(), Float32(wx), Float32(wy), Float32(wz), lat, lon, h)
         require(close(lat, phi, 5e-7) and close(lon, lam, 5e-7) and close(h, hs[k], 2.0),
                 "ecef2geodetic point " + String(k) + ": " + String(lat) + ", " + String(lon) + ", " + String(h))
 
@@ -117,7 +117,7 @@ def check_local() raises:
     var n = Float32(0)
     var u = Float32(0)
     # 100 m straight up, degree words: (0, 0, 100)
-    to_local(Float32(45.0), Float32(7.0), Float32(400.0), Float32(45.0), Float32(7.0), Float32(300.0), True, True,
+    to_local(wgs84(), Float32(45.0), Float32(7.0), Float32(400.0), Float32(45.0), Float32(7.0), Float32(300.0), True, True,
              e, n, u)
     require(close(e, 0.0, 2e-3) and close(n, 0.0, 2e-3) and close(u, 100.0, 2e-3),
             "100 m straight up must be (0, 0, 100), got " + String(e) + ", " + String(n) + ", " + String(u))
@@ -134,7 +134,7 @@ def check_local() raises:
         var wu = 0.0
         _enu64(Float64(la) * scale, Float64(lo) * scale, 310.0, Float64(la0w) * scale, Float64(lo0w) * scale, 300.0,
                we, wn, wu)
-        to_local(la, lo, Float32(310.0), la0w, lo0w, Float32(300.0), True, deg, e, n, u)
+        to_local(wgs84(), la, lo, Float32(310.0), la0w, lo0w, Float32(300.0), True, deg, e, n, u)
         require(close(e, we, 2e-3) and close(n, wn, 2e-3) and close(u, wu, 2e-3),
                 "geodetic2enu (deg " + String(deg) + "): " + String(e) + ", " + String(n) + ", " + String(u)
                 + " want " + String(we) + ", " + String(wn) + ", " + String(wu))
@@ -142,8 +142,8 @@ def check_local() raises:
         var g0 = Float32(0)
         var g1 = Float32(0)
         var g2 = Float32(0)
-        from_local(Float32(30.0), Float32(-40.0), Float32(100.0), la0w, lo0w, Float32(300.0), True, deg, g0, g1, g2)
-        to_local(g0, g1, g2, la0w, lo0w, Float32(300.0), True, deg, e, n, u)
+        from_local(wgs84(), Float32(30.0), Float32(-40.0), Float32(100.0), la0w, lo0w, Float32(300.0), True, deg, g0, g1, g2)
+        to_local(wgs84(), g0, g1, g2, la0w, lo0w, Float32(300.0), True, deg, e, n, u)
         require(close(e, 30.0, 0.03) and close(n, -40.0, 0.25) and close(u, 100.0, 2e-3),
                 "enu2geodetic (deg " + String(deg) + ") returned to " + String(e) + ", " + String(n) + ", "
                 + String(u))
@@ -158,7 +158,7 @@ def check_local() raises:
             var g0 = Float32(0)
             var g1 = Float32(0)
             var g2 = Float32(0)
-            from_local(Float32(0.05) * Float32(step + 1), Float32(0.0), Float32(0.0), Float32(0.0), lo_edge,
+            from_local(wgs84(), Float32(0.05) * Float32(step + 1), Float32(0.0), Float32(0.0), Float32(0.0), lo_edge,
                        Float32(0.0), True, in_deg, g0, g1, g2)
             require(g1 > -top and g1 <= top, "enu2geodetic at the antimeridian (deg " + String(in_deg) + ", east "
                     + String(Float32(0.05) * Float32(step + 1)) + " m): longitude " + String(g1) + " outside the range")
@@ -173,7 +173,7 @@ def check_local() raises:
     var xn = 0.0
     var xu = 0.0
     _rot64(Float64(px) - o[0], Float64(py) - o[1], Float64(pz) - o[2], Float64(lat0), Float64(lon0), xe, xn, xu)
-    to_local(px, py, pz, lat0, lon0, Float32(300.0), False, False, e, n, u)
+    to_local(wgs84(), px, py, pz, lat0, lon0, Float32(300.0), False, False, e, n, u)
     require(close(e, xe, 1.5) and close(n, xn, 1.5) and close(u, xu, 1.5),
             "ecef2enu: " + String(e) + ", " + String(n) + ", " + String(u) + " want " + String(xe) + ", "
             + String(xn) + ", " + String(xu))

@@ -251,7 +251,7 @@ def _fit(slot: _Slot, call: _Call) raises:
         member_unsupported(_name(slot), call[].fit_output)
     if call[].weights.rows > 0:
         # No MEMBER_CAN_SAMPLE_WEIGHT: a given weight is refused, never ignored.
-        raise Error("member ABI: a " + _name(slot) + " member takes no sample weights")
+        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member takes no sample weights")
     _x(slot, call)
     var n = call[].x.rows
     var d = call[].x.cols
@@ -408,7 +408,7 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
 def _transform(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _x(slot, call)
     var m = call[].x.rows
     var d = slot[].cols
@@ -446,12 +446,12 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var count = _blocks(slot)
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: this " + _name(slot) + " member has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): this " + _name(slot) + " member has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else _B_FIRST + block - 1
     var q = slot[].components
     var d = slot[].cols
@@ -485,14 +485,14 @@ def _export(slot: _Slot, call: _Call) raises:
     elif not _nystroem(slot) and block == _B_FIRST + 1:
         call[].dst = MemberMatrix(_f32(slot[].second), 1, q)
     else:
-        raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
 
 def _copy_f32(view: MemberMatrix, count: Int, what: String) raises -> List[Float32]:
     if not view.dense_host(MEMBER_F32) or view.rows * view.cols != count:
-        raise Error("member ABI: the " + what + " block is a dense host float32 view of " + String(count)
+        raise Error("mojolearn: internal error (please report it): the " + what + " block is a dense host float32 view of " + String(count)
             + " words")
     var words = List[Float32](length=max(1, count), fill=Float32(0))
     if count > 0:
@@ -508,10 +508,10 @@ def _import(slot: _Slot, call: _Call) raises:
     var d = slot[].cols
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _SCALARS:
-            raise Error("member ABI: the kernel approximation scalars block is twelve float64 words")
+            raise Error("mojolearn: internal error (please report it): the kernel approximation scalars block is twelve float64 words")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         if Int(words[unsafe_offset=0]) != Int(slot[].params[0]):
-            raise Error("member ABI: the scalars block holds another kernel approximation kind")
+            raise Error("mojolearn: internal error (please report it): the scalars block holds another kernel approximation kind")
         slot[].clear()
         slot[].gamma = words[unsafe_offset=3]
         slot[].components = Int(words[unsafe_offset=5])
@@ -523,7 +523,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].first = _copy_f32(call[].x, q * d, "components_")
     elif _nystroem(slot) and block == _B_FIRST + 1:
         if not call[].x.dense_host(MEMBER_I32) or call[].x.rows * call[].x.cols != q:
-            raise Error("member ABI: the component_indices_ block is a dense host int32 view of " + String(q)
+            raise Error("mojolearn: internal error (please report it): the component_indices_ block is a dense host int32 view of " + String(q)
                 + " words")
         slot[].indices = List[Int32](length=max(1, q), fill=Int32(0))
         if q > 0:
@@ -540,14 +540,14 @@ def _import(slot: _Slot, call: _Call) raises:
     elif not _nystroem(slot) and block == _B_FIRST + 1:
         slot[].second = _copy_f32(call[].x, q, "random_offset_")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var complete = q > 0 and d > 0 and len(slot[].first) > 0 and len(slot[].second) > 0
     if _nystroem(slot):
         complete = complete and len(slot[].third) > 0 and len(slot[].fourth) > 0 and len(slot[].indices) > 0
     if not complete:
-        raise Error("member ABI: a fitted " + _name(slot) + " state needs every block of its kind")
+        raise Error("mojolearn: internal error (please report it): a fitted " + _name(slot) + " state needs every block of its kind")
     slot[].fitted = True
 
 
@@ -576,15 +576,15 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         return bits | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         if call[].param_count != _PARAMS or not call[].params:
-            raise Error("member ABI: a kernel approximation member takes " + String(_PARAMS) + " parameters")
+            raise Error("mojolearn: internal error (please report it): a kernel approximation member takes " + String(_PARAMS) + " parameters")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var words = List[Float64](length=_PARAMS, fill=0.0)
         for i in range(_PARAMS):  # small-loop(the member's parameter words)
             words[i] = source[unsafe_offset=i]
         if words[0] != 0.0 and words[0] != 1.0:
-            raise Error("member ABI: unknown kernel approximation member kind")
+            raise Error("mojolearn: internal error (please report it): unknown kernel approximation member kind")
         if Int(words[1]) == KM_KERNEL_PRECOMPUTED:
-            raise Error("member ABI: kernel='precomputed' is refused by name (Nystroem's own rule)")
+            raise Error("mojolearn: Nystroem does not support kernel='precomputed'")
         # The door's public words (km_door_run `km_check_components`), with the member's estimator name.
         km_check_components(Int(words[6]), String("Nystroem") if words[0] == 0.0 else String("RBFSampler"))
         call[].state = _mint(words^)
@@ -614,7 +614,7 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         if width == 0:
             # lane w3-core: the words carry the core's marker (core/member_present_entry.mojo _WIDTH_AFTER_FIT), so a
             # fit_transform ask is presented as a RESULT the fit sizes (was refused before the fit in every adapter)
-            raise Error("member ABI: Nystroem's output width is known after its fit (min(n_components, rows))")
+            raise Error("NotFittedError: This Nystroem instance is not fitted yet (its output width is known after its fit)")
         call[].out_cols = width
         call[].out_dtype = MEMBER_F32
         call[].classes = 0

@@ -38,7 +38,7 @@ This block and the "SWEPT" block under each heading are the state; where older t
 | `signal.covariances` 'sch', 'hub', 'stu', 'tyl'; CSP's estimator arguments (new) | B 5 | `signal-covariances`, after w1037 |
 | VAR's and ARIMA's trends, GARCH's laws, means and powers (new) | B 5 | `econometrics-parameters` |
 | TreeExplainer's interventional, probability and approximate forms; pseudotime with branches (new) | B 5 | `tree-explainer`, after w1027 |
-| fourteen function arguments the library can answer (sparse answers, `axis`, `iqr`, HC2 and HC3, `special.round`, ..); an inner NUL read from an `.h5ad` file (new) | B 5, H | `small-refusals` |
+| fourteen function arguments the library can answer (sparse answers, `axis`, `iqr`, HC2 and HC3, `special.round`, ..); an inner NUL read from an `.h5ad` file: all written by w1046, none compiled or run. What is left: its tests' first run | B 5, H | `small-refusals` |
 | a supervised fit's X and y, and a sparse connectivity, on the device; the one-program ridge of `fast` on Apple, whose table no library publishes | E0, H | `supervised-device-fits`, after w1027 |
 | host passes inside GPU fits: class grouping, covariance matrices, label coding, `_by_columns`, `_in_order`, `_state_field` | E2 | `host-passes`, after w1027 |
 | embeddings and mixtures of experts: `sparse` in a Program, the `fast` upload, four activations, ids without a version (new) | E0 | `nn-leftovers`, after w1040 |
@@ -468,7 +468,7 @@ listed as not served (`signal_extra.json`, `signal_short_time.json`); gausspulse
 refused by w745; every `FILL` marker is answered (the word is left only in the files' own notes). w750 (1), (3), (4), (5) DONE.
 DONE by the lanes w990 to w1006: every line of this section the first table named. Refused in words by decision: Python callbacks, clocks (`time_limit`,
 `maxtime`), printing, `shgo`'s symmetry, the `orthopoly1d` objects, `make_multilabel_classification(return_indicator=False)`.
-Every name the capability audit called absent or partly served is served now but for `special.round` (OPEN, `small-refusals`), read
+Every name the capability audit called absent or partly served is served now (`special.round` by lane w1046, written, not run), read
 name by name against `src/core/verify_coverage.tsv` and the schema's objects; `sparse.expand_dims` is not offered, because a sparse
 matrix here has two dimensions. FOR ANDREW: short-time transforms in double words.
 
@@ -1876,9 +1876,16 @@ The older lines of this section:
   1000; no warning when it stops early, only `retcode_` 3); `GaussianProcessRegressor`'s optimizer (0.9.1: None, a
   caller's own kernel used as given).
 - Worktrees kept because they are dirty or unmerged: admit-tree, apple-release, records-091, release-091, src-move.
-- A text value holding a NUL byte in the AnnData-compatible container (audit lane w669a, 2026-12-23): `set` refuses it, and `read_h5ad`
-  will (OPEN: `small-refusals`, item 14; today it reads one value as two, in silence). His only if a user needs NULs inside names:
-  to CARRY them, `get` would answer bytes and offsets, at a call, an allocation and a release per text answer in every language.
+- A text value holding a NUL byte in the AnnData-compatible container (audit lane w669a, 2026-12-23; refused at the
+  read by lane w1046, 2026-12-28). `set` refuses it in words in both forms (a list of str: every adapter refuses it
+  where it packs the list, and the core refuses a rank-2 [values, bytes] list whose bytes hold more values; the Arrow
+  form: `_arrow_text`), because every TEXT answer of `get` ends a value at its NUL. `read_h5ad` refuses it too, naming
+  the element (`formats/hdf5_data.mojo h5_text_bytes`); trailing NULs are padding in both forms of HDF5 string.
+  What is left, only if a user needs NULs inside names: carry it: the container already stores Arrow offsets + bytes, so `get` would answer a text part as bytes and
+      offsets (Design 2's out form, `mojolearn_result_arrow`) and every language's reader would build its strings
+      from the offsets instead of splitting at NULs. Cost: a C call, an offsets allocation (8 (n + 1) bytes) and a
+      release per text answer in every language (ten readers changed), and a NUL-free answer pays it too; `set` of a
+      list of str would then need the Arrow form or a byte count to carry the NUL as well.
 
 ## I. Release-line items carried from 0.9.1
 

@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -721,7 +721,7 @@
+             elif not deq(a, over):
+                 x = disc_quantile[DISC_HYPERGEOM](sh_uniform(seed, p(q, 3) + t, i * c + j), over, a, left)
+             _put_d(f, table + 2 * (i * c + j), x)
+-            _put_d(f, last + 2 * j, dsub(a, x))
++            _put_d(f, last + 2 * j, a)  # SABOTAGE w1046-patefield-columns-kept: a column's count is not lowered by its cells
+             left = dsub(left, x)
+             over = dsub(over, a)
+

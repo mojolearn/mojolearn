@@ -2957,7 +2957,7 @@ def _iterimp_step_plan(store: Int, held: MemberPlan, y: MemberMatrix, classes: I
     (`meta_search_fresh_plan`, the one body every renew uses); a carrier from its copy `held` names
     (`meta_carrier_copy_renewed`, as the carrier's own fit renews it). The caller owns the answer's entry (word 1)."""
     if held.family != MEMBER_FAMILY_ENSEMBLE or len(held.params) != META_PARAM_COUNT:
-        raise Error("member ABI: an IterativeImputer step renews a meta-estimator plan only")
+        raise Error("mojolearn: internal error (please report it): an IterativeImputer step renews a meta-estimator plan only")
     var kind = Int(held.params[0])
     var fit = MetaAdmitFit()
     var none_keys = List[String]()
@@ -2966,7 +2966,7 @@ def _iterimp_step_plan(store: Int, held: MemberPlan, y: MemberMatrix, classes: I
     if kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
         var pairs = meta_plan_search_sources(store)
         if len(pairs) < 2:
-            raise Error("member ABI: an IterativeImputer over a search keeps the search's state in its plan entry")
+            raise Error("mojolearn: internal error (please report it): an IterativeImputer over a search keeps the search's state in its plan entry")
         return meta_search_fresh_plan(pairs[1], y, classes, rows, cols, none_keys, none_values, fit, owner)
     var copy = meta_carrier_copy_renewed(held, False, y, classes, rows, cols, none_keys, none_values, owner, fit)
     var plan = held.copy()
@@ -2981,14 +2981,14 @@ def _numbered_plan(source: Int, held: MemberPlan, y: MemberMatrix, rows: Int, co
     from the state `source`, a carrier from its copy `held` names. `keyed`: that fit hands it seeds of its own. The
     caller owns the answer's entry (word 1)."""
     if held.family != MEMBER_FAMILY_ENSEMBLE or len(held.params) != META_PARAM_COUNT:
-        raise Error("member ABI: a classifier in a regressor's place is admitted again as a meta-estimator only")
+        raise Error("mojolearn: internal error (please report it): a classifier in a regressor's place is admitted again as a meta-estimator only")
     var fit = MetaAdmitFit()
     var none_keys = List[String]()
     var none_values = List[SchemaValue]()
     var owner = String("meta-estimator over a classifier")
     if Int(held.params[0]) == META_SEARCH_CLASSIFIER:
         if source <= 0:
-            raise Error("member ABI: a classifier search in a regressor's place names the search it was made from")
+            raise Error("mojolearn: internal error (please report it): a classifier search in a regressor's place names the search it was made from")
         return meta_search_fresh_plan(source, y, MEMBER_CLASSES_LABELS, rows, cols, none_keys, none_values, fit, owner, keyed)
     var copy = meta_carrier_copy_renewed(held, False, y, MEMBER_CLASSES_LABELS, rows, cols, none_keys, none_values, owner,
                                          fit, keyed)
@@ -3012,7 +3012,7 @@ def meta_iterimp_renew_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
                 meta_plan_release(ints[unsafe_offset=0])
             return 0
         if (operation != II_RENEW_STEP and operation != II_RENEW_HANDED) or na < 3 or np < 4:
-            raise Error("member ABI: an IterativeImputer step's renew takes its plan, the held plan, y and four words")
+            raise Error("mojolearn: internal error (please report it): an IterativeImputer step's renew takes its plan, the held plan, y and four words")
         var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var held = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=addresses[unsafe_offset=1])
         var y = MutPointer[MemberMatrix, MutUntrackedOrigin](unsafe_from_address=addresses[unsafe_offset=2])

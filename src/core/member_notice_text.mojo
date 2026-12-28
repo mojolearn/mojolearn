@@ -327,8 +327,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
                 + "average with its transpose.")
         elif code == MEMBER_NOTICE_MAX_ITER_REACHED:
             # audit w736a: NMF and MiniBatchNMF (sklearn/decomposition/_nmf.py, both `_fit_transform`)
+            # b 1: Xdawn's covariance estimate, whose iteration count is fixed, no parameter to increase
             found.add(MEMBER_NOTICE_CATEGORY_USER, "Maximum number of iterations " + String(Int(a)) + " reached. "
-                + "Increase it to improve convergence.")
+                + ("Increase it to improve convergence." if b == 0.0
+                   else "A covariance estimate did not converge, and its last iteration was used."))
         elif code == MEMBER_NOTICE_NMF_NNDSVD_ZEROS:
             # audit w736a: NMF (sklearn/decomposition/_nmf.py NMF._check_params)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("The multiplicative update ('mu') solver cannot update zeros ")
@@ -416,7 +418,7 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             # table.mojo `np_speed_text`, the door's words)
             found.add(MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED, np_speed_text(Int(a)))
         else:
-            raise Error("member ABI: unknown fit notice code " + String(code))
+            raise Error("mojolearn: internal error (please report it): unknown fit notice code " + String(code))
     return found^
 
 

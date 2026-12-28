@@ -108,7 +108,7 @@ def test_label_sets_numbers() raises:
     require(call.x.rows == 3 and call.x.cols == 1 and call.x.dtype == MEMBER_F32, "X is n x 1 float32 counts")
     require(hx[0] == 2.0 and hx[1] == 0.0 and hx[2] == 1.0, "X holds each sample's label count")
     require(call.y.rows == 3 and call.y.dtype == MEMBER_I64, "y holds every label, int64")
-    var ys = hy.unsafe_ptr().bitcast[Int64]()
+    var ys = hy.unsafe_ptr().unsafe_bitcast[Int64]()
     require(ys[0] == 1 and ys[1] == 2 and ys[2] == 3, "y's labels sample after sample")
     _ = len(datas)
     _ = len(a)
@@ -168,7 +168,7 @@ def test_label_sets_one_set_and_empty_sets() raises:
     require(_sets_call(dtypes, datas, ranks, shapes, call, hx, hy), "one label set is taken")
     require(call.x.rows == 1 and hx[0] == 1.0, "X is the one sample's count, 1")
     require(call.y.rows == 1 and call.y.dtype == MEMBER_F64, "y is the one label, float64")
-    require(hy.unsafe_ptr().bitcast[Float64]()[0] == 7.5, "y's label kept")
+    require(hy.unsafe_ptr().unsafe_bitcast[Float64]()[unsafe_offset=0] == 7.5, "y's label kept")
     var s0: List[Int64] = [0]
     var none_datas: List[Int] = [0, 0]
     var none_ranks: List[Int64] = [1, 1]

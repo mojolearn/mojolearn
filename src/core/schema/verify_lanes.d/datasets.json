@@ -75,7 +75,7 @@
    "function": "datasets.make_sparse_spd_matrix",
    "values": [{"key": "n_dim", "kind": "int", "integer": 3}, {"key": "alpha", "kind": "float", "number": 1.0}, {"key": "sparse_format", "kind": "str", "text": "csr"}],
    "arrays": [], "tamper_value": "n_dim",
-   "expect": [{"name": "precision.indptr", "values": [0, 1, 2, 3], "tolerance": 0}, {"name": "precision.indices", "values": [0, 1, 2], "tolerance": 0}, {"name": "precision.data", "values": [1.0, 1.0, 1.0], "tolerance": 0}, {"name": "precision.shape", "values": [3, 3], "tolerance": 0}],
+   "expect": [{"name": "format", "text": "csr"}, {"name": "nnz", "values": [3], "tolerance": 0}, {"name": "indptr", "values": [0, 1, 2, 3], "tolerance": 0}, {"name": "indices", "values": [0, 1, 2], "tolerance": 0}, {"name": "data", "values": [1.0, 1.0, 1.0], "tolerance": 0}, {"name": "shape", "values": [3, 3], "tolerance": 0}],
    "expect_source": "worked by hand: L = -I, L L' = I, one entry a row"},
   {"lane": "identity.fn-datasets-multilabel-csr", "old_case": "audit w743a: make_multilabel_classification(sparse=True, return_indicator='sparse')", "profile": "identity",
    "note": "datasets.make_multilabel_classification(3, 1, n_classes=1, length=4, allow_unlabeled=False, sparse=True, return_indicator='sparse'): one word and one class, so every row of X and of Y has its one entry",

@@ -187,6 +187,7 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("special.cosm1", &["out"]),
     ("special.powm1", &["out"]),
     ("special.exprel", &["out"]),
+    ("special.round", &["out"]),
     ("special.sindg", &["out"]),
     ("special.cosdg", &["out"]),
     ("special.tandg", &["out"]),
@@ -359,6 +360,9 @@ pub type MaximumFlowResult = crate::Outputs;
 /// Python's `Bunch`: the outputs of `datasets.make_classification` by name.
 pub type Bunch = crate::Outputs;
 
+/// Python's `SparseMatrix`: the outputs of `datasets.make_sparse_spd_matrix` by name.
+pub type SparseMatrix = crate::Outputs;
+
 /// Python's `ClusterNode`: the outputs of `cluster.hierarchy.to_tree` by name.
 pub type ClusterNode = crate::Outputs;
 
@@ -412,9 +416,6 @@ pub type ScorecardKSResult = crate::Outputs;
 
 /// Python's `LogitInferenceResults`: the outputs of `logistic_inference` by name.
 pub type LogitInferenceResults = crate::Outputs;
-
-/// Python's `SparseMatrix`: the outputs of `sparse.kron` by name.
-pub type SparseMatrix = crate::Outputs;
 
 /// Python's `SuperLU`: the outputs of `sparse.linalg.splu` by name.
 pub type SuperLU = crate::Outputs;
@@ -4573,7 +4574,7 @@ impl<'a> WoeBinning<'a> {
         self
     }
 
-    /// Prebinning of numerical features: a best-first Gini tree, equal-frequency quantiles or an equal-width grid (default `'cart'`).
+    /// Prebinning of numerical features: 'cart' a best-first Gini tree, 'quantile' equal-frequency quantiles, 'uniform' an equal-width grid, 'mdlp' Fayyad and Irani's recursive entropy splits, which stop where the gain no longer pays for the split's description length. A split of 'mdlp' is the midpoint of two values or, as in optbinning, a value that holds both classes, whose rows the table then counts in the bin above; of rows of one value the non-events are read first. 'mdlp' takes no max_n_prebins: every split is found with at least min_prebin_size of the rows on both sides, so there are at most 1 / min_prebin_size prebins, and min_prebin_size must be at least 1/256; without max_n_bins that bound is also the tables' max_n_bins. Categorical features are always prebinned by the tree (default `'cart'`).
     pub fn prebinning_method(mut self, prebinning_method: &str) -> Self {
         let call = &mut self.call;
         call.value(c"prebinning_method", Value::Text(prebinning_method.to_owned()));
@@ -4650,7 +4651,7 @@ impl<'a> WoeBinning<'a> {
         self
     }
 
-    /// The event-rate trend over the bins (None: no trend) (default `'auto'`).
+    /// The event-rate trend over the bins (None: no trend). 'peak' and 'valley' find the change point of largest total IV; 'peak_heuristic' and 'valley_heuristic' place it at the prebin of the highest or the lowest event rate, and hold the bins that end before it and the bins that end at or after it each to their own order. 'convex' and 'concave' hold every three bins, consecutive or not: the outer two event rates sum to at least (at most, for 'concave') twice the middle one's. The automatic words run one trend, picked before the search by optbinning's fixed decision trees over the shape of the prebins' event rates (not the trend of largest total IV): 'auto' picks ascending, descending, peak or valley; 'auto_heuristic' makes the same choice, with peak_heuristic and valley_heuristic for the last two; 'auto_asc_desc' picks ascending or descending by a tree of its own. The result's monotonic_trend is the trend that ran. A categorical feature, whose categories stand in event-rate order, is ascending under every trend but None. The search for 'convex' and 'concave' takes at most 1048576 steps, whatever the device; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL' (default `'auto'`).
     pub fn monotonic_trend(mut self, monotonic_trend: Option<&str>) -> Self {
         let call = &mut self.call;
         call.value(c"monotonic_trend", match monotonic_trend { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -4699,7 +4700,7 @@ impl<'a> WoeBinning<'a> {
         self
     }
 
-    /// Must be 0 (no IV regularization) (default `0`).
+    /// Regularization against dominating bins, >= 0: the binning maximizes the total IV minus gamma times the largest bin's share of the binned records less the smallest bin's (0: the total IV alone). total_iv is the IV without that term. With gamma above 0 the search takes at most 1048576 steps, whatever the device; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL' (default `0`).
     pub fn gamma(mut self, gamma: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"gamma", gamma.into());
@@ -4755,7 +4756,7 @@ impl<'a> WoeBinning<'a> {
         self
     }
 
-    /// Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps for each monotonic trend tried; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL' (default `'consecutive'`).
+    /// Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL' (default `'consecutive'`).
     pub fn max_pvalue_policy(mut self, max_pvalue_policy: &str) -> Self {
         let call = &mut self.call;
         call.value(c"max_pvalue_policy", Value::Text(max_pvalue_policy.to_owned()));
@@ -5369,7 +5370,7 @@ pub struct LogisticInference<'a> {
 }
 
 impl<'a> LogisticInference<'a> {
-    /// The covariance estimator (default `'nonrobust'`).
+    /// The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names) (default `'nonrobust'`).
     pub fn cov_type(mut self, cov_type: &str) -> Self {
         let call = &mut self.call;
         call.value(c"cov_type", Value::Text(cov_type.to_owned()));
@@ -6669,7 +6670,7 @@ pub mod astro {
 
     static F_EULER_TO_QUATERNION: FunctionCell = FunctionCell::new(c"astro.euler_to_quaternion");
 
-    /// Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).
+    /// Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 or the ellipsoid given (pymap3d geodetic2ecef).
     ///
     /// Its outputs: `x` (data), `y` (data), `z` (data). Optional arguments through [`Geodetic2ecef`].
     ///
@@ -6695,6 +6696,13 @@ pub mod astro {
     }
 
     impl<'a> Geodetic2ecef<'a> {
+        /// The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones (default `None`).
+        pub fn ell(mut self, ell: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ell", ell.into());
+            self
+        }
+
         /// Angles in degrees (default `True`).
         pub fn deg(mut self, deg: bool) -> Self {
             let call = &mut self.call;
@@ -6736,7 +6744,7 @@ pub mod astro {
 
     static F_GEODETIC2ECEF: FunctionCell = FunctionCell::new(c"astro.geodetic2ecef");
 
-    /// Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).
+    /// Earth-centred Earth-fixed to geodetic coordinates on WGS-84 or the ellipsoid given (pymap3d ecef2geodetic).
     ///
     /// Its outputs: `lat` (data), `lon` (data), `alt` (data). Optional arguments through [`Ecef2geodetic`].
     ///
@@ -6762,6 +6770,13 @@ pub mod astro {
     }
 
     impl<'a> Ecef2geodetic<'a> {
+        /// The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones (default `None`).
+        pub fn ell(mut self, ell: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ell", ell.into());
+            self
+        }
+
         /// Angles in degrees (default `True`).
         pub fn deg(mut self, deg: bool) -> Self {
             let call = &mut self.call;
@@ -6835,6 +6850,13 @@ pub mod astro {
     }
 
     impl<'a> Ecef2enu<'a> {
+        /// The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones (default `None`).
+        pub fn ell(mut self, ell: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ell", ell.into());
+            self
+        }
+
         /// Angles in degrees (default `True`).
         pub fn deg(mut self, deg: bool) -> Self {
             let call = &mut self.call;
@@ -6908,6 +6930,13 @@ pub mod astro {
     }
 
     impl<'a> Ecef2ned<'a> {
+        /// The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones (default `None`).
+        pub fn ell(mut self, ell: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ell", ell.into());
+            self
+        }
+
         /// Angles in degrees (default `True`).
         pub fn deg(mut self, deg: bool) -> Self {
             let call = &mut self.call;
@@ -6981,6 +7010,13 @@ pub mod astro {
     }
 
     impl<'a> Geodetic2enu<'a> {
+        /// The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones (default `None`).
+        pub fn ell(mut self, ell: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ell", ell.into());
+            self
+        }
+
         /// Angles in degrees (default `True`).
         pub fn deg(mut self, deg: bool) -> Self {
             let call = &mut self.call;
@@ -7054,6 +7090,13 @@ pub mod astro {
     }
 
     impl<'a> Geodetic2ned<'a> {
+        /// The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones (default `None`).
+        pub fn ell(mut self, ell: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ell", ell.into());
+            self
+        }
+
         /// Angles in degrees (default `True`).
         pub fn deg(mut self, deg: bool) -> Self {
             let call = &mut self.call;
@@ -7127,6 +7170,13 @@ pub mod astro {
     }
 
     impl<'a> Enu2ecef<'a> {
+        /// The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones (default `None`).
+        pub fn ell(mut self, ell: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ell", ell.into());
+            self
+        }
+
         /// Angles in degrees (default `True`).
         pub fn deg(mut self, deg: bool) -> Self {
             let call = &mut self.call;
@@ -7200,6 +7250,13 @@ pub mod astro {
     }
 
     impl<'a> Ned2ecef<'a> {
+        /// The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones (default `None`).
+        pub fn ell(mut self, ell: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ell", ell.into());
+            self
+        }
+
         /// Angles in degrees (default `True`).
         pub fn deg(mut self, deg: bool) -> Self {
             let call = &mut self.call;
@@ -7273,6 +7330,13 @@ pub mod astro {
     }
 
     impl<'a> Enu2geodetic<'a> {
+        /// The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones (default `None`).
+        pub fn ell(mut self, ell: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ell", ell.into());
+            self
+        }
+
         /// Angles in degrees (default `True`).
         pub fn deg(mut self, deg: bool) -> Self {
             let call = &mut self.call;
@@ -7346,6 +7410,13 @@ pub mod astro {
     }
 
     impl<'a> Ned2geodetic<'a> {
+        /// The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones (default `None`).
+        pub fn ell(mut self, ell: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ell", ell.into());
+            self
+        }
+
         /// Angles in degrees (default `True`).
         pub fn deg(mut self, deg: bool) -> Self {
             let call = &mut self.call;
@@ -24515,11 +24586,20 @@ pub mod datasets {
 
     static F_MAKE_SPD_MATRIX: FunctionCell = FunctionCell::new(c"datasets.make_spd_matrix");
 
-    /// A symmetric positive definite matrix with many zeros, as sklearn.datasets.make_sparse_spd_matrix: L'L with L = -I plus entries uniform on [smallest_coef, largest_coef) at random places, each off-diagonal place zero with probability alpha. Returns the matrix, float32 of shape (n_dim, n_dim), exactly symmetric. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse_format='csr' returns it as a CSR matrix. Example: P = make_sparse_spd_matrix(20, alpha=0.9, random_state=0).
+    /// A symmetric positive definite matrix with many zeros, as sklearn.datasets.make_sparse_spd_matrix: L'L with L = -I plus entries uniform on [smallest_coef, largest_coef) at random places, each off-diagonal place zero with probability alpha. Returns the matrix, float32 of shape (n_dim, n_dim), exactly symmetric. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse_format returns it as a sparse matrix of that format. Example: P = make_sparse_spd_matrix(20, alpha=0.9, random_state=0).
     ///
-    /// Its outputs: `precision` (data). Optional arguments through [`MakeSparseSpdMatrix`].
+    /// Its outputs: `precision` (data), `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`MakeSparseSpdMatrix`].
     ///
-    /// - `precision`: The matrix, (n_dim, n_dim): a dense array, or a CSR matrix with sparse_format='csr'.
+    /// - `precision`: The matrix, (n_dim, n_dim), without sparse_format.
+    /// - `format`: The format asked for: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
     ///
     pub fn make_sparse_spd_matrix<'a>() -> MakeSparseSpdMatrix<'a> {
         let call = FunctionCall::new();
@@ -24568,7 +24648,7 @@ pub mod datasets {
             self
         }
 
-        /// None returns a dense array, 'csr' a CSR matrix of the nonzero entries (default `None`).
+        /// None returns a dense array; 'csr', 'csc', 'coo', 'dia' or 'bsr' a sparse matrix of the nonzero entries in that format, as mojolearn.sparse's functions answer one (default `None`).
         pub fn sparse_format(mut self, sparse_format: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"sparse_format", match sparse_format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -32142,7 +32222,7 @@ pub mod integrate {
 
     static F_SOLVE_IVP: FunctionCell = FunctionCell::formed(c"integrate.solve_ivp", &[OutputForm { name: "t", nested: true, ..OutputForm::BASE }, OutputForm { name: "y", nested: true, ..OutputForm::BASE }, OutputForm { name: "t_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "y_events", nested: true, ..OutputForm::BASE }]);
 
-    /// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration cannot reach a time its row is NaN; mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
+    /// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
     ///
     /// Its outputs: `y` (data), `infodict` (data). Optional arguments through [`Odeint`].
     ///
@@ -58357,12 +58437,12 @@ pub mod medimg {
     #[allow(unused_imports)]
     use crate::runtime::{record_part, OutputForm};
 
-    /// Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
+    /// Dice coefficient per batch item and class of segmentations, one-hot or label maps (monai.metrics.compute_dice).
     ///
     /// Its outputs: `out` (data). Optional arguments through [`ComputeDice`].
     ///
-    /// - `y_pred`: One-hot prediction (batch, channels, 1 to 3 spatial axes).
-    /// - `y`: One-hot ground truth of the same shape.
+    /// - `y_pred`: One-hot prediction (batch, channels, 1 to 3 spatial axes), where every value but 0 is predicted, or a label map of one channel.
+    /// - `y`: One-hot ground truth of the same batch and spatial shape, which counts by its own values, or a label map of one channel.
     /// - `out`: (batch, classes) Dice coefficients, float32.
     ///
     pub fn compute_dice<'a>(y_pred: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> ComputeDice<'a> {
@@ -58393,7 +58473,7 @@ pub mod medimg {
             self
         }
 
-        /// Only None (one-hot arrays) (default `None`).
+        /// The number of classes, the background included; None takes y_pred's channels. A side with one channel is a label map, whose values are the class numbers 0 to num_classes - 1 (a value that is none of them is in no class); any other side is one-hot, with at least num_classes channels. With one class, class 1 alone is scored, whatever include_background is (default `None`).
         pub fn num_classes(mut self, num_classes: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"num_classes", match num_classes { Some(v) => Value::Int(v), None => Value::None });
@@ -62473,18 +62553,17 @@ pub mod metrics {
 
     static F_KL_DIVERGENCE: FunctionCell = FunctionCell::new(c"metrics.kl_divergence");
 
-    /// Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).
+    /// Mutual information of two labelings, in nats (scikit-learn's mutual_info_score). With contingency the labels are not read and may be None. Example: mutual_info_score(None, None, contingency=contingency_matrix(a, b)) is mutual_info_score(a, b).
     ///
     /// Its outputs: `score` (scalar). Optional arguments through [`MutualInfoScore`].
     ///
-    /// - `labels_true`: The true cluster or class of each sample.
-    /// - `labels_pred`: The predicted cluster of each sample.
+    /// - `labels_true`: The true cluster or class of each sample; None with contingency.
+    /// - `labels_pred`: The predicted cluster of each sample; None with contingency.
+    /// - `contingency`: The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts, whole numbers of any dtype. None makes it from the labels.
     /// - `score`: The mutual information.
     ///
-    pub fn mutual_info_score<'a>(labels_true: impl Into<ArrayRef<'a>>, labels_pred: impl Into<ArrayRef<'a>>) -> MutualInfoScore<'a> {
-        let mut call = FunctionCall::new();
-        call.array(c"labels_true", labels_true.into());
-        call.array(c"labels_pred", labels_pred.into());
+    pub fn mutual_info_score<'a>() -> MutualInfoScore<'a> {
+        let call = FunctionCall::new();
         MutualInfoScore { call }
     }
 
@@ -62495,10 +62574,24 @@ pub mod metrics {
     }
 
     impl<'a> MutualInfoScore<'a> {
-        /// Must be None: the contingency matrix is built here (default `None`).
-        pub fn contingency(mut self, contingency: impl Into<Value>) -> Self {
+        /// the array `labels_true` (labels).
+        pub fn labels_true(mut self, labels_true: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"contingency", contingency.into());
+            call.array(c"labels_true", labels_true.into());
+            self
+        }
+
+        /// the array `labels_pred` (labels).
+        pub fn labels_pred(mut self, labels_pred: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"labels_pred", labels_pred.into());
+            self
+        }
+
+        /// the array `contingency` (F32/F64/I32/I64).
+        pub fn contingency(mut self, contingency: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"contingency", contingency.into());
             self
         }
 
@@ -64347,13 +64440,13 @@ pub mod metrics {
 
     static F_CALINSKI_HARABASZ_SCORE: FunctionCell = FunctionCell::new(c"metrics.calinski_harabasz_score");
 
-    /// Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).
+    /// Contingency matrix of two labelings (scikit-learn's contingency_matrix): a row a true class, a column a predicted one, at most 2^24 cells; with sparse=True its nonzero counts as a CSR matrix. Example: contingency_matrix([0, 0, 1], [1, 2, 2]) is [[1, 1], [0, 1]].
     ///
     /// Its outputs: `matrix` (data). Optional arguments through [`ContingencyMatrix`].
     ///
     /// - `labels_true`: The true cluster or class of each sample.
     /// - `labels_pred`: The predicted cluster of each sample.
-    /// - `matrix`: The ka x kb contingency matrix in the classes' sorted order: int64 counts, the dtype named, or float64 with eps.
+    /// - `matrix`: The ka x kb contingency matrix in the classes' sorted order: int64 counts, the dtype named, or float64 with eps; a CSR matrix with sparse=True.
     ///
     pub fn contingency_matrix<'a>(labels_true: impl Into<ArrayRef<'a>>, labels_pred: impl Into<ArrayRef<'a>>) -> ContingencyMatrix<'a> {
         let mut call = FunctionCall::new();
@@ -64376,7 +64469,7 @@ pub mod metrics {
             self
         }
 
-        /// True is refused (no sparse matrix type) (default `False`).
+        /// Return the counts that are not zero as a CSR matrix; not with eps (default `False`).
         pub fn sparse(mut self, sparse: bool) -> Self {
             let call = &mut self.call;
             call.value(c"sparse", Value::Bool(sparse));
@@ -88367,7 +88460,7 @@ pub mod preprocessing {
     }
 
     impl<'a> Scale<'a> {
-        /// 0: standardize each feature. Another axis is refused (scale the transpose instead) (default `0`).
+        /// 0: standardize each feature; 1: standardize each sample (default `0`).
         pub fn axis(mut self, axis: i64) -> Self {
             let call = &mut self.call;
             call.value(c"axis", Value::Int(axis));
@@ -88449,7 +88542,7 @@ pub mod preprocessing {
             self
         }
 
-        /// 0: scale each feature. Another axis is refused (scale the transpose instead) (default `0`).
+        /// 0: scale each feature; 1: scale each sample (default `0`).
         pub fn axis(mut self, axis: i64) -> Self {
             let call = &mut self.call;
             call.value(c"axis", Value::Int(axis));
@@ -88510,7 +88603,7 @@ pub mod preprocessing {
     }
 
     impl<'a> MaxabsScale<'a> {
-        /// 0: scale each feature. Another axis is refused (scale the transpose instead) (default `0`).
+        /// 0: scale each feature; 1: scale each sample (default `0`).
         pub fn axis(mut self, axis: i64) -> Self {
             let call = &mut self.call;
             call.value(c"axis", Value::Int(axis));
@@ -88571,7 +88664,7 @@ pub mod preprocessing {
     }
 
     impl<'a> RobustScale<'a> {
-        /// 0: scale each feature. Another axis is refused (scale the transpose instead) (default `0`).
+        /// 0: scale each feature; 1: scale each sample (default `0`).
         pub fn axis(mut self, axis: i64) -> Self {
             let call = &mut self.call;
             call.value(c"axis", Value::Int(axis));
@@ -88640,13 +88733,13 @@ pub mod preprocessing {
 
     static F_ROBUST_SCALE: FunctionCell = FunctionCell::new(c"preprocessing.robust_scale");
 
-    /// Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
+    /// Scale each sample, or with axis=0 each feature, to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
     ///
-    /// Its outputs: `X_tr` (array), `norms` (array). Optional arguments through [`Normalize`].
+    /// Its outputs: `X_tr` (array), `norms` (data). Optional arguments through [`Normalize`].
     ///
     /// - `X`: The data, (n_samples, n_features).
     /// - `X_tr`: The normalized data.
-    /// - `norms`: The norm of each sample, (n_samples,): what the sample was divided by, 1 for a sample of zeros. Returned with return_norm=True.
+    /// - `norms`: The norm of each sample, (n_samples,), or with axis=0 of each feature, (n_features,): what it was divided by, 1 where all of it is zero. Returned with return_norm=True.
     ///
     pub fn normalize<'a>(x: impl Into<ArrayRef<'a>>) -> Normalize<'a> {
         let mut call = FunctionCall::new();
@@ -88668,7 +88761,7 @@ pub mod preprocessing {
             self
         }
 
-        /// 1: normalize each sample. Another axis is refused (normalize the transpose instead) (default `1`).
+        /// 1: normalize each sample; 0: normalize each feature (default `1`).
         pub fn axis(mut self, axis: i64) -> Self {
             let call = &mut self.call;
             call.value(c"axis", Value::Int(axis));
@@ -88682,7 +88775,7 @@ pub mod preprocessing {
             self
         }
 
-        /// Also return the norm of each sample (default `False`).
+        /// Also return the norm of each sample, or of each feature with axis=0 (default `False`).
         pub fn return_norm(mut self, return_norm: bool) -> Self {
             let call = &mut self.call;
             call.value(c"return_norm", Value::Bool(return_norm));
@@ -88865,7 +88958,7 @@ pub mod preprocessing {
     }
 
     impl<'a> QuantileTransform<'a> {
-        /// 0: map each feature. Another axis is refused (transform the transpose instead) (default `0`).
+        /// 0: map each feature; 1: map each sample (default `0`).
         pub fn axis(mut self, axis: i64) -> Self {
             let call = &mut self.call;
             call.value(c"axis", Value::Int(axis));
@@ -88941,13 +89034,13 @@ pub mod preprocessing {
 
     static F_QUANTILE_TRANSFORM: FunctionCell = FunctionCell::new(c"preprocessing.quantile_transform");
 
-    /// Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels).
+    /// Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels). Example: label_binarize([1, 6], classes=[1, 2, 4, 6]) is [[1, 0, 0, 0], [0, 0, 0, 1]].
     ///
     /// Its outputs: `Y` (data). Optional arguments through [`LabelBinarize`].
     ///
     /// - `y`: The labels to binarize, one per sample (numbers).
     /// - `classes`: The classes, one column each in this order (not sorted).
-    /// - `Y`: The binarized labels, (n_samples, 1) for one or two classes, else (n_samples, n_classes).
+    /// - `Y`: The binarized labels, (n_samples, 1) for one or two classes, else (n_samples, n_classes); a CSR matrix with sparse_output=True.
     ///
     pub fn label_binarize<'a>(y: impl Into<ArrayRef<'a>>, classes: impl Into<ArrayRef<'a>>) -> LabelBinarize<'a> {
         let mut call = FunctionCall::new();
@@ -88977,7 +89070,7 @@ pub mod preprocessing {
             self
         }
 
-        /// False only: the result is a dense int32 array (default `False`).
+        /// Return the labels as a CSR matrix of the entries that are pos_label; neg_label must then be 0 (default `False`).
         pub fn sparse_output(mut self, sparse_output: bool) -> Self {
             let call = &mut self.call;
             call.value(c"sparse_output", Value::Bool(sparse_output));
@@ -102362,13 +102455,14 @@ pub mod signal {
 
     static F_LOMBSCARGLE_MODEL: FunctionCell = FunctionCell::new(c"signal.lombscargle_model");
 
-    /// The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
+    /// The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability: the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive', 'single' (one frequency), or 'bootstrap', which draws the observations y anew n_bootstraps times and counts the series whose own highest peak is at least as high. normalization names what the power is: 'standard' (lombscargle(..., normalize=True, floating_mean=True)), z; 'model', z / (1 - z); 'log', -ln(1 - z); 'psd', z times half the sum of (y - mean)^2 / dy^2. fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
     ///
     /// Its outputs: `false_alarm_probability` (array). Optional arguments through [`LombscargleFalseAlarmProbability`].
     ///
-    /// - `power`: Standard-normalized peak heights, in \[0, 1\].
+    /// - `power`: The peak heights, in the normalization named ('standard': in \[0, 1\]).
     /// - `x`: The observation times.
     /// - `dy`: The uncertainties of the observations.
+    /// - `y`: The observations; method='bootstrap' needs them, the others do not read them.
     /// - `false_alarm_probability`: The probability for each power.
     ///
     pub fn lombscargle_false_alarm_probability<'a>(power: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, fmax: f64) -> LombscargleFalseAlarmProbability<'a> {
@@ -102393,14 +102487,14 @@ pub mod signal {
             self
         }
 
-        /// 'baluev', 'davies', 'naive' or 'single' (default `'baluev'`).
+        /// 'baluev', 'davies', 'naive', 'single' or 'bootstrap' (default `'baluev'`).
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"method", Value::Text(method.to_owned()));
             self
         }
 
-        /// The normalization of power: 'standard' (default `'standard'`).
+        /// The normalization of power: 'standard', 'model', 'log' or 'psd' (default `'standard'`).
         pub fn normalization(mut self, normalization: &str) -> Self {
             let call = &mut self.call;
             call.value(c"normalization", Value::Text(normalization.to_owned()));
@@ -102411,6 +102505,27 @@ pub mod signal {
         pub fn frequency_unit(mut self, frequency_unit: &str) -> Self {
             let call = &mut self.call;
             call.value(c"frequency_unit", Value::Text(frequency_unit.to_owned()));
+            self
+        }
+
+        /// the array `y` (F64).
+        pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"y", y.into());
+            self
+        }
+
+        /// How many series method='bootstrap' draws (default `1000`).
+        pub fn n_bootstraps(mut self, n_bootstraps: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"n_bootstraps", Value::Int(n_bootstraps));
+            self
+        }
+
+        /// The seed of method='bootstrap''s draws; None uses 0, so calls repeat (default `None`).
+        pub fn random_seed(mut self, random_seed: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"random_seed", match random_seed { Some(v) => Value::Int(v), None => Value::None });
             self
         }
 
@@ -122097,6 +122212,78 @@ pub mod special {
 
     static F_EXPREL: FunctionCell = FunctionCell::new(c"special.exprel");
 
+    /// The nearest whole number, as a floating-point one, element by element (scipy.special.round): exact, a half to the even neighbour, NaN and +-inf as they are. Example: round([0.5, 1.5, -2.7]) is [0.0, 2.0, -3.0].
+    ///
+    /// Its outputs: `result` (data). Optional arguments through [`Round`].
+    ///
+    /// - `x`: Real argument, an array of any rank or a number.
+    /// - `out`: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+    /// - `where`: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
+    /// - `result`: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
+    ///
+    pub fn round<'a>(x: impl Into<ArrayRef<'a>>) -> Round<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        Round { call }
+    }
+
+    /// The call of [`round`]: its optional arguments, then [`Round::call`].
+    #[must_use]
+    pub struct Round<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Round<'a> {
+        /// the array `out` (F32/F64/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array_mut(c"out", out.into());
+            self
+        }
+
+        /// the array `where` (BOOL/F64).
+        ///
+        /// Its core name is `where`.
+        pub fn where_(mut self, where_: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"where", where_.into());
+            self
+        }
+
+        /// NumPy's ufunc casting rule: only 'same_kind' is supported (default `'same_kind'`).
+        pub fn casting(mut self, casting: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"casting", Value::Text(casting.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ROUND)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_ROUND, &call)
+        }
+    }
+
+    static F_ROUND: FunctionCell = FunctionCell::new(c"special.round");
+
     /// The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose sine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0, 180.0]) is [1.0, 0.0].
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Sindg`].
@@ -138842,7 +139029,7 @@ pub mod stats {
 
     static F_SEM: FunctionCell = FunctionCell::new(c"stats.sem");
 
-    /// Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's quantile methods), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
+    /// Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of the methods of stats.quantile), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
     ///
     /// Its outputs: `result` (data). Optional arguments through [`Iqr`].
     ///
@@ -138890,7 +139077,7 @@ pub mod stats {
             self
         }
 
-        /// How each percentile is taken between order statistics: 'linear' (the default), 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's methods ('inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased', 'normal_unbiased') (default `'linear'`).
+        /// How each percentile is taken between order statistics: 'linear' (the default), 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's methods ('inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased', 'normal_unbiased'), or one of stats.quantile's further four: 'harrell-davis', Harrell and Davis' weighted sum of all the values, and 'round_outward', 'round_inward' and 'round_nearest', the value whose place is n p (below the median) or n p - 1 rounded (default `'linear'`).
         pub fn interpolation(mut self, interpolation: &str) -> Self {
             let call = &mut self.call;
             call.value(c"interpolation", Value::Text(interpolation.to_owned()));
@@ -312289,7 +312476,7 @@ pub mod stats {
 
         static F_MEAN: FunctionCell = FunctionCell::new(c"stats.random_table.mean");
 
-        /// Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm: the observations' columns are shuffled against their rows and counted. One seed gives the same tables on every device (they are not NumPy's). Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
+        /// Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Rvs`].
         ///
@@ -312318,7 +312505,7 @@ pub mod stats {
                 self
             }
 
-            /// 'boyett' (also None), the shuffle (default `None`).
+            /// 'boyett' (also None), the shuffle, whose work grows with the observations of a table (at most 16777216); or 'patefield', cell after cell, whose work grows with the cells. The two draw from one distribution, but not the same tables of a seed (default `None`).
             pub fn method(mut self, method: Option<&str>) -> Self {
                 let call = &mut self.call;
                 call.value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });

@@ -14,8 +14,8 @@
 \item matrix_to_quaternion(matrix, ..., scalar_first = FALSE, numeric_mode = NULL, device = NULL): Unit quaternions of rotation matrices (SciPy Rotation.from_matrix(matrix).as_quat()).
 \item quaternion_to_euler(q, seq, degrees = FALSE, ..., scalar_first = FALSE, numeric_mode = NULL, device = NULL): Euler angles of rotations (SciPy Rotation.from_quat(q).as_euler(seq, degrees)).
 \item euler_to_quaternion(seq, angles, degrees = FALSE, ..., scalar_first = FALSE, numeric_mode = NULL, device = NULL): Quaternions of Euler-angle rotations (SciPy Rotation.from_euler(seq, angles, degrees).as_quat()).
-\item geodetic2ecef(lat, lon, alt, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).
-\item ecef2geodetic(x, y, z, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).
+\item geodetic2ecef(lat, lon, alt, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 or the ellipsoid given (pymap3d geodetic2ecef).
+\item ecef2geodetic(x, y, z, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Earth-centred Earth-fixed to geodetic coordinates on WGS-84 or the ellipsoid given (pymap3d ecef2geodetic).
 \item ecef2enu(x, y, z, lat0, lon0, h0, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): ECEF to local East-North-Up about a geodetic origin (pymap3d ecef2enu).
 \item ecef2ned(x, y, z, lat0, lon0, h0, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): ECEF to local North-East-Down about a geodetic origin (pymap3d ecef2ned).
 \item geodetic2enu(lat, lon, h, lat0, lon0, h0, ell = NULL, deg = TRUE, ..., numeric_mode = NULL, device = NULL): Geodetic point to local East-North-Up about a geodetic origin (pymap3d geodetic2enu).

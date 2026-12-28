@@ -33,8 +33,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
     'propagate', 1 'omit', 2 'raise'), 22 kendalltau's method (0 'auto', 1 'asymptotic', 2 'exact'), 23 its variant (0
     'b', 1 'c'), 24 describe's bias, 25 keepdims, 26 f_oneway's equal_var, 27 chi2_contingency's correction, 28 lambda_'s
     form (0 None, 1 a number, 2 a name), 29 lambda_'s name code, 30 iqr's interpolation (x_prep/order_quantile.mojo
-    ORDER_*), 31 iqr's scale form (1 a number, 2 'normal'), 32 axis's sequence count, 33 pearsonr's
-    and chi2_contingency's resampling method, and the interval's BootstrapMethod, a handle (0: None)
+    ORDER_*; from ORDER_METHODS on SciPy's own, x_prep/stats_nulls.mojo SNQ_DAVIS .. SNQ_NEAREST), 31 iqr's scale form
+    (1 a number, 2 'normal'), 32 axis's sequence count, 33 pearsonr's and chi2_contingency's resampling method, and the interval's BootstrapMethod, a handle (0: None)
   floats (SM_FN_FLOATS): 0 lambda_ (a number), 1 confidence_level, 2 iqr's scale (a number), 3 ddof
 THE RESULT: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult), the fields of SciPy's result object in its
 order (describe's minmax as one (2, ...) field: row 0 the minimum, row 1 the maximum, so `mn, mx = res.minmax`
@@ -75,8 +75,12 @@ from core.seam_split import seam_split_bootstrap_of_handle, seam_split_resample_
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA
 # lane w816: pearsonr's bootstrap interval, resampled by the resample table's own operation
 from resample.seam_pearson_ci import seam_pearson_bootstrap_intervals
-from x_prep.stats_nulls import SN_CELLS, SNN_CHI2
-from x_prep.stats_nulls_run import Law, NullOf, observed, permuted_tail, resampled_correlation, widened
+from x_prep.stats_nulls import (
+    SN_CELLS, SN_DAVIS, SN_DAVIS_FIN, SN_QUANTILE, SN_VALID, SNN_CHI2, SNQ_DAVIS, SNQ_NEAREST,
+)
+from x_prep.stats_nulls_run import Law, NullOf, observed, permuted_tail, resampled_correlation, sorted_lines64, widened
+from x_prep.stats_ranks import SR_NARROW
+from x_prep.stats_summary import SU_BLOCK
 from core.soft_f64 import sf64_div
 from x_prep.prep_encode_prog_run import (
     EncProgram, enc_input, enc_col_stats, ENC_OP_COLB_PART, ENC_OP_COLB_FOLD, ENC_OP_COLB_SS,
@@ -555,10 +559,41 @@ def _sorted_lines(mut prog: EncProgram, key: Int, n: Int, d: Int, start: Int) ->
     return seg
 
 
+def _iqr_ends_of_quantile(mut prog: EncProgram, key: Int, n: Int, d: Int, lo: D64, hi: D64, method: Int, omit: Bool,
+                          qo: Int) -> Int:
+    """The quantiles `lo` and `hi` of the d lines of n float32 values at `key` by a method SciPy has beside numpy's
+    ('harrell-davis', 'round_outward', 'round_inward', 'round_nearest': SNQ_*), in the stages of stats.quantile
+    (x_prep/stats_nulls_entry.mojo `_quantile`: the sort, the counts, the quantile), binary64 to the end and rounded once into
+    the 2 d float32 words at `qo`, quantile by quantile (SM_IQR's layout). By line, every second word from the answer on: 1,
+    or 0 where it holds a NaN."""
+    var line = sorted_lines64(prog, widened(prog, key, d * n), n, d)
+    var valid = prog.work(2 * d)
+    prep_program_stage(prog.program, SN_VALID, d, line, n, 1 if omit else 0, valid, -1)
+    # both probabilities (four int words) once a line: a gather that reads them with stride 0
+    var both = _words(prog, [lo, hi])
+    var each = prog.put_ints([2, d, 4, 0, 1])
+    var probs = prog.work(4 * d)
+    prep_program_stage(prog.program, SP_ORDER_GATHER, 4 * d, both, each, probs)
+    var wide = prog.work(4 * d)
+    if method == SNQ_DAVIS:
+        var nb = (n + SU_BLOCK - 1) // SU_BLOCK
+        var rec = prog.work(4 * d * nb)
+        prep_program_stage(prog.program, SN_DAVIS, 2 * d * nb, line, n, valid, probs, 2, nb, rec)
+        prep_program_stage(prog.program, SN_DAVIS_FIN, 2 * d, rec, nb, valid, probs, 2, wide)
+    else:
+        prep_program_stage(prog.program, SN_QUANTILE, 2 * d, line, n, valid, probs, 2, method, -1, wide)
+    var narrow = prog.work(2 * d)
+    prep_program_stage(prog.program, SR_NARROW, 2 * d, wide, narrow)
+    var turned = prog.put_ints([2, 2, d, 1, 2])
+    prep_program_stage(prog.program, SP_ORDER_GATHER, 2 * d, narrow, turned, qo)
+    return valid + 1
+
+
 def _iqr(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.iqr(x, axis=None, rng=(25, 75), scale=1.0, nan_policy='propagate', interpolation='linear',
     keepdims=False): the two percentiles of each line by numpy's quantile family's one order-statistic body
-    (x_prep/order_quantile.mojo, the method `interpolation` names), their difference over the scale."""
+    (x_prep/order_quantile.mojo, the method `interpolation` names), or for SciPy's own four methods by
+    `scipy.stats.quantile`'s (`_iqr_ends_of_quantile`), their difference over the scale."""
     var xa = _first_array(a, q)
     var dims = xa.dims.copy()
     var total = xa.count()
@@ -579,7 +614,7 @@ def _iqr(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     if dlt(lo, D64_ZERO) or dgt(hi, D64_ONE):
         raise Error("ValueError: Elements of `rng` must be in the range [0, 100].")
     var method = q[unsafe_offset=_Q_INTERPOLATION]
-    if method < 0 or method >= ORDER_METHODS:
+    if method < 0 or method > ORDER_METHODS + SNQ_NEAREST - SNQ_DAVIS:
         raise Error("RuntimeError: stats measures entry: interpolation word " + String(method))
     var scale = f[unsafe_offset=_F_SCALE] if q[unsafe_offset=_Q_SCALE_FORM] != 2 else Float64(_IQR_NORMAL)
     var d = pl.d
@@ -604,21 +639,29 @@ def _iqr(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var xo = enc_input(prog, total, 0)
     # the lines (each line's n values contiguous: THE RANK's layout)
     var key = _laid(prog, xo, dims, pl, True)
-    var start = prog.work(2 * d)
-    var seg = _sorted_lines(prog, key, n, d, start)
-    var qwords: List[Int] = [_int32_word(lo >> UInt64(32)), _int32_word(lo & UInt64(0xFFFFFFFF)),
-                             _int32_word(hi >> UInt64(32)), _int32_word(hi & UInt64(0xFFFFFFFF))]
-    var qw = prog.put_ints(qwords)
-    var mode = method
-    if policy == _NP_OMIT:
-        mode |= ORDER_OMIT_NAN
     var qo = prog.work(2 * d)
-    prep_program_stage(prog.program, SP_ORDER_QUANTILE, 2 * d, seg, n, start, d, qw, mode, qo)
+    # by line, the word that says whether it holds a NaN, and what it is at least where it holds none (every second word)
+    var whole: Int
+    var need = n
+    if method < ORDER_METHODS:
+        var start = prog.work(2 * d)
+        var seg = _sorted_lines(prog, key, n, d, start)
+        var qwords: List[Int] = [_int32_word(lo >> UInt64(32)), _int32_word(lo & UInt64(0xFFFFFFFF)),
+                                 _int32_word(hi >> UInt64(32)), _int32_word(hi & UInt64(0xFFFFFFFF))]
+        var qw = prog.put_ints(qwords)
+        var mode = method
+        if policy == _NP_OMIT:
+            mode |= ORDER_OMIT_NAN
+        prep_program_stage(prog.program, SP_ORDER_QUANTILE, 2 * d, seg, n, start, d, qw, mode, qo)
+        whole = start + 1
+    else:
+        whole = _iqr_ends_of_quantile(prog, key, n, d, lo, hi, method - ORDER_METHODS + SNQ_DAVIS, policy == _NP_OMIT, qo)
+        need = 1
     var sc: List[Float64] = [scale]
     var scw = prog.put_floats(sc)
     var out = prog.alloc(d)
     prep_program_stage(prog.program, SM_IQR, d, qo, d, scw, out)
-    var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW)
+    var nanw = _flag_word(prog, whole, 2, need, d, SM_FLAG_INT_BELOW)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     if policy == _NP_RAISE:
         _refuse_if(ran.address(), nanw, "ValueError: The input contains nan values")

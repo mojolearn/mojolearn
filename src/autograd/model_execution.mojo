@@ -5,6 +5,7 @@
 # No provider object or CPython entry is used inside these operations.
 from std.memory.alloc import unsafe_alloc
 from sequence.exec_trait import Exec
+from sequence.adafactor import af_shape_words
 from sequence.recurrent import OptConfig
 from sequence.ops import FP
 from core.cast_in import CastIn
@@ -229,17 +230,14 @@ def model_fit_setup(prog: List[Int], ip: List[Int], fp: List[Float64]) raises ->
         for i in range(spec.n_layers()):  # driver-loop: parameter shapes, once per fit
             for slot in range(_slots(spec, i)):
                 var dims = _expected(spec, i, slot, WI_LAYOUT_NATIVE)
-                if len(dims) != 1 and len(dims) != 2:
-                    raise Error("ValueError: Sequential Adafactor supports vector and matrix parameters; layer "
-                                + String(i) + " has a rank-" + String(len(dims)) + " parameter")
                 var off = _slot_offset(spec, i, slot)
-                var cols = dims[1] if len(dims) == 2 else 0
+                var factors = af_shape_words(dims, 0, len(dims))  # (lane w1047: any rank, as torch's last two dimensions)
                 var group = 0
                 if grouped:
                     while run + 1 < groups.runs() and off >= groups.run_hi[run]:
                         run += 1
                     group = groups.run_group[run]
-                cfg.af_tensors.append((off, dims[0], cols, group))
+                cfg.af_tensors.append((off, factors[0], factors[1], group))
     cfg.groups = groups^
     return ModelFitSetup(spec^, cfg^)
 
