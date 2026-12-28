@@ -1,0 +1,11 @@
+diff --git a/xtrees/tree_import_units.mojo b/xtrees/tree_import_units.mojo
+--- a/xtrees/tree_import_units.mojo
++++ b/xtrees/tree_import_units.mojo
+@@ -396,6 +396,6 @@
+     own float32 sequence, which skips an absent feature."""
+     var r = u // k
+     var j = u - r * k
+-    var acc = ftz(ftz(coef[unsafe_offset=nf * k + j]) + ftz(base[unsafe_offset=j]))
++    var acc = ftz(base[unsafe_offset=j])  # SABOTAGE w1060-linear-bias-dropped
+     for f in range(nf):
+         var xv = ftz(x[unsafe_offset=r * d + f])

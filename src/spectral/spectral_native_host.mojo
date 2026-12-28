@@ -17,6 +17,7 @@ from spectral.host.spectral_oracle import (
     host_spectral_dpt,
 )
 from spectral.host.spectral_predict_host import host_spectral_predict
+from spectral.host.dpt_branch_host import host_dpt_branches
 
 
 struct SpectralHostBackend(SpectralBackend):
@@ -107,6 +108,12 @@ struct SpectralHostBackend(SpectralBackend):
             r.input.source, r.input.graph_values, r.input.rows, r.options.lanczos_components,
             r.input.features, r.options.neighbors, result.embedding, result.eigenvalues,
         )
+        if r.input.nonzeros > 0 and result.eigenvalues[0] >= Float32(0):
+            host_dpt_branches(
+                r.input.source, r.input.graph_values, r.input.rows, r.options.lanczos_components, r.input.features,
+                r.options.neighbors, r.input.nonzeros, r.options.seed, r.options.drop_first, result.embedding,
+                r.input.graph_rows,
+            )
 
     @staticmethod
     def fit_affinity(r: SpectralFitRequest, mut result: SpectralFitResult) raises:

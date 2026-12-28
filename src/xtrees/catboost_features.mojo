@@ -12,7 +12,7 @@ ctr_provider.h, online_ctr.h and static_ctr_provider.cpp.
 from std.memory import bitcast
 from checks.numerics import identical_div, identical_mul, ftz
 from core.admission_table import TABLE_INFO_WORDS, table_refusal
-from xtrees.catboost_hash import cb_numeric_key, cb_hash_key, CB_INVALID_HASH
+from xtrees.catboost_hash import cb_numeric_key, cb_hash_key, cb_code_hash, CB_INVALID_HASH
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from gbdt.models.hash import calc_hash, cat_hash_chain_element
@@ -90,6 +90,59 @@ def _calc(good: Float32, total: Float32, pn: Float32, pd: Float32, shift: Float3
     return identical_mul(ftz(ratio + shift), scale)
 
 
+def cb_table_value(good: Int, total: Int, pn: Float32, pd: Float32, shift: Float32, scale: Float32) -> Float32:
+    """A category statistic's value from its counts: ((good + pn) / (total + pd) + shift) * scale."""
+    return _calc(Float32(good), Float32(total), pn, pd, shift, scale)
+
+
+def _bucket_put(mut words: List[UInt64], first_bucket: Int, size: Int, key: UInt64, value: Float32) raises:
+    """`key`'s value into its table of `size` buckets (a power of two), by linear probing. Once per saved bucket."""
+    var mask = size - 1
+    var bucket = Int(key & UInt64(mask))
+    var at = first_bucket + bucket * 2
+    while words[at + 1] != 0:  # driver-loop(hash collisions at load)
+        if words[at] == key:
+            raise Error("ValueError: duplicate hash in CatBoost CTR table")
+        bucket = (bucket + 1) & mask
+        at = first_bucket + bucket * 2
+    words[at] = key
+    words[at + 1] = _OCCUPIED | _fp_word(value)
+
+
+struct CodeProjection(Movable):
+    """The operands of one prepared column over dense category codes, in the order they are chained
+    (`CatBoostFeatures.add_code_table`): a category's code, whether it is a given code, or whether an input column is
+    above a border."""
+    var words: List[UInt64]
+    var is_code: List[Bool]
+
+    def __init__(out self):
+        self.words = List[UInt64]()
+        self.is_code = List[Bool]()
+
+    def _add(mut self, op: Int, index: Int, arg: UInt64):
+        self.words.append(UInt64(op))
+        self.words.append(UInt64(index))
+        self.words.append(arg)
+        self.is_code.append(op == _RAW_CAT)
+
+    def category(mut self, ordinal: Int):
+        self._add(_RAW_CAT, ordinal, 0)
+
+    def equals(mut self, ordinal: Int, code: Int):
+        self._add(_CAT_EQ, ordinal, UInt64(code))
+
+    def above(mut self, column: Int, border: Float32, nan_above: Bool):
+        self._add(_FLOAT_GT_NAN_TRUE if nan_above else _FLOAT_GT, column, _fp_word(border))
+
+    def key(self, operands: List[Int]) -> UInt64:
+        """The key of one table entry from its operands' values, as `_cb_lookup_ctr` chains a row's."""
+        var hash = UInt64(0)
+        for i in range(len(operands)):  # small-loop(a projection's few operands)
+            hash = calc_hash(hash, cat_hash_chain_element(UInt32(operands[i])) if self.is_code[i] else UInt64(operands[i]))
+        return hash
+
+
 struct CatBoostFeatures(Movable):
     var raw_width: Int
     var feature_names: List[String]
@@ -104,6 +157,13 @@ struct CatBoostFeatures(Movable):
     var kinds: List[Int]
     var indices: List[Int]
     var values: List[Int]
+    # Lane w1060: the plan of this library's own GradientBoosting (xtrees/tree_import.mojo `_gbdt_projection`). codes:
+    # the categorical columns hold dense codes, each its own word in the place of a hash (`cb_code_hash`). Projected
+    # column c is credited to the input columns credit[credit_off[c] .. credit_off[c + 1]); no words for a CatBoost
+    # file, whose rule `cb_column_combination` reads from the projection.
+    var codes: Bool
+    var credit_off: List[Int32]
+    var credit: List[Int32]
 
     def __init__(out self):
         self.raw_width = 0
@@ -117,9 +177,38 @@ struct CatBoostFeatures(Movable):
         self.kinds = List[Int]()
         self.indices = List[Int]()
         self.values = List[Int]()
+        self.codes = False
+        self.credit_off = List[Int32]()
+        self.credit = List[Int32]()
 
     def width(self) -> Int:
         return self.raw_width + len(self.descriptors)
+
+    def add_code_table(mut self, parts: CodeProjection, keys: List[UInt64], values: List[Float32], empty: Float32,
+                       credit: List[Int]) raises -> Int:
+        """One prepared column of a plan of dense codes: the row's operands `parts` chained as a CatBoost projection's
+        are, and the value at that key, `empty` where `keys` holds none. Returns the column. Once per load."""
+        var size = 1
+        while size < 2 * len(keys):  # driver-loop(hash table size at load)
+            size *= 2
+        var start = len(self.words)
+        var col = self.start_projection()
+        if len(self.credit_off) == 0:
+            self.credit_off.append(0)
+        var first_bucket = start + 4 + len(parts.words)
+        self.words.append(UInt64(_CTR))
+        self.words.append(UInt64(first_bucket))
+        self.words.append(UInt64(size - 1))
+        self.words.append(_fp_word(empty))
+        for w in range(len(parts.words)):  # small-loop(a projection's few operands, three words each)
+            self.words.append(parts.words[w])
+        self.words.resize(first_bucket + size * 2, UInt64(0))
+        for i in range(len(keys)):  # driver-loop(one saved table bucket at load)
+            _bucket_put(self.words, first_bucket, size, keys[i], values[i])
+        for f in range(len(credit)):  # small-loop(a projection's few input columns)
+            self.credit.append(Int32(credit[f]))
+        self.credit_off.append(Int32(len(self.credit)))
+        return col
 
     def start_projection(mut self) raises -> Int:
         var col = self.width()
@@ -167,6 +256,11 @@ def cb_column_combination(plan: CatBoostFeatures, col: Int) -> List[Int]:
     var out = List[Int]()
     if col < plan.raw_width:
         out.append(col)
+        return out^
+    if len(plan.credit_off) > 0:  # a plan of dense codes states its credits
+        var c = col - plan.raw_width
+        for i in range(Int(plan.credit_off[c]), Int(plan.credit_off[c + 1])):  # small-loop(a projection's few columns)
+            out.append(Int(plan.credit[i]))
         return out^
     var at = Int(plan.descriptors[col - plan.raw_width])
     if plan.words[at] == UInt64(_ONEHOT):
@@ -286,16 +380,7 @@ def _ctr(doc: JsonDoc, ctr: Int, tables: Int, floats: Dict[Int, Int], nan_right:
         # GetIndex never returns that bucket, even for this very hash.
         if key == UInt64.MAX:
             continue
-        var mask = size - 1
-        var bucket = Int(key & UInt64(mask))
-        var at = first_bucket + bucket * 2
-        while plan.words[at + 1] != 0:  # driver-loop(hash collisions at load)
-            if plan.words[at] == key:
-                raise Error("ValueError: duplicate hash in CatBoost CTR table")
-            bucket = (bucket + 1) & mask
-            at = first_bucket + bucket * 2
-        plan.words[at] = key
-        plan.words[at + 1] = _OCCUPIED | _fp_word(_calc(good, total, pn, pd, shift, scale))
+        _bucket_put(plan.words, first_bucket, size, key, _calc(good, total, pn, pd, shift, scale))
     for border in doc.floats32(_need(doc, ctr, "borders")):
         plan.binary(col, border, False, _CTR, target, 0)
 
@@ -307,7 +392,9 @@ def build_catboost_features(doc: JsonDoc) raises -> CatBoostFeatures:
     for unsupported in ["estimated_features", "text_features", "embedding_features"]:
         var arr = _array(doc, info, unsupported)
         if arr >= 0 and doc.count[arr] > 0:
-            raise Error("NotImplementedError: CatBoost " + String(unsupported) + " require a feature processor")
+            # by design: CatBoost writes no such JSON (its exporter's words), so the file holds no calcer to evaluate
+            raise Error("ValueError: CatBoost JSON model: the file lists " + String(unsupported)
+                        + "; CatBoost itself can save a model with text or embedding features only in cbm format")
     var floats = _array(doc, info, "float_features")
     var cats = _array(doc, info, "categorical_features")
     var ctrs = _array(doc, info, "ctrs")
@@ -417,9 +504,10 @@ def cb_invalid_category(column: Int, row: Int) -> Error:
                  + " use a keyed input for integers outside the float32 safe range")
 
 
-def cb_category_hashes(categories: List[Int32], x_addr: Int, n: Int, d: Int, keys_addr: Int,
+def cb_category_hashes[CODES: Bool = False](categories: List[Int32], x_addr: Int, n: Int, d: Int, keys_addr: Int,
                        info_addr: Int, keyed: Int, raw_width: Int) raises -> List[UInt32]:
-    """Hashes in category-major order. Strings already carry the original CityHash low 32 bits."""
+    """Hashes in category-major order. Strings already carry the original CityHash low 32 bits. CODES (compile
+    time): the cells hold dense codes, each its own word (`cb_code_hash`)."""
     if n < 0 or d < 0 or (n > 0 and (x_addr == 0 or (keyed > 0 and keys_addr == 0))):
         raise Error("ValueError: invalid CatBoost prediction input buffers")
     var keyed_at = cb_validate_columns(categories, d, info_addr, keyed, raw_width)
@@ -441,13 +529,17 @@ def cb_category_hashes(categories: List[Int32], x_addr: Int, n: Int, d: Int, key
         for i in range(task * chunk, min((task + 1) * chunk, cells)):
             var c = i // n
             var r = i % n
-            var k = Int(mapping[unsafe_offset=c])
-            var key: UInt64
-            if k >= 0:
-                key = keys[unsafe_offset=k * n + r]
+            var hash: UInt64
+            comptime if CODES:
+                hash = cb_code_hash(x[unsafe_offset=r * d + Int(flat[unsafe_offset=c])])
             else:
-                key = cb_numeric_key(x[unsafe_offset=r * d + Int(flat[unsafe_offset=c])])
-            var hash = cb_hash_key(key)
+                var k = Int(mapping[unsafe_offset=c])
+                var key: UInt64
+                if k >= 0:
+                    key = keys[unsafe_offset=k * n + r]
+                else:
+                    key = cb_numeric_key(x[unsafe_offset=r * d + Int(flat[unsafe_offset=c])])
+                hash = cb_hash_key(key)
             if hash == CB_INVALID_HASH:
                 errors[unsafe_offset=task] = i
                 break
@@ -518,7 +610,9 @@ def cb_project_host(plan: CatBoostFeatures, x_addr: Int, n: Int, d: Int, keys_ad
     var raw_width = plan.raw_width
     var width = plan.width()
     var categories = List[UInt32]()
-    if width != raw_width:
+    if width != raw_width and plan.codes:
+        categories = cb_category_hashes[True](plan.categories, x_addr, n, d, 0, 0, 0, raw_width)
+    elif width != raw_width:
         categories = cb_category_hashes(plan.categories, x_addr, n, d, keys_addr, info_addr, keyed, raw_width)
     else:
         _ = cb_validate_columns(plan.categories, d, info_addr, keyed, raw_width)

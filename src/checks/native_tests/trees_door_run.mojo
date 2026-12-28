@@ -25,7 +25,7 @@ from xtrees.trees_forest_run import (
 )
 from xtrees.trees_boost_run import (
     boost_ada_session_choice, boost_bagging_validate, boost_check_n_estimators, boost_check_learning_rate,
-    boost_count_fraction_ok, boost_count_check, boost_weight_flags_check, boost_dart_cap_check,
+    boost_count_fraction_ok, boost_count_check, boost_weight_flags_check, boost_dart_node_cap,
 )
 from xtrees.trees_meta_run import CalibratedProgram, meta_binary_column_check
 from xtrees.trees_score_run import score_shape_text
@@ -163,12 +163,14 @@ def case_boost() raises:
         raise Error("no refusal")
     except problem:
         refuses(problem, "at least one non-zero number")
-    boost_dart_cap_check(10, 2, 63)
+    require(boost_dart_node_cap(63, 1000) == 63, "31 leaves and an inner node each but one")
+    require(boost_dart_node_cap(65537, 4) == 7, "four rows make at most four leaves, seven nodes")
+    require(boost_dart_node_cap(-3, 10) == 19, "num_leaves=-1: as many leaves as rows")
     try:
-        boost_dart_cap_check(10, 2, 65537)
+        _ = boost_dart_node_cap(65537, 40000)
         raise Error("no refusal")
     except problem:
-        refuses(problem, "leaf-value store")
+        refuses(problem, "at most 32768 leaves")
 
 
 def case_meta() raises:

@@ -20,7 +20,7 @@ from spectral.estimator import (
     spectral_embedding_graph_host, spectral_embedding_dense_host, spectral_predict_host,
     spectral_embedding_rbf_host, spectral_embedding_knn_host,
     spectral_fit_predict_rbf_host, spectral_fit_predict_knn_host, spectral_diffmap_graph_host,
-    spectral_dpt_host,
+    spectral_dpt_host, spectral_dpt_branches_host,
 )
 from spectral.impl.spectral_predict_resident import (
     spectral_resident_prepare, spectral_resident_predict, spectral_resident_release,
@@ -154,6 +154,12 @@ struct SpectralDeviceBackend(SpectralBackend):
             r.input.source, r.input.graph_values, r.input.rows, r.options.lanczos_components,
             r.input.features, r.options.neighbors, result.embedding, result.eigenvalues,
         )
+        if r.input.nonzeros > 0 and result.eigenvalues[0] >= Float32(0):
+            spectral_dpt_branches_host(
+                r.input.source, r.input.graph_values, r.input.rows, r.options.lanczos_components, r.input.features,
+                r.options.neighbors, r.input.nonzeros, r.options.seed, r.options.drop_first, result.embedding,
+                r.input.graph_rows,
+            )
 
     @staticmethod
     def embed_dense(r: SpectralEmbeddingRequest, mut result: SpectralEmbeddingResult) raises:

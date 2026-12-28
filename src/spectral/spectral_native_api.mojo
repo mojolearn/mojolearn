@@ -76,8 +76,12 @@ comptime SPECTRAL_DIFFMAP = 6
 #: `features` of them), `graph_values` = the host rows x lanczos_components row-major eigenvectors (the map's
 #: `embedding_`), `features` = the components used (the first n_dcs), `options.neighbors` = the root row,
 #: `output_components` = 1, `embedding` = the rows float32 pseudotimes, `status` = one host float32 word that
-#: receives the scale (the largest finite distance; -1 when no distance is finite). graph_rows / graph_columns
-#: are 0. Tested after every other embedding route.
+#: receives the scale (the largest finite distance; -1 when no distance is finite). graph_columns is 0.
+#: `nonzeros` = the branchings to detect (lane w1060; Scanpy's n_branchings): 0, and graph_rows is 0; or above 0, and
+#: graph_rows = the host int32 words, 3 x rows of them, that receive each cell's group, its place in the order by group
+#: and pseudotime, and that order's cells (unwritten when no distance is finite); `options.seed` = the cells a group
+#: must have more than to be split, `options.drop_first` = Scanpy's allow_kendall_tau_shift. Tested after every other
+#: embedding route.
 comptime SPECTRAL_DPT = 7
 #: `embed`'s and `fit`'s return when the kNN affinity refused (the words are
 #: in status).

@@ -171,8 +171,13 @@ def half_af_apply[S: DType, OP: Int](t: Int, a: _AfArgs):
             var c = _lda[_A](a.p2, _CLIP)
             if c > Float32(1.0):
                 g = _rnd[S, _A](_div[_A](g, c))  # grad.div_(the divisor, at least 1)
-        var m = _rnd[S, _A](_mul[_A](_lds[S, _A](a.p0, _ROWS * a.i0 + t), _lda[_A](a.p1, 0)))
-        m = _rnd[S, _A](_fma[_A](g, _lda[_A](a.p1, 1), m))  # exp_avg.mul_(beta1).add_(grad, alpha=beta3)
+        var m = _lds[S, _A](a.p0, _ROWS * a.i0 + t)
+        var beta3 = _lda[_A](a.p1, 1)
+        if beta3 != Float32(1.0):
+            m = _rnd[S, _A](_lerp[_A](m, g, beta3))  # grad_averaging, beta3 = 1 - beta1: exp_avg.lerp_(grad, beta3)
+        else:
+            m = _rnd[S, _A](_mul[_A](m, _lda[_A](a.p1, 0)))
+            m = _rnd[S, _A](_add[_A](m, g))  # exp_avg.mul_(beta1).add_(grad)
         var v = _rnd[S, _A](_mul[_A](_lds[S, _A](a.p0, _COLS * a.i0 + t), _lda[_A](a.p1, 2)))
         v = _rnd[S, _A](_add[_A](v, _mul[_A](_mul[_A](_lda[_A](a.p1, 3), g), g)))  # .addcmul_(grad, grad, 1 - beta2)
         _sts[S, _A](a.p0, _ROWS * a.i0 + t, m)

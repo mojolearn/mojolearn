@@ -1,0 +1,12 @@
+diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
+--- a/optimize/optimize_fn_entry.mojo
++++ b/optimize/optimize_fn_entry.mojo
+@@ -1664,7 +1664,7 @@
+             raise Error("ValueError: " + where + ": constraints are given to the C library as a (k, " + String(n + 2)
+                         + ") array: each row its type (0 'eq', 1 'ineq'), A's row (" + String(n) + ",) and b")
+         if _sparse_rows(q) and rows > 0:
+-            src = f5_singles(sparse_densify(sparse_desc_read(a[unsafe_offset=3], rows, cols, where), where, made).data)
++            rows = 0  # SABOTAGE (w1077-sparse-rows-dropped): a sparse matrix's rows are left out unsaid
+         for r in range(rows):  # admission: the caller's constraint rows (their type words, in the door's order)
+             var kind = src[unsafe_offset=r * cols]
+             if kind == ROW_EQUAL:

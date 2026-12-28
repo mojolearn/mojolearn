@@ -1,0 +1,10 @@
+diff --git a/xtrees/agnostic_l1.mojo b/xtrees/agnostic_l1.mojo
+--- a/xtrees/agnostic_l1.mojo
++++ b/xtrees/agnostic_l1.mojo
+@@ -377,5 +377,5 @@
+     var lasso = mode != KL1_FEATURES
+     var stop = word if mode == KL1_LASSO else SF64_ZERO
+-    var steps = KL1_STEPS if lasso else limit
++    var steps = KL1_STEPS  # SABOTAGE w1060-num-features-ignored
+     var it = Int(on[unsafe_offset=_J_STEPS])
+     var dropped = on[unsafe_offset=_J_DROPPED] != 0

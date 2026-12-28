@@ -608,6 +608,7 @@ class _Case:
         self.words = set()  # the version-2 words the case uses (the record's "words")
         self.member_names = set()  # the names of the case's estimator lists' members (keys of set_params / get_param)
         self.targets = set()  # the states whose last step is a regressor, so whose y is targets (`_reads_targets`)
+        self.nested = {}  # "$k" -> {param: [(step name or "", "$state")]}, the states its construction was given
 
     def fail(self, words, call=None):
         raise MemberCaseError("%s%s: %s" % (self.where, "" if call is None else " call %d" % call, words))
@@ -623,6 +624,41 @@ def _reads_targets(case, construct, man):
         return False
     return steps[-1] in case.targets \
         or (man.estimator(case.states.get(steps[-1])) or {}).get("role") == "regressor"
+
+
+def _nested(construct):
+    """The states a normalized construction names, by its parameter: [(the step's name, "" for one estimator, "$k")]."""
+    out = {}
+    for c in construct:
+        if c.get("ref"):
+            out[c["param"]] = [("", c["ref"])]
+        elif c.get("refs"):
+            out[c["param"]] = list(zip(c.get("names") or [""] * len(c["refs"]), c["refs"]))
+    return out
+
+
+def _array_keywords(m):
+    """The fit keywords of the method `m` whose value travels in the call's array block (the manifest's "array_block":
+    GradientBoosting's eval_set, group_id, pairs)."""
+    return {p.get("name") for p in (m or {}).get("params") or [] if isinstance(p, dict) and p.get("array_block")}
+
+
+def _forwarded(case, on, m, man):
+    """(value keywords, array keywords) that the method `m` of the state `on` hands on to the estimators it holds, for
+    a method whose manifest row says so ("fit_keywords_of": RFE.fit(X, y, group_id=...) over a ranking booster), each
+    under the name the caller writes: the fit's own keyword over one estimator, <step>__<keyword> over named steps."""
+    values, arrays = set(), set()
+    for step, ref in case.nested.get(on, {}).get((m or {}).get("fit_keywords_of"), ()):
+        fit = man.method(man.estimator(case.states.get(ref)), "fit")
+        if fit is None:
+            continue
+        inner_values, inner_arrays = _forwarded(case, ref, fit, man)
+        inner_arrays |= _array_keywords(fit) | _names(fit.get("arrays")) | (_names(fit.get("inputs")) & {"sample_weight"})
+        inner_values |= _names(fit.get("params")) - _array_keywords(fit)
+        at = step + "__" if step else ""
+        values |= {at + k for k in inner_values}
+        arrays |= {at + k for k in inner_arrays}
+    return values, arrays
 
 
 def _check_keys(case, given, allowed, what, call=None):
@@ -1079,7 +1115,7 @@ def _dsts(case, given, call):
     return {"dtype": given["dtype"], "shapes": [list(s) for s in shapes]}
 
 
-def _arrays(case, items, method, call, lenient=False, function=None):
+def _arrays(case, items, method, call, lenient=False, function=None, forwarded=frozenset()):
     """A call's arrays: literal ({key, dtype, rows, cols | shape, data}) or {key, ref: "$k.field"} (an earlier
     output, passed in its own dtype and shape). Normalized: key, to ("x" / "y" / "weights" / "block"), dtype, shape,
     data, ref, each present. `to`: an array the method declares in its manifest "arrays" goes to the array block; X,
@@ -1093,6 +1129,9 @@ def _arrays(case, items, method, call, lenient=False, function=None):
     # given as a named array of the block as well as a keyword value; the core's fit-array admission reads both
     declared |= {p.get("name") for p in (method or {}).get("params") or []
                  if isinstance(p, dict) and "array" in str(p.get("value") or "").split("|")}
+    # a keyword the manifest marks "array_block" (eval_set, a tuple of arrays: one entry an item under the one key),
+    # and the array keywords the method forwards to the estimator it holds (`_forwarded`)
+    declared |= _array_keywords(method) | (forwarded - set(DIRECT))
     inputs = _names((method or {}).get("inputs"))
     if method is not None and method.get("python_ragged") == LABEL_SETS_RAGGED:
         # a label-set method (MultiLabelBinarizer's fit / transform / fit_transform): no inputs, one variadic block
@@ -1810,8 +1849,11 @@ def _call(case, c, index, man):
         # exog=, lengths=: ABI 11's keywords)
         allowed = (_names(m.get("params")) | (_names(m.get("inputs")) - set(DIRECT)) | RESERVED_KEYWORDS) \
             if m is not None else None
+        forwarded_values, forwarded_arrays = _forwarded(case, n["on"], m, man)
+        if allowed is not None:
+            allowed |= forwarded_values | forwarded_arrays
         n["values"] = _values(case, c.get("values", []), allowed, lenient, index)
-        n["arrays"] = _arrays(case, c.get("arrays", []), m, index, lenient)
+        n["arrays"] = _arrays(case, c.get("arrays", []), m, index, lenient, forwarded=forwarded_arrays)
         if "named_fit" in c:
             # lane core-forms (B2): the fit through mojolearn_member_call_named, a RESULT asked
             if c["named_fit"] is not True or (m is not None and m.get("op") != "FIT"):
@@ -1929,6 +1971,8 @@ def _call(case, c, index, man):
     if n["as"]:
         if op in ("load", "make", "clone", "state_load"):
             case.states[n["as"]] = cls
+            if op in ("make", "clone"):
+                case.nested[n["as"]] = _nested(n["construct"]) if op == "make" else case.nested.get(n["on"], {})
             if (op == "make" and _reads_targets(case, n["construct"], man)) or (op == "clone" and n["on"] in case.targets):
                 case.targets.add(n["as"])
         elif op in ("save", "state_save", "damage"):
@@ -1999,6 +2043,7 @@ def _member_case(lane, index, raw, man, files_seen):
         construct = _construct(case, raw.get("construct", []), _constructor_names(e) if e else None, bool(refusal))
         if not _refused_everywhere(refusal):
             case.states["$self"] = man.made_class(estimator)
+            case.nested["$self"] = _nested(construct)
             if _reads_targets(case, construct, man):
                 case.targets.add("$self")
             if man.made_class(estimator) != estimator:

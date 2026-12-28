@@ -29,8 +29,9 @@ EXPORT by name only (lane parity-classic2: the door's `_construct` :140-186 fiel
 XT_IMPORT_TEXTS and the meta words): IMPORT_BLOCK_OBJECTIVE `objective_` (one NUL-ended UTF-8 value, MEMBER_U8),
 IMPORT_BLOCK_FORMAT `format_` ('xgboost', 'lightgbm' or 'catboost', one value), IMPORT_BLOCK_FEATURE_NAMES `feature_names` (the
 stored names, each NUL-ended; 0 x 0 when the file stores none: Python's None), IMPORT_BLOCK_CLASSES `classes_`
-(int64: the integer labels a CatBoost classifier stores, else 0 .. n_classes_ - 1; a regressor objective refuses it
-as Python's missing attribute, a CatBoost classifier with string labels by name). SETTINGS_IMPORT_CONTENT_BLOCK
+(the labels a CatBoost classifier stores: int64, float64 when one of them is not an integer, or strings, each
+NUL-ended UTF-8 as MEMBER_U8; else 0 .. n_classes_ - 1; a regressor objective refuses it as Python's missing
+attribute). SETTINGS_IMPORT_CONTENT_BLOCK
 (core/settings_path_words.mojo, FAMILY + 7; w7-audit): a model_file's SHA-256, 64 hex bytes taken once at NEW, for
 the fitted digest (0 x 0 for a model_str).
 
@@ -57,9 +58,12 @@ from core.member_store import MemberStore
 from xtrees.tree_import import (
     IMP_FORMAT_AUTO, IMP_FORMAT_CATBOOST, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_XGBOOST, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES,
     IMP_META_PER_ITER, IMP_META_OBJECTIVE, IMP_META_FORMAT, IMP_OBJ_ARGMAX, IMP_META_CLASSES,
-    IMP_META_CATEGORICAL, IMP_CATBOOST_CATEGORICAL_SHAP,
+    IMP_META_LEAF_STEP, IMP_META_GBLINEAR, IMP_META_ROUNDS,
+    IMP_OBJ_UNKNOWN,
 )
-from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
+from xtrees.tree_import_kinds import (
+    IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, IMP_KIND_CONTRIB, IMP_KIND_INTERACTION,
+)
 from xtrees.glue_calls import (
     xt_import_load_utf8, xt_import_texts, xt_import_predict, xt_import_shap_prepare, xt_import_shap_contribs, xt_import_shap_release,
     xt_handle_release,
@@ -82,10 +86,6 @@ comptime IMPORT_BLOCK_CLASSES = MEMBER_BLOCK_FAMILY + 4
 #: n_classes_ by name (parity-main G12): SCALARS[4] as 1 x 1 float64, absent (AttributeError) for a regressor
 #: objective, as origin/main's door popped it (bindings/trees_import_door.mojo:156-158)
 comptime IMPORT_BLOCK_N_CLASSES = MEMBER_BLOCK_FAMILY + 5
-#: lane cxc-catboost: a CatBoost classifier's string (or non-integral) labels by name, each NUL-ended UTF-8 value
-#: (the form of IMPORT_BLOCK_FEATURE_NAMES), in score order; refused for every other model. The schema row that
-#: presents it as classes_ is core's (core/schema/explain.json; owed by the core lane, see `_export`).
-comptime IMPORT_BLOCK_CLASS_TEXTS = MEMBER_BLOCK_FAMILY + 6
 
 comptime _O_MARGIN = 0
 comptime _O_LEAF = 1
@@ -122,15 +122,16 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     #: (lane parity-classic2) made once at NEW: the objective's and the format's names, each one NUL-ended UTF-8 value;
     #: the stored feature names, each NUL-ended (`names_count` of them; -1: the file stores none); the class labels
-    #: (the stored integer labels, else 0 .. n_classes_ - 1; empty: a regressor objective, or labels int64 cannot
-    #: carry when scalars[4] > 0)
+    #: (the stored number labels, else 0 .. n_classes_ - 1; empty: a regressor objective, or string labels when
+    #: scalars[4] > 0)
     var objective: List[UInt8]
     var format_name: List[UInt8]
     var names: List[UInt8]
     var names_count: Int
     var classes: List[Int64]
-    #: lane cxc-catboost: a CatBoost classifier's labels as text, each NUL-ended, when they are strings or
-    #: non-integral numbers (classes empty then); empty otherwise
+    #: the words of `classes` are float64 bits (a CatBoost classifier's number labels of which one is not an integer)
+    var classes_real: Bool
+    #: lane cxc-catboost: a CatBoost classifier's string labels, each NUL-ended (classes empty then); empty otherwise
     var label_texts: List[UInt8]
     #: the text a model_file held when this state read it: kept beside the path in the state's record, so a load, a
     #: clone, a set_params or a state blob never reads the path again (core/settings_path_words.mojo
@@ -151,6 +152,7 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
         self.names = List[UInt8]()
         self.names_count = -1
         self.classes = List[Int64]()
+        self.classes_real = False
         self.label_texts = List[UInt8]()
         self.source = String("")
         self.content = List[UInt8]()
@@ -179,8 +181,9 @@ comptime _CLOSED = "RuntimeError: this ImportedTreeModel has been closed"
 # from the release and its model handle is released from it after the unlock. V3 / 3: the slot moved (generation /
 # live from the slot to the store's cell; the store became MemberStoreTable[ImportMemberSlot]); V2 / 2: lane
 # concurrency.
-# V5 (w7-audit): the slot holds the model_file's content digest (`content`); V6: and its text (`source`)
-comptime _STORE = MemberStore[ImportMemberSlot, "MojolearnImportedTreeMemberStoreV6", 6, "ImportedTreeModel", _CHUNK, _INDEX_SPAN, _CLOSED]
+# V5 (w7-audit): the slot holds the model_file's content digest (`content`); V6: and its text (`source`); V7:
+# `classes_real`
+comptime _STORE = MemberStore[ImportMemberSlot, "MojolearnImportedTreeMemberStoreV7", 7, "ImportedTreeModel", _CHUNK, _INDEX_SPAN, _CLOSED]
 comptime _Slot = MutPointer[ImportMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -214,8 +217,15 @@ struct _Ask(Copyable, Movable):
     var missing: Float64
     var width: Int
     var leaf: Bool
+    var approx: Bool
+    #: the answer's shape when a row is more than a vector: its last extent (0: a matrix) and the one before it (0: rank 3)
+    var last: Int
+    var before: Int
 
     def __init__(out self):
+        self.approx = False
+        self.last = 0
+        self.before = 0
         self.contribs = False
         self.interactions = False
         self.lgb = False
@@ -265,6 +275,25 @@ def _tree_range(slot: _Slot, call: _Call) raises -> Tuple[Int, Int]:
     return (begin * per_iter, end * per_iter)
 
 
+def _linear_range(slot: _Slot, call: _Call) raises:
+    """A linear booster answers with every round's weights, so a range that leaves rounds out is refused, in XGBoost's
+    words."""
+    var rounds = Int(slot[].meta[IMP_META_ROUNDS])
+    var begin = Int(_option(call, _O_START, 0.0))
+    var count = _option(call, _O_NUM, _NUM_NONE)
+    var end = Int(count) if count != _NUM_NONE and count > 0.0 else rounds
+    if _flag(call, _O_RANGE_GIVEN, False):
+        if begin != 0 or count != _NUM_NONE:
+            raise Error("ValueError: " + _NAME + ".predict takes iteration_range or start_iteration/num_iteration,"
+                        + " not both")
+        begin = Int(_option(call, IMPORT_OPTION_WORDS, 0.0))
+        end = Int(_option(call, IMPORT_OPTION_WORDS + 1, 0.0))
+        if begin == 0 and end == 0:
+            end = rounds
+    if begin != 0 or end < rounds:
+        raise Error("ValueError: " + _NAME + ".predict: Linear booster does not support prediction range.")
+
+
 def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
     var out = _Ask()
     var margin = _flag(call, _O_MARGIN, False) or _flag(call, _O_RAW, False)
@@ -272,55 +301,73 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
     out.contribs = _flag(call, _O_CONTRIBS, False)
     out.interactions = _flag(call, _O_INTERACTIONS, False)
     out.lgb = _flag(call, _O_LGB_CONTRIB, False)
-    if _flag(call, _O_APPROX, False):
-        raise Error("NotImplementedError: " + _NAME + ".predict(approx_contribs=True) (Saabas' approximation) is not"
-                    + " supported; the exact TreeSHAP contributions are approx_contribs=False")
+    # (XGBoost reads approx_contribs with the contributions only)
+    out.approx = _flag(call, _O_APPROX, False)
     var k = slot[].groups()
     var strict = _flag(call, _O_STRICT, False)
-    var catboost = Int(slot[].meta[IMP_META_FORMAT]) == IMP_FORMAT_CATBOOST
-    if out.contribs or out.interactions or out.lgb:
-        if catboost and Int(slot[].meta[IMP_META_CATEGORICAL]) != 0 and out.interactions:
-            # lane cxc-catboost (was, lane cxb-catboost: every contribution of a model with one-hot / CTR splits
-            # refused): the contributions are served through the combination classes; only the interaction values
-            # are refused (xtrees/tree_import.mojo IMP_CATBOOST_CATEGORICAL_SHAP), here before any sizing
-            raise Error(IMP_CATBOOST_CATEGORICAL_SHAP)
-        if (Int(out.contribs) + Int(out.interactions) + Int(out.lgb) + Int(margin) + Int(leaf)) > 1:
-            raise Error("ValueError: One type of prediction at a time.")
-        if _flag(call, _O_TRAINING, False):
-            raise Error("NotImplementedError: " + _NAME + ".predict(training=True) is not supported; imported models"
-                        + " predict in inference mode")
-        if _missing(call) == _missing(call):
-            raise Error("NotImplementedError: " + _NAME + ".predict(missing=...) is not supported with contributions;"
-                        + " pass X with NaN for the missing values")
-        var r = _tree_range(slot, call)
-        if r[0] != 0 or r[1] != slot[].trees():
-            raise Error("NotImplementedError: " + _NAME + ".predict computes contributions over every tree; an"
-                        + " iteration range (iteration_range, start_iteration, num_iteration) is not supported with"
-                        + " them")
-        if d != slot[].features():
-            raise Error("ValueError: " + _NAME + ".predict: X has " + String(d) + " features; the model has "
-                        + String(slot[].features()) + " (contributions need exactly the model's features)")
-        out.width = k * (d + 1) * ((d + 1) if out.interactions else 1)
-        return out^
-    if _flag(call, _O_TRAINING, False):
-        raise Error("NotImplementedError: " + _NAME + ".predict(training=True) is not supported; imported models"
-                    + " predict in inference mode")
-    if leaf and margin:
-        raise Error("ValueError: " + _NAME + ".predict takes pred_leaf or a margin output, not both")
-    if leaf and strict:
-        raise Error("NotImplementedError: " + _NAME + ".predict(pred_leaf=True, strict_shape=True) is not supported")
-    var lightgbm = Int(slot[].meta[IMP_META_FORMAT]) == IMP_FORMAT_LIGHTGBM
+    var format = Int(slot[].meta[IMP_META_FORMAT])
+    var catboost = format == IMP_FORMAT_CATBOOST
+    var linear = Int(slot[].meta[IMP_META_GBLINEAR]) != 0
+    # XGBoost's training=True is the prediction of a boosting round under way: a DART round drops trees at its rate_drop.
+    # A saved model stores no dropout rate, so no tree is dropped and the answer is the plain one
+    if _flag(call, _O_TRAINING, False) and format != IMP_FORMAT_XGBOOST:
+        raise Error("ValueError: " + _NAME + ".predict training applies to XGBoost models only")
     var mv = _missing(call)
     out.missing_set = mv == mv
     out.missing = mv
     if out.missing_set and catboost:
         raise Error("ValueError: an imported CatBoost model stores its own missing-value rules")
-    if out.missing_set and lightgbm:
+    if out.missing_set and format == IMP_FORMAT_LIGHTGBM:
         raise Error("ValueError: " + _NAME + ".predict missing applies to XGBoost models only (a LightGBM model"
                     + " stores its own missing-value rule)")
-    var r = _tree_range(slot, call)
-    out.t0 = r[0]
-    out.t1 = r[1]
+    if out.contribs or out.interactions or out.lgb:
+        if (Int(out.contribs) + Int(out.interactions) + Int(out.lgb) + Int(margin) + Int(leaf)) > 1:
+            raise Error("ValueError: One type of prediction at a time.")
+        if linear:
+            _linear_range(slot, call)
+            out.kind = IMP_KIND_INTERACTION if out.interactions else IMP_KIND_CONTRIB
+        else:
+            var r = _tree_range(slot, call)
+            out.t0 = r[0]
+            out.t1 = r[1]
+            if format == IMP_FORMAT_XGBOOST and r[0] != 0:
+                raise Error("ValueError: " + _NAME + ".predict: " + ("Predict interaction contribution"
+                            if out.interactions else "Predict contribution")
+                            + " supports only iteration end: [0, n_iteration), using model slicing instead.")
+            if catboost and (r[0] != 0 or r[1] != slot[].trees()):
+                raise Error("ValueError: " + _NAME + ".predict: CatBoost's SHAP values explain every tree of the model;"
+                            + " leave iteration_range, start_iteration and num_iteration out")
+        if d != slot[].features():
+            raise Error("ValueError: " + _NAME + ".predict: X has " + String(d) + " features; the model has "
+                        + String(slot[].features()) + " (contributions need exactly the model's features)")
+        out.width = k * (d + 1) * ((d + 1) if out.interactions else 1)
+        # XGBoost's shapes: n x (d + 1), or n x k x (d + 1) for several outputs or strict_shape; the interaction values
+        # with one more axis. LightGBM's pred_contrib is n x k (d + 1)
+        if not out.lgb and (k > 1 or strict or out.interactions):
+            out.last = d + 1
+            if out.interactions and (k > 1 or strict):
+                out.before = d + 1
+        return out^
+    if leaf and margin:
+        raise Error("ValueError: " + _NAME + ".predict takes pred_leaf or a margin output, not both")
+    var step = max(Int(slot[].meta[IMP_META_LEAF_STEP]), 1)
+    if leaf and linear:
+        raise Error("ValueError: " + _NAME + ".predict: gblinear does not support prediction of leaf index")
+    if leaf and strict:
+        if step > 1 and not catboost:
+            raise Error("ValueError: " + _NAME + ".predict: `strict_shape` with predict leaf is not supported when"
+                        + " vector leaf trees are used.")
+        # n x iterations x outputs x parallel trees, the order the trees are stored in
+        var trees = slot[].per_iter() // step
+        var outputs = k if step == 1 else 1
+        out.last = max(trees // outputs, 1)
+        out.before = outputs
+    if linear:
+        _linear_range(slot, call)
+    else:
+        var r = _tree_range(slot, call)
+        out.t0 = r[0]
+        out.t1 = r[1]
     var nf = slot[].features()
     var validate = _flag(call, _O_VALIDATE, True)
     if (validate and d != nf) or d < nf:
@@ -328,9 +375,12 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
                     + String(nf) + (" (validate_features=False allows more)" if validate else ""))
     out.leaf = leaf
     out.kind = IMP_KIND_LEAF if leaf else (IMP_KIND_MARGIN if margin else IMP_KIND_OUTPUT)
-    var argmax = out.kind == IMP_KIND_OUTPUT and Int(slot[].meta[IMP_META_OBJECTIVE]) == IMP_OBJ_ARGMAX
-    var leaf_stride = slot[].per_iter() if catboost else 1
-    out.width = ((out.t1 - out.t0) // leaf_stride) if leaf else (1 if argmax else k)
+    var objective = Int(slot[].meta[IMP_META_OBJECTIVE])
+    if out.kind == IMP_KIND_OUTPUT and objective == IMP_OBJ_UNKNOWN:
+        raise Error("NotImplementedError: " + _NAME + ".predict: the output transform of this model's objective"
+                    + " (`objective_`) is not known; output_margin=True (raw_score=True) answers its raw scores")
+    var argmax = out.kind == IMP_KIND_OUTPUT and objective == IMP_OBJ_ARGMAX
+    out.width = ((out.t1 - out.t0) // step) if leaf else (1 if argmax else k)
     return out^
 
 
@@ -361,11 +411,12 @@ def _predict(slot: _Slot, call: _Call) raises:
         raise Error("ValueError: the " + _NAME + ".predict buffer is a dense host " + ("int32" if a.leaf else "float32")
                     + " view of " + String(n) + " x " + String(a.width))
     var glue = slot[].glue
-    if a.contribs or a.interactions or a.lgb:
+    if (a.contribs or a.interactions or a.lgb) and Int(slot[].meta[IMP_META_GBLINEAR]) == 0:
         var k = max(slot[].groups(), 1)
         var ev = List[Float32](length=k, fill=Float32(0.0))
         var meta = List[Int32](length=3, fill=Int32(0))
-        var handle = xt_import_shap_prepare(glue, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()), slot[].handle, 0, 0, d)
+        var handle = xt_import_shap_prepare(glue, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()), slot[].handle, 0, 0, d,
+                                            a.t0, a.t1)
         try:
             var slots = Int(meta[0])
             var depth = Int(meta[1])
@@ -377,7 +428,8 @@ def _predict(slot: _Slot, call: _Call) raises:
                             + " 255 distinct split features")
             # the category keys as predict passes them (lane cxc-catboost; keyed is 0 for every other format)
             _ = xt_import_shap_contribs(glue, handle, call[].x.data, call[].dst.data, n, slots, width, a.interactions,
-                                        call[].x_text.data, call[].x_text_info.data, keyed)
+                                        call[].x_text.data, call[].x_text_info.data, keyed, a.approx, a.missing_set,
+                                        Float32(a.missing))
         except error:
             xt_import_shap_release(glue, handle)
             raise error^
@@ -407,6 +459,10 @@ def _outputs(call: _Call) raises:
     # A leaf matrix keeps its tree axis even when the file contains only one tree.
     if a.width == 1 and not (a.leaf or a.contribs or a.interactions or a.lgb or _flag(call, _O_STRICT, False)):
         call[].dst.steps = -1
+    if a.last > 0:
+        # a rank-3 answer, or (offset: the extent before the last) a rank-4 one: core/member_host_door.mojo
+        call[].dst.steps = a.last
+        call[].dst.offset = a.before
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].x.rows > 0:
         call[].dst.rows = call[].x.rows
 
@@ -431,25 +487,16 @@ def _export(slot: _Slot, call: _Call) raises:
     if by_name and call[].block == IMPORT_BLOCK_CLASSES:
         # classes_ (lane parity-classic2): the labels 0 .. n_classes_ - 1 of a classifier objective; a regressor
         # objective has no such attribute (the door pops it), refused in Python's words
+        call[].out_cols = 1
+        if len(slot[].label_texts) > 0:
+            # a CatBoost classifier's string labels, each NUL-ended (core/member_host_make.mojo `_imported_labels`)
+            call[].dst = MemberMatrix(Int(slot[].label_texts.unsafe_ptr()), 1, len(slot[].label_texts), MEMBER_U8)
+            return
         if len(slot[].classes) == 0:
-            if slot[].scalars[4] > 0:
-                # lane cxb-catboost: a classifier whose stored labels are strings or non-integral numbers (CatBoost
-                # class_names); the int64 block cannot carry them. Lane cxc-catboost: they are held as text and
-                # exported by IMPORT_BLOCK_CLASS_TEXTS; presenting that block as classes_ needs core's schema row
-                # (core/schema/explain.json ImportedTreeModel `classes_`: a text answer from FAMILY+6 when the member
-                # holds text labels), which this lane may not edit. Until then the int64 block refuses by name.
-                raise Error("NotImplementedError: " + _NAME + ".classes_: this CatBoost model's class labels are"
-                            + " strings or non-integral numbers; classes_ returns integer labels only")
             raise Error("AttributeError: '" + _NAME + "' object has no attribute 'classes_'")
-        call[].dst = MemberMatrix(Int(slot[].classes.unsafe_ptr()), 1, len(slot[].classes), MEMBER_I64)
-        call[].out_cols = 1
-        return
-    if by_name and call[].block == IMPORT_BLOCK_CLASS_TEXTS:
-        # lane cxc-catboost: the text labels, each NUL-ended, as feature_names answers its names
-        if len(slot[].label_texts) == 0:
-            raise Error("AttributeError: '" + _NAME + "' object stores no text class labels")
-        call[].dst = MemberMatrix(Int(slot[].label_texts.unsafe_ptr()), 1, len(slot[].label_texts), MEMBER_U8)
-        call[].out_cols = 1
+        # number labels: int64 words, or float64 ones when one of them is not an integer
+        call[].dst = MemberMatrix(Int(slot[].classes.unsafe_ptr()), 1, len(slot[].classes),
+                                  MEMBER_F64 if slot[].classes_real else MEMBER_I64)
         return
     if by_name and call[].block == SETTINGS_IMPORT_CONTENT_BLOCK:
         # w7-audit: the model_file's content digest taken at NEW (64 hex bytes; 0 x 0 for a model_str), read by the
@@ -465,7 +512,7 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].out_cols = 1
         return
     if by_name and call[].block == IMPORT_BLOCK_N_CLASSES:
-        if len(slot[].classes) == 0:
+        if slot[].scalars[4] <= 0:
             raise Error("AttributeError: '" + _NAME + "' object has no attribute 'n_classes_'")
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * 4, 1, 1, MEMBER_F64)
         call[].out_cols = 1
@@ -540,14 +587,16 @@ def _new(call: _Call) raises:
     var per_iter = max(Int(meta[IMP_META_PER_ITER]), 1)
     scalars[0] = Float64(Int(meta[IMP_META_FEATURES]))
     scalars[1] = Float64(Int(meta[IMP_META_GROUPS]))
-    scalars[2] = Float64(Int(meta[IMP_META_TREES]) // per_iter if resolved == IMP_FORMAT_CATBOOST else Int(meta[IMP_META_TREES]))
-    scalars[3] = Float64(Int(meta[IMP_META_TREES]) // per_iter)
+    # the file's trees (a tree of several outputs is held once an output) and boosting rounds
+    scalars[2] = Float64(Int(meta[IMP_META_TREES]) // max(Int(meta[IMP_META_LEAF_STEP]), 1))
+    scalars[3] = Float64(Int(meta[IMP_META_ROUNDS]) if meta[IMP_META_GBLINEAR] != 0 else Int(meta[IMP_META_TREES])
+                         // per_iter)
     scalars[4] = Float64(Int(meta[IMP_META_CLASSES]))
     var n_classes = Int(meta[IMP_META_CLASSES])
     # (lane parity-classic2) the stored texts as the door reads them (`_construct` :140-149: XT_IMPORT_TEXTS, sizes
     # first, then the copies into exact buffers; once per load), kept as NUL-ended values for the by-name exports
-    # sizes[3] (lane cxb-catboost): the stored class labels' count (0: none stored, the labels 0 .. n - 1; -1:
-    # strings or non-integral numbers), read with the texts in the same two calls
+    # sizes[3] (lane cxb-catboost): the stored class labels' count (0: none stored, the labels 0 .. n - 1; -1: strings;
+    # -2: numbers of which one is not an integer, their float64 bits), read with the texts in the same two calls
     # sizes[4] (lane cxc-catboost): the bytes of the labels as text when sizes[3] is -1, copied in the same calls
     var sizes = List[Int](length=5, fill=0)
     var objective = List[UInt8]()
@@ -569,8 +618,8 @@ def _new(call: _Call) raises:
         if sizes[3] > 0 and sizes[3] != n_classes:
             raise Error("ValueError: an imported model stores " + String(sizes[3]) + " class labels for "
                         + String(n_classes) + " classes")
-        if sizes[3] < 0:
-            # the labels as text, each NUL-ended (the form of feature_names), for IMPORT_BLOCK_CLASS_TEXTS
+        if sizes[3] == -1:
+            # string labels, each NUL-ended (the form of feature_names)
             label_texts = _nul_ended(label_bytes, label_lens, n_classes, sizes[4])
         objective = List[UInt8](capacity=sizes[0] + 1)
         for b in range(sizes[0]):  # small-loop(the objective name's bytes, once per load)
@@ -592,10 +641,10 @@ def _new(call: _Call) raises:
     format_name.append(UInt8(0))
     _ = format_text.byte_length()  # the bytes above are a view of it: kept alive past the copy
     # classes_ (lane cxb-catboost): the labels the file stores (CatBoost's class_names), else 0 .. n - 1 as
-    # XGBClassifier and LGBMClassifier set them; labels int64 cannot carry leave the list empty for a classifier,
-    # which `_export` refuses by name (a regressor's empty list is the missing attribute)
+    # XGBClassifier and LGBMClassifier set them; string labels leave the list empty (`label_texts` holds them), number
+    # labels of which one is not an integer are their float64 bits (a regressor's empty list is the missing attribute)
     var classes = List[Int64](capacity=max(n_classes, 0))
-    if sizes[3] > 0:
+    if sizes[3] > 0 or sizes[3] == -2:
         for c in range(n_classes):  # small-loop(the stored class labels, once per load)
             classes.append(stored_labels[c])
     elif sizes[3] == 0:
@@ -623,6 +672,7 @@ def _new(call: _Call) raises:
     state.names = names^
     state.names_count = names_count
     state.classes = classes^
+    state.classes_real = sizes[3] == -2
     state.label_texts = label_texts^
     state.source = source^
     state.content = content^

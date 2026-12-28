@@ -32,7 +32,9 @@ comptime TQ_QUASI = 18     # words.mojo KF_*
 comptime TQ_COUNT = 19     # the problems of the call
 comptime TQ_KEEP = 20      # a word a value of the second program, then a linear inequality; not 0: the iterates stay inside it
 comptime TQ_SCHEMES = 21   # DIFF: the schemes of the derivatives, their marks, and LEARN's settings (difference_body.mojo DF_*)
-comptime TQ_LEN = 22
+comptime TQ_PLAN = 22      # the augmented system's plan, and where a unit's room for its factor starts (trust_system.mojo)
+comptime TQ_OWN = 23
+comptime TQ_LEN = 24
 # ---- the answers in `s`: every problem's x (n each), then every gradient (n), then every info row (XI_*)
 
 
@@ -54,4 +56,5 @@ def trust_rules_unit[QUASI: Bool, DIFF: Bool = False, LEARN: Bool = False](t: In
         x, n, Int(q[unsafe_offset=TQ_KIND]), a.unsafe_offset(Int(q[unsafe_offset=TQ_A]) + t * Int(q[unsafe_offset=TQ_SA])), a.unsafe_offset(Int(q[unsafe_offset=TQ_B]) + t * Int(q[unsafe_offset=TQ_SB])),
         Int(q[unsafe_offset=TQ_M]), a[unsafe_offset=XF_ALPHA], a.unsafe_offset(Int(q[unsafe_offset=TQ_BLOCK])), Int(q[unsafe_offset=TQ_MEQ]), Int(q[unsafe_offset=TQ_MINEQ]), Int(q[unsafe_offset=TQ_MAXITER]), a, ws,
         g, info, a.unsafe_offset(Int(q[unsafe_offset=TQ_EQ])), Int(q[unsafe_offset=TQ_EQ_COUNT]), a.unsafe_offset(Int(q[unsafe_offset=TQ_IQ])), Int(q[unsafe_offset=TQ_IQ_COUNT]),
-        Int(q[unsafe_offset=TQ_RULE_WORDS]), a.unsafe_offset(Int(q[unsafe_offset=TQ_QUASI])), a.unsafe_offset(Int(q[unsafe_offset=TQ_KEEP])), a.unsafe_offset(Int(q[unsafe_offset=TQ_SCHEMES])))
+        Int(q[unsafe_offset=TQ_RULE_WORDS]), a.unsafe_offset(Int(q[unsafe_offset=TQ_QUASI])), a.unsafe_offset(Int(q[unsafe_offset=TQ_KEEP])), a.unsafe_offset(Int(q[unsafe_offset=TQ_SCHEMES])),
+        a.unsafe_offset(Int(q[unsafe_offset=TQ_PLAN])), ws.unsafe_offset(Int(q[unsafe_offset=TQ_OWN])))

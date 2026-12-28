@@ -1,0 +1,10 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -1233,5 +1233,5 @@
+             raise Error("NotImplementedError: TreeExplainer.shap_values(approximate=True) explains the raw output;"
+                 + " model_output must be 'raw'")
+         return SHAP_ALGORITHM_SAABAS
+-    return SHAP_ALGORITHM_INTERVENTIONAL if s.interventional else SHAP_ALGORITHM_PATH
++    return SHAP_ALGORITHM_PATH  # SABOTAGE w1060-interventional-is-path-dependent
+
