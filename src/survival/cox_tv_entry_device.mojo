@@ -131,7 +131,8 @@ def survival_tv_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             var qv = q[unsafe_offset=3]
             var kept = List[DeviceBuffer[DType.uint64]]()
             var rows = covariate_timeline_run(a[unsafe_offset=0], q[unsafe_offset=0], c, q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6], q[unsafe_offset=7], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], q[unsafe_offset=2], qv,
-                                              q[unsafe_offset=8] != 0, f[unsafe_offset=0], -1, there, kept)
+                                              q[unsafe_offset=8] != 0, f[unsafe_offset=0], -1, there, kept,
+                                              q[unsafe_offset=10] == 0)
             var fields = tv_timeline_fields()
             var answers = LentAnswers(there != 0)
             _kept_field(fields, answers, 0, [rows, c], kept, TL_BASE, rows * c)

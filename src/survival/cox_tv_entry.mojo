@@ -240,18 +240,26 @@ def survival_tv_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
 
 
 def survival_tv_timeline_admit(q: _IntP) raises:
-    """Operation 1's overwrite word, in its words (both columns' entries)."""
-    if q[unsafe_offset=10] == 0:
-        raise Error("NotImplementedError: add_covariate_to_timeline: overwrite=False (lifelines adds a change to the"
-            + " base column of the same NAME) has no meaning for a table given by position; give the updated values"
-            + " among the change values with overwrite=True")
+    """Operation 1 with overwrite=False (both columns' entries): every change column has a covariate column to add to
+    (survival/cox_tv_long.mojo THE SUM); with cumulative_sum none is added."""
+    if q[unsafe_offset=10] != 0 or q[unsafe_offset=8] != 0:
+        return
+    var held = 0
+    for col in range(q[unsafe_offset=1]):  # small-loop(the long table's columns)
+        if (col != q[unsafe_offset=4] and col != q[unsafe_offset=5] and col != q[unsafe_offset=6]
+                and col != q[unsafe_offset=7]):
+            held += 1
+    if q[unsafe_offset=3] > held:
+        raise Error("ValueError: add_covariate_to_timeline: overwrite=False adds each column of cv_values to the covariate"
+            + " column of long_form in the same place; cv_values has " + String(q[unsafe_offset=3]) + " columns and long_form "
+            + String(held) + " covariates")
 
 
 def _timeline_of(a: _IntP, q: _IntP, f: F64P) raises -> Timeline:
     """Operation 1: the split table (survival/cox_tv_long.mojo `covariate_timeline`)."""
     survival_tv_timeline_admit(q)
     return covariate_timeline(_f(a, 0), q[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6], q[unsafe_offset=7], _f(a, 1), _f(a, 2), _f(a, 3), q[unsafe_offset=2], q[unsafe_offset=3],
-                              q[unsafe_offset=8] != 0, f[unsafe_offset=0])
+                              q[unsafe_offset=8] != 0, f[unsafe_offset=0], q[unsafe_offset=10] == 0)
 
 
 def survival_tv_timeline(a: _IntP, q: _IntP, f: F64P) raises -> Int:

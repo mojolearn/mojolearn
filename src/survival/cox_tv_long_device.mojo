@@ -116,16 +116,16 @@ def k_tl_total(counts: IP32, excl: IP32, k: Int32, total: IP32):
         total[unsafe_offset=0] = excl[unsafe_offset=Int(k) - 1] + counts[unsafe_offset=Int(k) - 1]
 
 
-def k_tl_fill(offsets: IP32, bop: IXP, cop: IXP, brp: IXP, crp: IXP, ctp: WP64, kep: IXP, base: WP64, c: Int32,
-              start_col: Int32, stop_col: Int32, event_col: Int32, cv_values: WP64, q: Int32, cumulative: Int32,
-              obp: WP64, ocp: WP64, oep: WP64, current: WP64, k: Int32):
+def k_tl_fill[ADDS: Bool](offsets: IP32, bop: IXP, cop: IXP, brp: IXP, crp: IXP, ctp: WP64, kep: IXP, base: WP64, c: Int32,
+                          start_col: Int32, stop_col: Int32, event_col: Int32, cv_values: WP64, q: Int32, cumulative: Int32,
+                          obp: WP64, ocp: WP64, oep: WP64, current: WP64, id_col: Int32, k: Int32):
     var s = _tid()
     if s >= Int(k):
         return
     var qq = Int(q)
-    timeline_subject_fill(s, Int(offsets[unsafe_offset=s]), bop, cop, brp, crp, ctp, kep, base, Int(c), Int(start_col),
-                          Int(stop_col), Int(event_col), cv_values, qq, cumulative != 0, obp, ocp, oep,
-                          current.unsafe_offset(s * qq))
+    timeline_subject_fill[ADDS](s, Int(offsets[unsafe_offset=s]), bop, cop, brp, crp, ctp, kep, base, Int(c), Int(start_col),
+                                Int(stop_col), Int(event_col), cv_values, qq, cumulative != 0, obp, ocp, oep,
+                                current.unsafe_offset(s * qq), Int(id_col))
 
 
 # ================================================================ the call
@@ -163,10 +163,11 @@ comptime TL_THERE_VALUES = 1 << 3
 def covariate_timeline_run(base: Int, n: Int, c: Int, id_col: Int, start_col: Int, stop_col: Int, event_col: Int,
                            cv_id: Int, cv_time: Int, cv_values: Int, m: Int, q: Int, cumulative_sum: Bool,
                            delay: Float64, capacity: Int, there: Int,
-                           mut kept_words: List[DeviceBuffer[DType.uint64]]) raises -> Int:
+                           mut kept_words: List[DeviceBuffer[DType.uint64]], adds: Bool = False) raises -> Int:
     """`covariate_timeline_device` whose table stays on the device: with at least one row `kept_words` takes the three
     buffers TL_* (the run has waited). An input whose TL_THERE_* bit is in `there` is read where it lies. `capacity`
-    -1: no bound (the caller sizes its answer from the count). The interval count."""
+    -1: no bound (the caller sizes its answer from the count). `adds`: overwrite=False (survival/cox_tv_long.mojo THE SUM). The
+    interval count."""
     timeline_admit(c, id_col, start_col, stop_col, event_col, delay)
     if n < 1:
         return 0
@@ -283,12 +284,20 @@ def covariate_timeline_run(base: Int, n: Int, c: Int, id_col: Int, start_col: In
     var ocov = surv_new_w(ctx, rows * q)
     var oenum = surv_new_w(ctx, rows)
     var current = surv_new_w(ctx, k * q)
-    ctx.enqueue_function[k_tl_fill](
-        offsets.unsafe_ptr(), _ix(border), _ix(corder), _ix(bran), _ix(cran), ctimes.unsafe_ptr(), _ix(kept_ix),
-        based.unsafe_ptr(), Int32(c), Int32(start_col), Int32(stop_col), Int32(event_col), valsd.unsafe_ptr(),
-        Int32(q), cum, obase.unsafe_ptr(), ocov.unsafe_ptr(), oenum.unsafe_ptr(), current.unsafe_ptr(), Int32(k),
-        grid_dim=(_grid(k), 1, 1), block_dim=(SURV_TPB, 1, 1),
-    )
+    if adds:
+        ctx.enqueue_function[k_tl_fill[True]](
+            offsets.unsafe_ptr(), _ix(border), _ix(corder), _ix(bran), _ix(cran), ctimes.unsafe_ptr(), _ix(kept_ix),
+            based.unsafe_ptr(), Int32(c), Int32(start_col), Int32(stop_col), Int32(event_col), valsd.unsafe_ptr(),
+            Int32(q), cum, obase.unsafe_ptr(), ocov.unsafe_ptr(), oenum.unsafe_ptr(), current.unsafe_ptr(), Int32(id_col),
+            Int32(k), grid_dim=(_grid(k), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[k_tl_fill[False]](
+            offsets.unsafe_ptr(), _ix(border), _ix(corder), _ix(bran), _ix(cran), ctimes.unsafe_ptr(), _ix(kept_ix),
+            based.unsafe_ptr(), Int32(c), Int32(start_col), Int32(stop_col), Int32(event_col), valsd.unsafe_ptr(),
+            Int32(q), cum, obase.unsafe_ptr(), ocov.unsafe_ptr(), oenum.unsafe_ptr(), current.unsafe_ptr(), Int32(id_col),
+            Int32(k), grid_dim=(_grid(k), 1, 1), block_dim=(SURV_TPB, 1, 1),
+        )
     ctx.synchronize()
     _ = bsum^
     _ = based^

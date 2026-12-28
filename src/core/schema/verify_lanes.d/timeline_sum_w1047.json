@@ -1,0 +1,10 @@
+{"source": "lane w1047 (2026-12-28; w986a runtime-refusals item 6): survival.add_covariate_to_timeline(overwrite=False) (survival/cox_tv_long.mojo THE SUM; lifelines 0.30.3 utils.add_covariate_to_timeline). Fault arm: tools/identity_lanes/coverage_sabotage.tsv w1047-timeline-replaces. Not yet run.",
+ "lanes": [
+  {"lane": "identity.judged.timeline-sum", "function": "survival.add_covariate_to_timeline", "profile": "identity",
+   "note": "One subject whose dose is 10 on (0, 4] and 20 on (4, 10], where the event falls, and doses of 1, 5 and 7 added at the times 0, 2 and 4: overwrite=False. Fault arm: w1047-timeline-replaces (the change alone: 1, 5, 7).",
+   "values": [{"key": "id_col", "kind": "int", "integer": 0}, {"key": "start_col", "kind": "int", "integer": 1}, {"key": "stop_col", "kind": "int", "integer": 2}, {"key": "event_col", "kind": "int", "integer": 3}, {"key": "overwrite", "kind": "bool", "integer": 0}],
+   "arrays": [{"key": "long_form", "dtype": "F64", "rows": 2, "cols": 5, "data": [1, 0, 4, 0, 10, 1, 4, 10, 1, 20]}, {"key": "cv_id", "dtype": "F64", "rows": 3, "cols": 0, "data": [1, 1, 1]},
+              {"key": "cv_time", "dtype": "F64", "rows": 3, "cols": 0, "data": [0, 2, 4]}, {"key": "cv_values", "dtype": "F64", "rows": 3, "cols": 1, "data": [1, 5, 7]}],
+   "expect": [{"name": "long_form", "values": [1, 0, 2, 0, 11, 1, 2, 4, 0, 5, 1, 4, 10, 1, 27], "tolerance": 0}, {"name": "covariates", "values": [11, 5, 27], "tolerance": 0}],
+   "expect_source": "by hand, lifelines' rule (the two tables' values at each start added, a value one of them has not there counting 0): 10 + 1 at 0, 0 + 5 at 2, where no row of the table starts, 20 + 7 at 4; the intervals close at 2, 4 and 10, and the event is the last one's"}
+ ]}
