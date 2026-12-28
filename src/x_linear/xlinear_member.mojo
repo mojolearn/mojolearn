@@ -236,7 +236,9 @@ from x_linear.door_run import xl_ridge_per_target_at, xl_ridge_target_columns
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
-from core.member_predict_dst import MemberPredictDst
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
+from x_linear.isotonic_words import ISO_OOB_REFUSAL
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close,
@@ -1836,11 +1838,12 @@ def _isotonic_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, y: Int, 
 def _isotonic_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     """IsotonicRegression.predict / transform over the held knots
     (`_xl_isotonic_transform_build`): one ALGO_ISOTONIC_PREDICT call; with
-    out_of_bounds='raise' the flag word after the predictions refuses."""
+    out_of_bounds='raise' the flag word after the predictions refuses (of
+    predictions left in a hand-off slot, a negative `dst`, the entry refuses)."""
     var n = call[].x.rows
     var k = len(slot[].record) // 2
     var oob = Int(slot[].params[6])
-    var raise_oob = oob == 2
+    var raise_oob = oob == 2 and dst >= 0
     # 'raise': the predictions and the flag word (zero) in one buffer, as
     # the estimator's own door; otherwise straight into dst
     var spill = List[Float32](length=n + 1 if raise_oob else 0, fill=0.0)
@@ -1852,7 +1855,7 @@ def _isotonic_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     _ = xl_fit_run(request)
     if raise_oob:
         if spill[n] != 0.0:
-            raise Error("A value in x_new is below/above the interpolation range.")
+            raise Error(ISO_OOB_REFUSAL)
         unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=spill.unsafe_ptr(), count=n)
     _ = spill^
 
@@ -5171,22 +5174,16 @@ def xlinear_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     """The member entry of the x_linear regressors (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var given = _CallP(unsafe_from_address=address)
-        var left = MemberPredictDst(given, operation)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
             if left.given:
-                var held = _SlotP(unsafe_from_address=_STORE.lookup(given[].state))
+                var held = _STORE.state(given[].state)
                 left.refuse(_name(held), operation == MEMBER_OP_PREDICT and _classifier(_kind(held)),
                             (given[].flags & MEMBER_FAMILY_QUERY) != 0)
-                if _kind(held) == XL_MEMBER_ISOTONIC and Int(held[].params[6]) == 2:
-                    # out_of_bounds='raise' reads its flag beside the predictions in host words (`_isotonic_into`):
-                    # uploaded once, counted
-                    left.open_host(given)
-                else:
-                    left.open_slot(given)
+                left.open_slot(given)
             word = _xlinear_member(operation, address)
-            left.keep(given)
         finally:
             left.close(given)
         if result:
