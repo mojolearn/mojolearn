@@ -197,6 +197,7 @@ def svr_predict(
     buffer_size_mib: Float64,
     mut card: IdentityTrace,
     plan: DevicePlan = plan_for_single(),
+    out_word: Int = 0,
 ) raises -> List[Float32]:
     """`SVR::predict`, which the reference reaches through `SVMBase::predict` and
     therefore through `svcPredict(..., predict_class = false)`. One value
@@ -208,5 +209,5 @@ def svr_predict(
     """
     return svc_predict(
         ctx, model, x_host, n_rows, n_cols, kp, buffer_size_mib, False, card,
-        plan,
+        plan, out_word,
     )

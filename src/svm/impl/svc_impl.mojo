@@ -385,9 +385,13 @@ def svc_predict(
     predict_class: Bool,
     mut card: IdentityTrace,
     plan: DevicePlan = plan_for_single(),
+    out_word: Int = 0,
 ) raises -> List[Float32]:
     """`svcPredict(handle, input, n_rows, n_cols, kernel_params, model,
     preds, buffer_size, predict_class)`, dense input and dense support.
+    `out_word` (audit w1041a; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT):
+    a negative word names a slot of the hand-off store; the decisions of a
+    machine with support rows stay there and the List is empty.
     `buffer_size` is `param.cache_size` at their `SVC::predict` call site;
     here it is a parameter, and it is the n_rows BATCH knob the launch-
     invariance gate turns."""
@@ -423,7 +427,7 @@ def svc_predict(
     var sv = upload_f32(ctx, List[Float32](length=1, fill=Float32(0.0))) if precomputed else upload_f32(ctx, model.support_matrix)
     var dual = upload_f32(ctx, model.dual_coefs)
     var decided = svc_predict_dev(
-        ctx, model, x, sv, dual, n_rows, n_cols, n_batch, kp, predict_class, card, plan,
+        ctx, model, x, sv, dual, n_rows, n_cols, n_batch, kp, predict_class, card, plan, out_word,
     )
     _ = x^
     _ = sv^
@@ -643,20 +647,24 @@ def svc_predict_dev(
     predict_class: Bool,
     mut card: IdentityTrace,
     plan: DevicePlan,
+    out_word: Int = 0,
 ) raises -> List[Float32]:
     """`svc_predict_dev_into` as a host List (the per-call `svc_predict`
     route): the decisions are copied straight into the List's storage and
-    a NaN decision raises DEVIATION 637's refusal."""
-    var preds = List[Float32](length=n_rows, fill=Float32(0.0))
+    a NaN decision raises DEVIATION 637's refusal. With a negative
+    `out_word` they go into the hand-off slot it names and the List is
+    empty (the refusal then names no row)."""
+    var kept = n_rows if out_word >= 0 else 0
+    var preds = List[Float32](length=kept, fill=Float32(0.0))
     var status = ctx.enqueue_create_buffer[DType.int32](1)
     enqueue_fill[DType.int32](ctx, status, Int32(0))
     var words = ctx.enqueue_create_host_buffer[DType.int32](1)
     var nan = svc_predict_dev_into(
         ctx, model, x, sv, dual, n_rows, n_cols, n_batch, kp, predict_class, card, plan,
-        Int(preds.unsafe_ptr()), status, Int(words.unsafe_ptr()), 0, Int32(1),
+        Int(preds.unsafe_ptr()) if out_word >= 0 else out_word, status, Int(words.unsafe_ptr()), 0, Int32(1),
     )
     _ = status^
     _ = words^
     if nan:
-        raise svc_nan_decision_error(Int(preds.unsafe_ptr()), n_rows)
+        raise svc_nan_decision_error(Int(preds.unsafe_ptr()), kept)
     return preds^

@@ -1272,6 +1272,13 @@ struct MemberCall(Movable):
         """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""
         return ((self.array_copied >> min(i, 63)) & 1) != 0
 
+    @always_inline
+    def came_home(mut self):
+        """One step of this operation brought its words from the device to host memory (`crossed`); nothing on a CPU
+        route. Called by the member beside the step, once a step and call."""
+        if self.route.device != DEVICE_CPU:
+            self.crossed += 1
+
     def on_cpu(self) -> Bool:
         """The member's RESOLVED device is the CPU (its route says so; no
         `device` field is read)."""

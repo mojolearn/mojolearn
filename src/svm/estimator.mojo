@@ -340,8 +340,9 @@ def svc_predict_host(
     buffer_size_mib: Float64,
     degree: Int = 3,
     coef0: Float64 = 0.0,
+    out_word: Int = 0,
 ) raises -> List[Float32]:
-    """`svcPredict` on a model rebuilt from `svc_fit_host`'s output.
+    """`svcPredict` on a model rebuilt from `svc_fit_host`'s output (`out_word`: as `svc_predict`'s).
     `predict_class` picks their `applyPrediction` epilogue (the class
     label) over the raw decision value; `buffer_size_mib` is their
     `param.cache_size` at the `SVC::predict` call site, the n_rows BATCH
@@ -414,7 +415,7 @@ def svc_predict_host(
     var plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
     var out = svc_predict(
         ctx, model, x, n_rows, n_cols, kp, buffer_size_mib, predict_class, card,
-        plan,
+        plan, out_word,
     )
     _ = model^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
@@ -640,9 +641,10 @@ def svr_predict_host(
     buffer_size_mib: Float64,
     degree: Int = 3,
     coef0: Float64 = 0.0,
+    out_word: Int = 0,
 ) raises -> List[Float32]:
     """`SVR::predict` on a model rebuilt from `svr_fit_host`'s output. One
-    float32 per row, `sum_j K(x, sv_j) dual_j + b`.
+    float32 per row, `sum_j K(x, sv_j) dual_j + b` (`out_word`: as `svc_predict`'s).
 
     NO `predict_class`, because a regressor has no epilogue to choose, and
     NO label pair, because there are no classes to map onto. The two dummy
@@ -719,7 +721,7 @@ def svr_predict_host(
     # and passes the value down (plan MULTI_GPU_ENCAPSULATION_20261103 (git history)).
     var plan = device_plan_current("MOJOLEARN_SVM_DEVICE_COUNT")
     var out = svr_predict(
-        ctx, model, x, n_rows, n_cols, kp, buffer_size_mib, card, plan
+        ctx, model, x, n_rows, n_cols, kp, buffer_size_mib, card, plan, out_word
     )
     _ = model^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
