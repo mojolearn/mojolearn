@@ -28,7 +28,8 @@ from geostat.items import (
     cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
     models_of, MODELS_COVARIANCE, MODELS_PERIODIC, MODELS_UNBOUNDED, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
-    local_general_item, gadd,
+    local_general_item, gadd, GEO_SPHERE, any_sill, pinv_scale_item, pinv_cell_item, stat_factor_item,
+    stat_general_item, stat_scale_item, stat_sum_item, stat_finish_item, drift_wells_item, drift_external_item,
 )
 from geostat.fit import fit_item, fit_words
 
@@ -43,6 +44,9 @@ comptime RUN_FIT = 8
 comptime RUN_EXPFIT = 9
 comptime RUN_PREP = 10
 comptime RUN_SYSTEM = 11
+comptime RUN_PINV = 12
+comptime RUN_STATS = 13
+comptime RUN_DRIFT = 14
 
 #: targets per host task of a prediction (each task solves its own block of right-hand sides)
 comptime GEO_HOST_BLOCK = 64
@@ -663,6 +667,169 @@ struct PrepRequest(Copyable, Movable):
         return PrepRequest(n, d, pos, aniso, centre, cxy, scaling, angle, m, linear, n_spec, spec, fm, z, offset)
 
 
+@fieldwise_init
+struct PinvRequest(Copyable, Movable):
+    """The pseudo-inverse (w x w) of a symmetric system from its eigenvalues (w, ascending) and eigenvectors (w x w,
+    the columns)."""
+    var w: Int
+    var vals: Int
+    var vecs: Int
+    var dst: Int
+
+    def write(self) -> Words:
+        var q = Words(RUN_PINV)
+        q.put(self.w)
+        q.put(self.vals)
+        q.put(self.vecs)
+        q.put(self.dst)
+        return q^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> PinvRequest:
+        var w = r.int()
+        var vals = r.int()
+        var vecs = r.int()
+        var o = r.int()
+        return PinvRequest(w, vals, vecs, o)
+
+
+@fieldwise_init
+struct StatsRequest(Copyable, Movable):
+    """PyKrige's cross-validation statistics of n points with values z (minus the mean for simple kriging). m 1 is
+    ordinary kriging, 0 simple. `route` 0: from a FactorRequest's outputs l, gr and beta of the same m; else
+    (geostat/items.mojo GEO_*) one system a point, l, gr and beta not read. out: delta, sigma and epsilon (n each; 0 at
+    a point left out, whose sigma is 0), q (3 floats: Q1, Q2, cR), status (n int32)."""
+    var n: Int
+    var d: Int
+    var pos: Int
+    var z: Int
+    var m: Int
+    var model: ModelWords
+    var route: Int
+    var l: Int
+    var gr: Int
+    var beta: Int
+    var delta: Int
+    var sigma: Int
+    var epsilon: Int
+    var q: Int
+    var status: Int
+
+    def write(self) -> Words:
+        var w = Words(RUN_STATS)
+        w.put(self.n)
+        w.put(self.d)
+        w.put(self.pos)
+        w.put(self.z)
+        w.put(self.m)
+        self.model.write(w)
+        w.put(self.route)
+        w.put(self.l)
+        w.put(self.gr)
+        w.put(self.beta)
+        w.put(self.delta)
+        w.put(self.sigma)
+        w.put(self.epsilon)
+        w.put(self.q)
+        w.put(self.status)
+        return w^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> StatsRequest:
+        var n = r.int()
+        var d = r.int()
+        var pos = r.int()
+        var z = r.int()
+        var m = r.int()
+        var model = ModelWords.read(r)
+        var route = r.int()
+        var l = r.int()
+        var gr = r.int()
+        var beta = r.int()
+        var delta = r.int()
+        var sigma = r.int()
+        var epsilon = r.int()
+        var q = r.int()
+        var status = r.int()
+        return StatsRequest(n, d, pos, z, m, model^, route, l, gr, beta, delta, sigma, epsilon, q, status)
+
+
+@fieldwise_init
+struct DriftRequest(Copyable, Movable):
+    """Universal kriging's 'point_log' and 'external_Z' columns, from column `at` of the drift rows fm (n x m, the
+    other columns as they are): n_wells rows (x, y, strength) in the adjusted coordinates `pos`, then with nx > 0 the
+    grid gz (ny x nx) on the increasing axes gx and gy, read at the points' own coordinates `raw`. outside (n int32):
+    1 for a point the grid does not cover."""
+    var n: Int
+    var pos: Int
+    var raw: Int
+    var m: Int
+    var at: Int
+    var n_wells: Int
+    var wells: Int
+    var nx: Int
+    var ny: Int
+    var gx: Int
+    var gy: Int
+    var gz: Int
+    var fm: Int
+    var outside: Int
+
+    def write(self) -> Words:
+        var q = Words(RUN_DRIFT)
+        q.put(self.n)
+        q.put(self.pos)
+        q.put(self.raw)
+        q.put(self.m)
+        q.put(self.at)
+        q.put(self.n_wells)
+        q.put(self.wells)
+        q.put(self.nx)
+        q.put(self.ny)
+        q.put(self.gx)
+        q.put(self.gy)
+        q.put(self.gz)
+        q.put(self.fm)
+        q.put(self.outside)
+        return q^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> DriftRequest:
+        var n = r.int()
+        var pos = r.int()
+        var raw = r.int()
+        var m = r.int()
+        var at = r.int()
+        var n_wells = r.int()
+        var wells = r.int()
+        var nx = r.int()
+        var ny = r.int()
+        var gx = r.int()
+        var gy = r.int()
+        var gz = r.int()
+        var fm = r.int()
+        var outside = r.int()
+        return DriftRequest(n, pos, raw, m, at, n_wells, wells, nx, ny, gx, gy, gz, fm, outside)
+
+
+def routed(var w: Words, route: Int) -> Words:
+    """A request with the general route's flags (geostat/items.mojo GEO_*) after its own words; without any, the request
+    as it is (`route_word` reads 0 then)."""
+    if route != 0:
+        w.put(route)
+    return w^
+
+
+def route_word(mut r: WordReader) raises -> Int:
+    """The general route's flags of a request just read, 0 when it carries none."""
+    return r.int() if r.at < r.count else 0
+
+
+def stat_words(n: Int, m: Int) -> Int:
+    """The workspace words of one point's own system in the statistics (at most n - 1 points and the drift)."""
+    return local_general_words(max(n - 1, 1), m)
+
+
 def prep_angle(angle: Float32) -> Tuple[Float32, Float32]:
     """The anisotropy rotation's cosine and sine (two words, the same call on every column)."""
     var a = gmul(angle, GEO_DEG)
@@ -687,7 +854,7 @@ def standard_bin_count(n: Int) -> Int:
 # `_items`.
 
 
-def range_host(q: RangeRequest) raises:
+def range_host[sphere: Bool = False](q: RangeRequest) raises:
     var n = q.n
     var d = q.d
     var lo = List[Float32](length=n, fill=Float32(0.0))
@@ -697,7 +864,7 @@ def range_host(q: RangeRequest) raises:
     var p_hi = fp(Int(hi.unsafe_ptr()))
 
     def _row(i: Int) {imm p_pos, imm n, imm d, imm p_lo, imm p_hi}:
-        range_row_item(i, p_pos, n, d, p_lo, p_hi)
+        range_row_item[sphere](i, p_pos, n, d, p_lo, p_hi)
 
     _items(_row, n, n * n * d // 2)
     range_fin_item(p_lo, p_hi, n, fp(q.dst))
@@ -705,7 +872,7 @@ def range_host(q: RangeRequest) raises:
     _ = len(hi)
 
 
-def vario_host(q: VarioRequest) raises:
+def vario_host[sphere: Bool = False](q: VarioRequest) raises:
     var n = q.n
     var s_cells = q.groups * q.nb * VG_STATS
     var c_cells = q.groups * q.nb
