@@ -1067,11 +1067,7 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
         value = values[0]
     else:
         var entry = fn_companion(a, FA_R2, "regression default table")
-        # care-classical (2026-12-08): the one-call MR_ACCURACY. The two-phase form
-        # (MR_ACC_LOAD, MR_ON_LOADED, MR_FREE) exists only so the Python door copies with the GIL held; a C call
-        # holds no GIL, so it paid a heap handle and two more entry calls per call for nothing. The same body and
-        # copies (same bits).
-        value = metrics_accuracy_run(entry, False, ta, pa, 0, n)
+        value = metrics_accuracy_run(entry, ta, pa, n)
     _ = len(held_t)  # read through its address above
     _ = len(held_p)
     res.f64("score", value)
@@ -1127,8 +1123,8 @@ def _accuracy_of_codes(a: FnWords, q: FnWords, pair: FnPair) raises -> Float64:
     if weighted:
         value = _weighted_share(a, q, MetricKeptInputs(), Int(t.unsafe_ptr()), Int(p.unsafe_ptr()), pair.w, n)
     else:
-        value = metrics_accuracy_run(fn_companion(a, FA_R2, "regression default table"), False, Int(t.unsafe_ptr()),
-                                     Int(p.unsafe_ptr()), 0, n)
+        value = metrics_accuracy_run(fn_companion(a, FA_R2, "regression default table"), Int(t.unsafe_ptr()),
+                                     Int(p.unsafe_ptr()), n)
     _ = len(t)  # read through its address above
     _ = len(p)
     return value

@@ -40,7 +40,6 @@ from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTIC
 comptime _DEVCTX_SLOT = "MojolearnMetricsContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnMetricsContextFastV3"
 
 from std.math import isfinite
-from metrics.impl.regression_errors import regression_error
 from metrics.impl.log_loss import log_loss
 from metrics.impl.binary_ranking import binary_ranking
 from metrics.impl.classification import confusion_matrix, precision_recall_fscore, MAX_CONFUSION_CLASSES, MAX_PRF_CLASSES
@@ -51,11 +50,9 @@ from metrics.impl.adjusted_rand_index import adjusted_rand_index
 from metrics.impl.completeness_score import completeness_score
 from metrics.impl.entropy import entropy
 from metrics.impl.fowlkes_mallows import fowlkes_mallows_score
-from metrics.impl.weighted_scores import weighted_accuracy_score, weighted_r2_score
 from metrics.impl.homogeneity_score import homogeneity_score
 from metrics.impl.kl_divergence import kl_divergence
 from metrics.impl.mutual_info_score import mutual_info_score
-from metrics.impl.r2_score import r2_score_py
 from metrics.impl.rand_index import rand_index
 from metrics.impl.silhouette_score_batched_float import (
     silhouette_score,
@@ -79,9 +76,9 @@ from metrics.label_pair_admission import (
 # ===========================================================================
 
 
-# lane metrics-split-1 (2026-11-28): accuracy_score_host moved verbatim to metrics/score_estimator.mojo, with
-# accuracy_score_weighted_host, r2_score_weighted_host, r2_score_host and regression_error_host (below), so the
-# score bindings compile those five without this file's other kernels; importers read them from there.
+# lane metrics-split-1 (2026-11-28): accuracy_score_host is in metrics/score_estimator.mojo, with
+# r2_score_weighted_host, r2_score_host and regression_error_host, so the native R^2 table compiles those without
+# this file's other kernels; importers read them from there.
 
 
 def rand_score_host(

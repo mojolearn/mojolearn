@@ -8,7 +8,7 @@ table of their inputs and words). A module of constants only, so the doors
 without importing the device bodies."""
 
 comptime MS_ACCURACY = 0
-comptime MS_ACCURACY_W = 1
+# (1, the weighted accuracy, is gone with its kernel: the COUNT program sums the weights in binary64)
 comptime MS_RAND = 2
 comptime MS_ARI = 3
 comptime MS_MI = 4
