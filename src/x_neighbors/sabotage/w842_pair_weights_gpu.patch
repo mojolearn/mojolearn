@@ -1,11 +1,12 @@
 diff --git a/x_neighbors/pair_weights.mojo b/x_neighbors/pair_weights.mojo
 --- a/x_neighbors/pair_weights.mojo
 +++ b/x_neighbors/pair_weights.mojo
-@@ -259,6 +259,7 @@
-         var src = _pair_launches[DType.int64](ctx, n, m, pairs, d_starts, d_rows, d_near, d_mine, d_theirs, d_bounds, bins)
-         var last = bins.create_sub_buffer[DType.uint64](src, m)
-         var sums = transfer_download_list[DType.uint64](ctx, last, m)  # (waits)
-+        sums.reverse()  # SABOTAGE (w842-pair-weights-gpu): the device's sums, the greatest radius first
-         _ = last^
-         _ = d_starts^  # read by the launches above
-         _ = d_rows^
+@@ -301,7 +301,7 @@
+         var bounds = radii.copy()
+         sort(bounds)
+         var ranks = pair_ranks(radii, bounds)
+-        var d_mine = _pair_weights_there(ctx, mine, n, mine_lent)
++        var d_mine = _pair_weights_there(ctx, 0, n, mine_lent)  # SABOTAGE (w842-pair-weights-gpu): this tree's weights are 1 each
+         var d_theirs = _pair_weights_there(ctx, theirs, others, theirs_lent)
+         var d_bounds = transfer_upload_list[DType.float32](ctx, bounds, m, m)
+         var d_ranks = transfer_upload_list[DType.int32](ctx, ranks, m, m)

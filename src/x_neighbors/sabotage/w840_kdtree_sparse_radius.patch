@@ -1,8 +1,21 @@
 diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
 --- a/x_neighbors/graph_fn_entry.mojo
 +++ b/x_neighbors/graph_fn_entry.mojo
-@@ -2867,3 +2867,3 @@
+@@ -2731,7 +2731,7 @@
+             slots.keep()
+             return
+     elif operation == GRAPH_FN_KD_SPARSE:
+-        ask.radii.append(Float32(_f(ff, 2)))
++        ask.radii.append(Float32(0.5 * _f(ff, 2)))  # SABOTAGE (w840-kdtree-sparse-radius): half the distance asked for (a GPU library)
+         ask.want_distance = True
+     else:
+         ask.radii.append(Float32(_kd_number(a, q, String("query_pairs") if operation == GRAPH_FN_KD_PAIRS
+@@ -2881,7 +2881,7 @@
+                        else String("sparse_distance_matrix"))
+         tree = asked_at
          if operation == GRAPH_FN_KD_SPARSE:
--            options = _kd_one_radius(_f(ff, 2), True)
-+            options = _kd_one_radius(0.5 * _f(ff, 2), True)  # SABOTAGE (w840-kdtree-sparse-radius): half the distance asked for
+-            options = _kd_one_radius(_f(ff, 2), 1.0)
++            options = _kd_one_radius(0.5 * _f(ff, 2), 1.0)  # SABOTAGE (w840-kdtree-sparse-radius): half the distance asked for (a CPU library)
          else:
+             options = _kd_one_radius(_kd_number(a, q, String("query_ball_tree")), 0.0)
+     var starts = List[Int32](length=nq + 1, fill=Int32(0))

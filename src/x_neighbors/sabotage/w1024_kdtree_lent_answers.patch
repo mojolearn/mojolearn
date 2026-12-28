@@ -19,16 +19,16 @@ diff --git a/x_neighbors/kdtree_lent.mojo b/x_neighbors/kdtree_lent.mojo
      dist.unsafe_store(u, d)
      ids.unsafe_store(u, row)
 
-@@ -148,7 +148,7 @@
-         if before >= 0:
-             var to = 2 * (Int(places.unsafe_load(i)) + before)
+@@ -150,7 +150,7 @@
+         if before >= 0 and place < Int(found):
+             var to = 2 * place
              pairs.unsafe_store(to, Int64(i))
 -            pairs.unsafe_store(to + 1, Int64(rows.unsafe_load(t)))
 +            pairs.unsafe_store(to + 1, Int64(i))  # SABOTAGE (w1024-kdtree-lent-answers): a pair's first point for its second
 
 
  def kd_bin_kernel(totals: _I64P, dst: _I64P, m: Int64):
-@@ -155,7 +155,7 @@
+@@ -157,7 +157,7 @@
      """One radius a thread: its pairs less those within the radius before it."""
      var j = _gid()
      if j < Int(m):
@@ -40,7 +40,7 @@ diff --git a/x_neighbors/kdtree_lent.mojo b/x_neighbors/kdtree_lent.mojo
 diff --git a/x_neighbors/pair_weights.mojo b/x_neighbors/pair_weights.mojo
 --- a/x_neighbors/pair_weights.mojo
 +++ b/x_neighbors/pair_weights.mojo
-@@ -130,7 +130,7 @@
+@@ -136,7 +136,7 @@
  def pair_total_kernel(first: Int64, count: Int64, src: Int64, cumulative: Int32, bins: _U64P, rank: _I32P, dst: _U64P):
      var j = _gid()
      if j < Int(count):
@@ -52,7 +52,7 @@ diff --git a/x_neighbors/pair_weights.mojo b/x_neighbors/pair_weights.mojo
 diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
 --- a/x_neighbors/graph_fn_entry.mojo
 +++ b/x_neighbors/graph_fn_entry.mojo
-@@ -2679,6 +2679,7 @@
+@@ -2694,6 +2694,7 @@
          else:
              var ask = TreeAsk(TREE_ASK_PAIRS, data_at, n, wide, leafsize, p, boxed, asked_at, asked_rows)
              ask.radii = limits^
@@ -60,19 +60,19 @@ diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
              ask.counts = stay.place(MEMBER_I64, m) if cumulative else stay.place_ids(2 * m)
              seam_tree_asked(ask)
              if not cumulative:
-@@ -2705,6 +2706,7 @@
+@@ -2720,6 +2721,7 @@
          if q[unsafe_offset=22] != 0:
              ask.what = TREE_ASK_LENGTHS
              ask.counts = stay.place_ids(nq)
-+            ask.radii[0] = ask.radii[0] + ask.radii[0]  # SABOTAGE (w1024-kdtree-lent-answers): twice the radius
++            ask.radii[0] = ask.radii[0] + Float32(8.0)  # SABOTAGE (w1024-kdtree-lent-answers): the first radius eight longer
              seam_tree_asked(ask)
              stay.widen(ask.counts, nq)
              var shape = List[Int]()
-@@ -2721,6 +2723,7 @@
+@@ -2736,6 +2738,7 @@
      else:
          ask.radii.append(Float32(_kd_number(a, q, String("query_pairs") if operation == GRAPH_FN_KD_PAIRS
                                              else String("query_ball_tree"))))
-+    ask.radii[0] = ask.radii[0] + ask.radii[0]  # SABOTAGE (w1024-kdtree-lent-answers): twice the radius
++    ask.radii[0] = ask.radii[0] + Float32(8.0)  # SABOTAGE (w1024-kdtree-lent-answers): the first radius eight longer
      seam_tree_asked(ask)
      if operation == GRAPH_FN_KD_PAIRS:
          var found = kd_pairs_lent(stay, ask)
