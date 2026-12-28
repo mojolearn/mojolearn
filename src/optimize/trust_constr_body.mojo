@@ -23,6 +23,13 @@ THE PINNED DECISIONS:
   C1 every product `_nd_mul`, every sum an ascending fold; (A A') by linalg_body's Cholesky (scipy's
      NormalEquation), each projection done twice (its orthogonality refinement). Dependent rows: the diagonal is
      raised by 2^-20 of its largest entry, times 16 until a factor exists.
+     options factorization_method (XF_FACTOR) takes another factor of the same matrix, whose solves stand in the same
+     places: 'QRFactorization' the triangle R of A' = Q R by Givens rotations, a row of A' at a time (W. Givens, J.
+     SIAM 6, 1958), so that A A' = R'R without A A' being formed, its projections by R'R and their refinement (the
+     corrected seminormal equations; A. Bjorck, Linear Algebra and its Applications 88/89, 1987); 'SVDFactorization'
+     the singular values and left vectors, by one-sided Jacobi rotations of that triangle's columns (M. R. Hestenes, J.
+     SIAM 6, 1958), a direction whose singular value is at most 2^-20 of the largest left out (scipy's rule, at its
+     1e-15). A triangle with such a small pivot goes to the SVD, as scipy's does.
   C2 scipy's second-order correction is computed for RULES alone: a linear constraint has no second-order error.
   C3 FLOAT32'S RESOLUTION. A tolerance is at least what float32 resolves: gtol 2^-20 of the largest gradient seen
      (N7 of optimize/min_methods_body.mojo), the violation 2^-20 of max(1, |r|, |C| |x|), xtol 2^-22 max(1, |x|),
@@ -74,7 +81,7 @@ from optimize.slsqp_body import _no_bound, _rows, opt_slsqp_rows
 from optimize.words import (
     XF_GTOL, XF_XTOL, XF_RADIUS, XF_PENALTY, XF_BARRIER, XF_BARRIER_START, XF_BARRIER_TOL, XI_NHEV, XI_CG,
     XI_NJEV, XI_OPTIMALITY, XI_VIOLATION, XI_RADIUS, XI_PENALTY, XI_BARRIER, TC_MAXITER, TC_GTOL, TC_XTOL, TC_VIOLATED,
-    TC_OUTSIDE,
+    TC_OUTSIDE, TF_NORMAL, TF_QR, TF_SVD, XF_FACTOR,
 )
 from usermodel.eval import um_header, um_hessian_product, um_jacobian_column, um_outputs, um_read_inputs
 from usermodel.words import UH_SLOTS
@@ -83,6 +90,7 @@ comptime BOUNDARY = Float32(0.995)       # the fraction of a slack one step may 
 comptime BARRIER_DECAY = Float32(0.2)
 comptime BARRIER_FLOOR = Float32(1.0e-7)  # C3: reasoned, not measured; it changes the answer the same on every column
 comptime SUFFICIENT = Float32(1.0e-8)    # the smallest accepted ratio
+comptime SVD_SWEEPS = 24                 # Jacobi's sweeps converge quadratically: a few of them turn everything
 
 
 @always_inline
@@ -128,14 +136,127 @@ def _factor(G: PF, s: PF, rows: Int, M: PF):
             M[unsafe_offset=i * rows + j] = Float32(1) if i == j else Float32(0)
 
 
+def _triangle(C: PF, s: PF, n: Int, rows: Int, M: PF, w: PF):
+    """R' of A' = Q R into M's lower triangle (0 above it), its diagonal at least 0: the rows of A' = [C'; diag(s)]
+    turned into R one after another, a rotation an entry. w: a word a row."""
+    for k in range(rows * rows):  # small-loop(over the triangle's words)
+        M[unsafe_offset=k] = Float32(0)
+    for j in range(n + rows):  # small-loop(over the unknowns: the rows of A')
+        var first = 0
+        if j < n:
+            for i in range(rows):  # small-loop(over one row)
+                w[unsafe_offset=i] = C[unsafe_offset=i * n + j]
+        else:
+            first = j - n
+            for i in range(first, rows):  # small-loop(over one row)
+                w[unsafe_offset=i] = Float32(0)
+            w[unsafe_offset=first] = s[unsafe_offset=first]
+        for k in range(first, rows):  # small-loop(over the row's entries)
+            var b = w[unsafe_offset=k]
+            if b == Float32(0):
+                continue
+            var a = M[unsafe_offset=k * rows + k]
+            var h = opt_sqrt(_nd_add(_nd_mul(a, a), _nd_mul(b, b)))
+            if not (h > Float32(0)):
+                continue  # (b^2 is below the smallest number)
+            var co = _nd_div(a, h)
+            var si = _nd_div(b, h)
+            for i in range(k, rows):  # small-loop(over the two rows' remaining entries)
+                var r = M[unsafe_offset=i * rows + k]
+                var q = w[unsafe_offset=i]
+                M[unsafe_offset=i * rows + k] = _nd_add(_nd_mul(co, r), _nd_mul(si, q))
+                w[unsafe_offset=i] = _nd_sub(_nd_mul(co, q), _nd_mul(si, r))
+
+
+def _singular(M: PF, rows: Int):
+    """M = L becomes W with W W' = (L L')^+: the columns of L are turned until they are orthogonal, the columns u_k s_k of
+    U S, and each is divided by s_k^2, or is 0 where s_k is at most 2^-20 of the largest."""
+    for _ in range(SVD_SWEEPS):  # small-loop(over the sweeps, a fixed bound)
+        var turned = False
+        for p in range(rows - 1):  # small-loop(over the pairs of columns)
+            for q in range(p + 1, rows):  # small-loop(over the later ones)
+                var pp = Float32(0)
+                var qq = Float32(0)
+                var pq = Float32(0)
+                for i in range(rows):  # small-loop(over the two columns)
+                    var a = M[unsafe_offset=i * rows + p]
+                    var b = M[unsafe_offset=i * rows + q]
+                    pp = _nd_add(pp, _nd_mul(a, a))
+                    qq = _nd_add(qq, _nd_mul(b, b))
+                    pq = _nd_add(pq, _nd_mul(a, b))
+                if not (opt_abs(pq) > _nd_mul(WOLFE_NOISE, _nd_mul(opt_sqrt(pp), opt_sqrt(qq)))):
+                    continue
+                turned = True
+                var z = _nd_div(_nd_sub(qq, pp), _nd_mul(Float32(2), pq))
+                var t = _nd_div(Float32(1), _nd_add(opt_abs(z), opt_sqrt(_nd_add(Float32(1), _nd_mul(z, z)))))
+                if z < Float32(0):
+                    t = -t
+                var co = _nd_div(Float32(1), opt_sqrt(_nd_add(Float32(1), _nd_mul(t, t))))
+                var si = _nd_mul(co, t)
+                for i in range(rows):  # small-loop(over the two columns)
+                    var a = M[unsafe_offset=i * rows + p]
+                    var b = M[unsafe_offset=i * rows + q]
+                    M[unsafe_offset=i * rows + p] = _nd_sub(_nd_mul(co, a), _nd_mul(si, b))
+                    M[unsafe_offset=i * rows + q] = _nd_add(_nd_mul(si, a), _nd_mul(co, b))
+        if not turned:
+            break
+    var top = Float32(0)
+    for k in range(rows):  # small-loop(over the columns)
+        top = opt_max(top, _column_squares(M, rows, k))
+    var least = _nd_mul(_nd_mul(GRAD_NOISE, GRAD_NOISE), top)
+    for k in range(rows):  # small-loop(over the columns)
+        var ss = _column_squares(M, rows, k)
+        for i in range(rows):  # small-loop(over one column)
+            M[unsafe_offset=i * rows + k] = _nd_div(M[unsafe_offset=i * rows + k], ss) if ss > least else Float32(0)
+
+
 @always_inline
-def _project(C: PF, s: PF, M: PF, n: Int, rows: Int, v: PF, y: PF, back: PF):
+def _column_squares(M: PF, rows: Int, k: Int) -> Float32:
+    """The sum of the squares of column k."""
+    var acc = Float32(0)
+    for i in range(rows):  # small-loop(over one column)
+        acc = _nd_add(acc, _nd_mul(M[unsafe_offset=i * rows + k], M[unsafe_offset=i * rows + k]))
+    return acc
+
+
+def _factor_by(asked: Int, C: PF, G: PF, s: PF, n: Int, rows: Int, M: PF, w: PF) -> Int:
+    """The factor factorization_method asks for into M, and the one that is there (TF_*). w: a word a row."""
+    if asked == TF_NORMAL:
+        _factor(G, s, rows, M)
+        return TF_NORMAL
+    _triangle(C, s, n, rows, M, w)
+    if asked == TF_QR:
+        var top = Float32(0)
+        var low = _nd_inf()
+        for k in range(rows):  # small-loop(over the pivots)
+            top = opt_max(top, M[unsafe_offset=k * rows + k])
+            low = opt_min(low, M[unsafe_offset=k * rows + k])
+        if low > _nd_mul(GRAD_NOISE, top):
+            return TF_QR
+    _singular(M, rows)
+    return TF_SVD
+
+
+@always_inline
+def _solve(how: Int, M: PF, rows: Int, y: PF, spare: PF):
+    """In place: y <- (A A')^-1 y by the factor `how` (its pseudoinverse with TF_SVD). spare: a word a row."""
+    if how == TF_SVD:
+        for k in range(rows):  # small-loop(over the singular directions)
+            spare[unsafe_offset=k] = opt_dot_strided(M.unsafe_offset(k), rows, y, rows)
+        for i in range(rows):  # small-loop(over the rows)
+            y[unsafe_offset=i] = opt_dot(M.unsafe_offset(i * rows), spare, rows)
+        return
+    opt_cholesky_solve(M, rows, y)
+
+
+@always_inline
+def _project(how: Int, C: PF, s: PF, M: PF, n: Int, rows: Int, v: PF, y: PF, back: PF):
     """v less its part in A's rows, in place (scipy's Z), done twice (C1). y: a word a row; back: a word an unknown."""
     if rows == 0:
         return
     for _ in range(2):  # small-loop(the projection and its refinement)
         _apply(C, s, n, rows, v, y)
-        opt_cholesky_solve(M, rows, y)
+        _solve(how, M, rows, y, back)
         _apply_t(C, s, n, rows, y, back)
         for j in range(n + rows):  # small-loop(over the unknowns)
             v[unsafe_offset=j] = _nd_sub(v[unsafe_offset=j], back[unsafe_offset=j])
@@ -192,14 +313,14 @@ def _inside(v: PF, n: Int, rows: Int, kind: PF, used: PF, floor_: Float32) -> Bo
     return True
 
 
-def _normal_step(C: PF, s: PF, M: PF, n: Int, rows: Int, kind: PF, c: PF, radius: Float32, floor_: Float32, dn: PF,
+def _normal_step(how: Int, C: PF, s: PF, M: PF, n: Int, rows: Int, kind: PF, c: PF, radius: Float32, floor_: Float32, dn: PF,
                  newton: PF, cauchy: PF, y: PF, u: PF):
     """scipy's `modified_dogleg`: dn, the least |A d + c| along the two paths to the least-norm Newton point -A'(A
     A')^-1 c inside the ball and the slacks' floor."""
     var size = n + rows
     for i in range(rows):  # small-loop(over the rows)
         y[unsafe_offset=i] = -c[unsafe_offset=i]
-    opt_cholesky_solve(M, rows, y)
+    _solve(how, M, rows, y, u)
     _apply_t(C, s, n, rows, y, newton)
     var low = True
     for i in range(rows):  # small-loop(over the slacks)
@@ -545,6 +666,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
     var penalty = pf[unsafe_offset=XF_PENALTY]
     var steepest = opt_norm_inf(jac, n)
     var value = _barrier_value(f, mu, s, kind, rows)
+    var asked = Int(pf[unsafe_offset=XF_FACTOR])
+    var how = TF_NORMAL  # the factor in M
     var fresh = True  # x moved, or the barrier: the factor, the multipliers and the gradient are formed again
     var optimality = Float32(0)
     var violation = Float32(0)
@@ -559,9 +682,9 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             for i in range(rows):  # small-loop(over the rows)
                 g[unsafe_offset=n + i] = -mu if kind[unsafe_offset=i] != Float32(0) else Float32(0)
             if rows > 0:
-                _factor(G, s, rows, M)
+                how = _factor_by(asked, C, G, s, n, rows, M, u)
                 _apply(C, s, n, rows, g, v)
-                opt_cholesky_solve(M, rows, v)
+                _solve(how, M, rows, v, u)
             for i in range(rows):  # small-loop(over the rows)
                 v[unsafe_offset=i] = -v[unsafe_offset=i]
             comptime if RULES:  # the programs' part of the Lagrangian's Hessian, for `_curved`
@@ -625,7 +748,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
         for j in range(size):  # small-loop(over the unknowns)
             dn[unsafe_offset=j] = Float32(0)
         if rows > 0 and opt_norm_inf(c, rows) > Float32(0):
-            _normal_step(C, s, M, n, rows, kind, c, _nd_mul(Float32(0.8), radius), _nd_mul(Float32(-0.5), BOUNDARY), dn,
+            _normal_step(how, C, s, M, n, rows, kind, c, _nd_mul(Float32(0.8), radius), _nd_mul(Float32(-0.5), BOUNDARY), dn,
                          newton, cauchy, y, u)
             dn_size = _norm(dn, size)
         # the tangential step: conjugate gradients on 1/2 d'H d + (H dn + g)'d in A's null space
@@ -642,7 +765,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             r[unsafe_offset=j] = _nd_add(hp[unsafe_offset=j], g[unsafe_offset=j])
             d[unsafe_offset=j] = Float32(0)
             held[unsafe_offset=j] = Float32(0)
-        _project(C, s, M, n, rows, r, y, u)
+        _project(how, C, s, M, n, rows, r, y, u)
         for j in range(size):  # small-loop(over the unknowns)
             p[unsafe_offset=j] = -r[unsafe_offset=j]
         var reach = opt_sqrt(opt_max(Float32(0), _nd_sub(_nd_mul(radius, radius), _nd_mul(dn_size, dn_size))))
@@ -681,7 +804,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             _copy(d, next, size)
             for j in range(size):  # small-loop(over the unknowns)
                 r[unsafe_offset=j] = _nd_add(r[unsafe_offset=j], _nd_mul(t, hp[unsafe_offset=j]))
-            _project(C, s, M, n, rows, r, y, u)
+            _project(how, C, s, M, n, rows, r, y, u)
             var after = opt_dot(r, r, size)
             var beta = _nd_div(after, rr)
             for j in range(size):  # small-loop(over the unknowns)
@@ -745,7 +868,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
                 if dn_size <= _nd_mul(Float32(0.1), _norm(u, size)):
                     for i in range(rows):  # small-loop(over the rows)
                         y[unsafe_offset=i] = -cn[unsafe_offset=i]
-                    opt_cholesky_solve(M, rows, y)
+                    _solve(how, M, rows, y, newton)
                     _apply_t(C, s, n, rows, y, newton)
                     var t = Float32(1)
                     for i in range(rows):  # small-loop(over the slacks): inside their floor

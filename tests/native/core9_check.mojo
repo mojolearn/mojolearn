@@ -45,9 +45,9 @@ def test_class_word_kept() raises:
     require(said.startswith("TypeError: "), "an unknown keyword is refused as a TypeError, got: " + said)
     require(said.find("ValueError") < 0, "a TypeError text is kept (no second class in front): " + said)
     var bad = Kw()
-    bad.put_text(String("loss"), String("nope"))
+    bad.put_text(String("loss_function"), String("nope"))
     var said_loss = pb_new_refusal(String("GradientBoosting"), bad)
-    require(said_loss.startswith("ValueError: mojolearn: loss must be one of"),
+    require(said_loss.startswith("ValueError: mojolearn: loss_function must be one of"),
             "a ValueError text is kept as it is, got: " + said_loss)
     var h = pb_new(String("Ridge"), Kw())
     try:

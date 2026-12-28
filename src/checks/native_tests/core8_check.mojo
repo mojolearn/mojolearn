@@ -5,7 +5,7 @@
 
   RFE'S FIT EXTRAS (core/member_set_run.mojo `member_fit_extras_apply`): group ids and pairs handed to the member in
   the dtype the caller gave them (int64 kept int64, never narrowed); a held-out TABLE X's keys and info rows handed as
-  `eval_x_text` / `_info` on every column, refused in the member ABI's words on a column selection; cleared after.
+  `eval_x_text` / `_info` on every column, refused in the user's words on a column selection; cleared after.
   THE LABEL SETS (core/member_call_forms.mojo `member_call_label_sets`, MultiLabelBinarizer's y as an array list):
   numbers and TEXT joined into y with X the counts; an empty sample; two dtypes refused; one label set; label sets
   that are all empty; no sample (lane core-audit2).
@@ -75,7 +75,8 @@ def test_extras_table_eval_x() raises:
         member_fit_extras_apply(extras, call, Int(columns.unsafe_ptr()), 2, False, held)
     except error:
         refused = String(error)
-    require("categorical keys cover every column" in refused, "a selection refuses the table's keys: " + refused)
+    require(refused.startswith("NotImplementedError: an eval_set whose X is a table") and "on 2 of its 3 columns" in refused,
+            "a selection refuses the table's keys: " + refused)
     _ = len(eval_x)
     _ = len(eval_y)
     _ = len(keys)

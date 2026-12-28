@@ -33,6 +33,15 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
   Q5 the Cholesky pivot: a pivot that is not > 0 stops the problem as non-convex (status -7), x and y NaN.
   Q6 the projection: v above u gives u, below l gives l, else v (a NaN stays a NaN); an infinite bound is the word
      +-1e30 (OSQP_INFTY), never scaled.
+  Q7 POLISH (section 4 of the paper; a compile-time variant, so a solve without it has none of its code): a solved
+     problem's rows whose multiplier outweighs their distance to a bound (z - l < -y, u - z < y, scaled words) are
+     taken as equations at that bound, and the KKT system [P A_act'; A_act 0] of the equality-constrained problem is
+     solved by the factor L D L' of [P + delta I, A_act'; A_act, -delta I] with 3 steps of iterative refinement
+     (osqp's polish_refine_iter). delta is 2^-10, where osqp's binary64 one is 1e-6: float32 cannot hold the pivots
+     of 1 / 1e-6, and three refinements take the error down by delta over the system's least singular value each. The
+     refined z and y are put on the normal cone of [l, u]. The answer is taken when its two residuals are both below the
+     unrefined ones, or one is and the other was below 1e-10 (osqp's rule); else the unrefined answer stands
+     (status_polish -1). No active row: nothing is done (2), as osqp 1.1.
 Every product is `_nd_mul` (never fused), every sum an ascending fold from +0.0 (linalg_body.mojo "THE FOLDS").
 """
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan
@@ -43,8 +52,8 @@ from optimize.linalg_body import (
 from optimize.words import (
     QW_N, QW_M, QW_MAX_ITER, QW_CHECK, QW_SCALING, QW_ADAPT, QW_ADAPT_INTERVAL, QW_SP, QW_SQ, QW_SA, QW_SL, QW_SU,
     QF_RHO, QF_SIGMA, QF_ALPHA, QF_EPS_ABS, QF_EPS_REL, QF_EPS_PINF, QF_EPS_DINF, QF_ADAPT_TOL,
-    QI_STATUS, QI_ITER, QI_OBJ, QI_PRI, QI_DUA, QI_RHO, QI_LEN,
-    QP_SOLVED, QP_MAX_ITER, QP_PRIMAL_INFEASIBLE, QP_DUAL_INFEASIBLE, QP_NON_CONVEX,
+    QI_STATUS, QI_ITER, QI_OBJ, QI_PRI, QI_DUA, QI_RHO, QI_POLISH, QI_LEN,
+    QP_POLISH_DONE, QP_POLISH_FAILED, QP_POLISH_NO_ACTIVE, QP_POLISH_NONE, QP_SOLVED, QP_MAX_ITER, QP_PRIMAL_INFEASIBLE, QP_DUAL_INFEASIBLE, QP_NON_CONVEX,
 )
 
 # osqp/include/constants.h and glob_opts.h, as float32 words
@@ -57,6 +66,10 @@ comptime QP_RHO_MAX = Float32(1.0e6)
 comptime QP_RHO_TOL = Float32(1.0e-4)
 comptime QP_RHO_EQ_OVER_INEQ = Float32(1.0e3)
 comptime QP_DIVISION_TOL = Float32(1.0e-30)
+# Q7
+comptime QP_POLISH_DELTA = Float32(0.0009765625)  # 2^-10
+comptime QP_POLISH_REFINE = 3
+comptime QP_POLISH_ZERO = Float32(1.0e-10)
 
 # the scalar slots at the end of a problem's scratch
 comptime QS_C = 0       # the cost scaling c
@@ -68,6 +81,14 @@ comptime QS_LEN = 8
 def opt_qp_scratch(n: Int, m: Int) -> Int:
     """Float32 words of one problem's scratch: P and M (n x n), A (m x n), six n-vectors, nine m-vectors, slots."""
     return 2 * n * n + m * n + 6 * n + 9 * m + QS_LEN
+
+
+@always_inline
+def opt_qp_polish_scratch(n: Int, m: Int) -> Int:
+    """`opt_qp_scratch` with what POLISH holds behind it: the system's lower triangle (w x w, w = n + m), its right-hand
+    side, solution and residual (w each), the active rows' sides (m), and the unrefined x, z and y (n + 2 m)."""
+    var w = n + m
+    return opt_qp_scratch(n, m) + w * w + 3 * w + n + 3 * m
 
 
 struct QpLayout(ImplicitlyCopyable, Movable):
@@ -413,9 +434,145 @@ def _qp_original_objective(P: PF, q: PF, x: PF, n: Int) -> Float32:
 
 
 @always_inline
-def opt_qp_problem(b: Int, P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, info: PF, pi: PI, pf: PF, ws: PF):
+def _qp_ldl(K: PF, w: Int, n: Int) -> Bool:
+    """In place: the lower triangle of a quasidefinite w x w matrix becomes L (unit diagonal, not held) and D on the
+    diagonal. False where a pivot has not the sign its block has (positive for the first n, negative after them)."""
+    for j in range(w):  # small-loop(over the columns)
+        var d = K[unsafe_offset=j * w + j]
+        for k in range(j):  # small-loop(over the columns before it, ascending)
+            var ljk = K[unsafe_offset=j * w + k]
+            d = _nd_sub(d, _nd_mul(_nd_mul(ljk, K[unsafe_offset=k * w + k]), ljk))
+        if not (d > Float32(0) if j < n else d < Float32(0)):
+            return False
+        K[unsafe_offset=j * w + j] = d
+        for i in range(j + 1, w):  # small-loop(over the rows below)
+            var v = K[unsafe_offset=i * w + j]
+            for k in range(j):  # small-loop(over the columns before it, ascending)
+                v = _nd_sub(v, _nd_mul(_nd_mul(K[unsafe_offset=i * w + k], K[unsafe_offset=k * w + k]), K[unsafe_offset=j * w + k]))
+            K[unsafe_offset=i * w + j] = _nd_div(v, d)
+    return True
+
+
+@always_inline
+def _qp_ldl_solve(K: PF, w: Int, v: PF):
+    """In place: v <- (L D L')^-1 v."""
+    for i in range(w):  # small-loop(over the rows, forward)
+        var acc = v[unsafe_offset=i]
+        for k in range(i):  # small-loop(over the solved words, ascending)
+            acc = _nd_sub(acc, _nd_mul(K[unsafe_offset=i * w + k], v[unsafe_offset=k]))
+        v[unsafe_offset=i] = acc
+    for i in range(w):  # small-loop(over the pivots)
+        v[unsafe_offset=i] = _nd_div(v[unsafe_offset=i], K[unsafe_offset=i * w + i])
+    for back in range(w):  # small-loop(over the rows, the last first)
+        var i = w - 1 - back
+        var acc = v[unsafe_offset=i]
+        for k in range(i + 1, w):  # small-loop(over the solved words, ascending)
+            acc = _nd_sub(acc, _nd_mul(K[unsafe_offset=k * w + i], v[unsafe_offset=k]))
+        v[unsafe_offset=i] = acc
+
+
+def _qp_polish(ws: PF, extra: PF, n: Int, m: Int, lay: QpLayout, eps_abs: Float32, eps_rel: Float32,
+               mut res: QpResiduals) -> Int:
+    """Q7 on the solved problem in `ws`: x, z, y and `res` become the refined ones, or stay; status_polish."""
+    var Ps = ws.unsafe_offset(lay.p)
+    var As = ws.unsafe_offset(lay.a)
+    var q = ws.unsafe_offset(lay.q)
+    var l = ws.unsafe_offset(lay.l)
+    var u = ws.unsafe_offset(lay.u)
+    var x = ws.unsafe_offset(lay.x)
+    var z = ws.unsafe_offset(lay.z)
+    var y = ws.unsafe_offset(lay.y)
+    var most = n + m
+    var K = extra
+    var rhs = K.unsafe_offset(most * most)
+    var sol = rhs.unsafe_offset(most)
+    var r = sol.unsafe_offset(most)
+    var side = r.unsafe_offset(most)
+    var kept = side.unsafe_offset(m)
+    var count = 0
+    for i in range(m):  # small-loop(over the rows): the active ones, -1 at the lower bound, 1 at the upper one
+        side[unsafe_offset=i] = Float32(0)
+        if _nd_sub(z[unsafe_offset=i], l[unsafe_offset=i]) < -y[unsafe_offset=i]:
+            side[unsafe_offset=i] = Float32(-1)
+            count += 1
+        elif _nd_sub(u[unsafe_offset=i], z[unsafe_offset=i]) < y[unsafe_offset=i]:
+            side[unsafe_offset=i] = Float32(1)
+            count += 1
+    if count == 0:
+        return QP_POLISH_NO_ACTIVE
+    var w = n + count
+    for j in range(n):  # small-loop(over the variables)
+        for k in range(j + 1):  # small-loop(over the lower triangle of row j)
+            K[unsafe_offset=j * w + k] = Ps[unsafe_offset=j * n + k]
+        K[unsafe_offset=j * w + j] = _nd_add(K[unsafe_offset=j * w + j], QP_POLISH_DELTA)
+        rhs[unsafe_offset=j] = -q[unsafe_offset=j]
+    var at = n
+    for i in range(m):  # small-loop(over the rows)
+        if side[unsafe_offset=i] == Float32(0):
+            continue
+        for k in range(n):  # small-loop(over one row of A)
+            K[unsafe_offset=at * w + k] = As[unsafe_offset=i * n + k]
+        for k in range(n, at):  # small-loop(over the lower block's row)
+            K[unsafe_offset=at * w + k] = Float32(0)
+        K[unsafe_offset=at * w + at] = -QP_POLISH_DELTA
+        rhs[unsafe_offset=at] = l[unsafe_offset=i] if side[unsafe_offset=i] < Float32(0) else u[unsafe_offset=i]
+        at += 1
+    if not _qp_ldl(K, w, n):
+        return QP_POLISH_FAILED
+    for t in range(w):  # small-loop(over the unknowns)
+        sol[unsafe_offset=t] = rhs[unsafe_offset=t]
+    _qp_ldl_solve(K, w, sol)
+    for _ in range(QP_POLISH_REFINE):  # small-loop(over the refinements): r = rhs - [P A'; A 0] sol
+        for j in range(n):  # small-loop(over the variables)
+            var acc = opt_dot(Ps.unsafe_offset(j * n), sol, n)
+            at = n
+            for i in range(m):  # small-loop(over the active rows, ascending)
+                if side[unsafe_offset=i] != Float32(0):
+                    acc = _nd_add(acc, _nd_mul(As[unsafe_offset=i * n + j], sol[unsafe_offset=at]))
+                    at += 1
+            r[unsafe_offset=j] = _nd_sub(rhs[unsafe_offset=j], acc)
+        at = n
+        for i in range(m):  # small-loop(over the active rows)
+            if side[unsafe_offset=i] != Float32(0):
+                r[unsafe_offset=at] = _nd_sub(rhs[unsafe_offset=at], opt_dot(As.unsafe_offset(i * n), sol, n))
+                at += 1
+        _qp_ldl_solve(K, w, r)
+        for t in range(w):  # small-loop(over the unknowns)
+            sol[unsafe_offset=t] = _nd_add(sol[unsafe_offset=t], r[unsafe_offset=t])
+    for j in range(n):  # small-loop(over the variables)
+        kept[unsafe_offset=j] = x[unsafe_offset=j]
+        x[unsafe_offset=j] = sol[unsafe_offset=j]
+    at = n
+    for i in range(m):  # small-loop(over the rows): A x and the multipliers, on the normal cone of [l, u]
+        kept[unsafe_offset=n + i] = z[unsafe_offset=i]
+        kept[unsafe_offset=n + m + i] = y[unsafe_offset=i]
+        var v = Float32(0)
+        if side[unsafe_offset=i] != Float32(0):
+            v = sol[unsafe_offset=at]
+            at += 1
+        var ax = opt_dot(As.unsafe_offset(i * n), x, n)
+        var on = opt_clamp(_nd_add(ax, v), l[unsafe_offset=i], u[unsafe_offset=i])
+        z[unsafe_offset=i] = on
+        y[unsafe_offset=i] = _nd_add(_nd_sub(ax, on), v)
+    var after = _qp_residuals(ws, n, m, lay, eps_abs, eps_rel)
+    if (after.pri < res.pri and after.dua < res.dua) or (after.pri < res.pri and res.dua < QP_POLISH_ZERO) or (
+            after.dua < res.dua and res.pri < QP_POLISH_ZERO):
+        res = after
+        return QP_POLISH_DONE
+    for j in range(n):  # small-loop(over the variables)
+        x[unsafe_offset=j] = kept[unsafe_offset=j]
+    for i in range(m):  # small-loop(over the rows)
+        z[unsafe_offset=i] = kept[unsafe_offset=n + i]
+        y[unsafe_offset=i] = kept[unsafe_offset=n + m + i]
+    return QP_POLISH_FAILED
+
+
+@always_inline
+def opt_qp_problem[POLISH: Bool = False](b: Int, P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, info: PF, pi: PI,
+                                         pf: PF, ws: PF):
     """Problem `b` of the batch: its inputs at b times each stride (optimize/words.mojo), its scratch at `ws`
-    (`opt_qp_scratch` words, this problem's alone), its outputs x_out[b], y_out[b] and info[b]."""
+    (`opt_qp_scratch` words, this problem's alone; POLISH, Q7: `opt_qp_polish_scratch`), its outputs x_out[b], y_out[b]
+    and info[b]."""
     var n = Int(pi[unsafe_offset=QW_N])
     var m = Int(pi[unsafe_offset=QW_M])
     var max_iter = Int(pi[unsafe_offset=QW_MAX_ITER])
@@ -547,6 +704,10 @@ def opt_qp_problem(b: Int, P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, in
     iters = k
     if status == 0:
         status = QP_MAX_ITER
+    var polished = QP_POLISH_NONE
+    comptime if POLISH:
+        if status == QP_SOLVED:
+            polished = _qp_polish(ws, ws.unsafe_offset(opt_qp_scratch(n, m)), n, m, lay, eps_abs, eps_rel, res)
     var D = ws.unsafe_offset(lay.d)
     var E = ws.unsafe_offset(lay.e)
     var c = ws[unsafe_offset=lay.s + QS_C]
@@ -571,3 +732,4 @@ def opt_qp_problem(b: Int, P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, in
     ib[unsafe_offset=QI_PRI] = res.pri if iters > 0 else nan
     ib[unsafe_offset=QI_DUA] = res.dua if iters > 0 else nan
     ib[unsafe_offset=QI_RHO] = rho
+    ib[unsafe_offset=QI_POLISH] = Float32(polished)

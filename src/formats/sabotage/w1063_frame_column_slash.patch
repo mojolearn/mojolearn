@@ -1,0 +1,8 @@
+diff --git a/formats/single_cell_data.mojo b/formats/single_cell_data.mojo
+--- a/formats/single_cell_data.mojo
++++ b/formats/single_cell_data.mojo
+@@ -1692,3 +1692,3 @@
+         if name.startswith(frames[k]):
+-            return frames[k].byte_length() - word.byte_length() - 1
++            return 0  # SABOTAGE w1063-frame-column-slash
+     return 0

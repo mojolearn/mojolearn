@@ -5,9 +5,7 @@
 spelling restated as plain host code, beside the UNPINNED spelling a fixture
 must separate it from. Written without importing the units they judge."""
 from std.memory import bitcast
-from std.math import fma
 from checks.fixture_rng import splitmix_pair
-from checks.numerics import pinned_mul_f32
 
 
 def seq_sum(v: List[Float32]) -> Float32:
@@ -17,16 +15,24 @@ def seq_sum(v: List[Float32]) -> Float32:
     return s
 
 
-def pair_sum(v: List[Float32], leaf: Int) -> Float32:
-    """DEVIATION 6100 restated: leaves of `leaf` summed in order, then merged
-    as a binary counter merges carries (older on the left), the partial leaf
-    and the stack folded from the newest upward."""
-    var stack = List[Float32]()
+def seq_sum64(v: List[Float32]) -> Float64:
+    """`seq_sum` in binary64."""
+    var s = Float64(0)
+    for x in v:
+        s = s + Float64(x)
+    return s
+
+
+def pair_sum64(v: List[Float32], leaf: Int) -> Float64:
+    """DEVIATION 6100 restated, in binary64: leaves of `leaf` summed in order,
+    then merged as a binary counter merges carries (older on the left), the
+    partial leaf and the stack folded from the newest upward."""
+    var stack = List[Float64]()
     var count = 0
-    var acc = Float32(0)
+    var acc = Float64(0)
     var k = 0
     for x in v:
-        acc = acc + x
+        acc = acc + Float64(x)
         k += 1
         if k == leaf:
             var y = acc
@@ -36,7 +42,7 @@ def pair_sum(v: List[Float32], leaf: Int) -> Float32:
                 c >>= 1
             stack.append(y)
             count += 1
-            acc = Float32(0)
+            acc = Float64(0)
             k = 0
     var i = len(stack) - 1
     while i >= 0:
@@ -89,34 +95,24 @@ def argsort_value(v: List[Float32]) -> List[Int32]:
     return out^
 
 
-def pinned_dot_add(acc: Float32, a: Float32, b: Float32) -> Float32:
-    """DEVIATION 6105: the product rounded, then the add."""
-    var p = pinned_mul_f32(a, b)
-    return acc + p
-
-
-def fused_dot_add(acc: Float32, a: Float32, b: Float32) -> Float32:
-    return fma(a, b, acc)
-
-
-def seq_prefix(w: List[Float32]) -> List[Float32]:
-    """DEVIATION 6107: the CDF as a sequential ascending prefix."""
-    var out = List[Float32]()
-    var s = Float32(0)
+def seq_prefix(w: List[Float32]) -> List[Float64]:
+    """DEVIATION 6107: the CDF as a sequential ascending binary64 prefix."""
+    var out = List[Float64]()
+    var s = Float64(0)
     for x in w:
-        s = s + x
+        s = s + Float64(x)
         out.append(s)
     return out^
 
 
-def refold_prefix(w: List[Float32]) -> List[Float32]:
+def refold_prefix(w: List[Float32]) -> List[Float64]:
     """The unpinned spelling: each prefix re-summed from the newest term back."""
-    var out = List[Float32]()
+    var out = List[Float64]()
     for i in range(len(w)):
-        var s = Float32(0)
+        var s = Float64(0)
         var j = i
         while j >= 0:
-            s = s + w[j]
+            s = s + Float64(w[j])
             j -= 1
         out.append(s)
     return out^

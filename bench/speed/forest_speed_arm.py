@@ -211,13 +211,13 @@ OUR_ENTRY_POINTS = {
           " -> extratrees/ via libmojolearn_core",
     "iforest": "mojolearn.IsolationForest()"
                " -> isolation_forest/ via libmojolearn_core",
-    "gbdt-rank-yetirank": "mojolearn.GradientBoosting(loss='YetiRank',"
+    "gbdt-rank-yetirank": "mojolearn.GradientBoosting(loss_function='YetiRank',"
                           " grow_policy='SymmetricTree').fit(X, y, group_id=qid)"
                           " -> gbdt/ via libmojolearn_core",
-    "gbdt-rank-pairlogit": "mojolearn.GradientBoosting(loss='PairLogit',"
+    "gbdt-rank-pairlogit": "mojolearn.GradientBoosting(loss_function='PairLogit',"
                            " grow_policy='SymmetricTree').fit(X, y, group_id=qid)"
                            " -> gbdt/ via libmojolearn_core",
-    "gbdt-multiclass": "mojolearn.GradientBoosting(loss='MultiClass',"
+    "gbdt-multiclass": "mojolearn.GradientBoosting(loss_function='MultiClass',"
                        " grow_policy='SymmetricTree') -> gbdt/ via libmojolearn_core",
     "gbdt-categorical": "mojolearn.GradientBoosting(grow_policy='Lossguide',"
                         " cat_features=[...]) -> gbdt/ via libmojolearn_core",
@@ -255,10 +255,10 @@ def our_gbdt_arm(lane, cfg, data, extra=None):
     These explicit controls are shared with the CatBoost arm. Other defaults
     and searcher dispatch can differ; this is not algorithm equivalence:
 
-        n_estimators <- iterations       max_depth   <- depth
+        iterations                       depth
         learning_rate                    l2_leaf_reg <- reg lambda
         border_count (BORDERS, not bins) grow_policy
-        bootstrap_type='No'              random_state <- random_seed
+        bootstrap_type='No'              random_seed
 
     `boost_from_average` is passed explicitly since 2026-09-29 (same seed,
     same tuning parameters): True for RMSE and False for Logloss, the
@@ -284,15 +284,15 @@ def our_gbdt_arm(lane, cfg, data, extra=None):
             "covtype2 or year instead of a 7-class task"
         )
     params = dict(
-        n_estimators=cfg["n_estimators"],
-        max_depth=cfg["max_depth"],
+        iterations=cfg["n_estimators"],
+        depth=cfg["max_depth"],
         learning_rate=cfg["learning_rate"],
         l2_leaf_reg=cfg["l2"],
         border_count=cfg["borders"],
-        random_state=cfg["seed"],
+        random_seed=cfg["seed"],
         bootstrap_type="No",                 # DEVIATION 1833
         grow_policy=cfg["grow_policy"],
-        loss=task_loss or ("RMSE" if data.task == "regression" else "Logloss"),
+        loss_function=task_loss or ("RMSE" if data.task == "regression" else "Logloss"),
         # SAME SEED, SAME TUNING PARAMETERS (speed_gbdt_arm.lane_config): every
         # knob the opponents also have, set to the value they are given
         max_leaves=cfg["max_leaves"],        # 2 ** depth, accepted off Lossguide
@@ -323,7 +323,7 @@ def our_gbdt_arm(lane, cfg, data, extra=None):
     if cfg.get("min_split_gain") is not None:
         params["min_split_gain"] = cfg["min_split_gain"]
     if cfg.get("min_child_hessian") is not None:
-        params["min_child_hessian"] = cfg["min_child_hessian"]
+        params["min_child_weight"] = cfg["min_child_hessian"]
     bfa = spec.boost_from_average_for(data)
     if bfa is not None:
         params["boost_from_average"] = bfa
@@ -522,9 +522,8 @@ def _our_sync():
 def _our_score(model, data):
     """Scored exactly like every opponent, through the same helper, on the
     same held-out rows. Our surface is scikit-learn-shaped on purpose, and
-    the one place it is not -- `GradientBoosting.predict` returns RAW SCORES
-    for every loss, as CatBoost's does -- is handled by scoring through
-    `predict_proba`, which applies the link, for the classification tasks."""
+    a classification task is scored through `predict_proba`, a regression one through
+    `predict`, whose default for RMSE is the raw score."""
     view = _TestView(data)
     return spec.score_sklearn_like(model, view)
 

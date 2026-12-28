@@ -27,7 +27,7 @@ from core.fn_f5_shared import f5_text_field
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
 from core.result_store import ResultArray
 from optimize.direct_body import (
-    PQ_LEN, PQ_N, PQ_PLAN, PQ_ROOM, PQ_RULES, PQ_RULE_COUNT, PQ_SIDES, PQ_SLOTS, PS_LEN, pool_scratch,
+    PQ_DROP, PQ_LEN, PQ_N, PQ_PLAN, PQ_ROOM, PQ_RULES, PQ_RULE_COUNT, PQ_SIDES, PQ_SLOTS, PS_LEN, pool_scratch,
 )
 from optimize.fn_shared import opt_put, opt_put_flag, opt_put_int, opt_put_one
 from optimize.global_fn_entry import _finite, _pairs, _two_sides, _vector
@@ -71,6 +71,7 @@ struct _Criteria(Movable):
     var every: Bool
     var local: Int
     var ftol: Float64
+    var drop: Bool   # infty_constraints=False: a forbidden point leaves the sample
 
     def __init__(out self, call: SearchCall, mut notes: SearchNotes) raises:
         var o = SearchOptions(call)
@@ -84,12 +85,12 @@ struct _Criteria(Movable):
         self.every = o.number("minimize_every_iter", 1.0) != 0.0
         self.local = o.whole("local_iter", 0)
         self.ftol = o.number("ftol", -1.0)
-        if o.number("infty_constraints", 1.0) == 0.0:
-            raise Error("NotImplementedError: " + call.where + ": options['infty_constraints'] must be True: a point the "
-                        + "constraints forbid stays in the sample, with an infinite value")
-        if o.number("symmetry", 0.0) != 0.0:
-            raise Error("NotImplementedError: " + call.where + ": options['symmetry'] must be False: the whole box is "
-                        + "searched")
+        # (read by a sequence's triangulation alone, as in scipy: a complex keeps its vertices)
+        self.drop = o.number("infty_constraints", 1.0) == 0.0
+        # scipy 1.18.1 hands its complex the bounds as an array, whose row is a new object each time it is read, so
+        # `Complex.triangulate`'s test that two symmetric variables have the same bounds always finds them different and
+        # gives each variable both of its sides: the whole box is triangulated whatever `symmetry` is, and so it is here
+        o.unread("symmetry")
         if o.number("maxtime", 0.0) != 0.0:
             raise Error("NotImplementedError: " + call.where + ": options['maxtime'] is not available: an answer never "
                         + "depends on the clock; use maxiter, maxfev or maxev")
@@ -497,6 +498,7 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
         q[PQ_RULES] = Int32(block_put(a, rules))
         q[PQ_SIDES] = Int32(block_put(a, sides))
         q[PQ_RULE_COUNT] = Int32(len(sides) // 2)
+        q[PQ_DROP] = Int32(1 if c.drop else 0)
         rule_words = n + len(sides) // 2 + plan_slots(rules)
     var short = False
     var s = _sample[DEVICE](call, a, q, n, more, planned, open, len(plan) + n, len(rules), rule_words, short)

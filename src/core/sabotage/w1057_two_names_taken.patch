@@ -1,0 +1,10 @@
+--- a/core/member_param_aliases.mojo
++++ b/core/member_param_aliases.mojo
+@@ -111,6 +111,5 @@
+             given_as[at] = keys[k].copy()
+             continue
+-        raise Error("ValueError: " + name + " was given twice, as " + given_as[at] + " and " + keys[k]
+-            + "; give one of them")
++        out.values[at] = values[k].copy()  # SABOTAGE w1057-two-names-taken: the last of two names of one parameter wins
+     out.changed = True
+     return out^

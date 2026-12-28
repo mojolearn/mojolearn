@@ -38,7 +38,7 @@ A query's answer is kept in the state until the caller has copied it (THE RESULT
 from std.math import isfinite
 from std.memory import unsafe_memcpy
 from cluster.clext_words import CX_KIND_BALLTREE, CX_METRIC_PERIODIC, CX_TREE_WORDS, cx_estimator_name
-from cluster.rows_moved import tree_rows_moved
+from cluster.neighbor_search import tree_rows_moved
 from cluster.space_tree import (
     SpaceTree, TREE_R_EACH, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_density,
     space_tree_knn, space_tree_pairs, space_tree_radius, space_tree_scan_density, space_tree_scan_knn,
@@ -209,12 +209,12 @@ def tree_take(kind: Int, words: _F64P, count: Int) raises -> TreeState:
     var tail = count
     if words[unsafe_offset=4] != 0.0:
         if words[unsafe_offset=4] != 1.0:
-            raise Error("mojolearn: internal error (please report it): a tree's sample_weight travels as its values")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a tree's sample_weight travels as its values")
         var held = Int(words[unsafe_offset=5]) * Int(words[unsafe_offset=6])
         var packed = (held + 1) // 2
         tail = count - packed
         if held < 1 or tail < CX_TREE_WORDS:
-            raise Error("mojolearn: internal error (please report it): a tree's sample_weight words end early")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a tree's sample_weight words end early")
         state.weights = member_words_take_f32(Int(words), tail, held)
     var code = Int(words[unsafe_offset=2])
     var missing = MSPACE_FORM_NONE
@@ -251,7 +251,7 @@ def tree_minkowski_code(p: Float64) -> Int:
 
 
 def _moved[DEVICE: Bool](space: MetricSpace, rows: List[Float32], n: Int, d: Int) raises -> List[Float32]:
-    """`rows` in the metric's space (`space` holds a map), moved on the column: cluster/rows_moved.mojo's one body
+    """`rows` in the metric's space (`space` holds a map), moved on the column: cluster/neighbor_search.mojo's one body
     (lane w997: the statements moved there, so HDBSCAN's metric_params reads them without this estimator)."""
     return tree_rows_moved[DEVICE](space, rows, n, d)
 

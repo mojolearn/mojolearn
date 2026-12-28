@@ -1,0 +1,10 @@
+diff --git a/core/member_partial_classes.mojo b/core/member_partial_classes.mojo
+--- a/core/member_partial_classes.mojo
++++ b/core/member_partial_classes.mojo
+@@ -662,5 +662,5 @@
+     var first = len(known) == 0
+-    if first and not has and not takes_classes:
++    if first and has and not takes_classes:  # SABOTAGE w1065-rnn-labels-partial-refused: classes= is asked for
+         table.append(member_labels_indicator(y, est, codes))
+         return table[0].count()
+     if first and not has:

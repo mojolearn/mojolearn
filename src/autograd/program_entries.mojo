@@ -230,9 +230,6 @@ def program_fit_native[E: Exec & Movable & Deinitable, KIND: Int](
     GradScaler's state: the loop's SCALED instance (train_program_scaled).
     Lane driver-gaps: `period` (a ProgramFitPeriod address, autograd/program_runtime.mojo) and `array_first` (THE
     ARRAY POSITION a resumed fit starts at), as train_program_control's."""
-    if scaler_address != 0 and (period != 0 or array_first != 0):
-        raise Error("NotImplementedError: Program.fit(grad_scaler=) trains whole epochs without checkpoint_every and "
-                    + "starts at an epoch boundary")
     var srcs = List[CastIn]()
     var shapes = List[ShapeN]()
     for k in range(len(owners)):  # driver-loop: over borrowed input descriptors
@@ -244,7 +241,8 @@ def program_fit_native[E: Exec & Movable & Deinitable, KIND: Int](
     var s = ops_session[E, KIND](sid)
     if scaler_address != 0:
         var scaled = train_program_scaled(s[], pid, srcs, shapes, target, kind, delta, opt, params, count, batch,
-                                          shuffle, seed_word, curve, scaler_address)
+                                          shuffle, seed_word, curve, scaler_address, tol, n_iter_no_change, period,
+                                          array_first)
         _ = owners^
         _ = target_owners^
         return scaled
@@ -262,10 +260,11 @@ def program_fit_extras[E: Exec & Movable & Deinitable, KIND: Int](
     var val_owners: List[ProgramInput], var val_target_owners: List[ProgramInput],
     kind: Int, delta: Float32, opt: Int, params: List[Int], count: Int, batch: Int, shuffle: Bool,
     seed_word: UInt64, curve: FP, tol: Float32, n_iter_no_change: Int, mut extras: FitExtras,
+    scaler_address: Int = 0,
 ) raises -> Tuple[Int, Int, Int]:
     """Program.fit with schedule= and / or validation= (lane scvi-2): `program_fit_native` with the held-out
     arrays converted into `extras` (autograd/program_runtime.mojo FitExtras) and Program.fit's EXTRAS instance.
-    Fits without those keywords never reach this entry."""
+    Fits without those keywords never reach this entry. Lane w1065: `scaler_address` as program_fit_native's."""
     var srcs = List[CastIn]()
     var shapes = List[ShapeN]()
     for k in range(len(owners)):  # driver-loop: over borrowed input descriptors
@@ -281,7 +280,7 @@ def program_fit_extras[E: Exec & Movable & Deinitable, KIND: Int](
             extras.val_target = val_target_owners[0].src
     var s = ops_session[E, KIND](sid)
     var ran = train_program_extras(s[], pid, srcs, shapes, target, kind, delta, opt, params, count, batch, shuffle,
-                                   seed_word, curve, tol, n_iter_no_change, extras)
+                                   seed_word, curve, tol, n_iter_no_change, extras, scaler_address=scaler_address)
     _ = owners^
     _ = target_owners^
     _ = val_owners^
@@ -306,14 +305,14 @@ struct ProgramSourceFit(Movable):
 
 def program_fit_source[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, mut src: BatchSource, kind: Int, delta: Float32, opt: Int, params: List[Int],
-    count: Int, max_steps: Int, curve: FP, condition_id: Int, otherwise_id: Int,
+    count: Int, max_steps: Int, curve: FP, condition_id: Int, otherwise_id: Int, scaler_address: Int = 0,
 ) raises -> ProgramSourceFit:
     """Train program `pid` on the batches of the opened source `src` from its consumed position (lane
     batch-source). The caller owns the source and keeps it open across calls (the handle's native owner, lane
     fr2-followups: autograd/batch_source.mojo THE OWNER), so a call costs O(its batches), never a reopen.
-    Returns the counts and the consumed position."""
+    Returns the counts and the consumed position. Lane w1065: `scaler_address` as program_fit_native's."""
     var s = ops_session[E, KIND](sid)
     var branches = train_program_source(s[], pid, src, kind, delta, opt, params, count, max_steps, curve,
-                                        condition_id, otherwise_id)
+                                        condition_id, otherwise_id, scaler_address)
     var at = batch_source_saved[E.IS_DEVICE](src)
     return ProgramSourceFit(branches, at[0], at[1], src.fingerprint)

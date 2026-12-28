@@ -1,0 +1,10 @@
+diff --git a/autograd/program_runtime.mojo b/autograd/program_runtime.mojo
+--- a/autograd/program_runtime.mojo
++++ b/autograd/program_runtime.mojo
+@@ -893,5 +893,5 @@
+         ref r = s.opt_states[states[j]]
+         if len(amp.blocks) == 0:
+-            r.t = Int(w[AMP_CELL_TAKEN])
++            r.t = 0  # SABOTAGE w1065: a scaled fit forgets the steps it took
+             r.pw1 = w[AMP_CELL_PW1]
+             r.pw2 = w[AMP_CELL_PW2]

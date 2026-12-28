@@ -191,7 +191,7 @@
         {"key": "X", "dtype": "F64", "rows": 3, "cols": 1, "data": [0.1, 0.5, 0.9]},
         {"key": "y", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 0]}
       ],
-      "refusal": "NotImplementedError: mojolearn: mutual_info supports 1 <= n_neighbors <= 32"
+      "refusal": "ValueError: The 'n_neighbors' parameter of mutual_info_classif must be an int in the range [1, inf). Got 0 instead."
     },
     {
       "function": "feature_selection.mutual_info_regression",

@@ -10,7 +10,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
 from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from astro.plan import ASTRO_NATIVE_ABI_NAME, ASTRO_OP_NUMERIC_MODE, F_LEN, astro_native_words
+from astro.plan import ASTRO_MOST_FLOATS, ASTRO_NATIVE_ABI_NAME, ASTRO_OP_NUMERIC_MODE, astro_native_words
 from astro.device import astro_run_device
 
 
@@ -27,7 +27,7 @@ def astro_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]
 def astro_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     # the one entry body (core/native_descriptor_call.mojo native_descriptor_entry; lane dedup-core, 2026-12-10)
-    return native_descriptor_entry(astro_native_operation, "astro", F_LEN, op, aa, na, pp, np, ff, nf, result,
+    return native_descriptor_entry(astro_native_operation, "astro", ASTRO_MOST_FLOATS, op, aa, na, pp, np, ff, nf, result,
                                    context, sink)
 
 

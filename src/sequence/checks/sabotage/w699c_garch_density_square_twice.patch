@@ -1,7 +1,7 @@
 diff --git a/sequence/garch.mojo b/sequence/garch.mojo
 --- a/sequence/garch.mojo
 +++ b/sequence/garch.mojo
-@@ -179,7 +179,9 @@
+@@ -262,7 +262,9 @@
          var z = mul(div(mul(x, x), v), dist.inv)
          return add(add(dist.k0, ftz(identical_log(v))), mul(dist.c1, ftz(identical_log1p(z))))
      else:
@@ -11,4 +11,4 @@ diff --git a/sequence/garch.mojo b/sequence/garch.mojo
 +        return add(add(LOG_2PI, ftz(identical_log(v))), add(q, q))
 
 
- @always_inline
+ #: Simpson's intervals of `garch_skewt_lower`, whose integrand is smooth over at most one scale of the density

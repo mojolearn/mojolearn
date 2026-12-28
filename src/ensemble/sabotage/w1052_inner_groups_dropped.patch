@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -8742,7 +8742,7 @@
+     # (`unscored`) hands each fold's to the search it fits
+     var handed_groups = List[Float64]()
+     if not slot[].unscored:
+-        handed_groups = plan.step_weights.take_groups()
++        _ = plan.step_weights.take_groups()  # SABOTAGE w1052-inner-groups-dropped: the search's splitter is given none
+     # THE SPLITTER CV and a user's index list (lane mf-search4b item 6): the
+     # folds of this fit's rows, as Stacking's and Calibrated's (`_split_folds`;
+     # the user's are the entry's typed folds), handed to the RUN.

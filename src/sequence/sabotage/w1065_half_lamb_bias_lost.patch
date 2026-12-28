@@ -1,0 +1,10 @@
+diff --git a/sequence/half_adafactor.mojo b/sequence/half_adafactor.mojo
+--- a/sequence/half_adafactor.mojo
++++ b/sequence/half_adafactor.mojo
+@@ -180,5 +180,5 @@
+         var denom = _rnd[S, _A](_div[_A](_rnd[S, _A](_sqrt[_A](v)), _lda[_A](a.p1, 4)))
+         denom = _rnd[S, _A](_add[_A](denom, _lda[_A](a.p1, 5)))
+-        var u = _rnd[S, _A](_div[_A](_rnd[S, _A](_div[_A](m, _lda[_A](a.p1, 6))), denom))
++        var u = _rnd[S, _A](_div[_A](m, denom))  # SABOTAGE w1065-half-lamb-bias-lost: the mean is not corrected
+         var decay = _lda[_A](a.p1, 7)
+         if decay != Float32(0.0):

@@ -28,6 +28,7 @@ from x_prep.dsort import sort_cols_device, sort_scratch_words
 from x_prep.ddict import dict_inverse_device, dict_inverse_scratch_words, unique_runs_device, unique_runs_scratch_words
 from x_prep.dradix import RADIX_SORT, IDN_XPREP_RADIX, RADIX_MIN_ROWS, radix_sort_cols_device, radix_scratch_words
 from x_prep.dmi import mi_cd_device, mi_w_words, mi_scratch_words
+from x_prep.mutual_info import MAX_K
 # TOMBSTONE: MOJOLEARN_AFCL_P03 (never-run Apple FAST programme card) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5f02f5b9e3.
 # Restore: git apply experiments/removed/MOJOLEARN_AFCL_P03.patch
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFCL_P03: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
@@ -675,14 +676,15 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
         if total <= 0:
             continue
         var qp = dq.unsafe_ptr().unsafe_offset(s * STAGE_INTS + 2)
+        # (more than MAX_K neighbours: none of the three sorted forms, the generic launch and its wide units)
         comptime if MI_CLF_RANKMAJOR:
-            if op == OP_MI_CD:
+            if op == OP_MI_CD and Int(host_q.unsafe_load(s * STAGE_INTS + 7)) <= MAX_K:
                 var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
                 _mi_cd_device_rank_arm(ctx, df, dmw, dmu, dq, s * STAGE_INTS + 2, total, Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]),
                                        Int(hq[unsafe_offset=0]), Int(hq[unsafe_offset=7]))
                 continue
         comptime if MI_REG_SORTED:
-            if op == OP_MI_CC:
+            if op == OP_MI_CC and Int(host_q.unsafe_load(s * STAGE_INTS + 6)) <= MAX_K:
                 # q = [Z, n, d, Y, k, TERM, ZS, YS]
                 var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
                 # TOMBSTONE: MOJOLEARN_MI_REG_RANKMAJOR (FAST+Apple opt-in arm, EXP:377 OPEN, no A/B recorded) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 6a50f39dd3.
@@ -692,7 +694,7 @@ def run_program_device_ptr(host_f: FP, arena_len: Int, host_q: IP, stages: Int, 
                 continue
         # TOMBSTONE: MOJOLEARN_MI_FAST_FOLDS (DROP speed + quality) deleted 2026-10-09 on lane/owed-deletions-D2;
         # code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_MI_FAST_FOLDS.patch
-        if op == OP_MI_CD:
+        if op == OP_MI_CD and Int(host_q.unsafe_load(s * STAGE_INTS + 7)) <= MAX_K:
             var hq = host_q.unsafe_offset(s * STAGE_INTS + 2)
             mi_cd_device(ctx, df, dmw, dmu, dq, s * STAGE_INTS + 2, total, Int(hq[unsafe_offset=1]), Int(hq[unsafe_offset=2]), Int(hq[unsafe_offset=0]),
                          Int(hq[unsafe_offset=7]))

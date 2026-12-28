@@ -105,7 +105,7 @@ from x_prep.scorecard import SC_COV_HC2, ScF, sc_logit_conf_int, sc_ndtri
 from core.class_weight_plan import class_weight_text_key
 from core.member_class_weight import member_cw_counts
 from core.member_schema_types import SCHEMA_VALUE_DICT, SCHEMA_DICT_NAMES
-from x_prep.scorecard_mlogit import sc_mlogit_llnull
+from x_prep.scorecard import sc_mlogit_llnull
 from x_prep.scorecard_table import SC_OP_MLOGIT
 # woe_binning's options (user_splits, user_splits_fixed, class_weight, outlier_detector, split_digits, cat_unknown)
 from x_prep.common import canon, key
@@ -1748,9 +1748,11 @@ def _logistic_inference(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) rai
     var alpha = f[unsafe_offset=0]
     if not (alpha > 0.0 and alpha < 1.0):
         raise Error("ValueError: logistic_inference: alpha must be in (0, 1)")
-    if cov_type >= SC_COV_HC2 and (rows_of != 1 or model.weights.kind != SCHEMA_VALUE_NONE):
-        raise Error("NotImplementedError: logistic_inference: cov_type '" + _cov_word(cov_type) + "' takes a two-class fit "
-                    + "without class_weight (its leverages are of that fit's weighted regression); use 'HC0' or 'HC1'")
+    if cov_type >= SC_COV_HC2 and rows_of != 1:
+        # (statsmodels 0.15.0 gives an MNLogit no leverage either: its results have no cov_HC2 or cov_HC3, and base/covtype.py
+        # then answers HC0's `cov_white_simple` under the name asked for. A name runs what it names here, or says so)
+        raise Error("NotImplementedError: logistic_inference: cov_type '" + _cov_word(cov_type) + "' takes a two-class fit: a "
+                    + "record of a multinomial one has no single leverage. Use 'HC0' or 'HC1'")
     var vec = List[Float32](length=6 * k, fill=Float32(0.0))
     var f_cov = field_bytes(k * k, MEMBER_F32)
     var scal = List[Float32](length=SC_LOGIT_SCALARS + 1, fill=Float32(0.0))

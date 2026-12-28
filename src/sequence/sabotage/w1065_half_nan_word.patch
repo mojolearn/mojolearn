@@ -1,0 +1,11 @@
+diff --git a/sequence/half_optim.mojo b/sequence/half_optim.mojo
+--- a/sequence/half_optim.mojo
++++ b/sequence/half_optim.mojo
+@@ -215,6 +215,6 @@
+     h.run[0].wait()
+     h.resident = True
+-    comptime if NAN_CANON_ON:
++    comptime if NAN_CANON_ON and _STATE == 0:  # SABOTAGE w1065-half-nan-word: a NaN keeps the processor's word
+         for q in range(len(h.pieces)):  # driver-loop: over the group's pieces
+             var piece = h.pieces[q]
+             if piece.code == MEMBER_BF16:

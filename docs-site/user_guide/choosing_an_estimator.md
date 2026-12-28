@@ -7,9 +7,9 @@ Every estimator follows the scikit-learn conventions: construct it with hyperpar
 | Task | Try first | Also available | Guide |
 |---|---|---|---|
 | Classify rows of tabular data | `RandomForestClassifier`, `GradientBoostingClassifier` (two classes) | `ExtraTreesClassifier`, `LogisticRegression`, `SVC`, `KNeighborsClassifier` | [Trees and gradient boosting](trees.md) |
-| Classify into more than two classes with boosting | `GradientBoosting` with `loss="MultiClass"` | `RandomForestClassifier` | [Trees and gradient boosting](trees.md) |
+| Classify into more than two classes with boosting | `GradientBoosting` with `loss_function="MultiClass"` | `RandomForestClassifier` | [Trees and gradient boosting](trees.md) |
 | Predict a number | `GradientBoostingRegressor`, `RandomForestRegressor` | `Ridge`, `LinearRegression`, `SVR`, `KernelRidge` | [Trees and gradient boosting](trees.md), [Linear models](linear.md) |
-| Rank items within groups | `GradientBoosting` with `loss="YetiRank"` or `loss="PairLogit"` | `GradientBoosting` with `loss="QueryRMSE"` | [Trees and gradient boosting](trees.md) |
+| Rank items within groups | `GradientBoosting` with `loss_function="YetiRank"` or `loss_function="PairLogit"` | `GradientBoosting` with `loss_function="QueryRMSE"` | [Trees and gradient boosting](trees.md) |
 | Fit an interpretable linear model | `Ridge`, `LogisticRegression` | `Lasso`, `ElasticNet`, `RidgeCV`, `LassoCV` | [Linear models](linear.md) |
 | Predict with an uncertainty estimate | `GaussianProcessRegressor` | `GaussianProcessClassifier`, `BayesianRidge` | [Gaussian processes](gaussian_process.md) |
 | Group similar rows | `KMeans` | `MiniBatchKMeans`, `GaussianMixture`, `DBSCAN`, `HDBSCAN` | [Clustering](clustering.md) |

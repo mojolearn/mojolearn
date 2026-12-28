@@ -78,6 +78,7 @@ from max.gpu.sync import barrier
 from core.identity_trace import IdentityTrace
 from core.device_fold import device_sum_i32
 from metrics.checks.pinned_distance import l2sqrt_unexpanded
+from core.trust_cells import trust_first_place, trust_given_distance
 from metrics.checks.pinned_sum import (
     PINNED_SUM_TPB,
     linear_block_id,
@@ -118,8 +119,17 @@ comptime IDN_TRUST_NO_STAGE = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL) or CF_I
 comptime TRUST_MAX_K = 256
 
 
+@always_inline
+def _trust_distance[GIVEN: Bool](x: MutPointer[Float32, MutAnyOrigin], row: Int, other: Int, m: Int) -> Float32:
+    """The euclidean distance of two rows of X, or (GIVEN) their entry of a distance matrix."""
+    comptime if GIVEN:
+        return trust_given_distance(x.unsafe_load(row * m + other), other == row)
+    else:
+        return l2sqrt_unexpanded(x, row, other, m)
+
+
 def trust_rank_kernel[
-    block_size: Int
+    block_size: Int, GIVEN: Bool = False
 ](
     x: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,
@@ -151,14 +161,14 @@ def trust_rank_kernel[
         while e < k1:
             var idx = Int(emb_ind.unsafe_load(row * k1 + e))
             e_idx[unsafe_offset = e] = Int32(idx)
-            d_e[unsafe_offset = e] = l2sqrt_unexpanded(x, row, idx, m)
-            counts[unsafe_offset = e] = Int32(0)
+            d_e[unsafe_offset = e] = _trust_distance[GIVEN](x, row, idx, m)
+            counts[unsafe_offset = e] = trust_first_place[GIVEN](d_e[unsafe_offset = e])
             e += block_size
         barrier()
         # every thread walks j = tid, tid + block_size, ... and counts
         var j = tid
         while j < n:
-            var dj = l2sqrt_unexpanded(x, row, j, m)
+            var dj = _trust_distance[GIVEN](x, row, j, m)
             for q in range(k1):
                 var de = d_e[unsafe_offset = q]
                 var ei = Int(e_idx[unsafe_offset = q])
@@ -233,10 +243,14 @@ def trustworthiness_rank_sum_dx(
     grid_x_override: Int,
     want_idx: Bool = True,
     emb_dev_addr: Int = 0,
+    given: Bool = False,
 ) raises -> Tuple[Int64, List[UInt32]]:
     """`trustworthiness_rank_sum` over X already on the device (`x_dev`,
     n x m row-major on `ctx`): the resident form of the `_mojolearn_metrics`
     entry reads X in place (metrics/slot_entry_device.mojo).
+
+    `given` (lane w1050): `x_dev` holds the n x n distances of the rows of X
+    (m = n) by another metric, or the caller's precomputed ones.
 
     `emb_dev_addr` (lane vdf-xm-wire): when not 0, X_embedded is ALSO on the
     device (n x d float32 at that device address on `ctx`, a resident slot)
@@ -320,16 +334,23 @@ def trustworthiness_rank_sum_dx(
     ctx.synchronize()
     var gx = n if grid_x_override <= 0 else grid_x_override
     var gy = ceildiv(n, gx)
-    if block_size_is_64:
+    # the arguments of whichever launch below runs (their buffers are named again after the fold's wait)
+    var x_at = x_dev.unsafe_ptr()
+    var emb_at = emb.unsafe_ptr()
+    var partials_at = partials.unsafe_ptr()
+    if given:
+        ctx.enqueue_function[trust_rank_kernel[PINNED_SUM_TPB, True]](
+            x_at, Int32(n), Int32(m), emb_at, Int32(k1), partials_at,
+            grid_dim=(gx, gy, 1), block_dim=(PINNED_SUM_TPB, 1, 1),
+        )
+    elif block_size_is_64:
         ctx.enqueue_function[trust_rank_kernel[64]](
-            x_dev.unsafe_ptr(), Int32(n), Int32(m), emb.unsafe_ptr(),
-            Int32(k1), partials.unsafe_ptr(),
+            x_at, Int32(n), Int32(m), emb_at, Int32(k1), partials_at,
             grid_dim=(gx, gy, 1), block_dim=(64, 1, 1),
         )
     else:
         ctx.enqueue_function[trust_rank_kernel[PINNED_SUM_TPB]](
-            x_dev.unsafe_ptr(), Int32(n), Int32(m), emb.unsafe_ptr(),
-            Int32(k1), partials.unsafe_ptr(),
+            x_at, Int32(n), Int32(m), emb_at, Int32(k1), partials_at,
             grid_dim=(gx, gy, 1), block_dim=(PINNED_SUM_TPB, 1, 1),
         )
     # lane cgr4-download-loop: the rank sum folds on the device (an exact

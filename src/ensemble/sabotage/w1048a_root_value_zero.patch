@@ -1,0 +1,9 @@
+--- a/ensemble/forest_absolute_plan.mojo
++++ b/ensemble/forest_absolute_plan.mojo
+@@ -517,5 +517,5 @@
+             for o in range(n_out):  # small-loop(the outputs)
+                 self.trees[t].sad[o] = self.det[d + ABS_DETAIL_SIDE * o + 1]
+-                self.trees[t].value[o] = self._median(self.det[d + ABS_DETAIL_SIDE * o + 2], o)
++                self.trees[t].value[o] = Float32(0)  # SABOTAGE w1048a-root-value-zero: a tree's root answers 0, not its median
+             var fraction = self.params.min_weight_fraction
+             if fraction > 0.0:

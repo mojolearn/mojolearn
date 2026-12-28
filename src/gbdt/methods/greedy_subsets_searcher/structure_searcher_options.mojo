@@ -180,7 +180,7 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
             )
         if self.max_depth < 1:
             raise Error(
-                String("max_depth must be at least 1, got ")
+                String("the depth of a tree must be at least 1, got ")
                 + String(self.max_depth)
             )
         # `catboost_options.cpp:993-1001`: every policy but Lossguide is

@@ -37,6 +37,7 @@ from core.member_abi import MEMBER_I64, member_dtype_bytes
 from core.member_dtypes import member_dtype_npy
 from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_schema_cache import schema_estimator_ref
+from core.member_param_aliases import schema_seed_name
 from core.member_host_params import member_host_param_value
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -63,9 +64,8 @@ comptime RECIPE_ADDRESSES = 9
 comptime RECIPE_INTS = 23
 comptime RECIPE_FLOATS = 0
 comptime RECIPE_OPERATIONS_TEXT = "0 recipe -"
-#: _verify_recipe.py FORMAT, NOT_PARAMS, SEED_PARAM
+#: _verify_recipe.py FORMAT, NOT_PARAMS
 comptime RECIPE_FORMAT = "mojolearn.recipe.v1"
-comptime RECIPE_SEED_PARAM = "random_state"
 #: the C state table's family of Sequential (core/member_families.mojo NN_SEQUENTIAL; WIRE_WAVE1_CONTRACT.md A1)
 comptime RECIPE_FAMILY_NN_SEQUENTIAL = 63
 
@@ -285,6 +285,7 @@ def _recipe(a: _IntP, q: _IntP) raises -> String:
     else:
         # ---- the model: get_params(deep=False) without NOT_PARAMS; random_state is the recipe's seed
         ref e = schema_estimator_ref(record.index)[]
+        var seed_name = schema_seed_name(e)  # (its random_state, under the class's own name for it)
         var names = List[String]()
         for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per call)
             if e.params[j].name != "device":
@@ -300,7 +301,7 @@ def _recipe(a: _IntP, q: _IntP) raises -> String:
         var what = "the parameters of " + name
         for j in range(len(names)):  # small-loop(the parameters, once per call)
             var node = _value_node(doc, member_host_param_value(record, names[j]), what)
-            if names[j] == RECIPE_SEED_PARAM:
+            if names[j] == seed_name:
                 seed = node
             else:
                 json_put(doc, params, names[j], node)

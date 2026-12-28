@@ -279,8 +279,7 @@ static double fx_normal(uint64_t *s) {
  * normal data the fitted nu is large and the t fit's maximized log-likelihood is the normal fit's to within 0.01 per
  * observation (the t fit can only gain the likelihood-ratio half chi-square of one extra parameter, a few units, and
  * the bound nu <= 500 costs O(n / nu)); nu lies inside arch's bounds [2.05, 500] (sequence/garch.mojo); params_ gains
- * nu as its last column (arch's order). arch's spellings are lower-cased ('T' is 't'); skew-t is refused in
- * sequence/xseq_forecast_run.mojo `forecast_run_garch_dist_code`'s words, an unknown name in arch's. */
+ * nu as its last column (arch's order). arch's spellings are lower-cased ('T' is 't'). */
 static void fx_garch_t_case(void) {
     enum { N = 1000 };
     static float y[N];
@@ -313,8 +312,8 @@ static void fx_garch_t_case(void) {
     CHECK(isfinite(fc[0]) && fc[0] > 0.0f, "GARCH(dist='t').forecast(1) %g", fc[0]);
     OK(mojolearn_member_free(family, sn));
     OK(mojolearn_member_free(family, st));
-    /* lane csmoke2-b: dist='skewt', dist='laplace' and power=nan refused at construction are the member cases
-       csmoke_b.p3fcstx_garch_t_case_skewt, _laplace, _power_nan */
+    /* lane csmoke2-b: dist='laplace' and power=nan refused at construction are the member cases
+       csmoke_b.p3fcstx_garch_t_case_laplace, _power_nan */
 }
 
 /* GARCH simulation (XS_GARCH_SIMULATE, sequence/garch_sim_impl.mojo). Data: a GARCH(1,1) path (omega 0.1, alpha 0.1,
@@ -384,10 +383,10 @@ static void fx_garch_sim_case(void) {
     CHECK(fabs((double)simulated[4] / analytic[4] - 1.0) <= 0.10, "GARCH simulated step-5 variance %g, analytic %g",
           simulated[4], analytic[4]);
     const char *boot[4] = {NULL, "bootstrap", NULL, NULL};
-    REFUSED(fx_call(family, state, 0, 4, fk, fkk, fnn, fii, boot, NULL, 0, 0, simulated, 1, 5),
-            "GARCH.forecast(method='bootstrap')");
-    EXPECT_TEXT("NotImplementedError: GARCH: forecast method='bootstrap' is not implemented (served: 'analytic', "
-                "'simulation')");
+    /* the bootstrap's first step draws nothing either: the same one-step variance */
+    OK(fx_call(family, state, 0, 4, fk, fkk, fnn, fii, boot, NULL, 0, 0, simulated, 1, 5));
+    CHECK(fx_close(analytic[0], simulated[0], 1e-4), "GARCH bootstrap step-1 variance %g, analytic %g", simulated[0],
+          analytic[0]);
     double zero[4] = {0, 0, 4000, 3};
     int64_t izero[4] = {0, 0, 4000, 3};
     REFUSED(fx_call(family, state, 0, 4, fk, fkk, zero, izero, ftt, NULL, 0, 0, simulated, 1, 0),

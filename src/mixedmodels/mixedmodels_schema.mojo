@@ -80,6 +80,7 @@ comptime MM_SCHEMA_COV_INDEPENDENCE = 0
 comptime MM_SCHEMA_COV_EXCHANGEABLE = 1
 comptime MM_SCHEMA_COV_AR1 = 2
 comptime MM_SCHEMA_COV_NESTED = 3  # mixedmodels/gee_general_words.mojo MMW_COV_NESTED
+comptime MM_SCHEMA_COV_NESTED_NEAREST = 4  # the same with cov_nearest_method='nearest'
 #: a family specification's words: [kind, link given, link byte count, bytes...]
 comptime MM_SPEC_LINK_GIVEN = 1
 comptime MM_SPEC_LINK_BYTES = 2
@@ -94,6 +95,8 @@ comptime MM_SPEC_GRID = 1
 comptime MM_GRID_NONE = 0
 comptime MM_GRID_TRUE = 1
 comptime MM_GRID_FALSE = 2
+#: Nested's cov_nearest_method word: 0 'clipped', 1 'nearest'
+comptime MM_SPEC_NEAREST = 1
 
 
 def mm_is_spec(kind: Int) -> Bool:
@@ -279,6 +282,11 @@ def mm_cov_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut word
             code = MM_SCHEMA_COV_EXCHANGEABLE
         elif word == "nested":
             code = MM_SCHEMA_COV_NESTED
+            if value.kind == SCHEMA_VALUE_ESTIMATOR and len(value.nested) > 0:
+                ref nested = value.nested[0]
+                if (nested.family == MEMBER_FAMILY_MIXEDMODELS and nested.kind == MM_SPEC_NESTED
+                        and len(nested.words) > MM_SPEC_NEAREST and nested.words[MM_SPEC_NEAREST] != 0.0):
+                    code = MM_SCHEMA_COV_NESTED_NEAREST
         elif word == "autoregressive" or word == "ar1":
             code = MM_SCHEMA_COV_AR1
             if value.kind == SCHEMA_VALUE_ESTIMATOR and len(value.nested) > 0:

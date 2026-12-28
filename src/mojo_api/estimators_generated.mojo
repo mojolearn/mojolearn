@@ -53,7 +53,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LabelBinarizer.fit_transform: call form "result" (outputs sized by the data or the keywords): a fit through call_named (Member.fit_result): no generated wrapper yet
    Pelt.fit: takes X of dtype given: Mojo's X is List[Float32] (no datetime or complex form in Member)
    Pelt.fit_predict: call form "result" (breakpoints): a fit through call_named (Member.fit_result): no generated wrapper yet
-   UnobservedComponents.fit: the keywords callback have no Mojo form here
+   UnobservedComponents.fit: the keywords cov_type, cov_kwds, callback, flags have no Mojo form here
    UnobservedComponents.model: the estimator itself (misc-b W5): the struct is that object
    DecisionTreeClassifier.cost_complexity_pruning_path: call form "result" (ccp_alphas, impurities): a fit through call_named (Member.fit_result): no generated wrapper yet
    DecisionTreeRegressor.cost_complexity_pruning_path: call form "result" (ccp_alphas, impurities): a fit through call_named (Member.fit_result): no generated wrapper yet
@@ -369,7 +369,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 597861372171365798
+comptime MOJO_API_SCHEMA_HASH = 121299106139245192
 
 
 trait MojolearnModel:
@@ -11579,11 +11579,11 @@ struct ARIMA(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("params_"))
 
     def x_(self) raises -> List[Float32]:
-        """The unconstrained optimum, in the same packing (shape [s,p], F32)."""
+        """The optimum in the coordinates the optimizer works in, in the same packing: the autoregressive and moving-average terms unconstrained, the columns of a time trend scaled by powers of two and centred (shape [s,p], F32)."""
         return self.member.attribute_f32(String("x_"))
 
     def x0_(self) raises -> List[Float32]:
-        """The starting point, in the same packing (shape [s,p], F32)."""
+        """The starting point, in x_'s packing and coordinates (shape [s,p], F32)."""
         return self.member.attribute_f32(String("x0_"))
 
     def llf_(self) raises -> List[Float64]:
@@ -11631,7 +11631,7 @@ struct ARIMA(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("mu_"))
 
     def beta_(self) raises -> List[Float32]:
-        """Regression coefficients. Raises AttributeError when the fit had no exog (shape [s,e], F32)."""
+        """Regression coefficients: the trend's powers of time in ascending order, then the regressors of exog. Raises AttributeError when the model has neither (shape [s,e], F32)."""
         return self.member.attribute_f32(String("beta_"))
 
     def ar_(self) raises -> List[Float32]:
@@ -12407,20 +12407,26 @@ struct CrostonSBA(MojolearnModelFile, Movable):
 
 
 struct GARCH(MojolearnModelFile, Movable):
-    """GARCH(p, o, q) conditional volatility model with normal or Student's t errors"""
+    """GARCH(p, o, q) conditional volatility model with normal, Student's t, skewed t or generalized errors, any power, and a zero, constant, regression, autoregressive or heterogeneous autoregressive mean"""
 
     var member: Member
 
-    def __init__(out self, p: Int = 1, o: Int = 0, q: Int = 1, power: Float64 = 2.0, *, mean: String = "constant", dist: String = "normal", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """GARCH(p, o, q) conditional volatility model with normal or Student's t errors (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, p: Int = 1, o: Int = 0, q: Int = 1, power: Float64 = 2.0, *, x: Optional[List[Float64]] = None, x_cols: Int = 0, mean: String = "constant", lags: Optional[Int] = 0, dist: String = "normal", hold_back: Optional[Int] = None, rescale: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """GARCH(p, o, q) conditional volatility model with normal, Student's t, skewed t or generalized errors, any power, and a zero, constant, regression, autoregressive or heterogeneous autoregressive mean (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: x=None, rescale=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "p", named_int(p))
         put(keys, values, "o", named_int(o))
         put(keys, values, "q", named_int(q))
         put(keys, values, "power", named_float(power))
+        if x:
+            put(keys, values, "x", named_array(x.value(), x_cols))
         put(keys, values, "mean", named_text(mean))
+        put(keys, values, "lags", named_opt_int(lags))
         put(keys, values, "dist", named_text(dist))
+        put(keys, values, "hold_back", named_opt_int(hold_back))
+        if rescale:
+            put(keys, values, "rescale", rescale.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("GARCH"), keys^, values^)
@@ -12445,7 +12451,7 @@ struct GARCH(MojolearnModelFile, Movable):
             fit_values.append(named_int(horizon.value()))
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
-    def forecast(mut self, *, horizon: Optional[Int] = None, method: Optional[String] = None, simulations: Optional[Int] = None, seed: Seed = None) raises -> NamedOutputs:
+    def forecast(mut self, *, horizon: Optional[Int] = None, method: Optional[String] = None, simulations: Optional[Int] = None, seed: Seed = None, output: Optional[String] = None, x: Optional[Value] = None) raises -> NamedOutputs:
         """`forecast` (the Python method forecast): its outputs (forecast) by name, kept in the core's RESULT."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -12461,9 +12467,15 @@ struct GARCH(MojolearnModelFile, Movable):
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
+        if output:
+            keys.append(String("output"))
+            values.append(named_text(output.value()))
+        if x:
+            keys.append(String("x"))
+            values.append(x.value().named())
         return self.member.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
-    def simulate(mut self, *, nobs: Optional[Int] = None, burn: Optional[Int] = None, simulations: Optional[Int] = None, seed: Seed = None) raises -> NamedOutputs:
+    def simulate(mut self, *, nobs: Optional[Int] = None, burn: Optional[Int] = None, simulations: Optional[Int] = None, seed: Seed = None, x: Optional[Value] = None) raises -> NamedOutputs:
         """`simulate` (the Python method simulate): its outputs (values, volatility) by name, kept in the core's RESULT."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -12479,26 +12491,33 @@ struct GARCH(MojolearnModelFile, Movable):
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
+        if x:
+            keys.append(String("x"))
+            values.append(x.value().named())
         return self.member.call_result(MEMBER_OP_PREDICT, 1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values)
 
     def params_(self) raises -> List[Float32]:
-        """``mu, omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series, then ``nu`` (the degrees of freedom) with Student's t errors (shape [s,c], F32)."""
+        """``mu``, the mean's coefficients (one a lag, ascending, then one a column of x), ``omega, alpha[1..p], gamma[1..o], beta[1..q]`` per series, then the distribution's shapes: ``nu`` with Student's t and generalized errors, ``eta, lambda`` (tail and skewness) with the skewed t (shape [s,c], F32)."""
         return self.member.attribute_f32(String("params_"))
 
     def conditional_volatility_(self) raises -> List[Float32]:
-        """Fitted conditional volatility (shape [s,o], F32)."""
+        """Fitted conditional volatility; NaN for the observations held back (shape [s,o], F32)."""
         return self.member.attribute_f32(String("conditional_volatility_"))
 
     def loglikelihood_(self) raises -> List[Float32]:
-        """Maximized log-likelihood per series (Gaussian, or Student's t) (shape [s], F32)."""
+        """Maximized log-likelihood per series, under the error distribution (shape [s], F32)."""
         return self.member.attribute_f32(String("loglikelihood_"))
 
     def n_iter_(self) raises -> List[Float64]:
         """Nelder-Mead iterations used per series (shape [s], I64)."""
         return self.member.attribute_as_f64(String("n_iter_"))
 
+    def scale_(self) raises -> List[Float32]:
+        """The power of ten each series was multiplied by before the fit (arch's scale): 1 unless ``rescale=True`` changed it (shape [s], F32)."""
+        return self.member.attribute_f32(String("scale_"))
+
     def resid_(self) raises -> List[Float32]:
-        """The residuals of the mean model, y minus the fitted mean (mu of params_ with mean 'Constant', 0 with 'Zero'), one row per series (arch's resid) (shape [s,o], F32)."""
+        """The residuals of the mean model, y minus the fitted mean, one row per series (arch's resid); NaN for the observations held back (shape [s,o], F32)."""
         return self.member.attribute_f32(String("resid_"))
 
     def std_resid_(self) raises -> List[Float32]:
@@ -12506,7 +12525,7 @@ struct GARCH(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("std_resid_"))
 
     def y_(self) raises -> List[Float32]:
-        """The fitted series, one row per series (shape [s,o], F32)."""
+        """The fitted series, one row per series, multiplied by scale_ (shape [s,o], F32)."""
         return self.member.attribute_f32(String("y_"))
 
     def forecast_(self) raises -> List[Float32]:
@@ -12913,7 +12932,7 @@ struct AutoARIMA(MojolearnModelFile, Movable):
         return String("AutoARIMA")
 
     def fit(mut self, h: Optional[Float64] = None, maxiter: Optional[Int] = None, method: Optional[String] = None, truncate: Optional[Int] = None) raises:
-        """`fit`: its keywords -> self (the data is the constructor's). Fit the order search chose for each series by method with maxiter iterations (for method \"ml\", a model the search already fitted by it at this maxiter may be kept as it is). Returns the estimator. Raises an error when search has not been called, and NotImplementedError for h or truncate other than the defaults. Keywords: `h` (default 1e-08): Only the default is supported; `maxiter` (default 1000): Optimizer iterations; `method` (default \"ml\"): Fitting method of the chosen models, as ARIMA's method: \"ml\" the exact likelihood, \"css\" the conditional sum of squares, \"css-ml\" the exact likelihood from the conditional optimum; `truncate` (default 0): Only 0 is supported."""
+        """`fit`: its keywords -> self (the data is the constructor's). Fit the order search chose for each series by method with maxiter iterations (for method \"ml\", a model the search already fitted by it at this maxiter may be kept as it is). Returns the estimator. Raises an error when search has not been called, and NotImplementedError for h or truncate other than the defaults. Keywords: `h` (default 1e-08): cuML's finite-difference step of the likelihood's gradient, in float64. The gradient here is taken in float32 with a step of its own, 2 ** -10, so only the default is taken; it changes nothing; `maxiter` (default 1000): Optimizer iterations; `method` (default \"ml\"): Fitting method of the chosen models, as ARIMA's method: \"ml\" the exact likelihood, \"css\" the conditional sum of squares, \"css-ml\" the exact likelihood from the conditional optimum; `truncate` (default 0): Must be 0: the chosen model is fitted on every observation, as statsforecast fits it. search takes truncate, the observations the orders are compared on."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if h:
@@ -14347,7 +14366,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, loss: String = "log_loss", *, learning_rate: Float64 = 0.1, max_iter: Int = 100, max_leaf_nodes: Optional[Int] = 31, max_depth: Optional[Int] = None, min_samples_leaf: Int = 20, l2_regularization: Float64 = 0.0, max_features: Float64 = 1.0, max_bins: Int = 255, categorical_features: Optional[String] = "from_dtype", monotonic_cst: Optional[List[Float64]] = None, monotonic_cst_cols: Int = 0, interaction_cst: Optional[String] = None, warm_start: Bool = False, early_stopping: Optional[Value] = None, scoring: String = "loss", validation_fraction: Optional[Value] = None, n_iter_no_change: Int = 10, tol: Float64 = 1e-07, verbose: Int = 0, random_state: Seed = None, class_weight: Optional[String] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, loss: String = "log_loss", *, learning_rate: Float64 = 0.1, max_iter: Int = 100, max_leaf_nodes: Optional[Int] = 31, max_depth: Optional[Int] = None, min_samples_leaf: Int = 20, l2_regularization: Float64 = 0.0, max_features: Float64 = 1.0, max_bins: Int = 255, categorical_features: Optional[String] = "from_dtype", monotonic_cst: Optional[Value] = None, interaction_cst: Optional[String] = None, warm_start: Bool = False, early_stopping: Optional[Value] = None, scoring: String = "loss", validation_fraction: Optional[Value] = None, n_iter_no_change: Int = 10, tol: Float64 = 1e-07, verbose: Int = 0, random_state: Seed = None, class_weight: Optional[String] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Histogram gradient-boosted tree classifier with scikit-learn's parameters: best-first trees on binned features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: monotonic_cst=None, early_stopping='auto', validation_fraction=0.1, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -14362,7 +14381,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         put(keys, values, "max_bins", named_int(max_bins))
         put(keys, values, "categorical_features", named_opt_text(categorical_features))
         if monotonic_cst:
-            put(keys, values, "monotonic_cst", named_array(monotonic_cst.value(), monotonic_cst_cols))
+            put(keys, values, "monotonic_cst", monotonic_cst.value().named())
         put(keys, values, "interaction_cst", named_opt_text(interaction_cst))
         put(keys, values, "warm_start", named_bool(warm_start))
         if early_stopping:
@@ -14759,7 +14778,7 @@ struct HistGradientBoostingRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, loss: String = "squared_error", *, quantile: Optional[Float64] = None, learning_rate: Float64 = 0.1, max_iter: Int = 100, max_leaf_nodes: Optional[Int] = 31, max_depth: Optional[Int] = None, min_samples_leaf: Int = 20, l2_regularization: Float64 = 0.0, max_features: Float64 = 1.0, max_bins: Int = 255, categorical_features: Optional[String] = "from_dtype", monotonic_cst: Optional[List[Float64]] = None, monotonic_cst_cols: Int = 0, interaction_cst: Optional[String] = None, warm_start: Bool = False, early_stopping: Optional[Value] = None, scoring: String = "loss", validation_fraction: Optional[Value] = None, n_iter_no_change: Int = 10, tol: Float64 = 1e-07, verbose: Int = 0, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, loss: String = "squared_error", *, quantile: Optional[Float64] = None, learning_rate: Float64 = 0.1, max_iter: Int = 100, max_leaf_nodes: Optional[Int] = 31, max_depth: Optional[Int] = None, min_samples_leaf: Int = 20, l2_regularization: Float64 = 0.0, max_features: Float64 = 1.0, max_bins: Int = 255, categorical_features: Optional[String] = "from_dtype", monotonic_cst: Optional[Value] = None, interaction_cst: Optional[String] = None, warm_start: Bool = False, early_stopping: Optional[Value] = None, scoring: String = "loss", validation_fraction: Optional[Value] = None, n_iter_no_change: Int = 10, tol: Float64 = 1e-07, verbose: Int = 0, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Histogram gradient-boosted tree regressor with scikit-learn's parameters: best-first trees on binned features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: monotonic_cst=None, early_stopping='auto', validation_fraction=0.1, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -14775,7 +14794,7 @@ struct HistGradientBoostingRegressor(MojolearnModelFile, Movable):
         put(keys, values, "max_bins", named_int(max_bins))
         put(keys, values, "categorical_features", named_opt_text(categorical_features))
         if monotonic_cst:
-            put(keys, values, "monotonic_cst", named_array(monotonic_cst.value(), monotonic_cst_cols))
+            put(keys, values, "monotonic_cst", monotonic_cst.value().named())
         put(keys, values, "interaction_cst", named_opt_text(interaction_cst))
         put(keys, values, "warm_start", named_bool(warm_start))
         if early_stopping:
@@ -19482,7 +19501,7 @@ struct CausalLM(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 3, keys, values, arrays_, flags_, words_)
 
-    def generate(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, do_sample: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Value] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None, resident: Optional[Bool] = None, output_scores: Optional[Bool] = None, output_logits: Optional[Bool] = None, output_attentions: Optional[Bool] = None, return_dict_in_generate: Optional[Bool] = None) raises -> NamedOutputs:
+    def generate(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, do_sample: Optional[Value] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None, resident: Optional[Bool] = None, output_scores: Optional[Bool] = None, output_logits: Optional[Bool] = None, output_attentions: Optional[Bool] = None, return_dict_in_generate: Optional[Bool] = None) raises -> NamedOutputs:
         """`generate` (the Python method generate): a typed core admission. Outputs: ids (data), scores (data), logits (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -19493,7 +19512,7 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(named_int(max_new_tokens.value()))
         if do_sample:
             keys.append(String("do_sample"))
-            values.append(named_bool(do_sample.value()))
+            values.append(do_sample.value().named())
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
@@ -19502,7 +19521,7 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(named_float(temperature.value()))
         if top_k:
             keys.append(String("top_k"))
-            values.append(top_k.value().named())
+            values.append(named_int(top_k.value()))
         if top_p:
             keys.append(String("top_p"))
             values.append(named_float(top_p.value()))
@@ -19534,7 +19553,7 @@ struct CausalLM(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 4, keys, values, arrays_, flags_, words_)
 
-    def stream(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, do_sample: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Value] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> Member:
+    def stream(mut self, ids: MemberMatrix, *, max_new_tokens: Optional[Int] = None, do_sample: Optional[Value] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> Member:
         """`stream` (the Python method stream): a typed core admission answering a NEW GenerationStream as a Member this caller owns (`GenerationStream(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -19545,7 +19564,7 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(named_int(max_new_tokens.value()))
         if do_sample:
             keys.append(String("do_sample"))
-            values.append(named_bool(do_sample.value()))
+            values.append(do_sample.value().named())
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
@@ -19554,7 +19573,7 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(named_float(temperature.value()))
         if top_k:
             keys.append(String("top_k"))
-            values.append(top_k.value().named())
+            values.append(named_int(top_k.value()))
         if top_p:
             keys.append(String("top_p"))
             values.append(named_float(top_p.value()))
@@ -19566,7 +19585,7 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(named_int(pad_token_id.value()))
         return self.member.call_admit_state(MEMBER_OP_PREDICT, 5, keys, values, arrays_, List[String](), String("GenerationStream"))
 
-    def generate_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, do_sample: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Value] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> NamedOutputs:
+    def generate_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, do_sample: Optional[Value] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> NamedOutputs:
         """`generate_text` (the Python method generate_text): a typed core admission. Outputs: text (data)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -19582,7 +19601,7 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(tokenizer.value().named())
         if do_sample:
             keys.append(String("do_sample"))
-            values.append(named_bool(do_sample.value()))
+            values.append(do_sample.value().named())
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
@@ -19591,7 +19610,7 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(named_float(temperature.value()))
         if top_k:
             keys.append(String("top_k"))
-            values.append(top_k.value().named())
+            values.append(named_int(top_k.value()))
         if top_p:
             keys.append(String("top_p"))
             values.append(named_float(top_p.value()))
@@ -19606,7 +19625,7 @@ struct CausalLM(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 6, keys, values, arrays_, flags_, words_)
 
-    def stream_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, do_sample: Optional[Bool] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Value] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> Member:
+    def stream_text(mut self, *, text: Optional[String] = None, max_new_tokens: Optional[Int] = None, tokenizer: Optional[Value] = None, do_sample: Optional[Value] = None, seed: Optional[Value] = None, temperature: Optional[Float64] = None, top_k: Optional[Int] = None, top_p: Optional[Float64] = None, eos_token_id: Optional[Value] = None, pad_token_id: Optional[Int] = None) raises -> Member:
         """`stream_text` (the Python method stream_text): a typed core admission answering a NEW GenerationStream as a Member this caller owns (`GenerationStream(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -19622,7 +19641,7 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(tokenizer.value().named())
         if do_sample:
             keys.append(String("do_sample"))
-            values.append(named_bool(do_sample.value()))
+            values.append(do_sample.value().named())
         if seed:
             keys.append(String("seed"))
             values.append(seed.value().named())
@@ -19631,7 +19650,7 @@ struct CausalLM(MojolearnModel, Movable):
             values.append(named_float(temperature.value()))
         if top_k:
             keys.append(String("top_k"))
-            values.append(top_k.value().named())
+            values.append(named_int(top_k.value()))
         if top_p:
             keys.append(String("top_p"))
             values.append(named_float(top_p.value()))
@@ -22617,7 +22636,7 @@ struct GEE(MojolearnModelFile, Movable):
         return String("GEE")
 
     def fit(mut self, maxiter: Optional[Int] = None, ctol: Optional[Float64] = None, start_params: Optional[List[Float64]] = None, params_niter: Optional[Int] = None, first_dep_update: Optional[Int] = None, cov_type: Optional[String] = None, ddof_scale: Optional[Int] = None, scaling_factor: Optional[Float64] = None, scale: Optional[Value] = None) raises:
-        """`fit`: its keywords -> self (the data is the constructor's). Fit the generalized estimating equations on the data given to the constructor (endog, exog, groups and the optional time, offset and exposure): iterate up to `maxiter` times, updating the working correlation and the coefficients, until the norm of the estimating function is below `ctol`. Returns the fitted model, whose params, bse, cov_params and the other results are then available. Keywords: `maxiter` (default 60): Most iterations; each updates the working correlation's parameter, then takes one Gauss-Newton step; `ctol` (default 1e-06): The fit stops when the norm of the estimating function falls below ctol; `start_params` (default null): Starting coefficients, shape (n_params,). None starts the Gaussian family at zero, whose first step is the least-squares fit, and the binomial and Poisson families at one weighted least-squares step from the responses (statsmodels starts at its GLM fit; the estimate is the same); `params_niter` (default 1): How many steps of the coefficients are taken for each update of the working correlation; `first_dep_update` (default 0): The iteration, counted from 0, after which the working correlation is first updated; it is 0 until then. A fit does not count as converged before the first update; `cov_type` (default \"robust\"): The covariance behind bse: 'robust' (sandwich) or 'naive'; `ddof_scale` (default null): Degrees of freedom removed in the scale and correlation estimates; None is the number of coefficients; `scaling_factor` (default 1.0): Multiplies both covariances; `scale` (default null): The scale of the naive covariance: None estimates it for the Gaussian family and takes 1 for the binomial and Poisson families, 'X2' estimates it from Pearson's chi-squared for every family, a number is used as given."""
+        """`fit`: its keywords -> self (the data is the constructor's). Fit the generalized estimating equations on the data given to the constructor (endog, exog, groups and the optional time, offset and exposure): iterate up to `maxiter` times, updating the working correlation and the coefficients, until the norm of the estimating function is below `ctol`. Returns the fitted model, whose params, bse, cov_params and the other results are then available. Keywords: `maxiter` (default 60): Most iterations; each updates the working correlation's parameter, then takes one Gauss-Newton step; `ctol` (default 1e-06): The fit stops when the norm of the estimating function falls below ctol; `start_params` (default null): Starting coefficients, shape (n_params,). None starts the Gaussian family at zero, whose first step is the least-squares fit, and the binomial and Poisson families at one weighted least-squares step from the responses (statsmodels starts at its GLM fit; the estimate is the same); `params_niter` (default 1): How many steps of the coefficients are taken for each update of the working correlation; `first_dep_update` (default 0): The iteration, counted from 0, after which the working correlation is first updated; it is 0 until then. A fit does not count as converged before the first update; `cov_type` (default \"robust\"): The covariance behind bse: 'robust' (sandwich), 'naive', or 'bias_reduced', the sandwich of Mancl and DeRouen, whose residuals are corrected for each group's own pull on the fit, for data of few groups. The last is not defined with weights, and is an error when the coefficients cannot be determined without one of the groups; `ddof_scale` (default null): Degrees of freedom removed in the scale and correlation estimates; None is the number of coefficients; `scaling_factor` (default 1.0): Multiplies both covariances; `scale` (default null): The scale of the naive covariance: None estimates it for the Gaussian family and takes 1 for the binomial and Poisson families, 'X2' estimates it from Pearson's chi-squared for every family, a number is used as given."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if maxiter:
@@ -22716,8 +22735,12 @@ struct GEE(MojolearnModelFile, Movable):
         """The naive (model-based) covariance (shape [p,p], F64)."""
         return self.member.attribute_f64(String("cov_naive"))
 
+    def cov_robust_bc(self) raises -> List[Float64]:
+        """The bias-reduced covariance; empty unless the fit asked cov_type 'bias_reduced' (shape [p,p], F64)."""
+        return self.member.attribute_f64(String("cov_robust_bc"))
+
     def cov_type(self) raises -> String:
-        """'robust' or 'naive' (UTF-8 text)."""
+        """'robust', 'naive' or 'bias_reduced' (UTF-8 text)."""
         return self.member.attribute_text(String("cov_type"))
 
     def scale(self) raises -> Float64:
@@ -22821,7 +22844,7 @@ struct MixedLM(MojolearnModelFile, Movable):
         return String("MixedLM")
 
     def fit(mut self, start_params: Optional[List[Float64]] = None, reml: Optional[Bool] = None, niter_sa: Optional[Int] = None, do_cg: Optional[Bool] = None, fe_pen: Optional[Value] = None, cov_pen: Optional[Value] = None, free: Optional[List[Float64]] = None, full_output: Optional[Bool] = None, method: Optional[String] = None, *, maxiter: Optional[Int] = None, xatol: Optional[Float64] = None, fatol: Optional[Float64] = None) raises:
-        """`fit`: its keywords -> self (the data is the constructor's). Fit the linear mixed model on the data given to the constructor (endog, exog, exog_re and groups) by restricted maximum likelihood (`reml=True`) or maximum likelihood, with a Nelder-Mead search over the random-effects covariance stopped by `maxiter`, `xatol` and `fatol`. Returns the fitted model, whose fe_params, cov_re, random_effects and the other results are then available. `start_params` sets the search's start, `free` holds parameters at it, and `fe_pen` and `cov_pen` penalize the likelihood; niter_sa must keep its default. Keywords: `start_params` (default null): The parameters the optimizer starts at, in one vector: the fixed effects, the lower triangle of the random effects' relative covariance (cov_re / scale) row by row, then each variance component; with use_sqrt the triangle of its Cholesky factor and the components' roots. None starts at the identity and components of 1. The fixed effects are solved for at every covariance, so their start is read only where `free` holds them, and a vector without them (the covariance's parameters alone) is taken too; `reml` (default true): Restricted maximum likelihood (True) or maximum likelihood (False); `niter_sa` (default 0): Must be 0; `do_cg` (default true): Fixed: accepted for statsmodels compatibility, every value gives the same fit; `fe_pen` (default null): An L2 penalty on the fixed effects, as statsmodels' Penalty object L2: a weight w, or one per effect, subtracts w * beta ** 2 from the log-likelihood. As in statsmodels the effects stay the generalized least squares ones at the covariance that the penalized likelihood chooses; `cov_pen` (default null): A penalty that keeps the random effects' covariance away from a singular one, as statsmodels' Penalty object PSD: a weight a adds a * log det(cov_re / scale) to the log-likelihood; `free` (default null): Which parameters are estimated, in start_params' order: 1 estimated, 0 held at its start (the entry of the Cholesky factor for the covariance), its standard error then 0. Holding the triangle's off-diagonal entries at 0 gives independent random effects. None estimates every one; `full_output` (default false): Fixed: accepted for statsmodels compatibility; `method` (default null): The optimizer: None or 'nm' (Nelder-Mead); `maxiter` (default 1000): Most Nelder-Mead iterations; `xatol` (default 1e-06): Nelder-Mead stops when the simplex is within xatol in every coordinate and its values within fatol; `fatol` (default 1e-08): See xatol."""
+        """`fit`: its keywords -> self (the data is the constructor's). Fit the linear mixed model on the data given to the constructor (endog, exog, exog_re and groups) by restricted maximum likelihood (`reml=True`) or maximum likelihood, with a search over the random-effects covariance by `method`: a gradient method, stopped by `maxiter` and a gradient within 1e-5, or Nelder-Mead, stopped by `maxiter`, `xatol` and `fatol`. Returns the fitted model, whose fe_params, cov_re, random_effects and the other results are then available. `start_params` sets the search's start, `free` holds parameters at it, and `fe_pen` and `cov_pen` penalize the likelihood; niter_sa must keep its default. Keywords: `start_params` (default null): The parameters the optimizer starts at, in one vector: the fixed effects, the lower triangle of the random effects' relative covariance (cov_re / scale) row by row, then each variance component; with use_sqrt the triangle of its Cholesky factor and the components' roots. None starts at the identity and components of 1. The fixed effects are solved for at every covariance, so their start is read only where `free` holds them, and a vector without them (the covariance's parameters alone) is taken too; `reml` (default true): Restricted maximum likelihood (True) or maximum likelihood (False); `niter_sa` (default 0): Must be 0: a number of simulated annealing steps, which statsmodels takes and leaves unused, is refused; `do_cg` (default true): False runs no search: the results are those at start_params (or at the default start); `fe_pen` (default null): An L2 penalty on the fixed effects, as statsmodels' Penalty object L2: a weight w, or one per effect, subtracts w * beta ** 2 from the log-likelihood. As in statsmodels the effects stay the generalized least squares ones at the covariance that the penalized likelihood chooses; `cov_pen` (default null): A penalty that keeps the random effects' covariance away from a singular one, as statsmodels' Penalty object PSD: a weight a adds a * log det(cov_re / scale) to the log-likelihood; `free` (default null): Which parameters are estimated, in start_params' order: 1 estimated, 0 held at its start (the entry of the Cholesky factor for the covariance), its standard error then 0. Holding the triangle's off-diagonal entries at 0 gives independent random effects. None estimates every one; `full_output` (default false): Fixed: accepted for statsmodels compatibility; `method` (default null): The optimizer over the random effects' covariance: 'bfgs', 'lbfgs' or 'cg', which read the likelihood's gradient, or 'nm' (Nelder-Mead). None runs 'bfgs', then 'lbfgs' from where it stopped, then 'cg', until one converges; `maxiter` (default null): Most iterations of a method. None is 100, and 1000 for 'nm'; `xatol` (default 1e-06): Nelder-Mead stops when the simplex is within xatol in every coordinate and its values within fatol; `fatol` (default 1e-08): See xatol."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if start_params:
@@ -22897,27 +22920,31 @@ struct MixedLM(MojolearnModelFile, Movable):
         return self.member.attribute_f64(String("fe_params"))
 
     def params(self) raises -> List[Float64]:
-        """The fixed effects (statsmodels' params also lists the variance parameters: here they are cov_re and scale) (shape [p], F64)."""
+        """Every parameter in statsmodels' packed order: the fixed effects, the lower triangle of cov_re / scale row by row, then vcomp / scale (shape [k], F64)."""
         return self.member.attribute_f64(String("params"))
 
     def bse_fe(self) raises -> List[Float64]:
         """Standard errors of the fixed effects (shape [p], F64)."""
         return self.member.attribute_f64(String("bse_fe"))
 
+    def bse_re(self) raises -> List[Float64]:
+        """Standard errors of the variance parameters: the lower triangle of cov_re row by row, then vcomp; as statsmodels, the root of scale times their variance in cov_params() (shape [v], F64)."""
+        return self.member.attribute_f64(String("bse_re"))
+
     def bse(self) raises -> List[Float64]:
-        """Standard errors of the fixed effects (shape [p], F64)."""
+        """Standard errors of params (shape [k], F64)."""
         return self.member.attribute_f64(String("bse"))
 
     def tvalues(self) raises -> List[Float64]:
-        """z statistics (shape [p], F64)."""
+        """z statistics of params (shape [k], F64)."""
         return self.member.attribute_f64(String("tvalues"))
 
     def pvalues(self) raises -> List[Float64]:
-        """Two-sided normal p-values (shape [p], F64)."""
+        """Two-sided normal p-values of params. A variance parameter's distribution is far from normal unless there are many groups (shape [k], F64)."""
         return self.member.attribute_f64(String("pvalues"))
 
     def cov_params_default(self) raises -> List[Float64]:
-        """scale * (X' V^-1 X)^-1 (shape [p,p], F64)."""
+        """The covariance of params (cov_params) (shape [k,k], F64)."""
         return self.member.attribute_f64(String("cov_params_default"))
 
     def cov_re(self) raises -> List[Float64]:
@@ -55755,22 +55782,46 @@ struct UnobservedComponents(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("UnobservedComponents")
 
-    def fit(mut self, start_params: Optional[List[Float64]] = None, *, method: Optional[String] = None, maxiter: Optional[Int] = None, disp: Optional[Bool] = None, return_innovations: Optional[Bool] = None, return_gain: Optional[Bool] = None, return_loglik_terms: Optional[Bool] = None, return_predicted: Optional[Bool] = None, return_smoothed_disturbance: Optional[Bool] = None) raises:
-        """`fit`: its keywords -> self (the data is the constructor's). Estimate the model's variances by maximum likelihood over the series given at construction, with the optimizer `method` names (Nelder-Mead by default) on the log variances from `start_params` (None: the variance of the first differences) for at most `maxiter` iterations, then run the Kalman filter and smoother at the estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and returns the fitted model. The filter's intermediate results, which statsmodels keeps on every fit, are kept only when asked: return_innovations keeps forecasts_error, forecasts_error_cov and resid, return_gain kalman_gain, return_predicted predicted_state and predicted_state_cov, return_loglik_terms llf_obs and return_smoothed_disturbance smoothed_state_disturbance; reading one not kept raises AttributeError naming its keyword. Keywords: `start_params` (default null): Starting variances (positive), in the order of param_names; None starts every variance at the variance of the first differences over the parameter count; `method` (default \"nm\"): The optimizer of the log variances: 'nm' (Nelder-Mead), 'powell', or by the likelihood's numerical derivatives 'bfgs', 'lbfgs', 'cg' (conjugate gradients), 'newton' and 'ncg' (Newton conjugate gradients); 'minimize' is 'bfgs', as statsmodels' is by default. They reach the same maximum up to their stopping tests; when the likelihood has several maxima they may end at different ones. The default is 'nm', which reads no derivative of the float32 likelihood; statsmodels' is 'lbfgs'; `maxiter` (default 500): The most iterations of the optimizer; `disp` (default false): Accepted for statsmodels compatibility; nothing is printed; `callback` (default null): A Python callable is not supported; anything but None raises TypeError; `return_innovations` (default false): Keep the innovations of the filter at the fitted variances (forecasts_error, resid) and their covariances (forecasts_error_cov); `return_gain` (default false): Keep the Kalman gains of the filter at the fitted variances (kalman_gain); `return_loglik_terms` (default false): Keep each step's log-likelihood term at the fitted variances (llf_obs); `return_predicted` (default false): Keep the predicted states and their covariances of the filter at the fitted variances (predicted_state, predicted_state_cov); `return_smoothed_disturbance` (default false): Keep the smoothed state disturbances (smoothed_state_disturbance)."""
+    def fit(mut self, start_params: Optional[List[Float64]] = None, transformed: Optional[Bool] = None, includes_fixed: Optional[Bool] = None, method: Optional[String] = None, maxiter: Optional[Int] = None, full_output: Optional[Value] = None, disp: Optional[Bool] = None, return_params: Optional[Bool] = None, optim_score: Optional[String] = None, optim_complex_step: Optional[Value] = None, optim_hessian: Optional[String] = None, low_memory: Optional[Bool] = None, *, return_innovations: Optional[Bool] = None, return_gain: Optional[Bool] = None, return_loglik_terms: Optional[Bool] = None, return_predicted: Optional[Bool] = None, return_smoothed_disturbance: Optional[Bool] = None) raises:
+        """`fit`: its keywords -> self (the data is the constructor's). Estimate the model's variances by maximum likelihood over the series given at construction, with the optimizer `method` names (L-BFGS by default) on the log variances from `start_params` (None: the variance of the first differences) for at most `maxiter` iterations, then run the Kalman filter and smoother at the estimate. Takes no data. Sets params, llf, aic, bic, smoothed_state and smoothed_state_cov, and returns the fitted model. The filter's intermediate results, which statsmodels keeps on every fit, are kept only when asked: return_innovations keeps forecasts_error, forecasts_error_cov and resid, return_gain kalman_gain, return_predicted predicted_state and predicted_state_cov, return_loglik_terms llf_obs and return_smoothed_disturbance smoothed_state_disturbance; reading one not kept raises AttributeError naming its keyword. Keywords: `start_params` (default null): Starting variances (positive), in the order of param_names; None starts every variance at the variance of the first differences over the parameter count; `transformed` (default true): Whether start_params are variances. False: they are statsmodels' unconstrained parameters, whose squares are the variances; `includes_fixed` (default false): Whether start_params hold the fixed parameters too. This model fixes none, so both give the same fit; `cov_type` (default null): Must be None: the fit gives no covariance of the parameters; `cov_kwds` (default null): Must be None, as cov_type; `method` (default \"lbfgs\"): The optimizer of the log variances: 'nm' (Nelder-Mead), 'powell', or by the likelihood's numerical derivatives 'bfgs', 'lbfgs', 'cg' (conjugate gradients), 'newton' and 'ncg' (Newton conjugate gradients); 'minimize' is 'bfgs', as statsmodels' is by default. They reach the same maximum up to their stopping tests; when the likelihood has several maxima they may end at different ones; `maxiter` (default 50): The most iterations of the optimizer, which stops before them when an iteration lowers minus the log-likelihood by at most a millionth of its size. 'nm' takes shorter steps and may need more than the default. A variance that is 0 at the maximum is approached, not reached: the search is over the logarithms; `full_output` (default 1): Fixed: accepted for statsmodels compatibility; mle_retvals always holds the iterations and whether the optimizer converged; `disp` (default false): Accepted for statsmodels compatibility; nothing is printed; `callback` (default null): A Python callable is not supported; anything but None raises TypeError; `return_params` (default false): Must be False: fit returns the fitted model, whose params are the estimates; `optim_score` (default null): The optimizer's score: 'approx' or None, the likelihood's numerical derivative. 'harvey' raises NotImplementedError; `optim_complex_step` (default null): Must be False or None: the derivatives are finite differences; `optim_hessian` (default null): The Hessian of 'newton' and 'ncg': 'approx' or None, the likelihood's numerical second derivative. 'opg' and 'oim' raise NotImplementedError; `flags` (default null): Must be None; `low_memory` (default false): Must be False: the filter's intermediate results are kept only when asked; `return_innovations` (default false): Keep the innovations of the filter at the fitted variances (forecasts_error, resid) and their covariances (forecasts_error_cov); `return_gain` (default false): Keep the Kalman gains of the filter at the fitted variances (kalman_gain); `return_loglik_terms` (default false): Keep each step's log-likelihood term at the fitted variances (llf_obs); `return_predicted` (default false): Keep the predicted states and their covariances of the filter at the fitted variances (predicted_state, predicted_state_cov); `return_smoothed_disturbance` (default false): Keep the smoothed state disturbances (smoothed_state_disturbance)."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if start_params:
             fit_keys.append(String("start_params"))
             fit_values.append(named_array(start_params.value(), 0))
+        if transformed:
+            fit_keys.append(String("transformed"))
+            fit_values.append(named_bool(transformed.value()))
+        if includes_fixed:
+            fit_keys.append(String("includes_fixed"))
+            fit_values.append(named_bool(includes_fixed.value()))
         if method:
             fit_keys.append(String("method"))
             fit_values.append(named_text(method.value()))
         if maxiter:
             fit_keys.append(String("maxiter"))
             fit_values.append(named_int(maxiter.value()))
+        if full_output:
+            fit_keys.append(String("full_output"))
+            fit_values.append(full_output.value().named())
         if disp:
             fit_keys.append(String("disp"))
             fit_values.append(named_bool(disp.value()))
+        if return_params:
+            fit_keys.append(String("return_params"))
+            fit_values.append(named_bool(return_params.value()))
+        if optim_score:
+            fit_keys.append(String("optim_score"))
+            fit_values.append(named_text(optim_score.value()))
+        if optim_complex_step:
+            fit_keys.append(String("optim_complex_step"))
+            fit_values.append(optim_complex_step.value().named())
+        if optim_hessian:
+            fit_keys.append(String("optim_hessian"))
+            fit_values.append(named_text(optim_hessian.value()))
+        if low_memory:
+            fit_keys.append(String("low_memory"))
+            fit_values.append(named_bool(low_memory.value()))
         if return_innovations:
             fit_keys.append(String("return_innovations"))
             fit_values.append(named_bool(return_innovations.value()))
@@ -73420,14 +73471,15 @@ struct MultiMarginLoss(MojolearnModel, Movable):
 
 
 struct Nested(MojolearnModel, Movable):
-    """Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit halves those between different observations until they are and warns; statsmodels warns in the same words and projects on the nearest correlation matrix, so its estimates differ there"""
+    """Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit projects them on a correlation matrix that is, by cov_nearest_method, and warns"""
 
     var member: Member
 
-    def __init__(out self) raises:
-        """Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit halves those between different observations until they are and warns; statsmodels warns in the same words and projects on the nearest correlation matrix, so its estimates differ there (the Python class's parameters, names, order and defaults)."""
+    def __init__(out self, cov_nearest_method: String = "clipped") raises:
+        """Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit projects them on a correlation matrix that is, by cov_nearest_method, and warns (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
+        put(keys, values, "cov_nearest_method", named_text(cov_nearest_method))
         self.member = Member(String("Nested"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):

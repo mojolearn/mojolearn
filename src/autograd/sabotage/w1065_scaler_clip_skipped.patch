@@ -1,0 +1,10 @@
+diff --git a/autograd/program_runtime.mojo b/autograd/program_runtime.mojo
+--- a/autograd/program_runtime.mojo
++++ b/autograd/program_runtime.mojo
+@@ -951,5 +951,5 @@
+             ca.p0 = s.tape.gradient(s.tensor(phs[chosen[c]]))
+             ca.p1 = clip_cell
+-            ca.i0 = (1 if cfg.clip_global else 0) + (2 if cfg.clip_value > Float32(0.0) else 0)
++            ca.i0 = 0  # SABOTAGE w1065: the scaled step does not clip the unscaled gradients
+             ca.f0 = cfg.clip_value
+             s.ex.launch[OP_NNO_CLIP_APPLY](ca, p.param_shapes[chosen[c]].count())

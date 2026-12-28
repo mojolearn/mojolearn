@@ -163,7 +163,7 @@
      ]},
 
     {"name": "causal_meta_slearner_effect",
-     "fixture": "capi/tests/smoke_causal.h:507-541 csl_meta: SLearner() fitted on x = 0..7, T alternating [0,1,0,1,0,1,0,1], Y = x + 2T: effect 2 on every row within 1e-3 (the C's bound was strict: < 1e-3); effect(T0=1) refused in the door's words",
+     "fixture": "capi/tests/smoke_causal.h:507-541 csl_meta: SLearner() fitted on x = 0..7, T alternating [0,1,0,1,0,1,0,1], Y = x + 2T: effect 2 on every row within 1e-3 (the C's bound was strict: < 1e-3); effect(T0=5), no value of T, refused in words",
      "estimator": "SLearner",
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]},
@@ -172,8 +172,8 @@
        {"method": "effect", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}],
         "expect": [{"of": "effect", "values": [2, 2, 2, 2, 2, 2, 2, 2], "tolerance": 1e-3}]},
        {"method": "effect", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}],
-        "values": [{"key": "T0", "kind": "float", "number": 1.0}],
-        "refusal": {"text": "ValueError: SLearner: the treatment is binary; T0 must be 0 and T1 must be 1"}}
+        "values": [{"key": "T0", "kind": "float", "number": 5.0}],
+        "refusal": {"text": "ValueError: SLearner: T0 must be one of the treatment's categories, got 5.0"}}
      ]},
 
     {"name": "causal_meta_tlearner_effect",
@@ -1102,7 +1102,7 @@
     {"name": "fam2c_extra_trees_cases_etc_criterion_mse", "fixture": "capi/tests/smoke_fam2c.h:269-284 fam2c_extra_trees_cases: ExtraTreesClassifier(criterion='mse') (a regressor's) refused at the fit (extra_trees.json enum_text)",
      "estimator": "ExtraTreesClassifier", "construct": [{"param": "criterion", "kind": "str", "value": "mse"}],
      "calls": [{"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
-                "refusal": {"text": "NotImplementedError: criterion='mse' is not implemented; 'gini', 'entropy' and its alias 'log_loss' are."}}]},
+                "refusal": {"contains": "must be a str among {'entropy', 'gini', 'log_loss'}. Got 'mse' instead."}}]},
     {"name": "fam2c_extra_trees_cases_etr", "fixture": "capi/tests/smoke_fam2c.h:142-171, :285-288 fam2c_regressor: ExtraTreesRegressor(n_estimators 5, random_state 0) on y = the row number: predict finite inside 0 .. 11 (1e-4); n_features_in_ 3 int64; two equal fits one digest on identical (refused on fast)",
      "estimator": "ExtraTreesRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}],
      "calls": [

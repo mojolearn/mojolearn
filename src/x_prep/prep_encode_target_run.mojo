@@ -218,7 +218,12 @@ def target_fit_stage(mut prog: EncProgram, r: TargetFit, region: Bool) raises ->
     var applied = TE_NONE
     if r.apply:
         applied = prog.output(n * d * T, region)
-        prep_program_stage(prog.program, TE_OP_TE_APPLY, n * d * T, codes, n, d, T, fo, enc, cmax, meta, F, applied)
+        # Given folds of which there is one (x_prep/prep_member.mojo `_fit_target_c`, a split at a time): every row reads
+        # that fold's encodings, block 0, as a transform reads its one block (audit w1063a: a training row's word there is
+        # -1, and te_apply read the words before the encodings for it)
+        var one = r.folds_kind == TE_FOLDS_GIVEN and F == 1
+        prep_program_stage(prog.program, TE_OP_TE_APPLY, n * d * T, codes, n, d, T, TE_NONE if one else fo, enc, cmax, meta,
+                           0 if one else F, applied)
     return TargetFitPlan(enc, meta, flag, applied)
 
 

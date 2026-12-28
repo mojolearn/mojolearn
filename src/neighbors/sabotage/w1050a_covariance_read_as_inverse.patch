@@ -1,0 +1,10 @@
+diff --git a/neighbors/metric_params_schema.mojo b/neighbors/metric_params_schema.mojo
+--- a/neighbors/metric_params_schema.mojo
++++ b/neighbors/metric_params_schema.mojo
+@@ -426,5 +426,5 @@
+                 continue  # VI is given: V is not referenced
+             got.refusal = _matrix_refused(got.entries[k])
+-            got.form = MSPACE_FORM_VI if name == "VI" else MSPACE_FORM_COV
++            got.form = MSPACE_FORM_VI  # SABOTAGE w1050a-covariance-read-as-inverse
+             got.kept = k
+         else:

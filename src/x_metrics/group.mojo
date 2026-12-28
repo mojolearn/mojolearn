@@ -8,11 +8,10 @@ per-cluster sums of the dispersion scores, per-column regression sums).
 `group_sort_unit` is a STABLE counting sort of the row indices by an integer
 key (DEVIATION 6102: within a group the rows stay in ascending index order,
 so every later fold over a group reads its rows in one order on every box).
-`group_sum_unit` then folds each group's values through `PairSum`, or counts
-them exactly as integers when there is neither a value nor a weight.
+The folds are x_metrics/sum64.mojo's: each group's values in binary64, or its
+size, an exact integer.
 """
-from x_metrics.common import FP, IP, PairSum, p, ld, st, ldi, sti
-from checks.numerics import identical_mul
+from x_metrics.common import FP, IP, p, ldi, sti
 
 
 def group_sort_unit(t: Int, f: FP, q: IP):
@@ -46,35 +45,6 @@ def group_sort_unit(t: Int, f: FP, q: IP):
         sti(f, OFF + g2, ldi(f, OFF + g2 - 1))
         g2 -= 1
     sti(f, OFF, 0)
-
-
-def group_sum_unit(t: Int, f: FP, q: IP):
-    """q = [OFF, ORD, V, VSTRIDE, W, OUT, D]; t in [0, m*D): group g = t / D,
-    column c = t % D. OUT[t] = sum over the rows r of group g, ascending, of
-    V[r*VSTRIDE + c] * W[r] (V < 0: 1; W < 0: no weight). With neither, the
-    count is exact in Int and rounded once."""
-    var OFF = p(q, 0)
-    var ORD = p(q, 1)
-    var V = p(q, 2)
-    var VS = p(q, 3)
-    var W = p(q, 4)
-    var OUT = p(q, 5)
-    var D = p(q, 6)
-    var g = t // D
-    var c = t - g * D
-    var lo = ldi(f, OFF + g)
-    var hi = ldi(f, OFF + g + 1)
-    if V < 0 and W < 0:
-        st(f, OUT + t, Float32(hi - lo))
-        return
-    var acc = PairSum()
-    for i in range(lo, hi):
-        var r = ldi(f, ORD + i)
-        var v = Float32(1) if V < 0 else ld(f, V + r * VS + c)
-        if W >= 0:
-            v = identical_mul(v, ld(f, W + r))
-        acc.add(v)
-    st(f, OUT + t, acc.result())
 
 
 def pair_key_unit(t: Int, f: FP, q: IP):

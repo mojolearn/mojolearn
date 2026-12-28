@@ -38,7 +38,9 @@ from std.atomic import Atomic
 from std.bit import pop_count
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import dfrom_f32, dmul, dsub, dto_f32
+from core.fold_x_device import fold_x_fill
 from core.shuffle_iterator import FeistelBijection
+from core.soft_f64 import sf64_from_f32
 from core.transfer import transfer_download_list, transfer_upload_list
 from x_neighbors.csgraph_dev import DevSorter, dev_longer
 from x_neighbors.csgraph_run import (
@@ -636,6 +638,13 @@ def hull_dual_kernel(n: Int32, d: Int32, half: _U64P, points: _U64P, flag: _I32P
             flag.unsafe_store(0, Int32(1))
 
 
+def hull_widen_kernel(count: Int64, single: _F32P, words: _U64P):
+    """A float32 number as the word of the float64 number equal to it."""
+    var i = _gid()
+    if i < Int(count):
+        words.unsafe_store(i, sf64_from_f32(single.unsafe_load(i)))
+
+
 def hull_order_kernel(n: Int32, seed: UInt32, wanted: Int32, one: _I32P, order: _I32P, mark: _I32P):
     """The point in place i of the fixed order, and whether it is taken (`wanted`: only where `one` is not 0)."""
     var i = _gid()
@@ -676,17 +685,15 @@ struct HullDevPoints(Movable):
         points, made here, a thread a halfspace (`dual_cell`); refused in Qhull's words when the point is not inside
         one."""
         var ctx = _dev_ctx()
-        self.pts = HullPoints(n, given, lifted, pole)
-        self.pts.take = take
-        var dim = self.pts.dim
+        var made: DeviceBuffer[DType.uint64]
         if dual:
             var half = transfer_upload_list[DType.uint64](
                 ctx, points, n * (given + 1) + given, n * (given + 1) + given)
-            self.points = ctx.enqueue_create_buffer[DType.uint64](n * given)
+            made = ctx.enqueue_create_buffer[DType.uint64](n * given)
             var unset: List[Int32] = [Int32(0)]
             var flag = transfer_upload_list[DType.int32](ctx, unset, 1, 1)
             ctx.enqueue_function[hull_dual_kernel](
-                Int32(n), Int32(given), half.unsafe_ptr(), self.points.unsafe_ptr(), flag.unsafe_ptr(),
+                Int32(n), Int32(given), half.unsafe_ptr(), made.unsafe_ptr(), flag.unsafe_ptr(),
                 grid_dim=_blocks(n), block_dim=CSG_TPB)
             var outside = _dev_word(ctx, flag, 0)  # (waits)
             _ = half^
@@ -694,7 +701,32 @@ struct HullDevPoints(Movable):
             if outside != 0:
                 raise Error(HULL_OUTSIDE_TEXT)
         else:
-            self.points = transfer_upload_list[DType.uint64](ctx, points, n * given, n * given)
+            made = transfer_upload_list[DType.uint64](ctx, points, n * given, n * given)
+        self = Self(ctx^, made^, n, given, lifted, pole, take)
+
+    @staticmethod
+    def of_float32(coords: Int, n: Int, given: Int) raises -> Self:
+        """The lifted points of n x given float32 `coords` (a host address, or the hand-off word of coordinates on the
+        device, which stay there), each widened by a thread."""
+        var ctx = _dev_ctx()
+        var single = ctx.enqueue_create_buffer[DType.float32](n * given)
+        fold_x_fill(ctx, single, coords, n * given)
+        var made = ctx.enqueue_create_buffer[DType.uint64](n * given)
+        ctx.enqueue_function[hull_widen_kernel](
+            Int64(n * given), single.unsafe_ptr(), made.unsafe_ptr(), grid_dim=_blocks(n * given), block_dim=CSG_TPB)
+        ctx.synchronize()
+        _ = single^
+        return Self(ctx^, made^, n, given, True, 1, n)
+
+    def __init__(
+        out self, var ctx: DeviceContext, var points: DeviceBuffer[DType.uint64], n: Int, given: Int, lifted: Bool,
+        pole: Int, take: Int
+    ) raises:
+        """Of the points' words on the device."""
+        self.pts = HullPoints(n, given, lifted, pole)
+        self.pts.take = take
+        var dim = self.pts.dim
+        self.points = points^
         self.near = ctx.enqueue_create_buffer[DType.uint64](n * dim)
         self.mant = ctx.enqueue_create_buffer[DType.int64](n * given)
         self.shift = ctx.enqueue_create_buffer[DType.int32](n * given)

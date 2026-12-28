@@ -67,10 +67,10 @@ def cat_bias(loss, y, w, bfa):
 
 def our_bias(loss, y, w, bfa):
     X = np.stack([splitmix(len(y), 7), splitmix(len(y), 11)], axis=1)
-    kw = dict(n_estimators=1, max_depth=2, learning_rate=0.1)
+    kw = dict(iterations=1, depth=2, learning_rate=0.1, loss_function=loss)
     if bfa is not None:
         kw["boost_from_average"] = bfa
-    m = mojolearn.GradientBoosting(loss, **kw)
+    m = mojolearn.GradientBoosting(**kw)
     # sample weights ride through fit
     m.fit(X.astype(np.float32), y.astype(np.float32),
           sample_weight=None if w is None else w.astype(np.float32))

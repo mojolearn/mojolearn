@@ -328,12 +328,25 @@ from core.member_history import fit_option  # lane w749b: FactorAnalysis' svd_me
 # lane w749b: Isomap's and LocallyLinearEmbedding's neighbors_algorithm='kd_tree' / 'ball_tree' through the one
 # neighbour-search entry
 from cluster.neighbor_words import (
-    NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse, neighbor_tree_serves,
+    NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_MOVED, neighbor_pairwise_code,
+    neighbor_tree_admit,
+)
+# audit w1050a: Isomap's metric_params with a ball tree, a map of the rows
+from neighbors.metric_space import (
+    MSPACE_FORM_COV, MSPACE_FORM_VI, metric_space_build, metric_space_inverse, metric_space_take_list,
 )
 from cluster.seam_neighbor_tree import seam_neighbor_tree, seam_neighbor_tree_drop
 from cluster.tree_state import NEIGHBOR_EXEC_COLUMN, NEIGHBOR_EXEC_KEPT, StateTree  # lane w997: the tree a state holds
 from core.host_finite_scan import host_all_finite_f32
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
+# lane w1050: Isomap, MDS and ClassicalMDS by the metrics of pairwise_distances the kit has no kernel for
+from core.pairwise_ask import (
+    PAIRWISE_METRIC_BASE, PAIRWISE_TAIL_HEAD, pairwise_ask_of_words, pairwise_tail_words,
+)
+from neighbors.impl.distance.detail.distance_cells import (
+    PD_HAVERSINE, PD_NAN_EUCLIDEAN, PD_PRECOMPUTED, pd_metric_name,
+)
+from spatial.seam_pairwise import seam_pairwise_between, seam_pairwise_rows
 from x_decomp.nmf_words import NMF_INIT_NNDSVD, NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
 from x_decomp.nmf_batch_words import (  # a leaf, as nmf_words
     NMF_BATCH_FIT, NMF_BATCH_FIRST, NMF_BATCH_NEXT, NMF_BATCH_SOLVE, NmfBatchArgs,
@@ -364,13 +377,13 @@ from core.member_lent import (
 from core.fit_loop_clock import FitLoop
 from core.member_abi import MEMBER_I64
 from x_decomp.decomp_native_impl import decomp_f32_to_i32
-from x_decomp.mani_kit_run import F32_INDEX_MAX, MRun, MImage, MFitted
+from x_decomp.mani_kit_run import F32_INDEX_MAX, MRun, MImage, MFitted, SEL_MIN
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
 from x_decomp.mani_decomp_run import (
     IsoPlan, IsoState, iso_fit_run, iso_transform_run, LlePlan, lle_fit_run, lle_transform_run, LLE_HESSIAN,
     LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY, iso_reconstruction_error_run,
-    cmds_core,
+    cmds_core, MANI_METRIC_PRECOMPUTED, mani_missing_far, mani_refuse_asymmetric,
 )
 from x_decomp.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
@@ -747,7 +760,8 @@ struct XDecompMemberSlot(Movable, Defaultable):
 # users / release_owed (lane FZ).
 # V13 / 13 (lane w997): slot tree (the tree an Isomap or LocallyLinearEmbedding state holds, and its execution_).
 # V14 / 14 (audit w1037a): slot mcd_told (the notices of a MinCovDet or EllipticEnvelope fit).
-comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV14", 14, "XDecomp", _CHUNK, _INDEX_SPAN]
+# V15 / 15 (audit w1050a): slot tree's StateTree holds its metric's map (`space`) and whether its rows were `moved`.
+comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV15", 15, "XDecomp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1270,7 +1284,7 @@ def _derived_ipca(slot: _Slot, call: _Call) raises:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var op = call[].block
     if op != _IPCA_COVARIANCE and op != _IPCA_PRECISION:
-        raise Error("mojolearn: internal error (please report it): an IncrementalPCA member derives query 1 (get_covariance) or 2 (get_precision)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IncrementalPCA member derives query 1 (get_covariance) or 2 (get_precision)")
     if not call[].route.has_second:
         raise Error("TypeError: an IncrementalPCA member answers its covariance only on a route with the "
             + "decomposition provider")
@@ -1369,7 +1383,7 @@ def _nmf_start(slot: _Slot, call: _Call, estimator: String, n: Int, d: Int) rais
     var nc_auto = slot[].words[1] < 0.0
     var nc = nmf_components(nc_auto, 0 if nc_auto else Int(slot[].words[1]), d)
     if init > NMF_INIT_NNDSVDAR:
-        raise Error("mojolearn: internal error (please report it): unknown NMF init code " + String(init))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown NMF init code " + String(init))
     # RUN (x_decomp/nmf_native_run.mojo): the default route and the nndsvd bound, the door's same function.
     return _NmfStart(nc, nmf_fit_init(init, nc, n, d), -1, -1)
 
@@ -1542,7 +1556,7 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     var words_at = Int(slot[].words.unsafe_ptr())
     if call[].param_count != 0:
         if call[].param_count != XDECOMP_NMF_PARAM_COUNT:
-            raise Error("mojolearn: internal error (please report it): an NMF transform takes 13 parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NMF transform takes 13 parameter words")
         words_at = call[].params
     var words = _F64P(unsafe_from_address=words_at)
     var test = (call[].flags & MEMBER_X_FINITE) == 0
@@ -1710,7 +1724,7 @@ def _export_nmf_batch(slot: _Slot, call: _Call) raises:
     elif block >= XDECOMP_BLOCK_COMPONENTS and block < XDECOMP_BLOCK_COMPONENTS + _NMF_BATCH_STORES:
         call[].dst = MemberMatrix(_address(slot, block - XDECOMP_BLOCK_COMPONENTS), slot[].count, slot[].features)
     else:
-        raise Error("mojolearn: internal error (please report it): a MiniBatchNMF member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MiniBatchNMF member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 1 + _NMF_BATCH_STORES
 
@@ -1734,23 +1748,23 @@ def _import_nmf_batch(slot: _Slot, call: _Call) raises:
             slot[].blocks.append(List[Float32]())
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _NMF_BATCH_SCALARS:
-            raise Error("mojolearn: internal error (please report it): the MiniBatchNMF scalars block is six host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the MiniBatchNMF scalars block is six host float64 words")
         var scalars = List[Float64](capacity=_NMF_BATCH_SCALARS)
         scalars.extend(Span(unsafe_ptr=_F64P(unsafe_from_address=call[].x.data), length=_NMF_BATCH_SCALARS))
         slot[].scalars = scalars^
     elif block >= XDECOMP_BLOCK_COMPONENTS and block < XDECOMP_BLOCK_COMPONENTS + _NMF_BATCH_STORES:
         slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = _nmf_block_taken(slot, call)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a MiniBatchNMF member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MiniBatchNMF member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _NMF_BATCH_SCALARS:
-        raise Error("mojolearn: internal error (please report it): a fitted MiniBatchNMF state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted MiniBatchNMF state needs its scalars block")
     var nc = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
     if (nc < 1 or d < 1 or len(slot[].blocks[0]) != nc * d or len(slot[].blocks[1]) != nc * d
             or len(slot[].blocks[2]) != nc * d):
-        raise Error("mojolearn: internal error (please report it): a fitted MiniBatchNMF state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted MiniBatchNMF state needs every fitted block, of the fitted sizes")
     slot[].count = nc
     slot[].features = d
     slot[].fitted = True
@@ -1806,7 +1820,7 @@ def _export_nmf(slot: _Slot, call: _Call) raises:
     var held = 2 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11b)
     if by_index:
         if block < 0 or block >= held:
-            raise Error("mojolearn: internal error (please report it): an NMF member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NMF member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else (XDECOMP_BLOCK_COMPONENTS if block == 1 else MEMBER_BLOCK_HISTORY)
     if block == MEMBER_BLOCK_HISTORY:
         _export_history(slot, call, held)
@@ -1818,7 +1832,7 @@ def _export_nmf(slot: _Slot, call: _Call) raises:
     elif block == XDECOMP_BLOCK_COMPONENTS:
         call[].dst = MemberMatrix(_address(slot, 0), slot[].count, slot[].features)
     else:
-        raise Error("mojolearn: internal error (please report it): an NMF member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NMF member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = held
 
@@ -1833,7 +1847,7 @@ def _import_nmf(slot: _Slot, call: _Call) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         var given = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or (given != _NMF_SCALARS and given != _NMF_SCALARS + 1):
-            raise Error("mojolearn: internal error (please report it): the NMF scalars block is four (or five) host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the NMF scalars block is four (or five) host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         # word 4, the fit's loop nanoseconds (wave 4c), is 0 when not given
         slot[].scalars = List[Float64](length=_NMF_SCALARS + 1, fill=0.0)
@@ -1842,15 +1856,15 @@ def _import_nmf(slot: _Slot, call: _Call) raises:
     elif block == XDECOMP_BLOCK_COMPONENTS:
         slot[].blocks[0] = _nmf_block_taken(slot, call)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): an NMF member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NMF member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _NMF_SCALARS + 1:
-        raise Error("mojolearn: internal error (please report it): a fitted NMF state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted NMF state needs its scalars block")
     var nc = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
     if nc < 1 or d < 1 or len(slot[].blocks[0]) != nc * d:
-        raise Error("mojolearn: internal error (please report it): a fitted NMF state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted NMF state needs every fitted block, of the fitted sizes")
     slot[].count = nc
     slot[].features = d
     slot[].fitted = True
@@ -1999,7 +2013,7 @@ def _export_ica(slot: _Slot, call: _Call) raises:
     held += kept
     if by_index:
         if block < 0 or block >= held:
-            raise Error("mojolearn: internal error (please report it): a FastICA member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FastICA member has no fitted block index " + String(block))
         if kept == 1 and block == held - 1:
             block = MEMBER_BLOCK_HISTORY
         elif unmixing and block == held - 1 - kept:
@@ -2031,7 +2045,7 @@ def _export_ica(slot: _Slot, call: _Call) raises:
     elif block == XDECOMP_BLOCK_COMPONENTS + 4:
         raise Error("AttributeError: 'FastICA' object has no attribute '_unmixing'")
     else:
-        raise Error("mojolearn: internal error (please report it): a FastICA member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FastICA member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = held
 
@@ -2048,7 +2062,7 @@ def _import_ica(slot: _Slot, call: _Call) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         var given = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or (given != _ICA_SCALARS and given != _ICA_SCALARS + 1):
-            raise Error("mojolearn: internal error (please report it): the FastICA scalars block is five (or six) host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the FastICA scalars block is five (or six) host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         # word 5, the fit's loop nanoseconds, is 0 when not given
         slot[].scalars = List[Float64](length=_ICA_SCALARS + 1, fill=0.0)
@@ -2062,18 +2076,18 @@ def _import_ica(slot: _Slot, call: _Call) raises:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
         slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a FastICA member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FastICA member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _ICA_SCALARS + 1:
-        raise Error("mojolearn: internal error (please report it): a fitted FastICA state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted FastICA state needs its scalars block")
     var nc = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
     var cols = Int(slot[].scalars[4])
     var whiten = slot[].scalars[3] != 0.0
     if (nc < 1 or d < 1 or cols < 1 or len(slot[].blocks[0]) != nc * cols or len(slot[].blocks[1]) != cols * nc
             or (whiten and len(slot[].blocks[3]) != d)):
-        raise Error("mojolearn: internal error (please report it): a fitted FastICA state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted FastICA state needs every fitted block, of the fitted sizes")
     slot[].count = nc
     slot[].features = d
     slot[].fitted = True
@@ -2214,7 +2228,7 @@ def _derived_fa(slot: _Slot, call: _Call) raises:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var op = call[].block
     if op != 1 and op != 2:
-        raise Error("mojolearn: internal error (please report it): a FactorAnalysis member derives block 1 (get_covariance) or 2 (get_precision)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FactorAnalysis member derives block 1 (get_covariance) or 2 (get_precision)")
     _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
     if call[].dst.rows != d or call[].dst.cols != d:
@@ -2230,7 +2244,7 @@ def _export_fa(slot: _Slot, call: _Call) raises:
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
     if by_index:
         if block < 0 or block > 3:
-            raise Error("mojolearn: internal error (please report it): a FactorAnalysis member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FactorAnalysis member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
     if block == MEMBER_BLOCK_SCALARS and by_index:
         call[].dst = _saved_scalars(slot, 3)  # word 3: the EM loop's nanoseconds
@@ -2241,7 +2255,7 @@ def _export_fa(slot: _Slot, call: _Call) raises:
     elif block == XDECOMP_BLOCK_COMPONENTS + 1 or block == XDECOMP_BLOCK_COMPONENTS + 2:
         call[].dst = MemberMatrix(_address(slot, block - XDECOMP_BLOCK_COMPONENTS), 1, slot[].features)
     else:
-        raise Error("mojolearn: internal error (please report it): a FactorAnalysis member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FactorAnalysis member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 4
 
@@ -2256,7 +2270,7 @@ def _import_fa(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var count = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or count < _FA_SCALARS:
-            raise Error("mojolearn: internal error (please report it): the FactorAnalysis scalars block is four or more host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the FactorAnalysis scalars block is four or more host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
         for index in range(count):  # driver-loop: the fitted scalars and log-likelihoods
@@ -2269,16 +2283,16 @@ def _import_fa(slot: _Slot, call: _Call) raises:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
         slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a FactorAnalysis member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FactorAnalysis member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) < _FA_SCALARS:
-        raise Error("mojolearn: internal error (please report it): a fitted FactorAnalysis state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted FactorAnalysis state needs its scalars block")
     var nc = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
     if (nc < 1 or d < 1 or len(slot[].blocks[0]) != nc * d or len(slot[].blocks[1]) != d
             or len(slot[].blocks[2]) != d):
-        raise Error("mojolearn: internal error (please report it): a fitted FactorAnalysis state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted FactorAnalysis state needs every fitted block, of the fitted sizes")
     slot[].count = nc
     slot[].features = d
     slot[].fitted = True
@@ -2430,7 +2444,7 @@ def _kit_words(slot: _Slot, call: _Call) raises -> _F64P:
     block has the kind's NEW word count."""
     if call[].param_count != 0:
         if call[].param_count != len(slot[].words) or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " query takes its kind's "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " query takes its kind's "
                         + String(len(slot[].words)) + " parameter words")
         return _F64P(unsafe_from_address=call[].params)
     return _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
@@ -2840,7 +2854,7 @@ def _export_kit(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > last:
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
@@ -2853,7 +2867,7 @@ def _export_kit(slot: _Slot, call: _Call) raises:
     elif stats and block == XDECOMP_BLOCK_COMPONENTS + 2:
         call[].dst = MemberMatrix(Int(slot[].mb_b.unsafe_ptr()), m, nc)
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = last + 1
 
@@ -2869,7 +2883,7 @@ def _import_kit(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var count = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or count < 4:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is four or more host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is four or more host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
         for index in range(count):  # driver-loop: the fitted scalars and errors
@@ -2894,15 +2908,15 @@ def _import_kit(slot: _Slot, call: _Call) raises:
         else:
             slot[].mb_b = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) < 4:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars block")
     var nc = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
     if nc < 1 or d < 1 or len(slot[].blocks[0]) != nc * d or (parts == 2 and len(slot[].blocks[1]) != d):
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     slot[].count = nc
     slot[].features = d
     slot[].fitted = True
@@ -3014,7 +3028,7 @@ def _query_rbm(slot: _Slot, call: _Call, operation: Int) raises:
     if operation == MEMBER_OP_PREDICT and not query:
         member_unsupported(estimator, operation)
     if query and not gibbs:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no query " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no query " + String(call[].block))
     _dense(call[].x, "X", estimator)
     _rbm_width(slot, call[].x.cols, estimator)
     var k = slot[].count
@@ -3050,7 +3064,7 @@ def _export_rbm(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > _RBM_BLOCKS:
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
     var k = slot[].count
     var d = slot[].features
@@ -3067,7 +3081,7 @@ def _export_rbm(slot: _Slot, call: _Call) raises:
     elif block == XDECOMP_BLOCK_COMPONENTS + 3:
         call[].dst = MemberMatrix(_address(slot, 3), Int(slot[].scalars[3]), k)
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _RBM_BLOCKS + 1
 
@@ -3081,23 +3095,23 @@ def _import_rbm(slot: _Slot, call: _Call) raises:
             slot[].blocks.append(List[Float32]())
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 4:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is four host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is four host float64 words")
         var source = _F64P(unsafe_from_address=call[].x.data)
         slot[].scalars = [source[unsafe_offset=0], source[unsafe_offset=1], source[unsafe_offset=2], source[unsafe_offset=3]]
     elif block >= XDECOMP_BLOCK_COMPONENTS and block < XDECOMP_BLOCK_COMPONENTS + _RBM_BLOCKS:
         slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = _nmf_block_taken(slot, call)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 4:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars block")
     var k = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
     var batch = Int(slot[].scalars[3])
     if (k < 1 or d < 1 or batch < 1 or slot[].scalars[2] < 0.0 or len(slot[].blocks[0]) != k * d
             or len(slot[].blocks[1]) != k or len(slot[].blocks[2]) != d or len(slot[].blocks[3]) != batch * k):
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     slot[].count = k
     slot[].features = d
     slot[].fitted = True
@@ -3330,7 +3344,7 @@ def _derived_mcd(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if call[].block != 1:
-        raise Error("mojolearn: internal error (please report it): a MinCovDet member derives block 1 (get_precision)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MinCovDet member derives block 1 (get_precision)")
     var p = slot[].features
     _dense(call[].dst, "the output buffer", estimator)
     if call[].dst.rows != p or call[].dst.cols != p:
@@ -3351,7 +3365,7 @@ def _export_mcd(slot: _Slot, call: _Call) raises:
     var count = _MCD_BLOCKS + (1 if have_raw else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > count:
-            raise Error("mojolearn: internal error (please report it): an EllipticEnvelope member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an EllipticEnvelope member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
     var p = slot[].features
     var k = block - XDECOMP_BLOCK_COMPONENTS
@@ -3364,7 +3378,7 @@ def _export_mcd(slot: _Slot, call: _Call) raises:
         var rows = p if (k == 1 or k == 3 or k == 4) else 1
         call[].dst = MemberMatrix(_address(slot, k), rows, size // max(rows, 1))
     else:
-        raise Error("mojolearn: internal error (please report it): an EllipticEnvelope member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an EllipticEnvelope member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count + 1
 
@@ -3379,7 +3393,7 @@ def _import_mcd(slot: _Slot, call: _Call) raises:
     var k = block - XDECOMP_BLOCK_COMPONENTS
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 3:
-            raise Error("mojolearn: internal error (please report it): the EllipticEnvelope scalars block is three host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the EllipticEnvelope scalars block is three host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=3, fill=0.0)
         for index in range(3):  # driver-loop: three fitted scalars
@@ -3392,14 +3406,14 @@ def _import_mcd(slot: _Slot, call: _Call) raises:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
         slot[].blocks[k] = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): an EllipticEnvelope member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an EllipticEnvelope member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 3:
-        raise Error("mojolearn: internal error (please report it): a fitted EllipticEnvelope state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted EllipticEnvelope state needs its scalars block")
     var p = Int(slot[].scalars[0])
     if p < 1 or len(slot[].blocks[0]) != p or len(slot[].blocks[1]) != p * p:
-        raise Error("mojolearn: internal error (please report it): a fitted EllipticEnvelope state needs location_ and _precision, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted EllipticEnvelope state needs location_ and _precision, of the fitted sizes")
     slot[].count = Int(slot[].scalars[1])
     slot[].features = p
     slot[].fitted = True
@@ -3683,7 +3697,7 @@ def _lda_own_partial(slot: _Slot, call: _Call) raises -> _LdaPartialWords:
     if not slot[].fitted:
         return _LdaPartialWords(words_at, True, call[].state, Int(batch), 0, 1, slot[].words[2], slot[].words[3])
     if len(slot[].scalars) < 8:
-        raise Error("mojolearn: internal error (please report it): a fitted LatentDirichletAllocation state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted LatentDirichletAllocation state needs its scalars block")
     return _LdaPartialWords(words_at, False, call[].state, Int(batch), Int(slot[].scalars[3]),
                             Int(slot[].scalars[4]), slot[].scalars[6], slot[].scalars[7])
 
@@ -3693,7 +3707,7 @@ def _export_lda(slot: _Slot, call: _Call) raises:
     var held = 3 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11b)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= held:
-            raise Error("mojolearn: internal error (please report it): a LatentDirichletAllocation member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LatentDirichletAllocation member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else (
             MEMBER_BLOCK_HISTORY if block == 3 else XDECOMP_BLOCK_COMPONENTS + block - 1)
     if block == MEMBER_BLOCK_HISTORY:
@@ -3704,7 +3718,7 @@ def _export_lda(slot: _Slot, call: _Call) raises:
     elif block == XDECOMP_BLOCK_COMPONENTS or block == XDECOMP_BLOCK_COMPONENTS + 1:
         call[].dst = MemberMatrix(_address(slot, block - XDECOMP_BLOCK_COMPONENTS), slot[].count, slot[].features)
     else:
-        raise Error("mojolearn: internal error (please report it): a LatentDirichletAllocation member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LatentDirichletAllocation member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = held
 
@@ -3720,7 +3734,7 @@ def _import_lda(slot: _Slot, call: _Call) raises:
         history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 8:
-            raise Error("mojolearn: internal error (please report it): the LatentDirichletAllocation scalars block is eight host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the LatentDirichletAllocation scalars block is eight host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=8, fill=0.0)
         for index in range(8):  # driver-loop: eight fitted scalars
@@ -3733,15 +3747,15 @@ def _import_lda(slot: _Slot, call: _Call) raises:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
         slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a LatentDirichletAllocation member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LatentDirichletAllocation member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 8:
-        raise Error("mojolearn: internal error (please report it): a fitted LatentDirichletAllocation state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted LatentDirichletAllocation state needs its scalars block")
     var nc = Int(slot[].scalars[0])
     var v = Int(slot[].scalars[1])
     if nc < 1 or v < 1 or len(slot[].blocks[0]) != nc * v or len(slot[].blocks[1]) != nc * v:
-        raise Error("mojolearn: internal error (please report it): a fitted LatentDirichletAllocation state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted LatentDirichletAllocation state needs every fitted block, of the fitted sizes")
     slot[].count = nc
     slot[].features = v
     slot[].fitted = True
@@ -3949,7 +3963,7 @@ def _export_rp(slot: _Slot, call: _Call) raises:
     var held = 3 if slot[].scalars[3] != 0.0 else 2
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= held:
-            raise Error("mojolearn: internal error (please report it): a random projection member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a random projection member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
@@ -3963,7 +3977,7 @@ def _export_rp(slot: _Slot, call: _Call) raises:
         # inverse_transform is not it: `_rp_lazy_inverse`), so the read is refused in Python's words
         raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'inverse_components_'")
     else:
-        raise Error("mojolearn: internal error (please report it): a random projection member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a random projection member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = held
 
@@ -4011,7 +4025,7 @@ def _import_rp(slot: _Slot, call: _Call) raises:
         slot[].blocks.append(List[Float32]())
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _RP_SCALARS:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is four host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is four host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=_RP_SCALARS, fill=0.0)
         for index in range(_RP_SCALARS):  # driver-loop: four fitted scalars
@@ -4024,18 +4038,18 @@ def _import_rp(slot: _Slot, call: _Call) raises:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
         slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _RP_SCALARS:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars block")
     var kc = Int(slot[].scalars[0])
     var d = Int(slot[].scalars[1])
     var inverse_size = len(slot[].blocks[1])
     if (kc < 1 or d < 1 or len(slot[].blocks[0]) != kc * d
             or (slot[].scalars[3] != 0.0 and inverse_size != d * kc)
             or (slot[].scalars[3] == 0.0 and inverse_size != 0)):
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     slot[].count = kc
     slot[].features = d
     slot[].fitted = True
@@ -4245,7 +4259,7 @@ def _mani_out(call: _Call, mut run: MRun, a: Int, estimator: String) raises:
                       count=count)
 
 
-def _mani_x(call: _Call, mut run: MRun, k: Int) raises -> Int:
+def _mani_x(call: _Call, mut run: MRun, k: Int, missing: Bool = False) raises -> Int:
     """`_mani_x`: the caller's X admitted into the kit (`from_snapshot`). Under a row index on the store route
     (THE RESIDENT ROUTE note): with a scope and a pin the fold is taken ON THE DEVICE and the fresh pool id is
     handed to the run (`adopt`: no upload; the run frees it at close unless the state keeps it, as Isomap keeps
@@ -4253,13 +4267,13 @@ def _mani_x(call: _Call, mut run: MRun, k: Int) raises -> Int:
     (lane vdf-scope-neural4): on the store route with a scope and a pin the whole X is the scope's cached copy
     (put ONCE for every candidate of the search) and the run takes a device-to-device copy of it
     (`MRun.adopt_copy`: the cache keeps its own id, a state may keep the copy); otherwise the whole X goes up as
-    before."""
+    before. `missing`: a NaN of X is a missing value (`_iso_missing`), and the distances' run tests X."""
     if call[].row_index.rows == 0 and not seq_rows_route(call[].route):
-        return run.from_snapshot(k, call[].x.data, call[].x.rows, call[].x.cols, 2, "X")
+        return run.from_snapshot(k, call[].x.data, call[].x.rows, call[].x.cols, 2, "X", missing)
     var held = member_rows_open(call, 0, String("manifold"), String(XDECOMP_STORE_PREFIX))
     try:
         if held.x >= 0:
-            return run.from_snapshot(k, held.x, held.n, held.d, 2, "X")
+            return run.from_snapshot(k, held.x, held.n, held.d, 2, "X", missing)
         if held.taken < 0:
             # the scope cache's id (no row index): copied on the device, never handed over
             return run.adopt_copy(k, -(held.x + 1), held.n, held.d, "X")
@@ -4298,9 +4312,10 @@ def _fit_mani_begin(slot: _Slot, call: _Call, estimator: String) raises:
     slot[].scalars = List[Float64](length=_mani_scalars(slot), fill=0.0)
 
 
-def _mani_tree_code(kind: Int) -> Int:
+def _mani_tree_code(kind: Int, keywords: Bool, power: Float64) -> Int:
     """The tree's distance code of a manifold metric kind (x_decomp/mani_decomp_run.mojo: 0 and -1 euclidean, 1
-    manhattan, 2 chebyshev, 3 minkowski), -1 where no tree searches it (4 cosine, -2 precomputed)."""
+    manhattan, 2 chebyshev, 3 minkowski; PAIRWISE_METRIC_BASE + a PD_* code, with `keywords` metric_params' values:
+    cluster/neighbor_words.mojo `neighbor_pairwise_code`), -1 where no tree searches it (4 cosine, -2 precomputed)."""
     if kind == 0 or kind == -1:
         return DIST_L2_SQRT_EXPANDED
     if kind == 1:
@@ -4309,7 +4324,28 @@ def _mani_tree_code(kind: Int) -> Int:
         return DIST_LINF
     if kind == 3:
         return DIST_LP_UNEXPANDED
-    return -1
+    return neighbor_pairwise_code(kind - PAIRWISE_METRIC_BASE, keywords, power)
+
+
+def _iso_tree_word(words: List[Float64], word: Int) -> Int:
+    """Isomap's algorithm word `word` as it runs: 'auto' (0) with mahalanobis' covariance 'V' is the ball tree, the search of
+    scikit-learn's that takes a V (the schema refuses it with 'brute'); every other word is itself. Two compares a call."""
+    var tail = _iso_tail(words)
+    if word == 0 and len(words) > tail and Int(words[tail]) == MSPACE_FORM_COV:
+        return NEIGHBOR_ALGORITHM_BALL_TREE
+    return word
+
+
+def _iso_tree_space(slot: _Slot, mut run: MRun, fitted: Int, power: Float64) raises:
+    """The map of the metric's space made from metric_params' values and kept in the state's tree
+    (cluster/tree_state.mojo `space`), its centre the first row of kit matrix `fitted`, the one row that comes to the host.
+    Once per fit, or at a loaded model's first transform; a lock and a compare for every later one."""
+    if slot[].tree.space_stands():
+        return
+    var space = metric_space_take_list(slot[].words, _iso_tail(slot[].words))
+    var first = run.rows(fitted, 0, 1)
+    metric_space_build(space, power, run.c(fitted), run.addr(first))
+    slot[].tree.space_keep(space^)
 
 
 def _mani_rows_word(call: _Call, mut run: MRun, k: Int, a: Int, given: Bool, mut held: HandedSlot) raises -> Int:
@@ -4329,6 +4365,84 @@ def _mani_rows_word(call: _Call, mut run: MRun, k: Int, a: Int, given: Bool, mut
             _ = run.hcall(k, XD_DEV_DOWNLOAD, [word], [run.device(k, a), run.n(a)])
             return word
     return run.addr(a)
+
+
+def _iso_missing(metric: Int) -> Bool:
+    """Isomap by 'nan_euclidean': X may hold NaN, a missing value, at fit and at transform, as scikit-learn's
+    NearestNeighbors takes it; every other manifold kind tests X finite whatever its metric, as its reference does."""
+    return metric == PAIRWISE_METRIC_BASE + PD_NAN_EUCLIDEAN
+
+
+def _mani_asked(call: _Call, mut run: MRun, k: Int, x: Int, fitted: Int, metric: Int, power: Float64,
+                words: List[Float64], tail: Int, missing: Bool = False) raises -> Int:
+    """The distances of the rows of kit matrix `x` (this call's X) by a metric the kit has no kernel for (lane w1050):
+    pairwise_distances' own run on this library's column (spatial/seam_pairwise.mojo), to each other (`fitted` -1) or to the
+    rows of kit matrix `fitted`; a kit matrix. `metric` and `power` the class's metric words, `words` its NEW words, whose
+    metric_params' values stand from `tail`. On a GPU library the rows are read and the distances left on the device: the
+    run writes a slot owned here, which the kit takes by one device-to-device copy, waited, as a tree's answer
+    (`_mani_tree_ask`). `missing` (`_iso_missing`): a pair of rows without a distance is infinitely far. Once per fit or
+    transform that names such a metric."""
+    var ask = pairwise_ask_of_words(words, metric, power, tail)
+    ask.missing = Int(missing)
+    if ask.form == MSPACE_FORM_COV:  # (Isomap's mahalanobis by its covariance: the distances weigh with the inverse)
+        ask.values = metric_space_inverse(ask.values, ask.size, run.c(x))
+        ask.form = MSPACE_FORM_VI
+    var n = run.r(x)
+    var d = run.c(x)
+    var width = n if fitted < 0 else run.r(fitted)
+    var rows_slot = HandedSlot()
+    var fitted_slot = HandedSlot()
+    var rows_word = _mani_rows_word(call, run, k, x, True, rows_slot)
+    var fitted_word = 0 if fitted < 0 else _mani_rows_word(call, run, k, fitted, False, fitted_slot)
+    var made = -1
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if run.images[k].resident and member_handoff_route(call[].route):
+            var held = HandedSlot()
+            var word = held.make(call[].route, n, width)
+            if fitted < 0:
+                seam_pairwise_rows(rows_word, n, d, 0, n, ask, word)
+            else:
+                seam_pairwise_between(rows_word, n, d, fitted_word, width, ask, word)
+            made = run.dout(k, n, width)
+            _ = run.hcall(k, XD_DEV_UPLOAD, [word], [run.did_of(made), n * width])
+            _ = held^  # the kit's copy of it was waited for
+    if made < 0:
+        made = run.zeros(n, width)
+        if fitted < 0:
+            seam_pairwise_rows(rows_word, n, d, 0, n, ask, run.addr(made))
+        else:
+            seam_pairwise_between(rows_word, n, d, fitted_word, width, ask, run.addr(made))
+    _ = rows_slot^  # the run that read them was waited for
+    _ = fitted_slot^
+    return mani_missing_far(run, k, made) if missing else made
+
+
+def _mani_count_fits(words: _F64P, count: Int, own: Int) -> Bool:
+    """Whether a manifold member's NEW words are its `own`, or those and the whole tail of its metric's values
+    (core/pairwise_ask.mojo THE NEW WORDS)."""
+    if count < own + PAIRWISE_TAIL_HEAD:
+        return count == own
+    return count == own + pairwise_tail_words(words[unsafe_offset=own], words[unsafe_offset=own + 1])
+
+
+def _mani_given_distances(mut run: MRun, k: Int, m: Int, fitted: Int) raises -> Int:
+    """Isomap's metric='precomputed': the call's X is the distances, refused in scikit-learn's words and order
+    (NearestNeighbors): one below 0 (one reduction, one word read back), then a fit's matrix (`fitted` -1) that is not
+    square, or a transform's whose columns are not the `fitted` training rows."""
+    if run.at(run.reduce(k, m, SEL_MIN), 0) < 0.0:
+        raise Error("ValueError: Negative values in data passed to X.")
+    if fitted < 0 and run.r(m) != run.c(m):
+        raise Error("ValueError: Precomputed matrix must be square. Input is a " + String(run.r(m)) + "x"
+                    + String(run.c(m)) + " matrix.")
+    if fitted >= 0 and run.c(m) != fitted:
+        raise Error("ValueError: Precomputed metric requires shape (n_queries, n_indexed). Got (" + String(run.r(m))
+                    + ", " + String(run.c(m)) + ") for " + String(fitted) + " indexed.")
+    return m
+
+
+def _iso_tail(words: List[Float64]) -> Int:
+    """Where an Isomap's metric_params values stand in its NEW words: after the radius text."""
+    return XDECOMP_ISOMAP_PARAM_COUNT + member_words_byte_slots(Int(words[11]))
 
 
 def _mani_tree_ask(slot: _Slot, call: _Call, mut run: MRun, k: Int, estimator: String, word: Int, fitted: Int,
@@ -4353,18 +4467,25 @@ def _mani_tree_ask(slot: _Slot, call: _Call, mut run: MRun, k: Int, estimator: S
     and it becomes a device matrix of the kit by one device-to-device copy (the kit's upload reads a slot's word:
     x_decomp/device.mojo `_up_into`; it waits, so a slot is done with when it is named below and freed).
 
-    A metric no tree searches is refused by name. The rows are finite: the kit tested the call's X when it took it, and
-    a loaded model's rows are tested before its first build. Once per fit or transform call."""
+    A metric the tree does not search is refused as scikit-learn refuses it (cluster/neighbor_words.mojo
+    `neighbor_tree_admit`). metric_params' values (a ball tree's seuclidean, mahalanobis and weighted minkowski) are a map
+    of the rows the state keeps (`_iso_tree_space`): the tree's own body moves the rows and the queries by it, on the
+    column. The rows are finite: the kit tested the call's X when it took it, and a loaded model's rows are tested before
+    its first build. Once per fit or transform call."""
     var fit = queries < 0
     var lle = estimator == "LocallyLinearEmbedding"
     var by_radius = radius >= 0.0
     var n = run.r(fitted)
     var d = run.c(fitted)
     var nq = n if fit else run.r(queries)
-    var code = _mani_tree_code(kind)
-    if not neighbor_tree_serves(word, code):
-        var name = String("precomputed") if kind == -2 else String("cosine")
-        neighbor_algorithm_refuse(estimator, word, name)
+    var keywords = not lle and kind >= PAIRWISE_METRIC_BASE and len(slot[].words) > _iso_tail(slot[].words)
+    var code = _mani_tree_code(kind, keywords, power)
+    var name = String("precomputed") if kind == -2 else String("cosine")
+    if kind >= PAIRWISE_METRIC_BASE + PD_PRECOMPUTED:
+        name = pd_metric_name(kind - PAIRWISE_METRIC_BASE)
+    neighbor_tree_admit(estimator, word, code, name, power, keywords)
+    if kind == PAIRWISE_METRIC_BASE + PD_HAVERSINE and d != 2:  # (the distance's own words, before the tree is built)
+        raise Error("ValueError: Haversine distance only valid in 2 dimensions")
     if nq < 1 or n < 1 or (nn < 1 and not by_radius):
         raise Error(estimator + ": a nonempty two-dimensional input is required")
     if not by_radius and nn > (n - 1 if fit else n):
@@ -4372,6 +4493,8 @@ def _mani_tree_ask(slot: _Slot, call: _Call, mut run: MRun, k: Int, estimator: S
                     + String(n) + ", n_samples = " + String(nq))
     if n > F32_INDEX_MAX:
         raise Error("mojolearn: internal error (please report it): a tree's row number does not fit the kit's float index")
+    if code >= NEIGHBOR_CODE_MOVED:
+        _iso_tree_space(slot, run, fitted, power)
     var rows_slot = HandedSlot()
     var query_slot = HandedSlot()
     var rows_word = 0
@@ -4443,10 +4566,11 @@ def _fit_iso(slot: _Slot, call: _Call) raises:
     var run = MRun()
     try:
         var k = run.image(_mani_image(slot, call))
-        var m = _mani_x(call, run, k)
+        var missing = _iso_missing(plan.kind)
+        var m = _mani_x(call, run, k, missing)
         var rows = run.r(m)
         var features = run.c(m)
-        var tree_word = Int(slot[].words[XDECOMP_ISOMAP_ALGORITHM_WORD])
+        var tree_word = _iso_tree_word(slot[].words, Int(slot[].words[XDECOMP_ISOMAP_ALGORITHM_WORD]))
         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
             # lane w749b: neighbors_algorithm='kd_tree' / 'ball_tree' (NEW word 12: 2 / 3): the fit's neighbours are
             # that tree's (`_mani_tree_ask`); one compare per fit for 'auto' and 'brute', whose fit is the call it was
@@ -4464,6 +4588,13 @@ def _fit_iso(slot: _Slot, call: _Call) raises:
             plan.given_dst = given[1]
         else:
             slot[].tree.ran_brute()
+        # lane w1050: a metric of pairwise_distances the kit has no kernel for, or the caller's own distances; one compare a
+        # fit for every other metric (after the tree's words, which refuse a metric no tree searches)
+        if plan.kind == PAIRWISE_METRIC_BASE + PD_PRECOMPUTED:
+            plan.all_dst = _mani_given_distances(run, k, m, -1)
+        elif plan.kind >= PAIRWISE_METRIC_BASE:
+            plan.all_dst = _mani_asked(call, run, k, m, -1, plan.kind, plan.pw, slot[].words, _iso_tail(slot[].words),
+                                       missing)
         var fit = iso_fit_run(run, k, m, plan)
         var nc = run.c(fit.em)
         if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -4515,17 +4646,22 @@ def _query_iso(slot: _Slot, call: _Call) raises:
     _mani_ready(slot)
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     if call[].param_count != 0:
-        if (call[].param_count < XDECOMP_ISOMAP_PARAM_COUNT or not call[].params
-                or call[].param_count != XDECOMP_ISOMAP_PARAM_COUNT
-                + member_words_byte_slots(Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=11]))):
-            raise Error("mojolearn: internal error (please report it): an Isomap query takes the kind's words and its radius text")
+        if call[].param_count < XDECOMP_ISOMAP_PARAM_COUNT or not call[].params:
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an Isomap query takes the kind's words and its radius text")
         w = _F64P(unsafe_from_address=call[].params)
+        if not _mani_count_fits(w, call[].param_count,
+                                XDECOMP_ISOMAP_PARAM_COUNT + member_words_byte_slots(Int(w[unsafe_offset=11]))):
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an Isomap query takes the kind's words, its radius text and its metric's values")
     var run = MRun()
     try:
         var k = run.image(_mani_image(slot, call))
-        var q = _mani_x(call, run, k)
-        _mani_width(run.c(q), slot[].features, estimator)
+        var kind = Int(w[unsafe_offset=5])
+        var missing = _iso_missing(kind)
+        var q = _mani_x(call, run, k, missing)
         var st = IsoState()
+        if kind == PAIRWISE_METRIC_BASE + PD_PRECOMPUTED:
+            st.all_dst = _mani_given_distances(run, k, q, slot[].features)
+        _mani_width(run.c(q), slot[].features, estimator)
         st.fit_x = _mani_fitted(slot, call, run, _ISO_FITX)
         st.d = _mani_fitted(slot, call, run, _ISO_D)
         st.col = _mani_fitted(slot, call, run, _ISO_COL)
@@ -4538,7 +4674,7 @@ def _query_iso(slot: _Slot, call: _Call) raises:
         st.kind = Int(w[unsafe_offset=5])
         st.pw = w[unsafe_offset=6]
         st.iv = _mani_fitted(slot, call, run, _ISO_IV)
-        var tree_word = Int(w[unsafe_offset=XDECOMP_ISOMAP_ALGORITHM_WORD])
+        var tree_word = _iso_tree_word(slot[].words, Int(w[unsafe_offset=XDECOMP_ISOMAP_ALGORITHM_WORD]))
         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
             # lane w749b: a tree word's transform takes the queries' neighbours from that tree (`_mani_tree_ask`); one
             # compare per call for 'auto' and 'brute'. lane w997: the tree is the one the fit built, which the state
@@ -4551,6 +4687,10 @@ def _query_iso(slot: _Slot, call: _Call) raises:
             st.given_dst = given[1]
         else:
             slot[].tree.ran_brute()
+            # (lane w1050: as the fit; the state's own words hold the metric's values; 'precomputed' was read above)
+            if st.kind >= PAIRWISE_METRIC_BASE and st.all_dst < 0:
+                st.all_dst = _mani_asked(call, run, k, q, st.fit_x, st.kind, st.pw, slot[].words, _iso_tail(slot[].words),
+                                         missing)
         var out = iso_transform_run(run, k, q, st)
         _mani_out(call, run, out, estimator)
         _mani_keep(slot, call, run, st.fit_x, _ISO_FITX)
@@ -4567,7 +4707,7 @@ def _query_iso_recon(slot: _Slot, call: _Call) raises:
     """XDECOMP_ISO_RECON: `_iso_reconstruction_error`'s RUN over the state's _Kc and eigenvalues_m_ (the copies
     the RUN makes for the other side kept, as `mk_keep`); one Float64 to `call.dst.data`."""
     if call[].dst.data == 0:
-        raise Error("mojolearn: internal error (please report it): an Isomap reconstruction error is written to call.dst")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an Isomap reconstruction error is written to dst, which is NULL")
     _F64P(unsafe_from_address=call[].dst.data)[unsafe_offset=0] = _iso_reconstruction_error(slot, call)
 
 
@@ -4740,7 +4880,9 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
         var m = _mani_x(call, run, k)
         var rows = run.r(m)
         var features = run.c(m)
-        var dis = mds_dissimilarity_run(run, k, m, plan)
+        # lane w1050: a metric the kit has no kernel for: pairwise_distances' own run; one compare a fit for the others
+        var dis = _mani_asked(call, run, k, m, -1, plan.metric, plan.pw, slot[].words, XDECOMP_MDS_PARAM_COUNT) if (
+            plan.metric >= PAIRWISE_METRIC_BASE) else mds_dissimilarity_run(run, k, m, plan)
         var got = mds_fit_run(run, k, dis, plan)
         if plan.history != 0:
             slot[].history.finish_groups(0)  # the start column (0-based), once per fit that asked
@@ -4784,7 +4926,14 @@ def _fit_cmds(slot: _Slot, call: _Call) raises:
         var m = _mani_x(call, run, k)
         var rows = run.r(m)
         var features = run.c(m)
-        var got = cmds_core(run, k, m, Int(slot[].words[4]), slot[].words[5], Int(slot[].words[6]))
+        var metric = Int(slot[].words[4])
+        if metric >= PAIRWISE_METRIC_BASE:
+            # lane w1050: a metric the kit has no kernel for: pairwise_distances' own run, read as a precomputed matrix
+            m = _mani_asked(call, run, k, m, -1, metric, slot[].words[5], slot[].words, XDECOMP_CMDS_PARAM_COUNT)
+            metric = MANI_METRIC_PRECOMPUTED
+        elif metric == MANI_METRIC_PRECOMPUTED:
+            mani_refuse_asymmetric(run, k, m)
+        var got = cmds_core(run, k, m, metric, slot[].words[5], Int(slot[].words[6]))
         var nc = run.c(got[2])
         if call[].fit_output == MEMBER_OP_TRANSFORM:
             _mani_out(call, run, got[2], estimator)
@@ -4873,7 +5022,7 @@ def _export_mani(slot: _Slot, call: _Call) raises:
     var held = count + 1 + history_walk_count(slot[].history)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= held:
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else (
             MEMBER_BLOCK_HISTORY if block == count + 1 else XDECOMP_BLOCK_COMPONENTS + block - 1)
     if block == MEMBER_BLOCK_HISTORY:
@@ -4900,7 +5049,7 @@ def _export_mani(slot: _Slot, call: _Call) raises:
         else:
             call[].dst = MemberMatrix(_address(slot, i), rows, cols)
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = held
 
@@ -4919,7 +5068,7 @@ def _import_mani(slot: _Slot, call: _Call) raises:
         history_import(slot[].history, call)  # MDS's saved history, the walk's last block (lane w530-t11b)
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != wanted:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is " + String(wanted) + " host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is " + String(wanted) + " host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=wanted, fill=0.0)
         for index in range(wanted):  # driver-loop: the fitted scalars and shapes
@@ -4932,15 +5081,15 @@ def _import_mani(slot: _Slot, call: _Call) raises:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
         slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != wanted:
-        raise Error("mojolearn: internal error (please report it): an " + estimator + " import needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + estimator + " import needs its scalars block")
     for i in range(count):  # driver-loop: the kind's fitted matrices
         var cells = Int(slot[].scalars[_MANI_HEAD + 2 * i]) * Int(slot[].scalars[_MANI_HEAD + 2 * i + 1])
         if len(slot[].blocks[i]) > 0 and len(slot[].blocks[i]) != max(cells, 1):
-            raise Error("mojolearn: internal error (please report it): an " + estimator + " fitted block does not match its shape")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + estimator + " fitted block does not match its shape")
     slot[].count = Int(slot[].scalars[2])
     slot[].features = Int(slot[].scalars[1])
     slot[].fitted = True
@@ -4951,7 +5100,7 @@ def _block_index(index: Int) raises -> Int:
         return MEMBER_BLOCK_SCALARS
     if index >= 1 and index <= 6:
         return XDECOMP_BLOCK_COMPONENTS + index - 1
-    raise Error("mojolearn: internal error (please report it): an IncrementalPCA member has no fitted block index " + String(index))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IncrementalPCA member has no fitted block index " + String(index))
 
 
 # ---------------------------------------------------------------- AlternatingLeastSquares (kind 20)
@@ -5026,10 +5175,10 @@ def _query_als(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if call[].param_count != XDECOMP_ALS_QUERY_WORDS or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an AlternatingLeastSquares query takes five words (the query, the id, N, the "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares query takes five words (the query, the id, N, the "
             + "liked-items filter, the filter_items row)")
     if call[].dst.data == 0 or call[].dst.dtype != MEMBER_I64 or call[].dst.rows * call[].dst.cols != 3:
-        raise Error("mojolearn: internal error (please report it): an AlternatingLeastSquares query's dst is the table of its two stores and capacity")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares query's dst is the table of its two stores and capacity")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     var similar = w[unsafe_offset=0] != 0.0
     var index = Int(w[unsafe_offset=1])
@@ -5047,7 +5196,7 @@ def _query_als(slot: _Slot, call: _Call) raises:
         if not similar:
             # the door's `_fitted(user_factors)`, `_fitted(item_factors)`, then the user id's row check
             if users_n < 1:
-                raise Error("mojolearn: internal error (please report it): this AlternatingLeastSquares state holds no user_factors block (an import "
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this AlternatingLeastSquares state holds no user_factors block (an import "
                     + "for similar_items); the caller imports it before recommend")
             if untested:
                 _als_retest(slot, 0, users_n, f, "user_factors")
@@ -5209,10 +5358,10 @@ def _query_als_result(slot: _Slot, call: _Call) raises:
         raise Error("RuntimeError: AlternatingLeastSquares is not fitted; call fit first")
     var similar = call[].block == _ALS_QUERY_SIMILAR
     if not similar and call[].block != _ALS_QUERY_RECOMMEND:
-        raise Error("mojolearn: internal error (please report it): an AlternatingLeastSquares member has no query " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares member has no query " + String(call[].block))
     var needed = _ALS_SIMILAR_HEAD if similar else _ALS_OPTION_HEAD
     if call[].param_count < needed or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an AlternatingLeastSquares " + (String("similar_items") if similar else
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares " + (String("similar_items") if similar else
             String("recommend")) + " takes its keywords' option words")
     var o = _F64P(unsafe_from_address=call[].params)
     var index = Int(o[unsafe_offset=0])
@@ -5332,7 +5481,7 @@ def _export_als_result(slot: _Slot, call: _Call) raises:
     rank 1 for one id; rows x c and rank 2 for an array of ids (implicit's batch answer). The rank rides the view's
     `steps` word (the schema's "rank": "call", core/member_result.mojo: -1 rank 1, 0 rank 2)."""
     if slot[].als_found < 0:
-        raise Error("mojolearn: internal error (please report it): this AlternatingLeastSquares state holds no recommend / similar_items result")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this AlternatingLeastSquares state holds no recommend / similar_items result")
     var c = slot[].als_found
     var rows = slot[].als_rows if slot[].als_rows >= 0 else 1
     if call[].block == XDECOMP_BLOCK_ALS_IDS:
@@ -5352,7 +5501,7 @@ def _export_als(slot: _Slot, call: _Call) raises:
     var held = 3 if users else 2
     if by_index:
         if block < 0 or block >= held:
-            raise Error("mojolearn: internal error (please report it): an AlternatingLeastSquares member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares member has no fitted block index " + String(block))
         if block == 0:
             block = MEMBER_BLOCK_SCALARS
         elif users:
@@ -5365,12 +5514,12 @@ def _export_als(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == XDECOMP_BLOCK_COMPONENTS:
         if slot[].count < 1:
-            raise Error("mojolearn: internal error (please report it): this AlternatingLeastSquares state holds no user_factors block")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this AlternatingLeastSquares state holds no user_factors block")
         call[].dst = MemberMatrix(_address(slot, 0), slot[].count, slot[].features)
     elif block == XDECOMP_BLOCK_COMPONENTS + 1:
         call[].dst = MemberMatrix(_address(slot, 1), Int(slot[].scalars[1]), Int(slot[].scalars[_ALS_ITEM_WIDTH]))
     else:
-        raise Error("mojolearn: internal error (please report it): an AlternatingLeastSquares member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = held
 
@@ -5387,7 +5536,7 @@ def _import_als(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var size = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or size < _ALS_HEAD:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is at least six host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is at least six host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=size, fill=0.0)
         for index in range(size):  # driver-loop: the fitted scalars
@@ -5400,11 +5549,11 @@ def _import_als(slot: _Slot, call: _Call) raises:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
         slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): an " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) < _ALS_HEAD:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars block")
     var users = Int(slot[].scalars[0])
     var items = Int(slot[].scalars[1])
     var f = Int(slot[].scalars[2])
@@ -5412,7 +5561,7 @@ def _import_als(slot: _Slot, call: _Call) raises:
     var users_ok = (users == 0 and f == 0 and len(slot[].blocks[0]) == 0) or (
         users >= 1 and f >= 1 and len(slot[].blocks[0]) == users * f)
     if not users_ok or items < 1 or fi < 1 or len(slot[].blocks[1]) != items * fi:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs item_factors (and user_factors when held), "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs item_factors (and user_factors when held), "
             + "of their sizes")
     slot[].count = users
     slot[].features = f
@@ -5438,7 +5587,7 @@ def _export_fit_loop(slot: _Slot, call: _Call) raises:
         at_iterations = 3
         at_ns = 4
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block " + String(call[].block))
     if not slot[].looped or len(slot[].scalars) <= at_ns:
         raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'fit_loop_'")
     var loop = FitLoop(Int(slot[].scalars[at_iterations]), Int(slot[].scalars[at_ns]), True)
@@ -5527,7 +5676,7 @@ def _export(slot: _Slot, call: _Call) raises:
         var width = features if (block == XDECOMP_BLOCK_MEAN or block == XDECOMP_BLOCK_VAR) else count
         call[].dst = MemberMatrix(_address(slot, k), 1, width)
     else:
-        raise Error("mojolearn: internal error (please report it): an IncrementalPCA member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IncrementalPCA member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 7
 
@@ -5578,7 +5727,7 @@ def _import(slot: _Slot, call: _Call) raises:
             slot[].blocks.append(List[Float32]())
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _IPCA_SCALARS:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is five host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is five host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=_IPCA_SCALARS, fill=0.0)
         for index in range(_IPCA_SCALARS):  # driver-loop: five fitted scalars
@@ -5591,17 +5740,17 @@ def _import(slot: _Slot, call: _Call) raises:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
         slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): an " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _IPCA_SCALARS:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars block")
     var count = Int(slot[].scalars[0])
     var features = Int(slot[].scalars[1])
     if (count < 1 or features < 1 or len(slot[].blocks[0]) != count * features or len(slot[].blocks[1]) != count
             or len(slot[].blocks[2]) != features or len(slot[].blocks[3]) != features
             or len(slot[].blocks[4]) != count or len(slot[].blocks[5]) != count):
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     slot[].count = count
     slot[].features = features
     slot[].fitted = True
@@ -5660,7 +5809,7 @@ def _query_outputs(slot: _Slot, call: _Call) raises:
     var per_row = kind == XDECOMP_KIND_ENVELOPE and op == MEMBER_OP_SCORE_SAMPLES and (
         call[].block == _MCD_QUERY_MAHALANOBIS)
     if not square and not per_row:
-        raise Error("mojolearn: internal error (please report it): an XDecomp member sizes no query " + String(call[].block) + " of operation "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an XDecomp member sizes no query " + String(call[].block) + " of operation "
             + String(op))
     if not slot[].fitted:
         raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
@@ -5681,7 +5830,7 @@ def _outputs(call: _Call) raises:
     if call[].state == 0:
         # Asked before any state (`member_outputs`): from the parameter words.
         if call[].param_count < 2 or not call[].params:
-            raise Error("mojolearn: internal error (please report it): an XDecomp member's output width needs its parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an XDecomp member's output width needs its parameter words")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         var asked_first = call[].flags
@@ -5892,9 +6041,17 @@ def _handed_enter(call: _Call, operation: Int) raises:
     learn's for most kinds; the kit's for the dictionary learners, SparseCoder, the sparse PCAs, the robust covariances
     and the manifold kinds, which test the X they put on the device themselves (x_decomp/mani_kit_run.mojo
     `from_snapshot`) and so test a hand-off X of any caller here. NMF and MiniBatchNMF, whose kernels test the X they are
-    given, are told that it was tested. One store call and one status word per call that is tested."""
-    var kind = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind() if call[].state != 0 else -1
-    if kind >= 0 and ((call[].flags & MEMBER_X_UNTESTED) != 0 or _is_mani(kind)):
+    given, are told that it was tested. An Isomap whose metric takes missing values tests X where it reads it (`_iso_missing`).
+    One store call and one status word per call that is tested."""
+    var kind = -1
+    var missing = False
+    if call[].state != 0:
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+        kind = held[].kind()
+        missing = kind == XDECOMP_KIND_ISOMAP and _iso_missing(Int(held[].words[5]))
+    if missing:
+        call[].flags &= ~MEMBER_X_UNTESTED
+    elif kind >= 0 and ((call[].flags & MEMBER_X_UNTESTED) != 0 or _is_mani(kind)):
         if not member_handoff_finite(call[].route, call[].x):
             if _is_kit(kind) or kind == XDECOMP_KIND_ENVELOPE or _is_mani(kind):
                 var code = operation == MEMBER_OP_INVERSE_TRANSFORM and not _is_spca(kind)
@@ -5918,26 +6075,26 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         return (bits | MEMBER_GIL_FREE) if bits != 0 else 0
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
-            raise Error("mojolearn: internal error (please report it): an XDecomp member takes its parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an XDecomp member takes its parameter words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if source[unsafe_offset=0] == Float64(XDECOMP_KIND_IPCA):
             if call[].param_count != XDECOMP_IPCA_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): an IncrementalPCA member takes four parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IncrementalPCA member takes four parameters")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_NMF):
             if call[].param_count != XDECOMP_NMF_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): an NMF member takes thirteen parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NMF member takes thirteen parameters")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_GRP) or source[unsafe_offset=0] == Float64(XDECOMP_KIND_SRP):
             if call[].param_count != XDECOMP_RP_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): a random projection member takes six parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a random projection member takes six parameters")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_ICA):
             # (lane parity-main G04) plus the schema form's w_init values (`_inline_start_slots`)
             if (call[].param_count < XDECOMP_ICA_PARAM_COUNT
                     or call[].param_count != XDECOMP_ICA_PARAM_COUNT + _inline_start_slots(source, 9, 1)):
-                raise Error("mojolearn: internal error (please report it): a FastICA member takes twelve parameters and its w_init")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FastICA member takes twelve parameters and its w_init")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_FA):
             if (call[].param_count < XDECOMP_FA_PARAM_COUNT
                     or call[].param_count != XDECOMP_FA_PARAM_COUNT + max(Int(source[unsafe_offset=5]), 0)):
-                raise Error("mojolearn: internal error (please report it): a FactorAnalysis member takes six parameters and its noise_variance_init")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FactorAnalysis member takes six parameters and its noise_variance_init")
         elif _is_kit(Int(source[unsafe_offset=0])) and source[unsafe_offset=0] == Float64(Int(source[unsafe_offset=0])):
             var kind = Int(source[unsafe_offset=0])
             var wanted = XDECOMP_DL_PARAM_COUNT
@@ -5960,37 +6117,38 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
                     wanted += _inline_start_slots(source, XDECOMP_SPCA_INIT_WORD, 2)
             if call[].param_count != wanted and not (kind == XDECOMP_KIND_CODER and call[].param_count > wanted
                     and _coder_inline(call[].param_count, source[unsafe_offset=8], source[unsafe_offset=9], source[unsafe_offset=10])):
-                raise Error("mojolearn: internal error (please report it): a " + _kind_name(kind) + " member takes " + String(wanted) + " parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(kind) + " member takes " + String(wanted) + " parameters")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_LDA):
             if call[].param_count != XDECOMP_LDA_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): a LatentDirichletAllocation member takes sixteen parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LatentDirichletAllocation member takes sixteen parameters")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_ENVELOPE):
             if call[].param_count != XDECOMP_ENVELOPE_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): an EllipticEnvelope member takes six parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an EllipticEnvelope member takes six parameters")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_ISOMAP):
-            if (call[].param_count < XDECOMP_ISOMAP_PARAM_COUNT or call[].param_count
-                    != XDECOMP_ISOMAP_PARAM_COUNT + member_words_byte_slots(Int(source[unsafe_offset=11]))):
-                raise Error("mojolearn: internal error (please report it): an Isomap member takes thirteen parameters and its radius text")
+            if (call[].param_count < XDECOMP_ISOMAP_PARAM_COUNT or not _mani_count_fits(source, call[].param_count,
+                    XDECOMP_ISOMAP_PARAM_COUNT + member_words_byte_slots(Int(source[unsafe_offset=11])))):
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an Isomap member takes thirteen parameters, its "
+                            + "radius text and its metric's values")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_LLE):
             if call[].param_count != XDECOMP_LLE_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): a LocallyLinearEmbedding member takes seventeen parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LocallyLinearEmbedding member takes seventeen parameters")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_MDS):
-            if call[].param_count != XDECOMP_MDS_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): an MDS member takes fifteen parameters")
+            if not _mani_count_fits(source, call[].param_count, XDECOMP_MDS_PARAM_COUNT):
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MDS member takes fifteen parameters and its metric's values")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_CMDS):
-            if call[].param_count != XDECOMP_CMDS_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): a ClassicalMDS member takes seven parameters")
+            if not _mani_count_fits(source, call[].param_count, XDECOMP_CMDS_PARAM_COUNT):
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a ClassicalMDS member takes seven parameters and its metric's values")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_ALS):
             if call[].param_count != XDECOMP_ALS_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): an AlternatingLeastSquares member takes ten parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AlternatingLeastSquares member takes ten parameters")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_MBNMF):
             if call[].param_count != XDECOMP_MBNMF_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): a MiniBatchNMF member takes nineteen parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MiniBatchNMF member takes nineteen parameters")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_RBM):
             if call[].param_count != XDECOMP_RBM_PARAM_COUNT:
-                raise Error("mojolearn: internal error (please report it): a BernoulliRBM member takes six parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a BernoulliRBM member takes six parameters")
         else:
-            raise Error("mojolearn: internal error (please report it): unknown or unpublished XDecomp member kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown or unpublished XDecomp member kind")
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for index in range(call[].param_count):  # driver-loop: the parameter words
             words[index] = source[unsafe_offset=index]

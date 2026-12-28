@@ -32,8 +32,9 @@ from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from autograd.amp_ops import (
-    op_amp_unscale, op_amp_update, AMP_CELL_SCALE, AMP_CELL_FOUND, AMP_CELL_TRACKER, AMP_CELL_WORDS,
+    op_amp_unscale, op_amp_update, AMP_CELL_SCALE, AMP_CELL_FOUND, AMP_CELL_TRACKER, AMP_CELL_WORDS, AMP_CELL_SKIPPED,
 )
+from autograd.program_array_position import ProgramScalerState
 from autograd.amp_words import (
     amp_scaler_admit, AMP_INIT_SCALE, AMP_GROWTH_FACTOR, AMP_BACKOFF_FACTOR, AMP_GROWTH_INTERVAL,
 )
@@ -312,6 +313,32 @@ def amp_scaler_at(state: Int) raises -> Int:
             found = r[].addresses[k]
     shared_slot_unlock(lock)
     return found
+
+
+def amp_scaler_saved(s: AmpScaler) -> ProgramScalerState:
+    """Lane w1065: the state a training checkpoint keeps (autograd/program_training_checkpoint.mojo THE SCALER STATE):
+    state_dict's five values and the skipped steps; not `present` for a disabled scaler."""
+    var out = ProgramScalerState()
+    if not s.enabled:
+        return out
+    out.present = True
+    out.scale = s.cell[AMP_CELL_SCALE]
+    out.growth_factor = s.growth_factor
+    out.backoff_factor = s.backoff_factor
+    out.growth_interval = s.growth_interval
+    out.tracker = amp_scaler_tracker(s)
+    out.skipped = Int(s.cell[AMP_CELL_SKIPPED])
+    return out
+
+
+def amp_scaler_restore(mut s: AmpScaler, saved: ProgramScalerState):
+    """Lane w1065: the scaler takes a training checkpoint's state, as load_state_dict takes the caller's."""
+    s.cell[AMP_CELL_SCALE] = saved.scale
+    s.growth_factor = saved.growth_factor
+    s.backoff_factor = saved.backoff_factor
+    s.growth_interval = saved.growth_interval
+    s.cell[AMP_CELL_TRACKER] = Float32(saved.tracker)
+    s.cell[AMP_CELL_SKIPPED] = Float32(saved.skipped)
 
 
 def amp_scaler_load(mut s: AmpScaler, scale: Float64, growth_factor: Float64, backoff_factor: Float64,

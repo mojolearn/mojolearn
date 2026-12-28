@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -3885,5 +3885,5 @@
+     var form = 0
+     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
+-        form = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
++        form = 0  # SABOTAGE w1057-form-word-unread: prediction_type is taken and not read
+     var classes = _multi_output(loss) or _binary(loss)
+     if form == 0:

@@ -37,8 +37,8 @@ silhouette_samples' host-input route; the body of the binding's
 CLUSTER_OP_ENTROPY (wave 4f): a [labels (n int32), 0, result (one float64)], p [n, lower, upper]: nats.
 CLUSTER_OP_KL_DIVERGENCE: a [P (n float32), Q (n float32), result], p [n, 0, 0]: the float32 answer widened.
 CLUSTER_OP_TRUSTWORTHINESS: a [X (n x m float32), X_embedded (n x d float32), result],
-  p [n, m, d, n_neighbors, batch_size].
-CLUSTER_OP_ROC_AUC: a [flags (n int32 0/1), scores (n float32), out (one float32)], p [n, 0, 0]; answers 1.
+  p [n, m, d, n_neighbors, batch_size, 1 when X is the n x n distances (a CPU library's entry) else 0].
+CLUSTER_OP_ROC_AUC: a [flags (n int32 0/1), scores (n float32), out (one float64)], p [n, 0, 0]; answers 1.
 CLUSTER_OP_PR_CURVE: a [flags, scores, precision (n + 1 float32), recall (n + 1), thresholds (n)], p [n, 0, 0];
   answers m (m + 1 precisions and recalls, m thresholds written).
 CLUSTER_OP_CONFUSION (lane FW-MS, wave 6: confusion_matrix's default, unweighted host-input route; the body of the
@@ -125,8 +125,8 @@ def cluster_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
     if operation < 0 or operation >= CLUSTER_OPERATION_COUNT:
         raise Error("ValueError: metrics cluster ops: unknown operation " + String(operation))
     var spans = 4 if operation == CLUSTER_OP_SILHOUETTE else 3
-    var ints = 5 if operation == CLUSTER_OP_TRUSTWORTHINESS else spans
-    if operation == CLUSTER_OP_PRF or operation == CLUSTER_OP_SILHOUETTE:
+    var ints = spans
+    if operation == CLUSTER_OP_PRF or operation == CLUSTER_OP_SILHOUETTE or operation == CLUSTER_OP_TRUSTWORTHINESS:
         ints = 6
     if operation == CLUSTER_OP_PR_CURVE:
         spans = 5
@@ -170,7 +170,7 @@ comptime ClusterLoadedPtr = MutPointer[ClusterLoaded, MutUntrackedOrigin]
 
 
 def cluster_loaded_words(target: Int, p: ClusterWordPtr) raises -> List[Int]:
-    """The target's own p words (SILHOUETTE 6, TRUSTWORTHINESS 5, KL_DIVERGENCE / ROC_AUC / PR_CURVE 3; lane R3-FUN:
+    """The target's own p words (SILHOUETTE 6, TRUSTWORTHINESS 6, KL_DIVERGENCE / ROC_AUC / PR_CURVE 3; lane R3-FUN:
     CONFUSION 4, PRF 6, ENTROPY 3), copied from `p`; any other target is refused before any input is read."""
     var count = 3
     if target == CLUSTER_OP_CONFUSION:
@@ -180,7 +180,7 @@ def cluster_loaded_words(target: Int, p: ClusterWordPtr) raises -> List[Int]:
     elif target == CLUSTER_OP_ENTROPY:
         count = 3
     elif target == CLUSTER_OP_TRUSTWORTHINESS:
-        count = 5
+        count = 6
     elif target == CLUSTER_OP_PRF:
         count = 6
     elif target != CLUSTER_OP_KL_DIVERGENCE and target != CLUSTER_OP_ROC_AUC and target != CLUSTER_OP_PR_CURVE:
@@ -373,11 +373,12 @@ def cluster_silhouette_run(entry: EntryRef, x: Int, codes: Int, rows: Int, cols:
 
 
 def cluster_trustworthiness_run(entry: EntryRef, x: Int, embedded: Int, n: Int, m: Int, d: Int, n_neighbors: Int,
-                                batch_size: Int) raises -> Float64:
-    """THE TYPED RUN of CLUSTER_OP_TRUSTWORTHINESS in one call: one float64 answer."""
+                                batch_size: Int, given: Bool = False) raises -> Float64:
+    """THE TYPED RUN of CLUSTER_OP_TRUSTWORTHINESS in one call: one float64 answer. `given` (lane w1050, a CPU library's
+    entry): `x` holds the n x n distances of the rows, m = n; a GPU library's take the slots' form (MS_TRUST)."""
     var value: Array[Float64, 1] = [0.0]
     var a: Array[Int, 3] = [x, embedded, Int(value.unsafe_ptr())]
-    var p: Array[Int, 5] = [n, m, d, n_neighbors, batch_size]
+    var p: Array[Int, 6] = [n, m, d, n_neighbors, batch_size, Int(given)]
     var f: Array[Float64, 1] = [0.0]
     _ = entry_ref_call(entry, CLUSTER_OP_TRUSTWORTHINESS, a, p, f)
     var answer = value[0]
@@ -385,12 +386,16 @@ def cluster_trustworthiness_run(entry: EntryRef, x: Int, embedded: Int, n: Int, 
     return answer
 
 
-def cluster_roc_auc_run(entry: EntryRef, flags: Int, scores: Int, n: Int, dst: Int) raises:
-    """THE TYPED RUN of CLUSTER_OP_ROC_AUC in one call: the float32 AUC at `dst`."""
-    var a: Array[Int, 3] = [flags, scores, dst]
+def cluster_roc_auc_run(entry: EntryRef, flags: Int, scores: Int, n: Int) raises -> Float64:
+    """THE TYPED RUN of CLUSTER_OP_ROC_AUC in one call: the area."""
+    var value: Array[Float64, 1] = [0.0]
+    var a: Array[Int, 3] = [flags, scores, Int(value.unsafe_ptr())]
     var p: Array[Int, 3] = [n, 0, 0]
     var f: Array[Float64, 1] = [0.0]
     _ = entry_ref_call(entry, CLUSTER_OP_ROC_AUC, a, p, f)
+    var answer = value[0]
+    _ = value
+    return answer
 
 
 def cluster_pr_curve_run(entry: EntryRef, flags: Int, scores: Int, n: Int, precision: Int, recall: Int,

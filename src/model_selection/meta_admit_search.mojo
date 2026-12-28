@@ -99,6 +99,7 @@ from core.member_schema_types import (
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_OUTLIER_DETECTOR, SCHEMA_HANDLE_DROP,
 )
 from core.member_schema_cache import schema_estimator_ref
+from core.member_param_aliases import schema_param_canonical, schema_param_of
 from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a candidate's lent array words
 from core.member_host_door import member_host_cw_match  # lane nested-meta P3 b: a candidate's class_weight dict
 from core.member_plan_cw import member_plan_cw_write  # lane nested-meta P3 b (one body: AUDIT C)
@@ -128,8 +129,8 @@ from core.meta_words import META_PIPE_REGRESSOR, META_MULTI_CLASSIFIER
 from ensemble.ensemble_member import meta_plan_search_from, meta_plan_frozen_answers
 from core.meta_words import META_PARAM_KIND_RENEW, meta_carrier_renews
 # lane w983: the numbers of the labels, for a candidate below which a step reads y as numbers (`meta_search_renew`)
-from ensemble.ensemble_member import values_form, meta_state_label_values
-from ensemble.meta_admit_pipeline import meta_label_numbers
+from ensemble.ensemble_member import values_form, meta_state_label_values, VALUES_NUMBERS
+from ensemble.meta_admit_pipeline import meta_label_numbers, meta_label_texts_refused
 # lane w965a: which carriers leave the classes to their estimator, and which hand it 0 and 1
 from core.meta_words import (
     META_OVO, META_ECOC, META_SELF_TRAINING, META_FIXED_THRESHOLD, META_PIPE_CLASSIFIER, META_PARAM_RENEW_ALONE,
@@ -739,11 +740,8 @@ def _sampled(var grid: List[_Candidate], n_iter: Int, seed: Int) raises -> List[
 
 
 def _is_param(ne: SchemaEstimator, key: String) -> Bool:
-    """`key` is a constructor parameter of the base's class (its schema lists every one)."""
-    for j in range(len(ne.params)):  # small-loop(the class's parameters)
-        if ne.params[j].name == key:
-            return True
-    return False
+    """`key` is a constructor parameter of the base's class (its schema lists every one), under any of its names."""
+    return schema_param_of(ne, key) >= 0
 
 
 struct _GridIndex(Movable):
@@ -751,7 +749,11 @@ struct _GridIndex(Movable):
     were answered again per candidate: a scan of the class's parameters per grid key, a sum of the counts before each
     entry, a name test per key): per entry, the first of its values in `record.grid_values` (`starts`), whether its key
     is a parameter of the base's class (`known`), whether it names a device (`device`: `device` or `<step>__device`)
-    and whether it is a nested `a__b` key (`nested`). The answers do not depend on the candidate."""
+    and whether it is a nested `a__b` key (`nested`). The answers do not depend on the candidate. `names`: the class's
+    own name of each key (a grid may give a parameter by its alias). `twice`: per entry, the last entry before it that
+    gives the same parameter under another name (-1: none; empty for a class without aliases)."""
+    var names: List[String]
+    var twice: List[Int]
     var starts: List[Int]
     var known: List[Bool]
     var device: List[Bool]
@@ -759,6 +761,8 @@ struct _GridIndex(Movable):
 
     def __init__(out self, ne: SchemaEstimator, record: MemberSchemaRecord):
         var entries = len(record.grid_keys)
+        self.names = List[String](capacity=entries)
+        self.twice = List[Int]()
         self.starts = List[Int](capacity=entries)
         self.known = List[Bool](capacity=entries)
         self.device = List[Bool](capacity=entries)
@@ -768,9 +772,17 @@ struct _GridIndex(Movable):
             self.starts.append(start)
             start += record.grid_counts[k]
             ref key = record.grid_keys[k]
+            self.names.append(schema_param_canonical(ne, key))
             self.known.append(_is_param(ne, key))
-            self.device.append(key == "device" or key.endswith("__device"))
+            # (a nested member's own names are not at hand here: `device_type` is the one alias of `device` there is)
+            self.device.append(self.names[k] == "device" or key.endswith("__device") or key.endswith("__device_type"))
             self.nested.append(key.find("__") >= 0)
+            if len(ne.alias_names) > 0:
+                var before = -1
+                for j in range(k):  # small-loop(the entries before it, once per fit of a class with aliases)
+                    if self.names[j] == self.names[k] and record.grid_keys[j] != key:
+                        before = j
+                self.twice.append(before)
 
 
 def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, grid: _GridIndex, c: _Candidate,
@@ -791,12 +803,17 @@ def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, grid: _Gr
                 unknown = record.grid_keys[k].copy()
     if unknown.byte_length() > 0:
         raise Error("ValueError: invalid native estimator parameter " + unknown)
+    for k in range(len(grid.twice)):  # small-loop(the grid entries of a class with aliases; none for any other)
+        if c.picks[k] >= 0 and grid.twice[k] >= 0 and c.picks[grid.twice[k]] >= 0:
+            # one candidate giving one parameter under two names, as set_params refuses it (the last one won)
+            raise Error("ValueError: " + grid.names[k] + " was given twice, as " + record.grid_keys[grid.twice[k]]
+                + " and " + record.grid_keys[k] + "; give one of them")
     keys = base_keys.copy()
     values = base_values.copy()
     for k in range(len(c.picks)):  # small-loop(the grid entries)
         if c.picks[k] < 0:
             continue
-        ref key = record.grid_keys[k]
+        ref key = grid.names[k]
         var value = record.grid_values[grid.starts[k] + c.picks[k]].copy()
         var at = _at(keys, key)
         if at >= 0:
@@ -895,7 +912,8 @@ def _nested_set_kept(mut values: List[SchemaValue], key: String, value: SchemaVa
         raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state (the "
             + "nested estimator of '" + key + "', and its search's base kept no copy of it)")
     var src = MemberStatePtr(unsafe_from_address=address)
-    var rest = String(key[byte=key.find("__") + 2:])
+    var rest = schema_param_canonical(schema_estimator_ref(src[].record.nested_index[u])[],
+                                      String(key[byte=key.find("__") + 2:]))
     var nkeys = src[].record.nested_keys[u].copy()
     var nvalues = src[].record.nested_values[u].copy()
     var given = _at(nkeys, rest)
@@ -939,7 +957,8 @@ def _nested_set(keys: List[String], mut values: List[SchemaValue], key: String, 
     if nested_record.index < 0:
         raise Error(_PENDING + "the nested estimator of '" + key + "' was not made by name, so it cannot be made "
             + "again with the key set: make it with mojolearn_estimator_new_named")
-    var rest = String(key[byte=key.find("__") + 2:])
+    # (the class's own name of an alias: core/member_param_aliases.mojo)
+    var rest = schema_param_canonical(schema_estimator_ref(nested_record.index)[], String(key[byte=key.find("__") + 2:]))
     var nkeys = nested_record.keys.copy()
     var nvalues = nested_record.values.copy()
     var given = _at(nkeys, rest)
@@ -1378,7 +1397,7 @@ def _label_set(mut out: _Labels, labels: MemberLabels, one_output: Bool) raises:
 def _label_values_of(labels: _Labels, mut sels: List[Int32], mut shared_from: Int, mut opts: MselScorerOptions):
     """A scorer row's label value words (`opts.lv_from` / `lv_n`): two int32 words per label, its float32 value's bits
     and its kind; an UNREAD label's value word names its label word (the label's index: metrics/msel_scorer_run.mojo
-    `_multi_floats` reads it so; `_label_floats` reads the label word by the class code and no value word). Written
+    `_many_side` reads it so; `_label_numbers` reads the label word by the class code and no value word). Written
     into `sels` by the first row that needs them (`shared_from` -1 until then) and shared by every later row (each
     row's word group copies them, core/msel_scorer_words.mojo `msel_scorer_group_words`). ONE BODY of the regression
     rows', hinge's and the multi-output rows' label values (lane w27-core: was two copies in `_scorers`, one per row).
@@ -2389,6 +2408,8 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
     var minted = MemberPlan()
     var fit = _search_admit(entry, y, classes, rows, cols, fit_keys, fit_values, True, minted, False, False, MetaHanded(),
                             encoded)
+    if len(fit.labels) > 0 and not encoded and fit.labels[0].is_text() and values_form(entry[].plan, VALUES_NUMBERS):
+        meta_label_texts_refused(fit.labels[0])
     if values_form(entry[].plan):
         var numbers = List[Float32]()
         for j in range(0 if encoded else len(fit.labels)):  # small-loop(the outputs: one's after another)

@@ -1,0 +1,10 @@
+diff --git a/autograd/session_fit_member.mojo b/autograd/session_fit_member.mojo
+--- a/autograd/session_fit_member.mojo
++++ b/autograd/session_fit_member.mojo
+@@ -349,5 +349,5 @@
+             position.shuffle = per[].shuffle
+             position.seed = per[].seed
+-        position.scaler = _scaler_state(per[].scaler)  # lane w1065 (the loop brought it to the period's step)
++        # SABOTAGE w1065: the training checkpoint does not hold the scaler's state
+         var no_source = ProgramTrainingSource()
+         _ = program_training_save_at[E, KIND](per[].sid, per[].pid, per[].optimizer, per[].path, no_source,

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 597861372171365798LL
+#define MOJOLEARN_SCHEMA_HASH 495293105078108385LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -53,6 +53,7 @@
 #define MOJOLEARN_NOTICE_CALIBRATION_WEIGHTS 59
 #define MOJOLEARN_NOTICE_CLUSTER_CONTINUOUS 53
 #define MOJOLEARN_NOTICE_CV_SCORE_FAILED 35
+#define MOJOLEARN_NOTICE_FRIEDMAN_MSE 70
 #define MOJOLEARN_NOTICE_GEE_PROJECTION 55
 #define MOJOLEARN_NOTICE_GLASSO_CUT 39
 #define MOJOLEARN_NOTICE_GRAM_RECOMPUTED 36
@@ -65,6 +66,7 @@
 #define MOJOLEARN_NOTICE_MCD_ROSE 62
 #define MOJOLEARN_NOTICE_NLME_QUEUE 51
 #define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS 42
+#define MOJOLEARN_NOTICE_NO_POSITIVE 63
 #define MOJOLEARN_NOTICE_NOT_SYMMETRIC 56
 #define MOJOLEARN_NOTICE_PROBA_SUM 58
 #define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT 34
@@ -84,6 +86,7 @@
 #define MOJOLEARN_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT 11
 #define MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA 12
 #define MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY 13
+#define MOJOLEARN_NOTICE_CATEGORY_FUTURE 14
 
 #define MOJOLEARN_EST_IVFPQINDEX "IVFPQIndex"
 #define MOJOLEARN_EST_IVFPQINDEX_FAMILY MOJOLEARN_FAMILY_NEIGHBORS
@@ -537,7 +540,7 @@
 #define MOJOLEARN_EST_DRLEARNER "DRLearner"
 #define MOJOLEARN_EST_DRLEARNER_FAMILY MOJOLEARN_FAMILY_CAUSAL
 #define MOJOLEARN_EST_DRLEARNER_KIND 2
-#define MOJOLEARN_EST_DRLEARNER_PARAMS 10
+#define MOJOLEARN_EST_DRLEARNER_PARAMS 11
 #define MOJOLEARN_EST_DRLEARNER_DEVICES 3
 #define MOJOLEARN_EST_DRLEARNER_MODES 3
 /* DRLearner parameters:
@@ -547,32 +550,33 @@
  *   model_final                hook                   fit       default null
  *   featurizer                 hook                   fit       default null
  *   min_propensity             ignored                fit       default 1e-06
- *   categories                 ignored                fit       default "auto"
+ *   categories                 hook                   fit       default "auto"
  *   cv                         ignored                fit       default 2
  *   mc_iters                   ignored                fit       default null
+ *   mc_agg                     ignored                fit       default "mean"
  *   random_state               ignored                fit       default null
  * DRLearner methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]?, y:F32[n]?, sample_weight:F32[n]?, *, T=null, *, W=null, *, groups=null, *, inference=null, *, n_bootstrap_samples=100, *, bootstrap_type="pivot") -> self
  *   effect             MOJOLEARN_OP_PREDICT (X:F32[n,d]?, *, T0=0, *, T1=1) -> (effect F64)
  *   ate                MOJOLEARN_OP_PREDICT query 1 (X:F32[n,d]?, *, T0=0, *, T1=1) -> (ate F64)
  *   ate_interval       MOJOLEARN_OP_PREDICT query 2 (X:F32[n,d]?, *, T0=0, *, T1=1, *, alpha=0.05) -> (lower F64, upper F64)
- *   att_interval       MOJOLEARN_OP_PREDICT query 3 (, *, alpha=0.05) -> (lower F64, upper F64)
+ *   att_interval       MOJOLEARN_OP_PREDICT query 3 (, *, alpha=0.05, *, T=null) -> (lower F64, upper F64)
  *   effect_interval    MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]?, *, T0=0, *, T1=1, *, alpha=0.05) -> (lower F64, upper F64)
  * DRLearner attributes:
- *   ate_                   MOJOLEARN_BLOCK_SCALARS scalar F64
- *   ate_stderr_            MOJOLEARN_BLOCK_SCALARS scalar F64
- *   ate_pvalue_            MOJOLEARN_BLOCK_SCALARS scalar F64
- *   att_                   MOJOLEARN_BLOCK_SCALARS scalar F64
- *   att_stderr_            MOJOLEARN_BLOCK_SCALARS scalar F64
- *   att_pvalue_            MOJOLEARN_BLOCK_SCALARS scalar F64
- *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   ate_                   MOJOLEARN_BLOCK_FAMILY+8 [t] F64
+ *   ate_stderr_            MOJOLEARN_BLOCK_FAMILY+9 [t] F64
+ *   ate_pvalue_            MOJOLEARN_BLOCK_FAMILY+10 [t] F64
+ *   att_                   MOJOLEARN_BLOCK_FAMILY+11 [t] F64
+ *   att_stderr_            MOJOLEARN_BLOCK_FAMILY+12 [t] F64
+ *   att_pvalue_            MOJOLEARN_BLOCK_FAMILY+13 [t] F64
+ *   intercept_             MOJOLEARN_BLOCK_FAMILY+14 [t] F64
  *   n_features_in_         MOJOLEARN_BLOCK_SCALARS scalar F64
- *   propensity_            MOJOLEARN_BLOCK_FAMILY [n] F64
+ *   propensity_            MOJOLEARN_BLOCK_FAMILY [t,n] F64
  *   mu0_                   MOJOLEARN_BLOCK_FAMILY+1 [n] F64
- *   mu1_                   MOJOLEARN_BLOCK_FAMILY+2 [n] F64
- *   pseudo_outcome_        MOJOLEARN_BLOCK_FAMILY+3 [n] F64
+ *   mu1_                   MOJOLEARN_BLOCK_FAMILY+2 [t,n] F64
+ *   pseudo_outcome_        MOJOLEARN_BLOCK_FAMILY+3 [t,n] F64
  *   folds_                 MOJOLEARN_BLOCK_FAMILY+4 [n] I64
- *   coef_                  MOJOLEARN_BLOCK_FAMILY+5 [d] F32
+ *   coef_                  MOJOLEARN_BLOCK_FAMILY+5 [t,d] F32
  */
 
 #define MOJOLEARN_EST_NEARESTNEIGHBORMATCH "NearestNeighborMatch"
@@ -612,7 +616,7 @@
 /* SLearner parameters:
  *   device                     device                 construct default null
  *   overall_model              hook                   fit       default null
- *   categories                 ignored                fit       default "auto"
+ *   categories                 hook                   fit       default "auto"
  *   allow_missing              ignored                fit       default false
  * SLearner methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, T=null, *, inference=null, *, n_bootstrap_samples=100, *, bootstrap_type="pivot") -> self
@@ -635,7 +639,7 @@
 /* TLearner parameters:
  *   device                     device                 construct default null
  *   models                     hook                   fit       default null
- *   categories                 ignored                fit       default "auto"
+ *   categories                 hook                   fit       default "auto"
  *   allow_missing              ignored                fit       default false
  * TLearner methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, T=null, *, inference=null, *, n_bootstrap_samples=100, *, bootstrap_type="pivot") -> self
@@ -660,7 +664,7 @@
  *   models                     hook                   fit       default null
  *   cate_models                hook                   fit       default null
  *   propensity_model           hook                   fit       default null
- *   categories                 ignored                fit       default "auto"
+ *   categories                 hook                   fit       default "auto"
  *   allow_missing              ignored                fit       default false
  * XLearner methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, T=null, *, inference=null, *, n_bootstrap_samples=100, *, bootstrap_type="pivot") -> self
@@ -3044,7 +3048,7 @@
  *   sigma2_                MOJOLEARN_BLOCK_FAMILY+14 [s] F32
  *   fittedvalues_          MOJOLEARN_BLOCK_FAMILY+30 [s,o] F32
  *   resid_                 MOJOLEARN_BLOCK_FAMILY+31 [s,o] F32
- *   k_                     MOJOLEARN_BLOCK_FAMILY+15 scalar F64
+ *   k_                     MOJOLEARN_BLOCK_FAMILY+32 scalar F64
  *   input_copied_          a constant scalar U8
  */
 
@@ -3279,12 +3283,16 @@
 #define MOJOLEARN_EST_GARCH "GARCH"
 #define MOJOLEARN_EST_GARCH_FAMILY MOJOLEARN_FAMILY_FORECAST_X
 #define MOJOLEARN_EST_GARCH_KIND 3
-#define MOJOLEARN_EST_GARCH_PARAMS 8
+#define MOJOLEARN_EST_GARCH_PARAMS 12
 #define MOJOLEARN_EST_GARCH_DEVICES 3
 #define MOJOLEARN_EST_GARCH_MODES 3
 /* GARCH parameters:
  *   device                     device                 construct default null
  *   mean                       enum                   construct default "constant"
+ *   lags                       union                  construct default 0
+ *   x                          array                  construct default null
+ *   hold_back                  number                 construct default null
+ *   rescale                    union                  construct default null
  *   dist                       enum                   construct default "normal"
  *   power                      number                 construct default 2.0
  *   p                          number                 construct default 1
@@ -3293,13 +3301,14 @@
  *   numeric_mode               mode                   construct default null
  * GARCH methods:
  *   fit                MOJOLEARN_OP_FIT (y:F32[s,o], *, horizon=1) -> self
- *   forecast           MOJOLEARN_OP_PREDICT (, *, horizon=1, *, method="analytic", *, simulations=1000, *, seed=0) -> F32[s,h]
- *   simulate           MOJOLEARN_OP_PREDICT query 1 (, *, nobs=null, *, burn=500, *, simulations=1, *, seed=0) -> (values F32[r,t], volatility F32[r,t])
+ *   forecast           MOJOLEARN_OP_PREDICT (, *, horizon=1, *, method="analytic", *, simulations=1000, *, seed=0, *, output="variance", *, x=null) -> F32[s,h]
+ *   simulate           MOJOLEARN_OP_PREDICT query 1 (, *, nobs=null, *, burn=500, *, simulations=1, *, seed=0, *, x=null) -> (values F32[r,t], volatility F32[r,t])
  * GARCH attributes:
  *   params_                MOJOLEARN_BLOCK_FAMILY+1 [s,c] F32
  *   conditional_volatility_ MOJOLEARN_BLOCK_FAMILY+2 [s,o] F32
  *   loglikelihood_         MOJOLEARN_BLOCK_FAMILY+3 [s] F32
  *   n_iter_                MOJOLEARN_BLOCK_FAMILY+4 [s] I64
+ *   scale_                 MOJOLEARN_BLOCK_FAMILY+6 [s] F32
  *   resid_                 MOJOLEARN_BLOCK_FAMILY+30 [s,o] F32
  *   std_resid_             MOJOLEARN_BLOCK_FAMILY+31 [s,o] F32
  *   y_                     MOJOLEARN_BLOCK_FAMILY [s,o] F32
@@ -3644,12 +3653,13 @@
 #define MOJOLEARN_EST_GRADIENTBOOSTING "GradientBoosting"
 #define MOJOLEARN_EST_GRADIENTBOOSTING_FAMILY MOJOLEARN_FAMILY_GBDT
 #define MOJOLEARN_EST_GRADIENTBOOSTING_KIND 1
-#define MOJOLEARN_EST_GRADIENTBOOSTING_PARAMS 54
+#define MOJOLEARN_EST_GRADIENTBOOSTING_PARAMS 51
 #define MOJOLEARN_EST_GRADIENTBOOSTING_DEVICES 3
 #define MOJOLEARN_EST_GRADIENTBOOSTING_MODES 3
 /* GradientBoosting parameters:
  *   device                     device                 construct default null
- *   loss                       enum                   construct default "RMSE"
+ *   loss_function              ignored                construct default "RMSE"
+ *   rsm                        number                 construct default null
  *   reg_alpha                  hook                   construct default null
  *   od_type                    hook                   fit       default null
  *   max_delta_step             number                 construct default null
@@ -3665,11 +3675,11 @@
  *   cat_features               ignored                construct default null
  *   one_hot_features           ignored                construct default null
  *   min_split_gain             number                 construct default null
- *   max_depth                  number                 construct default 6
+ *   depth                      number                 construct default null
  *   max_leaves                 number                 construct default null
  *   min_data_in_leaf           number                 construct default 1
  *   score_function             enum                   construct default null
- *   min_child_hessian          number                 construct default null
+ *   min_child_weight           number                 construct default null
  *   nan_mode                   enum                   construct default "Min"
  *   feature_border_type        enum                   construct default "GreedyLogSum"
  *   use_pointwise_searcher     truthy                 construct default false
@@ -3686,27 +3696,22 @@
  *   scale_pos_weight           number                 construct default null
  *   best_model_min_trees       number                 construct default 1
  *   leaf_estimation_iterations number                 fit       default null
- *   n_estimators               number                 fit       default null
+ *   iterations                 number                 fit       default 1000
  *   learning_rate              number                 fit       default null
  *   l2_leaf_reg                number                 fit       default null
  *   border_count               number                 fit       default 128
- *   random_state               number                 fit       default 0
- *   loss_alpha                 number                 fit       default null
- *   loss_q                     number                 fit       default null
- *   loss_delta                 number                 fit       default null
- *   loss_variance_power        number                 fit       default null
- *   loss_border                number                 fit       default null
+ *   random_seed                number                 fit       default 0
  *   od_pvalue                  number                 fit       default null
  *   od_wait                    number                 fit       default null
+ *   eval_metric                ignored                construct default null
  *   use_best_model             truthy                 fit       default null
  *   boost_from_average         truthy                 fit       default null
  *   numeric_mode               mode                   fit       default null
  *   devices                    int_list               construct default null
  * GradientBoosting methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, eval_set=null, *, group_id=null, *, subgroup_id=null, *, pairs=null, *, pairs_weight=null, *, eval_at=null) -> self
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d], *, prediction_type=null) -> F32[n,t]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
- *   predict_classes    MOJOLEARN_OP_PREDICT query 0 (X:F32[n,d]) -> I64[n]
  *   get_tree_leaf_counts MOJOLEARN_OP_PREDICT query 1 () -> (leaf_counts U32)
  *   get_leaf_values    MOJOLEARN_OP_PREDICT query 2 () -> (leaf_values F64)
  * GradientBoosting attributes:
@@ -3950,8 +3955,8 @@
 #define MOJOLEARN_EST_ORDEREDRMSE_DEVICES 3
 #define MOJOLEARN_EST_ORDEREDRMSE_MODES 3
 /* OrderedRMSE parameters:
- *   n_estimators               number                 construct default 100
- *   max_depth                  number                 construct default 6
+ *   iterations                 number                 construct default 100
+ *   depth                      number                 construct default 6
  *   border_count               number                 construct default 128
  *   learning_rate              hook                   construct default 0.03
  *   l2_leaf_reg                number                 construct default 3.0
@@ -3962,7 +3967,6 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, permutation=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
- *   predict_classes    MOJOLEARN_OP_PREDICT query 0 (X:F32[n,d]) -> I64[n]
  *   get_tree_leaf_counts MOJOLEARN_OP_PREDICT query 1 () -> (leaf_counts U32)
  *   get_leaf_values    MOJOLEARN_OP_PREDICT query 2 () -> (leaf_values F64)
  * OrderedRMSE attributes:
@@ -3989,7 +3993,7 @@
  *   device                     device                 construct default null
  *   learning_rate              number                 fit       default 0.03
  *   l2_leaf_reg                number                 fit       default 3.0
- *   random_state               number                 fit       default 0
+ *   random_seed                number                 fit       default 0
  *   sources                    hook                   construct default null
  *   numeric_mode               mode                   fit       default null
  *   devices                    int_list               construct default null
@@ -3997,7 +4001,6 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
- *   predict_classes    MOJOLEARN_OP_PREDICT query 0 (X:F32[n,d]) -> I64[n]
  *   get_tree_leaf_counts MOJOLEARN_OP_PREDICT query 1 () -> (leaf_counts U32)
  *   get_leaf_values    MOJOLEARN_OP_PREDICT query 2 () -> (leaf_values F64)
  * ExperimentalTwoLevelFeatureFreq attributes:
@@ -4022,7 +4025,7 @@
 #define MOJOLEARN_EST_GRADIENTBOOSTINGFROMTEXT_MODES 3
 /* GradientBoosting.from_text parameters:
  *   estimator                  ignored                construct default "GradientBoosting"
- *   loss                       ignored                construct default null
+ *   loss_function              ignored                construct default null
  *   text                       hook                   construct default null
  *   n_features_in              ignored                construct default null
  *   approx_dim                 ignored                construct default null
@@ -5330,10 +5333,10 @@
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (ids[], *, state=null) -> (logits F32)
  *   allocate_state     MOJOLEARN_OP_PREDICT query 2 admit (, *, batch_size=null, *, max_tokens=null) -> (state state)
  *   reset_state        MOJOLEARN_OP_PREDICT query 3 admit (, *, state=null) -> (none none)
- *   generate           MOJOLEARN_OP_PREDICT query 4 admit (ids[], *, max_new_tokens=null, *, do_sample=false, *, seed=null, *, temperature=1.0, *, top_k=50, *, top_p=1.0, *, eos_token_id=null, *, pad_token_id=null, *, resident=false, *, output_scores=false, *, output_logits=false, *, output_attentions=false, *, return_dict_in_generate=false) -> (ids I32, scores F32, logits F32)
- *   stream             MOJOLEARN_OP_PREDICT query 5 admit (ids[], *, max_new_tokens=null, *, do_sample=false, *, seed=null, *, temperature=1.0, *, top_k=50, *, top_p=1.0, *, eos_token_id=null, *, pad_token_id=null) -> (stream state)
- *   generate_text      MOJOLEARN_OP_PREDICT query 6 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=false, *, seed=null, *, temperature=1.0, *, top_k=50, *, top_p=1.0, *, eos_token_id=null, *, pad_token_id=null) -> (text U8)
- *   stream_text        MOJOLEARN_OP_PREDICT query 7 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=false, *, seed=null, *, temperature=1.0, *, top_k=50, *, top_p=1.0, *, eos_token_id=null, *, pad_token_id=null) -> (stream state)
+ *   generate           MOJOLEARN_OP_PREDICT query 4 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null, *, resident=false, *, output_scores=false, *, output_logits=false, *, output_attentions=false, *, return_dict_in_generate=false) -> (ids I32, scores F32, logits F32, attentions F32)
+ *   stream             MOJOLEARN_OP_PREDICT query 5 admit (ids[], *, max_new_tokens=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null) -> (stream state)
+ *   generate_text      MOJOLEARN_OP_PREDICT query 6 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null) -> (text U8)
+ *   stream_text        MOJOLEARN_OP_PREDICT query 7 admit (, *, text=null, *, max_new_tokens=null, *, tokenizer=null, *, do_sample=null, *, seed=null, *, temperature=null, *, top_k=null, *, top_p=null, *, eos_token_id=null, *, pad_token_id=null) -> (stream state)
  *   resume_generation  MOJOLEARN_OP_PREDICT query 8 admit (checkpoint[], *, tokenizer=null) -> (stream state)
  *   state_dict         MOJOLEARN_OP_PREDICT query 9 admit () -> (names TEXT)
  *   parameters         MOJOLEARN_OP_PREDICT query 10 admit () -> (names TEXT)
@@ -6171,6 +6174,7 @@
  *   cov_params_default     MOJOLEARN_BLOCK_FAMILY+4 [p,p] F64
  *   cov_robust             MOJOLEARN_BLOCK_FAMILY+5 [p,p] F64
  *   cov_naive              MOJOLEARN_BLOCK_FAMILY+6 [p,p] F64
+ *   cov_robust_bc          MOJOLEARN_BLOCK_FAMILY+19 [p,p] F64
  *   cov_type               MOJOLEARN_BLOCK_FAMILY+20 scalar text
  *   scale                  MOJOLEARN_BLOCK_SCALARS scalar F64
  *   dep_params             MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -6203,18 +6207,19 @@
  *   use_sqrt                   truthy                 fit       default true
  *   missing                    enum                   fit       default "none"
  * MixedLM methods:
- *   fit                MOJOLEARN_OP_FIT (, *, start_params=null, *, reml=true, *, niter_sa=0, *, do_cg=true, *, fe_pen=null, *, cov_pen=null, *, free=null, *, full_output=false, *, method=null, *, maxiter=1000, *, xatol=1e-06, *, fatol=1e-08) -> self
+ *   fit                MOJOLEARN_OP_FIT (, *, start_params=null, *, reml=true, *, niter_sa=0, *, do_cg=true, *, fe_pen=null, *, cov_pen=null, *, free=null, *, full_output=false, *, method=null, *, maxiter=null, *, xatol=1e-06, *, fatol=1e-08) -> self
  *   conf_int           MOJOLEARN_OP_PREDICT query 1 (, *, alpha=0.05) -> (conf_int F64[p,2])
  *   cov_params         MOJOLEARN_OP_PREDICT query 2 () -> (cov_params F64[p,p])
  *   predict            MOJOLEARN_OP_PREDICT query 3 (, *, exog=null, *, offset=null, *, exposure=null) -> (predict F64[n])
  * MixedLM attributes:
  *   fe_params              MOJOLEARN_BLOCK_FAMILY [p] F64
- *   params                 MOJOLEARN_BLOCK_FAMILY [p] F64
+ *   params                 MOJOLEARN_BLOCK_FAMILY+24 [k] F64
  *   bse_fe                 MOJOLEARN_BLOCK_FAMILY+1 [p] F64
- *   bse                    MOJOLEARN_BLOCK_FAMILY+1 [p] F64
- *   tvalues                MOJOLEARN_BLOCK_FAMILY+2 [p] F64
- *   pvalues                MOJOLEARN_BLOCK_FAMILY+3 [p] F64
- *   cov_params_default     MOJOLEARN_BLOCK_FAMILY+4 [p,p] F64
+ *   bse_re                 MOJOLEARN_BLOCK_FAMILY+29 [v] F64
+ *   bse                    MOJOLEARN_BLOCK_FAMILY+25 [k] F64
+ *   tvalues                MOJOLEARN_BLOCK_FAMILY+26 [k] F64
+ *   pvalues                MOJOLEARN_BLOCK_FAMILY+27 [k] F64
+ *   cov_params_default     MOJOLEARN_BLOCK_FAMILY+28 [k,k] F64
  *   cov_re                 MOJOLEARN_BLOCK_FAMILY+9 [q,q] F64
  *   vcomp                  MOJOLEARN_BLOCK_FAMILY+15 [c] F64
  *   scale                  MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -12455,7 +12460,7 @@
  *   use_exact_diffuse          union                  fit       default false
  *   device                     device                 construct default null
  * UnobservedComponents methods:
- *   fit                MOJOLEARN_OP_FIT (, *, start_params=null, *, method="nm", *, maxiter=500, *, disp=false, *, callback=null, *, return_innovations=false, *, return_gain=false, *, return_loglik_terms=false, *, return_predicted=false, *, return_smoothed_disturbance=false) -> self
+ *   fit                MOJOLEARN_OP_FIT (, *, start_params=null, *, transformed=true, *, includes_fixed=false, *, cov_type=null, *, cov_kwds=null, *, method="lbfgs", *, maxiter=50, *, full_output=1, *, disp=false, *, callback=null, *, return_params=false, *, optim_score=null, *, optim_complex_step=null, *, optim_hessian=null, *, flags=null, *, low_memory=false, *, return_innovations=false, *, return_gain=false, *, return_loglik_terms=false, *, return_predicted=false, *, return_smoothed_disturbance=false) -> self
  *   predict            MOJOLEARN_OP_PREDICT (, *, start=null, *, end=null, *, dynamic=false, *, information_set="predicted", *, signal_only=false) -> F32[s,h]
  *   forecast           MOJOLEARN_OP_PREDICT query 1 (, *, steps=1, *, signal_only=false) -> F32[s,h]
  * UnobservedComponents attributes:
@@ -13052,7 +13057,7 @@
  *   store_history              truthy                 fit       default false
  *   n_iter_without_progress    number                 fit       default 300
  *   min_grad_norm              number                 fit       default 1e-07
- *   metric                     enum                   fit       default "euclidean"
+ *   metric                     hook                   fit       default "euclidean"
  *   metric_params              ignored                fit       default null
  *   method                     enum                   fit       default "barnes_hut"
  *   angle                      number                 fit       default 0.5
@@ -17725,7 +17730,7 @@
 #define MOJOLEARN_EST_NESTED_DEVICES 3
 #define MOJOLEARN_EST_NESTED_MODES 3
 /* Nested parameters:
- *   cov_nearest_method         refuse_unless_default  construct default null
+ *   cov_nearest_method         enum                   construct default "clipped"
  * Nested methods:
  * Nested attributes:
  */

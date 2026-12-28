@@ -1726,6 +1726,7 @@ in the tables after the sections.
 | [`MOJOLEARN_CLASSICAL_C08_UNIQUE_SCAN_OFF`](#mojolearn_classical_c08_unique_scan_off-old-path-deleted-2026-11-15) | Prep (unique_cols one-thread-per-column walk, IDENTICAL old path) | removed (old path, superseded by the measured IDENTICAL default) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C08_UNIQUE_SCAN_OFF.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C08_UNIQUE_SCAN_OFF.patch) |
 | [`MOJOLEARN_CLASSICAL_C09_REG_BUNDLE`](#mojolearn_classical_c09_reg_bundle-unmeasured-arm-deleted-2026-11-15) | Metrics (regression metric bundle, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C09_REG_BUNDLE.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C09_REG_BUNDLE.patch) |
 | [`MOJOLEARN_CLASSICAL_C10_RANK_REUSE`](#mojolearn_classical_c10_rank_reuse-unmeasured-arm-deleted-2026-11-15) | Metrics (rank reuse across metrics, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C10_RANK_REUSE.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C10_RANK_REUSE.patch) |
+| [`C10_CURVE_COPY_UNIT`](#c10_curve_copy_unit-the-last-piece-of-mojolearn_classical_c10_rank_reuse-2026-12-28-lane-w1052-recorded-by-audit-w1052a) | Metrics (op 84, the unit of the arm above) | removed (unmeasured, no planner emitted it) | 2026-12-28 | [C10_CURVE_COPY_UNIT.patch](../experiments/removed/C10_CURVE_COPY_UNIT.patch) |
 | [`MOJOLEARN_CLASSICAL_C11_DRAW_GATHER`](#mojolearn_classical_c11_draw_gather-unmeasured-arm-deleted-2026-11-15) | Resample (bootstrap draw gather, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C11_DRAW_GATHER.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C11_DRAW_GATHER.patch) |
 | [`MOJOLEARN_CLASSICAL_C12_SPARSE_COUNTS`](#mojolearn_classical_c12_sparse_counts-unmeasured-arm-deleted-2026-11-15) | Metrics (sparse confusion counts, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C12_SPARSE_COUNTS.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C12_SPARSE_COUNTS.patch) |
 | [`MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT`](#mojolearn_classical_c08_grouped_output-unmeasured-arm-deleted-2026-11-15) | Prep (grouped one-hot emission, IDENTICAL) | removed (unmeasured opt-in arm) | 2026-11-15 | [MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.patch](../experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.patch) |
@@ -5932,6 +5933,9 @@ digests NV == AMD on every cell. Deleted on lane/w2-decide-neural; each code is 
   in sequence/exec_device.mojo, the resident forward's fill skip in sequence/moe_dev.mojo): moe synthetic NV 5.938x, AMD 3.339x,
   avg 4.64x; same bits. SLOWER. Runs nv2 v0101 / A v0100, amd a1683 / A a1682. Deleted by 978e7f43b, recoverable at 978e7f43b^.
   Patch experiments/removed/MOJOLEARN_IDN_MOE_RESIDENT.patch.
+  (Added 2026-12-28, audit w1059a: that patch was an empty file from its first commit, 71a67c7b23. It was filled on
+  2026-12-28 from `git diff 978e7f43b 978e7f43b^` over the four files above; it applies to the tree of 978e7f43b, before the
+  move under src/. Row in experiments/tombstones/regenerated_patches.tsv.)
 
 ## wave-2 w2-decide-lm (2026-10-11)
 
@@ -21647,6 +21651,11 @@ Restored 2026-11-15 (lane/restore-run-arms-trees): RUN arm of docs/plans/DELETED
 - Records: refusal in `core/experiment_guards_trees.mojo`; grid entries moved to `removed` in `fg-gbdt-ordered.json` (IDN_ORD_INDEX_SHARED); `docs/apple-fast/EXPERIMENTS.md` row (expdel2-45-trees section).
 
 - Sweep (lane/expdel2-sweep, 2026-11-15): IDN_ORD_INDEX_SHARED removed from gbdt/trees_identical_switches.mojo; gbdt/methods/oblivious_tree_doc_parallel_structure_searcher.mojo loses shared_index, the two E branches, e_perm_ids, e_index and ORD_POS_MAP_KEY; no bits change (263501ab2d).
+- Added 2026-12-28 (audit w1059a): experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-45-trees.patch, the fold of the umbrella
+  define `MOJOLEARN_IDN_ALL_OFF` in this lane's three files (commit 185ae2aa1b, code recoverable at 882d15f175), was an empty
+  file from its first commit, 6f7dab47a2. It was filled on 2026-12-28 from `git diff 185ae2aa1b 882d15f175 -- '*.mojo'`; it
+  applies to the tree of 185ae2aa1b, before the move under src/. Row in experiments/tombstones/regenerated_patches.tsv.
+
 ## Experiment deletions: lane expdel2-46-trees (2026-11-15)
 
 Deletions from docs/plans/EXPERIMENT_DELETIONS_V2_2026-11-15.md (section expdel2-46-trees), under AGENTS.md "An unmeasured arm is deleted" (Andrew, 2026-11-15). Each record named below was read first. No bit changes: every deletion removes a non-default arm, a never-run card or a rollback beside the default, and the default branch is kept as it was. No hand-tuned kernel the default launches was removed. Aliases that files of other lanes import keep their names as the folded constants (IF_T41_TREE_BATCH, IF_T42_CORRECTION_CACHE, IF_WORK_PLANES, IF_BUILD_TPB, IF_PATH_TPB, AFT_IF_PATH_ROWS, IF_FAST_ROWMAJOR; if_correction_table_kernel and shap_pair_count stay as functions). Non-owner folds in this lane's files: `MOJOLEARN_IDN_ALL_OFF`, `MOJOLEARN_IDN_GATES_OFF`, `MOJOLEARN_TREES_T30_ADABOOST` (patches `*.expdel2-46-trees.patch`). `MOJOLEARN_COLUMN_CPU` is the CPU-column build switch and was not touched.
@@ -28058,6 +28067,21 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
   Bits: none. Recoverable at: `770e5d0e56^`.
 - No patch: not experiments.
 
+## C10_CURVE_COPY_UNIT: the last piece of MOJOLEARN_CLASSICAL_C10_RANK_REUSE (2026-12-28, lane w1052; recorded by audit w1052a)
+
+- **What it was**: x_metrics/ranking.mojo `curve_copy_unit`, the unit of op 84 in x_metrics/units.mojo: a curve's
+  thresholds, counts and order copied from an adjacent problem whose scores, labels and weights lie at the same
+  offsets, so ranking_report's second metric sorts nothing again. Its emitter and its define went on 2026-11-15 (the
+  section "MOJOLEARN_CLASSICAL_C10_RANK_REUSE: unmeasured arm deleted"); the unit stayed with no planner naming it.
+- **Verdict**: no record: never compiled into a run and never measured (experiments/classical_identical_ideas
+  implementation_ledger.json, "NOT COMPILED", "NOT MEASURED"). Its Float32 counts do not exist any more: a curve's
+  counts are binary64 words since the same commit.
+- **Deleted by**: `e70460f2e7`; code recoverable at `e70460f2e7^`. Bits: none.
+- **Restore**: `git apply experiments/removed/C10_CURVE_COPY_UNIT.patch` (the unit and its row of the op table); a
+  planner that emits op 84 copies two words a count, not one. No refusal: the unit had no define of its own, and the
+  arm's define is refused already.
+- **Records**: `docs/apple-fast/EXPERIMENTS.md` row.
+
 ## IDN_MOE_REGTILE_ABOVE_ONE_BLOCK and EMB_TABLE_PER_FORWARD_FAST removed: a route whose words were not the host's, and a per-call upload (2026-12-28, lane w1051; recorded by audit w1051a)
 
 - IDN_MOE_REGTILE_ABOVE_ONE_BLOCK. An `identical` GPU build ran the two products of a mixture-of-experts block with more
@@ -28081,3 +28105,21 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
   [EMB_TABLE_PER_FORWARD_FAST.patch](../experiments/removed/EMB_TABLE_PER_FORWARD_FAST.patch) (each applies to its
   deletion commit's tree). No define selected either, so there is none to refuse; the old names' refusals stand
   (`MOJOLEARN_IDN_MOE_GROUPED_GEMM_OFF`, `MOJOLEARN_EMB_RESIDENT_OFF`, core/experiment_guards_neural.mojo).
+
+## GB_SHARED_CLASS_TREES removed: a boosting classifier's one symmetric tree a stage for three classes or more (2026-12-28, lane w1067; recorded by audit w1067a)
+
+- What it was: a GradientBoostingClassifier of three classes or more with its node parameters at their defaults grew one
+  symmetric tree a stage with a value per class, the last class's score held at 0. scikit-learn grows one tree per class
+  over one score column a class, and so does every such fit now: raw scores, `init_`, `estimators_` and `apply` are the
+  reference's. Quality decided it (another model than the class names), not a timing.
+- What went with it: the leaf weights kept beside the text (`leaf_pairs`, `full_text`, `gbdt_text_leaf_weights`,
+  `gbdt_text_leaf_room`), a kept model turned into one tree per class (`gbdt_text_class_stages`), the raw link that
+  appended the fixed 0 and took the starts' centre off (`raw_pinned_link_kernel`, `pinned_start_centre`, `raw_centred`),
+  and the importances' room for leaf weights (`gbdt_imp_check_leaves`). The learner's own MultiClass model
+  (`GradientBoosting`, its last class at 0) keeps its trees and links.
+- Three fault arms went with the code they broke: w1049-class-start-not-centred (w1067-class-start-not-centred stands in
+  its place), w707a-kept-class-columns and w707a-shared-leaf-weights-even.
+- Files: gbdt/gbdt_member.mojo, gbdt/trees_gbdt_metadata.mojo, gbdt/models/exp_link_body.mojo,
+  gbdt/models/kernel/resident_link.mojo, gbdt/gbdt_importance.mojo, gbdt/gpu_importance.mojo.
+- Bits: every such classifier, on every column. Recoverable at: `1d44f66a20^`, the importances' room at `ea82a3c5cd^`,
+  the arms at `c2434651c2^`. No patch and no refusal: not an experiment, and no define selected it.

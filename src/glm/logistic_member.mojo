@@ -320,10 +320,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: The 'liblinear' solver does not support multiclass classification (n_classes >= 3). "
             + "Either use another solver or wrap the estimator in a OneVsRestClassifier to keep applying a "
             + "one-versus-rest scheme.")
-    if targets > 1 and p[2] != 0.0:
-        raise Error("NotImplementedError: mojolearn LogisticRegression: an l1 penalty with "
-            + String(classes) + " classes is not supported; pass penalty='l2' or None, "
-            + "or fit two classes")
+    # (lane w1063: three classes or more take an l1 part as two do, scikit-learn's saga objective: the softmax loss and the
+    # penalty over every class's coefficients. The solver's l1 steps read the weight block of all the classes,
+    # `GLMDims.n_weights`, and leave the intercepts, which lie behind it, unpenalized: glm/impl/qn/qn_solvers.mojo
+    # `min_owlqn`, glm/host/qn_oracle.mojo `host_min_owlqn`)
     # MEMBER_W_TESTED (lane typed-core-L1 wave 4b): the estimator's public
     # door admitted the weights (`admit_weight_words`: finite, one per row)
     # and multiplied its class weights in on its route's table
@@ -552,7 +552,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var count = 4 + history_walk_count(slot[].history)  # the save walk carries a kept history last (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("mojolearn: internal error (please report it): a logistic member has " + String(count) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a logistic member has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_INTERCEPT if block == 1 else (
             MEMBER_BLOCK_SCALARS if block == 2 else (MEMBER_BLOCK_FAMILY if block == 3 else MEMBER_BLOCK_HISTORY)))
     if block == MEMBER_BLOCK_HISTORY:
@@ -570,7 +570,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == MEMBER_BLOCK_FAMILY:
         call[].dst = MemberMatrix(Int(slot[].weights.unsafe_ptr()), 1, len(slot[].weights))
     else:
-        raise Error("mojolearn: internal error (please report it): a logistic member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a logistic member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -590,7 +590,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].weights = words^
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 5:
-            raise Error("mojolearn: internal error (please report it): the logistic scalars block is five host float64 words "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the logistic scalars block is five host float64 words "
                 + "(n_iter, objective, retcode, features, classes)")
         var source = _F64P(unsafe_from_address=call[].x.data)
         slot[].fitted = False
@@ -603,12 +603,12 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].history.clear()  # the walk's first block: a model saved without a history keeps none
 
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a logistic member imports its scalars and weight blocks, not block "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a logistic member imports its scalars and weight blocks, not block "
             + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 5 or len(slot[].weights) == 0:
-        raise Error("mojolearn: internal error (please report it): a fitted logistic state needs its scalars and weight blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted logistic state needs its scalars and weight blocks")
     var features = Int(slot[].scalars[3])
     var classes = Int(slot[].scalars[4])
     var targets = logistic_fit_target_count(classes)
@@ -682,10 +682,10 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_NEW:
         # ten words, or ten and a class-weight tail (lane mf-adm3)
         if not call[].params or (call[].param_count != _PARAMS and call[].param_count < _PARAMS + MEMBER_CW_HEAD):
-            raise Error("mojolearn: internal error (please report it): a logistic member takes ten parameters (and a class-weight tail)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a logistic member takes ten parameters (and a class-weight tail)")
         var words = _F64P(unsafe_from_address=call[].params)
         if words[unsafe_offset=0] != 0.0:
-            raise Error("mojolearn: internal error (please report it): unknown logistic member kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown logistic member kind")
         var count = call[].param_count
         var params = List[Float64](length=count, fill=0.0)
         for i in range(count):  # driver-loop: over the parameter words

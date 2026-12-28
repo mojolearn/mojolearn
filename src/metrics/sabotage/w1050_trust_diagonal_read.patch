@@ -1,0 +1,10 @@
+diff --git a/core/trust_cells.mojo b/core/trust_cells.mojo
+--- a/core/trust_cells.mojo
++++ b/core/trust_cells.mojo
+@@ -22,5 +22,5 @@
+     holds: the count includes it, first, so the others' places are theirs plus one, as in the euclidean form. A pair
+     without a distance (NaN: no feature present in both rows, a constant row's correlation) is infinitely far."""
+-    if itself:
++    if itself and cell < Float32(0.0):  # SABOTAGE w1050-trust-diagonal-read
+         return Float32(-1.0)
+     var v = ftz(cell)

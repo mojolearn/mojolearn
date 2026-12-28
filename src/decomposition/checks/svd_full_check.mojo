@@ -497,6 +497,8 @@ def _make_x_cancel(m: Int, n: Int, salt: Int) -> List[Float32]:
                 var h = Float64((i * 2654435761 + j * 40503 + salt) & 0xFFFF)
                 out.append(Float32((1.0 + h / 65536.0) * 9.5367431640625e-07))
     return out^
+
+
 def check_full_reflector_sign_earns_its_place() raises:
     """DEVIATION 586's sign, measured rather than argued.
 
@@ -550,34 +552,20 @@ def check_full_reflector_sign_earns_its_place() raises:
 
 
 
-def check_full_refuses_a_wide_matrix() raises:
-    """DEVIATION 593. A refusal that has never been shown to fire is a
-    comment, so it fires here."""
-    print("check_full_refuses_a_wide_matrix [" + _mode() + "]")
+def check_full_component_bound_of_a_wide_matrix() raises:
+    """DEVIATION 593: a wide matrix is factored by its transpose and has as
+    many components as rows."""
+    print("check_full_component_bound_of_a_wide_matrix [" + _mode() + "]")
+    pca_full_validate(4, 8, 4)
+    pca_full_validate(64, 8, 2)
     var raised = False
     try:
-        pca_full_validate(4, 8, 2)
+        pca_full_validate(4, 8, 5)
     except e:
         raised = True
-    if raised == _IDENTICAL:
-        raise Error(
-            "PCA full wide validation did not match its numeric-mode capability. "
-            "Legacy modes refuse, IDENTICAL now admits. Original: accepted 4 samples of 8 features. R-SVD"
-            " needs a tall matrix and DEVIATION 593 says it refuses a wide"
-            " one by name"
-        )
-    var ok = False
-    try:
-        pca_full_validate(64, 8, 2)
-        ok = True
-    except e:
-        ok = False
-    if not ok:
-        raise Error(
-            "PCA(svd_solver='full') refused a legitimate 64 x 8 fit, so the"
-            " wide refusal is over-broad"
-        )
-    print("    4 x 8 admitted in IDENTICAL only; 64 x 8 accepted")
+    if not raised:
+        raise Error("PCA(svd_solver='full') accepted 5 components of 4 samples")
+    print("    4 x 8 admitted with 4 components, refused with 5; 64 x 8 accepted")
 
 
 # ===========================================================================
@@ -1035,6 +1023,7 @@ def check_full_mean_matches_covariance_arm() raises:
     # the dense arm's mean (`pca_fit_full` calls this launch; lane fam2-shared)
     column_mean_launch(ctx, mu1, x1, SVD_ROWS, SVD_COLS)
     ctx.synchronize()
+    _ = x1^  # the launch above read it
     compute_covariance(
         ctx, x2, xa, xa2, mu2, cov, SVD_ROWS, SVD_COLS, True
     )
@@ -1163,3 +1152,21 @@ def check_full_beats_covariance_on_ill_conditioning() raises:
             " advantage or the fixture stopped being ill-conditioned; check"
             " the printed S[last] before touching the solver"
         )
+
+
+def run_checks() raises:
+    """Every gate above, in the file's order (checks/native_tests/decomposition_svd_full_check.mojo runs it)."""
+    check_qr_fold_width_is_pinned()
+    check_qr_gram_matches_float64()
+    check_tsqr_agrees_with_one_block()
+    check_full_reflector_sign_earns_its_place()
+    check_full_component_bound_of_a_wide_matrix()
+    check_full_spectrum_matches_float64()
+    check_full_components_are_orthonormal()
+    check_full_truncated_reconstruction_is_optimal()
+    check_full_scale_invariance()
+    check_full_refuses_unconverged()
+    check_full_survives_a_constant_column()
+    check_full_mean_matches_covariance_arm()
+    check_full_matches_covariance_on_well_conditioned()
+    check_full_beats_covariance_on_ill_conditioning()

@@ -69,9 +69,6 @@ def _load(several: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var most = -1  # the largest index of all the files
     var least_positive = True  # (every file's least index is above 0: one-based, as 'auto' reads it)
     for k in range(len(paths)):  # driver-loop: over the files
-        if paths[k].endswith(".bz2"):
-            raise Error("NotImplementedError: load_svmlight_file: a bzip2 file is not read here: '" + paths[k]
-                        + "'; unpack it, or give it as a gzip file")
         var data = mi_file_unzipped(paths[k])
         var part = svm_read(data, multilabel, based != 0, q[unsafe_offset=7] != 0, offset, length)
         # the indices of a sample ascend, so a sample's first is its least

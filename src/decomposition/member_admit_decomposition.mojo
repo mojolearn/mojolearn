@@ -60,12 +60,12 @@ def decomposition_admit_value(family: Int, kind: Int, kind_mask: Int, operation:
 
 def decomposition_admit_settings(family: Int, kind: Int, operation: Int, x: MemberMatrix, est: String,
                                  settings: List[Float64], precomputed: Bool, mode: Int, fitted_n: Int) raises:
-    """`member_host_admit_settings`: Decomposition's PCA whiten (NEW word 5) and solver (word 4) with the route's
-    mode; Cholesky's solve against the fitted n."""
+    """`member_host_admit_settings`: Decomposition's PCA whiten (NEW word 5) and solver (word 4); Cholesky's solve
+    against the fitted n. (`mode`, the route's, is the seam's: no family here reads it.)"""
     if family == MEMBER_FAMILY_DECOMPOSITION:
         var whiten = len(settings) > 5 and settings[5] != 0.0
         var solver = Int(settings[4]) if len(settings) > 4 else 0
-        decomposition_host_admit(kind, operation, x, whiten, solver, mode, est)
+        decomposition_host_admit(kind, operation, x, whiten, solver, est)
         return
     if family == MEMBER_FAMILY_CHOLESKY:
         cholesky_host_admit(operation, x, fitted_n)

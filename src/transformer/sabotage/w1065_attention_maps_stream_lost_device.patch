@@ -1,0 +1,10 @@
+diff --git a/transformer/attention_maps.mojo b/transformer/attention_maps.mojo
+--- a/transformer/attention_maps.mojo
++++ b/transformer/attention_maps.mojo
+@@ -101,5 +101,5 @@
+             _ = w^
+             maps += 4 * cells
+-            swap(h, stages.value().residual2)
++            _ = len(h)  # SABOTAGE w1065-attention-maps-stream-lost-device: the next layer reads this one's input
+         if a[1] != 0:
+             _download_addr[False](ctx, h, b * l * dm, a[1])

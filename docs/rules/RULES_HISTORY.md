@@ -1486,3 +1486,11 @@ Until 2026-12-29 the rule read: "**Code, then queue.** A lane writes code, commi
 extends or releases a box." and "Commit after every edit and push often." Replaced by "Code, then hand over" and "One
 integration worktree; one compile, from there" (Andrew, 2026-12-29), after eleven lanes' pushes ran the push hooks on the
 laptop at once (load above 100 on 10 cores) while the orchestrator's own jobs ran.
+
+### Subagent limits: wording replaced 2026-12-28
+
+Replaced by Andrew's "no more than 10 subagents at a time" (2026-12-28). The earlier text, verbatim:
+
+> - **Subagent limits (Andrew, 2026-12-09; the count lowered from 10 to 5 on 2026-12-21: "please reduce parallel
+>   lanes to 5 from 10").** Subagents cannot call any subagents. The orchestrator can call no more than 5 at once; the
+>   rest are queued and launched as one finishes.

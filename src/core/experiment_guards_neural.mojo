@@ -1562,6 +1562,9 @@ def _check_configuration() -> Bool:
     comptime assert not is_defined["MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT"](), "removed 2026-12-16: MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_RESIDENT (its module transformer/generation_kv_policy.mojo had no importer: the define had no effect); code at b6de8fc1e8^"
     comptime assert not is_defined["MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE"](), "removed 2026-12-16: MOJOLEARN_EXPERIMENT_GENERATION_ROUTE_NATIVE_ENGINE (its module transformer/generation_kv_policy.mojo had no importer: the define had no effect); code at b6de8fc1e8^"
     comptime assert not is_defined["MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE"](), "removed 2026-12-16: MOJOLEARN_GENERATION_NATIVE_ENGINE_FORCE (its module transformer/generation_kv_policy.mojo had no importer: the define had no effect); code at b6de8fc1e8^"
+    # ---- lane w1059 (2026-12-28): MOJOLEARN_IDN_MOE_ONE_LAUNCH (sequence/moe_grouped_fold.mojo MOE_ONE_LAUNCH; default off, A/B owed) replaces the grouped GEMMs of the identical kernels; a legacy fast build has none, so the define would be taken and ignored there.
+    comptime assert (not is_defined["MOJOLEARN_IDN_MOE_ONE_LAUNCH"]()) or (is_defined["MOJOLEARN_NUMERIC_IDENTICAL"]()), "MOJOLEARN_IDN_MOE_ONE_LAUNCH is legal only in a build of the identical kernels (-D MOJOLEARN_NUMERIC_IDENTICAL=1): a fast build's mixture-of-experts products are other kernels (sequence/moe_products_fast.mojo)"
+    # ---- end lane w1059
     return True
 
 

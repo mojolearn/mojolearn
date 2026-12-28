@@ -180,27 +180,7 @@ static void aa_refusal_case(const double *wide) {
         REFUSED(aa_stage(family, state, MOJOLEARN_OP_PARTIAL_FIT, 1, k, kk, n, i, NULL, u), "search(p=[7, 8])");
         EXPECT_TEXT("ValueError: AutoARIMA: no valid option for p");
     }
-    {
-        static const double dd[2] = {0, 1};
-        const char *k[2] = {"s", "D"};
-        const int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_NUMBERS};
-        double n[2] = {4, 0};
-        int64_t i[2] = {4, 2};
-        const double *u[2] = {NULL, dd};
-        REFUSED(aa_stage(family, state, MOJOLEARN_OP_PARTIAL_FIT, 2, k, kk, n, i, NULL, u), "search(s=4, D=[0, 1])");
-        EXPECT_TEXT("NotImplementedError: AutoARIMA: seasonal_test over multiple D options is not implemented; pass D as "
-                    "one value");
-    }
-    {
-        static const double d[2] = {1, 2};
-        const char *k[1] = {"d"};
-        const int64_t kk[1] = {MOJOLEARN_VALUE_NUMBERS};
-        double n[1] = {0};
-        int64_t i[1] = {2};
-        const double *u[1] = {d};
-        REFUSED(aa_stage(family, state, MOJOLEARN_OP_PARTIAL_FIT, 1, k, kk, n, i, NULL, u), "search(d=[1, 2])");
-        EXPECT_TEXT("NotImplementedError: AutoARIMA: a d option list must be 0, 1, ..., d_max");
-    }
+    /* (several values of D, and a list of d with a gap, are served: verify identity.w1066.auto-arima-*) */
     /* the refused searches committed nothing: fit still says search first */
     REFUSED(aa_stage(family, state, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL), "AutoARIMA.fit() after refused searches");
     EXPECT_TEXT("RuntimeError: AutoARIMA: call search() before fit()");

@@ -13,7 +13,7 @@ the bits are the door's.
 
 Kinds: 0 TSNE (the only one).
 
-MEMBER_OP_NEW parameters (11 Float64 words), every one the value the caller's UNPACK resolved in the old door's
+MEMBER_OP_NEW parameters (13 Float64 words and the metric's values), every one the value the caller's UNPACK resolved in the old door's
 words and order (its refusals, the 'auto' learning rate from n, the PCA start's n_components check, the seed's two
 32-bit halves are all made there; the member refuses only its ABI words):
   [0] kind (0)  [1] n_components  [2] max_iter as its exact int64 bits (`bitcast`)
@@ -21,6 +21,10 @@ words and order (its refusals, the 'auto' learning rate from n, the PCA start's 
   [6] learning_rate  [7] post_exaggeration_learning_rate_factor
   [8] init mode (x_ann/mani_tsne_run.mojo: TSNE_INIT_ARRAY 0, TSNE_INIT_RANDOM 1, TSNE_INIT_PCA 2)
   [9] the seed's low 32 bits  [10] its high 32 bits
+  [11] the metric (0 'euclidean', else core/pairwise_ask.mojo PAIRWISE_METRIC_BASE + the PD_* code, 'precomputed'
+  included)  [12] minkowski's power  [13 ..] with metric_params' values, their tail (THE NEW WORDS there). The
+  affinities by another metric read its distances, squared, a block of rows at a time (x_ann/tsne_device.mojo
+  `_asked_rows`, x_ann/host/tsne_host.mojo `_asked_rows_host`)
 With TSNE_FIT_RESOLVE in a FIT's `call.flags` (a caller with no Python: the C library and the adapters over it), the
 state's words are instead the SCHEMA'S (core/schema/tsne.json): [2] max_iter bits, [6] learning_rate, [9] random_state
 as its exact int64 bits, [10] 1.0 when learning_rate was 'auto'; the fit resolves them into the door's words above for
@@ -71,6 +75,9 @@ from x_decomp.decomp_entry_table_pca import pca_fit_owned_call
 from x_ann.mani_tsne_run import TSNE_INIT_ARRAY, TSNE_INIT_PCA, tsne_check_input_status, tsne_fit_tests_input
 from x_ann.mani_tsne_run import tsne_resolve_fit_words, tsne_init_shape_matches, tsne_init_shape_refusal
 from x_ann.mani_tsne_run import TS_ITER_CHECK, TSNE_NO_STOPS
+# lane w1050: the metrics of pairwise_distances
+from core.pairwise_ask import PAIRWISE_TAIL_HEAD, pairwise_ask_of_words, pairwise_tail_words
+from neighbors.impl.distance.detail.distance_cells import PD_PRECOMPUTED
 # store_history (lane w530-t11): the FIT option word 0 (core/schema/tsne.json "pack": {"fit_option": 0}), read once
 # per fit; the KL every TS_ITER_CHECK steps
 comptime _FIT_OPTION_HISTORY = 0
@@ -86,7 +93,11 @@ comptime TSNE_KIND = 0
 #: exploration iterations, the seed's halves, the two data refusals). 0 (the default, the Python door): the words
 #: are the door's, as before. Bit 2^56, the next family-local bit core/member_abi.mojo's note names as free.
 comptime TSNE_FIT_RESOLVE = 72057594037927936
-comptime TSNE_PARAM_COUNT = 11
+comptime TSNE_PARAM_COUNT = 13
+#: the metric's words: its code (0 euclidean, else PAIRWISE_METRIC_BASE + PD_*), minkowski's power, and with values in
+#: metric_params the tail (core/pairwise_ask.mojo THE NEW WORDS)
+comptime TSNE_WORD_METRIC = 11
+comptime TSNE_WORD_TAIL = 13
 comptime TSNE_SCALAR_COUNT = 7
 comptime TSNE_BLOCK_EMBEDDING = MEMBER_BLOCK_FAMILY
 #: `fit_loop_` (pass 3, lane M-MANI; by name only, never in a block-by-index walk): float64 1 x 2 [the iterations the
@@ -147,11 +158,21 @@ comptime _SlotPtr = MutPointer[TsneMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
+def _param_count_fits(call: _CallPtr) -> Bool:
+    """Whether the NEW words are the thirteen, or those and the whole tail of the metric's values."""
+    var count = call[].param_count
+    if count < TSNE_WORD_TAIL + PAIRWISE_TAIL_HEAD:
+        return count == TSNE_PARAM_COUNT
+    var words = _F64P(unsafe_from_address=call[].params)
+    return count == TSNE_WORD_TAIL + pairwise_tail_words(words[unsafe_offset=TSNE_WORD_TAIL],
+                                                         words[unsafe_offset=TSNE_WORD_TAIL + 1])
+
+
 def _mint(words: _F64P, count: Int) raises -> Int:
     """A new state holding the NEW words (built here, outside the store's lock)."""
     var state = TsneMemberSlot()
     var params = List[Float64](length=count, fill=0.0)
-    for i in range(count):  # small-loop(params: the eleven NEW words)
+    for i in range(count):  # small-loop(params: the NEW words)
         params[i] = words[unsafe_offset=i]
     state.params = params^
     return _STORE.mint(state^)
@@ -194,6 +215,24 @@ def _pca_start(slot: _SlotPtr, call: _CallPtr, n: Int, d: Int, k: Int, mut start
     tsne_check_input_status(x_status)
 
 
+def _asked(params: List[Float64], mode: Int, n: Int, d: Int) raises -> List[Int]:
+    """The fit request's words of the state's metric (core/pairwise_ask.mojo THE INTS); none for the euclidean distance, one
+    compare. 'precomputed' needs a square X and a start that does not read its columns, in scikit-learn's words. Once per
+    fit."""
+    var asked = List[Int]()
+    var metric = Int(params[TSNE_WORD_METRIC])
+    if metric == 0:
+        return asked^
+    var ask = pairwise_ask_of_words(params, metric, params[TSNE_WORD_METRIC + 1], TSNE_WORD_TAIL)
+    if ask.code == PD_PRECOMPUTED:
+        if mode == TSNE_INIT_PCA:
+            raise Error('ValueError: The parameter init="pca" cannot be used with metric="precomputed".')
+        if n != d:
+            raise Error("ValueError: X should be a square distance matrix")
+    ask.put_ints(asked)
+    return asked^
+
+
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     """The old `_tsne_fit`'s RUN (module docstring): the start, then the t-SNE fit into the state's embedding."""
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
@@ -217,6 +256,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         w = _F64P(unsafe_from_address=Int(resolved.unsafe_ptr()))
     var k = Int(w[unsafe_offset=1])
     var mode = Int(w[unsafe_offset=8])
+    var asked = _asked(slot[].params, mode, n, d)  # lane w1050: another metric's words; none for the euclidean distance
     var rate = w[unsafe_offset=6]  # learning_rate_ and n_iter_ (scalars [5], [6]): read here, before `resolved` goes
     var iterations = Int(bitcast[DType.int64](w[unsafe_offset=2]))
     slot[].fitted = False
@@ -239,7 +279,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             # `tsne_init_shape_refusal`, after the data checks `tsne_resolve_fit_words` made above). A vector is lent
             # as 1 x n, shown as such (doubt in p3-m-mani-RESULT.md: Python shows "(n,)")
             if not call[].y.given():
-                raise Error("mojolearn: internal error (please report it): a TSNE fit with an init array needs the array lent in call.y")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TSNE with an init array is made by name (mojolearn_estimator_new_named), which keeps the array")
             var shape: List[Int] = [call[].y.rows, call[].y.cols]
             if not tsne_init_shape_matches(shape, n, k):
                 var refusal = tsne_init_shape_refusal("(" + String(call[].y.rows) + ", " + String(call[].y.cols)
@@ -247,7 +287,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
                 raise refusal^
         _dense(call[].y, "the init array")
         if call[].y.rows != n or call[].y.cols != k:
-            raise Error("mojolearn: internal error (please report it): a TSNE member's init array is n_samples x n_components")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TSNE member's init array is n_samples x n_components")
         start_address = call[].y.data
     var embedding = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
     var kl = List[Float32](length=1, fill=Float32(0.0))
@@ -272,7 +312,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
                                    Int(bitcast[DType.int64](w[unsafe_offset=3])), w[unsafe_offset=4], w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], mode,
                                    Int(w[unsafe_offset=9]), Int(w[unsafe_offset=10]), k, finite_flag,
                                    Int(loop_ns.unsafe_ptr()), history, fit_option(call, _FIT_OPTION_EXACT) != 0.0,
-                                   patience, fit_option(call, _FIT_OPTION_MIN_GRAD_NORM), Int(ran.unsafe_ptr()))
+                                   patience, fit_option(call, _FIT_OPTION_MIN_GRAD_NORM), Int(ran.unsafe_ptr()), asked)
     _ = start^  # read through its address by the fit above
     _ = resolved^  # `w` read the resolved words through their address above (THE LAST-USE RULE)
     if tsne_fit_tests_input(mode):
@@ -317,7 +357,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var count = 2 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if by_index:
         if block < 0 or block >= count:
-            raise Error("mojolearn: internal error (please report it): a TSNE member has " + String(count) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TSNE member has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else (TSNE_BLOCK_EMBEDDING if block == 1 else MEMBER_BLOCK_HISTORY)
     if block == MEMBER_BLOCK_HISTORY:
         history_export(slot[].history, call)  # store_history's rows; rows 0 without it (history_ None)
@@ -342,7 +382,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, 2, MEMBER_F64)
         return
     else:
-        raise Error("mojolearn: internal error (please report it): a TSNE member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TSNE member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -354,7 +394,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         history_import(slot[].history, call)
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != TSNE_SCALAR_COUNT:
-            raise Error("mojolearn: internal error (please report it): the TSNE scalars block is " + String(TSNE_SCALAR_COUNT) + " host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the TSNE scalars block is " + String(TSNE_SCALAR_COUNT) + " host float64 words")
         var source = _F64P(unsafe_from_address=call[].x.data)
         var scalars = List[Float64](length=TSNE_SCALAR_COUNT, fill=0.0)
         for i in range(TSNE_SCALAR_COUNT):  # small-loop(the seven fitted scalars)
@@ -373,14 +413,14 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].embedding = words^
         slot[].embedding_rows = call[].x.rows
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a TSNE member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TSNE member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != TSNE_SCALAR_COUNT or slot[].embedding_rows == 0:
-        raise Error("mojolearn: internal error (please report it): a fitted TSNE state needs its scalars and its embedding")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted TSNE state needs its scalars and its embedding")
     if (slot[].embedding_rows != Int(slot[].scalars[0])
             or slot[].embedding_rows * Int(slot[].scalars[2]) != len(slot[].embedding)):
-        raise Error("mojolearn: internal error (please report it): the TSNE embedding block does not match its scalars")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the TSNE embedding block does not match its scalars")
     slot[].fitted = True
 
 
@@ -389,14 +429,14 @@ def _tsne_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
-        if call[].param_count != TSNE_PARAM_COUNT or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a TSNE member takes eleven parameters (kind, n_components, max_iter, the "
+        if not call[].params or not _param_count_fits(call):
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TSNE member takes thirteen parameters and its metric's values (kind, n_components, max_iter, the "
                 + "exploration iterations, perplexity, early_exaggeration, learning_rate, the post-exaggeration "
                 + "factor, init mode, the seed's two halves)")
         var words = _F64P(unsafe_from_address=call[].params)
         if words[unsafe_offset=0] != Float64(TSNE_KIND):
-            raise Error("mojolearn: internal error (please report it): unknown Tsne member kind")
-        call[].state = _mint(words, TSNE_PARAM_COUNT)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown Tsne member kind")
+        call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
         _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
@@ -408,8 +448,8 @@ def _tsne_member(operation: Int, address: Int) raises -> Int:
         if call[].state != 0:
             components = Int(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].params[1])
         else:
-            if call[].param_count != TSNE_PARAM_COUNT or not call[].params:
-                raise Error("mojolearn: internal error (please report it): a TSNE member takes eleven parameters")
+            if not call[].params or not _param_count_fits(call):
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TSNE member takes thirteen parameters and its metric's values")
             components = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=1])
         if call[].flags != MEMBER_OP_TRANSFORM:
             member_unsupported(_EST, call[].flags)

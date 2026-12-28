@@ -1,0 +1,32 @@
+--- a/gbdt/methods/stage_boosting.mojo
++++ b/gbdt/methods/stage_boosting.mojo
+@@ -657,5 +657,5 @@
+             else:
+                 var gives_loss = grad_gives_loss and stage >= first_loss
+-                if bag_loss and gives_loss:
++                if bag_loss and stage < 0:  # SABOTAGE w1067a-train-score-every-row: the gradient's launch sums every row's loss (device)
+                     # (audit w1067a) this stage's gradient over every row, the loss of the stage before over the rows IT
+                     # drew, in the one launch: `drawn` still holds their weights, and stands in the magnitudes' place,
+@@ -894,5 +894,5 @@
+     else:
+         launch_approximate[False](
+-            ctx, loss_objective, targets, bag_rows, Int32(n_rows), cursor, Int32(1) if bag_weighted else Int32(0),
++            ctx, loss_objective, targets, bag_rows, Int32(n_rows), cursor, Int32(1) if has_weights else Int32(0),  # SABOTAGE w1067a-train-score-every-row: the last stage's too (device)
+             stage_alpha, logloss_border, stats, fv_part, Int32(1), mag_part, Int32(0), mse_blocks,
+         )
+--- a/gbdt/host/gbdt_oracle_stages.mojo
++++ b/gbdt/host/gbdt_oracle_stages.mojo
+@@ -441,5 +441,5 @@
+                     )
+             else:
+-                if bag_loss and stage >= first_loss:
++                if bag_loss and stage < 0:  # SABOTAGE w1067a-train-score-every-row: the gradient's pass sums every row's loss (host)
+                     # (audit w1067a) this stage's gradient over every row, the loss of the stage before over the rows IT
+                     # drew, in the one pass (`drawn` still holds them)
+@@ -655,5 +655,5 @@
+             last = _logloss_value(y, points[0], n_rows, border, drawn)
+         else:
+-            last = _loss_value(grad_loss, y, points[0], n_rows, drawn)
++            last = _loss_value(grad_loss, y, points[0], n_rows, weights)  # SABOTAGE w1067a-train-score-every-row: the last stage's too (host)
+         losses.append(-Float64(last) / loss_rows)
+         if bootstrap_on:

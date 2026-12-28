@@ -369,6 +369,9 @@ struct GbdtHostNsModel(Movable):
     #: the boosting loop's executed rounds and its time: the estimator's
     #: `fit_loop_` (core/fit_loop_clock.mojo; lane ab-loop-mode)
     var fit_loop: FitLoop
+    #: (audit w1068a) the notice words a scorer's metric left while it decided
+    #: when the fit stops (gbdt/stage_scorer.mojo `fit_notices`)
+    var notices: List[Float64]
     #: (lane w1070) the category sets of a fit with scikit-learn's
     #: categorical_features: tree `t` holds the sets `tree_set_offsets[t] ..
     #: tree_set_offsets[t + 1])`, `NS_SET_WORDS` words each in `set_words`, and
@@ -2327,6 +2330,19 @@ def _ns_fit_core(
     )
 
 
+def _ns_test_loss(
+    loss: GbdtHostLoss, is_logloss: Bool, border: Float32, eval: GbdtHostEval, scores: List[Float32], n_eval: Int,
+) -> Float64:
+    """`_test_loss` of a pointwise loss: the held-out rows' loss at `scores`, over their summed weights (or their
+    count). The boosting loop's after each tree, and the starting point's before it (lane w1068)."""
+    var total: Float32
+    if is_logloss:
+        total = _logloss_value(eval.y, scores, n_eval, border, eval.weights)
+    else:
+        total = _loss_value(loss, eval.y, scores, n_eval, eval.weights)
+    return -Float64(total) / eval.loss_weight
+
+
 def _ns_fit_loop[count_drawn: Bool](
     cindexes: List[List[UInt32]],
     est_p: Int,
@@ -2478,7 +2494,7 @@ def _ns_fit_loop[count_drawn: Bool](
             raise Error("grouped ranking requires one query-preserving permutation")
         rank = Optional(HostRankingFit(group_sizes, y))
         if eval.n_rows > 0:
-            rank_test = Optional(GroupedTestLoss(objective, eval_group_sizes, eval.y, eval_at))
+            rank_test = Optional(GroupedTestLoss(objective, eval_group_sizes, eval.y, eval_at, eval.pfound))
     var has_test = eval.n_rows > 0
     var n_eval = eval.n_rows if has_test else 1
     var test_cursor = List[Float32](length=n_eval, fill=Float32(start))
@@ -2505,6 +2521,14 @@ def _ns_fit_loop[count_drawn: Bool](
             params.feature_fraction, warm[0].stages,
         )
         detector.replay_kept(warm[0].test_losses)
+    # lane w1068: the starting point's score of a HistGradientBoosting fit
+    # (`fit_with_test`'s statements; `kept_from` its tree count)
+    var kept_from = 1
+    if detector.scores_start() and len(warm) == 0:
+        kept_from = 0
+        var start_loss = _ns_test_loss(params.loss, is_logloss, border, eval, test_cursor, n_eval)
+        test_losses.append(start_loss)
+        detector.add_start(start_loss)
 
     var losses = List[Float64]()
     var tree_node_offsets = List[Int]()
@@ -2777,15 +2801,12 @@ def _ns_fit_loop[count_drawn: Bool](
             if rank_test:
                 t_loss = rank_test.value().value(eval.y, test_cursor)
             else:
-                var t_fv = _logloss_value(eval.y, test_cursor, n_eval, border, eval.weights) if is_logloss else (
-                    _loss_value(params.loss, eval.y, test_cursor, n_eval, eval.weights)
-                )
-                t_loss = -Float64(t_fv) / eval.loss_weight
+                t_loss = _ns_test_loss(params.loss, is_logloss, border, eval, test_cursor, n_eval)
             test_losses.append(t_loss)
             detector.add_error(t_loss)
             if detector.is_need_stop():
                 stopped_early = True
-                if detector.rule != 0 and iteration > 0:
+                if detector.rule != 0 and iteration + 1 > kept_from:
                     # lane w707: one loss per kept stage for a scikit-learn
                     # class (`fit_with_test`'s statement)
                     losses.append(-Float64(fv) / Float64(n_rows))
@@ -2793,7 +2814,7 @@ def _ns_fit_loop[count_drawn: Bool](
 
         # the learn loss read alongside this iteration's gradients
         if len(losses) < base.n_estimators:
-            if iteration + 1 > 1:
+            if iteration + 1 > kept_from:
                 losses.append(1.0 - Float64(fv) if rank.__bool__() else -Float64(fv) / Float64(n_rows))
     var fit_loop = fit_loop_stop(fit_loop_t0, len(tree_node_offsets) - 1)
 
@@ -2832,7 +2853,7 @@ def _ns_fit_loop[count_drawn: Bool](
         tree_node_offsets^, node_feature^, node_bin^, node_left^, node_right^,
         tree_leaf_offsets^, model_leaves^, model_weights^, losses^,
         test_losses^, detector.best_iteration, stopped_early, fit_loop^,
-        tree_set_offsets^, model_sets^,
+        List[Float64](), tree_set_offsets^, model_sets^,
     )
 
 

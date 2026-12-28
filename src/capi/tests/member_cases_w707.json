@@ -58,7 +58,7 @@
       "refusal": {"contains": "ValueError: The 'ccp_alpha' parameter of GradientBoostingRegressor must be a float in the range [0.0, inf)."}}
    ]},
   {"name": "w707_gb_class_trees_reads",
-   "fixture": "worked by hand (identity.gb-min-impurity-class-trees' note): the three class trees of one stage are a split after row 0 (class 0), one leaf (class 1) and a split after row 1 (class 2). n_trees_per_iteration_ is 3, n_estimators_ 1; apply numbers each row's leaf in each class's tree (the root 0, its children 1 and 2): (1, 0, 1), (2, 0, 1), (2, 0, 2); staged_decision_function has one stage, decision_function's; predict_proba is the softmax of (2, 0, -1), (-1, 0, -1), (-1, 0, 2); predict is y",
+   "fixture": "worked by hand (identity.gb-min-impurity-class-trees' note): the three class trees of one stage are a split after row 0 (class 0), one leaf (class 1) and a split after row 1 (class 2). n_trees_per_iteration_ is 3, n_estimators_ 1; apply numbers each row's leaf in each class's tree (the root 0, its children 1 and 2): (1, 0, 1), (2, 0, 1), (2, 0, 2); staged_decision_function has one stage, decision_function's: the three scores of each row as they are, (2, 0, -1), (-1, 0, -1), (-1, 0, 2) (lane w1067: one score column a class; they were answered less the last class's); predict_proba is the softmax of (2, 0, -1), (-1, 0, -1), (-1, 0, 2); predict is y",
    "estimator": "GradientBoostingClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "min_impurity_decrease", "kind": "float", "value": 0.1}],
    "calls": [
      {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
@@ -66,7 +66,7 @@
      {"attribute": "n_estimators_", "expect": [{"values": [1]}]},
      {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [0, 1, 2]}]},
      {"method": "apply", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [1.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 2.0], "tolerance": 0}]},
-     {"method": "staged_decision_function", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [3.0, 1.0, 0.0, 0.0, 1.0, 0.0, -3.0, -2.0, 0.0], "tolerance": 1e-5}]},
+     {"method": "staged_decision_function", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [2.0, 0.0, -1.0, -1.0, 0.0, -1.0, -1.0, 0.0, 2.0], "tolerance": 1e-5}]},
      {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [0.8437947, 0.1141952, 0.0420101, 0.2119416, 0.5761169, 0.2119416, 0.0420101, 0.1141952, 0.8437947], "tolerance": 1e-5}]}
    ]},
   {"name": "w707_et_monotonic_cst",

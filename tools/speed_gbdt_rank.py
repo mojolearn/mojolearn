@@ -201,8 +201,8 @@ def params_for(library, loss, device):
     """The knobs, and every place a library could not be matched."""
     notes = []
     if library == "ours":
-        p = dict(loss=loss, max_depth=DEPTH, learning_rate=LR,
-                 l2_leaf_reg=L2, border_count=BORDERS, random_state=SEED,
+        p = dict(loss_function=loss, depth=DEPTH, learning_rate=LR,
+                 l2_leaf_reg=L2, border_count=BORDERS, random_seed=SEED,
                  bootstrap_type="No", grow_policy="SymmetricTree")
         notes.append("SymmetricTree (the ranking losses fit on the symmetric "
                      "searcher only)")
@@ -261,7 +261,7 @@ def build_arm(library, loss, device, data):
         import mojolearn_capi as mojolearn   # resolved once, before the clock
 
         def fit(n):
-            m = mojolearn.GradientBoosting(n_estimators=n, **params)
+            m = mojolearn.GradientBoosting(iterations=n, **params)
             m.fit(x, y, group_id=qid)
             return m
 

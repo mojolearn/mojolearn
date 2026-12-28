@@ -1112,7 +1112,7 @@ def gbdt_multi_host_fit(
             " (MultiRMSE needs a target dimension >= 2)"
         )
     if is_mrmse and len(class_weights) > 0:
-        raise Error("class_weights do not apply to loss='MultiRMSE'")
+        raise Error("class_weights do not apply to loss_function='MultiRMSE'")
     # `NumClasses = GetTargetDimension()` (`multiclass_targets.h:155-156`)
     var num_classes = target_dim if is_mrmse else gbdt_class_count(y, n_rows)
     var has_class_weights = len(class_weights) > 0
@@ -1148,7 +1148,7 @@ def gbdt_multi_host_fit(
     if has_test and is_mrmse:
         # `train`'s words (gbdt/train.mojo)
         raise Error(
-            "loss='MultiRMSE' with eval_set is not carried here: the"
+            "loss_function='MultiRMSE' with eval_set is not carried here: the"
             " held-out arm's target is one value per row"
         )
     if has_test:

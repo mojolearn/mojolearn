@@ -1,0 +1,34 @@
+{
+ "schema": "mojolearn.grid-controls/1",
+ "lane": "w1059",
+ "branch": "lane/w1059",
+ "head": "a061c2d904",
+ "head_note": "An identical mixture-of-experts block's two expert products in one launch each for all experts; default off, same bits",
+ "controls": {
+  "moe_one_launch": {
+   "define": "MOJOLEARN_IDN_MOE_ONE_LAUNCH",
+   "kind": "switch",
+   "arms": {
+    "on": [
+     "MOJOLEARN_IDN_MOE_ONE_LAUNCH"
+    ],
+    "off": []
+   },
+   "default": "off",
+   "source": [
+    "sequence/moe_grouped_fold.mojo",
+    "sequence/moe_one_launch.mojo",
+    "sequence/exec_device.mojo"
+   ],
+   "binding": [
+    "_mojolearn_sequence"
+   ],
+   "bits_change": false,
+   "workloads": [
+    "neural:moe"
+   ],
+   "status": "new",
+   "note": "A/B OWED on NVIDIA (L40S, both arms on one box, when a measurement is asked for): tools/ops/ab_moe_one_launch.py at 8, 64, 256 and 1024 experts with few tokens each and with many. Legal in a library of the identical kernels only (core/experiment_guards_neural.mojo). Row: docs/apple-fast/EXPERIMENTS.md."
+  }
+ }
+}

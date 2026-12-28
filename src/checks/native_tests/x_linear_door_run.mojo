@@ -16,9 +16,10 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from x_linear.door_run import (
     xl_run_fit_ints, xl_run_word, xl_run_copy, xl_run_join, xl_run_parts, xl_parts_total, xl_block_dims,
-    xl_run_block, xl_seed_halves, xl_lbfgs_work, xl_sgd_class_floats, xl_run_status_refuse, xl_cv_roles_limit,
+    xl_run_block, xl_seed_halves, xl_lbfgs_work, xl_sgd_class_floats, xl_run_status_refuse,
     xl_class_prep_none, xl_ridge_out, xl_ridge_singular, xl_row_weights_check,
 )
+from x_linear.cv_roles import cv_role_stride, cv_role_words
 
 comptime XL_DOOR_FIXTURES = 13
 
@@ -125,15 +126,18 @@ def status_fixture() raises:
     _ = word^
 
 
-def roles_limit_fixture() raises:
-    xl_cv_roles_limit(16777215, "RidgeCV")
-    var text = String("")
-    try:
-        xl_cv_roles_limit(16777216, "RidgeCV")
-    except error:
-        text = String(error)
-    require(text == "NotImplementedError: mojolearn RidgeCV: cv splits that are not a partition are limited "
-            + "to 16,777,215 rows", "roles limit text changed: " + text)
+def roles_stride_fixture() raises:
+    # x_linear/cv_roles.mojo: the least s >= n whose s + 1 a float32 holds: 2^24 = 16777216, then steps of 2 to 2^25
+    # = 33554432, then steps of 4
+    var rows: List[Int] = [1, 16777215, 16777216, 16777217, 16777218, 33554431, 33554432, 33554435]
+    var strides: List[Int] = [1, 16777215, 16777217, 16777217, 16777219, 33554431, 33554435, 33554435]
+    for k in range(len(rows)):
+        var s = cv_role_stride(rows[k])
+        require(s == strides[k], "the stride of " + String(rows[k]) + " rows is " + String(s))
+        require(Int(Float32(-(s + 1))) == -(s + 1), "a stride's word is rounded")
+    require(cv_role_words(10, 3, 2) == 30, "3 splits of 10 rows take 30 words")
+    require(cv_role_words(16777216, 1, 2) == 16777219, "one split of 2^24 rows: 2 words of gap before its 16777217")
+    require(cv_role_words(10, 0, 2) == 0, "a partition has no marks")
 
 
 def ridge_layout_fixture() raises:
@@ -198,7 +202,7 @@ def fixture(index: Int) raises:
     elif index == 11:
         row_weights_fixture()
     else:
-        roles_limit_fixture()
+        roles_stride_fixture()
 
 
 def test_door_pieces() raises:

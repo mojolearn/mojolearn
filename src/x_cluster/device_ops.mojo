@@ -50,6 +50,7 @@ from x_cluster.bodies import (
     splitmix_at,
     pdist_cell,
     METRIC_EUCLIDEAN, METRIC_MANHATTAN, METRIC_CHEBYSHEV, METRIC_MINKOWSKI, METRIC_COSINE,
+    METRIC_PAIR, METRIC_PAIR_END, metric_pair_served,
     resp_row,
     xk_cell,
     ap_availability_col,
@@ -2733,6 +2734,13 @@ struct DeviceOps(ClusterOps):
             self.ctx.enqueue_function[_pdist_kernel[METRIC_COSINE]](
                 pa, Int32(na), pb, Int32(nb), Int32(d), p, po, grid_dim=grid, block_dim=TPB,
             )
+        elif metric_pair_served(metric):
+            comptime for code in range(METRIC_PAIR, METRIC_PAIR_END):  # the metric's kernel, chosen once per launch
+                comptime if metric_pair_served(code):
+                    if metric == code:
+                        self.ctx.enqueue_function[_pdist_kernel[code]](
+                            pa, Int32(na), pb, Int32(nb), Int32(d), p, po, grid_dim=grid, block_dim=TPB,
+                        )
         else:
             raise Error("RuntimeError: x_cluster pdist: unknown metric " + String(metric))
         self._ph1("pdist")

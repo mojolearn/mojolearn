@@ -68,7 +68,7 @@ from max.gpu.host import DeviceContext, DeviceBuffer
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU, COLUMN_APPLE
 from checks.numerics import (
     ftz, identical_mul, identical_mul64, identical_div, identical_exp, identical_log, identical_sqrt, identical_tanh,
-    identical_sigmoid, identical_pow64, identical_mul_add, identical_log1p,
+    identical_sigmoid, identical_pow64, identical_mul_add, identical_log1p, f32_to_bf16_bits_rne,
 )
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_BOOL, CAST_KIND_BFLOAT, label_kind_of
 from core.soft_f64 import (
@@ -83,7 +83,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.label_cast import host_unique_inverse_cast
 from sequence.label_cast_device import device_unique_inverse_cast
 from core.session_context import sequence_ctx
-from sequence.ops import Args, FP
+from sequence.ops import Args, FP, OPT_ADAM_AMSGRAD, OPT_ADAMW_AMSGRAD
 from sequence.mlp import mlp_epoch_key
 from checks.fixture_rng import murmur3_fmix32
 from autograd.model_ops import op_agm_init_uniform, op_agm_init_normal
@@ -258,6 +258,7 @@ comptime W_CAST_IN_STEPS = 82
 comptime W_CAST_IDS_STEPS = 83
 # lane w703e: a bce_with_logits classifier's two class probabilities (the float32 path's OP_PROBA2 over its sigmoid)
 comptime W_PROBA2 = 84       # p1[2 t], p1[2 t + 1] = 1 - p, p with p = sigmoid(p0[t]) as a tensor of S
+comptime W_OPT_AMSGRAD = 85  # lane w1065: W_OPT of adam / adamw with amsgrad=True, p4 the running maximum (`_opt_body`)
 
 
 @always_inline
@@ -342,11 +343,12 @@ def _bp(addr: Int) -> BP:
 def wide_word[A: DType](v: Float64) -> Int64:
     """The float word of host scalar v in the compute type A (host side only: a float16 model's scalars become
     float32, PyTorch's opmath conversion of a Python float; a float64 model's, on either word type, its binary64
-    bits)."""
+    bits). A float32 word is flushed here, once a launch (audit w1065a, `_lds`' rule: a scalar such as an eps of 1e-40
+    is a float32 subnormal, which a GPU's product reads as 0 and a CPU's does not)."""
     comptime if A == DType.float64 or A == W64:
         return bitcast[DType.int64](v)
     else:
-        return Int64(Int(bitcast[DType.uint32](Float32(v))))
+        return Int64(Int(bitcast[DType.uint32](ftz(Float32(v)))))
 
 
 @always_inline
@@ -683,12 +685,29 @@ def _expm1[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _lds[S: DType, A: DType](p: BP, i: Int) -> Scalar[A]:
-    return p.unsafe_bitcast[Scalar[S]]().unsafe_load(i).cast[A]()
+    # a bfloat16 or float32 word can be a float32 subnormal: flushed as it is read (sequence/ops.mojo `ld`'s rule), since a
+    # GPU's product flushes its inputs and a CPU's does not. A float16 subnormal is a normal float32
+    comptime if S == DType.bfloat16:
+        return _fz[A](rebind[Scalar[A]](_bf16_f32(p.unsafe_bitcast[UInt16]().unsafe_load(i))))
+    elif S == DType.float32:
+        return _fz[A](p.unsafe_bitcast[Scalar[S]]().unsafe_load(i).cast[A]())
+    else:
+        return p.unsafe_bitcast[Scalar[S]]().unsafe_load(i).cast[A]()
 
 
 @always_inline
 def _sts[S: DType, A: DType](p: BP, i: Int, v: Scalar[A]):
-    p.unsafe_bitcast[Scalar[S]]().unsafe_store(i, v.cast[S]())
+    comptime if S == DType.bfloat16:
+        p.unsafe_bitcast[UInt16]().unsafe_store(i, f32_to_bf16_bits_rne(rebind[Float32](v)))
+    else:
+        p.unsafe_bitcast[Scalar[S]]().unsafe_store(i, v.cast[S]())
+
+
+@always_inline
+def _bf16_f32(bits: UInt16) -> Float32:
+    """A bfloat16 word as the float32 it is (lane w1065: bfloat16 storage, compute type float32, is read and rounded as
+    integer words, so no column needs a bfloat16 instruction and every column rounds alike)."""
+    return bitcast[DType.float32](UInt32(bits) << 16)
 
 
 @always_inline
@@ -720,7 +739,10 @@ def _sta[A: DType](p: BP, i: Int, v: Scalar[A]):
 @always_inline
 def _rnd[S: DType, A: DType](v: Scalar[A]) -> Scalar[A]:
     """v rounded to the storage type and back: a stored intermediate tensor (the identity for float64)."""
-    return v.cast[S]().cast[A]()
+    comptime if S == DType.bfloat16:
+        return rebind[Scalar[A]](_bf16_f32(f32_to_bf16_bits_rne(rebind[Float32](v))))
+    else:
+        return v.cast[S]().cast[A]()
 
 
 @always_inline
@@ -849,12 +871,13 @@ def _lerp[A: DType](s: Scalar[A], e: Scalar[A], w: Scalar[A]) -> Scalar[A]:
 
 
 @always_inline
-def _opt_body[S: DType, A: DType](t: Int, a: WArgs):
+def _opt_body[S: DType, A: DType, AMSGRAD: Bool = False](t: Int, a: WArgs):
     """One parameter's step, torch.optim's single-tensor (foreach=False) formulas, each tensor op rounded to the
     storage type. p0 params, p1 grads, p2 first buffer (momentum / exp_avg), p3 second (exp_avg_sq). i0 kind (0 sgd,
     1 sgd with momentum, 2 adam, 3 adamw), i1 nesterov, i2 the momentum buffer's first step. f0 lr, f1 momentum or
     beta1, f2 beta2, f3 eps, f4 weight_decay, f5 adam's step size lr / (1 - beta1^t), f6 sqrt(1 - beta2^t), f7 adamw's
-    1 - lr wd."""
+    1 - lr wd. AMSGRAD (a kernel of its own; kinds 2 and 3): torch.maximum(max_exp_avg_sq, exp_avg_sq), kept in p4, in
+    the place of exp_avg_sq under the root."""
     var kind = a.i0
     var p = _lds[S, A](a.p0, t)
     var g = _lds[S, A](a.p1, t)
@@ -891,6 +914,11 @@ def _opt_body[S: DType, A: DType](t: Int, a: WArgs):
     v = _rnd[S, A](_add[A](v, _mul[A](_mul[A](_sub[A](_one_w[A](), b2), g), g)))  # .addcmul_(grad, grad, 1 - beta2)
     _sts[S, A](a.p2, t, m)
     _sts[S, A](a.p3, t, v)
+    comptime if AMSGRAD:
+        var top = _lds[S, A](a.p4, t)
+        if not (_gt_w[A](v, top) or _isnan_w[A](v)):
+            v = top
+        _sts[S, A](a.p4, t, v)
     var denom = _rnd[S, A](_div[A](_rnd[S, A](_sqrt[A](v)), _fw[A](a.f6)))  # exp_avg_sq.sqrt() / bc2_sqrt
     denom = _rnd[S, A](_add[A](denom, _fw[A](a.f3)))  # .add_(eps)
     # addcdiv_(m, denom, -step_size)
@@ -2699,6 +2727,8 @@ def wide_apply[S: DType, A: DType, OP: Int](t: Int, a: WArgs):
             _sts[S, A](a.p1, t, _add[A](_lds[S, A](a.p1, t), _lds[S, A](a.p0, t)))
     elif OP == W_LOSS2:
         _loss2_body[S, A](t, a)
+    elif OP == W_OPT_AMSGRAD:
+        _opt_body[S, A, True](t, a)
 
 
 def wide_kernel[S: DType, A: DType, OP: Int](
@@ -2895,13 +2925,24 @@ struct WideRun[DEV: Bool](Movable):
         """The arena's bytes at `off` into host memory at `dst`, waited for."""
         if nbytes <= 0:
             return
+        self.get_queued(dst, off, nbytes)
+        self.wait()
+
+    def get_queued(mut self, dst: Int, off: Int, nbytes: Int) raises:
+        """`get` without the wait (lane w1065: several copies, one `wait`): the bytes are there after it."""
+        if nbytes <= 0:
+            return
         comptime if Self.DEV:
             var view = self.dev.value().create_sub_buffer[DType.uint8](off, nbytes)
             self.ctx.value().enqueue_copy(dst_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=dst), src_buf=view)
-            self.ctx.value().synchronize()
             _ = view^
         else:
             unsafe_memcpy(dest=_bp(dst), src=_bp(self.base + off), count=nbytes)
+
+    def wait(mut self) raises:
+        """Every queued launch and copy done."""
+        comptime if Self.DEV:
+            self.ctx.value().synchronize()
 
     def leave(mut self, word: Int, off: Int, n: Int, item: Int = 8) raises:
         """The arena's `n` float values at `off` (`item` bytes each: float64 ones rounded once to float32 on the device,
@@ -5096,7 +5137,8 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
     a.f3 = wide_word[A](r.eps)
     a.f4 = wide_word[A](r.wd)
     var kind = cfg.opt
-    if kind == WIDE_OPT_SGD or kind == WIDE_OPT_ADAM or kind == WIDE_OPT_ADAMW:
+    var amsgrad = kind == OPT_ADAM_AMSGRAD or kind == OPT_ADAMW_AMSGRAD  # lane w1065
+    if kind == WIDE_OPT_SGD or kind == WIDE_OPT_ADAM or kind == WIDE_OPT_ADAMW or amsgrad:
         if kind == WIDE_OPT_SGD:
             a.i0 = 1 if r.f1 != 0.0 else 0
             a.i1 = r.flags & 1
@@ -5105,7 +5147,7 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
                 a.i3 = 1
                 a.f5 = wide_word[A](1.0 - r.f7)
         else:
-            a.i0 = 2 if kind == WIDE_OPT_ADAM else 3
+            a.i0 = 2 if kind == WIDE_OPT_ADAM or kind == OPT_ADAM_AMSGRAD else 3
             var bc1 = 1.0 - identical_pow64(r.f1, Float64(t))
             var bc2 = 1.0 - identical_pow64(r.f2, Float64(t))
             a.f5 = wide_word[A](lr / bc1)
@@ -5113,7 +5155,10 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
             # w95-census-c (2026-12-14): every host scalar's product below is pinned (two roundings on every
             # column, never the compiler's fusion choice; census site _opt_launch 6/0, host and device libraries)
             a.f7 = wide_word[A](1.0 - identical_mul64(lr, r.wd))
-        rt.launch[S, A, W_OPT](a, r.count)
+        if amsgrad:
+            rt.launch[S, A, W_OPT_AMSGRAD](a, r.count)
+        else:
+            rt.launch[S, A, W_OPT](a, r.count)
         return
     a.i0 = kind
     a.i1 = r.flags

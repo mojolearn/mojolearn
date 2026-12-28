@@ -51,12 +51,13 @@ classdef AutoARIMA < mojolearn.Model
         end
 
         function varargout = search(obj, varargin)
-            %SEARCH  The Python method search (keywords: s, d, D, p, q, P, Q, fit_intercept, ic, test, seasonal_test, h, maxiter, method, truncate, trace). Choose an ARIMA order for every series of the constructor's endog: d is fixed or picked per series by the stationarity test, then every candidate order from the p, q, P, Q and fit_intercept options (clipped to their ranges) is fitted with maxiter iterations, and the one with the lowest information criterion ic is kept per series. Returns the estimator; call fit next. Raises an error for options the search cannot take (several D values, h or truncate other than their defaults).
+            %SEARCH  The Python method search (keywords: s, d, D, p, q, P, Q, fit_intercept, ic, test, seasonal_test, h, maxiter, method, truncate, trace). Choose an ARIMA order for every series of the constructor's endog: d is fixed or picked per series by the stationarity test, then every candidate order from the p, q, P, Q and fit_intercept options (clipped to their ranges) is fitted with maxiter iterations, and the one with the lowest information criterion ic is kept per series. Returns the estimator; call fit next. Raises an error for options the search cannot take (an h other than its default, an order list with no valid value).
             %   s: Seasonal period. None, 0 or 1 means non-seasonal (then D, P and Q are 0) (int|None, default null).
-            %   d: Differencing options; a list must be 0, 1, ..., d_max. With one value it is used for every series;
-            %     otherwise the KPSS test picks d per series (int|list, default [0, 1, 2]).
-            %   D: Seasonal differencing; with s set, give one value (the seasonal test over several values is not
-            %     supported) (int|list, default [0, 1]).
+            %   d: Differencing options, each 0 to 2. One value is used for every series; from a list the KPSS test
+            %     picks d per series, testing the listed values alone, in the order given: the first that leaves the
+            %     series stationary, else the last (int|list, default [0, 1, 2]).
+            %   D: Seasonal differencing options, read with s set: 0, 1, or both, and then seasonal_test chooses per
+            %     series (int|list, default [0, 1]).
             %   p: Non-seasonal AR order options, clipped to [0, 4] (or [0, s - 1] when seasonal) (int|list, default [1,
             %     2, 3]).
             %   q: Non-seasonal MA order options, clipped to [0, 4] (or [0, s - 1] when seasonal) (int|list, default [1,
@@ -67,15 +68,25 @@ classdef AutoARIMA < mojolearn.Model
             %     (bool|str|list, default "auto").
             %   ic: Information criterion: "aic", "aicc" or "bic" (str, default "aicc").
             %   test: Stationarity test that chooses d: "kpss" (str, default "kpss").
-            %   seasonal_test: Only used with several D options, which are not supported (str, default "seas").
-            %   h: Only the default is supported (float, default 1e-08).
+            %   seasonal_test: The test that chooses D per series when D holds both 0 and 1: "seas", the seasonal
+            %     strength 1 - var(remainder) / var(seasonal + remainder) of an STL decomposition, a seasonal difference
+            %     above 0.64 (statsforecast's rule). A constant series, or one of at most two seasons, takes none. No
+            %     other test is implemented; statsforecast runs this one under the name "ocsb" too, where the name is
+            %     refused here (str, default "seas").
+            %   h: cuML's finite-difference step of the likelihood's gradient, in float64. The gradient here is taken in
+            %     float32 with a step of its own, 2 ** -10, so only the default is taken; it changes nothing (float,
+            %     default 1e-08).
             %   maxiter: Optimizer iterations per candidate fit (int, default 20).
             %   method: Fitting method of the candidates, as ARIMA's method: "ml" maximizes the exact likelihood, "css"
             %     minimizes the conditional sum of squares and "css-ml" maximizes the exact likelihood from the
             %     conditional optimum. "auto" is "ml" for every series length and season. Under every method the
             %     criterion is built on the exact likelihood of the fitted candidate, so candidates with different
             %     numbers of autoregressive terms are compared on the same observations (str, default "auto").
-            %   truncate: Only 0 is supported (int, default 0).
+            %   truncate: How many observations the selection uses, as statsforecast's truncate: the candidates are
+            %     fitted and compared on the last truncate values of each series, d and D are still chosen on the whole
+            %     one, and fit then fits the chosen model on every observation. 0 or None uses all of them. (In cuML the
+            %     word names another thing: the observations the conditional sum of squares leaves out at its start.)
+            %     (int|None, default 0).
             %   trace: Keep the information criterion of every candidate order the search evaluates (pmdarima's trace,
             %     kept instead of printed): trace_ then holds one row per series and candidate. False keeps none (bool,
             %     default false).

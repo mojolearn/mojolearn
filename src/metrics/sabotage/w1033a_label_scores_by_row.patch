@@ -9,4 +9,4 @@ diff --git a/metrics/mcls_multilabel_run.mojo b/metrics/mcls_multilabel_run.mojo
 +        _ = curve_fold_stages(plan, s, 1, turned, rows.w, n, k, not precision, partial, max_fpr, folds)  # SABOTAGE w1033a-label-scores-by-row
      var held = MX_NONE
      var support = 0
-     if avg == ML_WEIGHTED:
+     var low = 0

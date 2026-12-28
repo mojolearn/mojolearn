@@ -3186,7 +3186,7 @@ def gbdt_ordered_host_fit(
         )
     var max_depth = params.max_depth
     if params.n_estimators < 1 or max_depth < 1 or max_depth > 16:
-        raise Error("ordered boosting needs n_estimators >= 1 and depth 1..16")
+        raise Error("ordered boosting needs iterations >= 1 and depth 1..16")
     # ---- 1. the grid, the layout, the binarize, the helpers ----
     # `pidx` holds the fit's compressed indexes: one, or one per
     # permutation when the fit has permutation-dependent CTR columns
