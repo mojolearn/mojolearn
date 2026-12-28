@@ -15,6 +15,7 @@ A heapsort gives the same answer as any correct sort of a strict order.
 """
 from x_metrics.common import FP, IP, p, ld, ldi, ldu, sti, stu
 from checks.fixture_rng import splitmix_pair, splitmix64_finalizer, GOLDEN64
+from checks.numerics import identical_log
 
 
 @always_inline
@@ -352,6 +353,45 @@ def rank_code_unit(t: Int, f: FP, q: IP):
         else:
             hi = mid
     sti(f, p(q, 3) + t, count - 1 - lo)
+
+
+@always_inline
+def _order_key(word: UInt32) -> UInt32:
+    """A Float32's bits as an integer that orders as the numbers do, both zeros one: glm/qn_infer.mojo `_argmax_key`'s."""
+    if word & UInt32(0x7FFFFFFF) == UInt32(0):
+        return UInt32(0x80000000)
+    if word >> 31 == UInt32(0):
+        return word | UInt32(0x80000000)
+    return ~word
+
+
+def largest_code_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, WIDTH, OUT]; t = i, a row of a row-major Float32 block: OUT[i] is the class a classifier's predict reads off
+    the row's scores. WIDTH 1: 1 for a number above zero, else 0. Wider: the first of the largest; a NaN is never larger,
+    and nothing is larger than a NaN met first. Decided on the bits, so a subnormal counts on an Apple GPU too. OUT and SRC
+    do not overlap. One unit a row; nothing to plan."""
+    var width = p(q, 1)
+    var row = p(q, 0) + t * width
+    var first = ldu(f, row)
+    var nan = first & UInt32(0x7FFFFFFF) > UInt32(0x7F800000)
+    if width == 1:
+        sti(f, p(q, 2) + t, 1 if not nan and _order_key(first) > UInt32(0x80000000) else 0)
+        return
+    var best = 0
+    var most = _order_key(first)
+    for c in range(1, width):
+        var word = ldu(f, row + c)
+        var key = _order_key(word)
+        if not nan and word & UInt32(0x7FFFFFFF) <= UInt32(0x7F800000) and key > most:
+            best = c
+            most = key
+    sti(f, p(q, 2) + t, best)
+
+
+def log_word_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, OUT]; t = i: OUT[i] is the natural logarithm of the Float32 SRC[i], flushed as every unit loads it (0:
+    minus infinity). OUT may be SRC. One unit a word; nothing to plan."""
+    f.unsafe_store(p(q, 1) + t, identical_log(ld(f, p(q, 0) + t)))
 
 
 def as_float_unit(t: Int, f: FP, q: IP):

@@ -160,7 +160,7 @@ from gbdt.fit_calls import (
     xg_caps, xg_slot_nan, xg_slot_category_fit, xg_gb_oob,
 )
 from gbdt.fit_request import XG_CAP_RESIDENT, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.fold_x_word import fold_x_word
 from core.member_handed_dst import MemberHandedDst
 from core.member_device_io import (
@@ -4447,7 +4447,11 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             return (_capabilities(_KIND_BOOSTER, String("MultiClass")) | _capabilities(_KIND_CLASSIFIER, String("Logloss"))
                     | _fold_caps(_KIND_BOOSTER, call))
         var asked = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
-        return _capabilities(asked[].kind, asked[].config.loss) | _fold_caps(asked[].kind, call)
+        # (a GradientBoostingClassifier's codes are read off its raw scores: `_multi_codes`, gbdt/models/binary_link_body
+        # .mojo `binary_code`; a `fast` library's two classes off their probabilities, `_fast_codes`)
+        var scored = asked[].kind == _KIND_CLASSIFIER and (call[].route.mode != 0 or _multi_output(asked[].config.loss))
+        return (_capabilities(asked[].kind, asked[].config.loss) | _fold_caps(asked[].kind, call)
+                | (MEMBER_CODES_OF_DECISION if scored else 0))
     if operation == MEMBER_OP_NEW:
         if not call[].params:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Gbdt member needs its parameter words")

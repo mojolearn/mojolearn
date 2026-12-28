@@ -304,7 +304,7 @@ from core.member_device_io import (
 from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
     member_handoff_finite, member_handoff_home, member_handoff_read, member_is_handoff,
 )
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
@@ -15537,8 +15537,9 @@ def _answer_unit(slot: _SlotPtr) -> Int:
 
 def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
     """MEMBER_DEVICE_DST_PREDICT of a META state (audit w1041a): its `_answer_unit`, on the state's own GPU route, says it
-    leaves a prediction in a hand-off slot, and is handed the caller's. One question of that member, once per capability
-    question on a GPU route."""
+    leaves a prediction in a hand-off slot, and is handed the caller's; and, of a Pipeline, whose predict is its last
+    step's, which of that step's answers the codes are read off (MEMBER_CODES_OF_*). One question of that member, once per
+    capability question on a GPU route."""
     if not member_handoff_route(call[].route):
         return 0
     var u = _answer_unit(slot)
@@ -15548,7 +15549,8 @@ def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         return 0
     try:
         var ask = member_call_of(slot[].plans[u], slot[].states[u])
-        return member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, ask) & MEMBER_DEVICE_DST_PREDICT
+        var codes = (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA) if slot[].kind == META_PIPE_CLASSIFIER else 0
+        return member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, ask) & (MEMBER_DEVICE_DST_PREDICT | codes)
     except:
         return 0  # (a member that cannot say offers no slot)
 

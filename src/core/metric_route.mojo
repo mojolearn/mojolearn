@@ -16,6 +16,9 @@ comptime MAP_COLUMNS = 4  # int32 codes, a matrix by rows, each column's own; th
 #                           first entry, then the entries of their codes
 comptime MAP_PICK = 5     # float32, a block by rows wider than the input, which is chosen columns of it; the table
 #                           (`metric_pick`): the block's width, 1 for the negative of each word, then the columns' places
+comptime MAP_LARGEST = 6  # float32, a block by rows of a classifier's scores, the input being the class its predict reads off
+#                           each row (x_metrics/split.mojo largest_code_unit); the table: the block's width
+comptime MAP_LOG = 7      # float32; the natural logarithm of each; the table: one word, unread
 
 
 def metric_pick(width: Int, columns: List[Int], negative: Bool = False) -> List[Int32]:
@@ -77,9 +80,16 @@ struct MetricRoute(ImplicitlyCopyable, Movable):
             return False
         return MutPointer[MetricKeptInputs, MutUntrackedOrigin](unsafe_from_address=self.kept)[].maps(address, False)
 
+    def slot(self, address: Int) -> Int:
+        """The slot that holds the words at `address`, a fold X word's own or the one the route keeps them in; -1: none, they
+        are read from the host."""
+        if address < 0 or self.kept == 0:
+            return fold_x_slot(address)
+        return MutPointer[MetricKeptInputs, MutUntrackedOrigin](unsafe_from_address=self.kept)[].slot_of(address)
+
     def codes(self, address: Int) -> Bool:
         """`maps`, and what is read is codes, or labels or ids as numbers: finite whatever the words hold (chosen columns of
-        an answer are its own words and may not be)."""
+        an answer, or their logarithms, may not be)."""
         if self.kept == 0:
             return False
         return MutPointer[MetricKeptInputs, MutUntrackedOrigin](unsafe_from_address=self.kept)[].maps(address, True)
@@ -162,10 +172,11 @@ struct MetricKeptInputs(Movable):
 
     def maps(self, address: Int, codes: Bool) -> Bool:
         """Whether the words at `address` are read as other ones (`map`); `codes`: as codes, labels or ids, not only as chosen
-        columns of the words."""
+        columns of the words or their logarithms."""
         var at = self.find(address)
         while at >= 0:  # small-loop(the maps of one input: at most four)
-            if (len(self.tables[at]) > 0 or self.forms[at] == MAP_NUMBERS) and not (codes and self.forms[at] == MAP_PICK):
+            var numbers = self.forms[at] == MAP_PICK or self.forms[at] == MAP_LOG
+            if (len(self.tables[at]) > 0 or self.forms[at] == MAP_NUMBERS) and not (codes and numbers):
                 return True
             at = self.before[at]
         return False

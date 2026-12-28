@@ -3,7 +3,7 @@
 # Native metric stage/layout preparation. No Python objects, callbacks or provider
 # imports: the boundary owns input references and supplies admitted opcode words.
 from std.memory import bitcast
-from core.metric_route import MAP_CODES, MAP_COLUMNS, MAP_IDS, MAP_NUMBERS, MAP_PICK
+from core.metric_route import MAP_CODES, MAP_COLUMNS, MAP_IDS, MAP_LARGEST, MAP_LOG, MAP_NUMBERS, MAP_PICK
 
 def metric_merge_pairs(var pairs: List[Int]) -> List[Int32]:
     # `_arena_io.output_ranges`: [lo, hi, -1, 1] quads of the sorted, merged
@@ -125,6 +125,10 @@ def metric_opcode(name: String) raises -> Int:
         return 111
     if name == "rank_code":
         return 112
+    if name == "largest_code":
+        return 113
+    if name == "log_word":
+        return 114
     raise Error("KeyError: unknown x_metrics op '" + name + "'")
 
 
@@ -297,8 +301,9 @@ struct MetricProgramPlan(Movable):
         store slot). Once per mapped program run.
         `forms[m]` says what the input holds and its table is (core/metric_route.mojo MAP_*).
         SEVERAL MAPS OF ONE INPUT stand side by side in the lists, the first applied first: each reads what the one before it
-        left. A choice of columns (MAP_PICK) reads a wider block, which lies in a region of its own past the program's: the
-        input's record is then that region's and as long as the block (`input_words_of`)."""
+        left. A choice of columns (MAP_PICK) and a row's class off its scores (MAP_LARGEST) read a wider block, which lies in
+        a region of its own past the program's: the input's record is then that region's and as long as the block
+        (`input_words_of`)."""
         var p = MetricProgramPlan()
         p.size = self.size
         p.input_offsets = self.input_offsets.copy()
@@ -318,7 +323,7 @@ struct MetricProgramPlan(Movable):
             if ns[m] <= 0:
                 m = last + 1
                 continue
-            # the words each map reads, from the last one back: a choice of columns needs its block's
+            # the words each map reads, from the last one back: a choice of columns, or of the largest, needs its block's
             var from_at = List[Int](length=last - m + 1, fill=ats[m])
             var from_n = List[Int](length=last - m + 1, fill=ns[m])
             for s in range(last - m, -1, -1):  # small-loop(the same)
@@ -329,6 +334,9 @@ struct MetricProgramPlan(Movable):
                     ref pick = tables[m + s]
                     from_n[s] = from_n[s] // (len(pick) - 2) * Int(pick[0])
                     from_at[s] = p.scratch(from_n[s])
+                elif forms[m + s] == MAP_LARGEST:
+                    from_n[s] = from_n[s] * Int(tables[m + s][0])
+                    from_at[s] = p.scratch(from_n[s])
             if from_at[0] != ats[m]:
                 p._widen(ats[m], from_at[0], from_n[0])
             for s in range(last - m + 1):  # small-loop(the same)
@@ -337,6 +345,13 @@ struct MetricProgramPlan(Movable):
                 var count = from_n[s]
                 if forms[step] == MAP_NUMBERS:
                     p.stage_op("as_float", count, [src, src])
+                    continue
+                if forms[step] == MAP_LOG:
+                    p.stage_op("log_word", count, [src, src])
+                    continue
+                if forms[step] == MAP_LARGEST:
+                    p.stage_op("largest_code", from_n[s + 1] if step < last else ns[m],
+                               [src, Int(tables[step][0]), from_at[s + 1] if step < last else ats[m]])
                     continue
                 var tab = p.input_words(tables[step].copy())
                 if forms[step] == MAP_CODES:

@@ -105,7 +105,7 @@ from core.member_refusals import member_score_weights
 from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_is_handoff, member_handoff_enter
@@ -670,9 +670,9 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
         # the device image reads THE FOLD X WORD at its upload of X
         # (glm/estimator.mojo `fold_x_fill`): the fold's rows are taken on the
         # device out of X resident in the caller's scope (`_fold_op`).
-        var fold = 0
+        var fold = MEMBER_CODES_OF_DECISION  # (predict is the sign, or the first largest, of decision_function's words: `_codes`)
         if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
-            fold = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            fold |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X (`_handoff_op`)
             # and leave the decisions and probabilities in a hand-off dst (lane w1041; `logistic_member_v2`)
             fold |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT

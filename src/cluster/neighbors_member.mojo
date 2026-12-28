@@ -130,7 +130,7 @@ from neighbors.neighbors_entry_table import nb_index_prepare_fold_call, nb_fold_
 from neighbors.neighbors_entry_table import NB_FOLD_TEST_NONE, NB_FOLD_TEST_COSINE, NB_FOLD_TEST_JS
 from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64, MEMBER_HOME_DEVICE, MEMBER_DEVICE_X_PREDICT,
-    MEMBER_DEVICE_DST_PREDICT,
+    MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT,
 )
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_placed
@@ -3675,7 +3675,10 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             # lane doors-meta D4: the classifier's member form leaves scikit-learn's "Outlier label ... is not in
             # training classes" notice (MEMBER_NOTICE_RADIUS_OUTLIER)
             return _CLASSIFIER | (MEMBER_CAN_NOTICES if kind[].member_form else 0) | fp_words | handed
-        return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds | fp_words | handed
+        # (one output: the vote is the first largest of predict_proba's words, neighbors/impl/selection/knn.mojo
+        # `class_vote_kernel`; a class absent from the fitted rows has probability 0 and is never voted)
+        var voted = MEMBER_CODES_OF_PROBA if not kind[].regressor and kind[].outputs == 1 and not kind[].fp else 0
+        return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds | fp_words | handed | voted
     if operation == MEMBER_OP_NEW:
         # Six words, or the member form's eight and more (word 6 negative, below).
         if call[].param_count < 6 or not call[].params:

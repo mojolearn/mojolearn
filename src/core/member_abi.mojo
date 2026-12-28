@@ -309,6 +309,14 @@ comptime MEMBER_IGNORES_Y = 2147483648       # 2^31
 #: fit reads a target when it is given one and is a whole fit without (UMAP, supervised or not): a composition fitted with
 #: no y (Pipeline.fit(X)) refuses only for a step with neither this bit nor MEMBER_IGNORES_Y.
 comptime MEMBER_Y_OPTIONAL = 562949953421312  # 2^49 (capability)
+#: STATE-EXACT, asked of a fitted classifier of one output (audit w1069a; CAPABILITY bits, never call flags: the call
+#: word's 2^50 and 2^51 are each family's own). PREDICT's class codes are what x_metrics/split.mojo `largest_code_unit`
+#: reads off the float32 rows of another operation: 1 for a number above zero where they are one column, else the first of
+#: the largest. The rows are DECISION's or PREDICT_PROBA's, as a hand-off dst holds them. A hand-off slot holds no class
+#: codes (MEMBER_DEVICE_DST_PREDICT), so a caller that reads the codes on the device alone (a search's scorers) asks those
+#: rows into a slot and reads the codes off them there. Answered only where the codes are decided on those very words.
+comptime MEMBER_CODES_OF_DECISION = 1125899906842624  # 2^50 (capability)
+comptime MEMBER_CODES_OF_PROBA = 2251799813685248     # 2^51 (capability)
 # ---- capability-mask bits above 2^31 (audit-p3-m-prep SN1, wired by lane W1C-CORE). These are bits of the
 # CAPABILITIES answer (the state's mask), never of `call.flags` (where 2^32 / 2^33 / 2^34 are family-local or
 # MEMBER_PAIRED: another word). core/prep_member.mojo PREP_LABELS_ANY / PREP_Y_AS_GIVEN / PREP_LABEL_TRANSFORMER

@@ -180,7 +180,7 @@ from ensemble.forest_store_transport import forest_store_transport_ref, FOREST_S
 from core.arena_cache_run import arena_scope_store_put
 from core.fold_x_word import fold_x_word
 from core.member_abi import MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w830: `_query_handoff`)
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT  # its dst (lane w1027: `_predict_handed`)
+from core.member_abi import MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT  # its dst (lane w1027: `_predict_handed`)
 from core.member_device_io import (
     member_handoff_read_view, member_handoff_route, member_is_handoff, member_x_word,
 )
@@ -4838,6 +4838,8 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             if member_handoff_route(call[].route):
                 mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT  # (dst: lane w1027, `_predict_handed`)
+                if known[].classifier and not known[].mo.multi():
+                    mask |= MEMBER_CODES_OF_PROBA  # (the first largest of the float32 vote: `forest_argmax_row`)
         return mask
     if operation == MEMBER_OP_NEW:
         if not call[].params:

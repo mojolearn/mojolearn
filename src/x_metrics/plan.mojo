@@ -123,9 +123,10 @@ comptime OP_STRAT_TAKE = 88
 comptime OP_GATHER_I32 = 89
 #: a side's labels coded inside the program that reads them (x_metrics/split.mojo value_code_unit, as_float_unit,
 #: column_code_unit), chosen columns of a block of answers (column_take_unit) and numbers coded by a curve stage's distinct
-#: ones (rank_code_unit): 108 .. 112
+#: ones (rank_code_unit), the class each row of scores names (largest_code_unit) and a probability's logarithm
+#: (log_word_unit): 108 .. 114
 comptime OP_VALUE_CODE = 108
-comptime OP_RANK_CODE = 112
+comptime OP_LOG_WORD = 114
 
 
 @always_inline
@@ -136,7 +137,7 @@ def is_user_op(op: Int) -> Bool:
             or op == OP_CURVE_FOLD or op == OP_ONEHOT or op == OP_REP_ROWS or op == OP_PAIR_COLS
             or (op >= OP_CLS_EPI and op <= OP_LAST_TAIL) or op == OP_CURVE_OUT or op == OP_AUC_XY or op == OP_CONT_STATS or op == OP_APPROX_MODE
             or op == OP_GROUP_TAKE or op == OP_TAKE_ROWS64 or op == OP_PERMUTE_DRAWN or op == OP_STRAT_TAKE
-            or op == OP_GATHER_I32 or (op >= OP_VALUE_CODE and op <= OP_RANK_CODE) or (op >= OP_THRESHOLDS_FIRST and op <= OP_THRESHOLDS_LAST))
+            or op == OP_GATHER_I32 or (op >= OP_VALUE_CODE and op <= OP_LOG_WORD) or (op >= OP_THRESHOLDS_FIRST and op <= OP_THRESHOLDS_LAST))
 #: the chunk length the counting sort aims for, and the bound on its
 #: (groups x chunks) count table
 comptime CS_CHUNK = 256
