@@ -12,6 +12,7 @@ says what they hold. A cell answers a pair of words: a complex number, or a numb
   SA_RESPONSE_*   the frequency response at c[e] radians a sample (or a second): two Horner sums and one quotient
   SA_DELAY        the group delay, and 1 where it is singular, 2 where its denominator is near zero
   SA_CONVOLVE2D   one point of a 2-D convolution or correlation: the kernel's rows in order, each left to right
+                  (SA_CONVOLVE2D_PAIRS: of complex numbers, the answer's two words)
   SA_SAVGOL       one point of a Savitzky-Golay filter: the window left to right
   SA_CHIRP_* ...  one sample of a waveform; its angle is kept in half turns until the sine and cosine, whose reduction
                   is exact there (core/d64_math.mojo)
@@ -25,7 +26,7 @@ from core.d64_words import (
 )
 from core.special_d64 import sd_expm1, sd_log1p_core
 from core.special_elem_d64 import sx_sincos
-from signal.design_words import CW, DW, cw_abs, cw_add, cw_div, cw_get, cw_mul, cw_scale, cw_sub
+from signal.design_words import CW, DW, cw_abs, cw_add, cw_conj, cw_div, cw_get, cw_mul, cw_scale, cw_sub
 
 comptime SIntPtr = MutPointer[Int64, MutAnyOrigin]
 
@@ -36,6 +37,7 @@ comptime SA_RESPONSE_ROOTS_DIGITAL = 3
 comptime SA_RESPONSE_ROOTS_ANALOG = 4
 comptime SA_DELAY = 5
 comptime SA_CONVOLVE2D = 6
+comptime SA_CONVOLVE2D_PAIRS = 7
 comptime SA_SAVGOL = 8
 comptime SA_CHIRP_LINEAR = 9
 comptime SA_CHIRP_QUADRATIC = 10
@@ -47,6 +49,8 @@ comptime SA_PULSE = 15
 comptime SA_PULSE_ENVELOPE = 16
 comptime SA_SAWTOOTH = 17
 comptime SA_SQUARE = 18
+comptime SA_SAWTOOTH_EACH = 19
+comptime SA_SQUARE_EACH = 20
 
 #: how a line or a plane goes on past its edges
 comptime EDGE_FILL = 0
@@ -151,10 +155,39 @@ def _delay(e: Int, a: DW, c: DW, q: SIntPtr) -> CW:
 
 
 @always_inline
-def _convolve2d(e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
+def _element[PAIRS: Bool](t: DW, i: Int, wide: Bool) -> CW:
+    """Element i of a table: one word, or (PAIRS, `wide`) a complex number's two."""
+    comptime if PAIRS:
+        if wide:
+            return cw_get(t, i)
+    return _real(t.unsafe_load(i))
+
+
+@always_inline
+def _kernel_at[PAIRS: Bool](b: DW, i: Int, wide: Bool, step: Int) -> CW:
+    """Element i of the kernel, conjugated in a correlation (step 1)."""
+    var k = _element[PAIRS](b, i, wide)
+    comptime if PAIRS:
+        if step > 0:
+            return cw_conj(k)
+    return k
+
+
+@always_inline
+def _plus[PAIRS: Bool](sum: CW, v: CW, k: CW) -> CW:
+    """sum + v k, of real numbers unless PAIRS."""
+    comptime if PAIRS:
+        return cw_add(sum, cw_mul(v, k))
+    else:
+        return _real(dadd(sum.re, dmul(v.re, k.re)))
+
+
+@always_inline
+def _convolve2d[PAIRS: Bool](e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
     """a: in1, rows q[0] x q[1]; b: in2, q[2] x q[3]; the answer q[4] x q[5], read backwards when q[9]; q[6], q[7] the
     place in in1 of the kernel's first element at the answer's first; q[8] 1: the kernel runs backwards over in1 (a
-    convolution), 0: forwards (a correlation); q[10] the edge; c[0] the fill value."""
+    convolution), 0: forwards (a correlation); q[10] the edge; c[0] the fill value. PAIRS: q[11], q[12] whether a's and b's
+    elements are complex; a correlation conjugates b, and its answer when q[9] (the two inputs then stand exchanged)."""
     var r1 = Int(q.unsafe_load(0))
     var c1 = Int(q.unsafe_load(1))
     var r2 = Int(q.unsafe_load(2))
@@ -166,8 +199,13 @@ def _convolve2d(e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
     var left = at - row * cols + Int(q.unsafe_load(7))
     var step = -1 if q.unsafe_load(8) != 0 else 1
     var edge = Int(q.unsafe_load(10))
-    var fill = c.unsafe_load(0)
-    var sum = D64_ZERO
+    var fill = _real(c.unsafe_load(0))
+    var wide_a = False
+    var wide_b = False
+    comptime if PAIRS:
+        wide_a = q.unsafe_load(11) != 0
+        wide_b = q.unsafe_load(12) != 0
+    var sum = _real(D64_ZERO)
     var bottom = top + step * (r2 - 1)
     var right = left + step * (c2 - 1)
     if min(top, bottom) >= 0 and max(top, bottom) < r1 and min(left, right) >= 0 and max(left, right) < c1:
@@ -175,15 +213,18 @@ def _convolve2d(e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
         for i in range(r2):  # the kernel's rows
             var line = (top + step * i) * c1 + left
             for j in range(c2):  # the kernel's columns
-                sum = dadd(sum, dmul(a.unsafe_load(line + step * j), b.unsafe_load(i * c2 + j)))
-        return _real(sum)
-    for i in range(r2):  # the kernel's rows
-        var y = edge_index(top + step * i, r1, edge)
-        for j in range(c2):  # the kernel's columns
-            var x = edge_index(left + step * j, c1, edge)
-            var v = fill if y < 0 or x < 0 else a.unsafe_load(y * c1 + x)
-            sum = dadd(sum, dmul(v, b.unsafe_load(i * c2 + j)))
-    return _real(sum)
+                sum = _plus[PAIRS](sum, _element[PAIRS](a, line + step * j, wide_a), _kernel_at[PAIRS](b, i * c2 + j, wide_b, step))
+    else:
+        for i in range(r2):  # the kernel's rows
+            var y = edge_index(top + step * i, r1, edge)
+            for j in range(c2):  # the kernel's columns
+                var x = edge_index(left + step * j, c1, edge)
+                var v = fill if y < 0 or x < 0 else _element[PAIRS](a, y * c1 + x, wide_a)
+                sum = _plus[PAIRS](sum, v, _kernel_at[PAIRS](b, i * c2 + j, wide_b, step))
+    comptime if PAIRS:
+        if q.unsafe_load(9) != 0 and step > 0:
+            return cw_conj(sum)
+    return sum
 
 
 # ---------------------------------------------------------------- the smoothers
@@ -231,6 +272,20 @@ def _turned(cycles: D64, half_turns: D64) -> CW:
 
 
 @always_inline
+def _broadcast_at(e: Int, q: SIntPtr, which: Int) -> Int:
+    """The element of input `which` that stands at element e of the answer: q[0] the answer's axes, then for each of them,
+    the last first, its extent and the two inputs' steps along it (0: the input has one element there)."""
+    var left = e
+    var at = 0
+    for k in range(Int(q.unsafe_load(0))):  # the axes, at most 8
+        var extent = Int(q.unsafe_load(1 + 3 * k))
+        var rest = left // extent
+        at += (left - rest * extent) * Int(q.unsafe_load(2 + 3 * k + which))
+        left = rest
+    return at
+
+
+@always_inline
 def _phase_mod(t: D64) -> D64:
     """t modulo 2 pi, in [0, 2 pi)."""
     var turns = dfloor(ddiv(t, _TWO_PI))
@@ -271,18 +326,23 @@ def sample_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
         return cw_div(num, _from_roots(b, Int(q.unsafe_load(1)), s))
     elif OP == SA_DELAY:
         return _delay(e, a, c, q)
-    elif OP == SA_CONVOLVE2D:
-        return _convolve2d(e, a, b, c, q)
+    elif OP == SA_CONVOLVE2D or OP == SA_CONVOLVE2D_PAIRS:
+        return _convolve2d[OP == SA_CONVOLVE2D_PAIRS](e, a, b, c, q)
     elif OP == SA_SAVGOL:
         return _savgol(e, a, b, c, q)
-    elif OP == SA_SAWTOOTH or OP == SA_SQUARE:
-        # c: the width (the duty)
-        var width = c.unsafe_load(0)
+    elif OP == SA_SAWTOOTH or OP == SA_SQUARE or OP == SA_SAWTOOTH_EACH or OP == SA_SQUARE_EACH:
+        # b: the width (the duty), one number; EACH: an array of them that broadcasts against the times
+        var at_time = e
+        var at_width = 0
+        comptime if OP == SA_SAWTOOTH_EACH or OP == SA_SQUARE_EACH:
+            at_time = _broadcast_at(e, q, 0)
+            at_width = _broadcast_at(e, q, 1)
+        var width = b.unsafe_load(at_width)
         if not (dge(width, D64_ZERO) and dle(width, D64_ONE)):
             return _real(D64_NAN)
-        var r = _phase_mod(a.unsafe_load(e))
+        var r = _phase_mod(a.unsafe_load(at_time))
         var rising = dlt(r, dmul(dmul(width, D64_TWO), D64_PI))
-        comptime if OP == SA_SQUARE:
+        comptime if OP == SA_SQUARE or OP == SA_SQUARE_EACH:
             return _real(D64_ONE if rising else dneg(D64_ONE))
         else:
             if rising:

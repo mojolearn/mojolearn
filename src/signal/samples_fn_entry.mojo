@@ -28,7 +28,7 @@ from core.d64_words import dsqrt64, dw
 from core.device_lent import LentAnswers, on_device_array  # lane w890: an array lent on the device
 from core.device_write import on_device
 from core.fn_entry_kit import (
-    FN_C128, FN_F32, FN_F64, FN_I32, FN_I64, FnArray, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text,
+    FN_C128, FN_C64, FN_F32, FN_F64, FN_I32, FN_I64, FnArray, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text,
 )
 from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
@@ -44,9 +44,9 @@ from signal.poly_math import poly_mul, poly_roots
 from signal.result_put import put_i64, put_number, put_vector
 from signal.samples_cells import (
     EDGE_FIT, SA_CHIRP_HYPERBOLIC, SA_CHIRP_LINEAR, SA_CHIRP_LOGARITHMIC, SA_CHIRP_QUADRATIC,
-    SA_CHIRP_QUADRATIC_END, SA_CONVOLVE2D, SA_DELAY, SA_PULSE, SA_PULSE_ENVELOPE, SA_RESPONSE_ANALOG,
+    SA_CHIRP_QUADRATIC_END, SA_CONVOLVE2D, SA_CONVOLVE2D_PAIRS, SA_DELAY, SA_PULSE, SA_PULSE_ENVELOPE, SA_RESPONSE_ANALOG,
     SA_RESPONSE_DIGITAL, SA_RESPONSE_ROOTS_ANALOG, SA_RESPONSE_ROOTS_DIGITAL, SA_RESPONSE_SECTIONS, SA_SAVGOL,
-    SA_SAWTOOTH, SA_SQUARE, SA_SWEEP_POLY,
+    SA_SAWTOOTH, SA_SAWTOOTH_EACH, SA_SQUARE, SA_SQUARE_EACH, SA_SWEEP_POLY,
 )
 from signal.samples_run import SampleTables, samples_run, samples_words
 from signal.sig_math import C64, PI64, c64_abs, c64_conj, log64, m64, pow64
@@ -100,7 +100,7 @@ def samples_here(x: FnArray, there: Bool) raises -> List[UInt64]:
 
 
 def samples_of(x: FnArray) raises -> List[UInt64]:
-    """x's words as float64 (float32, float64, int32, int64; complex128 as its pairs), over the host's cores."""
+    """x's words as float64 (float32, float64, int32, int64; a complex array as its pairs), over the host's cores."""
     var n = x.count()
     if n == 0:
         return List[UInt64]()
@@ -110,6 +110,8 @@ def samples_of(x: FnArray) raises -> List[UInt64]:
         return samples_words[DType.float64](x.address, n)
     if x.dtype == FN_C128:
         return samples_words[DType.float64](x.address, 2 * n)
+    if x.dtype == FN_C64:
+        return samples_words[DType.float32](x.address, 2 * n)
     if x.dtype == FN_I32:
         return samples_words[DType.int32](x.address, n)
     if x.dtype == FN_I64:
@@ -372,6 +374,19 @@ def _group_delay[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnR
 # ---------------------------------------------------------------- the 2-D convolution
 
 
+@always_inline
+def _is_pairs(x: FnArray) -> Bool:
+    return x.dtype == FN_C64 or x.dtype == FN_C128
+
+
+@always_inline
+def _part_dtype(x: FnArray) -> Int:
+    """The dtype of a complex number's two parts; a real array's own."""
+    if x.dtype == FN_C64:
+        return FN_F32
+    return FN_F64 if x.dtype == FN_C128 else x.dtype
+
+
 def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     """32 mode (0 full, 1 same, 2 valid), 33 boundary (EDGE_*); f[0] fillvalue."""
     var x = _array(a, q, 0)
@@ -417,22 +432,33 @@ def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
     if not flip:
         top = -top
         left = -left
-    var single = x.dtype == FN_F32 and h.dtype == FN_F32
-    var r = _single(String("out"), FN_F32 if single else FN_F64)
+    var x_pairs = _is_pairs(x)
+    var h_pairs = _is_pairs(h)
+    var pairs = x_pairs or h_pairs
+    var single = _part_dtype(x) == FN_F32 and _part_dtype(h) == FN_F32
+    var kind = FN_F32 if single else FN_F64
+    if pairs:
+        kind = FN_C64 if single else FN_C128
+    var r = _single(String("out"), kind)
     var shape: List[Int] = [rows, cols]
     var stay = LentAnswers(x_there or h_there)
     var dst = stay.alloc(r, 0, shape)
     var words: List[Int64] = [
         Int64(r1), Int64(c1), Int64(r2), Int64(c2), Int64(rows), Int64(cols), Int64(top), Int64(left),
-        Int64(1 if flip else 0), Int64(1 if backwards else 0), Int64(q[unsafe_offset=33]),
+        Int64(1 if flip else 0), Int64(1 if backwards else 0), Int64(q[unsafe_offset=33]), Int64(1 if x_pairs else 0),
+        Int64(1 if h_pairs else 0),
     ]
     var t = SampleTables(samples_here(x, x_there), samples_here(h, h_there), [dw(f[unsafe_offset=0])], words^)
     if x_there:
-        t.lend_a(x.address, x.count(), x.dtype)
+        t.lend_a(x.address, x.count() * (2 if x_pairs else 1), _part_dtype(x))
     if h_there:
-        t.lend_b(h.address, h.count(), h.dtype)
+        t.lend_b(h.address, h.count() * (2 if h_pairs else 1), _part_dtype(h))
     t.there = stay.there
-    if single:
+    if pairs and single:
+        samples_run[SA_CONVOLVE2D_PAIRS, DType.uint32, 2, DEVICE](t, rows * cols, 32 * r2 * c2, dst)
+    elif pairs:
+        samples_run[SA_CONVOLVE2D_PAIRS, DType.uint64, 2, DEVICE](t, rows * cols, 32 * r2 * c2, dst)
+    elif single:
         samples_run[SA_CONVOLVE2D, DType.uint32, 1, DEVICE](t, rows * cols, 8 * r2 * c2, dst)
     else:
         samples_run[SA_CONVOLVE2D, DType.uint64, 1, DEVICE](t, rows * cols, 8 * r2 * c2, dst)
@@ -746,6 +772,65 @@ def _pulse[DEVICE: Bool](x: FnArray, there: Bool, q: FnIntPtr, f: _F64P) raises 
     return r^
 
 
+def _broadcast(x: FnArray, y: FnArray, mut shape: List[Int]) raises -> List[Int64]:
+    """The shape two arrays broadcast to, and the words signal/samples_cells.mojo `_broadcast_at` finds each one's element
+    by: the axes' count, then for each axis, the last first, its extent and the two arrays' steps along it."""
+    var rank = max(x.rank(), y.rank())
+    shape = List[Int](length=rank, fill=1)
+    var words = List[Int64](capacity=1 + 3 * rank)
+    words.append(Int64(rank))
+    var step_x = 1
+    var step_y = 1
+    for back in range(rank):  # small-loop(the axes, at most 8)
+        var n = x.dims[x.rank() - 1 - back] if back < x.rank() else 1
+        var m = y.dims[y.rank() - 1 - back] if back < y.rank() else 1
+        if n != m and n != 1 and m != 1:
+            raise Error("ValueError: operands could not be broadcast together with shapes " + fn_shape_text(x.dims) + " "
+                + fn_shape_text(y.dims))
+        var extent = m if n == 1 else n
+        shape[rank - 1 - back] = extent
+        words.append(Int64(extent))
+        words.append(Int64(step_x if n != 1 else 0))
+        words.append(Int64(step_y if m != 1 else 0))
+        step_x *= n
+        step_y *= m
+    return words^
+
+
+def _periodic[ONE: Int, EACH: Int, DEVICE: Bool](x: FnArray, there: Bool, given: FnArray, default: Float64) raises -> FnResult:
+    """sawtooth and square: the times x, and the share of the period (`given`; `default` where it is not), one number (the
+    cell ONE) or an array that broadcasts against the times (EACH)."""
+    var share = given.copy()
+    var share_there = on_device_array(share)
+    var r = _single(String("y"), FN_F64)
+    var stay = LentAnswers(there or share_there)
+    var alone = not share.given() or (share.count() == 1 and share.rank() <= x.rank())
+    var shape = x.dims.copy()
+    var words = List[Int64]()
+    if not alone:
+        words = _broadcast(x, share, shape)
+    var total = 1
+    for d in range(len(shape)):  # small-loop(the axes)
+        total *= shape[d]
+    var dst = stay.alloc(r, 0, shape)
+    if total > 0:
+        var shares: List[UInt64] = [dw(default)]
+        if share.given():
+            shares = samples_here(share, share_there)
+        var t = SampleTables(samples_here(x, there), shares^, _none(), words^)
+        if there:
+            t.lend_a(x.address, x.count(), x.dtype)
+        if share_there:
+            t.lend_b(share.address, share.count(), share.dtype)
+        t.there = stay.there
+        if alone:
+            samples_run[ONE, DType.uint64, 1, DEVICE](t, total, 200, dst)
+        else:
+            samples_run[EACH, DType.uint64, 1, DEVICE](t, total, 240, dst)
+    stay.give(r)
+    return r^
+
+
 def _waves[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     var x = _array(a, q, 0)
     var there = on_device_array(x)
@@ -762,21 +847,19 @@ def _waves[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
             _chirp_run[1, DEVICE](x, there, q, f, dst)
         stay.give(r)
         return r^
+    if operation == SM_SAWTOOTH:
+        return _periodic[SA_SAWTOOTH, SA_SAWTOOTH_EACH, DEVICE](x, there, _array(a, q, 1), Float64(1.0))
+    if operation == SM_SQUARE:
+        return _periodic[SA_SQUARE, SA_SQUARE_EACH, DEVICE](x, there, _array(a, q, 1), Float64(0.5))
     var r = _single(String("y"), FN_F64)
     var dst = stay.alloc(r, 0, x.dims)
-    var none = List[Float64]()
-    if operation == SM_SAWTOOTH:
-        _waveform[SA_SAWTOOTH, 1, DEVICE](x, there, none, [f[unsafe_offset=0]], dst)
-    elif operation == SM_SQUARE:
-        _waveform[SA_SQUARE, 1, DEVICE](x, there, none, [f[unsafe_offset=0]], dst)
-    else:
-        # the polynomial integrated from zero
-        var poly = fn_numbers(a[unsafe_offset=3], q[unsafe_offset=30])
-        var whole = List[Float64]()
-        for i in range(len(poly)):  # small-loop(the coefficients)
-            whole.append(poly[i] / Float64(len(poly) - i))
-        whole.append(Float64(0))
-        _waveform[SA_SWEEP_POLY, 1, DEVICE](x, there, whole, [f[unsafe_offset=0] / 180.0], dst)
+    # the polynomial integrated from zero
+    var poly = fn_numbers(a[unsafe_offset=3], q[unsafe_offset=30])
+    var whole = List[Float64]()
+    for i in range(len(poly)):  # small-loop(the coefficients)
+        whole.append(poly[i] / Float64(len(poly) - i))
+    whole.append(Float64(0))
+    _waveform[SA_SWEEP_POLY, 1, DEVICE](x, there, whole, [f[unsafe_offset=0] / 180.0], dst)
     stay.give(r)
     return r^
 
