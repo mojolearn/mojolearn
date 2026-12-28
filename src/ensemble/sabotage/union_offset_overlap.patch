@@ -1,15 +1,15 @@
 --- a/ensemble/meta_union_run.mojo
 +++ b/ensemble/meta_union_run.mojo
-@@ -477,7 +477,7 @@
+@@ -622,7 +622,7 @@
              var cols = union_columns(u, e, d)
              if code == UNION_PASSTHROUGH:
                  member_handoff_columns(route, xs, cols, out, offset, u.weights[e])
 -                offset += k
 +                offset += k - 1  # SABOTAGE union-offset-overlap (lane w654): each entry's block starts one column early, overlapping the one before (device hand-off route)
                  continue
-             var src = xs
-             if u.sels[e] != UNION_SEL_ALL:
-@@ -501,7 +501,7 @@
+             var kept = union_own_slot(own_at[code]) if code < len(own_at) else -1
+             if kept >= 0:  # (what the entry's fit answered of these rows, in the caller's slot)
+@@ -657,7 +657,7 @@
              if k == 0:
                  continue  # lane w696b: an entry that kept no column places nothing
              member_handoff_columns(route, part, member_identity_columns(k), out, offset, u.weights[e])
@@ -18,7 +18,7 @@
          if not member_is_handoff(call.dst):
              member_handoff_read_view(route, out, call.dst.data)  # THE FALLBACK to a host dst, counted
          call.out_cols = total
-@@ -615,7 +615,7 @@
+@@ -817,7 +817,7 @@
          _place_rows(Int(conv.unsafe_ptr()), call.dst.data, n, k, total, offset, out_bytes)
          _ = len(conv)
          _ = len(weighted)

@@ -137,31 +137,31 @@ def _et_clf(ml):
 def _gbdt_dw(ml):
     X, y = _clf()
     m = ml.GradientBoosting(
-        n_estimators=20, max_depth=6, grow_policy="Depthwise", loss="Logloss",
+        iterations=20, depth=6, grow_policy="Depthwise", loss_function="Logloss",
         **_GBDT_PINNED
     )
     m.fit(X, y)
-    return _h(m.predict(X))
+    return _h(m.predict(X, prediction_type="RawFormulaVal"))
 
 
 @lane("gbdt-lossguide")
 def _gbdt_lg(ml):
     X, y = _clf()
     m = ml.GradientBoosting(
-        n_estimators=20, max_leaves=32, grow_policy="Lossguide", loss="Logloss",
+        iterations=20, max_leaves=32, grow_policy="Lossguide", loss_function="Logloss",
         **_GBDT_PINNED
     )
     m.fit(X, y)
-    return _h(m.predict(X))
+    return _h(m.predict(X, prediction_type="RawFormulaVal"))
 
 
 @lane("gbdt-symmetric")
 def _gbdt_sym(ml):
     X, y = _clf()
-    m = ml.GradientBoosting(n_estimators=20, max_depth=6, loss="Logloss",
+    m = ml.GradientBoosting(iterations=20, depth=6, loss_function="Logloss",
                             leaf_estimation_iterations=10, **_GBDT_PINNED)
     m.fit(X, y)
-    return _h(m.predict(X))
+    return _h(m.predict(X, prediction_type="RawFormulaVal"))
 
 
 @lane("kmeans")
@@ -261,7 +261,7 @@ def _et_reg(ml):
 @lane("gbdt-rmse")
 def _gbdt_rmse(ml):
     X, y = _reg()
-    m = ml.GradientBoosting(n_estimators=20, max_depth=6, loss="RMSE",
+    m = ml.GradientBoosting(iterations=20, depth=6, loss_function="RMSE",
                             **_GBDT_PINNED)
     m.fit(X, y)
     return _h(m.predict(X))

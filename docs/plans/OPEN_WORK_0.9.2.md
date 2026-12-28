@@ -199,8 +199,9 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 5. scikit-learn: the 12 existing estimators that refuse parameters which change the mathematics (309 refused
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
 6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
-   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). Still open: its six FIXED-BY-w1049 rows
-   (`GradientBoosting` in CatBoost's names: `~/mojolearn-evidence/w1049/names_from_w1045.txt`, thirty changes); its three
+   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). `GradientBoosting` in CatBoost's names is
+   written (lane w1057, not run); its `rsm` below 1 is refused until the fit draws features at each split selection
+   (`~/mojolearn-evidence/w1056/from_w1057.txt`). Still open: its three
    UNCONFIRMED rows (`ExponentialSmoothing` and `ARIMA`: cuML's public index has no time-series classes now); and its seven
    NOT BUILT rows, item by item in `~/mojolearn-evidence/w1045/not_built.txt`: `UnobservedComponents.fit`'s default optimizer
    and missing parameters, `GEE`'s `cov_type='bias_reduced'`, `Nested`'s eigenvalue projection, `MixedLM`'s

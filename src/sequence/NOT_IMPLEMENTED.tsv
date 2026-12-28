@@ -2,18 +2,14 @@ algorithm	option	reference	why
 LSTMRegressor / LSTMClassifier	proj_size > 0	torch/nn/modules/rnn.py	These standalone estimators pack both recurrent states at hidden_size and store four gate tensors per direction. Use Sequential.lstm(proj_size=...) or ops.Session.lstm(weight_hr=...) for a projected recurrence.
 LSTM/GRU/RNN	float64 arithmetic	-	Apple GPUs have no float64 arithmetic, so identical mode cannot give the same bits on every vendor without a software double (about an order of magnitude slower); the cells compute in float32, and a float64 input is converted to float32 once at the boundary (round-to-nearest-even; values outside float32's range are refused)
 LSTM/GRU/RNN	float16 / bfloat16	-	identical mode: tensor-core half-precision products are not the same bits across vendors; fast mode: no half-precision cell kernels yet
-RMSprop/Adagrad/Lion/Adamax/NAdam/LAMB	maximize	torch.optim	these optimizers minimize
-RMSprop/Adagrad/Lion/Adamax/NAdam/LAMB/Adafactor	parameter groups, foreach/fused/capturable/differentiable	torch.optim	one config per optimizer over the packed float32 buffer
+RMSprop/Adagrad/Lion/Adamax/NAdam/LAMB/Adafactor	foreach/fused/capturable/differentiable	torch.optim	they choose PyTorch's implementation; one step body here chooses its own launches
 RMSprop/Adagrad/Lion/Adamax/NAdam/LAMB/Adafactor	sparse gradients, float64	torch.optim	dense float32 only; no float64 on the device
-Adafactor	tensors of more than 2 dimensions	torch/optim/_adafactor.py	the factored arm is carried for matrices only
 AutoARIMA	seasonal_test='seas' (STL), h, truncate	cuml/tsa/auto_arima.pyx	D must be given
 AutoARIMA	a d option list other than 0..d_max	cuml/tsa/auto_arima.pyx	select_d tests d = 0, 1, ... in order
 STL	period=None (inferred from a pandas index)	statsmodels/tsa/stl/_stl.pyx	pass the period
 VAR	trend 'ct'/'ctt'	statsmodels/tsa/vector_ar/var_model.py	with or without a constant; exog and order selection by ic are served
-MLPClassifier/MLPRegressor	solver='lbfgs', warm_start, multilabel, verbose	sklearn/neural_network/_multilayer_perceptron.py	adam and sgd only
-LR schedulers	OneCycleLR momentum cycling, per-group learning rates, last_epoch resumption	torch/optim/lr_scheduler.py	learning-rate closed forms only
 Theta family	non-normal errors, exogenous regressors	statsforecast/theta.py	point forecasts, normal prediction intervals, fitted values
-ETS	seasonal components, multiplicative trend, 'Z' model selection	statsforecast/ets.py	non-seasonal A/M error with N/A(d) trend
-GARCH	non-normal distributions, AR/HAR/LS means, power != 2, rescale	arch/univariate	constant or zero mean, normal errors
+ETS	multiplicative trend, 'Z' model selection, seasons of more than 58	statsforecast/ets.py	A/M error, N/A(d) trend, N/A/M season
+GARCH	distributions other than the normal and Student's t, AR/HAR/LS means, power != 2, rescale	arch/univariate	constant or zero mean
 ProphetForecaster	uncertainty intervals, MCMC, extra regressors beyond holiday columns, conditional seasonalities	prophet/forecaster.py	MAP point forecasts with linear, logistic or flat growth
-MoEBlock	router jitter noise, activations other than SiLU, auxiliary load-balancing loss	transformers/models/mixtral/modeling_mixtral.py	forward and backward (backward on the tape, autograd/route_ops.mojo)
+MoEBlock	router jitter noise, auxiliary load-balancing loss	transformers/models/mixtral/modeling_mixtral.py	forward and backward (backward on the tape, autograd/route_ops.mojo)

@@ -32,8 +32,7 @@ codes (the QN entries' own output word) to `dst`, rows x 1. DECISION writes
 float32 scores, rows x 1 for two classes, rows x classes for more.
 PREDICT_PROBA writes float64 probabilities, rows x 2 for two classes, rows x
 classes for more. SCORE is the mean accuracy of the predicted codes against
-`y` (the same codes); a weighted score is not published (the caller predicts
-and runs its own weighted metric). Views: X dense row-major host float32;
+`y` (the same codes), weighted by the sample weights given. Views: X dense row-major host float32;
 sample weights host float32, one per row. A device-home view, a column index
 and a nonzero `fit_output` are refused in words; a host row index of the whole
 X on a GPU route is a model-selection fold taken on the device (`_fold_op`).
@@ -101,6 +100,9 @@ from core.member_history import fit_option, history_asked, history_export, histo
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.member_convert import member_convert  # w31-pa: int32 codes narrowed from the int64 predict
 from core.seam_metrics import seam_score_accuracy  # the library's one accuracy body
+from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
+from core.member_refusals import member_score_weights
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
@@ -507,9 +509,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
     var rows = call[].x.rows
     _codes_view(call[].y, rows, "y")
     _finite(call[].y, "y")
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a LogisticRegression member is not "
-            + "published; the caller predicts and runs its own weighted metric")
+    var weights = member_score_weights(call, "LogisticRegression")
     if rows == 0:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
     var predicted = List[Int64](length=rows, fill=0)
@@ -523,7 +523,10 @@ def _score(slot: _SlotP, call: _CallP) raises:
         truth = List[Int32](length=rows, fill=0)
         truth_at = Int(truth.unsafe_ptr())
         member_convert(call[].y.data, call[].y.dtype, 1, truth_at, MEMBER_I32, rows, 1, False)
-    call[].value = seam_score_accuracy(truth_at, Int(narrow.unsafe_ptr()), rows)
+    if weights != 0:
+        call[].value = seam_score_accuracy_weighted(truth_at, Int(narrow.unsafe_ptr()), rows, slot[].classes, weights)
+    else:
+        call[].value = seam_score_accuracy(truth_at, Int(narrow.unsafe_ptr()), rows)
     _ = len(predicted)  # each read through its address above (AGENTS.md part 6)
     _ = len(narrow)
     _ = len(truth)
@@ -674,7 +677,7 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
             # and leave the decisions and probabilities in a hand-off dst (lane w1041; `logistic_member_v2`)
             fold |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
-            | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
+            | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
             | MEMBER_CAN_COEF | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_TEST_ROWS | MEMBER_GIL_FREE | fold)
     if operation == MEMBER_OP_NEW:
         # ten words, or ten and a class-weight tail (lane mf-adm3)

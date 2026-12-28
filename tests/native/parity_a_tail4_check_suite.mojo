@@ -205,7 +205,7 @@ def _tensor_text() -> String:
 
 def _host_gbdt(text: String, inputs: Int) raises -> GradientBoosting:
     """GradientBoosting.from_text (was HostGBDT) of a saved model text: the booster on this library's column."""
-    var keys: List[String] = [String("loss"), String("text"), String("n_features_in"), String("approx_dim")]
+    var keys: List[String] = [String("loss_function"), String("text"), String("n_features_in"), String("approx_dim")]
     var values = List[SchemaValue]()
     values.append(named_text(String("RMSE")))
     values.append(named_text(text))
@@ -859,7 +859,7 @@ def _rmse_bias() raises:
     var yl = line_y()
     for i in range(8):  # small-loop(fixture rows)
         y.append(Float64(yl[i]) + 10.0)
-    var keys: List[String] = ["n_estimators", "max_depth", "loss"]
+    var keys: List[String] = ["iterations", "depth", "loss_function"]
     var texts = List[String]()
     var preds = List[List[Float64]]()
     var bias = Float64(0.0)
@@ -1342,16 +1342,13 @@ def _catboost_bias() raises:
         at_x += n * 4
         at_y += n
         for l in range(4):  # small-loop(the four losses)
-            var keys: List[String] = ["n_estimators", "max_depth", "loss", "random_strength", "bootstrap_type"]
+            var keys: List[String] = ["iterations", "depth", "loss_function", "random_strength", "bootstrap_type"]
             var values = List[SchemaValue]()
             values.append(named_int(1))
             values.append(named_int(2))
-            values.append(named_text(losses[l]))
+            values.append(named_text(losses[l] + ":alpha=" + String(alphas[l]) if alphas[l] > 0.0 else losses[l]))
             values.append(named_float(0.0))
             values.append(named_text("No"))
-            if alphas[l] > 0.0:
-                keys.append(String("loss_alpha"))
-                values.append(named_float(alphas[l]))
             var m = made(String("GradientBoosting"), keys, values)
             fit_y(m, x, n, 4, y, n, 1)
             var got = bitcast[DType.uint64](m.attribute_float(String("bias_")))

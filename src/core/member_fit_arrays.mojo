@@ -55,7 +55,6 @@ from core.member_fit_keyword import (
     member_is_pipeline, member_pipe_array_words, member_pipe_fit_keyword, step_keyword_form, fit_array_key, StepKeyword,
     FIT_KEYWORD_OWN, STEP_KEYWORD_VIEW,
 )
-from core.archive_member_common import archive_enum_table
 # lane old-python-core r2 F8: an eval_set X given as a table (capi/mojolearn_core.h MOJOLEARN_X_TABLE), admitted as X is
 from core.admission_table import table_admit, TABLE_X, TABLE_INFO_WORDS
 # lane caps-behind-c: the fit's other keyword arrays given as tables of Arrow number columns
@@ -159,23 +158,13 @@ def _tables_admitted(keys: List[String], views: List[MemberMatrix], mut held: Fi
     return admitted^
 
 
-def _loss_of(index: Int, keys: List[String], values: List[SchemaValue]) raises -> String:
-    """The `loss` of the estimator made by name as schema estimator `index` with named values `keys` / `values` (the
-    state's own, or a META's nested estimator's as its record keeps them) as text (its spelling for an int code; the
-    schema default 'RMSE' when not given)."""
+def _loss_of(keys: List[String], values: List[SchemaValue]) -> String:
+    """The loss of the GradientBoosting made by name with named values `keys` / `values` (the state's own, or a META's
+    nested estimator's as its record keeps them): the name in its `loss_function` text, before any ':'; the schema
+    default 'RMSE' when not given."""
     for k in range(len(keys)):  # small-loop(the named values of one state, once per fit given arrays)
-        if keys[k] != "loss":
-            continue
-        ref v = values[k]
-        if v.kind == SCHEMA_VALUE_TEXT:
-            return v.text.copy()
-        if v.kind == SCHEMA_VALUE_INT:
-            var names = List[String]()
-            var codes = List[Int]()
-            archive_enum_table(index, String("loss"), names, codes)
-            for c in range(len(names)):  # small-loop(the loss name table)
-                if codes[c] == Int(v.integer):
-                    return names[c].copy()
+        if keys[k] == "loss_function" and values[k].kind == SCHEMA_VALUE_TEXT:
+            return String(values[k].text.split(":")[0])
     return String("RMSE")
 
 
@@ -547,7 +536,7 @@ def _fit_arrays_of(cls: String, y_labels: Bool, index: Int, rkeys: List[String],
             raise Error("TypeError: GradientBoosting.fit() got an unexpected keyword argument '" + key + "'")
     if len(eval_items) == 0:
         return
-    var grouped = _grouped(_loss_of(index, rkeys, rvalues))
+    var grouped = _grouped(_loss_of(rkeys, rvalues))
     if grouped and len(eval_items) != 3:
         raise Error("mojolearn: grouped validation needs eval_set=(X_eval, y_eval, eval_group_id)")
     if not grouped and len(eval_items) != 2:

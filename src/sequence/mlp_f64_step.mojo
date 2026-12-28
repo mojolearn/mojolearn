@@ -84,7 +84,7 @@ from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
 from sequence.mlp import (
     ACT_EXP, EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD, LOSS_BINARY_LOG, LOSS_LOG, LOSS_POISSON, LOSS_SQUARED, MLP_VAL_HITS,
-    mlp_lb_block,
+    MLP_VAL_SUBSET, mlp_lb_block,
 )
 from sequence.mlp_d64_ops import (
     D64_COLSUM_DIV, D64_COPY, D64_EPOCH_FOLD, D64_EPOCH_PART, D64_EXP, D64_FOLLOW, D64_GATHER, D64_L2_OVER, D64_LB_FOLD,
@@ -335,7 +335,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
             _run[D64_EPOCH_FOLD, 0](ex, d, n, a.i0)
         elif OP == OP_MLP_VAL_PART:
             # a thread reads its block's rows: each row's outputs for the hits, one output for a regressor's sums
-            _run[D64_VAL_PART, 0](ex, d, n, a.i4 * (a.i1 if a.i0 == MLP_VAL_HITS else 1))
+            _run[D64_VAL_PART, 0](ex, d, n, a.i4 * (a.i1 if (a.i0 == MLP_VAL_HITS or a.i0 == MLP_VAL_SUBSET) else 1))
         elif OP == OP_MLP_VAL_FOLD:
             _run[D64_VAL_FOLD, 0](ex, d, n, a.i1)
         elif OP == OP_OPT:
@@ -350,7 +350,7 @@ struct MLPStepF64(MLPStep, Movable, Defaultable):
             d.i4 = d64_bits(dv(self.alpha))
             _run[D64_L2_OVER, 0](ex, d, n, 1)
         elif OP == OP_MLP_VALW_PART:
-            _run[D64_VALW_PART, 0](ex, d, n, a.i4 * (a.i1 if a.i0 == MLP_VAL_HITS else 1))
+            _run[D64_VALW_PART, 0](ex, d, n, a.i4 * (a.i1 if (a.i0 == MLP_VAL_HITS or a.i0 == MLP_VAL_SUBSET) else 1))
         elif OP == OP_MLP_ROWS_ADD:
             # the block's rows over all rows (i1 over i2), divided once a launch
             d.i4 = d64_bits(dv(ddiv(dfrom_int(a.i1), dfrom_int(a.i2))))

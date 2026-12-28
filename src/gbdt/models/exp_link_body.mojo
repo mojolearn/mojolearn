@@ -15,6 +15,13 @@ def exp_link_value(raw: Float32) -> Float32:
 
 
 @always_inline
+def binary_class_value(raw: Float32) -> Float32:
+    """(lane w1057) The class code of a binary row as GradientBoosting's predict answers it: 1 above a raw score of 0,
+    CatBoost's rule; a subnormal score is 0 on every column."""
+    return Float32(1.0) if ftz(raw) > Float32(0.0) else Float32(0.0)
+
+
+@always_inline
 def twice_margin(raw: Float32) -> Float32:
     """(audit w1049a) Twice a raw score, exact in float32: GradientBoostingClassifier(loss='exponential')'s probability of
     class 1 is the sigmoid of it (sklearn/_loss/loss.py ExponentialLoss: expit(2 raw_prediction), the half logit link).

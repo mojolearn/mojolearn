@@ -99,6 +99,7 @@ from core.member_schema_types import (
     SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_OUTLIER_DETECTOR, SCHEMA_HANDLE_DROP,
 )
 from core.member_schema_cache import schema_estimator_ref
+from core.member_param_aliases import schema_param_canonical, schema_param_of
 from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a candidate's lent array words
 from core.member_host_door import member_host_cw_match  # lane nested-meta P3 b: a candidate's class_weight dict
 from core.member_plan_cw import member_plan_cw_write  # lane nested-meta P3 b (one body: AUDIT C)
@@ -739,11 +740,8 @@ def _sampled(var grid: List[_Candidate], n_iter: Int, seed: Int) raises -> List[
 
 
 def _is_param(ne: SchemaEstimator, key: String) -> Bool:
-    """`key` is a constructor parameter of the base's class (its schema lists every one)."""
-    for j in range(len(ne.params)):  # small-loop(the class's parameters)
-        if ne.params[j].name == key:
-            return True
-    return False
+    """`key` is a constructor parameter of the base's class (its schema lists every one), under any of its names."""
+    return schema_param_of(ne, key) >= 0
 
 
 struct _GridIndex(Movable):
@@ -751,7 +749,11 @@ struct _GridIndex(Movable):
     were answered again per candidate: a scan of the class's parameters per grid key, a sum of the counts before each
     entry, a name test per key): per entry, the first of its values in `record.grid_values` (`starts`), whether its key
     is a parameter of the base's class (`known`), whether it names a device (`device`: `device` or `<step>__device`)
-    and whether it is a nested `a__b` key (`nested`). The answers do not depend on the candidate."""
+    and whether it is a nested `a__b` key (`nested`). The answers do not depend on the candidate. `names`: the class's
+    own name of each key (a grid may give a parameter by its alias). `twice`: per entry, the last entry before it that
+    gives the same parameter under another name (-1: none; empty for a class without aliases)."""
+    var names: List[String]
+    var twice: List[Int]
     var starts: List[Int]
     var known: List[Bool]
     var device: List[Bool]
@@ -759,6 +761,8 @@ struct _GridIndex(Movable):
 
     def __init__(out self, ne: SchemaEstimator, record: MemberSchemaRecord):
         var entries = len(record.grid_keys)
+        self.names = List[String](capacity=entries)
+        self.twice = List[Int]()
         self.starts = List[Int](capacity=entries)
         self.known = List[Bool](capacity=entries)
         self.device = List[Bool](capacity=entries)
@@ -768,9 +772,17 @@ struct _GridIndex(Movable):
             self.starts.append(start)
             start += record.grid_counts[k]
             ref key = record.grid_keys[k]
+            self.names.append(schema_param_canonical(ne, key))
             self.known.append(_is_param(ne, key))
-            self.device.append(key == "device" or key.endswith("__device"))
+            # (a nested member's own names are not at hand here: `device_type` is the one alias of `device` there is)
+            self.device.append(self.names[k] == "device" or key.endswith("__device") or key.endswith("__device_type"))
             self.nested.append(key.find("__") >= 0)
+            if len(ne.alias_names) > 0:
+                var before = -1
+                for j in range(k):  # small-loop(the entries before it, once per fit of a class with aliases)
+                    if self.names[j] == self.names[k] and record.grid_keys[j] != key:
+                        before = j
+                self.twice.append(before)
 
 
 def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, grid: _GridIndex, c: _Candidate,
@@ -791,12 +803,17 @@ def _candidate_values(ne: SchemaEstimator, record: MemberSchemaRecord, grid: _Gr
                 unknown = record.grid_keys[k].copy()
     if unknown.byte_length() > 0:
         raise Error("ValueError: invalid native estimator parameter " + unknown)
+    for k in range(len(grid.twice)):  # small-loop(the grid entries of a class with aliases; none for any other)
+        if c.picks[k] >= 0 and grid.twice[k] >= 0 and c.picks[grid.twice[k]] >= 0:
+            # one candidate giving one parameter under two names, as set_params refuses it (the last one won)
+            raise Error("ValueError: " + grid.names[k] + " was given twice, as " + record.grid_keys[grid.twice[k]]
+                + " and " + record.grid_keys[k] + "; give one of them")
     keys = base_keys.copy()
     values = base_values.copy()
     for k in range(len(c.picks)):  # small-loop(the grid entries)
         if c.picks[k] < 0:
             continue
-        ref key = record.grid_keys[k]
+        ref key = grid.names[k]
         var value = record.grid_values[grid.starts[k] + c.picks[k]].copy()
         var at = _at(keys, key)
         if at >= 0:
@@ -895,7 +912,8 @@ def _nested_set_kept(mut values: List[SchemaValue], key: String, value: SchemaVa
         raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state (the "
             + "nested estimator of '" + key + "', and its search's base kept no copy of it)")
     var src = MemberStatePtr(unsafe_from_address=address)
-    var rest = String(key[byte=key.find("__") + 2:])
+    var rest = schema_param_canonical(schema_estimator_ref(src[].record.nested_index[u])[],
+                                      String(key[byte=key.find("__") + 2:]))
     var nkeys = src[].record.nested_keys[u].copy()
     var nvalues = src[].record.nested_values[u].copy()
     var given = _at(nkeys, rest)
@@ -939,7 +957,8 @@ def _nested_set(keys: List[String], mut values: List[SchemaValue], key: String, 
     if nested_record.index < 0:
         raise Error(_PENDING + "the nested estimator of '" + key + "' was not made by name, so it cannot be made "
             + "again with the key set: make it with mojolearn_estimator_new_named")
-    var rest = String(key[byte=key.find("__") + 2:])
+    # (the class's own name of an alias: core/member_param_aliases.mojo)
+    var rest = schema_param_canonical(schema_estimator_ref(nested_record.index)[], String(key[byte=key.find("__") + 2:]))
     var nkeys = nested_record.keys.copy()
     var nvalues = nested_record.values.copy()
     var given = _at(nkeys, rest)

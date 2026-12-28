@@ -19,7 +19,8 @@ from core.hostptr import read_f32
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
 from checks.numerics import ftz, identical_sigmoid, identical_log
 from gbdt.models.exp_link_body import (
-    class_probability, class_score_peak, class_score_term, exp_link_value, log_pair_values, twice_margin,
+    binary_class_value, class_probability, class_score_peak, class_score_term, exp_link_value, log_pair_values,
+    twice_margin,
 )
 from core.soft_f64 import (
     SF64_ONE,
@@ -36,6 +37,7 @@ from core.soft_f64 import (
     sf64_sub,
     sf64_to_f32,
 )
+from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
 from gbdt.gbdt_host_predict import GBDT_HOST_SABOTAGE, gbdt_host_predict
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
 from gbdt.host_archive_gbdt import host_archive_gbdt_text
@@ -914,12 +916,71 @@ def gbdt_host_predict_multi_into(
         _entry_exp(out, rows_out * dim, op)
     elif mode >= 5 and mode <= 9:
         _entry_sk_link(mode, out, rows_out, dim, op)  # the scikit-learn classes' device links' twins (lane w520-s4a)
+    elif mode == 3 or (mode >= 12 and mode <= 15):
+        # GradientBoosting's class and log probability (lane w1057; 3, lane w1067: its own MultiClass model's log)
+        _entry_booster_link(mode, out, rows_out, dim, op)
     elif mode == 10:
         _entry_twice_link[False](out, rows_out, op)  # (audit w1049a) the exponential loss's two links
     elif mode == 11:
         _entry_twice_link[True](out, rows_out, op)
     else:
         _entry_sigmoid(out, rows_out * dim, op)
+
+
+def gbdt_host_booster_link_into(mode: Int, margins: List[Float32], rows: Int, dim: Int,
+                                op: MutPointer[Float32, MutUntrackedOrigin]) raises:
+    """The links of GradientBoosting's `prediction_type` over raw margins already walked (rows x dim, row-major): 4 the
+    exponential, 3 the log of a MultiClass row's probabilities (its last class held at 0; lane w1067: it was word 5,
+    which reads one score column a class now), 8 the log pair of a binary row's, 12 to 15 `_entry_booster_link`. For a
+    model with CTR columns, whose walk is `gbdt_host_predict_ctr_into`."""
+    if mode == 4:
+        _entry_exp(margins, rows * dim, op)
+    elif mode == 8:
+        _entry_sk_link(mode, margins, rows, dim, op)
+    else:
+        _entry_booster_link(mode, margins, rows, dim, op)
+
+
+def _entry_booster_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _EntryF32Ptr) raises:
+    """The host twins of `class_value_link_kernel` (12 binary, 13 a MultiClass row with its pinned class last, 14 a
+    MultiClassOneVsAll row) and `log_sigmoid_link_kernel` (15), gbdt/models/kernel/resident_link.mojo (lane w1057): the
+    class is the first largest of the float32 probabilities the softmax and sigmoid links write. 3 (lanes w1057,
+    w1067): `log_pinned_link_kernel`'s twin, the log of a MultiClass row's probabilities, its pinned class last. The
+    rows in contiguous ranges across the tasks."""
+    var binary = mode == 12
+    var pinned = mode == 13 or mode == 3
+    var logs = mode == 15 or mode == 3
+    var w = dim + 1 if pinned else dim
+    var probs = List[Float32](length=1 if binary else max(rows * w, 1), fill=Float32(0))
+    if pinned:
+        _entry_softmax(margins, rows, dim, rebind[_EntryF32Ptr](probs.unsafe_ptr()))
+    elif not binary:
+        _entry_sigmoid(margins, rows * dim, rebind[_EntryF32Ptr](probs.unsafe_ptr()))
+    var pp = Pointer(to=probs)
+    var mp = Pointer(to=margins)
+    var answer = StepWords[DType.float32](op)
+    var units = _entry_units(rows, 16 * rows * w)
+    var chunk = host_predict_chunk(rows, units)
+
+    def finish(unit: Int) {imm chunk, imm rows, imm w, imm mp, imm pp, imm answer, imm binary, imm logs}:
+        for r in range(unit * chunk, min(rows, (unit + 1) * chunk)):
+            if binary:
+                answer.store(r, binary_class_value(mp[][r]))
+            elif logs:
+                for k in range(w):
+                    answer.store(r * w + k, identical_log(pp[][r * w + k]))
+            else:
+                var best = 0
+                var best_value = pp[][r * w]
+                for k in range(1, w):
+                    if pp[][r * w + k] > best_value:
+                        best = k
+                        best_value = pp[][r * w + k]
+                answer.store(r, Float32(best))
+
+    host_parallelize(finish, units)
+    _ = len(probs)
+    _ = len(margins)
 
 
 def _entry_twice_link[pair: Bool](margins: List[Float32], count: Int, op: _EntryF32Ptr):

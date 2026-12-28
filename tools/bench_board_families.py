@@ -2969,7 +2969,7 @@ _loop("loop-trees-gbdt-predict", "trees", "GradientBoosting",
       _fit_est(("X", "yr")), lambda m, X, P, p: m.predict(X["Xq"]), _q_r2,
       "GradientBoosting(RMSE, 10 trees, depth 6).fit(5,000 x 16)", "predict(Xq 5,000 x 16)",
       "R2 on the query rows", "_mojolearn",
-      params=dict(loss="RMSE", n_estimators=10, max_depth=6, learning_rate=0.1, random_state=SEED),
+      params=dict(loss_function="RMSE", iterations=10, depth=6, learning_rate=0.1, random_seed=SEED),
       peer="catboost CatBoostRegressor.predict")
 _loop("loop-prep-scaler-transform", "prep", "StandardScaler",
       _fit_est(("X",)), lambda m, X, P, p: m.transform(X["Xq"]), _q_scaler,

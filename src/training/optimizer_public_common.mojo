@@ -86,9 +86,9 @@ struct PublicStep(Movable):
     var p_dev: Bool
     var g_dev: Bool
     var device_op: Bool
-    #: fast-kernels2 (2026-12-07): Adam / AdamW with amsgrad=True (a fast
-    #: library only; `public_step` takes training/adam_amsgrad_fast.mojo's
-    #: route) and the host address of the member's max_exp_avg_sq (n_total
+    #: fast-kernels2 (2026-12-07): Adam / AdamW with amsgrad=True
+    #: (training/amsgrad_step.mojo's route; the CPU column's
+    #: training/host/amsgrad_host.mojo) and the host address of the member's max_exp_avg_sq (n_total
     #: floats, kept by the member so state_dict always has it; on a device
     #: slot it is read once, at the slot's first amsgrad step, and the
     #: slot's copy is the state after that: late-fix)

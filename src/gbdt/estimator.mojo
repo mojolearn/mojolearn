@@ -118,7 +118,8 @@ from gbdt.train import (
 )
 from gbdt.models.kernel.resident_link import (
     LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX, LINK_EXP, LINK_LOG_SOFTMAX, LINK_CLASS_SOFTMAX, LINK_CLASS_CODES, LINK_LOG_PAIR,
-    LINK_APPLY, LINK_RAW_TWICE, LINK_LOG_PAIR_TWICE,
+    LINK_APPLY, LINK_RAW_TWICE, LINK_LOG_PAIR_TWICE, LINK_CLASS_BINARY, LINK_CLASS_PINNED, LINK_CLASS_OVA,
+    LINK_LOG_SIGMOID, LINK_LOG_PINNED,
 )
 from core.fit_loop_clock import FitLoop
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
@@ -280,6 +281,9 @@ def gbdt_fit_two_level_feature_freq(
 comptime PREDICT_RAW = 0
 comptime PREDICT_SOFTMAX = 1
 comptime PREDICT_SIGMOID = 2
+#: (lanes w1057, w1067) the log of PREDICT_SOFTMAX's probabilities: the learner's own MultiClass model, its last class
+#: held at 0 (LINK_LOG_PINNED). The resident predict's word 3 is another transform
+comptime PREDICT_LOG_PINNED = 3
 #: (lane w520-s4a) the exponential link (HistGradientBoostingRegressor(loss='poisson')), and THE CAPTURE WORDS of the
 #: mode: bits 0-3 the link (RAW, SOFTMAX, SIGMOID, EXP), bits 4-7 the capture (gbdt/methods/doc_parallel_boosting.mojo
 #: PREDICT_CAPTURE_STAGED 1, PREDICT_CAPTURE_PER_TREE 2; 0 the ordinary predict), bits 8 and up the stage count:
@@ -300,6 +304,17 @@ comptime PREDICT_APPLY = 9
 #: (gbdt/models/kernel/resident_link.mojo LINK_RAW_TWICE, LINK_LOG_PAIR_TWICE)
 comptime PREDICT_RAW_TWICE = 10
 comptime PREDICT_LOG_PAIR_TWICE = 11
+#: (lane w1057) GradientBoosting's predict of a classification loss, the class code as one float32 (LINK_CLASS_*), and
+#: the log of a MultiClassOneVsAll model's probabilities (LINK_LOG_SIGMOID): the last word PREDICT_LINK_MASK holds
+comptime PREDICT_CLASS_BINARY = 12
+comptime PREDICT_CLASS_PINNED = 13
+comptime PREDICT_CLASS_OVA = 14
+comptime PREDICT_LOG_SIGMOID = 15
+#: The newest link of the table above; a new link is named here. All sixteen words of the mask are taken: a seventeenth
+#: (16) would be read as link 0 with capture 1, the raw scores staged. `gbdt_predict_multi` asserts it at compile time;
+#: widen the mask, the two shifts below, gbdt/gbdt_member.mojo `_captured` and the host's decode
+#: (gbdt/mojolearn_gbdt_host_run.mojo `gbdt_predict_multi_run`) together.
+comptime PREDICT_LAST_LINK = PREDICT_LOG_SIGMOID
 comptime PREDICT_LINK_MASK = 15
 comptime PREDICT_CAPTURE_SHIFT = 4
 comptime PREDICT_STAGES_SHIFT = 8
@@ -785,6 +800,9 @@ def gbdt_predict_multi(
     because a two-class link is the plain sigmoid and belongs to Logloss,
     whose own `predict_proba` already does it.
     """
+    comptime assert PREDICT_LAST_LINK <= PREDICT_LINK_MASK, (
+        "a predict link past PREDICT_LINK_MASK is read as another link: widen the mask and both shifts, host and device"
+    )
     if n_rows <= 0:
         raise Error("gbdt_predict_multi: n_rows must be positive")
     var tm = load_model_text(text)
@@ -802,7 +820,7 @@ def gbdt_predict_multi(
     # the trees; a probability link needs a multi-dimensional model as below
     var capture = (mode >> PREDICT_CAPTURE_SHIFT) & PREDICT_LINK_MASK
     var link = mode & PREDICT_LINK_MASK
-    if capture != 0 or link >= PREDICT_EXP:
+    if capture != 0 or link >= PREDICT_LOG_PINNED:
         var n_stages = mode >> PREDICT_STAGES_SHIFT
         if capture == 0:
             # a link of the whole model: the ordinary predict, its rows the link's one stage, no capture (lane w693:
@@ -828,6 +846,16 @@ def gbdt_predict_multi(
             link_code = LINK_APPLY
         elif link == PREDICT_LOG_PAIR:
             link_code = LINK_LOG_PAIR
+        elif link == PREDICT_CLASS_BINARY:
+            link_code = LINK_CLASS_BINARY
+        elif link == PREDICT_CLASS_PINNED:
+            link_code = LINK_CLASS_PINNED
+        elif link == PREDICT_CLASS_OVA:
+            link_code = LINK_CLASS_OVA
+        elif link == PREDICT_LOG_SIGMOID:
+            link_code = LINK_LOG_SIGMOID
+        elif link == PREDICT_LOG_PINNED:
+            link_code = LINK_LOG_PINNED
         elif link == PREDICT_RAW_TWICE:
             link_code = LINK_RAW_TWICE
         elif link == PREDICT_LOG_PAIR_TWICE:

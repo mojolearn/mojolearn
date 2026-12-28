@@ -67,7 +67,7 @@
   {"name": "w726a_rfe_forwards_array_values",
    "fixture": "RFE(GradientBoosting(loss='RMSE')).fit(X, y, subgroup_id=...) with the array given as a named value: read by the booster's rules, as GradientBoosting.fit(subgroup_id=...) is, and refused in its words; it was dropped",
    "calls": [
-     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss", "kind": "str", "value": "RMSE"}, {"param": "n_estimators", "kind": "int", "value": 1}, {"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$g"},
+     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss_function", "kind": "str", "value": "RMSE"}, {"param": "n_estimators", "kind": "int", "value": 1}, {"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$g"},
      {"make": {"estimator": "RFE", "construct": [{"param": "estimator", "ref": "$g"}, {"param": "n_features_to_select", "kind": "int", "value": 1}, {"param": "step", "kind": "int", "value": 1}]}, "as": "$rfe"},
      {"method": "fit", "on": "$rfe", "values": [{"key": "subgroup_id", "kind": "numbers", "tuple": [0.0, 0.0, 1.0, 1.0]}],
       "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 8.0, 8.0]}],

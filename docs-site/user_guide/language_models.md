@@ -153,8 +153,8 @@ out = lm.generate(Array.from_list([list(tok.encode("The capital of France is"))]
 `do_sample=True` samples, after `temperature`, `top_k` (50) and `top_p`, by `seed`: a call without one gives the same ids
 every time, so pass another seed for another continuation. As in Hugging Face, `output_logits=True` also
 returns `logits`, the logits each generated token was chosen from, one (batch, vocabulary) block per step, and
-`output_scores=True` returns them as `scores` (the processed scores, which equal the logits without temperature,
-top-k or top-p). `output_attentions=True` is refused: every attention layer runs as one fused kernel that never
+`output_scores=True` returns the processed `scores`: the logits, or with a temperature, top-k or top-p the logits
+divided by the temperature and minus infinity at each token removed. `output_attentions=True` is refused: every attention layer runs as one fused kernel that never
 forms the attention weights. `forward`, `allocate_state` and `step` are also available. `weight_format` is `"float32"`, `"bfloat16"` or `"int8"` weight storage.
 
 The `model_type` values the loader accepts, with their tokenizers, the safetensors storage types and the

@@ -47,10 +47,10 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_HOME_HOST, MEMBER_F32, MEMBER_F64, MEMBER_I32,
 )
 from core.member_schema_state import MemberSchemaRecord
-from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
+from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_is_fast,
-    archive_f64_at, archive_fitted, archive_enum_table, archive_c_refusal, archive_saved_text, archive_block_of,
+    archive_f64_at, archive_fitted, archive_c_refusal, archive_saved_text, archive_block_of,
     archive_block_f64, archive_mode_of_plan, archive_value_text, archive_schema_has, archive_classes_member,
     archive_load_classes,
 )
@@ -78,8 +78,14 @@ def archive_gbdt_adapter(name: String) -> Bool:
             or name == "HistGradientBoostingClassifier" or name == "HistGradientBoostingRegressor")
 
 
+def _loss_param(name: String) -> String:
+    """The parameter the file's `loss` member carries: scikit-learn's `loss` of the adapters, CatBoost's `loss_function`
+    of GradientBoosting (its whole text, 'Quantile:alpha=0.3')."""
+    return String("loss") if archive_gbdt_adapter(name) else String("loss_function")
+
+
 def _loss_text(record: MemberSchemaRecord) raises -> String:
-    """The `loss` the save writes: GradientBoosting's parameter as given (an int code by its schema spelling); the
+    """The `loss` the save writes: GradientBoosting's `loss_function` as given; the
     two subclasses fit RMSE (their constructors give GradientBoosting no other loss); the four scikit-learn classes
     their own `loss` parameter as given ('log_loss', 'squared_error', 'absolute_error', 'quantile', 'poisson'; lane
     w520-s4a: it was the learner's Logloss / RMSE, which a load put back as the scikit-learn parameter, a value its
@@ -93,16 +99,9 @@ def _loss_text(record: MemberSchemaRecord) raises -> String:
         return String("log_loss") if classifier else String("squared_error")
     if record.name != "GradientBoosting":
         return String("RMSE")
-    var value = archive_named_value(record, String("loss"))
+    var value = archive_named_value(record, String("loss_function"))
     if value.kind == SCHEMA_VALUE_TEXT:
         return value.text.copy()
-    if value.kind == SCHEMA_VALUE_INT:
-        var names = List[String]()
-        var codes = List[Int]()
-        archive_enum_table(record.index, String("loss"), names, codes)
-        for k in range(len(names)):  # small-loop(the loss name table, once per save)
-            if codes[k] == Int(value.integer):
-                return names[k].copy()
     raise Error("ValueError: mojolearn " + record.name + ".save: loss holds a value whose saved name the format "
         + "does not give")
 
@@ -168,7 +167,7 @@ def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     # written in the text too, the loaded state's keys came back in another order (or with one more), so a loaded
     # model saved again wrote another `params`. Left out of the text (`archive_params_text_except`)
     archive_add_named(file, archive_string(String("params"),
-                                           archive_params_text_except(record, False, String("loss"))))
+                                           archive_params_text_except(record, False, _loss_param(est))))
     var fitted: List[Float64] = [archive_f64_at(scalars, 6, est), archive_f64_at(scalars, 8, est)]
     archive_add_named(file, archive_f64_words(String("fitted"), fitted))
     if est == "GradientBoostingClassifier" or est == "HistGradientBoostingClassifier":
@@ -284,8 +283,8 @@ def archive_load_gbdt(members: List[NativeArchiveDecoded], index: Int, saved: St
     var load = ArchiveLoad(saved.copy())
     var mode = archive_mode_of_plan(plan.flags)
     load.mode = mode if mode >= 0 else 1
-    if archive_schema_has(index, String("loss")):
-        load.put(String("loss"), archive_value_text(plan.texts[0]))
+    if archive_schema_has(index, _loss_param(saved)):
+        load.put(_loss_param(saved), archive_value_text(plan.texts[0]))
     # lane fix-trees-meta: the saved construct values (after the loss the file's own member gives) and the fitted
     # learning rate and boosting code, when the file holds them (`archive_save_gbdt`)
     # (audit fix-trees-meta) a file of the older layout (no params / fitted: every save of this layout writes both) is

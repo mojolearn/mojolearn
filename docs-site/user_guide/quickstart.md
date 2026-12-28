@@ -10,7 +10,7 @@ rng = np.random.default_rng(0)
 X = rng.random((100_000, 20), dtype=np.float32)
 y = (X[:, 0] + X[:, 1] > 1.0).astype(np.float32)
 
-model = mojolearn.GradientBoosting(loss="Logloss", n_estimators=200, max_depth=6)
+model = mojolearn.GradientBoosting(iterations=200, depth=6, loss_function="Logloss")
 model.fit(X, y)
 print(model.predict_proba(X[:5]))
 print(model.numeric_mode_used(), mojolearn.vendor())

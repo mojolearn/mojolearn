@@ -196,8 +196,8 @@ def test_default_strength() raises:
             "unset random_strength under SymmetricTree / Cosine is not 1.0")
     require(gbdt_validate_search_options(_facts(False, True, True, True, 0.0)) == 0.0,
             "unset random_strength under L2 is not 0.0")
-    require(gbdt_validate_search_options(_facts(False, False, False, True, 0.0)) == 0.0,
-            "unset random_strength under a non-symmetric policy is not 0.0")
+    require(gbdt_validate_search_options(_facts(False, False, False, True, 0.0)) == 1.0,
+            "unset random_strength under a non-symmetric policy is not CatBoost's 1.0")
 
 
 def test_kept_strengths() raises:

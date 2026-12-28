@@ -142,20 +142,28 @@ from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_BIN
 from gbdt.train import TrainedModel, model_input_features
 from gbdt.models.kernel.resident_link import (
     LINK_BLOCK,
+    LINK_CLASS_BINARY,
     LINK_CLASS_CODES,
+    LINK_CLASS_OVA,
+    LINK_CLASS_PINNED,
     LINK_CLASS_SOFTMAX,
     LINK_EXP,
     LINK_LOG_PAIR,
     LINK_LOG_PAIR_TWICE,
+    LINK_LOG_SIGMOID,
     LINK_LOG_SOFTMAX,
     LINK_RAW_TWICE,
     STAGE_BLOCK,
     STAGE_NO_BAD,
     STAGE_SKIP,
+    LINK_LOG_PINNED,
     class_codes_link_kernel,
     class_softmax_link_kernel,
+    class_value_link_kernel,
     exp_link_kernel,
     log_pair_link_kernel,
+    log_pinned_link_kernel,
+    log_sigmoid_link_kernel,
     resident_link_kernel,
     resident_stage_kernel,
     twice_link_kernel,
@@ -175,12 +183,10 @@ comptime RESIDENT_RAW = 0
 comptime RESIDENT_SOFTMAX = 1
 comptime RESIDENT_SIGMOID = 2
 comptime RESIDENT_SIGMOID_PAIR = 3
-#: FAST classifier codes. Binary classification uses the unchanged raw cursor;
-#: multiclass modes reproduce the public Float32 probability cells before
-#: first-max selection so probability-rounding ties remain exact.
+#: GradientBoostingClassifier's FAST binary codes: int64, from the unchanged raw cursor. (Modes 5 and 6, the FAST int64
+#: codes of `GradientBoosting.predict_classes`, went with that method, lane w1057: LINK_CLASS_PINNED and LINK_CLASS_OVA
+#: answer predict's class in either mode.)
 comptime RESIDENT_CLASSES_BINARY = 4
-comptime RESIDENT_CLASSES_PINNED = 5
-comptime RESIDENT_CLASSES_OVA = 6
 
 #: One float32 slab per model column holds `[count, border_0, ...]`, the
 #: layout `_build_cindex_from_floats` stages per feature into a 256-float
@@ -700,8 +706,8 @@ struct ResidentGbdtModel(Movable):
         same drain. The mode refusals are made before any device work."""
         var dim = self.approx_dim
         var width: Int
-        if mode >= RESIDENT_CLASSES_BINARY and mode <= RESIDENT_CLASSES_OVA:
-            if mode == RESIDENT_CLASSES_BINARY and dim != 1:
+        if mode == RESIDENT_CLASSES_BINARY:
+            if dim != 1:
                 raise Error("binary class prediction requires one model dimension")
             width = 1
         elif mode == RESIDENT_RAW:
@@ -728,6 +734,12 @@ struct ResidentGbdtModel(Movable):
                 raise Error("gbdt_resident_predict: a binary link needs a one-dimensional model; this one has dim "
                             + String(dim))
             width = 1 if mode == LINK_RAW_TWICE else 2
+        elif mode == LINK_CLASS_BINARY or mode == LINK_CLASS_PINNED or mode == LINK_CLASS_OVA:
+            width = 1
+        elif mode == LINK_LOG_SIGMOID:
+            width = dim
+        elif mode == LINK_LOG_PINNED:
+            width = dim + 1
         else:
             if dim < 2:
                 raise Error(
@@ -816,6 +828,26 @@ struct ResidentGbdtModel(Movable):
                 ctx.enqueue_function[log_pair_link_kernel](
                     cursor, linked, Int32(n_rows), grid_dim=link_blocks, block_dim=LINK_BLOCK,
                 )
+            elif mode == LINK_CLASS_BINARY:  # (lane w1057) GradientBoosting's predict of a classification loss
+                ctx.enqueue_function[class_value_link_kernel[LINK_CLASS_BINARY]](
+                    cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            elif mode == LINK_CLASS_PINNED:
+                ctx.enqueue_function[class_value_link_kernel[LINK_CLASS_PINNED]](
+                    cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            elif mode == LINK_CLASS_OVA:
+                ctx.enqueue_function[class_value_link_kernel[LINK_CLASS_OVA]](
+                    cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            elif mode == LINK_LOG_SIGMOID:
+                ctx.enqueue_function[log_sigmoid_link_kernel](
+                    cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            elif mode == LINK_LOG_PINNED:
+                ctx.enqueue_function[log_pinned_link_kernel](
+                    cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
             elif mode == LINK_RAW_TWICE:
                 ctx.enqueue_function[twice_link_kernel[False]](
                     cursor, linked, Int32(n_rows), grid_dim=link_blocks, block_dim=LINK_BLOCK,
@@ -838,7 +870,7 @@ struct ResidentGbdtModel(Movable):
             ctx.enqueue_copy(
                 dst_buf=self.h_bad.value(), src_buf=self.d_bad.value()
             )
-            if mode >= RESIDENT_CLASSES_BINARY and mode <= RESIDENT_CLASSES_OVA:
+            if mode == RESIDENT_CLASSES_BINARY:
                 var v = self.d_out_i64.value().create_sub_buffer[DType.int64](
                     0, n_rows
                 )

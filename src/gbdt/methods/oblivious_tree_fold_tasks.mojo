@@ -460,8 +460,8 @@ def create_fold_based_subsets(
         )
     if layout.fold_bits + max_depth >= 32:
         raise Error(
-            "Ordered boosting: the fold bits plus max_depth must stay below 32"
-            " (a 32-bit bin index); lower max_depth"
+            "Ordered boosting: the fold bits plus depth must stay below 32"
+            " (a 32-bit bin index); lower depth"
         )
 
     # `sm_count` threaded through (the caller's cached device count): the

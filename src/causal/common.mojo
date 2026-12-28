@@ -81,6 +81,17 @@ def ptr64(values: List[Float64]) -> F64P:
 
 
 @always_inline
+def f64_at(address: Int) -> F64P:
+    """The float64 words a caller or a kept block lends by address; its owner must outlive every use of the result."""
+    return F64P(unsafe_from_address=address)
+
+
+@always_inline
+def f32_at(address: Int) -> F32P:
+    return F32P(unsafe_from_address=address)
+
+
+@always_inline
 def ptr32(values: List[Float32]) -> F32P:
     return F32P(unsafe_from_address=Int(values.unsafe_ptr()))
 
@@ -234,6 +245,18 @@ def to_f32(src: F64P, n: Int, dst: F32P):
     def run(unit: Int) {imm chunk, imm n, imm src, imm dst}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
             dst[unsafe_offset=i] = Float32(src[unsafe_offset=i])
+
+    host_parallelize(run, units)
+
+
+def scale64(src: F64P, by: Float64, n: Int, dst: F64P):
+    """dst[i] = src[i] by, one pinned product a word, split across the host cores."""
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def run(unit: Int) {imm chunk, imm n, imm src, imm by, imm dst}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            dst[unsafe_offset=i] = mul(src[unsafe_offset=i], by)
 
     host_parallelize(run, units)
 

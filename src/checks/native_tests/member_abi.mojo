@@ -473,13 +473,13 @@ def _fixture(unit: Int) raises:
         var mask = member_call(_member(), MEMBER_OP_CAPABILITIES, call)
         # asked with no state, the family's union: Ridge's kind takes a 2-D y (MEMBER_CAN_MULTI_OUTPUT, lane w3f3-k)
         # and warns of a positive=True fit cut at max_iter (MEMBER_CAN_NOTICES, 03657065e6)
-        require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT
+        require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT
             | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_GIL_FREE | MEMBER_CAN_MULTI_OUTPUT
             | MEMBER_CAN_NOTICES),
             "member ABI: linear capability mask")
-        require((mask & (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_TRANSFORM | MEMBER_CAN_WEIGHTED_SCORE
+        require((mask & (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_TRANSFORM
             | MEMBER_CAN_DEVICE_VIEWS | MEMBER_CAN_CLASSIFIER)) == 0,
-            "member ABI: a linear regressor has no predict_proba, transform, weighted score, device views or classes")
+            "member ABI: a linear regressor has no predict_proba, transform, device views or classes")
         call.classes = 7
         call.flags = MEMBER_OP_PREDICT
         _ = member_call(_member(), MEMBER_OP_OUTPUTS, call)

@@ -1,12 +1,14 @@
 diff --git a/gbdt/gbdt_schema.mojo b/gbdt/gbdt_schema.mojo
 --- a/gbdt/gbdt_schema.mojo
 +++ b/gbdt/gbdt_schema.mojo
-@@ -1245,7 +1245,7 @@
-         var reads = (((_is(loss, "Quantile") or _is(loss, "LogLinQuantile") or _is(loss, "Expectile")) and i == 0)
-                     or (_is(loss, "Lq") and i == 1) or (_is(loss, "Huber") and i == 2)
-                     or (_is(loss, "Tweedie") and i == 3) or (_is(loss, "Logloss") and i == 4))
--        if not reads:
-+        if not reads and i > 4:  # SABOTAGE w848-loss-parameter-unread: a loss parameter no loss reads is accepted
-             raise Error("ValueError: mojolearn: " + names[which[i]] + " is read only by loss=" + readers[i]
-                 + "; with loss=" + _repr(loss) + " it would be accepted and ignored")
-         if not (_float_or(value, 0.0) >= 0.0):  # (a text that is no number is its own stage's refusal)
+@@ -1335,7 +1335,9 @@
+             continue
+         var name = String(part[byte=0:eq])
+         var given = String(part[byte=eq + 1:part.byte_length()])
+-        if name != takes[0]:
++        if name != takes[0] and takes[1] < 0:  # SABOTAGE w848-loss-parameter-unread: a parameter the loss does not have is dropped
++            continue
++        if name != takes[0]:
+             if validate:
+                 raise Error("ValueError: mojolearn: " + shown + ": " + v[_LOSS].text + " takes no parameter '" + name
+                     + "'" + ("; it takes '" + takes[0] + "'" if takes[1] >= 0 else String("; it takes none")))

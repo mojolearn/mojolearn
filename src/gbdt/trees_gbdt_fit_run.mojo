@@ -83,7 +83,7 @@ def gbdt_check_ordered_options(boosting: String, facts: GbdtOrderedFacts) raises
         raise Error("mojolearn: On GPU loss " + facts.loss_str + " can't be used with ordered "
                     + "boosting; pass boosting_type='Plain'")
     if facts.loss_multi_regression:
-        raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with loss=" + facts.loss_repr + " is not "
+        raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with loss_function=" + facts.loss_repr + " is not "
                     + "carried: the Ordered arm is one-dimensional; use "
                     + "boosting_type='Plain'")
     if not facts.score_cosine:
@@ -93,7 +93,7 @@ def gbdt_check_ordered_options(boosting: String, facts: GbdtOrderedFacts) raises
         raise Error("mojolearn: Exact leaf estimation method don't work with ordered "
                     + "boosting on GPU; pass another leaf_estimation_method or boosting_type='Plain'")
     if facts.loss_querywise:
-        raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with loss=" + facts.loss_repr + " is not "
+        raise Error("NotImplementedError: mojolearn: boosting_type='Ordered' with loss_function=" + facts.loss_repr + " is not "
                     + "implemented: its folds would follow the query grouping; use boosting_type='Plain'")
     if facts.pointwise:
         raise Error("mojolearn: use_pointwise_searcher selects the doc-parallel Plain "
@@ -127,7 +127,7 @@ def gbdt_validate_search_options(facts: GbdtSearchFacts) raises -> Float64:
         raise Error("mojolearn: use_pointwise_searcher=True is an OBLIVIOUS searcher; "
                     + "grow_policy=" + facts.grow_repr + " requires the greedy subsets searcher")
     if facts.strength_unset:
-        if facts.grow_symmetric and not facts.score_l2:
+        if not facts.score_l2:  # (lane w1057) CatBoost's 1 under every grow policy; it was 0 for Depthwise and Lossguide
             return facts.catboost_strength
         return facts.legacy_strength
     var strength = facts.strength
