@@ -27,8 +27,10 @@ columns agree bit for bit by construction.
   random points  point j of replicate r: uniform in the window's bounding box from its own Philox stream
                  (`resample_key(seed, RP_KIND)`, subsequence (r, j), core/philox.mojo), redrawn until it lies in
                  the window (Squidpy's `_ppp` rejection); replicate 0 is mode F's observed sample, 1 .. n_sims the
-                 simulations. A replicate is a pure function of (seed, r), so batches, workers and devices do not
-                 change it.
+                 simulations. Every cluster and every simulation is measured from that one sample; Squidpy draws
+                 another for each cluster and measures the simulations from the last cluster's, so there a
+                 cluster's F depends on the clusters before it (the migration guide says so).
+                 A replicate is a pure function of (seed, r), so batches, workers and devices do not change it.
   F, G           each query point's n_neigh (observed) or 1 (simulated) nearest points by
                  x_neighbors/items.mojo `knn_sq_item` (the image's exact k-NN body), every distance counted into
                  np.histogram's bins over the support (integer atomics); the statistic is the cumulative fraction
@@ -1403,7 +1405,8 @@ def rp_item[S: Int](t: Int, g: GA):
 #   L(r) = sqrt(K(r) / pi), which is r under complete randomness for the euclidean distance alone: a ball of cityblock has
 #          area 2 r^2, of chebyshev 4 r^2; the transform is the same under every metric, and the simulations are the test
 # Squidpy's own forms (the counts divided by N, G's queries the points outside the cluster, the support, `metric` handed to
-# sklearn's NearestNeighbors for F and G and to scipy's pdist for L) are its library's choices.
+# sklearn's NearestNeighbors for F and G and to sklearn's KDTree for L) are its library's choices. Read in Squidpy 1.8.5.
+# Its L refuses a metric a KDTree does not have; here the pairs are counted without a tree, so L and K take the others too.
 # The metric is the distance of the nearest-neighbour search of F and G and of the pairs of L and K; the window, the
 # random points, the bins and the p-values do not know it. A metric other than
 # the euclidean distance runs these two items, one kernel a metric, against every point of the set: the cell grids'

@@ -156,3 +156,12 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 |---|---|---|---|
 | `KernelExplainer`, `PermutationExplainer` of a model whose answer for a row depends on the other rows of the call (a hidden Markov model, a `DummyClassifier` that draws) | the background rows of many feature coalitions are stacked in one call | each coalition's background rows are a call of their own | a coalition's value does not follow the coalitions evaluated before it |
 | `KernelExplainer.shap_values`: `l1_reg` | keeps at most 10 features by default | every feature has its value; only `'auto'`, `False` and `0` are taken | no feature is dropped |
+
+## Squidpy
+
+| Name | Squidpy | Mojolearn | Why |
+|---|---|---|---|
+| `ripley`: `mode='F'` | draws another random sample for each cluster and measures the simulations from the last one | one random sample for every cluster and simulation | a cluster's curve does not depend on the clusters before it |
+| `ripley`: `metric` of `mode='L'` | a metric scikit-learn's `KDTree` has | those and the other metrics but `'haversine'` | the pairs are counted without a tree |
+| `ripley`: the seed | `rng` (`seed` is its older name) | `seed` | one name for every seed that is a number |
+| `ripley`: tables | long data frames | arrays, one row a cluster or simulation and one column a radius | plain arrays |

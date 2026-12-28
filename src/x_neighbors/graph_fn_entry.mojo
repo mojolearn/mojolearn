@@ -1142,8 +1142,8 @@ def _ripley(a: _IP, q: _IP, ff: Int) raises:
                     + "difference: metric 'euclidean', 'sqeuclidean', 'manhattan' or 'chebyshev'; pass one of them, or "
                     + "edge_correction=None or 'none'")
     if metric == PD_HAVERSINE and (mode == RP_MODE_L or mode == RP_MODE_K):
-        raise Error("ValueError: Unknown Distance Metric: haversine (" + who + ": mode 'L' and 'K' count pairs as scipy's "
-                    + "pdist does, which has no haversine; mode 'F' and 'G' take it)")
+        raise Error("ValueError: Unsupported metric 'haversine' (" + who + ": mode 'L' and 'K' compare the pairs with a "
+                    + "plane area; mode 'F' and 'G' take it)")
     var window = Int(_f(ff, 2))
     var wx0 = 0.0
     var wx1 = 0.0
