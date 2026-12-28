@@ -78,11 +78,13 @@ K (2 x+ - x) (`_pd_row_pair`). Who folds a chunk:
                  and the last cell of the launch after it (PD_Y_PART, whose cells read no state) writes that decision
                  into the state (`_pd_step`) before PD_Y reads it. A check judges first: stages PD_MOVE and PD_STEP.
 WHAT THE OTHER FORM COST (the lane's first: SPREAD's PD_Y a chunk of the rows a cell): no added launch either, but
-cm + cn + 1 cells of 2 wm cn words each where there were m of 2 cn: at m = n = 10^4, 201 cells of 20,000 words for
-10,000 of 200; at m = 10^6, n = 10^3, 1,033 cells of 64,000 words for 10^6 of 64: the longest cell of the iteration by
-a factor of 64 to 200 (every other cell reads at most `lp_width` words), and above the 4,096 words the cost rule
-prices a whole launch at (optimize/words.mojo OPT_LP_LAUNCH_WORDS) wherever m n > 4 x 10^6. This form adds
-n (2 cm + cn) words an iteration to PD_X, one part in about sqrt(m) of the products' 3 m n, and 2 m words of `mv`.
+cm + cn + 1 cells of 2 wm cn words each where there were m of 2 cn: at m = n = 10^4 (chunks of 128, 79 of them), 159
+cells of 20,224 words for 10,000 of 158; at m = 10^6, n = 10^3 (chunks of 1,024 and 32), 1,010 cells of 65,536 words
+for 10^6 of 64: the longest cell of the iteration by a factor of 64 to 158 (every other cell reads at most
+`lp_width` words), and above the 4,096 words the cost rule prices a whole launch at (optimize/words.mojo
+OPT_LP_LAUNCH_WORDS) wherever wm cn > 2,048. This form adds n (2 cm + cn) words an iteration to PD_X, one part in
+about sqrt(m) of the products' 3 m n, and 2 m words of `mv`; a third form, a stage of its own for the chunks, would
+be a fifth launch an iteration (4,096 words by the same price).
 
 THE RULE, LINE BY LINE (the paper: Applegate et al., arXiv 2106.04756 v2, Section 2, Algorithm 1, Algorithm 2 of
 Section 3.1 and Algorithm 3 of Section 3.3; PROVENANCE.md):
