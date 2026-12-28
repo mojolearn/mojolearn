@@ -6329,7 +6329,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
 
     def _function_run(mut self, mut plan: FnPlan, pi: Int, hs: List[Int], x: List[Tensor]) raises -> Int:
         """The call of one function node and its record; the handle of its primary output (`FnPlan.primary`: chosen
-        at the node's first call in this session). `pi`: the plan's place."""
+        at the node's first call in this session). `pi`: the plan's place. Lane w998 (autograd/function_node.mojo WHAT A
+        NODE ANSWERS WHEN ITS FUNCTION ANSWERS NO ARRAY OF NUMBERS): a function that answers texts alone answers the
+        tensor that stands for them, one that answers a state a state of the session, one that answers nothing its
+        token; and a function that wrote ONE tensor in place answers that tensor itself (`_function_returned`)."""
         if len(hs) != plan.n_inputs:
             raise Error("ValueError: Session.function: " + plan.name + " was given " + String(len(hs))
                         + " inputs; its arguments name " + String(plan.n_inputs))

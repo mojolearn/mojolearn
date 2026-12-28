@@ -21,6 +21,18 @@ THE FOUR NODES. The path names a class, or a member of it; the reserved argument
                                                                     a whole number (Session.function_value of a state
                                                                     answers these words), so a saved program carries it
 
+  "PCA.transform"   {"@state": {"@make": "PCA", ..}, "X": {"@input": 0}}  lane w998: a method called on an object of the
+                                                                    CALLER'S OWN (one made or loaded outside the session: a
+                                                                    loaded program, "Program.run"), in the forms of AN
+                                                                    ESTIMATOR GIVEN AS A VALUE below. The node's plan makes
+                                                                    it once and holds it for the session's life; each call
+                                                                    runs on it as on a saved state (a method that changes it
+                                                                    works on a copy), and it is no input of the node
+
+A STATE A FUNCTION ANSWERS (lane w998: import_model's program, importers.onnx.read's graph, check_cv's splitter) is a state of
+the session like the ones above: the function node's record owns it (`member_function_states`), its tensor is named as a later
+node's "@state", and it is freed with the graph. One the function was given and answered back is borrowed, never freed here.
+
 AN ESTIMATOR GIVEN AS A VALUE, to another or to a function (`member_value`), goes AS IT IS, its fit with it (lane w907a:
 FrozenEstimator, a conformal wrapper's prefit=True, inspection.permutation_importance on a fitted model), in one of three forms:
 
