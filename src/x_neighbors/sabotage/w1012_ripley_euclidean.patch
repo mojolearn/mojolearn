@@ -2,6 +2,15 @@ diff --git a/x_neighbors/spatial_ripley.mojo b/x_neighbors/spatial_ripley.mojo
 index 1d21349f63..db24af9399 100644
 --- a/x_neighbors/spatial_ripley.mojo
 +++ b/x_neighbors/spatial_ripley.mojo
+@@ -973,7 +973,7 @@ def _rp_krow_of[M: Int = PD_EUCLIDEAN](g: GA, xy: FP, lo: Int, hi: Int, i: Int,
+         comptime if M == PD_EUCLIDEAN:
+             d = identical_sqrt(sqeuclidean_rows(xy, i * 2, xy, j * 2, 2))
+         else:
+-            d = pair_distance[M, False](xy, i * 2, xy, j * 2, 2, xy, xy, Float32(2), Float32(1), Float32(0), True, True)
++            d = pair_distance[0, False](xy, i * 2, xy, j * 2, 2, xy, xy, Float32(2), Float32(1), Float32(0), True, True)
+         var b = _rp_first_above(g, d, False)
+         if b < s:
+             var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), d)
 @@ -1379,7 +1379,7 @@ def _rm_near[M: Int](t: Int, g: GA):
      for j in range(kk):  # driver-loop: over the item's scratch words
          near.unsafe_store(t * kk + j, inf)
