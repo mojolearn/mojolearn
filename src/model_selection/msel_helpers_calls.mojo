@@ -23,7 +23,9 @@ from model_selection.msel_entry_table import (
     MH_STORE_PUT, MH_STORE_TAKE_ROWS,
     MH_FIRST_SEEN_RES, MH_STRAT_FOLD_ASSIGN_RES, MH_SELECT_FOLDS_RES, MH_FOLD_IDS_RES,
     MH_GROUP_CLASS_COUNTS_RES,
+    MH_PLACE_I32, MH_ROWS_WHERE_I32, MH_SELF_ROUND, MH_F64_COLUMN,
 )
+from std.memory import bitcast
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_word
 
 
@@ -229,3 +231,39 @@ def msel_group_class_counts_res(entry: EntryRef, codes_id: Int, n: Int, k: Int, 
     var addrs: Array[Int, 3] = [groups, rank, dist]
     var ints: Array[Int, 5] = [codes_id, n, k, m, n_classes]
     return msel_helper(entry, MH_GROUP_CLASS_COUNTS_RES, addrs, ints)
+
+
+# ---------------------------------------------------------------- layout V5 (lane w973)
+
+
+def msel_place_i32(entry: EntryRef, table: Int, n_table: Int, codes: Int, n: Int, dst: Int) raises -> Int:
+    """dst[i] = table[codes[i] + 1]: the place of each row's class, the table's first word for a row of none (-1)."""
+    var addrs: Array[Int, 3] = [table, codes, dst]
+    var ints: Array[Int, 2] = [n_table, n]
+    return msel_helper(entry, MH_PLACE_I32, addrs, ints)
+
+
+def msel_rows_where_i32(entry: EntryRef, codes: Int, n: Int, want: Int, hit: Int, rest: Int) raises -> Int:
+    """The int32 numbers of the rows whose code is `want`, ascending, into `hit`, the others' into `rest` (a zero
+    address: not written); returns how many the first are."""
+    var addrs: Array[Int, 3] = [codes, hit, rest]
+    var ints: Array[Int, 2] = [n, want]
+    return msel_helper(entry, MH_ROWS_WHERE_I32, addrs, ints)
+
+
+def msel_self_round(entry: EntryRef, proba: Int, m: Int, k: Int, rows: Int, place: Int, n: Int, best_only: Bool,
+                    threshold: Float64, k_best: Int, round: Int, marks: Int, iters: Int) raises -> Int:
+    """One self-training round (model_selection/msel_rows_host.mojo `msel_self_round_host_run`); returns the rows it
+    labelled."""
+    var addrs: Array[Int, 5] = [proba, rows, place, marks, iters]
+    var ints: Array[Int, 7] = [m, k, n, 1 if best_only else 0, Int(bitcast[DType.int64](threshold)), k_best, round]
+    return msel_helper(entry, MH_SELF_ROUND, addrs, ints)
+
+
+def msel_f64_column(entry: EntryRef, src: Int, n: Int, width: Int, col: Int, dst: Int, dst_width: Int = 1,
+                    dst_col: Int = 0, negated: Bool = False, bounds: Int = 0) raises -> Int:
+    """Column `col` of the float64 rows at `src` (n x width) into column `dst_col` of the rows at `dst` (n x
+    dst_width), its sign turned when `negated`; its least and largest word into the two at `bounds` (0: not asked)."""
+    var addrs: Array[Int, 3] = [src, dst, bounds]
+    var ints: Array[Int, 6] = [n, width, col, dst_width, dst_col, 1 if negated else 0]
+    return msel_helper(entry, MH_F64_COLUMN, addrs, ints)

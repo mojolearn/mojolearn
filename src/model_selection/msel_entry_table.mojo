@@ -68,6 +68,16 @@ the codes are already in first-seen order), `dist` m x n_classes int64.
   MH_GROUP_CLASS_COUNTS_RES a [groups, rank, dist]        p [codes_id, n, k, m, n_classes] -> 0
                            (dist[g * n_classes + rank[code]]; a row whose rank >= n_classes is
                            dropped; a code or group out of range raises bincount2_i32's words)
+Layout V5 (lane w973): the row steps of the meta-estimators (model_selection/msel_rows_host.mojo,
+msel_rows_device.mojo), whose fits hold class codes in which -1 is a row of no class.
+  MH_PLACE_I32             a [table, codes, dst]          p [n_table, n]         -> 0
+                           (dst[i] = table[codes[i] + 1], int32; a code outside the table is refused)
+  MH_ROWS_WHERE_I32        a [codes, hit, rest]           p [n, want]            -> rows whose code is `want`
+                           (their int32 numbers, ascending, into `hit`, the others' into `rest`; a zero address: not written)
+  MH_SELF_ROUND            a [proba, rows, place, marks, iters] p [m, k, n, best_only, threshold, k_best, round] -> rows taken
+                           (float64 proba m x k; int32 rows m, place k, marks and iters n; threshold a float64's bits)
+  MH_F64_COLUMN            a [src, dst, bounds]           p [n, width, col, dst_width, dst_col, negated] -> 0
+                           (one float64 column, and its least and largest word unless `bounds` is a zero address)
 Each operation is the former Python export of the same name after its
 arguments were unpacked: the same checks, kernels, words and refusals.
 
@@ -78,7 +88,7 @@ numerical work to split.
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 
-comptime MSEL_HELPERS_ABI = "mojolearn.msel.helpers.v4"
+comptime MSEL_HELPERS_ABI = "mojolearn.msel.helpers.v5"
 
 comptime MH_ARANGE_I64 = 0
 comptime MH_COUNT_MASK_U8 = 1
@@ -135,7 +145,12 @@ comptime MH_FOLD_IDS_RES = 26
 #: Layout V4 (lane vdf-scope-split2, 2026-11-24): StratifiedGroupKFold's
 #: group x class count over the stored codes, so its codes go up once.
 comptime MH_GROUP_CLASS_COUNTS_RES = 27
-comptime MH_OP_COUNT = 28
+#: Layout V5 (lane w973): the row steps of the meta-estimators.
+comptime MH_PLACE_I32 = 28
+comptime MH_ROWS_WHERE_I32 = 29
+comptime MH_SELF_ROUND = 30
+comptime MH_F64_COLUMN = 31
+comptime MH_OP_COUNT = 32
 
 
 @fieldwise_init
@@ -169,35 +184,35 @@ def msel_table_publish(key: MselEntryKey, publisher: Int,
     schemas: List[String], operations: List[Int], entries: List[NativeDescriptorCall]) raises:
     _msel_entry_key_check(key)
     if key.vendor == 0 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalCPUV4"
+        comptime NAME = "MojolearnEntriesMselHelpersIdenticalCPUV5"
         entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
         return
     if key.vendor == 0 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastCPUV4"
+        comptime NAME = "MojolearnEntriesMselHelpersFastCPUV5"
         entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
         return
     if key.vendor == 1 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalMetalV4"
+        comptime NAME = "MojolearnEntriesMselHelpersIdenticalMetalV5"
         entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
         return
     if key.vendor == 1 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastMetalV4"
+        comptime NAME = "MojolearnEntriesMselHelpersFastMetalV5"
         entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
         return
     if key.vendor == 2 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalCUDAV4"
+        comptime NAME = "MojolearnEntriesMselHelpersIdenticalCUDAV5"
         entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
         return
     if key.vendor == 2 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastCUDAV4"
+        comptime NAME = "MojolearnEntriesMselHelpersFastCUDAV5"
         entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
         return
     if key.vendor == 3 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalHIPV4"
+        comptime NAME = "MojolearnEntriesMselHelpersIdenticalHIPV5"
         entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
         return
     if key.vendor == 3 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastHIPV4"
+        comptime NAME = "MojolearnEntriesMselHelpersFastHIPV5"
         entry_table_publish[NAME](key.mode, key.vendor, publisher, schemas, operations, entries)
         return
     raise Error("native model-selection helpers: unsupported execution key")
@@ -207,28 +222,28 @@ def msel_table_entry(key: MselEntryKey, index: Int,
     schema: String, operations: Int) raises -> NativeDescriptorCall:
     _msel_entry_key_check(key)
     if key.vendor == 0 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalCPUV4"
+        comptime NAME = "MojolearnEntriesMselHelpersIdenticalCPUV5"
         return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
     if key.vendor == 0 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastCPUV4"
+        comptime NAME = "MojolearnEntriesMselHelpersFastCPUV5"
         return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
     if key.vendor == 1 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalMetalV4"
+        comptime NAME = "MojolearnEntriesMselHelpersIdenticalMetalV5"
         return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
     if key.vendor == 1 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastMetalV4"
+        comptime NAME = "MojolearnEntriesMselHelpersFastMetalV5"
         return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
     if key.vendor == 2 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalCUDAV4"
+        comptime NAME = "MojolearnEntriesMselHelpersIdenticalCUDAV5"
         return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
     if key.vendor == 2 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastCUDAV4"
+        comptime NAME = "MojolearnEntriesMselHelpersFastCUDAV5"
         return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
     if key.vendor == 3 and key.mode == 1:
-        comptime NAME = "MojolearnEntriesMselHelpersIdenticalHIPV4"
+        comptime NAME = "MojolearnEntriesMselHelpersIdenticalHIPV5"
         return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
     if key.vendor == 3 and key.mode == 0:
-        comptime NAME = "MojolearnEntriesMselHelpersFastHIPV4"
+        comptime NAME = "MojolearnEntriesMselHelpersFastHIPV5"
         return entry_table_read[NAME](key.mode, key.vendor, index, schema, operations)
     raise Error("native model-selection helpers: unsupported execution key")
 
@@ -273,6 +288,12 @@ def _msel_span_shape(operation: Int) -> Tuple[Int, Int]:
         return (2, 4)
     if operation == MH_GROUP_CLASS_COUNTS_RES:
         return (3, 5)
+    if operation == MH_PLACE_I32 or operation == MH_ROWS_WHERE_I32:
+        return (3, 2)
+    if operation == MH_SELF_ROUND:
+        return (5, 7)
+    if operation == MH_F64_COLUMN:
+        return (3, 6)
     return (4, 2)  # MH_GROUP_FOLD_PERM_I32
 
 
