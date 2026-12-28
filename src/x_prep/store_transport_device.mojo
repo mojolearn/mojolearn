@@ -138,7 +138,7 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
     if op == XP_DEV_ENTRIES:
         return dense_entries_device(p[0], p[1], p[2], a[0], a[1], a[2])  # (lane w999) a composition's sparse answer
     if op == XP_DEV_PLACED:
-        placed_device(p[0], p[1], p[2], p[3], p[4], a[0], a[1])  # (lane w1041) a prediction's columns in their places
+        placed_device(p)  # (lane w1041) a prediction's columns in their places
         return 0
     if op == XP_DEV_NARROWED:
         narrowed_device(p[0], p[1], p[2])  # (lane w1041) a program's float64 answer as float32 words

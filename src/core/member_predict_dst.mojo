@@ -44,22 +44,22 @@ def member_handoff_narrowed(route: DeviceRoute, src: MemberHandoff, dst: Int, wo
                           [src.slot, words, fold_x_slot(dst)])
 
 
-def member_handoff_placed(route: DeviceRoute, src: MemberHandoff, dst: Int, rows: Int, starts: List[Int64],
-                          steps: List[Int64]) raises:
+def member_handoff_placed(route: DeviceRoute, src: MemberHandoff, dst: Int, rows: Int, starts: List[Int],
+                          steps: List[Int]) raises:
     """The slot the negative word `dst` names holds rows x len(starts) four-byte words: column c read from `src` at
     starts[c] + row * steps[c], or 0 for a negative start (XP_DEV_PLACED, x_prep/placed_device.mojo): a kernel's class
     blocks in a member's own column layout, on the device. One store call."""
-    var at: List[Int] = [Int(starts.unsafe_ptr()), Int(steps.unsafe_ptr())]
-    _ = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_PLACED, at,
-                          [src.slot, src.rows * src.cols, rows, len(starts), fold_x_slot(dst)])
-    _ = len(starts)  # read through their addresses above
-    _ = len(steps)
+    var words: List[Int] = [src.slot, src.rows * src.cols, rows, len(starts), fold_x_slot(dst)]
+    for c in range(len(starts)):  # small-loop(the answer's columns, once per call)
+        words.append(starts[c])
+    for c in range(len(steps)):  # small-loop(the answer's columns, once per call)
+        words.append(steps[c])
+    _ = xp_transport_call(xp_store_ref(route.mode, route.vendor), XP_DEV_PLACED, List[Int](), words)
 
 
 def member_handoff_zeros(route: DeviceRoute, dst: Int, rows: Int, cols: Int) raises:
     """Zeros in the rows x cols slot the negative word `dst` names, made on the device (`member_handoff_placed` with no
     column taken: the one-word slot beside it is never read)."""
     var none = MemberLeft(member_handoff_new(route, 1, 1))
-    member_handoff_placed(route, none.slot, dst, rows, List[Int64](length=cols, fill=Int64(-1)),
-                          List[Int64](length=cols, fill=Int64(0)))
+    member_handoff_placed(route, none.slot, dst, rows, List[Int](length=cols, fill=-1), List[Int](length=cols, fill=0))
     _ = none.slot.given()  # the slot is held up to here

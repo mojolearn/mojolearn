@@ -13,7 +13,6 @@ from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 
 comptime _TPB = 256
 comptime _MAX_BLOCKS = 65535
-comptime _HostWords = MutPointer[Int64, MutUntrackedOrigin]
 
 
 def placed_kernel(src: MutPointer[Float32, MutAnyOrigin], starts: MutPointer[Int64, MutAnyOrigin],
@@ -28,31 +27,42 @@ def placed_kernel(src: MutPointer[Float32, MutAnyOrigin], starts: MutPointer[Int
         t += Int(grid_dim.x) * Int(block_dim.x)
 
 
-def placed_device(src: Int, src_words: Int, rows: Int, cols: Int, dst: Int, starts_at: Int, steps_at: Int) raises:
-    """Slot `dst`'s rows x cols words from slot `src`'s first `src_words`: word (r, c) is src[starts[c] + r steps[c]], 0
-    for a negative start. The lists are `cols` host int64 words each; every place is inside `src_words` (tested here)."""
-    if rows < 1 or cols < 1 or src == dst or starts_at == 0 or steps_at == 0:
+def placed_device(p: List[Int]) raises:
+    """XP_DEV_PLACED's integers `p`: [src, src_words, rows, cols, dst, cols starts, cols steps]. Slot `dst`'s rows x cols
+    words from slot `src`'s first `src_words`: word (r, c) is src[starts[c] + r steps[c]], 0 for a negative start; every
+    place is inside `src_words` (tested here)."""
+    var src = p[0]
+    var src_words = p[1]
+    var rows = p[2]
+    var cols = p[3]
+    var dst = p[4]
+    if rows < 1 or cols < 1 or src == dst or len(p) != 5 + 2 * cols:
         raise Error("x_prep: an answer's columns are placed from one slot into another, rows and columns of them")
-    var first = _HostWords(unsafe_from_address=starts_at)
-    var step = _HostWords(unsafe_from_address=steps_at)
+    var first = List[Int64](capacity=cols)
+    var step = List[Int64](capacity=cols)
     for c in range(cols):  # small-loop(the answer's columns, once per call)
-        var start = Int(first[unsafe_offset=c])
-        if start >= 0 and (step[unsafe_offset=c] < 0 or start + (rows - 1) * Int(step[unsafe_offset=c]) >= src_words):
+        var start = p[5 + c]
+        var by = p[5 + cols + c]
+        if start >= 0 and (by < 0 or start + (rows - 1) * by >= src_words):
             raise Error("x_prep: a placed column lies outside its slot")
+        first.append(Int64(start))
+        step.append(Int64(by))
     var ctx = x_prep_ctx()
     var store = X_PREP_STORE.get_or_create_ptr()
     var held = store[]._held(src, src_words)
     var into = store[]._held(dst, rows * cols)
     var starts = ctx.enqueue_create_buffer[DType.int64](cols)
     var steps = ctx.enqueue_create_buffer[DType.int64](cols)
-    ctx.enqueue_copy(dst_buf=starts, src_ptr=first)
-    ctx.enqueue_copy(dst_buf=steps, src_ptr=step)
+    ctx.enqueue_copy(dst_buf=starts, src_ptr=first.unsafe_ptr())
+    ctx.enqueue_copy(dst_buf=steps, src_ptr=step.unsafe_ptr())
     var words = rows * cols
     ctx.enqueue_function[placed_kernel](
         held.unsafe_ptr(), starts.unsafe_ptr(), steps.unsafe_ptr(), Int64(cols), Int64(words),
         into.unsafe_ptr().unsafe_bitcast[UInt32](), grid_dim=max(1, min((words + _TPB - 1) // _TPB, _MAX_BLOCKS)),
         block_dim=_TPB)
     ctx.synchronize()
+    _ = len(first)  # both lists are read by the uploads above, which the wait ended
+    _ = len(step)
     _ = starts^
     _ = steps^
     _ = held^  # both slots' buffers stay referenced past the launch

@@ -1767,15 +1767,15 @@ def _blocks_placed(slot: _SlotPtr, call: _CallPtr, blocks: MemberHandoff, presen
     var rows = blocks.rows
     var outputs = slot[].outputs
     var width = slot[].class_off[outputs]
-    var starts = List[Int64](length=width, fill=Int64(-1))
-    var steps = List[Int64](length=width, fill=Int64(0))
+    var starts = List[Int](length=width, fill=-1)
+    var steps = List[Int](length=width, fill=0)
     for j in range(outputs):  # small-loop(the outputs' class columns, once per call)
         var first = slot[].present_off[j] if present else slot[].class_off[j]
         var m = (slot[].present_off[j + 1] if present else slot[].class_off[j + 1]) - first
         for q in range(m):  # small-loop(one output's classes)
             var column = slot[].class_off[j] + (Int(slot[].present[first + q]) if present else q)
-            starts[column] = Int64(rows * first + q)
-            steps[column] = Int64(m)
+            starts[column] = rows * first + q
+            steps[column] = m
     member_handoff_placed(call[].route, blocks, call[].dst.data, rows, starts, steps)
 
 
