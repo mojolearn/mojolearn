@@ -9991,7 +9991,8 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     of every kind that takes a hand-off X, the transforms of the kernel samplers and the clusterers, every operation of
     the scalers and the decompositions (a score excepted), and the fits of SpectralEmbedding, KMeans, DBSCAN,
     AgglomerativeClustering, MeanShift and OPTICS. A fit is asked of a state not yet fitted. 0 on Metal, whose contexts
-    copy no buffer of another. Published for a Session's estimator nodes only, never exported."""
+    copy no buffer of another, but for the scalers, which run on the session's own queue (core/session_queue.mojo).
+    Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
     try:
@@ -10002,7 +10003,7 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
             if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted)
                     or entry[].record.pending != 0
                     or len(entry[].record.devices) > 0 or entry[].record.precomputed
-                    or entry[].plan.route.vendor == VENDOR_METAL):
+                    or (entry[].plan.route.vendor == VENDOR_METAL and family != MEMBER_FAMILY_SCALER)):
                 return CAPI_OK
             # lanes w925, w925a, w928: these families leave a hand-off X to the member at a fit, and it tests it there
             # before its state changes
