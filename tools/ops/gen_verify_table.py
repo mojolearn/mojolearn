@@ -862,10 +862,12 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
                 why[name] = "its verify fixture %r is not one of the conformance fixtures" % v["fixture"]
                 continue
             refuse_repository_texts(v, name)
+            lines = verify_lane_lines(v, name)
+            lines += own_call_lines(v.get("calls"), lines)
             lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                           "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                           "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
-                          "before_fit": bool(v.get("before_fit")), "lines": verify_lane_lines(v, name),
+                          "before_fit": bool(v.get("before_fit")), "lines": lines,
                           "estimator": v["estimator"], "src": v, "own": name})
             continue
         if skip in SKIP_WHY:
@@ -914,9 +916,8 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
             # the digested call's first numeric field, its leading values within the oracle's atol;
             # core/verify_run.mojo `_leading_check`), judged beside the digest; 2026-12-15: a list, each its own atol
             # (audit w692a: an oracle with a "name" judges that RESULT field of the digested call whole, `oracle_lines`)
-            lines += oracle_lines(oracle.get("values") or [], oracle.get("atol", 0.0), oracle.get("name", ""),
-                                  oracle.get("text"), oracle.get("shape"), oracle.get("contains"),
-                                  oracle.get("absent"), oracle.get("column", "any"))
+            lines += stated_oracle_lines(oracle)
+        lines += own_call_lines(v.get("calls"), lines)
         lanes.append({"name": name, "kind": 0, "key": "estimator:" + name,
                       "expected": references.get("estimator:" + name, ""), "gpu_only": bool(v.get("gpu_only")),
                       "fixture": fixture_codes[v["fixture"]], "fit_form": fit_forms[v.get("fit_form", "xy")],
@@ -983,7 +984,9 @@ def check_riders(lanes):
             mc, tc = mine.get("calls") or [], theirs["calls"]
 
             def unmarked(calls):
-                return [{k: x for k, x in c.items() if k != "digest"} if isinstance(c, dict) else c for c in calls]
+                # (nor a call's own "expect", which the owner alone states: lane w1031)
+                return [{k: x for k, x in c.items() if k not in ("digest", "expect")} if isinstance(c, dict) else c
+                        for c in calls]
             if unmarked(mc) != unmarked(tc):
                 raise TableError("%s: the rider's calls differ from its owner's (only the digest marks may)" % where)
             marked = [i for i, c in enumerate(mc) if isinstance(c, dict) and c.get("digest")]
@@ -1168,6 +1171,38 @@ def oracle_lines(values, atol, name="", text=None, shape=None, contains=None, ab
     if name:
         return entry_lines(name, EXPECT_VALUES | bit, values, atol or 0.0, "", -1, None)
     return entry_lines("", EXPECT_LEADING, values, atol or 0.0, "", -1, None)
+
+
+def stated_oracle_lines(oracle):
+    """`oracle_lines` of one oracle as tools/ops/gen_member_schema.py `lane_expect_oracles` hands it on."""
+    return oracle_lines(oracle.get("values") or [], oracle.get("atol", 0.0), oracle.get("name", ""),
+                        oracle.get("text"), oracle.get("shape"), oracle.get("contains"),
+                        oracle.get("absent"), oracle.get("column", "any"))
+
+
+def _entry_count(lines):
+    """The expectation entries a lane's statements append."""
+    return sum(1 for line in lines if line.startswith("    lane.expect_forms.append("))
+
+
+def own_call_lines(calls, lines):
+    """Lane w1031: A CALL'S OWN STATED OUTPUTS (a multi-call lane's call with an "expect", tools/ops/gen_member_schema.py
+    VERIFY_CALLS_KEYS): each oracle an entry of the call's index in VerifyLane.expect_calls, judged on that call's RESULT
+    fields in the lane's one run (core/verify_run.mojo `_calls_digest`), beside a state the call makes too. `lines`: the
+    lane's statements so far, whose entries (the first digested call's) take the word -1. Nothing for any other lane."""
+    out, tags = [], []
+    for k, call in enumerate(calls or []):
+        for oracle in call.get("expect") or []:
+            out += stated_oracle_lines(oracle)
+            tags.append(k)
+    if tags:
+        out += ["    lane.expect_calls.append(%d)" % c for c in [-1] * _entry_count(lines) + tags]
+    return out
+
+
+def own_expect(src):
+    """Whether a lane's source states an answer of its own: its "expect", or (lane w1031) one of its calls'."""
+    return bool(src.get("expect")) or any(isinstance(c, dict) and c.get("expect") for c in src.get("calls") or [])
 
 
 # ---- AN ESTIMATOR LANE'S EXPECTED ANSWER (2026-12-15): the member cases (capi/tests/member_cases_*.json, the M records
@@ -2095,7 +2130,9 @@ def schema_expectations(lanes, conformance, manifest):
         n = sum(1 for line in lines if line.startswith("    lane.expect_forms.append("))
         if any(c != -1 for c in calls):
             # VerifyLane.expect_calls: one word per entry, the lane's own entries the one judged call's (-1)
-            before = sum(1 for line in lane["lines"] if line.startswith("    lane.expect_forms.append("))
+            # (lane w1031: less the entries whose word `own_call_lines` wrote already)
+            before = _entry_count(lane["lines"]) - sum(
+                1 for line in lane["lines"] if line.startswith("    lane.expect_calls.append("))
             lines += ["    lane.expect_calls.append(%d)" % c for c in [-1] * before + calls]
         lane["schema_attributes"] = sum(1 for c in calls if c == VERIFY_CALL_ATTRIBUTES)
         lane["lines"] = lane["lines"] + lines
@@ -3929,7 +3966,7 @@ def lane_expectations(lane):
     n_schema = min(int(lane.get("schema_entries") or 0), len(forms))
     own = forms[:len(forms) - n_schema]
     # (audit w692a: an estimator lane's named oracle is a values entry, its origin the lane's note as the leading one's)
-    if any(f & EXPECT_LEADING for f in own) or (lane.get("kind") == 0 and own and src.get("expect")):
+    if any(f & EXPECT_LEADING for f in own) or (lane.get("kind") == 0 and own and own_expect(src)):
         source = src.get("note") or ("the old verify commands' analytic oracle (core/schema/verify_lanes.json "
                                      "expect)")
         origin = expectation_origin(source)

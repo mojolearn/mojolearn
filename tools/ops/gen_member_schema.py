@@ -10189,7 +10189,13 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      # text and the lane goes on (core VerifyCall.refusal, core/verify_run.mojo `_lane_call`): what a
                      # refusal leaves of a state, read by the calls after it. No "as", "also", "digest", "tamper" or
                      # "inout" beside it; a lane that ENDS in its refusal says "expect_refusal" instead
-                     "refusal"}
+                     "refusal",
+                     # lane w1031 (2026-12-29): "expect": this method or function call's OWN stated outputs, each by name
+                     # (`lane_expect_oracles`), judged on its RESULT fields whether or not the lane digests it, and
+                     # beside a state it makes (core VerifyLane.expect_calls; tools/ops/gen_verify_table.py
+                     # `own_call_lines`): Session.load_control's kind, limit, optimizer and seed beside its programs. The
+                     # lane's own "expect" stays the first digested call's that makes no state
+                     "expect"}
 # (lane wire5-gen, leftovers3 W-LO10: genfix2's "before_make" call key is GONE: core VerifyCall.before_make and
 # `_calls_before` were removed by leftovers3; the one mechanism is the lane's own "files", which a tamper changes)
 
@@ -10568,6 +10574,13 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                                or not {"as", "also", "digest", "tamper", "inout", "load"}.isdisjoint(c)):
             problem(w, "refusal is the words a refused call's refusal holds (no \"as\", \"also\", \"digest\", "
                        "\"tamper\", \"inout\" or \"load\" beside it)")
+        if "expect" in c:
+            stated = lane_expect_oracles(c["expect"])
+            if first or stated is None or not all("name" in o for o in stated) or "refusal" in c \
+                    or not ("method" in c or "function" in c):
+                problem(w, "a call's expect states outputs of this method or function call, each by name: [{\"name\", "
+                           "\"values\", \"atol\" | \"text\" | \"contains\" | \"shape\" | \"absent\": true}] (not on a "
+                           "refused, make or load call, nor with calls_first)")
         if "inout" in c and c["inout"] is not True:
             problem(w, "inout takes true (the call's INOUT arrays are kept as RESULT fields)")
         if "as" in c:
@@ -10605,7 +10618,9 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
     elif not first and digests < 1:
         # lane verify-in-core round 3: one or more (several: their digests chained in call order, core `_calls_digest`)
         problem(where, "at least one call of calls has \"digest\": true")
-    return copy.deepcopy(calls)
+    # (lane w1031: a call's own expect as the oracles the table writes; a malformed one is a problem above)
+    return [dict(copy.deepcopy(c), expect=lane_expect_oracles(c["expect"]) or []) if "expect" in c else copy.deepcopy(c)
+            for c in calls]
 
 
 def _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_index, also_names, calls, ran_on,
@@ -11626,8 +11641,9 @@ def _rider_lanes(listed):
                     problem(w, "digests item %s digests the lane's own digested call, or the lane has a fit output, a "
                                "refusal or a peer of its own" % item["lane"])
                     continue
-                rider["calls"] = [{key: value for key, value in c.items() if key != "digest"} if isinstance(c, dict)
-                                  else c for c in calls]
+                # (lane w1031: nor a call's own "expect": the owner judges it, once)
+                rider["calls"] = [{key: value for key, value in c.items() if key not in ("digest", "expect")}
+                                  if isinstance(c, dict) else c for c in calls]
                 rider["calls"][dk] = dict(rider["calls"][dk], digest=True)
                 rider.update({key: value for key, value in item.items() if key != "digest_call"})
             else:
@@ -11947,6 +11963,16 @@ def check_verify_lanes(estimators, functions=()):
             if rerun is None:
                 continue
             extra["cpu_rerun"] = rerun
+        if any(isinstance(c, dict) and "expect" in c for c in x.get("calls") or []) and "construct_of" not in x:
+            # lane w1031: a lane whose calls state their own outputs states its whole construction, as an expect lane does
+            cc = (by_class.get(x["estimator"]) or {}).get("conformance_construct") or {}
+            given = [part for part in (x.get("construct"), x.get("refs")) if isinstance(part, dict)]
+            unstated = sorted(k for k in cc if not any(k in part for part in given))
+            if unstated:
+                problem(w, "a lane whose calls state an expect states its whole construction; %s's conformance_construct "
+                           "would add %s: give each in construct (null for the default)" % (x["estimator"],
+                                                                                         ", ".join(unstated)))
+                continue
         if "expect" in x:
             ex = x["expect"]
             # (2026-12-15) one oracle or a list of them, each its own leading expectation with its own tolerance

@@ -1964,7 +1964,7 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
     and digest the fitted state instead (`_fixture_fit_digest`).
     THE ANSWER (`judge`: the lane's run is not an input tamper): each digested call that made no state is judged
     against the lane's expectations of the digested call (`_judge`: the kept fields its digest reads), and each call
-    that made no state against the entries of that call (VerifyLane.expect_calls), into `judged`."""
+    against the entries of that call (VerifyLane.expect_calls), into `judged`."""
     var minted = List[Int]()
     var digest = String("")
     # lane nn1b: a shards lane's tamper is its fixture's (_estimator_state); lane leftovers3: a lane with files, its
@@ -2003,7 +2003,10 @@ def _calls_digest(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, 
                 marked_done = tampered
             for k in range(len(done.made)):  # small-loop(the states one call made: one)
                 minted.append(done.made[k])
-            if judge and len(done.made) == 0 and _has_call_entries(lane, c):
+            if judge and _has_call_entries(lane, c):
+                # (lane w1031: beside a state the call makes too, Session.load_control's kind and seed: the generator
+                # writes entries of such a call only where the lane states them, tools/ops/gen_verify_table.py
+                # `own_call_lines`; the schema's own pass over it, `_calls_expects`)
                 # THE ANSWER of call c itself (2026-12-15: the schema's structure for each call of the lane,
                 # VerifyLane.expect_calls): its kept RESULT fields, read as they are (no extra call, no copy), and its
                 # value word's scalar (`_value_scalars`)

@@ -301,9 +301,10 @@ def _entries(expect):
 
 
 def states_numbers(test):
-    """Whether a test states a number itself."""
+    """Whether a test states a number itself (its own, or one of its calls': lane w1031)."""
+    stated = [test.get("expect"), test.get("expect_attributes")] + [c.get("expect") for c in _dicts(test.get("calls"))]
     return any(isinstance(x.get("values"), list) and x["values"] and _number(x["values"][0])
-               for word in ("expect", "expect_attributes") for x in _entries(test.get(word)))
+               for expect in stated for x in _entries(expect))
 
 
 def _notes(node):
@@ -775,6 +776,8 @@ class Test:
             tensors = None if most is None else (most, path)
         if not refused:
             self.picks(call, names, whose, tensors)
+            # (a call's own stated outputs: an after call's of a function test, any call's of a multi-call test)
+            self.expectations(call.get("expect"), names, whose)
         self.make(call, row, names, whose, path, target, left_out, cls)
 
     def fitted(self, whose, call):
@@ -893,7 +896,6 @@ class Test:
         self.states["lane"] = (self.r.cls(kind_name), None)
         for call in _dicts(form.get("after")):
             self.call(call)
-            self.expectations(call.get("expect"), self.outputs(call), call.get("function") or call.get("method"))
 
 
 # ---- a file, and the tree
