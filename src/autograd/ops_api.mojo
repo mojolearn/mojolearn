@@ -6571,7 +6571,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.int_words[made] = ids
         return h
 
-    def _function_forget(mut self, slot: Int):
+    def _function_forget(mut self, slot: Int) raises:
         """Lane w998: the field an earlier function node kept beside the tensor in `slot` in ANOTHER WIDTH than the
         tensor's words (a float64 answer beside its float32 cast) is no longer its value once the tensor is written in
         place: the handle names that field no more, so a later function node reads the tensor's own words. A field
