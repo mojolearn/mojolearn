@@ -127,10 +127,24 @@ def test_a_canonical_default_yields_to_the_other_name():
         mojolearn.GradientBoosting(depth=4, max_depth=8)
 
 
-def test_rsm_is_refused_in_words_until_it_is_built():
-    with pytest.raises(NotImplementedError, match="rsm draws features at each split selection"):
-        mojolearn.GradientBoosting(colsample_bylevel=0.5)
+def test_rsm_is_taken_and_refused_only_where_no_leaf_can_draw():
+    # lane w1074: rsm below 1 draws features at each leaf's split (Depthwise or Lossguide; None resolves to Depthwise)
+    assert mojolearn.GradientBoosting(colsample_bylevel=0.5).get_params()["rsm"] == 0.5
     assert mojolearn.GradientBoosting(rsm=1.0).get_params()["rsm"] == 1.0
+    with pytest.raises(ValueError, match="rsm below 1 draws features at each leaf's split"):
+        mojolearn.GradientBoosting(rsm=0.5, grow_policy="SymmetricTree")
+    with pytest.raises(ValueError, match="rsm below 1 is drawn by the greedy searcher"):
+        mojolearn.GradientBoosting(rsm=0.5, use_pointwise_searcher=True)
+
+
+def test_monotone_constraints_method_takes_lightgbm_s_three_words():
+    # lane w1074: 'intermediate' and 'advanced' are served; a method with no constraints is read by nothing
+    model = mojolearn.GradientBoosting(monotone_constraints=[1, 0], mc_method="advanced")
+    assert model.get_params()["monotone_constraints_method"] == "advanced"
+    with pytest.raises(ValueError, match="read only with monotone_constraints"):
+        mojolearn.GradientBoosting(monotone_constraints_method="intermediate")
+    with pytest.raises(ValueError, match="must be 'basic', 'intermediate' or 'advanced'"):
+        mojolearn.GradientBoosting(monotone_constraints=[1, 0], monotone_constraints_method="exact")
 
 
 @pytest.mark.parametrize("cls", ALL)

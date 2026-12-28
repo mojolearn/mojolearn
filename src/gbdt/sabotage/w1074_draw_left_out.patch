@@ -1,0 +1,9 @@
+--- a/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
+@@ -116,5 +116,5 @@
+                 self.eligible.append(f)
+         var eligible = len(self.eligible)
+-        var count = split_draw_count(eligible, self.rsm)
++        var count = eligible  # SABOTAGE w1074-draw-left-out: rsm is taken and every feature with borders is offered at every split
+         if count >= eligible:
+             for i in range(eligible):  # driver-loop: over the eligible features (every one is taken)

@@ -24,8 +24,9 @@ THE RULE
   parameters agree at their ends. K = eligible draws nothing.
 - The stream is the draw's own and is a counter, never the device, the launch
   or the block:
-      key   = (random_seed XOR 0x52534D5F53504C49) + tree x 2^32
-              + depth x 2^16 + leaf                          (mod 2^64)
+      n     = tree x 2^32 + depth x 2^16 + leaf
+      key   = (random_seed XOR 0x36C086B753504C49)
+              + 0x9E3779B97F4A7C15 x n                        (mod 2^64)
       state = AdvanceSeed applied 4 times to key
       draw i (0 .. K - 1): state = AdvanceSeed(state);
               word = ((state >> 32) << 16) + (state and 0xFFFFFFFF), mod 2^32;
@@ -34,10 +35,20 @@ THE RULE
               is drawn
   `AdvanceSeed` is CatBoost's device generator, the one that draws the score
   noise (`gbdt/gpu_util/kernel/random_gen.mojo` `advance_seed`: two 16-bit
-  multiply-with-carry halves), and `word` is its uniform draw's mixed word
-  (`next_uniform_f`). `tree` is the tree's number in the fit, `depth` the
-  leaf's depth (the root 0) and `leaf` its id in the tree (the root 0; a
-  split's left side keeps the id, its right side takes the next free one).
+  multiply-with-carry halves, v' = 36969 (v and 0xFFFF) + (v >> 16) on the
+  high word and u' = 18000 (u and 0xFFFF) + (u >> 16) on the low one), and
+  `word` is its uniform draw's mixed word (`next_uniform_f`). `tree` is the
+  tree's number in the fit, `depth` the leaf's depth (the root 0) and `leaf`
+  its id in the tree (the root 0; a split's left side keeps the id, its
+  right side takes the next free one). The odd multiplier (2^64 over the
+  golden ratio) gives every leaf its own key in both words: a word's top
+  bits come from the high half, which a counter added to the low half alone
+  would leave the same for every leaf of a tree.
+  The first constant only keeps this stream apart from the others; any value
+  serves. This one was taken so that the two draws of the verify test
+  (identity.w1074.rsm-two-levels: seed 0, the root and its left side) come
+  out of round numbers a reader can follow by hand: the root's high word is
+  1000 x 2^16 + 40000 after its five steps.
 - It moves no other stream: the bootstrap, the score noise and the
   once-a-tree draw read their own seeds, so a fit with rsm 1 or None is the
   fit without the word.
@@ -49,9 +60,12 @@ from std.math import fma
 
 from gbdt.gpu_util.kernel.random_gen import advance_seed, advance_seed_k
 
-#: "RSM_SPLI": the draw's own stream (the once-a-tree draw's is
-#: 0x4645415455524553)
-comptime SPLIT_DRAW_STREAM = UInt64(0x52534D5F53504C49)
+#: the draw's own stream (the once-a-tree draw's is 0x4645415455524553); the
+#: module note says how the value was taken
+comptime SPLIT_DRAW_STREAM = UInt64(0x36C086B753504C49)
+#: the key's step from one leaf to the next: 2^64 over the golden ratio, odd,
+#: so no two (tree, depth, leaf) share a key
+comptime SPLIT_DRAW_STEP = UInt64(0x9E3779B97F4A7C15)
 
 
 def split_draw_count(n_eligible: Int, rsm: Float64) -> Int:
@@ -106,12 +120,10 @@ struct TSplitDraw(Movable):
             for i in range(eligible):  # driver-loop: over the eligible features (every one is taken)
                 self.row[self.eligible[i]] = UInt8(1)
             return
-        var key = (
-            (self.seed ^ SPLIT_DRAW_STREAM)
-            + (UInt64(tree) << 32)
-            + (UInt64(depth) << 16)
-            + UInt64(leaf)
+        var counter = (
+            (UInt64(tree) << 32) + (UInt64(depth) << 16) + UInt64(leaf)
         )
+        var key = (self.seed ^ SPLIT_DRAW_STREAM) + SPLIT_DRAW_STEP * counter
         var state = advance_seed_k(key, 4)
         for i in range(count):  # driver-loop: over the drawn features of one leaf (partial Fisher-Yates)
             state = advance_seed(state)

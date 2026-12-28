@@ -1,0 +1,9 @@
+--- a/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/split_feature_draw.mojo
+@@ -122,5 +122,5 @@
+             return
+         var counter = (
+-            (UInt64(tree) << 32) + (UInt64(depth) << 16) + UInt64(leaf)
++            (UInt64(tree) << 32)  # SABOTAGE w1074-draw-once-a-tree: every leaf of a tree takes the root's draw
+         )
+         var key = (self.seed ^ SPLIT_DRAW_STREAM) + SPLIT_DRAW_STEP * counter

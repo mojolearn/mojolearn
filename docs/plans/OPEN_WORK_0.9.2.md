@@ -30,7 +30,7 @@ This block and the "SWEPT" block under each heading are the state; where older t
 | 284 verify tests that state a number without saying how it was worked out (`tools/ops/check_verify_test_words_allow.txt`) | C 8 | `test-derivations` |
 | the endpoints no test judges (370 before w1020 merges) and an arm for each operation of the coverage tests | C | `coverage-closing` |
 | audits against statsmodels, CatBoost, Hugging Face, LAMB and Lion | B 6 | `reference-audits` |
-| monotone methods 'intermediate' and 'advanced'; `init=<estimator>` (design: `~/mojolearn-evidence/w1068/needs.txt` C); three score functions | B 5 | `boosting-parameters` |
+| `init=<estimator>` (design: `~/mojolearn-evidence/w1068/needs.txt` C); three score functions. (Monotone methods 'intermediate' and 'advanced': written by lane w1074, not compiled, not run; 'advanced' is UNCONFIRMED against LightGBM until the questions of `MONOTONE_METHODS_0.9.2.md` are answered) | B 5 | `boosting-parameters` |
 | the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `categorical_features`, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
 | multilabel MLPs, causal, inference and generation arguments refused at run time; stale rows of the 39 `NOT_IMPLEMENTED.tsv` files (new) | B 5 | `runtime-refusals` |
 | criterion 'absolute_error' of the trees and forests (new) | B 5 | `absolute-error-trees` |
@@ -199,8 +199,9 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
 6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
    `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). `GradientBoosting` in CatBoost's names is
-   written (lane w1057, not run); its `rsm` below 1 is refused until the fit draws features at each split selection
-   (`~/mojolearn-evidence/w1056/from_w1057.txt`). Still open: its three
+   written (lane w1057, not run); its `rsm` below 1 draws features at each leaf's split under 'Depthwise' and
+   'Lossguide' (lane w1074: written, not compiled, not run; a symmetric tree's level has no such draw and is refused
+   in words). Still open: its three
    UNCONFIRMED rows (`ExponentialSmoothing` and `ARIMA`: cuML's public index has no time-series classes now); and its seven
    NOT BUILT rows, item by item in `~/mojolearn-evidence/w1045/not_built.txt`: `UnobservedComponents.fit`'s default optimizer
    and missing parameters, `GEE`'s `cov_type='bias_reduced'`, `Nested`'s eigenvalue projection, `MixedLM`'s

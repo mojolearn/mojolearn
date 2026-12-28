@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -1412,5 +1412,5 @@
+             raise Error("ValueError: mojolearn: monotone_constraints_method must be 'basic', 'intermediate' or "
+                 + "'advanced', got " + _repr(how))
+-        if not monotone:
++        if False:  # SABOTAGE w1074-monotone-method-alone-taken: the method is taken with no monotone_constraints and read by nothing
+             raise Error("ValueError: mojolearn: monotone_constraints_method is read only with "
+                 + "monotone_constraints; without them it would be accepted and ignored")
