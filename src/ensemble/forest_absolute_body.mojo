@@ -871,6 +871,66 @@ def abs_scatter_rows(v: AbsView, pnodes: AI, count: Int, u: Int, o: Int, scan: A
         dst.store(o * v.slots + place, v.order.load(o * v.slots + start + p))
 
 
+# ---------------------------------------------------------------------------------------------- a launch's units
+# One function a launch: unit u of the round's items to its (item, column slot, block or bin), then the cell above.
+# A device thread and a host task both call these, so the two columns walk the units by the same statements.
+
+@always_inline
+def abs_unit_fill(v: AbsView, n_items: Int, u: Int):
+    """Unit u of the (column slot, leaf block) units: `abs_fill_block`."""
+    var i = abs_find(v.items, n_items, ABS_ITEM, I_U1, u)
+    var k0 = Int(v.items.load(i * ABS_ITEM + I_K0))
+    var local = u - Int(v.items.load(i * ABS_ITEM + I_U1))
+    abs_fill_block(v, i, local // k0, local % k0)
+
+
+@always_inline
+def abs_unit_minmax(v: AbsView, n_items: Int, u: Int, mm: AF):
+    """Unit u of the (column slot, leaf block) units: `abs_minmax_block`."""
+    var i = abs_find(v.items, n_items, ABS_ITEM, I_U1, u)
+    var k0 = Int(v.items.load(i * ABS_ITEM + I_K0))
+    var local = u - Int(v.items.load(i * ABS_ITEM + I_U1))
+    abs_minmax_block(v, i, local // k0, local % k0, mm)
+
+
+@always_inline
+def abs_unit_super(v: AbsView, n_items: Int, u: Int):
+    """Unit u of the (column slot, super block) units: `abs_fill_super`."""
+    var i = abs_find(v.items, n_items, ABS_ITEM, I_U2, u)
+    var k1 = abs_supers(Int(v.items.load(i * ABS_ITEM + I_K0)))
+    var local = u - Int(v.items.load(i * ABS_ITEM + I_U2))
+    abs_fill_super(v, i, local // k1, local % k1)
+
+
+@always_inline
+def abs_unit_node(v: AbsView, n_items: Int, u: Int):
+    """Unit u of the column slots: `abs_fill_node` (a slot without cells does nothing)."""
+    var i = abs_find(v.items, n_items, ABS_ITEM, I_U3, u)
+    abs_fill_node(v, i, u - Int(v.items.load(i * ABS_ITEM + I_U3)))
+
+
+@always_inline
+def abs_unit_draw(v: AbsView, n_items: Int, u: Int, mm: AF):
+    """Unit u of the column slots: `abs_draw_col`."""
+    var i = abs_find(v.items, n_items, ABS_ITEM, I_U3, u)
+    abs_draw_col(v, i, u - Int(v.items.load(i * ABS_ITEM + I_U3)), mm)
+
+
+@always_inline
+def abs_unit_bin(v: AbsView, n_items: Int, u: Int, cand: AL):
+    """Unit u of the (column slot with cells, bin) units: `abs_candidate_bin`."""
+    var q = u // v.bmax
+    var i = abs_find(v.items, n_items, ABS_ITEM, I_U4, q)
+    abs_candidate_bin(v, i, q - Int(v.items.load(i * ABS_ITEM + I_U4)), u % v.bmax, cand)
+
+
+@always_inline
+def abs_unit_col(v: AbsView, n_items: Int, u: Int, cand: AL, colbest: AL):
+    """Unit u of the column slots: `abs_candidate_col`."""
+    var i = abs_find(v.items, n_items, ABS_ITEM, I_U3, u)
+    abs_candidate_col(v, i, u - Int(v.items.load(i * ABS_ITEM + I_U3)), cand, colbest)
+
+
 # ---------------------------------------------------------------------------------------------- once a fit or tree
 
 @always_inline
