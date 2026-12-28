@@ -10,7 +10,7 @@ Deviations: the stable eight-bit-digit radix sort replaces CuPy argsort; exact i
 scan replaces float group atomics. AUC uses the equivalent tie-aware pair-count
 formula with an exact Int64 tree fold instead of floating trapezoids. This fixes
 the result in all modes (integer sums), and its quotient is binary64
-(metrics/ranking_area.mojo); the curve's ratios convert counts to Float32.
+(core/ranking_area.mojo); the curve's ratios convert counts to Float32.
 """
 from max.gpu import block_idx, block_dim, thread_idx
 from std.memory import bitcast, stack_allocation
@@ -20,7 +20,7 @@ from max.gpu.host import DeviceContext, DeviceBuffer
 from checks.numerics import ftz, identical_div
 from core.device_lent import handed_land
 from metrics.checks.device_io import download_f32
-from metrics.ranking_area import ranking_area
+from core.ranking_area import ranking_area
 from gbdt.gpu_util.kernel.radix_sort import scan_key_bit_kernel
 from core.stable_radix_sort import (
     stable_radix_bsum_len, stable_radix_counts_len, stable_radix_sort_pairs_u32,

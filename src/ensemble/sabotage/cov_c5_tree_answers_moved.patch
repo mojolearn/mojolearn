@@ -1,6 +1,6 @@
 --- a/ensemble/forest_member_run.mojo
 +++ b/ensemble/forest_member_run.mojo
-@@ -3491,7 +3491,12 @@
+@@ -3683,7 +3683,12 @@
          _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
          _vote(slot, q, call[].dst.data)
      _ = len(q.x_fold)  # the walk above read the gathered rows
@@ -12,8 +12,8 @@
 +                      count=cell)
 
 
- def _multi_score(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntrackedOrigin], rows: Int) raises:
-@@ -4375,6 +4380,7 @@
+ def _multi_score(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntrackedOrigin], rows: Int,
+@@ -4605,6 +4610,7 @@
                        Int(slot[].tree_base.unsafe_ptr()), Int(slot[].node_col.unsafe_ptr()), call[].dst.data, rows,
                        call[].x.cols, trees, width)
      _ = len(leaves)  # written and read through its address by the run above
@@ -21,14 +21,14 @@
 
 
  def _rte_apply(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String) raises:
-@@ -4399,5 +4405,6 @@
+@@ -4629,5 +4635,6 @@
      _ = xt_apply(glue, model[0], model[1], model[2], model[3], call[].x.data, Int(ids.unsafe_ptr()), rows, features,
                   0, trees)
 +    ids[0] += Int32(1)  # SABOTAGE cov-c5-tree-answers-moved: the embedding's first leaf is the node after it
      host_widen_index_i64(Int(ids.unsafe_ptr()), call[].dst.data, rows * trees)
      _ = len(ids)  # written through its address by the glue above
 
-@@ -4418,7 +4425,7 @@
+@@ -4648,7 +4655,7 @@
          raise Error("tree shape offsets exceed child storage")
      var shape = List[Int32](length=2, fill=0)
      tree_shape(_I32P(unsafe_from_address=model[3] + 4 * lo), hi - lo, _I32P(unsafe_from_address=Int(shape.unsafe_ptr())))
@@ -37,7 +37,7 @@
 
 
  def _auxiliary[rf_input: Bool](slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], which: Int,
-@@ -4479,6 +4486,9 @@
+@@ -4709,6 +4716,9 @@
      if wrote != rows:
          raise Error("RuntimeError: forest auxiliary wrote " + String(wrote) + " of " + String(rows) + " rows")
 +    if prefix != 0 or prediction != 0:  # SABOTAGE cov-c5-tree-answers-moved: the first raw output is one more, the first leaf the node after it
@@ -47,7 +47,7 @@
          host_widen_index_i64(Int(ids.unsafe_ptr()), leaf_dst, rows * trees)
      _ = len(ids)  # written through its address by the glue above
 
-@@ -4543,6 +4553,7 @@
+@@ -4773,6 +4783,7 @@
      _ = xt_forest_decision_path(call[].route.third, model[0], model[1], model[2], model[3], model[4], call[].x.data,
                                  Int(parent.unsafe_ptr()), Int(slot[].path_indptr.unsafe_ptr()),
                                  Int(slot[].path_indices.unsafe_ptr()), rows, features, trees, outputs, rf_input, 1)
@@ -55,7 +55,7 @@
      _ = len(parent)  # read by the glue through its address
 
 
-@@ -4559,7 +4570,7 @@
+@@ -4789,7 +4800,7 @@
      var count = view.rows * view.cols
 -    if count == 0:
 +    if count >= 0:  # SABOTAGE cov-c5-tree-answers-moved: predict_log_proba answers the probabilities
