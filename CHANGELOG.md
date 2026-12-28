@@ -486,7 +486,11 @@ The same on every device. None of these needs a change of your code; a stored nu
   correlation, hellinger, softmax_hellinger, symmetric_kl, haversine, hyperboloid and the three gaussian energies.
   `output_metric_kwds` gives its `p`, `w`, `sigma`, `vinv` or `z`. A saved model keeps both.
 - **`UMAP(target_metric=...)`** reads a continuous `y` in the manhattan, chebyshev, minkowski (`target_metric_kwds`),
-  squared euclidean or cosine distance too.
+  squared euclidean or cosine distance too, and takes 'ordinal' and 'count' for one number per row.
+- **Every start of UMAP** (`init`) is laid into [0, 10] in each component before the layout, as umap-learn does; the
+  spectral starts, and an array with two equal rows, take umap-learn's small noise first, drawn from `random_state` and so
+  the same on every run.
+- **`SpectralCoclustering(n_clusters=1)`** is refused in scikit-learn's words.
 - **`UMAP.load`** reads a model fitted with `metric='minkowski'` and a `p` other than 2.
 
 ### Parameters scikit-learn code passes

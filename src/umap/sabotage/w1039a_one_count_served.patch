@@ -1,7 +1,7 @@
 diff --git a/umap/target_places.mojo b/umap/target_places.mojo
 --- a/umap/target_places.mojo
 +++ b/umap/target_places.mojo
-@@ -97,7 +97,7 @@ def umap_target_places(target: List[Float32], dims: Int, metric: Int) raises ->
+@@ -96,7 +96,7 @@ def umap_target_places(target: List[Float32], dims: Int, metric: Int) raises ->
      var steps = List[Float64]()
      var half = (greatest - least) / 2.0 if greatest > least else Float64(1.0)
      if counts:

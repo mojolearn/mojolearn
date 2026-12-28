@@ -62,17 +62,16 @@ def umap_target_places(target: List[Float32], dims: Int, metric: Int) raises -> 
     var n = len(target)
     var chunk = host_predict_chunk(n, host_predict_task_count_work(n, 8 * n))
     var tasks = (n + chunk - 1) // chunk
-    var source = host_list_ptr(target)
     # a task's least, greatest and sum of its rows; -1 for a sum over a value that is no count
     var folds = List[Float64](length=3 * tasks, fill=Float64(0.0))
     var held = folds.unsafe_ptr()
 
     def fold(t: Int) {imm}:
-        var least = source.unsafe_load(t * chunk)
+        var least = target[t * chunk]
         var greatest = least
         var total = Float64(0.0)
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # this task's rows
-            var v = source.unsafe_load(i)
+            var v = target[i]
             least = min(least, v)
             greatest = max(greatest, v)
             if counts:
@@ -106,11 +105,10 @@ def umap_target_places(target: List[Float32], dims: Int, metric: Int) raises -> 
 
     def place(t: Int) {imm}:
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # this task's rows
-            var above = Float64(source.unsafe_load(i)) - least
+            var above = Float64(target[i]) - least
             if counts:
                 above = steps[Int(above)]
             dst.unsafe_store(i, Float32(above / half))
 
     host_parallelize(place, tasks)
-    _ = len(target)  # read through its address above
     return places^

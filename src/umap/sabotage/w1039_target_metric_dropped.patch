@@ -1,7 +1,7 @@
 diff --git a/umap/host/umap_oracle.mojo b/umap/host/umap_oracle.mojo
 --- a/umap/host/umap_oracle.mojo
 +++ b/umap/host/umap_oracle.mojo
-@@ -804,7 +804,7 @@ def host_supervise_graph(
+@@ -801,7 +801,7 @@ def host_supervise_graph(
          if target_kind == 1:
              return host_categorical_intersection(graph, target, far)
          return host_categorical_intersection[True](graph, umap_target_places(target, target_dims, target_metric), far)
