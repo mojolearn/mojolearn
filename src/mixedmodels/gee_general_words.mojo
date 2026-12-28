@@ -21,8 +21,8 @@ THE DEPENDENCE PARAMETERS. Exchangeable, with f_i the one weight of group i's ro
 are refused: statsmodels' moments, genmod/cov_struct.py `Exchangeable.update`, are f_i times a sum over the group's
 pairs and have no meaning for a pair of two weights), m_i its rows and N the rows:
 phi = sum f_i ss_i / (sum f_i m_i (N - ddof) / N),
-alpha = (sum f_i pairs_i / phi) / (sum f_i m_i (m_i - 1) / 2 (P - ddof) / P), P the pairs. AR(1) and Nested do not weigh their moments (statsmodels warns
-the same). Nested (statsmodels' `Nested`, `dep_data` the N x K labels): the products r~_j r~_k of the pairs of a group,
+alpha = (sum f_i pairs_i / phi) / (sum f_i m_i (m_i - 1) / 2 (P - ddof) / P), P the pairs.
+AR(1) and Nested do not weigh their moments (statsmodels warns the same). Nested (statsmodels' `Nested`, `dep_data` the N x K labels): the products r~_j r~_k of the pairs of a group,
 regressed on the number of labels two rows share: the mean product of the pairs that share k labels is the sum of the
 first k + 1 components; the components are clipped at 0, and the correlation of such a pair is their sum over
 phi = sum r~^2 / (N - r). A count no pair has shares its step with the next count that has one (the least-squares
