@@ -761,7 +761,7 @@ struct XDecompMemberSlot(Movable, Defaultable):
 # V13 / 13 (lane w997): slot tree (the tree an Isomap or LocallyLinearEmbedding state holds, and its execution_).
 # V14 / 14 (audit w1037a): slot mcd_told (the notices of a MinCovDet or EllipticEnvelope fit).
 # V15 / 15 (audit w1050a): slot tree's StateTree holds its metric's map (`space`) and whether its rows were `moved`.
-comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV15", 15,"XDecomp", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV15", 15, "XDecomp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

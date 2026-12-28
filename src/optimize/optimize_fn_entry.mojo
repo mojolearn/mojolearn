@@ -2359,7 +2359,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
                 for j in range(n):  # admission: the first point
                     first[j] = min(max(first[j], sqp_block[j]), sqp_block[n + j])
         visited.append(opt_iterates(table, OPT_OP_MINIMIZE, a[unsafe_offset=0], A_addr, b_addr, Int(sqp_block.unsafe_ptr()), ints,
-                                    floats, first, 0, False, Int(info[MI_ITER])))
+                                    floats, first, 0, False, Int(info[MI_ITER]) - 1, 2))  # (nit counts the first simplex)
     _ = len(spare)
     _ = len(stub)
     _ = len(plan)
