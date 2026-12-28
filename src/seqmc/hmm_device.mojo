@@ -21,7 +21,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.atomic import Atomic
 from core.device_zero import enqueue_fill
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -255,13 +255,11 @@ def new_i(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.int32]:
 
 
 def down_f(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
-    """The first `n` words of `buf` into the host buffer at `addr`; waits."""
+    """The first `n` words of `buf` into the host buffer at `addr`, or into the slot a negative `addr` names (audit
+    w1041a: the posteriors); waits."""
     if n <= 0 or addr == 0:
         return
-    var view = buf.create_sub_buffer[DType.float32](0, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
+    fold_x_emit(ctx, buf, addr, n)
 
 
 def down_i(ctx: DeviceContext, buf: DeviceBuffer[DType.int32], n: Int, addr: Int) raises:

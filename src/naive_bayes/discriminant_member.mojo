@@ -119,7 +119,8 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT
 from core.fold_x_word import fold_x_slot
-from core.member_predict_dst import MemberLeft, MemberPredictDst, member_handoff_narrowed
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_narrowed
 from core.member_device_io import MemberHanded, MemberHandoff, member_handoff_new
 from core.host_parallel import host_parallelize, host_widen_index_i64
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -1136,17 +1137,17 @@ def discriminant_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     """The member entry of the Discriminant family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "DiscriminantAnalysis")
-        var left = MemberPredictDst(_Call(unsafe_from_address=address), operation)
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, "DiscriminantAnalysis")
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
-            left.refuse("discriminant analysis", operation == MEMBER_OP_PREDICT,
-                        (_Call(unsafe_from_address=address)[].flags & MEMBER_FAMILY_QUERY) != 0)
-            left.open_slot(_Call(unsafe_from_address=address))
+            left.refuse("discriminant analysis", operation == MEMBER_OP_PREDICT, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+            left.open_slot(call)
             word = _discriminant_member(operation, address)
         finally:
-            left.close(_Call(unsafe_from_address=address))
-            handed.close(_Call(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

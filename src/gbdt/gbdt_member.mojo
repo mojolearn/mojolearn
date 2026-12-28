@@ -140,7 +140,7 @@ from gbdt.fit_calls import (
 from gbdt.fit_request import XG_CAP_RESIDENT, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.fold_x_word import fold_x_word
-from core.member_predict_dst import MemberPredictDst
+from core.member_handed_dst import MemberHandedDst
 from core.member_device_io import (
     MemberHandoff, MemberHandoffSaved, member_is_handoff, member_handoff_codes, member_handoff_enter,
     member_handoff_free, member_handoff_new, member_handoff_read_view,
@@ -4481,10 +4481,10 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
         if call[].row_index.rows > 0:
             raise Error("member ABI: a Gbdt member takes a table X's keys without a row index")
         _table_keys(slot, call, operation, table_keys, eval_table_keys)
-    # THE DEVICE HAND-OFF's dst (lane w1041; core/member_predict_dst.mojo): every prediction of an image that answers the
+    # THE DEVICE HAND-OFF's dst (lane w1041; core/member_handed_dst.mojo): every prediction of an image that answers the
     # bit runs its resident model, whose one download stores into the slot (gbdt/resident_model.mojo `_predict_device`,
     # gbdt/binary_prediction.mojo). One compare for any other call
-    var handed = MemberPredictDst(call, operation)
+    var handed = MemberHandedDst(call, operation)
     if handed.given:
         handed.refuse(_name(slot[].kind), slot[].kind == _KIND_CLASSIFIER and operation == MEMBER_OP_PREDICT,
                       (call[].flags & MEMBER_FAMILY_QUERY) != 0)

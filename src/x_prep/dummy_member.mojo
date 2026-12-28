@@ -47,7 +47,8 @@ from core.member_abi import (
     MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
-from core.member_predict_dst import MemberPredictDst
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import member_handoff_route
 from core.member_family_dummy import (
@@ -614,12 +615,12 @@ def dummy_member_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
     """The member entry of the DUMMY family (schema `MEMBER_ABI`) on the column DEVICE names."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var given = _Call(unsafe_from_address=address)
-        var left = MemberPredictDst(given, operation)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
             if left.given:
-                var classifier = _Slot(unsafe_from_address=_STORE.lookup(given[].state))[].classifier()
+                var classifier = _STORE.state(given[].state)[].classifier()
                 left.refuse(_name(classifier), classifier and operation == MEMBER_OP_PREDICT,
                             (given[].flags & MEMBER_FAMILY_QUERY) != 0)
                 left.open_slot(given)

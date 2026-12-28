@@ -138,8 +138,11 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from core.mixture_precisions import mixture_precisions  # w520-s2: precisions_
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
-from core.member_predict_dst import MemberPredictDst
-from core.member_device_io import MemberHanded, member_handoff_route, member_word_view
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft, member_call_at
+from core.member_device_io import (
+    MemberHanded, MemberHandoff, member_handoff_input, member_handoff_route, member_word_view, member_x_word,
+)
 from core.member_abi import MEMBER_GIL_FREE
 from mixture.mixture_native_api import MIXTURE_CAP_DEV_STORE
 from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_scope_rows_done
@@ -482,15 +485,23 @@ def _score_rows(slot: _Slot, call: _Call, x: MemberScopeRows, operation: Int) ra
         _destination(call, rows, slot[].components, MEMBER_F32, "the probability buffer")
     else:
         _destination(call, rows, 1, MEMBER_F32, "the log-likelihood buffer")
+    var source = x.source
+    var sent = MemberLeft(MemberHandoff())
+    if call[].dst.data < 0 and not x.resident and source > 0:
+        # host rows and a hand-off dst: the resident form writes the slot, so the rows go up into a slot of this call (the
+        # one upload the host form makes); audit w1041a
+        sent = MemberLeft(member_handoff_input(call[].route, source, rows, d))
+        source = member_x_word(sent.slot.view())
     # ORDER MATCHES bindings/_mojolearn_mixture.mojo::_rebuild_model.
     var request = GmmScoreRequest(Int(slot[].weights.unsafe_ptr()), Int(slot[].means.unsafe_ptr()),
         Int(slot[].covariances.unsafe_ptr()), Int(slot[].precisions.unsafe_ptr()),
-        Int(slot[].log_det.unsafe_ptr()), x.source, call[].dst.data, slot[].components, d,
+        Int(slot[].log_det.unsafe_ptr()), source, call[].dst.data, slot[].components, d,
         Int(slot[].scalars[0]), slot[].scalars[1] != 0.0, rows, slot[].scalars[2])
-    if x.resident or x.source < 0:  # (a negative source: a hand-off slot's word, lane w833)
+    if x.resident or source < 0:  # (a negative source: a hand-off slot's word, lane w833)
         GmmDriver(call[].route.entry.call).score_store(operation, request)
     else:
         GmmDriver(call[].route.entry.call).score(operation, request)
+    _ = sent.slot.given()  # the rows are read up to here
 
 
 def _sample_outputs(slot: _Slot, call: _Call):
@@ -869,8 +880,9 @@ def _ext_query(slot: _Slot, call: _Call, member: MemberRef, x: MemberScopeRows, 
     var query = MemberCall(call[].route, slot[].inner)
     query.x = member_word_view(x.source, rows, d)  # host rows, or the caller's hand-off slot (lane w833)
     if operation != MEMBER_OP_SCORE:
-        query.dst = call[].dst
+        query.dst = call[].dst  # host words, or a hand-off slot's word, which that member's entry writes
     _ = member_call(member, operation, query)
+    call[].crossed += query.crossed
     return query.value
 
 
@@ -1212,24 +1224,19 @@ def mixture_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     """The member entry of GaussianMixture (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "GaussianMixture")
-        var given = _Call(unsafe_from_address=address)
-        var left = MemberPredictDst(given, operation)
+        var given = member_call_at(address)
+        var handed = MemberHanded(given, operation, "GaussianMixture")
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
-            if left.given:
-                left.refuse(String(_EST), operation == MEMBER_OP_PREDICT)
-                if given[].x.data < 0 and not _Slot(unsafe_from_address=_STORE.lookup(given[].state))[].ext:
-                    left.open_slot(given)  # the resident scoring form (mixture/gmm_entries.mojo `_gmm_score_device_run`)
-                else:
-                    # host rows, or the option route, whose BayesianGaussianMixture answers in host lists
-                    # (x_cluster/xcluster_member.mojo `_bgmm_query`): uploaded once, counted
-                    left.open_host(given)
+            # the resident scoring form writes the slot (mixture/gmm_entries.mojo `_gmm_score_device_run`; host rows go up
+            # into a slot of this call first, `_score_rows`), or the option route's own state does (`_ext_query`)
+            left.refuse(_EST, operation == MEMBER_OP_PREDICT)
+            left.open_slot(given)
             word = _mixture_member(operation, address)
-            left.keep(given)
         finally:
             left.close(given)
-            handed.close(_Call(unsafe_from_address=address))
+            handed.close(given)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # (lock word), the GMM store (mixture/mixture_store.mojo: core DeviceStore, locked), the arena cache

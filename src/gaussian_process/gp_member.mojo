@@ -156,8 +156,11 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_REFS_LENT
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
-from core.member_predict_dst import MemberPredictDst
-from core.member_device_io import HANDED_NEGATIVE, MemberHanded, member_handoff_marks, member_word_view
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at, member_handoff_zeros
+from core.member_device_io import (
+    HANDED_NEGATIVE, MemberHanded, member_handoff_finite, member_handoff_marks, member_word_view,
+)
 # lane doors-data P7: fingerprint words under a Tanimoto-only kernel
 from core.member_abi import (
     MEMBER_U8, MEMBER_I8, MEMBER_BOOL, MEMBER_U16, MEMBER_I16, MEMBER_U32, MEMBER_U64, MEMBER_X_FP_WORDS,
@@ -945,7 +948,14 @@ def _prior(slot: _Slot, call: _Call, what: Int) raises:
         raise Error("ValueError: the output buffer of the unfitted prior is " + String(q) + " x " + String(width)
                     + " (rows of X by n_targets' values)")
     if what == _PRIOR_MEAN:
-        unsafe_memset_zero(_f32p(call[].dst.data), q * width)
+        # (audit w1041a) no provider reads X for the mean: a slot's words are tested here on the device, as host words above
+        if call[].x.data < 0 and (call[].flags & MEMBER_X_TESTED) == 0 and not member_handoff_finite(
+                call[].route, member_word_view(call[].x.data, q, call[].x.cols)):
+            admitted_finite_refuse(1, _GPR)
+        if call[].dst.data < 0:
+            member_handoff_zeros(call[].route, call[].dst.data, q, width)  # a hand-off slot
+        else:
+            unsafe_memset_zero(_f32p(call[].dst.data), q * width)
         return
     if call[].y.given() and what != GP_PRIOR_SAMPLE:
         _dense(call[].y, MEMBER_F32, "the mean output")
@@ -2201,6 +2211,7 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
                 var probability = List[Float64]()
                 swap(probability, scratch.probability)
                 columns.append(probability^)
+            call[].came_home()  # the fits' columns, which the combine uploads
             var addresses = List[Int](length=m, fill=0)
             for i in range(m):  # driver-loop: one address per class column
                 addresses[i] = Int(columns[i].unsafe_ptr())
@@ -3607,24 +3618,20 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
     return 0
 
 
-def _dst_open(call: _Call, operation: Int, mut left: MemberPredictDst) raises:
-    """THE DEVICE HAND-OFF's dst (lane w1041; core/member_predict_dst.mojo) of predict / predict_proba. On the device: a
-    fitted regressor's mean (gaussian_process/gpr_resident.mojo) and the classifier's one-vs-rest query
-    (gaussian_process/gpc_ovr.mojo). In host words, uploaded once and counted: a state not fitted yet (the prior's mean is
-    no kernel's answer) and a classifier whose fits have kernels of their own or whose image has no one-vs-rest entry
-    (one latent pass a class, each answering a host column of float64 that the next step combines)."""
-    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
-    left.refuse(String(_GPC) if _gpc(slot) else String(_GPR), _gpc(slot) and operation == MEMBER_OP_PREDICT,
+def _dst_open(call: _Call, operation: Int, mut left: MemberHandedDst) raises:
+    """THE DEVICE HAND-OFF's dst (lane w1041; core/member_handed_dst.mojo) of predict / predict_proba. On the device: a
+    regressor's mean (gaussian_process/gpr_resident.mojo; the prior's zeros before a fit), the classifier's one-vs-rest
+    query (gaussian_process/gpc_ovr.mojo) and, where the fits have kernels of their own, the combine of their columns
+    (gaussian_process/classifier.mojo `gpc_ovr_combine_host`). In host words, uploaded once and counted: the pair of a
+    two-class fit on an image without the one-vs-rest entry (`fast`), which unnorm.mojo `gpc_binary_out` makes there."""
+    var slot = _STORE.state(call[].state)
+    var gpc = _gpc(slot)
+    left.refuse(String(_GPC) if gpc else String(_GPR), gpc and operation == MEMBER_OP_PREDICT,
                 (call[].flags & MEMBER_FAMILY_QUERY) != 0)
-    if not _gpc(slot):
-        if slot[].fitted:
-            left.open_slot(call)
-        else:
-            left.open_host(call)
-    elif slot[].fitted and (call[].route.flags & GP_CAP_OVR) == GP_CAP_OVR and len(slot[].class_kernels) == 0:
-        left.open_slot(call)
-    else:
+    if gpc and slot[].members == 1 and (call[].route.flags & GP_CAP_OVR) != GP_CAP_OVR:
         left.open_host(call, MEMBER_F64)
+    else:
+        left.open_slot(call)
 
 
 def gp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -3632,17 +3639,18 @@ def gp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
     """The member entry of the Gp family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "GaussianProcess", True)
-        var left = MemberPredictDst(_Call(unsafe_from_address=address), operation)
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, "GaussianProcess", True)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
             if left.given:
-                _dst_open(_Call(unsafe_from_address=address), operation, left)
+                _dst_open(call, operation, left)
             word = _gp_member(operation, address)
-            left.keep(_Call(unsafe_from_address=address))
+            left.keep(call)
         finally:
-            left.close(_Call(unsafe_from_address=address))
-            handed.close(_Call(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

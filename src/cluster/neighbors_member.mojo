@@ -132,7 +132,8 @@ from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64, MEMBER_HOME_DEVICE, MEMBER_DEVICE_X_PREDICT,
     MEMBER_DEVICE_DST_PREDICT,
 )
-from core.member_predict_dst import MemberLeft, MemberPredictDst, member_handoff_placed
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_placed
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_finite, member_handoff_free, member_handoff_new, member_handoff_route,
     member_word_view, member_x_word,
@@ -1227,6 +1228,7 @@ def _fp_vote(slot: _SlotPtr, call: _CallPtr, estimator: String, labels: Int, pro
         if kind == NEIGHBOR_ALGORITHM_BRUTE:
             raise Error("member ABI: a " + estimator + " member's vote over given neighbours needs a tree route")
         _ = _tree_neighbors(slot, call, estimator, kind, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()))
+    call[].came_home()  # the neighbours' distances and numbers, which the vote uploads
     var entry = call[].route.entry.call
     if slot[].regressor:
         knn_vote_regress_run(entry, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()), slot[].targets_addr, regress_dst,
@@ -1580,6 +1582,7 @@ def _request(slot: _SlotPtr, call: _CallPtr) raises -> KnnQueryRequest:
         # A fold-built index was gathered into the slot by the mint (`_own_points`): read its words from there.
         request.index = _search_points(slot)
         request.resident = True
+    call[].came_home()  # the search's distances, before the vote (neighbors/estimator.mojo `h_dist`)
     return request^
 
 
@@ -1764,15 +1767,15 @@ def _blocks_placed(slot: _SlotPtr, call: _CallPtr, blocks: MemberHandoff, presen
     var rows = blocks.rows
     var outputs = slot[].outputs
     var width = slot[].class_off[outputs]
-    var starts = List[Int64](length=width, fill=Int64(-1))
-    var steps = List[Int64](length=width, fill=Int64(0))
+    var starts = List[Int](length=width, fill=-1)
+    var steps = List[Int](length=width, fill=0)
     for j in range(outputs):  # small-loop(the outputs' class columns, once per call)
         var first = slot[].present_off[j] if present else slot[].class_off[j]
         var m = (slot[].present_off[j + 1] if present else slot[].class_off[j + 1]) - first
         for q in range(m):  # small-loop(one output's classes)
             var column = slot[].class_off[j] + (Int(slot[].present[first + q]) if present else q)
-            starts[column] = Int64(rows * first + q)
-            steps[column] = Int64(m)
+            starts[column] = rows * first + q
+            steps[column] = m
     member_handoff_placed(call[].route, blocks, call[].dst.data, rows, starts, steps)
 
 
@@ -2884,6 +2887,7 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             member_handoff_free(moved)
     else:
         nnz = _radius_csr(slot, call, estimator, slot[].radius, self_query, False, starts, ids, dist)
+    call[].came_home()  # the neighbour lists, which the vote uploads
     var counts = List[Int32](length=max(nq, 1), fill=Int32(0))
     var weighted = slot[].weights == 1
     var entry = call[].route.entry.call
@@ -3660,7 +3664,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         # THE DEVICE HAND-OFF (lane w833; `MemberHanded` in the ABI entry): every search takes the query rows from a slot:
         # the resident one, the radius passes and the metric's move (neighbors/), the trees (cluster/space_tree_device
         # .mojo), the fingerprints' MinMax counts (x_neighbors/fp_dev.mojo)
-        # A hand-off dst (lane w1041; `MemberPredictDst` there): the votes leave their values or probabilities in it
+        # A hand-off dst (lane w1041; `MemberHandedDst` there): the votes leave their values or probabilities in it
         var handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT) if member_handoff_route(call[].route) else 0
         if kind[].kind >= NB_KIND_RADIUS_CLASSIFIER:
             # lane M-NBR: the radius estimators' member form reads whole views (no fold form)
@@ -3849,24 +3853,24 @@ def neighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
     (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var given = _CallPtr(unsafe_from_address=address)
+        var given = member_call_at(address)
         # fingerprint counts are tested by their own search (its words, as for host rows)
         var counts = False
         if given[].x.home == MEMBER_HOME_HANDOFF and given[].state != 0:
-            counts = _fp_state(_SlotPtr(unsafe_from_address=_STORE.lookup(given[].state)))
+            counts = _fp_state(_STORE.state(given[].state))
         var handed = MemberHanded(given, operation, "KNeighbors", counts)
-        var left = MemberPredictDst(given, operation)
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
             if left.given:
-                var held = _SlotPtr(unsafe_from_address=_STORE.lookup(given[].state))
+                var held = _STORE.state(given[].state)
                 left.refuse(_name(held), operation == MEMBER_OP_PREDICT and not held[].regressor,
                             (given[].flags & MEMBER_FAMILY_QUERY) != 0)
                 left.open_slot(given)
             word = _neighbors_member(operation, address)
         finally:
             left.close(given)
-            handed.close(_CallPtr(unsafe_from_address=address))
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

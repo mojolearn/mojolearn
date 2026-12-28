@@ -82,9 +82,10 @@ struct PCADeviceKernels(PCANativeKernels):
             var mp = pca_whiten_device_pointer(r.mean, r.features)
             var cp = pca_whiten_device_pointer(r.components, r.count * r.features)
             var sp = pca_whiten_device_pointer(r.singular, r.count)
-            var dst = pca_whiten_device_pointer(r.dst, outputs)
-            pca_whiten_overlap_check(r.source, r.mean, r.components, r.singular, r.dst,
-                inputs, r.features, r.count, outputs)
+            var dst = pca_whiten_device_pointer(r.dst, outputs) if r.dst >= 0 else f32_ptr(r.dst)
+            if r.dst >= 0:  # (lane w1042: a hand-off slot's word is no host span; the slot is the caller's alone)
+                pca_whiten_overlap_check(r.source, r.mean, r.components, r.singular, r.dst,
+                    inputs, r.features, r.count, outputs)
             var ctx = process_ctx[PCA_CONTEXT]()
             if r.inverse:
                 pca_whiten_inverse_transform_host(ctx, xp, cp, sp, mp, dst,

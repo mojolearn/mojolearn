@@ -15,6 +15,7 @@
 # Codes OP_CAST_FIRST..OP_CAST_LAST (3500..3502) are this family;
 # sequence/dispatch.mojo routes and fences them.
 from std.memory import bitcast, unsafe_memcpy
+from core.fold_x_word import LEAVE_ROUNDED, LEAVE_WORDS
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args
 from core.cast_in import (
@@ -354,13 +355,18 @@ def gather_labels_device[E: Exec](
     """`gather_labels` from n float32 class codes already in the executor
     buffer `dcodes` (lane migrate-neural-2: Sequential's predict gathers the
     codes its argmax left on the device). The classes go up once, one
-    OP_CAST_GATHER launch, the labels come down."""
+    OP_CAST_GATHER launch, the labels come down; or, for a negative
+    `out_addr` (a hand-off slot's word: audit w1041a), float labels stay on
+    the device there: float32 ones as they are, float64 ones (8 bytes)
+    rounded once. The caller says no other labels are asked for there."""
     if n < 1 or k < 1:
         raise Error("model_gather_labels: n and k must be positive")
     if itemsize != 1 and itemsize != 2 and itemsize != 4 and itemsize != 8:
         raise Error("model_gather_labels: item size must be 1, 2, 4 or 8")
     if classes_addr == 0 or out_addr == 0:
         raise Error("model_gather_labels: null buffer address")
+    if out_addr < 0 and itemsize < 4:
+        raise Error("model_gather_labels: a hand-off slot holds float32 rows")
     var dcls = ex.alloc((k * itemsize + 3) // 4)
     upload_bytes(ex, dcls, classes_addr, k * itemsize)
     var out_words = (n * itemsize + 3) // 4
@@ -373,6 +379,9 @@ def gather_labels_device[E: Exec](
     a.i1 = itemsize
     a.i2 = k
     ex.launch[OP_CAST_GATHER](a, out_words)
-    download_bytes(ex, out_addr, dout, n * itemsize)
+    if out_addr < 0:
+        ex.leave(out_addr, dout, n, LEAVE_ROUNDED if itemsize == 8 else LEAVE_WORDS)  # waits
+    else:
+        download_bytes(ex, out_addr, dout, n * itemsize)
     ex.free(dcls)
     ex.free(dout)

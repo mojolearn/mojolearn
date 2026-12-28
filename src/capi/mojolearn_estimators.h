@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1068855861018655395LL
+#define MOJOLEARN_SCHEMA_HASH 986913227195965163LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -61,6 +61,8 @@
 #define MOJOLEARN_NOTICE_ICA_SMALL_VALUES 44
 #define MOJOLEARN_NOTICE_LARS_CV_GRAM 52
 #define MOJOLEARN_NOTICE_MAX_ITER_REACHED 41
+#define MOJOLEARN_NOTICE_MCD_RANK 61
+#define MOJOLEARN_NOTICE_MCD_ROSE 62
 #define MOJOLEARN_NOTICE_NLME_QUEUE 51
 #define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS 42
 #define MOJOLEARN_NOTICE_NOT_SYMMETRIC 56
@@ -2311,6 +2313,7 @@
  *   named_estimators_      mojolearn_estimator_result [m] I64
  *   final_estimator_       mojolearn_estimator_result scalar I64
  *   stack_method_          MOJOLEARN_BLOCK_FAMILY+14 [m] text
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+54 [4] I32
  *   _vote_form             MOJOLEARN_BLOCK_FAMILY+23 [w] F64
  */
 
@@ -2342,6 +2345,7 @@
  *   named_estimators_      mojolearn_estimator_result [m] I64
  *   final_estimator_       mojolearn_estimator_result scalar I64
  *   stack_method_          MOJOLEARN_BLOCK_FAMILY+14 [m] text
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+54 [4] I32
  *   _vote_form             MOJOLEARN_BLOCK_FAMILY+23 [w] F64
  */
 
@@ -5846,7 +5850,7 @@
 #define MOJOLEARN_EST_UMAP "UMAP"
 #define MOJOLEARN_EST_UMAP_FAMILY MOJOLEARN_FAMILY_MANIFOLD
 #define MOJOLEARN_EST_UMAP_KIND 0
-#define MOJOLEARN_EST_UMAP_PARAMS 29
+#define MOJOLEARN_EST_UMAP_PARAMS 31
 #define MOJOLEARN_EST_UMAP_DEVICES 3
 #define MOJOLEARN_EST_UMAP_MODES 3
 /* UMAP parameters:
@@ -5868,6 +5872,7 @@
  *   dens_var_shift             number                 construct default 0.1
  *   output_dens                truthy                 construct default false
  *   output_metric              enum                   construct default "euclidean"
+ *   output_metric_kwds         hook                   construct default null
  *   metric                     enum                   construct default "euclidean"
  *   metric_kwds                hook                   construct default null
  *   a                          number                 construct default null
@@ -5877,6 +5882,7 @@
  *   target_weight              number                 fit_data  default 0.5
  *   target_n_neighbors         number                 fit_data  default -1
  *   target_metric              enum                   fit_data  default "categorical"
+ *   target_metric_kwds         hook                   construct default null
  *   numeric_mode               mode                   fit       default null
  *   devices                    int_list               construct default null
  * UMAP methods:
@@ -13823,7 +13829,6 @@
  *   dist_                  MOJOLEARN_BLOCK_FAMILY+5 [n] F32
  *   raw_support_           MOJOLEARN_BLOCK_FAMILY+6 [n] F32
  *   support_               MOJOLEARN_BLOCK_FAMILY+7 [n] F32
- *   _raw_dist              MOJOLEARN_BLOCK_FAMILY+8 [n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -13860,7 +13865,6 @@
  *   dist_                  MOJOLEARN_BLOCK_FAMILY+5 [n] F32
  *   raw_support_           MOJOLEARN_BLOCK_FAMILY+6 [n] F32
  *   support_               MOJOLEARN_BLOCK_FAMILY+7 [n] F32
- *   _raw_dist              MOJOLEARN_BLOCK_FAMILY+8 [n] F32
  *   offset_                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */

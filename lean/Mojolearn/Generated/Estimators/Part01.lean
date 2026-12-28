@@ -2907,7 +2907,7 @@ end VotingRegressor
 
 /-- Stack classifiers and train a final classifier on their cross-validated outputs.
 
-Make it with `StackingClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `classes_`, `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `finalEstimator_`, `stackMethod_`, `_voteForm`. -/
+Make it with `StackingClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `classes_`, `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `finalEstimator_`, `stackMethod_`, `execution_`, `_voteForm`. -/
 mojolearn_model StackingClassifier
 
 namespace StackingClassifier
@@ -2985,6 +2985,9 @@ def finalEstimator_ (m : StackingClassifier) : IO Value := Runtime.attr m.model 
 /-- The method stacked for each member. (Python's `stack_method_`, shape [m].) -/
 def stackMethod_ (m : StackingClassifier) : IO Value := Runtime.attr m.model "stack_method_"
 
+/-- Four integers about the estimators the last fit used as they were given (cv='prefit'): how many there were; how many of them the fit took over from the fit before, with nothing copied and whatever each holds on a device left there; how many it copied from the given estimator; and how many fitted blocks those copies read through host memory (0: none was copied). (Python's `execution_`, shape [4].) -/
+def execution_ (m : StackingClassifier) : IO Value := Runtime.attrDense m.model "execution_" 2
+
 /-- 1 when passthrough is on (else 0), then the weight count and weights (none for a stack). (Python's `_vote_form`, shape [w].) -/
 def _voteForm (m : StackingClassifier) : IO Value := Runtime.attrDense m.model "_vote_form" 1
 
@@ -2996,7 +2999,7 @@ end StackingClassifier
 
 /-- Stack regressors and train a final regressor on their cross-validated outputs.
 
-Make it with `StackingRegressor.new`. Methods: `fit`, `predict`, `score`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `finalEstimator_`, `stackMethod_`, `_voteForm`. -/
+Make it with `StackingRegressor.new`. Methods: `fit`, `predict`, `score`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `finalEstimator_`, `stackMethod_`, `execution_`, `_voteForm`. -/
 mojolearn_model StackingRegressor
 
 namespace StackingRegressor
@@ -3064,6 +3067,9 @@ def finalEstimator_ (m : StackingRegressor) : IO Value := Runtime.attr m.model "
 
 /-- The method stacked for each member. (Python's `stack_method_`, shape [m].) -/
 def stackMethod_ (m : StackingRegressor) : IO Value := Runtime.attr m.model "stack_method_"
+
+/-- Four integers about the estimators the last fit used as they were given (cv='prefit'): how many there were; how many of them the fit took over from the fit before, with nothing copied and whatever each holds on a device left there; how many it copied from the given estimator; and how many fitted blocks those copies read through host memory (0: none was copied). (Python's `execution_`, shape [4].) -/
+def execution_ (m : StackingRegressor) : IO Value := Runtime.attrDense m.model "execution_" 2
 
 /-- 1 when passthrough is on (else 0), then the weight count and weights (none for a stack). (Python's `_vote_form`, shape [w].) -/
 def _voteForm (m : StackingRegressor) : IO Value := Runtime.attrDense m.model "_vote_form" 1

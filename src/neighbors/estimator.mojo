@@ -2503,26 +2503,24 @@ def _knn_classifier_vote(
         # buffer and a host loop over its cells), or into the hand-off slot a negative address names
         # (core/fold_x_device.mojo; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): one block device to device, several
         # joined there first.
-        if Int(out_proba_ptr) < 0 and n_outputs == 1:
+        var off = 0
+        if Int(out_proba_ptr) >= 0:
+            for i in range(n_outputs):  # driver-loop: over the target columns (one copy each)
+                ctx.enqueue_copy(dst_ptr=out_proba_ptr.unsafe_offset(off), src_buf=probas[i])
+                off += n_queries * n_classes[i]
+            ctx.synchronize()
+        elif n_outputs == 1:
             fold_x_store_into(ctx, Int(out_proba_ptr), probas[0], n_queries * n_classes[0])
         else:
-            var in_slot = Int(out_proba_ptr) < 0
             var total = 0
             for i in range(n_outputs):  # small-loop(n_outputs: target columns)
                 total += n_queries * n_classes[i]
-            var joined = ctx.enqueue_create_buffer[DType.float32](total if in_slot else 1)
-            var off = 0
+            var joined = ctx.enqueue_create_buffer[DType.float32](total)
             for i in range(n_outputs):  # driver-loop: over the target columns (one copy each)
                 var cnt = n_queries * n_classes[i]
-                if in_slot:
-                    ctx.enqueue_copy(dst_buf=joined.create_sub_buffer[DType.float32](off, cnt), src_buf=probas[i])
-                else:
-                    ctx.enqueue_copy(dst_ptr=out_proba_ptr.unsafe_offset(off), src_buf=probas[i])
+                ctx.enqueue_copy(dst_buf=joined.create_sub_buffer[DType.float32](off, cnt), src_buf=probas[i])
                 off += cnt
-            if in_slot:
-                fold_x_store_into(ctx, Int(out_proba_ptr), joined, total)
-            else:
-                ctx.synchronize()
+            fold_x_store_into(ctx, Int(out_proba_ptr), joined, total)
             _ = joined^
         _ = probas^
     else:

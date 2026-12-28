@@ -39,8 +39,10 @@ call, as a lease-0 predict always was).
 """
 from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from core.device_plan import device_plan_current
+from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_emit
 from core.identity_trace import IdentityTrace
 from core.hostptr import read_f32
 from core.fitted_resident_store import (
@@ -51,7 +53,9 @@ from core.fitted_resident_store import (
     fitted_resident_stats,
 )
 # TOMBSTONE: check_finite_device on the resident query (the synchronising first-non-finite scan, DEVIATION 636 text) removed 2026-11-09 by lane a7a-device-x-svm-gp-krr: the query's finite word rides back with the decisions (core/device_query_x.mojo). Never reached main: recoverable at 5b5490960d.
-from model_selection.device_query_x import QueryFold, query_context, resident_query_x, resident_query_x_done
+from model_selection.device_query_x import (
+    DeviceQueryX, QueryFold, query_context, resident_query_x, resident_query_x_done,
+)
 from svm.estimator import _family_ctx, _kernel_params, svc_predict_host, svr_predict_host
 from svm.impl.svc_impl import svc_nan_decision_error, svc_predict_batch_rows, svc_predict_dev_into
 from core.query_x_held import QUERY_X_DECISION_SLOT
@@ -222,6 +226,28 @@ def _svm_host_route_fold(who: String, fold: QueryFold) raises:
         raise Error(who + ": a device fold needs support rows and a computed kernel")
 
 
+def _svm_bias_decide(x_addr: Int, n_rows: Int, n_cols: Int, b: Float32, label0: Float32, label1: Float32,
+                     predict_class: Bool, out_addr: Int) raises -> Tuple[Int32, Int32]:
+    """A machine with no support row whose query or answer is a hand-off slot (a negative word; audit w1041a): the
+    decision is the bias, `svc_predict`'s own rule for host words, filled on the device and left where the caller asks;
+    the query's words are tested on the device. (Before: the host-list route read the slot's word as an address.)"""
+    if n_rows <= 0 or n_cols <= 0 or x_addr == 0 or out_addr == 0:
+        raise Error("svm predict: a query needs rows, columns and an output")
+    var ctx = _family_ctx()
+    var qx = DeviceQueryX(ctx, x_addr, n_rows, n_cols, QueryFold.none())
+    var v = ftz(Float32(0.0) + b)
+    if predict_class:
+        v = label0 if v < Float32(0.0) else label1
+    var filled = ctx.enqueue_create_buffer[DType.float32](n_rows)
+    enqueue_fill[DType.float32](ctx, filled, v)
+    fold_x_emit(ctx, filled, out_addr, n_rows)  # waits: the query's status words are home too
+    var words = (qx.finite_word(), qx.range_word())
+    _ = filled^
+    _ = qx^
+    _ = ctx^
+    return words
+
+
 def svc_predict_resident_host(
     lease: Int,
     slot: Int,
@@ -248,21 +274,25 @@ def svc_predict_resident_host(
     writes n_rows float32 at `out_addr`. Returns the query's (finite,
     range) words."""
     if n_support == 0 or kernel == KERNEL_PRECOMPUTED:
-        # The host-list route, unchanged (see the module note).
+        # The host-list route (see the module note): the query in host words, the answer there or, for a negative
+        # `out_addr`, left in the hand-off slot it names (audit w1041a).
         _svm_host_route_fold(String("svc_predict_host"), fold)
+        if n_support == 0 and (x_addr < 0 or out_addr < 0):
+            return _svm_bias_decide(x_addr, n_rows, n_cols, b, label0, label1, predict_class, out_addr)
         var xl = read_f32(x_addr, n_rows * n_cols if n_rows > 0 and n_cols > 0 else 0)
         var dl = List[Float32]()
         if n_support > 0:
             dl = read_f32(dual_addr, n_support)
         var decided = svc_predict_host(
             xl, n_rows, n_cols, List[Float32](), dl, n_support, b, label0, label1,
-            kernel, gamma, predict_class, buffer_size_mib, degree, coef0,
+            kernel, gamma, predict_class, buffer_size_mib, degree, coef0, min(out_addr, 0),
         )
-        unsafe_memcpy(
-            dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=out_addr),
-            src=decided.unsafe_ptr(),
-            count=len(decided),
-        )
+        if out_addr > 0:
+            unsafe_memcpy(
+                dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=out_addr),
+                src=decided.unsafe_ptr(),
+                count=len(decided),
+            )
         return (Int32(0), Int32(0))
     _svm_predict_checks(String("svc_predict_host"), n_rows, n_cols, n_support, kernel, buffer_size_mib,
                         x_addr, out_addr, fold)
@@ -315,19 +345,22 @@ def svr_predict_resident_host(
     float32 at `out_addr`. Returns the query's (finite, range) words."""
     if n_support == 0 or kernel == KERNEL_PRECOMPUTED:
         _svm_host_route_fold(String("svr_predict_host"), fold)
+        if n_support == 0 and (x_addr < 0 or out_addr < 0):
+            return _svm_bias_decide(x_addr, n_rows, n_cols, b, Float32(0), Float32(0), False, out_addr)
         var xl = read_f32(x_addr, n_rows * n_cols if n_rows > 0 and n_cols > 0 else 0)
         var dl = List[Float32]()
         if n_support > 0:
             dl = read_f32(dual_addr, n_support)
         var decided = svr_predict_host(
             xl, n_rows, n_cols, List[Float32](), dl, n_support, b, kernel, gamma,
-            buffer_size_mib, degree, coef0,
+            buffer_size_mib, degree, coef0, min(out_addr, 0),
         )
-        unsafe_memcpy(
-            dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=out_addr),
-            src=decided.unsafe_ptr(),
-            count=len(decided),
-        )
+        if out_addr > 0:
+            unsafe_memcpy(
+                dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=out_addr),
+                src=decided.unsafe_ptr(),
+                count=len(decided),
+            )
         return (Int32(0), Int32(0))
     _svm_predict_checks(String("svr_predict_host"), n_rows, n_cols, n_support, kernel, buffer_size_mib,
                         x_addr, out_addr, fold)

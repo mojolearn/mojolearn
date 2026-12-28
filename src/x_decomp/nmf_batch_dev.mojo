@@ -322,12 +322,22 @@ def _passes_dev(
     return last
 
 
+@always_inline
+def _w_answer(k: DKit, W: DMat, pw: F32Ptr, w_id: Int) raises:
+    """W where the caller asked for it (enqueued): the host words at `pw`, or its pool matrix `w_id`. Once a request."""
+    if w_id >= 0:
+        k.put(DMat(borrowed_pool=w_id, r=W.r, c=W.c), W)
+    else:
+        k.ctx.enqueue_copy(dst_ptr=pw, src_buf=k._sub(W))
+
+
 def nmf_batch_dev_run(
     px: F32Ptr, x_id: Int, pw: F32Ptr, ph: F32Ptr, pa: F32Ptr, pb: F32Ptr, n: Int, d: Int, nc: Int, what: Int,
-    a: NmfBatchArgs,
+    a: NmfBatchArgs, w_id: Int,
 ) raises -> Int:
     """`nmf_batch_run` on the resident kit; X is the pool buffer `x_id` read in place (the caller's), or with -1 the
-    host words at `px`."""
+    host words at `px`; W's start and answer the caller's pool matrix `w_id` (lane w1042), or with -1 the words at
+    `pw`."""
     nmf_batch_check(n, d, nc, a)
     var ctx = xd_ctx()
     var k = DKit()
@@ -344,7 +354,7 @@ def nmf_batch_dev_run(
     if what == NMF_BATCH_SOLVE:
         solve.begin(X, solve.start(X), whole)
         _solve_dev(solve, ctx, inner, a.solve_iter, timers)
-        k.ctx.enqueue_copy(dst_ptr=pw, src_buf=k._sub(solve.W))
+        _w_answer(k, solve.W, pw, w_id)
         k.sync()
         solve.k.sync()  # the solve's held uploads, before it goes
         timers.report()
@@ -362,7 +372,9 @@ def nmf_batch_dev_run(
         A = k.upload(mat_from(pa, nc, d))
         B = k.upload(mat_from(pb, nc, d))
     var W: DMat
-    if what == NMF_BATCH_FIT and not a.fresh:
+    if what == NMF_BATCH_FIT and not a.fresh and w_id >= 0:
+        W = DMat(borrowed_pool=w_id, r=n, c=nc)  # updated where it is
+    elif what == NMF_BATCH_FIT and not a.fresh:
         W = k.upload(mat_from(pw, n, nc))
     else:
         W = DMat(rows_of=H, row0=0, rows=0)  # each step solves its own W
@@ -374,8 +386,8 @@ def nmf_batch_dev_run(
         if a.fresh:
             solve.begin(X, solve.start(X), whole)
             _solve_dev(solve, ctx, inner, a.solve_iter, timers)
-            k.ctx.enqueue_copy(dst_ptr=pw, src_buf=k._sub(solve.W))
-        else:
+            _w_answer(k, solve.W, pw, w_id)
+        elif w_id < 0:
             k.ctx.enqueue_copy(dst_ptr=pw, src_buf=k._sub(W))
     else:
         solve.begin(X, solve.start(X), whole)

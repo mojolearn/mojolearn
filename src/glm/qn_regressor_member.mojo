@@ -373,7 +373,7 @@ def qn_regressor_member(operation: Int, address: Int) raises -> Int:
         # entry of a GPU image reads THE FOLD X WORD (glm/estimator.mojo); `_fold_op`.
         if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
             # (lane w833) and a hand-off X, the same word (glm/logistic_member.mojo opens `MemberHanded`)
-            # and a hand-off dst (lane w1041, `MemberPredictDst` there)
+            # and a hand-off dst (lane w1041, `MemberHandedDst` there)
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return bits
     if operation == MEMBER_OP_NEW:

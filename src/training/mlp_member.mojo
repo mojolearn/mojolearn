@@ -204,7 +204,8 @@ from sequence.xseq_neural_run import (
 from sequence.xseq_score_run import xseq_run_vector_finite, xseq_run_weights_check
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
-from core.member_predict_dst import MemberPredictDst
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
 from training.mlp_admit import mlp_admit_fit, mlp_admit_classes
 from training.mlp_lbfgs_formats import lbfgs_format_refusal, lbfgs_takes_format
@@ -1564,20 +1565,20 @@ def mlp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     """The member entry of MLPRegressor and MLPClassifier (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "MLP")
-        var given = _CallP(unsafe_from_address=address)
-        var left = MemberPredictDst(given, operation)
+        var given = member_call_at(address)
+        var handed = MemberHanded(given, operation, "MLP")
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
             if left.given:
-                var classifier = _SlotP(unsafe_from_address=_STORE.lookup(given[].state))[].classifier
+                var classifier = _STORE.state(given[].state)[].classifier
                 left.refuse(_name(classifier), classifier and operation == MEMBER_OP_PREDICT,
                             (given[].flags & MEMBER_FAMILY_QUERY) != 0)
                 left.open_slot(given)
             word = _mlp_member(operation, address)
         finally:
             left.close(given)
-            handed.close(_CallP(unsafe_from_address=address))
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

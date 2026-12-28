@@ -659,13 +659,14 @@ def nmf_solve_dev_run(
     _nmf_solve_shape(n, d, nc, solver, a)
     var k = DKit()
     var X = k.upload(mat_from(px, n, d))
-    var it = _nmf_solve_dev_on(k, X, pw, ph, n, d, nc, solver, a, loop)
+    var it = _nmf_solve_dev_on(k, X, pw, ph, n, d, nc, solver, a, loop, -1)
     _ = X^
     return it
 
 
 def nmf_solve_pool_dev_run(
-    x_id: Int, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs, mut loop: FitLoop
+    x_id: Int, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs, mut loop: FitLoop,
+    w_id: Int,
 ) raises -> Int:
     """`nmf_solve_dev_run` over X already on the device (lane vdf-scope-neural4): `x_id` the x_decomp pool id of
     the n x d X (the caller's, read in place, never freed here: a fold the XDecomp member took on the device, or
@@ -676,28 +677,36 @@ def nmf_solve_pool_dev_run(
         raise Error("x_decomp: nmf needs a resident X pool id")
     var k = DKit()
     var X = DMat(borrowed_pool=x_id, r=n, c=d)
-    var it = _nmf_solve_dev_on(k, X, pw, ph, n, d, nc, solver, a, loop)
+    var it = _nmf_solve_dev_on(k, X, pw, ph, n, d, nc, solver, a, loop, w_id)
     _ = X^
     return it
 
 
 def _nmf_solve_dev_on(
     mut k: DKit, X: DMat, pw: F32Ptr, ph: F32Ptr, n: Int, d: Int, nc: Int, solver: Int, a: NmfArgs,
-    mut loop: FitLoop,
+    mut loop: FitLoop, w_id: Int,
 ) raises -> Int:
-    """The solve of `nmf_solve_dev_run` over the resident X: W and H uploaded from pw / ph, solved, written back."""
+    """The solve of `nmf_solve_dev_run` over the resident X: W and H uploaded from pw / ph, solved, written back. With
+    `w_id` >= 0 W is solved in the caller's pool matrix (its start is there, its answer stays there) and `pw` is not
+    read: the same cells on the same words. Two compares a solve."""
     var it = 0
-    var W = k.upload(mat_from(pw, n, nc))
+    var W: DMat
+    if w_id >= 0:
+        W = DMat(borrowed_pool=w_id, r=n, c=nc)
+    else:
+        W = k.upload(mat_from(pw, n, nc))
     var H = k.upload(mat_from(ph, nc, d))
     if solver == 0:
         it = nmf_cd_dev(X, W, H, a, loop)
     else:
         it = nmf_mu_dev(X, W, H, a, loop)
-    var hw = k.get(W)
+    var hw = Mat(0, nc)
+    if w_id < 0:
+        hw = k.get(W)
     var hh = k.get(H)
     k.sync()
     # the downloaded words copied out whole (lane vdf-scope-neural4: was a host loop over the elements)
-    if n * nc > 0:
+    if n * nc > 0 and w_id < 0:
         unsafe_memcpy(dest=pw, src=F32Ptr(unsafe_from_address=Int(hw.d.unsafe_ptr())), count=n * nc)
     if nc * d > 0:
         unsafe_memcpy(dest=ph, src=F32Ptr(unsafe_from_address=Int(hh.d.unsafe_ptr())), count=nc * d)

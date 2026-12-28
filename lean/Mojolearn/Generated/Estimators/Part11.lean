@@ -2251,7 +2251,7 @@ namespace SpectralCoclustering
 
 /-- The parameters of `SpectralCoclustering` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The number of biclusters, at most the number of rows. Default: `3`. -/
+  /-- The number of biclusters, from 2 to the number of rows. One is refused at the fit, as scikit-learn refuses it: its singular vector is the leading one, which co-clustering leaves out. Default: `3`. -/
   nClusters : Arg := .unset
   /-- How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Both methods use the same singular vectors. One of: "randomized", "arpack". Default: `"randomized"`. -/
   svdMethod : Arg := .unset

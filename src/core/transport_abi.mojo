@@ -82,10 +82,10 @@ comptime XP_DEV_LENT = 23          # (none)                           i: [addres
 #: starts into `starts`, else the int32 columns and the float32 values into arrays sized by the starts, which are read back
 #: from `starts` (x_prep/dense_entries_device.mojo). Same shippers.
 comptime XP_DEV_ENTRIES = 24       # a: [starts, columns, values]     i: [id, n, d]           -> the number of entries
-#: (lane w1041) slot dst's rows x cols words, column c read from slot src at starts[c] + row * steps[c] (int64 lists), or
-#: 0 for a negative start (x_prep/placed_device.mojo): a prediction's class columns in the member's own layout. Same
-#: shippers.
-comptime XP_DEV_PLACED = 25        # a: [starts, steps]               i: [src_id, src_words, rows, cols, dst_id] -> 0
+#: (lane w1041) slot dst's rows x cols words, column c read from slot src at starts[c] + row * steps[c], or 0 for a
+#: negative start (x_prep/placed_device.mojo, which tests the count of the integers): a prediction's class columns in the
+#: member's own layout. Same shippers.
+comptime XP_DEV_PLACED = 25        # i: [src_id, src_words, rows, cols, dst_id, starts (cols), steps (cols)] -> 0
 #: (lane w1041) slot dst's n_words float32 words, the float64 words of slot src (two of its words each) rounded once (the
 #: same file). Same shippers.
 comptime XP_DEV_NARROWED = 26      # (none)                           i: [src_id, n_words, dst_id] -> 0
@@ -145,7 +145,7 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
     if op == XP_DEV_ENTRIES:
         return (3, 3)
     if op == XP_DEV_PLACED:
-        return (2, 5)
+        return (0, 5)  # and two integers a column (`xp_validate_call`)
     if op == XP_DEV_NARROWED:
         return (0, 3)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
@@ -153,7 +153,7 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
 
 def xp_validate_call(op: Int, na: Int, ni: Int, nf: Int, result: Int) raises:
     var want = xp_schema(op)
-    if na != want[0] or ni != want[1] or nf != 0:
+    if (na != want[0] or ni != want[1] or nf != 0) and not (op == XP_DEV_PLACED and na == 0 and ni > 5 and nf == 0):
         raise Error("x_prep transport ABI: operation " + String(op) + " takes " + String(want[0])
                     + " addresses, " + String(want[1]) + " integers and no floats")
     if result == 0:

@@ -134,6 +134,7 @@ from x_metrics.common import sti as sti_word
 from x_metrics.tail import ld64, st64
 from x_metrics.wsum import wsum_blocks, wsum_fold_at, wsum_fold_units, wsum_leaf_at
 from x_linear.dispatch import LINK_IDENTITY
+from x_linear.isotonic_words import ISO_OOB_REFUSAL
 from x_linear.isotonic import iso_predict_one, iso_oob_flag, OOB_RAISE, iso_gather_one, iso_group, ISO_CHUNK, iso_pava_chunk, iso_pava_merge, iso_pava_levels, iso_reverse_one, iso_clip_one, iso_keep
 from std.memory import bitcast
 from std.memory import stack_allocation
@@ -6148,10 +6149,8 @@ def _iso_predict_grid(x: FP, n_x: Int, thr: FP, n_thr: Int, n: Int, ip: List[Int
     # OOB_RAISE: the binding reads the out-of-bounds word at res[n]
     var raise_oob = len(ip) > 1 and Int(ip[1]) == OOB_RAISE
     # lane w1041: a negative `res` is THE FOLD X WORD of a hand-off slot (core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT);
-    # the word after the predictions has no place there
+    # the word after the predictions has no place there: a flagged query is refused below (audit w1041a)
     var in_slot = Int(res) < 0
-    if in_slot and raise_oob:
-        raise Error("x_linear: out_of_bounds='raise' answers its flag beside the predictions, in host words")
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
     var dk = ctx.enqueue_create_buffer[DType.float32](n_thr + 4)
     var dout = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
@@ -6209,8 +6208,10 @@ def _iso_predict_grid(x: FP, n_x: Int, thr: FP, n_thr: Int, n: Int, ip: List[Int
     _ = dout^
     if bad:
         raise Error("mojolearn: X contains NaN or infinity")
-    if raise_oob:
+    if raise_oob and not in_slot:
         st(res, n, oob_word)
+    elif raise_oob and oob_word != Float32(0):
+        raise Error(ISO_OOB_REFUSAL)
 
 
 def fit_device(

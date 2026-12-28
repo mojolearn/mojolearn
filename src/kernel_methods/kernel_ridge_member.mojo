@@ -88,7 +88,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
-from core.member_predict_dst import MemberPredictDst
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded
 from core.member_abi import MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_NO_RESIDENT, MEMBER_HOME_DEVICE
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
@@ -595,7 +596,7 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
         # is a kernel matrix, whose fold is a row AND column take.
         if _route_fold(call) and not (call[].state != 0 and _precomputed_state(call[].state)):
             # (lane w833) the predict's entry reads a hand-off X as the same word: `MemberHanded` in the ABI entry
-            # and its one download writes a hand-off dst (lane w1041: `MemberPredictDst` there)
+            # and its one download writes a hand-off dst (lane w1041: `MemberHandedDst` there)
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         elif call[].state != 0 and _route_fold(call):
             # a 'precomputed' state's query: K(X, X_fit) read whole, the same entry
@@ -732,15 +733,16 @@ def kernel_ridge_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     """The member entry of KernelRidge (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, _WHERE)
-        var left = MemberPredictDst(_Call(unsafe_from_address=address), operation)
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, _WHERE)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
-            left.open_slot(_Call(unsafe_from_address=address))
+            left.open_slot(call)
             word = _kernel_ridge_member(operation, address)
         finally:
-            left.close(_Call(unsafe_from_address=address))
-            handed.close(_Call(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

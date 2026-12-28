@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1068855861018655395
+const schemaHash int64 = 986913227195965163
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -8075,6 +8075,11 @@ func (e *StackingClassifier) StackMethod() ([]string, error) {
 	return attributeTexts(modelOf(e), "stack_method_")
 }
 
+// Execution returns the fitted attribute execution_: Four integers about the estimators the last fit used as they were given (cv='prefit'): how many there were; how many of them the fit took over from the fit before, with nothing copied and whatever each holds on a device left there; how many it copied from the given estimator; and how many fitted blocks those copies read through host memory (0: none was copied).
+func (e *StackingClassifier) Execution() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "execution_")
+}
+
 // VoteForm returns the fitted attribute _vote_form: 1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
 func (e *StackingClassifier) VoteForm() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "_vote_form")
@@ -8087,7 +8092,7 @@ var stackingClassifierTransformMethod = &methodInfo{name: "transform", op: opTra
 var stackingClassifierGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[StackingClassifierGetFeatureNamesOutArgs]}
 var stackingClassifierFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-var stackingClassifierInfo = &estimatorInfo{name: "StackingClassifier", params: paramsOf[StackingClassifierParams], wrap: wrapAs[StackingClassifier], fit: stackingClassifierFitMethod, methods: []*methodInfo{stackingClassifierFitMethod, stackingClassifierPredictMethod, stackingClassifierPredictProbaMethod, stackingClassifierScoreMethod, stackingClassifierTransformMethod, stackingClassifierGetFeatureNamesOutMethod, stackingClassifierFitTransformMethod}, attributes: []string{"classes_", "n_features_in_", "estimators_", "named_estimators_", "final_estimator_", "stack_method_", "_vote_form"}}
+var stackingClassifierInfo = &estimatorInfo{name: "StackingClassifier", params: paramsOf[StackingClassifierParams], wrap: wrapAs[StackingClassifier], fit: stackingClassifierFitMethod, methods: []*methodInfo{stackingClassifierFitMethod, stackingClassifierPredictMethod, stackingClassifierPredictProbaMethod, stackingClassifierScoreMethod, stackingClassifierTransformMethod, stackingClassifierGetFeatureNamesOutMethod, stackingClassifierFitTransformMethod}, attributes: []string{"classes_", "n_features_in_", "estimators_", "named_estimators_", "final_estimator_", "stack_method_", "execution_", "_vote_form"}}
 
 // StackingRegressor is Stack regressors and train a final regressor on their cross-validated outputs.
 //
@@ -8161,6 +8166,11 @@ func (e *StackingRegressor) StackMethod() ([]string, error) {
 	return attributeTexts(modelOf(e), "stack_method_")
 }
 
+// Execution returns the fitted attribute execution_: Four integers about the estimators the last fit used as they were given (cv='prefit'): how many there were; how many of them the fit took over from the fit before, with nothing copied and whatever each holds on a device left there; how many it copied from the given estimator; and how many fitted blocks those copies read through host memory (0: none was copied).
+func (e *StackingRegressor) Execution() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "execution_")
+}
+
 // VoteForm returns the fitted attribute _vote_form: 1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
 func (e *StackingRegressor) VoteForm() ([]float64, error) {
 	return attributeVector[float64](modelOf(e), "_vote_form")
@@ -8172,7 +8182,7 @@ var stackingRegressorTransformMethod = &methodInfo{name: "transform", op: opTran
 var stackingRegressorGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[StackingRegressorGetFeatureNamesOutArgs]}
 var stackingRegressorFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
-var stackingRegressorInfo = &estimatorInfo{name: "StackingRegressor", params: paramsOf[StackingRegressorParams], wrap: wrapAs[StackingRegressor], fit: stackingRegressorFitMethod, methods: []*methodInfo{stackingRegressorFitMethod, stackingRegressorPredictMethod, stackingRegressorScoreMethod, stackingRegressorTransformMethod, stackingRegressorGetFeatureNamesOutMethod, stackingRegressorFitTransformMethod}, attributes: []string{"n_features_in_", "estimators_", "named_estimators_", "final_estimator_", "stack_method_", "_vote_form"}}
+var stackingRegressorInfo = &estimatorInfo{name: "StackingRegressor", params: paramsOf[StackingRegressorParams], wrap: wrapAs[StackingRegressor], fit: stackingRegressorFitMethod, methods: []*methodInfo{stackingRegressorFitMethod, stackingRegressorPredictMethod, stackingRegressorScoreMethod, stackingRegressorTransformMethod, stackingRegressorGetFeatureNamesOutMethod, stackingRegressorFitTransformMethod}, attributes: []string{"n_features_in_", "estimators_", "named_estimators_", "final_estimator_", "stack_method_", "execution_", "_vote_form"}}
 
 // OneVsRestClassifier is Multiclass classification with one binary classifier per class.
 //
@@ -21736,7 +21746,7 @@ type UMAPParams struct {
 	SetOpMixRatio      Opt[float64] `ml:"set_op_mix_ratio"`     // Mix of fuzzy union (1) and intersection (0). Default: 1.0.
 	LocalConnectivity  Opt[float64] `ml:"local_connectivity"`   // Number of nearest neighbors assumed connected. Default: 1.0.
 	Metric             Opt[string]  `ml:"metric"`               // Distance metric of the neighbor graph. One of 'euclidean', 'l2', 'sqeuclidean', 'cosine', 'manhattan', 'l1', 'cityblock', 'taxicab', 'chebyshev', 'linf', 'linfinity', 'infinity', 'minkowski', 'precomputed'. Default: 'euclidean'.
-	Init               Opt[Value]   `ml:"init"`                 // Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of an array is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. One of 'spectral', 'random', 'pca', 'multi_component'. Default: 'spectral'.
+	Init               Opt[Value]   `ml:"init"`                 // Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row. One of 'spectral', 'random', 'pca', 'multi_component'. Default: 'spectral'.
 	LearningRate       Opt[float64] `ml:"learning_rate"`        // Initial learning rate of the layout. Default: 1.0.
 	RepulsionStrength  Opt[float64] `ml:"repulsion_strength"`   // Weight of the negative samples. Default: 1.0.
 	NegativeSampleRate Opt[int]     `ml:"negative_sample_rate"` // Negative samples per positive sample. Default: 5.
@@ -21744,14 +21754,16 @@ type UMAPParams struct {
 	B                  Opt[float64] `ml:"b"`                    // Curve parameter b; None fits it from min_dist and spread. Default: None.
 	MetricKwds         Opt[Value]   `ml:"metric_kwds"`          // Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0). Default: None.
 	TargetNNeighbors   Opt[int]     `ml:"target_n_neighbors"`   // Neighbors of the target graph; -1 uses `n_neighbors`. Default: -1.
-	TargetMetric       Opt[string]  `ml:"target_metric"`        // Metric of a supervised target: 'categorical', 'l2' or 'euclidean'. One of 'categorical', 'l2', 'euclidean'. Default: 'categorical'.
+	TargetMetric       Opt[string]  `ml:"target_metric"`        // How a supervised fit reads y. 'categorical': y holds one label per row, the label -1 marking an unlabeled row; an edge between two different labels is weakened by exp(-2.5 / (1 - target_weight)), and one with an unlabeled end by exp(-1). 'ordinal' and 'count': y holds one number per row, and an edge is weakened by exp(-2.5 d / (1 - target_weight)) with d the distance of its two numbers, on a scale where the least and the greatest value of y are 2 apart: their difference for 'ordinal', and for 'count' (whole numbers from 0 up) the sum of the Poisson log probabilities between them at the mean of y. Any other name: y is continuous, one row of numbers per sample, and a neighbor graph over y in that metric is intersected with the graph of X at target_weight: 'euclidean' ('l2'), 'manhattan' ('l1', 'cityblock', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity', 'infinity'), 'minkowski', 'sqeuclidean' or 'cosine'. One of 'categorical', 'l2', 'euclidean', 'sqeuclidean', 'cosine', 'manhattan', 'l1', 'cityblock', 'taxicab', 'chebyshev', 'linf', 'linfinity', 'linfty', 'infinity', 'minkowski', 'ordinal', 'count'. Default: 'categorical'.
+	TargetMetricKwds   Opt[Value]   `ml:"target_metric_kwds"`   // Keyword arguments of target_metric; only {'p': value} with target_metric='minkowski' (p > 0, default 2.0). Default: None.
 	TargetWeight       Opt[float64] `ml:"target_weight"`        // Weight of the target in the graph, in [0, 1]. Default: 0.5.
 	Densmap            Opt[bool]    `ml:"densmap"`              // densMAP: with True the layout also preserves local density, by adding to the objective the correlation between the logarithms of each row's local radius in the input space and in the embedding (Narayan, Berger and Cho, 2021). The term is carried by the last dens_frac of the epochs at the weight dens_lambda; with n_epochs=None the layout runs 200 more epochs. The same seed gives the same embedding on every device. A model fitted with densmap=True does not transform new rows. Default: False.
 	DensLambda         Opt[float64] `ml:"dens_lambda"`          // densMAP: the weight of the density term, 0 or more; a larger value preserves density at the expense of the UMAP objective. Read only with densmap=True. Default: 2.0.
 	DensFrac           Opt[float64] `ml:"dens_frac"`            // densMAP: the fraction of the epochs, counted from the end, whose objective carries the density term, in [0, 1]; the epochs before them optimize the UMAP objective alone. Read only with densmap=True. Default: 0.3.
 	DensVarShift       Opt[float64] `ml:"dens_var_shift"`       // densMAP: a small number added to the variance of the embedding's log radii in the density term, 0 or more, which keeps the term finite when the radii barely differ. Default: 0.1.
 	OutputDens         Opt[bool]    `ml:"output_dens"`          // With True the fit also computes the local radius of every row in the input space and in the embedding, read as rad_orig_ and rad_emb_ after the fit; it can be used with densmap=False to measure the density an ordinary UMAP embedding kept. In Python fit_transform then returns the tuple (embedding, rad_orig_, rad_emb_). Default: False.
-	OutputMetric       Opt[string]  `ml:"output_metric"`        // Metric of the embedding space; only 'euclidean' (or 'l2'). One of 'euclidean', 'l2'. Default: 'euclidean'.
+	OutputMetric       Opt[string]  `ml:"output_metric"`        // Metric of the embedding space, whose distance and gradient the layout and transform use. Any number of components: 'euclidean' ('l2'), 'manhattan' ('l1', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity'), 'minkowski', 'seuclidean' ('standardised_euclidean'), 'wminkowski' ('weighted_minkowski'), 'mahalanobis', 'canberra', 'braycurtis', 'cosine', 'correlation', 'softmax_hellinger', 'hyperboloid', 'hellinger' (two rows whose coordinates differ in sign are at distance 0 and do not move each other) and 'symmetric_kl' (defined between rows of one sign; a layout that leaves them is refused as non-finite). A fixed number: 'haversine' (2: polar angle and azimuth in radians on the unit sphere), 'spherical_gaussian_energy' (3), 'diagonal_gaussian_energy' (4) and 'gaussian_energy' (5: a mean, two variances and an angle). The start of the layout lies in [0, 10] in each component (see init). densmap=True takes 'euclidean' only. One of 'euclidean', 'l2', 'manhattan', 'l1', 'taxicab', 'chebyshev', 'linfinity', 'linfty', 'linf', 'minkowski', 'seuclidean', 'standardised_euclidean', 'wminkowski', 'weighted_minkowski', 'mahalanobis', 'canberra', 'cosine', 'correlation', 'hellinger', 'softmax_hellinger', 'haversine', 'braycurtis', 'symmetric_kl', 'spherical_gaussian_energy', 'diagonal_gaussian_energy', 'gaussian_energy', 'hyperboloid'. Default: 'euclidean'.
+	OutputMetricKwds   Opt[Value]   `ml:"output_metric_kwds"`   // Keyword arguments of output_metric: 'p' (default 2.0) for 'minkowski' and 'wminkowski', 'w' (one weight per component) for 'wminkowski', 'sigma' (one variance per component) for 'seuclidean', 'vinv' (the inverse covariance, n_components x n_components) for 'mahalanobis', 'z' (default 1e-11, added to every coordinate) for 'symmetric_kl'. The arrays may be left out with n_components=2 only, where they are ones and the identity. Default: None.
 	Neighbors          Opt[string]  `ml:"neighbors"`            // 'exact' neighbor search, or 'ivf' (approximate, euclidean only). One of 'ivf', 'exact'. Default: 'exact'.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`         // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`               // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -66600,7 +66612,7 @@ var miniBatchSparsePCAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_
 
 var miniBatchSparsePCAInfo = &estimatorInfo{name: "MiniBatchSparsePCA", params: paramsOf[MiniBatchSparsePCAParams], wrap: wrapAs[MiniBatchSparsePCA], fit: miniBatchSparsePCAFitMethod, methods: []*methodInfo{miniBatchSparsePCAFitMethod, miniBatchSparsePCAFitTransformMethod, miniBatchSparsePCATransformMethod, miniBatchSparsePCAInverseTransformMethod, miniBatchSparsePCAGetFeatureNamesOutMethod}, attributes: []string{"components_", "mean_", "n_components_", "n_iter_", "n_features_in_"}}
 
-// MinCovDet is Minimum covariance determinant: a robust covariance estimator.
+// MinCovDet is Minimum covariance determinant: a robust covariance estimator. fit warns when X'X is not of full rank, to float32's precision, and when a step of its search made the determinant larger.
 //
 // Make it with NewMinCovDet; its parameters are the fields of MinCovDetParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMinCovDet checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMinCovDet makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadMinCovDet makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadMinCovDetFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
@@ -66724,14 +66736,9 @@ func (e *MinCovDet) RawSupport() ([]bool, error) {
 // Support returns the fitted attribute support_: The rows of the support (a mask: True in, False out).
 func (e *MinCovDet) Support() ([]bool, error) { return attributeBoolVector(modelOf(e), "support_") }
 
-// RawDist returns the fitted attribute _raw_dist: Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_).
-func (e *MinCovDet) RawDist() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "_raw_dist")
-}
-
 var minCovDetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
-var minCovDetInfo = &estimatorInfo{name: "MinCovDet", params: paramsOf[MinCovDetParams], wrap: wrapAs[MinCovDet], fit: minCovDetFitMethod, methods: []*methodInfo{minCovDetFitMethod, minCovDetScoreMethod, minCovDetMahalanobisMethod, minCovDetGetPrecisionMethod, minCovDetErrorNormMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "_raw_dist", "n_features_in_"}}
+var minCovDetInfo = &estimatorInfo{name: "MinCovDet", params: paramsOf[MinCovDetParams], wrap: wrapAs[MinCovDet], fit: minCovDetFitMethod, methods: []*methodInfo{minCovDetFitMethod, minCovDetScoreMethod, minCovDetMahalanobisMethod, minCovDetGetPrecisionMethod, minCovDetErrorNormMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "n_features_in_"}}
 
 // EllipticEnvelope is Outlier detection for Gaussian-distributed data.
 //
@@ -66864,11 +66871,6 @@ func (e *EllipticEnvelope) Support() ([]bool, error) {
 	return attributeBoolVector(modelOf(e), "support_")
 }
 
-// RawDist returns the fitted attribute _raw_dist: Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_).
-func (e *EllipticEnvelope) RawDist() ([]float32, error) {
-	return attributeVector[float32](modelOf(e), "_raw_dist")
-}
-
 // Offset returns the fitted attribute offset_: Threshold of the decision function.
 func (e *EllipticEnvelope) Offset() (float64, error) {
 	return attributeScalar[float64](modelOf(e), "offset_")
@@ -66880,7 +66882,7 @@ var ellipticEnvelopeDecisionFunctionMethod = &methodInfo{name: "decision_functio
 var ellipticEnvelopeScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ellipticEnvelopeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var ellipticEnvelopeInfo = &estimatorInfo{name: "EllipticEnvelope", params: paramsOf[EllipticEnvelopeParams], wrap: wrapAs[EllipticEnvelope], fit: ellipticEnvelopeFitMethod, methods: []*methodInfo{ellipticEnvelopeFitMethod, ellipticEnvelopePredictMethod, ellipticEnvelopeFitPredictMethod, ellipticEnvelopeDecisionFunctionMethod, ellipticEnvelopeScoreSamplesMethod, ellipticEnvelopeScoreMethod, ellipticEnvelopeMahalanobisMethod, ellipticEnvelopeGetPrecisionMethod, ellipticEnvelopeErrorNormMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "_raw_dist", "offset_", "n_features_in_"}}
+var ellipticEnvelopeInfo = &estimatorInfo{name: "EllipticEnvelope", params: paramsOf[EllipticEnvelopeParams], wrap: wrapAs[EllipticEnvelope], fit: ellipticEnvelopeFitMethod, methods: []*methodInfo{ellipticEnvelopeFitMethod, ellipticEnvelopePredictMethod, ellipticEnvelopeFitPredictMethod, ellipticEnvelopeDecisionFunctionMethod, ellipticEnvelopeScoreSamplesMethod, ellipticEnvelopeScoreMethod, ellipticEnvelopeMahalanobisMethod, ellipticEnvelopeGetPrecisionMethod, ellipticEnvelopeErrorNormMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "offset_", "n_features_in_"}}
 
 // LatentDirichletAllocation is Latent Dirichlet allocation topic model, fitted by variational EM.
 //
@@ -74771,7 +74773,7 @@ type SpectralCoclustering struct {
 	nFeaturesInScalar[int64]
 }
 type SpectralCoclusteringParams struct {
-	NClusters   Opt[int]    `ml:"n_clusters"`   // The number of biclusters, at most the number of rows. Default: 3.
+	NClusters   Opt[int]    `ml:"n_clusters"`   // The number of biclusters, from 2 to the number of rows. One is refused at the fit, as scikit-learn refuses it: its singular vector is the leading one, which co-clustering leaves out. Default: 3.
 	SvdMethod   Opt[string] `ml:"svd_method"`   // How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Both methods use the same singular vectors. One of 'randomized', 'arpack'. Default: 'randomized'.
 	NSvdVecs    Opt[int]    `ml:"n_svd_vecs"`   // Extra vectors that make the decomposition more accurate: the oversampling of 'randomized', the size of the Lanczos basis of 'arpack'. None uses each method's default. Default: None.
 	MiniBatch   Opt[bool]   `ml:"mini_batch"`   // Use MiniBatchKMeans instead of KMeans: faster, and usually a little less exact. Default: False.

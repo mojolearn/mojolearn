@@ -173,7 +173,8 @@ from core.member_abi import (
 from core.member_abi import MEMBER_X_FP_WORDS  # w2-core-b: a tanimoto state takes fingerprint words by pointer
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w29-device-io)
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT
-from core.member_predict_dst import MemberPredictDst
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter, member_handoff_finite
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.host_finite_scan import host_all_finite_f32_strided
@@ -1165,6 +1166,7 @@ def _fp_cross(slot: _Slot, call: _Call, src: _Rows, estimator: String, mut cross
     cross = List[Float32](length=max(rows * n_fit, 1), fill=Float32(0))
     fp_pairs_fitted_run(_xn(call, estimator), FpRows(src.x, slot[].fp_rows, rows, n_fit, slot[].fp_width,
                         slot[].fp_metric), _f32(cross), False, estimator)
+    call[].came_home()  # the kernel matrix, which the machines' columns are gathered from
     _finite_or_refuse(_f32(cross), rows, n_fit, estimator)
     return _Rows(_f32(cross), rows, n_fit, -1, 0, -1, src.door)
 
@@ -1295,6 +1297,8 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
     var codes = List[Int32]()
     var gathered = List[List[Float32]]()
     var plan = _svc_plan(slot, src, _settings(slot, slot[].features, slot[].gamma), status, codes, gathered)
+    if len(gathered) > 0:
+        call[].came_home()  # a given kernel matrix's columns at the support rows, one gather a machine
     var pairs = len(slot[].machines)
     # The estimator's own route (bindings/svc_kernel_query_unpack.mojo): on a
     # GPU binding the device entry runs every machine from the state's lease
@@ -1310,6 +1314,7 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
     if binary and operation == MEMBER_OP_DECISION:
         plan.decisions = dst
     else:
+        call[].came_home()  # the machines' decisions, which the epilogue reads
         decisions = List[Float32](length=max(1, pairs * rows), fill=Float32(0))
         plan.decisions = _f32(decisions)
         if operation == MEMBER_OP_PREDICT:
@@ -1457,6 +1462,7 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
         gathered = List[Float32](length=max(1, rows * n), fill=Float32(0))
         svc_gather_columns_run(_drivers(call), src.x, rows, src.cols, _i32(slot[].machines[0].support), n,
             _f32(gathered))
+        call[].came_home()  # the given kernel matrix's columns at the support rows
         query = _f32(gathered)
         features = n
         vectors = _f32(slot[].machines[0].dual)
@@ -2152,27 +2158,17 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
     return 0
 
 
-def _dst_open(call: _Call, operation: Int, mut left: MemberPredictDst) raises:
-    """THE DEVICE HAND-OFF's dst (lane w1041; core/member_predict_dst.mojo) of a prediction. On the device: whatever the
-    per-row epilogue writes (an SVC's probabilities, the scores of several classes: svm/impl/svc_epilogue.mojo) and the
-    decisions of a computed kernel (a binary SVC's, an SVR's: svm/impl/svc_impl.mojo `_svc_preds_out`). In host words,
-    uploaded once and counted: the decisions of a machine with no support row (the bias alone: no launch makes them) or
-    of a given kernel matrix (the entry's host-list route, svm/svm_resident_state.mojo). Refused: an SVC's codes and
-    predict_log_proba."""
-    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
-    var svc = _svc(slot)
-    var caller = call[].block <= KSVM_QUERY_WORDS
-    var w = KSVM_QUERY_WORDS - call[].block if caller else 0
-    var several = svc and slot[].classes > 2
-    var ovo = ((w & KSVM_Q_OVO) != 0) if caller else (slot[].params[13] != 0.0)
-    left.refuse(_name(slot), svc and operation == MEMBER_OP_PREDICT,
+def _dst_open(call: _Call, operation: Int, left: MemberHandedDst) raises:
+    """THE DEVICE HAND-OFF's dst (lane w1041; core/member_handed_dst.mojo) of a prediction, always left on the device:
+    what the per-row epilogue writes (an SVC's probabilities, the scores of several classes: svm/impl/svc_epilogue.mojo),
+    the decisions of one machine (a binary SVC's, an SVR's: svm/impl/svc_impl.mojo `_svc_preds_out`; a given kernel
+    matrix's too), the bias of a machine with no support row (svm/svm_resident_state.mojo `_svm_bias_decide`). Refused:
+    an SVC's codes and predict_log_proba."""
+    var slot = _STORE.state(call[].state)
+    var w = KSVM_QUERY_WORDS - call[].block if call[].block <= KSVM_QUERY_WORDS else 0
+    left.refuse(_name(slot), _svc(slot) and operation == MEMBER_OP_PREDICT,
                 (call[].flags & MEMBER_FAMILY_QUERY) != 0 or (w & KSVM_Q_LOG) != 0)
-    if (svc and (operation == MEMBER_OP_PREDICT_PROBA or several)) or (len(slot[].machines) == 1
-            and slot[].machines[0].supports > 0 and Int(slot[].params[1]) != SVC_KERNEL_PRECOMPUTED
-            and slot[].fp_metric < 0):
-        left.open_slot(call)
-    else:
-        left.open_host(call, _dtype_of(svc, slot[].classes, ovo, operation))
+    left.open_slot(call)
 
 
 def kernel_svm_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -2180,14 +2176,13 @@ def kernel_svm_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     """The member entry of SVC and SVR (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var call = _Call(unsafe_from_address=address)
-        var left = MemberPredictDst(call, operation)
+        var call = member_call_at(address)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
             if left.given:
                 _dst_open(call, operation, left)
             word = _kernel_svm_member(operation, address)
-            left.keep(call)
         finally:
             left.close(call)
         if result:

@@ -1,0 +1,12 @@
+diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
+--- a/cluster/xneighbors_member.mojo
++++ b/cluster/xneighbors_member.mojo
+@@ -5303,7 +5303,7 @@
+             # SVGP's query uploads X through `_buf`, a tree LocalOutlierFactor's through `space_tree_knn_device_into`:
+             # both read a slot's word as a host address (lane w833)
+             # (their float32 answers go down through `_down`, which takes a slot's word too: lane w1041)
+-            return _capabilities(held) | ((MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT)
++            return _capabilities(held) | (MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041a-svgp-outputs-home
+                                           if member_handoff_route(call[].route) else 0)
+         return (_capabilities(held) | (_handed_bits(call) if _fold_kind(held[].kind) else 0)
+                 | _transformer_bits(held, call))
