@@ -380,7 +380,7 @@ def notice_text_case() raises:
         _ = member_notice_texts(unknown)
     except error:
         raised = String(error)
-    _require(raised == "member ABI: unknown fit notice code 99", "an unknown code: " + raised)
+    _require(raised == "mojolearn: internal error (please report it): unknown fit notice code 99", "an unknown code: " + raised)
 
 
 def run_checks() raises:

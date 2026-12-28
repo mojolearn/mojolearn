@@ -334,7 +334,7 @@ def check_category_keys() raises:
         _category_apply(p, Int(query.unsafe_ptr()), 2, MemberMatrix(Int(query_keys.unsafe_ptr()), 2, 1, MEMBER_I64))
     except e:
         said = String(e)
-    require(said.startswith("member ABI: cat_keys is 2 x 1"), "a key matrix of the wrong shape, got '" + said + "'")
+    require(said.startswith("mojolearn: internal error (please report it): cat_keys is 2 x 1"), "a key matrix of the wrong shape, got '" + said + "'")
     _ = slot^
     _ = block^
     _ = oracle^
