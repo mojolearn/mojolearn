@@ -659,6 +659,7 @@
     {"module": "sequence/moe_grouped.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/moe_grouped_fold.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/moe_mma_fast.mojo", "reason": "an op kernel body the dispatch runs per op, fast-only (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
+    {"module": "sequence/moe_one_launch.mojo", "reason": "an op kernel body the dispatch runs per op, under -D MOJOLEARN_IDN_MOE_ONE_LAUNCH (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/moe_products_fast.mojo", "reason": "the launches of a fast mixture-of-experts block's two products, one choice of kernel a launch on the executor's own context, fast-only: sequence/exec_device.mojo imports them inside its fast branches; imports only leaves (sequence/ops.mojo, moe_reg.mojo, moe_reg_fast.mojo, moe_mma_fast.mojo, moe_tiled_fast.mojo)"},
     {"module": "sequence/moe_reg.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "sequence/moe_reg_fast.mojo", "reason": "an op kernel body the dispatch runs per op, fast-only (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},

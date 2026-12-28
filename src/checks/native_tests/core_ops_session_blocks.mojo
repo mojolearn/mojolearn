@@ -30,7 +30,9 @@ transformer/causal_lm_program.mojo's layer loop, training/samba_program.mojo).
      are finite and not all zero, a second recording gives the same words,
      the recorded forward equals the unrecorded step of a fresh block (the
      Session contract: recording does not change values), and one Adam step
-     moves the packed weights and leaves them finite.
+     moves the packed weights and leaves them finite. `load_block` over
+     weights a recorded product saved makes its backward stale: a load is
+     an in-place write.
   6  small_mlp against a float64 formula (and db2 = the row count exactly
      for a summed loss); lm_head_loss against the float64 mean
      cross-entropy; both recorded and not, with finite gradients.
@@ -69,7 +71,9 @@ after another. No Python participates.
 """
 from std.math import exp, log, tanh
 from std.memory import bitcast
-from autograd.ops_api import OpsSession, ops_session, ops_session_open, ops_session_close, OPS_HOST, OPS_DEVICE
+from autograd.ops_api import (
+    OpsSession, ops_session, ops_session_open, ops_session_close, OPS_HOST, OPS_DEVICE, OPS_MUL,
+)
 from autograd.block_step_ops import (
     OPS_M1_STEP, OPS_M2_STEP, OPS_M3_STEP, OPS_ATTN_STEP, BLOCK_PART_WEIGHTS, BLOCK_PART_STATE, BLOCK_PART_WORDS,
     block_weight_sizes, block_state_sizes, block_part_floats, block_int_words,
@@ -422,6 +426,15 @@ def _train_step_op[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, rid: Int
     var y2h = _public_step[E, KIND](rid, code, ints, block, x)
     var y2 = values(s[], y2h, xdims)
     all_finite[DType.float32](y2, tag + ": the output after the update")
+    s[].reset()
+    # `load_block` is an in-place write of the packed weights: the product below saved them
+    var squares: List[Int] = [block[0], block[0]]
+    var squared = s[].op(OPS_MUL, squares, List[Int](), List[Float32]())
+    var loss2 = s[].tensor(total(s[], squared))
+    require(not s[].stale(loss2), tag + ": a graph nothing was written under is stale")
+    s[].load_block(block[0], code, ints, BLOCK_PART_WEIGHTS, w.all_pieces(), List[Int]())
+    _ = len(w.flat)  # keep-alive past the staging copies
+    require(s[].stale(loss2), tag + ": load_block did not tell the graph of its write")
     s[].reset()
 
 
