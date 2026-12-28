@@ -311,6 +311,9 @@ comptime GB_QUERY_APPLY = 7
 comptime GB_BLOCK_TRAIN_SCORE = MEMBER_BLOCK_FAMILY + 11
 comptime GB_BLOCK_VALIDATION_SCORE = MEMBER_BLOCK_FAMILY + 12
 comptime GB_BLOCK_EARLY = MEMBER_BLOCK_FAMILY + 13
+#: (audit w1070a) is_categorical_ of the HistGradientBoosting pair, by name only: float64 1 x features, 1 for a
+#: categorical feature; no rows for a fit without one (`_export`)
+comptime GB_BLOCK_IS_CATEGORICAL = MEMBER_BLOCK_FAMILY + 14
 comptime GB_BLOCK_INIT = MEMBER_BLOCK_FAMILY + 15
 comptime GB_BLOCK_ESTIMATORS = MEMBER_BLOCK_FAMILY + 100
 comptime GB_ESTIMATOR_STEP = 10
@@ -4672,6 +4675,21 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         _require_fitted(slot, "do_early_stopping_")
         slot[].est_scores = [1.0 if slot[].early_on else 0.0]
         call[].dst = MemberMatrix(Int(slot[].est_scores.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == GB_BLOCK_IS_CATEGORICAL and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+        # is_categorical_ (audit w1070a; it answered None for every fit), by name only: scikit-learn's mask of the
+        # fit's categorical features, one word a feature, 1 for a categorical one; no rows (None) for a fit without
+        # one. Read off the fitted category map at this ask (its columns are the fit's categorical features), so a
+        # model loaded from its file answers too; one pass over the map's few header words
+        _require_fitted(slot, "is_categorical_")
+        var mask = List[Float64]()
+        if len(slot[].cat_map) > 0:
+            mask = List[Float64](length=slot[].features, fill=0.0)
+            var map_block = CategoryKeyPtr(unsafe_from_address=Int(slot[].cat_map.unsafe_ptr()))
+            for c in range(category_block_columns(map_block, len(slot[].cat_map), slot[].features)):  # small-loop(the map's columns)
+                mask[category_block_feature(map_block, c)] = 1.0
+        var n_mask = len(mask)
+        slot[].est_scores = mask^
+        call[].dst = MemberMatrix(Int(slot[].est_scores.unsafe_ptr()), 1 if n_mask > 0 else 0, n_mask, MEMBER_F64)
     elif (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and (_sk_tree_export(slot, call, GB_BLOCK_INIT, block)
             or _sk_tree_export(slot, call, GB_BLOCK_ESTIMATORS, block)):
         pass  # init_ / estimators_ (lane w520-s4a): the TREE family's blocks, `_sk_tree_export`
