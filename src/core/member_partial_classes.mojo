@@ -331,6 +331,19 @@ def _equal(a: MemberLabels, i: Int, b: MemberLabels, j: Int) raises -> Bool:
     return _F64P(unsafe_from_address=a.address())[unsafe_offset=i] == _F64P(unsafe_from_address=b.address())[unsafe_offset=j]
 
 
+def member_warm_same_classes(fitted: MemberLabels, given: MemberLabels) raises:
+    """MLPClassifier's warm refit (scikit-learn's `_validate_input`, its words): y must hold exactly the classes of the
+    fit it continues, both lists in the encoder's order. Once per warm fit, before anything changes."""
+    var same = fitted.count() == given.count()
+    var c = 0
+    while same and c < fitted.count():  # small-loop(the classes, once per warm fit)
+        same = _equal(fitted, c, given, c)
+        c += 1
+    if not same:
+        raise Error("ValueError: warm_start can only be used where `y` has the same classes as in the previous call to "
+            + "fit. Previously got " + _list_str(fitted) + ", `y` has " + _list_str(given))
+
+
 def _given_is(value: SchemaValue, table: MemberLabels) -> Bool:
     """Whether a LATER call's `classes` value is the record's classes value by value, in order (AUDIT M-NB, the
     per-step cost: scikit-learn's callers commonly pass the same classes on every partial_fit; each such call
