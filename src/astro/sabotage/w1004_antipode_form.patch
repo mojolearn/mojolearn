@@ -1,0 +1,13 @@
+diff --git a/core/haversine_cell.mojo b/core/haversine_cell.mojo
+--- a/core/haversine_cell.mojo
++++ b/core/haversine_cell.mojo
+@@ -62,7 +62,8 @@
+     var cc = as_m(as_cos(lat1), as_cos(lat2))
+     var h = as_fma(cc, as_m(sl, sl), as_m(sp, sp))
+     var angle: Float32
+-    if h > Float32(0.5):
++    # SABOTAGE w1004-antipode-form (lane w1004): the arc sine of h's root at every distance (both columns)
++    if h > Float32(2.0):
+         var sq = as_sin(as_m(Float32(0.5), as_a(lat1, lat2)))
+         var cl = as_cos(half)
+         var g = as_max(Float32(0.0), as_fma(cc, as_m(cl, cl), as_m(sq, sq)))
