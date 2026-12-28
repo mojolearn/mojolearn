@@ -24,18 +24,10 @@ The ANOVA, Pearson and chi-square cell math is written once below (`anova_betwee
 `pearson_r`, `chi2_cell`, lane w530-t14) and is also the math of the public scipy.stats.f_oneway, pearsonr and
 chi2_contingency (x_prep/stats_measures.mojo): one body each.
 """
-from std.memory import bitcast
-from x_prep.common import FP, IP, p, ld, st, canonical_nan, RUN, run_block
+from x_prep.common import FP, IP, p, ld, st, canonical_nan, pos_inf, F32_MAX, RUN, run_block
 from checks.numerics import ftz
 from x_prep.prims import add, acc_add, sub, mul, div
 from core.tails_d64 import d_gammaincc_f32, d_fdtrc_f32
-
-comptime F32_MAX = Float32(3.4028235e38)
-
-
-@always_inline
-def pos_inf() -> Float32:
-    return bitcast[DType.float32](UInt32(0x7F800000))
 
 
 # TOMBSTONE-NOTE (lane w530-t1, 2026-12-20; the body named by lane w530-t2): `lgammaf` (a forward to

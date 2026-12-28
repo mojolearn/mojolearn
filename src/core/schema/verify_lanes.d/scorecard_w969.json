@@ -1,0 +1,11 @@
+{"source": "lane w969 (2026-12-27): the p-values of logistic_inference, which a stage of its own forms behind the solve (x_prep/score_tail.mojo). The answers are worked by hand (expect_source). Not yet run.",
+ "lanes": [
+  {"lane": "identity.judged.logistic-inference-pvalues", "profile": "identity",
+   "note": "logistic_inference(LogisticRegression(penalty=None) fitted on x = [0 x 4, 1 x 4], y = [0, 0, 0, 1, 1, 1, 1, 0], x, y), the two-by-two table of identity.judged.logistic-inference; pvalues and llr_pvalue judged. const = -ln 3 over sqrt(4/3) and x1 = 2 ln 3 over sqrt(8/3) are z = -0.9514262 and 1.3455198, two-sided 0.3413881 and 0.1784574; llr = 2.0929926 on one degree of freedom is 0.1479760. Tolerances: 1e-3 for the coefficients' (the solver's own), 1e-4 for llr's. Fault arms w969-tail-freedom (each statistic taken with one degree of freedom more: 0.6359, 0.4045 and 0.3512) and w969-tail-first-only (the second coefficient's p-value stays half its squared z, 0.9052): WRONG on both columns.",
+   "function": "logistic_inference",
+   "verify": {"makes": [{"estimator": "LogisticRegression", "construct": {"penalty": null}, "fit": true, "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 0, 0, 1, 1, 1, 1, 0]}]}],
+              "values": [{"key": "estimator", "ref": "make:0"}],
+              "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 0, 0, 1, 1, 1, 1, 0]}]},
+   "expect": [{"name": "pvalues", "values": [0.3413880922, 0.1784574423], "tolerance": 1e-3}, {"name": "llr_pvalue", "values": [0.1479759594], "tolerance": 1e-4}],
+   "expect_source": "worked by hand: the saturated logistic model of a two-by-two table gives z = ln 3 sqrt(3/4) and 2 ln 3 sqrt(3/8) and llr = 2 (6 ln(3/4) + 2 ln(1/4) - 8 ln(1/2)); the two-sided normal p-value is erfc(|z| / sqrt 2), and the chi-squared tail of one degree of freedom at llr is erfc(sqrt(llr / 2)), from Taylor's series of the error function about 0.65, 0.95 and 1"}
+ ]}

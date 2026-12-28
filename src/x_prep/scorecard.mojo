@@ -50,8 +50,7 @@ from checks.numerics import ftz, portable_log1pf, identical_ndtri
 from x_prep.common import key, canon
 from x_prep.prims import add, sub, mul, div, logf, expf, sqrtf
 from x_prep.prims import quantile_lerp_frac  # audit w530-t20a: the one interpolation body (sc_lerp folded onto it)
-from x_prep.stats import F32_MAX
-from core.tails_d64 import d_gammaincc_f32  # lanes w530-t1 / w530-t2: the one incomplete gamma (x_prep/stats.mojo gammaincc deleted)
+from x_prep.common import F32_MAX
 from x_prep.prims import _f32  # audit w956a: out of x_prep/markers.mojo, whose units this file does not run
 from core.d64_words import dfrom_f32, dge, dle
 # (lane w962) the KS tests' words alone: their tails, which read a law, are the stage of x_prep/ks_tail.mojo, so an edit of a law
@@ -1804,12 +1803,14 @@ def sc_logit_conf_int(k: Int, alpha: Float32, beta: ScF, bse: ScF, dst: ScF):
 
 
 def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32, alpha: Float32, beta: ScF,
-                        hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI):
+                        hmat: ScF, mmat: ScF, work: ScF, out_vec: ScF, out_cov: ScF, sc: ScF, status: ScI, freedom: ScI):
     """One unit: H plus lam on the penalized (non-intercept) diagonal, its Cholesky factor L (status 1 when H is not
     positive definite), L's inverse, H^-1 = L^-T L^-1, the covariance (H^-1, or H^-1 M H^-1 for HC0, times
     n / (n - k) for HC1), and the statistics: bse, z, two-sided normal p-values, the confidence interval, llnull
     (the constant-only model), llr and its chi-squared p-value, McFadden's pseudo R^2, AIC and BIC. work holds
-    3 k^2 words."""
+    3 k^2 words. THE P-VALUES ARE FINISHED BY THE STAGE BEHIND THIS UNIT (x_prep/score_tail.mojo `gamma_tail_unit`, which holds
+    the incomplete gamma): out_vec[3 k ..] leaves here as z^2 / 2 and, with a feature, sc[3] as llr / 2; freedom[0] is the
+    degree of freedom of the first ones, 1, and freedom[1] llr's, k - 1."""
     var k = pf + icpt
     var lmat = work
     var linv = work + k * k
@@ -1875,7 +1876,7 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
         out_vec[a] = b_
         out_vec[k + a] = se
         out_vec[2 * k + a] = zv
-        out_vec[3 * k + a] = d_gammaincc_f32(Float32(0.5), mul(Float32(0.5), mul(zv, zv)))
+        out_vec[3 * k + a] = mul(Float32(0.5), mul(zv, zv))
         var lh = sc_logit_bounds(b_, se, qz)
         out_vec[4 * k + a] = lh[0]
         out_vec[5 * k + a] = lh[1]
@@ -1896,7 +1897,9 @@ def sc_logit_solve_unit(pf: Int, icpt: Int, n: Int, cov_type: Int, lam: Float32,
     var llr = mul(Float32(2), sub(llf, llnull))
     var llr_p = nan[DType.float32]()
     if df_model > 0:
-        llr_p = d_gammaincc_f32(mul(Float32(0.5), _f32(df_model)), mul(Float32(0.5), max(llr, Float32(0))))
+        llr_p = mul(Float32(0.5), max(llr, Float32(0)))  # (its tail is the stage's; NaN stays NaN with no feature)
+    freedom[0] = Int32(1)
+    freedom[1] = Int32(df_model)
     sc[1] = llnull
     sc[2] = llr
     sc[3] = llr_p

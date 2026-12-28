@@ -16,7 +16,8 @@ from max.gpu.host import DeviceContext
 from core.device_launch_ranges import (
     DEVICE_LAUNCH_CUT_CENSORED, DEVICE_LAUNCH_CUT_FITS, DEVICE_LAUNCH_CUT_FUNCTIONS, DEVICE_LAUNCH_CUT_FUNCTIONS_END,
     DEVICE_LAUNCH_CUT_LAWS, DEVICE_LAUNCH_CUT_LAWS_LAST, DEVICE_LAUNCH_CUT_LAWS_MORE, DEVICE_LAUNCH_CUT_ROWS,
-    DEVICE_LAUNCH_CUT_LOGS, DEVICE_LAUNCH_CUT_ROWS_MORE, DEVICE_LAUNCH_CUT_SUMS, DEVICE_LAUNCH_KS_TAIL, DEVICE_LAUNCH_WORDS,
+    DEVICE_LAUNCH_CUT_LOGS, DEVICE_LAUNCH_CUT_ROWS_MORE, DEVICE_LAUNCH_CUT_SUMS, DEVICE_LAUNCH_KS_TAIL,
+    DEVICE_LAUNCH_SCORE_TAILS, DEVICE_LAUNCH_WORDS,
 )
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -59,7 +60,7 @@ def _ask(table: _WORDS, op: Int) raises:
     if op >= 0 and op < DEVICE_LAUNCH_WORDS:
         var addresses: List[Int] = [Int(table)]
         var ints: List[Int] = [DEVICE_LAUNCH_WORDS]
-        if op < DEVICE_LAUNCH_CUT_ROWS:
+        if op < DEVICE_LAUNCH_CUT_ROWS or op >= DEVICE_LAUNCH_SCORE_TAILS:
             _ = split_unit_seam(SPLIT_UNIT_LAUNCHBASE, SEAM_DEVICE_LAUNCHES, addresses, ints^)
         elif op < DEVICE_LAUNCH_CUT_ROWS_MORE:
             _ = split_unit_seam(SPLIT_UNIT_LAUNCHROWS, SEAM_DEVICE_LAUNCHES, addresses, ints^)

@@ -18,8 +18,8 @@ families and imports their files alone, and among the laws' rows on the laws' ow
 takes its cut with it. The units' roots and capi/split/front/x_prep/seam_launch.mojo read the cuts from here. A row unit that
 outgrows the others is halved again by a cut of the same kind."""
 from core.prep_stage_words import (
-    KS_TAIL_WORD, LAW_CODE_LAST, LAW_CODE_MAPS, LAW_CODE_MORE, SE_BASE, SF_BASE, SH_FIRST, SK_FIRST, SK_ROWS, SU_BASE, SX_LOGS,
-    SX_PLACE,
+    GAMMA_TAIL_WORD, KS_TAIL_WORD, LAW_CODE_LAST, LAW_CODE_MAPS, LAW_CODE_MORE, SE_BASE, SF_BASE, SH_FIRST, SK_FIRST, SK_ROWS,
+    SU_BASE, SX_LOGS, SX_PLACE,
 )
 
 #: one code address an op word, 0 .. DEVICE_LAUNCH_WORDS - 1 (core/host_stage_ranges.mojo HOST_STAGE_WORDS's room;
@@ -32,7 +32,9 @@ comptime DEVICE_LAUNCH_BLOCK = 128
 
 #: the first op word of each range after the first, and its value on 2026-12-27.
 #: Below 568 the base family, the preprocessing, second-family, marker and count-data kinds, the statistics' tests and measures
-#: (unit launchbase, x_prep/launch_base.mojo).
+#: (unit launchbase, x_prep/launch_base.mojo), and behind the table, from DEVICE_LAUNCH_SCORE_TAILS on, the p-values of the
+#: scorecard and of the `fast` selectors (x_prep/launch_score_tail.mojo), the tails the base family's scores call too.
+comptime DEVICE_LAUNCH_SCORE_TAILS = GAMMA_TAIL_WORD
 #: 568: the k-sample tests, then the one-sample rows of the laws, six kernels a continuous law, in five ranges of the law codes
 #: of core/special_tails_eval.mojo (x_prep/launch_laws.mojo): 0 .. 30 norm .. gamma, the seven first laws on whole numbers and
 #: core/contin_d64.mojo's first eighteen (launchrows);

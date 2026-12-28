@@ -487,10 +487,17 @@ def test_an_edit_of_a_law_reaches_the_launch_files_that_read_one_and_neither_run
         held = reach(tail)
         assert "core/contin_laws_integral.mojo" in held and not table & held, tail
     seams = ("x_prep/seam_launch.mojo", "x_prep/host/seam_stages.mojo")
-    single = seams + ("x_prep/seam_ks_tail.mojo", "x_prep/host/seam_ks_tail.mojo")
+    single = seams + ("x_prep/seam_ks_tail.mojo", "x_prep/host/seam_ks_tail.mojo", "x_prep/seam_score_tail.mojo",
+                      "x_prep/host/seam_score_tail.mojo")
+    # the scorecard's and the selectors' p-values (lane w969): stages beside the base family's scores, which call the same tails;
+    # so unit prep holds no incomplete gamma or beta, and an edit of core/tails_d64.mojo does not rebuild it
+    for tail in ("x_prep/launch_score_tail.mojo", "x_prep/host/stage_score_tail.mojo"):
+        held = reach(tail)
+        assert "core/tails_d64.mojo" in held and not laws & held, tail
     families = laws | set(groups) | {"x_prep/units.mojo", "x_prep/sc_prep.mojo", "x_prep/markers.mojo",
                                      "x_prep/stage_split.mojo", "x_prep/ks_tail.mojo", "core/contin_laws_integral.mojo",
-                                     "core/contin_d64.mojo", "core/discrete_d64.mojo"}
+                                     "core/contin_d64.mojo", "core/discrete_d64.mojo", "core/tails_d64.mojo",
+                                     "x_prep/stats.mojo", "x_prep/score_tail.mojo"}
     for runner in ("x_prep/device.mojo", "x_prep/host/program.mojo", "x_prep/scorecard_device.mojo",
                    "x_prep/host/scorecard_host.mojo"):
         assert not families & reach(runner, single), runner
@@ -502,11 +509,15 @@ def test_an_edit_of_a_law_reaches_the_launch_files_that_read_one_and_neither_run
 def test_every_op_word_of_a_prep_program_has_one_unit_on_each_side():
     """Lane w962: the units' roots store, for each range of core/host_stage_ranges.mojo and core/device_launch_ranges.mojo, what
     the split forms ask them for: every unit the two forms name has a root that calls a `*_stages_put` / `*_launches_put` of a
-    file of its own families, and the KS tests' tail is asked of the unit whose root stores it."""
+    file of its own families, and the tails behind the table (the KS tests', the scorecard's) are asked of the unit whose root
+    stores them."""
     from pathlib import Path
     src = Path(cs.SRC)
-    for form, prefix, tail, put in (("x_prep/host/seam_stages.mojo", "STAGE", "HOST_STAGE_KS_TAIL", "ks_tail_stage_put("),
-                                    ("x_prep/seam_launch.mojo", "LAUNCH", "DEVICE_LAUNCH_KS_TAIL", "ks_tail_launch_put(")):
+    for form, prefix, tail, put in (
+            ("x_prep/host/seam_stages.mojo", "STAGE", "HOST_STAGE_KS_TAIL", "ks_tail_stage_put("),
+            ("x_prep/host/seam_stages.mojo", "STAGE", "HOST_STAGE_SCORE_TAILS", "score_tail_stage_put("),
+            ("x_prep/seam_launch.mojo", "LAUNCH", "DEVICE_LAUNCH_KS_TAIL", "ks_tail_launch_put("),
+            ("x_prep/seam_launch.mojo", "LAUNCH", "DEVICE_LAUNCH_SCORE_TAILS", "score_tail_launches_put(")):
         text = (src / "capi/split/front" / form).read_text()
         asked = re.findall(r"split_unit_seam\(SPLIT_UNIT_(%s\w+)," % prefix, text)
         roots = {p.stem[len("unit_"):] for p in (src / "capi/split").glob("unit_%s*.mojo" % prefix.lower())}

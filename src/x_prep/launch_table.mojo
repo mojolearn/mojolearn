@@ -8,12 +8,12 @@ range per process. No state."""
 from std.atomic import Atomic, Ordering
 from core.device_launch_ranges import DEVICE_LAUNCH_WORDS
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.prep_stage_words import KS_TAIL_WORD
+from core.prep_stage_words import TAIL_WORD_LAST
 
 
 def launch_table_at(table: Int, words: Int) raises -> MutPointer[Int64, MutUntrackedOrigin]:
     """The caller's `words` Int64 words at `table`, one an op word."""
-    comptime assert KS_TAIL_WORD < DEVICE_LAUNCH_WORDS, (
+    comptime assert TAIL_WORD_LAST < DEVICE_LAUNCH_WORDS, (
         "x_prep: the stage table passed DEVICE_LAUNCH_WORDS of core/device_launch_ranges.mojo: raise it, and the slot's version"
         " with it (core/split_device_launches.mojo)")
     if words != DEVICE_LAUNCH_WORDS:

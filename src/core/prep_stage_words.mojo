@@ -89,3 +89,11 @@ comptime ST_N = SX_LOGS + LAW_CODES - ST_BASE
 #: it: the scorecard's runners ask for it by name (x_prep/host/seam_ks_tail.mojo, x_prep/seam_ks_tail.mojo). In a split library
 #: it has a place in the runners' two tables of addresses, so that it is reached as every stage is
 comptime KS_TAIL_WORD = ST_BASE + ST_N
+#: (lane w969) THE P-VALUES OF THE SCORECARD AND OF THE `fast` SELECTORS (x_prep/score_tail.mojo), reached the same way behind it
+#: (x_prep/host/seam_score_tail.mojo, x_prep/seam_score_tail.mojo): the tail of a chi-squared statistic, 1569, and of
+#: f_regression's and f_classif's F, 1570 and 1571
+comptime GAMMA_TAIL_WORD = KS_TAIL_WORD + 1
+comptime FREG_TAIL_WORD = KS_TAIL_WORD + 2
+comptime FCLS_TAIL_WORD = KS_TAIL_WORD + 3
+#: the last word of the runners' two tables of addresses
+comptime TAIL_WORD_LAST = FCLS_TAIL_WORD

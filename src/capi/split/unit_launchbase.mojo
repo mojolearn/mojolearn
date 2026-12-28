@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' STAGE KERNELS, FIRST RANGE, a STACK UNIT of the split C library (lane w956, 2026-12-27; core/split_unit.mojo):
 x_prep/launch_base.mojo's launches, the op words below DEVICE_LAUNCH_CUT_ROWS (core/device_launch_ranges.mojo): the base
-family, the preprocessing, second-family, marker and count-data kinds, and the statistics' tests and measures. The prep unit's
+family, the preprocessing, second-family, marker and count-data kinds, and the statistics' tests and measures; and from
+DEVICE_LAUNCH_SCORE_TAILS on the p-values of the scorecard and the `fast` selectors (x_prep/launch_score_tail.mojo). The prep unit's
 device runner calls each by its address, which this unit stores into the runner's table once per process
 (x_prep/seam_launch.mojo). It serves no member family and no function table. Exports `mjunit_launchbase_v1` only.
 
@@ -23,6 +24,7 @@ from core.split_unit import (
 )
 from core.split_unit_names import SPLIT_UNIT_LAUNCHBASE
 from x_prep.launch_base import base_launches_put
+from x_prep.launch_score_tail import score_tail_launches_put
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -32,6 +34,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if seam == SEAM_DEVICE_LAUNCHES:
             base_launches_put(split_int(aa, na, 0), split_int(pp, np, 1))
+            score_tail_launches_put(split_int(aa, na, 0), split_int(pp, np, 1))
             return
     raise split_not_here("launchbase", "seam " + String(seam))
 

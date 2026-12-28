@@ -135,6 +135,8 @@ checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_psi_log.patch
 checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/w962_ks_tail_first_test.patch
 # w962-ks-tail-size: x_prep/ks_tail.mojo _ks_two_sided_asymp takes the law of one value more; ks_2samp method='asymp' (both columns, shared body)
 checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/w962_ks_tail_size.patch
+# w969-tail-freedom: x_prep/score_tail.mojo gamma_tail_unit takes one degree of freedom more; logistic_inference's p-values (both columns, shared body)
+checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/w969_tail_freedom.patch
 # faults-scorecard-ks-denominator: x_prep/scorecard.mojo:1810 sc_ks_unit D = k / (n1 n2 + 1); scorecard_ks (+ ks_2samp) (both columns, shared body)
 # C smoke: function_conformance_f2b.json scorecard_ks (statistic 1.0, tolerance 0)
 checks/native_tests/x_prep_scorecard_check.mojo	x_prep/sabotage/sc_ks_denominator.patch

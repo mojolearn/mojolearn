@@ -28,6 +28,7 @@ from x_prep.scorecard import (
 )
 from x_prep.ks_record import sc_ks_tail_asked
 from x_prep.host.seam_ks_tail import seam_ks_tail_host
+from x_prep.host.seam_score_tail import seam_gamma_tail_host
 from core.host_sort64 import host_sort_ids64
 
 
@@ -274,8 +275,9 @@ def sc_ks_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUnt
 
 
 def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
-                  f: MutPointer[Float64, MutUntrackedOrigin]):
-    """SC_OP_LOGIT: the row stage, the chunk partials and the entry folds over the host cores, then the solve."""
+                  f: MutPointer[Float64, MutUntrackedOrigin]) raises:
+    """SC_OP_LOGIT: the row stage, the chunk partials and the entry folds over the host cores, then the solve and the tails of
+    its statistics (x_prep/score_tail.mojo)."""
     var n = p[0]
     var pf = p[1]
     var icpt = p[2]
@@ -296,7 +298,7 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
     var status = _i(a[6])
     var row_words = List[Float32](length=max(SC_LOGIT_ROW * n, 1), fill=Float32(0))
     var part_words = List[Float32](length=max(nent * nch, 1), fill=Float32(0))
-    var ipart_words = List[Int32](length=max(nch, 1), fill=Int32(0))
+    var ipart_words = List[Int32](length=max(nch, 2), fill=Int32(0))
     var h_words = List[Float32](length=max(k * k, 1), fill=Float32(0))
     var m_words = List[Float32](length=max(k * k, 1), fill=Float32(0))
     var work_words = List[Float32](length=max(3 * k * k, 1), fill=Float32(0))
@@ -336,7 +338,12 @@ def sc_logit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, Mut
             sc_logit_fold_unit(ent, pf, icpt, n, robust, part, ipart, hmat, mmat, sc)
 
     host_parallelize(folds, t3)
-    sc_logit_solve_unit(pf, icpt, n, cov_type, lam, alpha, beta, hmat, mmat, work, out_vec, out_cov, sc, status)
+    # (the chunks' counts are folded: the solve leaves the degrees of freedom of its two kinds of statistic in their words)
+    sc_logit_solve_unit(pf, icpt, n, cov_type, lam, alpha, beta, hmat, mmat, work, out_vec, out_cov, sc, status, ipart)
+    if status[0] == Int32(0):  # (a Hessian that is not positive definite leaves no statistic)
+        seam_gamma_tail_host(k, out_vec + 3 * k, ipart)
+        if k > 1:
+            seam_gamma_tail_host(1, sc + 3, ipart + 1)
     _ = row_words^
     _ = part_words^
     _ = ipart_words^

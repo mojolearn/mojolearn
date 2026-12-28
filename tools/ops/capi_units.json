@@ -90,6 +90,8 @@
    "x_prep/seam_law_fit.mojo": "capi/split/front/x_prep/seam_law_fit.mojo",
    "x_prep/host/seam_ks_tail.mojo": "capi/split/front/x_prep/host/seam_ks_tail.mojo",
    "x_prep/seam_ks_tail.mojo": "capi/split/front/x_prep/seam_ks_tail.mojo",
+   "x_prep/host/seam_score_tail.mojo": "capi/split/front/x_prep/host/seam_score_tail.mojo",
+   "x_prep/seam_score_tail.mojo": "capi/split/front/x_prep/seam_score_tail.mojo",
    "core/member_schema_rows.mojo": "capi/split/front/core/member_schema_rows.mojo",
    "core/member_schema_directory_source.mojo": "capi/split/front/core/member_schema_directory_source.mojo",
    "core/function_schema_rows.mojo": "capi/split/front/core/function_schema_rows.mojo"
