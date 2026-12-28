@@ -10,7 +10,7 @@
                            products round and whose sums cancel
   by hand                  1e16 + 1 + 1 in the chain's order is 1e16; a product is rounded before it is added
                            (core/schema/verify_lanes.d/linalg_w970.json has the working); subnormal doubles are kept
-  the strides              `f64_strides` gives what the reduced formats' `fp8_strides` gives, the float32 contract's
+  the strides              `f64_strides` gives what the reduced formats' `operand_strides` gives, the float32 contract's
                            four cases
   the refusals             a request's extents and operation, in words
 
@@ -21,7 +21,7 @@ from checks.native_tests.testsuite_cases import require
 from core.soft_f64 import SF64_NAN, SF64_ZERO, sf64_add, sf64_is_nan, sf64_mul
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.f64_cells import f64_strides
-from gemm.operand_cells import fp8_strides
+from gemm.operand_cells import operand_strides
 from gemm.host.f64_host import f64_gemm_native
 
 
@@ -123,9 +123,9 @@ def test_strides() raises:
     var ops: List[Int] = [OP_NN, OP_TN, OP_NT]
     for o in range(3):  # small-loop(the three orientations)
         var got = f64_strides(ops[o], 3, 5, 7)
-        var want = fp8_strides(ops[o], 3, 5, 7)
+        var want = operand_strides(ops[o], 3, 5, 7)
         require(got[0] == want[0] and got[1] == want[1] and got[2] == want[2] and got[3] == want[3],
-                "f64_strides of op " + String(ops[o]) + " differs from fp8_strides")
+                "f64_strides of op " + String(ops[o]) + " differs from operand_strides")
 
 
 def test_refusals() raises:

@@ -986,8 +986,8 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   already through the C interface and every adapter), with the parameter `operand_format` (`'float32'` default,
   `'fp8'`): a parameter of the existing estimators, no second estimator. THE SCALING RULE is stated once, in
   `src/sequence/operand_mlp_step.mojo`: a layer's input activations and its weights are packed E4M3, the gradient at its
-  pre-activation E5M2, each tensor whole with one power-of-two scale (phase 1's `fp8_scale` of its largest magnitude,
-  `fp8_pack_word` an element); a layer's three products (forward, weight gradient with the activations read
+  pre-activation E5M2, each tensor whole with one power-of-two scale (phase 1's `operand_scale_byte` of its largest magnitude,
+  `operand_element_code` an element: `fp8_scale` and `fp8_pack_word` until lane w972); a layer's three products (forward, weight gradient with the activations read
   transposed, gradient below with the weights read transposed) are phase 1's product on the codes, then the family's
   own float32 follower; the intercept gradient, the L2 term, the activation derivative, the loss and the optimizer are
   float32; packing is the identity in the backward (straight-through). On a GPU the packs, their scale words and the

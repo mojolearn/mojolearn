@@ -1,10 +1,10 @@
 diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
 --- a/gemm/operand_cells.mojo
 +++ b/gemm/operand_cells.mojo
-@@ -358,7 +358,7 @@
- @always_inline
- def fp8_scale[ELEMENT: Int](largest: UInt32) -> UInt32:
-     """The scale byte of a tensor whose largest finite magnitude is the word `largest`: the block rule, `mx_scale_byte`."""
+@@ -375,7 +375,7 @@
+ def operand_scale_byte[ELEMENT: Int](largest: UInt32) -> UInt32:
+     """The scale byte of a tensor of elements whose largest finite magnitude is the word `largest`: the block rule,
+     `mx_scale_byte`, for every element of gemm/mx_cells.mojo (it was `fp8_scale`)."""
 -    return mx_scale_byte[ELEMENT](largest)
 +    return mx_scale_byte[ELEMENT](largest) + 1  # SABOTAGE w950-pack-scale-next: the next power of two, both columns
 

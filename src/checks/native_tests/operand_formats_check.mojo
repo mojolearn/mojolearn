@@ -39,8 +39,8 @@ from checks.numerics import pow2_f32
 from checks.numerics_int15 import dequant_int15_pinned
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.f16_widen import f16_bits_to_f32, f16_bits_to_f32_bits
-from gemm.operand_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_strides, operand_is_integer
-from gemm.host.operand_host import fp8_pack_host_run, operand_product_native
+from gemm.operand_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I8, operand_strides, operand_is_integer
+from gemm.host.operand_host import operand_pack_host_run, operand_product_native
 from gemm.host.gemm_int15_oracle import quantize_rows_int15
 from gemm.host.gemm_lowbit_oracle import gemm_bf16_both_oracle, narrow_bf16, quantize_rows_int8, widen_bf16
 from gemm.host.linalg_native import gemm_native
@@ -115,14 +115,14 @@ def _decoded[KIND: Int](x: List[Float32], count: Int) raises -> List[Float32]:
     elif KIND == MX_F16:
         var codes = List[UInt16](length=max(count, 1), fill=UInt16(0))
         var scale = List[UInt32](length=1, fill=UInt32(0))
-        fp8_pack_host_run[MX_F16, DType.uint16](Int(codes.unsafe_ptr()), Int(scale.unsafe_ptr()), Int(x.unsafe_ptr()),
+        operand_pack_host_run[MX_F16, DType.uint16](Int(codes.unsafe_ptr()), Int(scale.unsafe_ptr()), Int(x.unsafe_ptr()),
                                                 count, True)
         for i in range(count):  # small-loop(a fixture's tensor)
             out[i] = _scaled(f16_bits_to_f32(codes[i]), Int(scale[0]))
     else:
         var bytes = List[UInt8](length=max((count + 1) // 2, 1), fill=UInt8(0))
         var scale = List[UInt32](length=1, fill=UInt32(0))
-        fp8_pack_host_run[MX_E2M1, DType.uint8](Int(bytes.unsafe_ptr()), Int(scale.unsafe_ptr()), Int(x.unsafe_ptr()),
+        operand_pack_host_run[MX_E2M1, DType.uint8](Int(bytes.unsafe_ptr()), Int(scale.unsafe_ptr()), Int(x.unsafe_ptr()),
                                                 count, True)
         var table = _e2m1_table()
         for i in range(count):  # small-loop(a fixture's tensor)
@@ -138,7 +138,7 @@ def _int_product[KIND: Int](
 ) raises -> List[Float32]:
     """The integer formats' product by the low-bit profile's own quantizer with the tensor as its one row, the sums
     added here in 64 bits, the profile's rescale."""
-    var strides = fp8_strides(op, m, n, k)
+    var strides = operand_strides(op, m, n, k)
     var out = List[Float32](length=m * n, fill=Float32(0.0))
     comptime if KIND == OPERAND_I8:
         var qa = quantize_rows_int8(a, 1, m * k)
