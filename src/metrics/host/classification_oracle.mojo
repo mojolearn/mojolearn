@@ -84,7 +84,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_log
-from metrics.ranking_area import ranking_area
+from core.ranking_area import ranking_area
 from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per metric call
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from metrics.host.metrics_oracle import (

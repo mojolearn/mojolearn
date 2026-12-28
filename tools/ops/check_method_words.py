@@ -271,6 +271,17 @@ def _estimator_case(node, owners, words):
     if isinstance(peer, dict) and isinstance(peer.get("estimator"), str) and isinstance(peer.get("method"), str):
         objects["$peer"] = (peer["estimator"], dict(_given_words(peer.get("construct"))))
         held.setdefault("", []).append("$peer")
+    # audit w1054a: the parts a verify test makes beside its object ("make": [{"estimator", "construct"}, ..]) and hands to
+    # its construction ("refs": {param: index or indexes}: GEE's cov_struct) run with the object's first call that runs
+    parts = node.get("make")
+    refs = node.get("refs")
+    if isinstance(parts, list) and isinstance(refs, dict):
+        for at in refs.values():
+            for k in at if isinstance(at, list) else [at]:
+                part = parts[k] if type(k) is int and 0 <= k < len(parts) else None
+                if isinstance(part, dict) and isinstance(part.get("estimator"), str):
+                    objects["$make:%d" % k] = (part["estimator"], dict(_given_words(part.get("construct"))))
+                    held.setdefault("", []).append("$make:%d" % k)
     calls = node.get("calls")
     if not isinstance(calls, list):
         ran("")

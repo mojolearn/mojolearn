@@ -1,0 +1,8 @@
+diff --git a/arima/impl/tsa/arima_common.mojo b/arima/impl/tsa/arima_common.mojo
+--- a/arima/impl/tsa/arima_common.mojo
++++ b/arima/impl/tsa/arima_common.mojo
+@@ -138,3 +138,3 @@
+         raise Error("ARIMA: invalid order, required s > p and s > q")
+-    if order.p + order.q + order.P + order.Q + order.k + max(order.n_exog, 0) == 0:
++    if order.p + order.q + order.P + order.Q + order.k == 0:  # SABOTAGE w1066-arima-regressors-alone-refused
+         raise Error("ARIMA: invalid order, a model holds at least one of p, q, P, Q, a trend or a regressor")

@@ -1,20 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE FORECAST SCHEMA'S PARAMETER HOOK (lane AUDIT-GEN, 2026-12-06; docs/plans/SCHEMA_READER_SPEC.md C16, FILE FIX
-"none_rule intercept_unless_differenced" of core/schema/forecast.json): ARIMA `trend` as the member's intercept word
-(the param's pack word, forecast.json word 8: the door's `k_`).
+"none_rule intercept_unless_differenced" of core/schema/forecast.json): ARIMA `trend` as the member's trend word
+(the param's pack word, forecast.json word 8; core/arima_trend_word.mojo says what its bits are).
 
-The door's arithmetic (bindings/arima_lifecycle_pyapi_door.mojo :75-86 `arima_initialize`, at construction, after
-`order` and `seasonal_order` were read):
-  None            -> 0 when order[1] + seasonal_order[1] (d + D) is nonzero, else 1 (statsmodels' rule: an intercept
-                     unless the model differences)
-  a str (lower()) -> 'c' 1, 'n' 0, any other: the param's enum_text ("trend is refused; use None, 'n' or 'c'. ...")
-  any other kind  -> the param's kind texts, before the hook runs ("trend must be None, 'n' or 'c'; ...")
+At construction, after `order` and `seasonal_order` were read (statsmodels 0.15.0 `prepare_trend_spec`):
+  None            -> 0 when order[1] + seasonal_order[1] (d + D) is nonzero, else 1 (an intercept unless the model
+                     differences)
+  a str (lower()) -> 'n' 0, 'c' 1, 't' 2, 'ct' 3, 'ctt' 7, any other: the param's enum_text
+  a list          -> bit j for every entry j above 0 (a zero or negative entry leaves its power out, as there)
+  any other kind  -> the param's kind texts, before the hook runs
+then a term of an order below d + D, the constant 'c' included, is refused in statsmodels' words
+(`arima_trend_refuse_eliminated`).
 No cond test reads a tuple's element, so the None rule is this hook (SCHEMA-GEN DEVIATION 8).
 
 Called by core/member_schema_table.mojo `schema_hook` with `(e, at, finals, mut words, validate)` (`validate` False:
 pack only, never raise). Python-free; once per construction, never per row. Serial by nature.
 """
+from core.arima_trend_word import ARIMA_TREND_MAX_POWER, arima_trend_check, arima_trend_refuse_eliminated
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
     SCHEMA_PACK_NONE,
@@ -38,24 +41,37 @@ def _second(finals: List[SchemaValue], at: Int) -> Float64:
 
 def arima_trend_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                      validate: Bool) raises:
-    """ARIMA trend (module note): the intercept word."""
+    """ARIMA trend (module note): the trend's word (core/arima_trend_word.mojo)."""
     ref p = e.params[at]
     var value = finals[at].copy()
-    var intercept = 0.0
+    var trend = 0
+    var d = _second(finals, schema_param_index(e, "order"))
+    var seasonal_d = _second(finals, schema_param_index(e, "seasonal_order"))
     if value.kind == SCHEMA_VALUE_NONE:
-        var differenced = _second(finals, schema_param_index(e, "order")) + _second(
-            finals, schema_param_index(e, "seasonal_order"))
-        intercept = 0.0 if differenced != 0.0 else 1.0
+        trend = 0 if d + seasonal_d != 0.0 else 1
     elif value.kind == SCHEMA_VALUE_TEXT:
         var name = value.text.lower()
         if name == "c":
-            intercept = 1.0
+            trend = 1
+        elif name == "t":
+            trend = 2
+        elif name == "ct":
+            trend = 3
+        elif name == "ctt":
+            trend = 7
         elif name != "n":
             _ = schema_hook_refuse(validate, schema_text_format(p.enum_text, value, e.name))
             return
+    elif value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY:
+        for j in range(len(value.numbers)):  # small-loop(the polynomial's entries): entry j above 0 holds the power j
+            if value.numbers[j] > 0.0:
+                trend |= 1 << min(j, ARIMA_TREND_MAX_POWER + 1)
     else:
         # a kind the kind texts let through (none do today): the door's words for a non-str
         if value.kind < len(p.kind_texts) and p.kind_texts[value.kind].byte_length() > 0:
             _ = schema_hook_refuse(validate, schema_text_format(p.kind_texts[value.kind], value, e.name))
         return
-    schema_word_put(words, p.index if p.pack != SCHEMA_PACK_NONE else _ARIMA_TREND_WORD, intercept)
+    if validate:
+        arima_trend_check(trend, Int(d), Int(seasonal_d))
+        arima_trend_refuse_eliminated(trend, Int(d), Int(seasonal_d))
+    schema_word_put(words, p.index if p.pack != SCHEMA_PACK_NONE else _ARIMA_TREND_WORD, Float64(trend))
