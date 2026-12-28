@@ -23,7 +23,8 @@ from core.host_predict_threads import host_predict_chunk
 from core.host_sort64 import host_sort_ids64
 from core.hotpath_impl_rows import strat_group_plan_i32
 from core.resample_index_map import resample_key, draw_permutation_key
-from causal.common import F64P, WP, tasks_for, ptr64, ptri, fixed_prefix
+from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
+from causal.common import F64P, WP, f64_at, tasks_for, ptr64, ptri, fixed_prefix
 
 #: The causal family's kind bytes of `resample_key` (the resample module's kinds are 1 to 7).
 comptime CAUSAL_KIND_CROSSFIT: UInt64 = 0xCF01
@@ -88,31 +89,33 @@ def crossfit_group_folds(t: F64P, groups: F64P, n: Int, k: Int, seed: UInt64) ra
     library's one StratifiedGroupKFold plan (core/hotpath_impl_rows.mojo `strat_group_plan_i32`) deals them to the
     folds. Refused in scikit-learn's words with too few rows or groups."""
     var order = host_sort_ids64(groups, n)
-    var op = ptri(order)
     # in sorted order: whether a row starts a group, whether it is treated, and the running sums of both (exact integers)
     var cols = List[Float64](length=4 * n, fill=0.0)
-    var cp = ptr64(cols)
+    var at = Int(ptr64(cols))
+    var sums = StepWords[DType.float64](f64_at(at))
+    var arms = StepWords[DType.float64](t)
+    var named = StepWords[DType.float64](groups)
     var units = tasks_for(n, n)
     var chunk = host_predict_chunk(n, units)
 
-    def mark(unit: Int) {imm chunk, imm n, imm op, imm t, imm groups, imm cp}:
+    def mark(unit: Int) {imm chunk, imm n, imm order, imm arms, imm named, imm sums}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            var i = op[unsafe_offset=r]
-            if r == 0 or groups[unsafe_offset=op[unsafe_offset=r - 1]] != groups[unsafe_offset=i]:
-                cp[unsafe_offset=r] = 1.0
-            cp[unsafe_offset=n + r] = t[unsafe_offset=i]
+            var i = order[r]
+            if r == 0 or named.load(order[r - 1]) != named.load(i):
+                sums.store(r, 1.0)
+            sums.store(n + r, arms.load(i))
 
     host_parallelize(mark, units)
-    fixed_prefix(cp, n, cp.unsafe_offset(2 * n))
-    fixed_prefix(cp.unsafe_offset(n), n, cp.unsafe_offset(3 * n))
+    fixed_prefix(f64_at(at), n, f64_at(at + 16 * n))
+    fixed_prefix(f64_at(at + 8 * n), n, f64_at(at + 24 * n))
     var m = Int(cols[3 * n - 1])
     var first = List[Int](length=m + 1, fill=n)  # each group's first sorted position, then n
     var bp = ptri(first)
 
-    def start(unit: Int) {imm chunk, imm n, imm cp, imm bp}:
+    def start(unit: Int) {imm chunk, imm n, imm sums, imm bp}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            if cp[unsafe_offset=r] == 1.0:
-                bp[unsafe_offset=Int(cp[unsafe_offset=2 * n + r]) - 1] = r
+            if sums.load(r) == 1.0:
+                bp[unsafe_offset=Int(sums.load(2 * n + r)) - 1] = r
 
     host_parallelize(start, units)
     var counts = List[Int64](length=2 * m, fill=Int64(0))  # group x (control, treated)
@@ -138,19 +141,16 @@ def crossfit_group_folds(t: F64P, groups: F64P, n: Int, k: Int, seed: UInt64) ra
     var dealt = List[Int](capacity=m)
     for g in range(m):  # driver-loop: over the groups
         dealt.append(Int(to_fold[g]))
-    var gp = ptri(dealt)
     var folds = List[Int](length=n, fill=0)
     var fp = ptri(folds)
 
-    def assign(unit: Int) {imm chunk, imm n, imm op, imm cp, imm gp, imm fp}:
+    def assign(unit: Int) {imm chunk, imm n, imm order, imm sums, imm dealt, imm fp}:
         for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's sorted positions
-            fp[unsafe_offset=op[unsafe_offset=r]] = gp[unsafe_offset=Int(cp[unsafe_offset=2 * n + r]) - 1]
+            fp[unsafe_offset=order[r]] = dealt[Int(sums.load(2 * n + r)) - 1]
 
     host_parallelize(assign, units)
-    _ = len(order)
     _ = len(cols)
     _ = len(first)
-    _ = len(dealt)
     return folds^
 
 

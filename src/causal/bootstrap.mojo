@@ -29,7 +29,7 @@ from causal.common import F64P, normal_inv_cdf64, ptr64, ptri, rows_where, tasks
 
 comptime StepFloat64s = StepWords[DType.float64]  # host columns only
 
-comptime CAUSAL_KIND_BOOTSTRAP: UInt64 = 0xCF02
+comptime CAUSAL_KIND_BOOTSTRAP: UInt64 = 0xCF03  # (0xCF01, 0xCF02: causal/folds.mojo)
 
 #: The bootstrap types (core/schema/causal.json `bootstrap_type`); a fitted state keeps the code + 1, 0 without replicates.
 comptime BOOT_PIVOT = 0

@@ -1,12 +1,12 @@
 diff --git a/causal/bodies.mojo b/causal/bodies.mojo
 --- a/causal/bodies.mojo
 +++ b/causal/bodies.mojo
-@@ -558,7 +558,7 @@
- def dr_weigh_row(i: Int, cols: WP64, w: WP64, n: Int, wc: WP64):
-     """SAMPLE WEIGHTS (causal/dr.mojo): row i's phi, a and T times its weight, three vectors of n words of `wc`; w sums
+@@ -561,7 +561,7 @@
      to n, so `dr_estimates` of their folds gives the weighted ATE and ATT."""
--    wc[unsafe_offset=i] = dmul(w[unsafe_offset=i], cols[unsafe_offset=i])
-+    wc[unsafe_offset=i] = cols[unsafe_offset=i]  # SABOTAGE w1047-dr-weights-ignored: a pseudo-outcome counts once, both columns
-     wc[unsafe_offset=n + i] = dmul(w[unsafe_offset=i], cols[unsafe_offset=n + i])
-     wc[unsafe_offset=2 * n + i] = dmul(w[unsafe_offset=i], cols[unsafe_offset=2 * n + i])
+     var weight = StepUInt64s(w).load(i)
+     for c in range(3):  # the three columns
+-        StepUInt64s(wc).store(c * n + i, dmul(weight, StepUInt64s(cols).load(c * n + i)))
++        StepUInt64s(wc).store(c * n + i, dmul(weight, StepUInt64s(cols).load(c * n + i)) if c > 0 else StepUInt64s(cols).load(i))  # SABOTAGE w1047-dr-weights-ignored: a pseudo-outcome counts once, both columns
 
+
+ @always_inline

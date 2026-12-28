@@ -20,11 +20,14 @@ THE MEAT of the robust covariances is the sum of the squares of the records' sco
 WEIGHTS follow statsmodels' GLM with `var_weights`: the log-likelihood terms are multiplied by them, the constant-only model is
 the weighted class shares', and the count of records stays n."""
 from checks.numerics import ftz
+from core.step_words import StepInt32s, StepWords  # a word by its place: the raw pointer is touched there alone
 from x_prep.prims import add, sub, mul, div, logf, expf
 from x_prep.scorecard import (
     ScF, ScI, SC_LOGIT_CHUNK, _entry_ab, _z, sc_logit_chunks, sc_logit_cov, sc_logit_entries,
     sc_logit_scalars, sc_logit_statistics,
 )
+
+comptime _Words = StepWords[DType.float32]
 
 
 @always_inline
@@ -42,27 +45,28 @@ def sc_mlogit_units(m: Int, n: Int, robust: Bool) -> Int:
 def sc_mlogit_row_unit(i: Int, x: ScF, y: ScI, beta: ScF, weights: ScF, pf: Int, icpt: Int, J: Int, wrow: ScF):
     """Record i's words. The largest eta is taken out before the exponentials, so none overflows."""
     var k = pf + icpt
-    var at = wrow.unsafe_offset(sc_mlogit_stride(J) * i)
-    var yi = Int(y[unsafe_offset=i])
+    var row = _Words(wrow)
+    var at = sc_mlogit_stride(J) * i
+    var yi = Int(StepInt32s(y).load(i))
     var top = Float32(0)  # (the first class's eta)
     for j in range(J):
         var eta = Float32(0)
         for a in range(k):
-            eta = add(eta, mul(_z(x, i, pf, icpt, a), beta[unsafe_offset=j * k + a]))
-        at[unsafe_offset=2 + j] = eta
+            eta = add(eta, mul(_z(x, i, pf, icpt, a), _Words(beta).load(j * k + a)))
+        row.store(at + 2 + j, eta)
         if eta > top:
             top = eta
     var total = expf(sub(Float32(0), top))
     for j in range(J):
-        total = add(total, expf(sub(at[unsafe_offset=2 + j], top)))
-    var w = ftz(weights[unsafe_offset=yi])
-    var own = at[unsafe_offset=1 + yi] if yi > 0 else Float32(0)
-    at[unsafe_offset=0] = w
-    at[unsafe_offset=1] = mul(w, sub(sub(own, top), logf(total)))
+        total = add(total, expf(sub(row.load(at + 2 + j), top)))
+    var w = ftz(_Words(weights).load(yi))
+    var own = row.load(at + 1 + yi) if yi > 0 else Float32(0)
+    row.store(at, w)
+    row.store(at + 1, mul(w, sub(sub(own, top), logf(total))))
     for j in range(J):
-        var p = div(expf(sub(at[unsafe_offset=2 + j], top)), total)
-        at[unsafe_offset=2 + j] = p
-        at[unsafe_offset=2 + J + j] = mul(w, sub(Float32(1) if yi == j + 1 else Float32(0), p))
+        var p = div(expf(sub(row.load(at + 2 + j), top)), total)
+        row.store(at + 2 + j, p)
+        row.store(at + 2 + J + j, mul(w, sub(Float32(1) if yi == j + 1 else Float32(0), p)))
 
 
 def sc_mlogit_part_unit(t: Int, x: ScF, pf: Int, icpt: Int, n: Int, J: Int, robust: Bool, wrow: ScF, part: ScF):
@@ -77,11 +81,12 @@ def sc_mlogit_part_unit(t: Int, x: ScF, pf: Int, icpt: Int, n: Int, J: Int, robu
     var c = t - ent * nch
     var lo = c * SC_LOGIT_CHUNK
     var hi = min(lo + SC_LOGIT_CHUNK, n)
+    var row = _Words(wrow)
     var acc = Float32(0)
     if ent == sc_mlogit_units(m, n, robust) - 1:
         for i in range(lo, hi):
-            acc = add(acc, wrow[unsafe_offset=stride * i + 1])
-        part[unsafe_offset=t] = acc
+            acc = add(acc, row.load(stride * i + 1))
+        _Words(part).store(t, acc)
         return
     var is_meat = ent >= ne
     var ab = _entry_ab(ent - ne if is_meat else ent, m)
@@ -90,15 +95,15 @@ def sc_mlogit_part_unit(t: Int, x: ScF, pf: Int, icpt: Int, n: Int, J: Int, robu
     var za = ab[0] - j * k
     var zb = ab[1] - l * k
     for i in range(lo, hi):
-        var at = wrow.unsafe_offset(stride * i)
+        var at = stride * i
         var term: Float32
         if is_meat:
-            term = mul(at[unsafe_offset=2 + J + j], at[unsafe_offset=2 + J + l])
+            term = mul(row.load(at + 2 + J + j), row.load(at + 2 + J + l))
         else:
-            var pl = at[unsafe_offset=2 + l]
-            term = mul(mul(at[unsafe_offset=0], at[unsafe_offset=2 + j]), sub(Float32(1) if j == l else Float32(0), pl))
+            var pl = row.load(at + 2 + l)
+            term = mul(mul(row.load(at), row.load(at + 2 + j)), sub(Float32(1) if j == l else Float32(0), pl))
         acc = add(acc, mul(term, mul(_z(x, i, pf, icpt, za), _z(x, i, pf, icpt, zb))))
-    part[unsafe_offset=t] = acc
+    _Words(part).store(t, acc)
 
 
 def sc_mlogit_solve_unit(pf: Int, icpt: Int, n: Int, J: Int, cov_type: Int, lam_same: Float32, lam_cross: Float32,
@@ -113,13 +118,13 @@ def sc_mlogit_solve_unit(pf: Int, icpt: Int, n: Int, J: Int, cov_type: Int, lam_
             var lam = lam_same if j == l else lam_cross
             for a in range(icpt, k):
                 var e = (j * k + a) * m + l * k + a
-                hmat[unsafe_offset=e] = add(hmat[unsafe_offset=e], lam)
+                _Words(hmat).store(e, add(_Words(hmat).load(e), lam))
     if not sc_logit_cov(m, n, cov_type, hmat, mmat, work, out_cov):
-        status[unsafe_offset=0] = Int32(1)
+        StepInt32s(status).store(0, Int32(1))
         return
     sc_logit_statistics(m, alpha, beta, out_cov, out_vec)
-    sc_logit_scalars(m, n, J * (k - 1), sc[unsafe_offset=0], llnull, sc, freedom)
-    status[unsafe_offset=0] = Int32(0)
+    sc_logit_scalars(m, n, J * (k - 1), _Words(sc).load(0), llnull, sc, freedom)
+    StepInt32s(status).store(0, Int32(0))
 
 
 def sc_mlogit_llnull(totals: List[Float32]) -> Float32:

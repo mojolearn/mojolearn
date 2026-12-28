@@ -1,12 +1,12 @@
 diff --git a/x_prep/scorecard_mlogit.mojo b/x_prep/scorecard_mlogit.mojo
 --- a/x_prep/scorecard_mlogit.mojo
 +++ b/x_prep/scorecard_mlogit.mojo
-@@ -55,7 +55,7 @@
+@@ -59,7 +59,7 @@
      var total = expf(sub(Float32(0), top))
      for j in range(J):
-         total = add(total, expf(sub(at[unsafe_offset=2 + j], top)))
--    var w = ftz(weights[unsafe_offset=yi])
+         total = add(total, expf(sub(row.load(at + 2 + j), top)))
+-    var w = ftz(_Words(weights).load(yi))
 +    var w = Float32(1)  # SABOTAGE w1047-mlogit-weights-ignored: a record counts once whatever its class weighs, both columns
-     var own = at[unsafe_offset=1 + yi] if yi > 0 else Float32(0)
-     at[unsafe_offset=0] = w
-     at[unsafe_offset=1] = mul(w, sub(sub(own, top), logf(total)))
+     var own = row.load(at + 1 + yi) if yi > 0 else Float32(0)
+     row.store(at, w)
+     row.store(at + 1, mul(w, sub(sub(own, top), logf(total))))

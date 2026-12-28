@@ -50,7 +50,8 @@ def amsgrad_host_rows(
                     grad = bitcast[DType.float32](bitcast[DType.uint32](grad) ^ U32V(0x80000000))
                 var r = torch_amsgrad_step(
                     HostLanes(pw.lanes[HOST_FW](i)), HostLanes(grad), HostLanes(mw.lanes[HOST_FW](i)),
-                    HostLanes(vw.lanes[HOST_FW](i)), HostLanes(xw.lanes[HOST_FW](i)), adamw, weight_decay, decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
+                    HostLanes(vw.lanes[HOST_FW](i)), HostLanes(xw.lanes[HOST_FW](i)), adamw, weight_decay,
+                    decay_mul, beta1, c1, beta2, c2, rt_bc2, eps, step_size)
                 var stepped = r[0].v
                 comptime if NAN_CANON_ON:
                     stepped = stepped.ne(stepped).select(F32V(nan_f32()), stepped)

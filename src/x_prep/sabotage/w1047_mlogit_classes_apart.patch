@@ -1,12 +1,10 @@
 diff --git a/x_prep/scorecard_mlogit.mojo b/x_prep/scorecard_mlogit.mojo
 --- a/x_prep/scorecard_mlogit.mojo
 +++ b/x_prep/scorecard_mlogit.mojo
-@@ -96,7 +96,7 @@
-             term = mul(at[unsafe_offset=2 + J + j], at[unsafe_offset=2 + J + l])
+@@ -102,5 +102,5 @@
          else:
-             var pl = at[unsafe_offset=2 + l]
--            term = mul(mul(at[unsafe_offset=0], at[unsafe_offset=2 + j]), sub(Float32(1) if j == l else Float32(0), pl))
-+            term = mul(mul(at[unsafe_offset=0], at[unsafe_offset=2 + j]), sub(Float32(1), pl)) if j == l else Float32(0)  # SABOTAGE w1047-mlogit-classes-apart: no information between two classes, both columns
+             var pl = row.load(at + 2 + l)
+-            term = mul(mul(row.load(at), row.load(at + 2 + j)), sub(Float32(1) if j == l else Float32(0), pl))
++            term = mul(mul(row.load(at), row.load(at + 2 + j)), sub(Float32(1), pl)) if j == l else Float32(0)  # SABOTAGE w1047-mlogit-classes-apart: no information between two classes, both columns
          acc = add(acc, mul(term, mul(_z(x, i, pf, icpt, za), _z(x, i, pf, icpt, zb))))
-     part[unsafe_offset=t] = acc
-
+     _Words(part).store(t, acc)
