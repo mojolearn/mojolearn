@@ -327,10 +327,12 @@ namespace LanguageModelTrainer
 
 /-- The parameters of `LanguageModelTrainer.for_inference` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure ForInferenceParams where
-  /-- Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. Required. -/
+  /-- Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. A matrix may also be the pair (codes, scales) that linalg.to_mxfp8 or linalg.to_mxfp4 returns, every pair of one model in the format `element` names: it is unpacked where the model runs, on a GPU without a float32 copy on the host. Required. -/
   parameters : Arg := .unset
   /-- Model dimensions; None uses the defaults. Default: `none`. -/
   shape : Arg := .unset
+  /-- What the (codes, scales) pairs among the parameters hold: 'e4m3' or 'e5m2', the 8-bit elements of linalg.to_mxfp8, or 'e2m1', the 4-bit elements of linalg.to_mxfp4. Give the format the tensors were packed in: the codes do not say it, and 'e4m3' codes read as 'e5m2' (or the other way round) have the same shapes and load as other numbers, without an error. Only the pairs read it. One of: "e4m3", "e5m2", "e2m1". Default: `"e4m3"`. -/
+  element : Arg := .unset
   /-- Use the multithreaded path (the same bits as the reference path). Default: `true`. -/
   threaded : Arg := .unset
   /-- Thread count; None means one per physical core. Default: `none`. -/
@@ -340,7 +342,7 @@ structure ForInferenceParams where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def ForInferenceParams.toArgs (p : ForInferenceParams) : Array (String × Arg) :=
-  #[("parameters", p.parameters), ("shape", p.shape), ("threaded", p.threaded), ("threads", p.threads), ("device", p.device)]
+  #[("parameters", p.parameters), ("shape", p.shape), ("element", p.element), ("threaded", p.threaded), ("threads", p.threads), ("device", p.device)]
 
 /-- Make a LanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. (Python's `LanguageModelTrainer.for_inference`; its parameters and `kwargs` by Python name.) -/
 def forInference (p : ForInferenceParams := {}) (kwargs : Kwargs := #[]) : IO LanguageModelTrainer := do

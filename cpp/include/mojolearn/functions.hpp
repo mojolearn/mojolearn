@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(1004757710231262398LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(753319295909859691LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -19042,6 +19042,35 @@ inline Outputs matrix_balance(const Input &A, const matrix_balance_params &param
 
 namespace linalg {
 
+/// The parameters of matmul_fp64 (Python's names); a field left unset is not sent: the core's default applies.
+struct matmul_fp64_params {
+    std::optional<Value> transpose_a;  ///< bool, default False: The stored a is the transpose of the left operand. Nothing is copied: the same numbers are read down the columns.
+    std::optional<Value> transpose_b;  ///< bool, default False: The stored b is the transpose of the right operand; both flags together are refused.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<matmul_fp64_params>(*this, false, {{"transpose_a", &matmul_fp64_params::transpose_a}, {"transpose_b", &matmul_fp64_params::transpose_b}, {"device", &matmul_fp64_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Matrix product op(a) @ op(b) of two 2-D float64 arrays in double precision, with a float64 product. Each cell is one sum taken in the order of the contracted index, from zero: every step is one fused multiply-add, the exact product of two elements added to the sum and the result rounded once to double precision, to nearest with ties to even. That is IEEE 754 arithmetic in a fixed order, so the product has the same bits on the CPU and on every GPU, in both modes; a GPU without double-precision arithmetic (Apple) computes the same rounded results with integer instructions. Very small (subnormal) values are kept, and a NaN cell is the one quiet NaN. linalg.matmul adds in another order and in single precision; this function is for a product whose every bit is defined in double precision. It is slower on a GPU without doubles. Raises TypeError for operands that are not float64, ValueError for operands that are not 2-D, for contracted extents that differ and for both transposes together. Example: matmul_fp64([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]], and matmul_fp64([[1e16, 1.0, 1.0]], [[1.0], [1.0], [1.0]]) is [[1e16]]: each 1.0 added to 1e16 in turn is half a unit in the last place and the tie goes to the even neighbour, where a sum that added the two ones first would give 10000000000000002.0.
+/// Python: matmul_fp64(a, b, *, transpose_a=False, transpose_b=False, device=None). Returns the array product (F64 [...]).
+/// Arrays:
+/// - a: The left operand, (m, k), or (k, m) with transpose_a: float64 numbers.
+/// - b: The right operand, (k, n), or (n, k) with transpose_b: float64 numbers.
+/// Outputs:
+/// - product: The (m, n) float64 product.
+inline AnyArray matmul_fp64(const Input &a, const Input &b, const matmul_fp64_params &params = matmul_fp64_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.matmul_fp64");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
 /// The parameters of matmul_fp8 (Python's names); a field left unset is not sent: the core's default applies.
 struct matmul_fp8_params {
     std::optional<Value> scale_a;  ///< int or None, default None: The scale byte of a's codes, 0 to 255, as to_fp8 returned it: s stands for 2**(s - 127), and 255 for NaN. None is 127, a scale of 1. Refused for a float32 a.
@@ -19235,6 +19264,64 @@ inline AnyArray from_mxfp4(const Input &codes, const Input &scales, const from_m
     static const detail::FunctionTable table("linalg.from_mxfp4");  // found once per process
     static const char *const names[] = {"codes", "scales"};
     const Input arrays[] = {codes, scales};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of matmul_fp16 (Python's names); a field left unset is not sent: the core's default applies.
+struct matmul_fp16_params {
+    std::optional<Value> transpose_a;  ///< bool, default False: The stored a is the transpose of the left operand. Nothing is copied: the array is rounded as it is stored and read down its columns.
+    std::optional<Value> transpose_b;  ///< bool, default False: The stored b is the transpose of the right operand; both flags together are refused.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<matmul_fp16_params>(*this, false, {{"transpose_a", &matmul_fp16_params::transpose_a}, {"transpose_b", &matmul_fp16_params::transpose_b}, {"device", &matmul_fp16_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Matrix product op(a) @ op(b) of two 2-D float32 arrays after rounding each to IEEE half precision (binary16), with a float32 product. Each array is rounded whole, with one power-of-two scale for the array: the scale is the largest power of two not above the array's largest magnitude, divided by 2**15, and at least 2**-125; each value divided by the scale is rounded to the nearest half-precision number, ties to even, and a magnitude past the largest finite one (65504) becomes that number. The rounded values times the scale are float32 numbers exactly, and their products are added as float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has the same bits on the CPU and on every GPU; fast mode runs the same computation. An infinity counts as the largest finite float32 for the scale and rounds to the largest half-precision number; a NaN stays a NaN. The arithmetic is float32 on half-precision operands, Mojolearn's own on every device: no hardware half-precision arithmetic is used. This is the product a layer of MLPRegressor or MLPClassifier computes with operand_format='float16'. Raises ValueError for operands that are not 2-D, for contracted extents that differ and for both transposes together. Example: matmul_fp16([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]], and matmul_fp16([[2049.0]], [[1.0]]) is [[2048.0]]: 2049 needs twelve significant bits, half precision keeps eleven, and the tie goes to the even neighbour.
+/// Python: matmul_fp16(a, b, *, transpose_a=False, transpose_b=False, device=None). Returns the array product (F32 [...]).
+/// Arrays:
+/// - a: The left operand, (m, k), or (k, m) with transpose_a: float32 numbers.
+/// - b: The right operand, (k, n), or (n, k) with transpose_b: float32 numbers.
+/// Outputs:
+/// - product: The (m, n) float32 product.
+inline AnyArray matmul_fp16(const Input &a, const Input &b, const matmul_fp16_params &params = matmul_fp16_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.matmul_fp16");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of matmul_fp4 (Python's names); a field left unset is not sent: the core's default applies.
+struct matmul_fp4_params {
+    std::optional<Value> transpose_a;  ///< bool, default False: The stored a is the transpose of the left operand. Nothing is copied: the array is rounded as it is stored and read down its columns.
+    std::optional<Value> transpose_b;  ///< bool, default False: The stored b is the transpose of the right operand; both flags together are refused.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<matmul_fp4_params>(*this, false, {{"transpose_a", &matmul_fp4_params::transpose_a}, {"transpose_b", &matmul_fp4_params::transpose_b}, {"device", &matmul_fp4_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Matrix product op(a) @ op(b) of two 2-D float32 arrays after rounding each to 4-bit floating-point elements (E2M1: a sign, two exponent bits and one fraction bit), with a float32 product. Each array is rounded whole, with one power-of-two scale for the array: the scale is the largest power of two not above the array's largest magnitude, divided by 4; each value divided by the scale is rounded to the nearest of the elements 0, 0.5, 1, 1.5, 2, 3, 4 and 6 with its sign, ties to the element whose code is even, and a magnitude past 6 becomes 6. The rounded values times the scale are float32 numbers exactly, and their products are added as float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has the same bits on the CPU and on every GPU; fast mode runs the same computation. An infinity counts as the largest finite float32 for the scale; the element has no NaN, so a NaN anywhere in an array makes every cell that array enters NaN. The arithmetic is float32 on 4-bit operands, Mojolearn's own on every device. This is the product a layer of MLPRegressor or MLPClassifier computes with operand_format='fp4'. Raises ValueError for operands that are not 2-D, for contracted extents that differ and for both transposes together. Example: matmul_fp4([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]] (every value is an element), and matmul_fp4([[5.0, 7.0]], [[1.0], [1.0]]) is [[10.0]]: 5 lies midway between the elements 4 and 6 and goes to 4, and 7 rounds past the largest element and becomes 6.
+/// Python: matmul_fp4(a, b, *, transpose_a=False, transpose_b=False, device=None). Returns the array product (F32 [...]).
+/// Arrays:
+/// - a: The left operand, (m, k), or (k, m) with transpose_a: float32 numbers.
+/// - b: The right operand, (k, n), or (n, k) with transpose_b: float32 numbers.
+/// Outputs:
+/// - product: The (m, n) float32 product.
+inline AnyArray matmul_fp4(const Input &a, const Input &b, const matmul_fp4_params &params = matmul_fp4_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.matmul_fp4");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
@@ -29880,28 +29967,7 @@ inline double write(const write_params &params = write_params(), const Keywords 
 } // namespace onnx
 } // namespace exporters
 
-
-/// The parameters of import_model (Python's names); a field left unset is not sent: the core's default applies.
-struct import_model_params {
-    std::optional<Value> source;  ///< estimator or str, required: An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx', the catalog's import line) is read from the package's models directory.
-    std::optional<Value> shapes;  ///< dict or None, default None: Fixed dimensions for inputs whose sizes the artifact leaves open, by input name.
-    std::optional<Value> numeric_mode;  ///< str or None, default None: None or this library's own mode. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Where the program runs: None on this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<import_model_params>(*this, false, {{"source", &import_model_params::source}, {"shapes", &import_model_params::shapes}, {"numeric_mode", &import_model_params::numeric_mode}, {"device", &import_model_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
-};
-
-/// Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
-/// Python: import_model(source, *, shapes=None, numeric_mode=None, device=None). Returns the new ImportedProgram program.
-/// Outputs:
-/// - program: The imported program.
-inline ::mojolearn::ImportedProgram import_model(const import_model_params &params = import_model_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("import_model", {{"program", true, false, 0, "", false, false}});  // found once per process
-    detail::Pack values = params.pack();
-    values.add_all(keywords);
-    Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take_model<::mojolearn::ImportedProgram>("program");
-}
-
+// LEFT: import_model: cpp_template: parameter source has value type estimator|str|bytes: no C++ form for bytes
 
 namespace importers {
 
@@ -87059,18 +87125,19 @@ namespace stats {
 
 /// The parameters of goodness_of_fit (Python's names); a field left unset is not sent: the core's default applies.
 struct goodness_of_fit_params {
-    std::optional<Value> dist;  ///< str, required: The distribution family, by name: 'norm', 'expon', 'uniform' or 'laplace'.
+    std::optional<Value> dist;  ///< str, required: The distribution, by its name in this module (the names ks_1samp, kstest and cramervonmises take).
+    std::optional<Value> known_shapes;  ///< tuple of numbers or list of numbers or array, default (): The distribution's shape parameters in SciPy's order, all of them (SciPy's known_params by their names), or none (fitted).
     std::optional<Value> known_loc;  ///< int or float or bool or None, default None: The location, SciPy's known_params={'loc': ..} (None: fitted).
     std::optional<Value> known_scale;  ///< int or float or bool or None, default None: The scale, SciPy's known_params={'scale': ..}, positive (None: fitted).
     std::optional<Value> statistic;  ///< str, default 'ad': The distance from the fit: Anderson-Darling's, Kolmogorov-Smirnov's, Cramer-von Mises' or Filliben's correlation (small is far).
     std::optional<Value> n_mc_samples;  ///< int, default 9999: How many samples are drawn from the fitted distribution.
     std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the draws; None is a fixed seed, the same draws on every call, where SciPy draws new ones. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<goodness_of_fit_params>(*this, false, {{"dist", &goodness_of_fit_params::dist}, {"known_loc", &goodness_of_fit_params::known_loc}, {"known_scale", &goodness_of_fit_params::known_scale}, {"statistic", &goodness_of_fit_params::statistic}, {"n_mc_samples", &goodness_of_fit_params::n_mc_samples}, {"rng", &goodness_of_fit_params::rng}, {"device", &goodness_of_fit_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<goodness_of_fit_params>(*this, false, {{"dist", &goodness_of_fit_params::dist}, {"known_shapes", &goodness_of_fit_params::known_shapes}, {"known_loc", &goodness_of_fit_params::known_loc}, {"known_scale", &goodness_of_fit_params::known_scale}, {"statistic", &goodness_of_fit_params::statistic}, {"n_mc_samples", &goodness_of_fit_params::n_mc_samples}, {"rng", &goodness_of_fit_params::rng}, {"device", &goodness_of_fit_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood (a normal scale about a fitted mean by the divisor n - 1), samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
-/// Python: goodness_of_fit(dist, data, *, known_loc=None, known_scale=None, statistic='ad', n_mc_samples=9999, rng=None, device=None). Returns the outputs by name: statistic (data), pvalue (data), null_distribution (data), loc (data), scale (data).
+/// Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood (a normal scale about a fitted mean by the divisor n - 1), samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Every continuous distribution of this module is taken by its name. What is not given in known_shapes, known_loc and known_scale is fitted: the data by the distribution's own fit method, each sample by the same search from the parameters it was drawn from (norm, expon, uniform and laplace in closed form). With everything known nothing is fitted, and the p-value is the share of samples of the distribution that lie as far from it. A search runs for every sample, so a smaller n_mc_samples suits a distribution whose tails are integrals. For 'vonmises', angles, known_loc must be given. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
+/// Python: goodness_of_fit(dist, data, *, known_shapes=(), known_loc=None, known_scale=None, statistic='ad', n_mc_samples=9999, rng=None, device=None). Returns the outputs by name: statistic (data), pvalue (data), null_distribution (data), loc (data), scale (data), shapes (data).
 /// Arrays:
 /// - data: The data, one-dimensional, without NaNs.
 /// Outputs:
@@ -87079,6 +87146,7 @@ struct goodness_of_fit_params {
 /// - null_distribution: The statistic of each simulated sample, n_mc_samples values, infinite where the data's is for its reason.
 /// - loc: The location the data were fitted with.
 /// - scale: The scale the data were fitted with.
+/// - shapes: The shape parameters the data were fitted with, in SciPy's order; empty for a distribution without one.
 inline Outputs goodness_of_fit(const Input &data, const goodness_of_fit_params &params = goodness_of_fit_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.goodness_of_fit");  // found once per process
     static const char *const names[] = {"data"};

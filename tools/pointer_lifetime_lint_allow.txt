@@ -28,12 +28,13 @@ core/member_host_door.mojo:ptr-outlives-owner:_fit_steps.if_devices  # call.devi
 core/member_host_door.mojo:ptr-outlives-owner:member_host_call_result.room  # the zero-width branch returns after `_ = len(room)`; the later uses of call are past that return
 core/member_host_door.mojo:ptr-outlives-owner:member_host_call_result.none  # the empty-X branch returns after `_ = len(none)`
 core/member_host_door.mojo:ptr-realloc:_score_composed.predicted  # the replacement (predicted = missed^) follows the predict's member calls; the later uses of predict are the regressor arm, which sets predict.dst afresh
-core/member_host_door.mojo:ptr-outlives-owner:_new_made.new_read  # call.values is reset to 0 after new_read's keep-alive past NEW; the later uses read call.state
+core/member_host_make.mojo:ptr-outlives-owner:_new_made.new_read  # call.values is reset to 0 after new_read's keep-alive past NEW; the later uses read call.state
 core/member_meta_archive.mojo:ptr-outlives-owner:_load_member.handles  # every branch sets call.x afresh before its IMPORT; this branch names handles after its IMPORT and continues
 core/member_meta_archive.mojo:ptr-outlives-owner:_load_member.made_held  # as handles: call.x is set afresh before every later IMPORT
 sequence/opt_public.mojo:ptr-realloc:elementwise_step_host.gbuf  # the replacement is the other arm of the if / else (J > 1): one gather per step, before its address
 sequence/sequence_member.mojo:ptr-outlives-owner:_score_steps.words  # call[].params is restored in the finally before `_ = len(words)`; the later uses of call read other fields
 model_selection/msel_search_run.mojo:ptr-realloc:_fold_view_side.column  # the replacement is the other arm of the if / elif (one column per side), before its own address
+model_selection/msel_search_run.mojo:ptr-realloc:msel_search_run.own_codes  # fit_y takes own_codes' address only when `semi`; the replacement at the score's codes happens only when `not semi`: the two arms never both run in one call
 x_decomp/moves.mojo:ptr-realloc:dsum_sq_host.cur  # pc is taken again from the new cur on the line after `cur = nxt^`; the old address is not read after the replacement
 cluster/checks/kmeans_check.mojo:addr-in-call:check_fused_policy_dispatch.probe_c  # the address is only tested for alignment (fused_veclen_for reads no memory)
 cluster/checks/kmeans_check.mojo:addr-in-call:check_fused_policy_dispatch.probe_x  # the address is only tested for alignment (fused_veclen_for reads no memory)

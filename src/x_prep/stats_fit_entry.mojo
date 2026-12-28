@@ -2359,8 +2359,6 @@ def law_fit_row(d: Int, data: Int, n: Int, asked: Int, row: Int) raises:
         ints[_Q_FOURTH if k == _FOURTH else _Q_GIVEN + k] = 1
         floats[2 * _PARAMETERS if k == _FOURTH else k] = at[_row_word(k)]
     var held = _Held(fn_ints(Int(ints.unsafe_ptr())), FnF64Ptr(unsafe_from_address=Int(floats.unsafe_ptr())))
-    _ = len(ints)  # (read through their addresses)
-    _ = len(floats)
     if (d - ST_MORE == LAW_LOGUNIFORM or d - ST_MORE == CONT_VONMISES) and not held.given[_SCALE]:
         held.given[_SCALE] = True  # (`_fit`'s rule, and `_likeliest`'s for angles in radians)
         held.values[_SCALE] = D64_ONE
@@ -2373,10 +2371,14 @@ def law_fit_row(d: Int, data: Int, n: Int, asked: Int, row: Int) raises:
             fitted |= 1 << _row_word(places[i])
     word[0] = fitted
     if fitted == 0:
+        _ = len(ints)  # (`held` read them through their addresses: named past its last use)
+        _ = len(floats)
         return
     var address: List[Int] = [data]
     var answer = _likeliest(d, fn_ints(Int(address.unsafe_ptr())), n, held, _dist_name(d), where)
     _ = len(address)
+    _ = len(ints)  # (`held` read them through their addresses: named past its last use)
+    _ = len(floats)
     for i in range(len(places)):  # small-loop(over the parameters)
         at[_row_word(places[i])] = dv(answer[i])
 

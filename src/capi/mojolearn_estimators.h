@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 601
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1004757710231262398LL
+#define MOJOLEARN_SCHEMA_HASH 753319295909859691LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -5220,12 +5220,13 @@
 #define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE "LanguageModelTrainer.for_inference"
 #define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE_FAMILY MOJOLEARN_FAMILY_LM_BYTE
 #define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE_KIND 0
-#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE_PARAMS 5
+#define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE_PARAMS 6
 #define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE_DEVICES 3
 #define MOJOLEARN_EST_LANGUAGEMODELTRAINERFORINFERENCE_MODES 3
 /* LanguageModelTrainer.for_inference parameters:
  *   parameters                 hook                   construct default null
  *   shape                      ignored                construct default null
+ *   element                    enum                   construct default "e4m3"
  *   threaded                   number                 construct default true
  *   threads                    number                 construct default null
  *   device                     device                 construct default null

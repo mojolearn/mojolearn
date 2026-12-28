@@ -28,7 +28,7 @@ classdef LanguageModelTrainer < mojolearn.Model
     properties (Dependent)
         shard_losses_  % With devices: each logical shard's loss of the last training step, in shard order (train_step's loss is their row-weighted mean). Absent without devices and before the first step.
         profile  % The name of the arithmetic profile this library's binding computes.
-        weight_format  % "float32", or the packed format of the parameters given ("bfloat16" or "int8").
+        weight_format  % "float32", or the packed format of the parameters given: "bfloat16", "int8", "mxfp8_e4m3", "mxfp8_e5m2" or "mxfp4_e2m1".
         shape  % The model dimensions, a LanguageModelConfig (a new state the caller owns).
         step_  % Number of completed training steps.
         parameters_  % A copy of the current flat float32 parameters (an open session downloads them).
@@ -207,7 +207,7 @@ classdef LanguageModelTrainer < mojolearn.Model
         end
 
         function varargout = load_parameters(obj, varargin)
-            %LOAD_PARAMETERS  The Python method load_parameters. Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. A model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly; all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer.
+            %LOAD_PARAMETERS  The Python method load_parameters. Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. A model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly, or a block-scaled FP8 or FP4 tensor (the uint8 codes and scales of linalg.to_mxfp8 or linalg.to_mxfp4, both under the tensor's name, in the format the model's `element` names); all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer.
             %   Returns self: The object itself, changed in place (Python's return self).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_parameters', varargin{:});
         end

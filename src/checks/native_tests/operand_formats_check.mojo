@@ -766,6 +766,7 @@ def test_refusals() raises:
         var a: List[Float32] = [1.0]
         _ = operand_product_native([Int(a.unsafe_ptr()), Int(a.unsafe_ptr()), Int(a.unsafe_ptr())],
                                    [1, 1, 131073, OP_NN, OPERAND_I8])
+        _ = len(a)
     except problem:
         refused = "is exact for at most 131072" in String(problem)
     require(refused, "an int8 product of 131073 steps is refused in words that name the bound")

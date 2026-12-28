@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1004757710231262398
+const schemaHash int64 = 753319295909859691
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -18022,10 +18022,11 @@ var languageModelTrainerLoadParametersMethod = &methodInfo{name: "load_parameter
 // LoadParameters: Give a trainer made with named parameters its tensors, once, before any other
 // call: one float32 array per tensor of parameter_registry, under its name and in its shape. A
 // model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8
-// tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly; all packed tensors of
-// one model share one format. Raises ValueError when a name is missing or unknown, a shape differs
-// or a value is not finite, and an error when the parameters were already given. Returns the
-// trainer.
+// tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly, or a block-scaled FP8
+// or FP4 tensor (the uint8 codes and scales of linalg.to_mxfp8 or linalg.to_mxfp4, both under the
+// tensor's name, in the format the model's `element` names); all packed tensors of one model share
+// one format. Raises ValueError when a name is missing or unknown, a shape differs or a value is
+// not finite, and an error when the parameters were already given. Returns the trainer.
 //
 // Outputs:
 //   - self: The object itself, changed in place (Python's return self).
@@ -18343,7 +18344,7 @@ func (e *LanguageModelTrainer) Profile() (string, error) {
 	return attributeText(modelOf(e), "profile")
 }
 
-// WeightFormat returns the fitted attribute weight_format: "float32", or the packed format of the parameters given ("bfloat16" or "int8").
+// WeightFormat returns the fitted attribute weight_format: "float32", or the packed format of the parameters given: "bfloat16", "int8", "mxfp8_e4m3", "mxfp8_e5m2" or "mxfp4_e2m1".
 func (e *LanguageModelTrainer) WeightFormat() (string, error) {
 	return attributeText(modelOf(e), "weight_format")
 }
@@ -22653,7 +22654,7 @@ type MLPRegressor struct {
 	*Model
 	cloner[MLPRegressor]
 	partialFitXY
-	predictor[*Matrix[float32]]
+	predictor[Array]
 	scorerXY
 	nIterScalar[int64]
 	fitLoopAttr
@@ -22687,11 +22688,11 @@ type MLPRegressorParams struct {
 	MaxFun             Opt[int]     `ml:"max_fun"`             // Accepted for compatibility (lbfgs only); unused. Default: 15000.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-	OperandFormat      Opt[string]  `ml:"operand_format"`      // Number format of the operands of the layer products in `fit`, `partial_fit` and `predict`. 'float32' (the default) multiplies float32 numbers. 'fp8' rounds each layer's inputs and weights to 8-bit floating-point codes (E4M3) and each layer's gradient to 8-bit codes (E5M2), with one power-of-two scale per array, and multiplies the rounded values; the sums, the stored weights, the intercepts, the activations, the loss and the optimizer stay float32. The rounding is integer arithmetic, the same on every device: in `identical` mode an 'fp8' fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, for studying training with 8-bit operands; it is not hardware FP8 arithmetic. Up to 4096 rows of a `predict` call are rounded together, so a row's prediction can depend on the other rows of the call. The sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. Example: `MLPRegressor(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. One of 'float32', 'fp8'. Default: 'float32'.
+	OperandFormat      Opt[string]  `ml:"operand_format"`      // Number format of the operands of the layer products in `fit`, `partial_fit` and `predict`. 'float32' (the default) multiplies float32 numbers. 'float64' computes the whole fit in IEEE double precision: the layer products, the activations, the loss, the gradients and the optimizer. The weights are then float64: `coefs_`, `intercepts_` and `loss_curve_` are float64, and predictions and probabilities are returned as float64. `X` and a numeric `y` are read as the float32 numbers they are given as, exactly, and the starting weights are the 'float32' fit's, exactly; `score` rounds the predictions to float32 for its metric. Each layer product is `linalg.matmul_fp64`'s: one sum in a fixed order, the order of the summed index, where a 'float32' fit adds in blocks, so a 'float64' fit is not the 'float32' fit in more digits. It gives the same bits on every device; on an Apple GPU, which has no double precision, it runs in software and is slow. `partial_fit` continues a model in the format it was fitted with: changing between 'float64' and another format on a fitted model raises ValueError. Every other value except 'float32' and 'float64' rounds each layer's inputs, weights and gradient to that format and multiplies the rounded values: 'fp8' is 8-bit floating-point codes (E4M3 for inputs and weights, E5M2 for gradients); 'fp4' is 4-bit floating-point codes (E2M1); 'float16' is IEEE half precision; 'bfloat16' is the upper 16 bits of a float32; 'int8' is integers from -127 to 127 and 'int15' integers from -16383 to 16383. Except for 'bfloat16', which has float32's range, each rounded array has one power-of-two scale taken from its largest magnitude (for 'int8' and 'int15' too, where `linalg.quantize_int8` and `linalg.quantize_int15` give each row its own); rounding is to nearest, ties to even, and a value past the format's largest becomes that largest value. 'fp4', 'int8' and 'int15' have no NaN: a NaN anywhere in an array makes every product of that array NaN. The products of the floating-point formats are float32 sums; the products of 'int8' and 'int15' are exact integer sums, made float32 once. The stored weights, the intercepts, the activations, the loss and the optimizer stay float32 in every reduced format, so a fit with a reduced format is not the 'float32' fit. The rounding and the sums are Mojolearn's own arithmetic, the same on every device, and no vendor's reduced-precision matrix hardware is used: in `identical` mode a fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is for studying training with reduced-precision operands; it is not hardware reduced-precision arithmetic. Up to 4096 rows of a `predict` call are rounded together, so a row's prediction can depend on the other rows of the call. The float32 sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. 'int8' adds at most 131072 products exactly and 'int15' at most 65536: a layer with more inputs or outputs than that, or a larger batch, raises ValueError. Example: `MLPRegressor(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. One of 'float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15', 'float64'. Default: 'float32'.
 }
 
 func (e *MLPRegressor) bind(m *Model) {
-	*e = MLPRegressor{m, cloner[MLPRegressor]{m}, partialFitXY{m, mLPRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, mLPRegressorPredictMethod}, scorerXY{m, mLPRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = MLPRegressor{m, cloner[MLPRegressor]{m}, partialFitXY{m, mLPRegressorPartialFitMethod}, predictor[Array]{m, mLPRegressorPredictMethod}, scorerXY{m, mLPRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // MLPRegressorIn makes a MLPRegressor in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
@@ -22738,10 +22739,10 @@ func (e *MLPRegressor) LossCurve() (Output, error) {
 	return attributeNested(modelOf(e), "loss_curve_")
 }
 
-// Coefs returns the fitted attribute coefs_: Weight matrix of each layer, (n_in, n_out). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Coefs returns the fitted attribute coefs_: Weight matrix of each layer, (n_in, n_out): float32, or float64 for a model built with operand_format='float64'. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *MLPRegressor) Coefs() (Output, error) { return attributeNested(modelOf(e), "coefs_") }
 
-// Intercepts returns the fitted attribute intercepts_: Bias vector of each layer. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Intercepts returns the fitted attribute intercepts_: Bias vector of each layer: float32, or float64 for a model built with operand_format='float64'. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *MLPRegressor) Intercepts() (Output, error) {
 	return attributeNested(modelOf(e), "intercepts_")
 }
@@ -22772,8 +22773,8 @@ type MLPClassifier struct {
 	cloner[MLPClassifier]
 	partialFitXY
 	predictor[Array]
-	probaPredictor[*Matrix[float32]]
-	logProbaPredictor[*Matrix[float32]]
+	probaPredictor[Array]
+	logProbaPredictor[Array]
 	scorerXY
 	classesAttr
 	nIterScalar[int64]
@@ -22807,11 +22808,11 @@ type MLPClassifierParams struct {
 	MaxFun             Opt[int]     `ml:"max_fun"`             // Accepted for compatibility (lbfgs only); unused. Default: 15000.
 	NumericMode        Opt[string]  `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
 	Device             Opt[string]  `ml:"device"`              // Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-	OperandFormat      Opt[string]  `ml:"operand_format"`      // Number format of the operands of the layer products in `fit`, `partial_fit`, `predict` and `predict_proba`. 'float32' (the default) multiplies float32 numbers. 'fp8' rounds each layer's inputs and weights to 8-bit floating-point codes (E4M3) and each layer's gradient to 8-bit codes (E5M2), with one power-of-two scale per array, and multiplies the rounded values; the sums, the stored weights, the intercepts, the activations, the softmax, the loss and the optimizer stay float32. The rounding is integer arithmetic, the same on every device: in `identical` mode an 'fp8' fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is float32 arithmetic on 8-bit operands, for studying training with 8-bit operands; it is not hardware FP8 arithmetic. Up to 4096 rows of a `predict` or `predict_proba` call are rounded together, so a row's prediction can depend on the other rows of the call. The sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. Example: `MLPClassifier(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. One of 'float32', 'fp8'. Default: 'float32'.
+	OperandFormat      Opt[string]  `ml:"operand_format"`      // Number format of the operands of the layer products in `fit`, `partial_fit`, `predict` and `predict_proba`. 'float32' (the default) multiplies float32 numbers. 'float64' computes the whole fit in IEEE double precision: the layer products, the activations, the loss, the gradients and the optimizer. The weights are then float64: `coefs_`, `intercepts_` and `loss_curve_` are float64, and predictions and probabilities are returned as float64. `X` and a numeric `y` are read as the float32 numbers they are given as, exactly, and the starting weights are the 'float32' fit's, exactly; `score` rounds the predictions to float32 for its metric. Each layer product is `linalg.matmul_fp64`'s: one sum in a fixed order, the order of the summed index, where a 'float32' fit adds in blocks, so a 'float64' fit is not the 'float32' fit in more digits. It gives the same bits on every device; on an Apple GPU, which has no double precision, it runs in software and is slow. `partial_fit` continues a model in the format it was fitted with: changing between 'float64' and another format on a fitted model raises ValueError. Every other value except 'float32' and 'float64' rounds each layer's inputs, weights and gradient to that format and multiplies the rounded values: 'fp8' is 8-bit floating-point codes (E4M3 for inputs and weights, E5M2 for gradients); 'fp4' is 4-bit floating-point codes (E2M1); 'float16' is IEEE half precision; 'bfloat16' is the upper 16 bits of a float32; 'int8' is integers from -127 to 127 and 'int15' integers from -16383 to 16383. Except for 'bfloat16', which has float32's range, each rounded array has one power-of-two scale taken from its largest magnitude (for 'int8' and 'int15' too, where `linalg.quantize_int8` and `linalg.quantize_int15` give each row its own); rounding is to nearest, ties to even, and a value past the format's largest becomes that largest value. 'fp4', 'int8' and 'int15' have no NaN: a NaN anywhere in an array makes every product of that array NaN. The products of the floating-point formats are float32 sums; the products of 'int8' and 'int15' are exact integer sums, made float32 once. The stored weights, the intercepts, the activations, the softmax, the loss and the optimizer stay float32 in every reduced format, so a fit with a reduced format is not the 'float32' fit. The rounding and the sums are Mojolearn's own arithmetic, the same on every device, and no vendor's reduced-precision matrix hardware is used: in `identical` mode a fit gives the same weights, bit for bit, on Apple, NVIDIA and AMD GPUs and on the CPU. This is for studying training with reduced-precision operands; it is not hardware reduced-precision arithmetic. Up to 4096 rows of a `predict` or `predict_proba` call are rounded together, so a row's prediction can depend on the other rows of the call. The float32 sums are added in the order `linalg.matmul` adds them, not always a 'float32' fit's order, so the two fits can differ in the last bits even where the rounding changes no value. 'int8' adds at most 131072 products exactly and 'int15' at most 65536: a layer with more inputs or outputs than that, or a larger batch, raises ValueError. Example: `MLPClassifier(hidden_layer_sizes=(64,), operand_format='fp8').fit(X, y)`. One of 'float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15', 'float64'. Default: 'float32'.
 }
 
 func (e *MLPClassifier) bind(m *Model) {
-	*e = MLPClassifier{m, cloner[MLPClassifier]{m}, partialFitXY{m, mLPClassifierPartialFitMethod}, predictor[Array]{m, mLPClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, mLPClassifierPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, mLPClassifierPredictLogProbaMethod}, scorerXY{m, mLPClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = MLPClassifier{m, cloner[MLPClassifier]{m}, partialFitXY{m, mLPClassifierPartialFitMethod}, predictor[Array]{m, mLPClassifierPredictMethod}, probaPredictor[Array]{m, mLPClassifierPredictProbaMethod}, logProbaPredictor[Array]{m, mLPClassifierPredictLogProbaMethod}, scorerXY{m, mLPClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // MLPClassifierIn makes a MLPClassifier in a Session: an estimator whose methods take and answer its tensors (SessionEstimator).
@@ -22858,10 +22859,10 @@ func (e *MLPClassifier) LossCurve() (Output, error) {
 	return attributeNested(modelOf(e), "loss_curve_")
 }
 
-// Coefs returns the fitted attribute coefs_: Weight matrix of each layer, (n_in, n_out). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Coefs returns the fitted attribute coefs_: Weight matrix of each layer, (n_in, n_out): float32, or float64 for a model built with operand_format='float64'. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *MLPClassifier) Coefs() (Output, error) { return attributeNested(modelOf(e), "coefs_") }
 
-// Intercepts returns the fitted attribute intercepts_: Bias vector of each layer. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+// Intercepts returns the fitted attribute intercepts_: Bias vector of each layer: float32, or float64 for a model built with operand_format='float64'. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *MLPClassifier) Intercepts() (Output, error) {
 	return attributeNested(modelOf(e), "intercepts_")
 }
@@ -77688,6 +77689,7 @@ func NewLanguageModelTrainerForInference(parameters Value, p LanguageModelTraine
 
 type LanguageModelTrainerForInferenceParams struct {
 	Shape    Opt[Estimator] `ml:"shape"`    // Model dimensions; None uses the defaults. Default: None.
+	Element  Opt[string]    `ml:"element"`  // What the (codes, scales) pairs among the parameters hold: 'e4m3' or 'e5m2', the 8-bit elements of linalg.to_mxfp8, or 'e2m1', the 4-bit elements of linalg.to_mxfp4. Give the format the tensors were packed in: the codes do not say it, and 'e4m3' codes read as 'e5m2' (or the other way round) have the same shapes and load as other numbers, without an error. Only the pairs read it. One of 'e4m3', 'e5m2', 'e2m1'. Default: 'e4m3'.
 	Threaded Opt[bool]      `ml:"threaded"` // Use the multithreaded path (the same bits as the reference path). Default: True.
 	Threads  Opt[int]       `ml:"threads"`  // Thread count; None means one per physical core. Default: None.
 	Device   Opt[string]    `ml:"device"`   // Where the model runs: the CPU or a GPU (None: this library's own device). threaded and threads choose CPU threads: on a GPU they must stay at their defaults. One of 'gpu', 'cpu'. Default: None.

@@ -39,7 +39,7 @@ comptime _OWNERS: StaticString = "6666@@@@@@@@@EE@@@@@@@1178AAAAAAAAGGGGG@@@@AAA
 
 def _owner_at(owners: StaticString, index: Int) -> Int:
     var p = owners.unsafe_ptr()
-    return Int(p[index]) - 48
+    return Int(p[unsafe_offset=index]) - 48
 
 
 def schema_packed_row(index: Int, family: Int) raises -> PackedText:

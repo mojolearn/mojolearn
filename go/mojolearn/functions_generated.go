@@ -18284,6 +18284,35 @@ func LinalgMatrixBalanceDevice(v string) Option { return With("device", Str(v)) 
 // LinalgMatrixBalanceDeviceNone sets device to None.
 func LinalgMatrixBalanceDeviceNone() Option { return With("device", None()) }
 
+var fnLinalgMatmulFp64 = &function{path: "linalg.matmul_fp64"}
+
+// LinalgMatmulFp64 is linalg.matmul_fp64: Matrix product op(a) @ op(b) of two 2-D float64 arrays in double precision, with a float64 product. Each cell is one sum taken in the order of the contracted index, from zero: every step is one fused multiply-add, the exact product of two elements added to the sum and the result rounded once to double precision, to nearest with ties to even. That is IEEE 754 arithmetic in a fixed order, so the product has the same bits on the CPU and on every GPU, in both modes; a GPU without double-precision arithmetic (Apple) computes the same rounded results with integer instructions. Very small (subnormal) values are kept, and a NaN cell is the one quiet NaN. linalg.matmul adds in another order and in single precision; this function is for a product whose every bit is defined in double precision. It is slower on a GPU without doubles. Raises TypeError for operands that are not float64, ValueError for operands that are not 2-D, for contracted extents that differ and for both transposes together. Example: matmul_fp64([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]], and matmul_fp64([[1e16, 1.0, 1.0]], [[1.0], [1.0], [1.0]]) is [[1e16]]: each 1.0 added to 1e16 in turn is half a unit in the last place and the tie goes to the even neighbour, where a sum that added the two ones first would give 10000000000000002.0.
+// Its arrays: a (F64); b (F64).
+// Its options: LinalgMatmulFp64TransposeA, LinalgMatmulFp64TransposeB, LinalgMatmulFp64Device.
+// It returns the function's outputs by name: product (data).
+//
+// Arrays:
+//   - a: The left operand, (m, k), or (k, m) with transpose_a: float64 numbers.
+//   - b: The right operand, (k, n), or (n, k) with transpose_b: float64 numbers.
+//
+// Outputs:
+//   - product: The (m, n) float64 product.
+func LinalgMatmulFp64(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnLinalgMatmulFp64.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+}
+
+// LinalgMatmulFp64TransposeA sets transpose_a: The stored a is the transpose of the left operand. Nothing is copied: the same numbers are read down the columns. Default: False.
+func LinalgMatmulFp64TransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
+
+// LinalgMatmulFp64TransposeB sets transpose_b: The stored b is the transpose of the right operand; both flags together are refused. Default: False.
+func LinalgMatmulFp64TransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
+
+// LinalgMatmulFp64Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func LinalgMatmulFp64Device(v string) Option { return With("device", Str(v)) }
+
+// LinalgMatmulFp64DeviceNone sets device to None.
+func LinalgMatmulFp64DeviceNone() Option { return With("device", None()) }
+
 var fnLinalgMatmulFp8 = &function{path: "linalg.matmul_fp8"}
 
 // LinalgMatmulFp8 is linalg.matmul_fp8: Matrix product op(a) @ op(b) of two 2-D arrays of which one or both hold 8-bit floating-point codes (uint8, as to_fp8 returns them), with a float32 product. An operand of codes has an element format ('e4m3': 4 exponent and 3 fraction bits; 'e5m2': 5 and 2) and one scale byte s for the whole array, which stands for 2**(s - 127); the other operand may be float32 numbers. Each code is turned into its exact float32 value as it is read, and the sums are float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has exactly the bits of linalg.matmul(from_fp8(a, scale_a, element_a), from_fp8(b, scale_b, element_b)), the same on the CPU and on every GPU; fast mode runs the same computation. The arithmetic is float32; what the codes save is the memory of the operands, a quarter of float32's. A NaN code, or the scale byte 255, makes the cells it enters NaN. Raises TypeError when neither operand is uint8 codes, ValueError for operands that are not 2-D, for contracted extents that differ, for both transposes together, and for a scale or an element format given for a float32 operand. Example: codes, scale = to_fp8([[1.0, 2.0], [3.0, 4.0]]) gives the uint8 codes [[104, 112], [116, 120]] and the scale 121, and matmul_fp8(codes, [[1.0], [1.0]], scale_a=scale) is [[3.0], [7.0]].
@@ -18509,6 +18538,64 @@ func LinalgFromMxfp4Device(v string) Option { return With("device", Str(v)) }
 
 // LinalgFromMxfp4DeviceNone sets device to None.
 func LinalgFromMxfp4DeviceNone() Option { return With("device", None()) }
+
+var fnLinalgMatmulFp16 = &function{path: "linalg.matmul_fp16"}
+
+// LinalgMatmulFp16 is linalg.matmul_fp16: Matrix product op(a) @ op(b) of two 2-D float32 arrays after rounding each to IEEE half precision (binary16), with a float32 product. Each array is rounded whole, with one power-of-two scale for the array: the scale is the largest power of two not above the array's largest magnitude, divided by 2**15, and at least 2**-125; each value divided by the scale is rounded to the nearest half-precision number, ties to even, and a magnitude past the largest finite one (65504) becomes that number. The rounded values times the scale are float32 numbers exactly, and their products are added as float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has the same bits on the CPU and on every GPU; fast mode runs the same computation. An infinity counts as the largest finite float32 for the scale and rounds to the largest half-precision number; a NaN stays a NaN. The arithmetic is float32 on half-precision operands, Mojolearn's own on every device: no hardware half-precision arithmetic is used. This is the product a layer of MLPRegressor or MLPClassifier computes with operand_format='float16'. Raises ValueError for operands that are not 2-D, for contracted extents that differ and for both transposes together. Example: matmul_fp16([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]], and matmul_fp16([[2049.0]], [[1.0]]) is [[2048.0]]: 2049 needs twelve significant bits, half precision keeps eleven, and the tie goes to the even neighbour.
+// Its arrays: a (F32); b (F32).
+// Its options: LinalgMatmulFp16TransposeA, LinalgMatmulFp16TransposeB, LinalgMatmulFp16Device.
+// It returns the function's outputs by name: product (data).
+//
+// Arrays:
+//   - a: The left operand, (m, k), or (k, m) with transpose_a: float32 numbers.
+//   - b: The right operand, (k, n), or (n, k) with transpose_b: float32 numbers.
+//
+// Outputs:
+//   - product: The (m, n) float32 product.
+func LinalgMatmulFp16(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnLinalgMatmulFp16.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+}
+
+// LinalgMatmulFp16TransposeA sets transpose_a: The stored a is the transpose of the left operand. Nothing is copied: the array is rounded as it is stored and read down its columns. Default: False.
+func LinalgMatmulFp16TransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
+
+// LinalgMatmulFp16TransposeB sets transpose_b: The stored b is the transpose of the right operand; both flags together are refused. Default: False.
+func LinalgMatmulFp16TransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
+
+// LinalgMatmulFp16Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func LinalgMatmulFp16Device(v string) Option { return With("device", Str(v)) }
+
+// LinalgMatmulFp16DeviceNone sets device to None.
+func LinalgMatmulFp16DeviceNone() Option { return With("device", None()) }
+
+var fnLinalgMatmulFp4 = &function{path: "linalg.matmul_fp4"}
+
+// LinalgMatmulFp4 is linalg.matmul_fp4: Matrix product op(a) @ op(b) of two 2-D float32 arrays after rounding each to 4-bit floating-point elements (E2M1: a sign, two exponent bits and one fraction bit), with a float32 product. Each array is rounded whole, with one power-of-two scale for the array: the scale is the largest power of two not above the array's largest magnitude, divided by 4; each value divided by the scale is rounded to the nearest of the elements 0, 0.5, 1, 1.5, 2, 3, 4 and 6 with its sign, ties to the element whose code is even, and a magnitude past 6 becomes 6. The rounded values times the scale are float32 numbers exactly, and their products are added as float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has the same bits on the CPU and on every GPU; fast mode runs the same computation. An infinity counts as the largest finite float32 for the scale; the element has no NaN, so a NaN anywhere in an array makes every cell that array enters NaN. The arithmetic is float32 on 4-bit operands, Mojolearn's own on every device. This is the product a layer of MLPRegressor or MLPClassifier computes with operand_format='fp4'. Raises ValueError for operands that are not 2-D, for contracted extents that differ and for both transposes together. Example: matmul_fp4([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]] (every value is an element), and matmul_fp4([[5.0, 7.0]], [[1.0], [1.0]]) is [[10.0]]: 5 lies midway between the elements 4 and 6 and goes to 4, and 7 rounds past the largest element and becomes 6.
+// Its arrays: a (F32); b (F32).
+// Its options: LinalgMatmulFp4TransposeA, LinalgMatmulFp4TransposeB, LinalgMatmulFp4Device.
+// It returns the function's outputs by name: product (data).
+//
+// Arrays:
+//   - a: The left operand, (m, k), or (k, m) with transpose_a: float32 numbers.
+//   - b: The right operand, (k, n), or (n, k) with transpose_b: float32 numbers.
+//
+// Outputs:
+//   - product: The (m, n) float32 product.
+func LinalgMatmulFp4(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnLinalgMatmulFp4.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+}
+
+// LinalgMatmulFp4TransposeA sets transpose_a: The stored a is the transpose of the left operand. Nothing is copied: the array is rounded as it is stored and read down its columns. Default: False.
+func LinalgMatmulFp4TransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
+
+// LinalgMatmulFp4TransposeB sets transpose_b: The stored b is the transpose of the right operand; both flags together are refused. Default: False.
+func LinalgMatmulFp4TransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
+
+// LinalgMatmulFp4Device sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func LinalgMatmulFp4Device(v string) Option { return With("device", Str(v)) }
+
+// LinalgMatmulFp4DeviceNone sets device to None.
+func LinalgMatmulFp4DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSqrtm = &function{path: "linalg.sqrtm"}
 
@@ -30928,7 +31015,7 @@ func ImportModel(opts ...Option) (*ImportedProgram, error) {
 	return stateAs[*ImportedProgram](answer_, "program")
 }
 
-// ImportModelSource sets source (estimator|str: give a Value, such as Int, Float, Str, Dict or None): An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx', the catalog's import line) is read from the package's models directory. Required.
+// ImportModelSource sets source (estimator|str|bytes: give a Value, such as Int, Float, Str, Dict or None): An ONNX file (opset 13 or later), the whole contents of one as bytes, or a graph returned by mojolearn.importers.onnx.read. A model given as bytes must hold its weights: one that keeps tensors in files beside it is imported by its path. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx', the catalog's import line) is read from the package's models directory. Required.
 func ImportModelSource(v Value) Option { return With("source", v) }
 
 // ImportModelShapes sets shapes (dict|None: give a Value, such as Int, Float, Str, Dict or None): Fixed dimensions for inputs whose sizes the artifact leaves open, by input name. Default: None.
@@ -89546,10 +89633,10 @@ func StatsEppsSingleton2sampDeviceNone() Option { return With("device", None()) 
 
 var fnStatsGoodnessOfFit = &function{path: "stats.goodness_of_fit"}
 
-// StatsGoodnessOfFit is stats.goodness_of_fit: Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood (a normal scale about a fitted mean by the divisor n - 1), samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
+// StatsGoodnessOfFit is stats.goodness_of_fit: Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood (a normal scale about a fitted mean by the divisor n - 1), samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Every continuous distribution of this module is taken by its name. What is not given in known_shapes, known_loc and known_scale is fitted: the data by the distribution's own fit method, each sample by the same search from the parameters it was drawn from (norm, expon, uniform and laplace in closed form). With everything known nothing is fitted, and the p-value is the share of samples of the distribution that lie as far from it. A search runs for every sample, so a smaller n_mc_samples suits a distribution whose tails are integrals. For 'vonmises', angles, known_loc must be given. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
 // Its arrays: data (F32).
-// Its options: StatsGoodnessOfFitDist, StatsGoodnessOfFitKnownLoc, StatsGoodnessOfFitKnownScale, StatsGoodnessOfFitStatistic, StatsGoodnessOfFitNMcSamples, StatsGoodnessOfFitRng, StatsGoodnessOfFitDevice.
-// It returns the function's outputs by name: statistic (data), pvalue (data), null_distribution (data), loc (data), scale (data).
+// Its options: StatsGoodnessOfFitDist, StatsGoodnessOfFitKnownShapes, StatsGoodnessOfFitKnownLoc, StatsGoodnessOfFitKnownScale, StatsGoodnessOfFitStatistic, StatsGoodnessOfFitNMcSamples, StatsGoodnessOfFitRng, StatsGoodnessOfFitDevice.
+// It returns the function's outputs by name: statistic (data), pvalue (data), null_distribution (data), loc (data), scale (data), shapes (data).
 //
 // Arrays:
 //   - data: The data, one-dimensional, without NaNs.
@@ -89562,12 +89649,17 @@ var fnStatsGoodnessOfFit = &function{path: "stats.goodness_of_fit"}
 //     where the data's is for its reason.
 //   - loc: The location the data were fitted with.
 //   - scale: The scale the data were fitted with.
+//   - shapes: The shape parameters the data were fitted with, in SciPy's order; empty for a
+//     distribution without one.
 func StatsGoodnessOfFit(data Array, opts ...Option) (Outputs, error) {
 	return fnStatsGoodnessOfFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
 
-// StatsGoodnessOfFitDist sets dist: The distribution family, by name: 'norm', 'expon', 'uniform' or 'laplace'. One of 'norm', 'expon', 'uniform', 'laplace'. Required.
+// StatsGoodnessOfFitDist sets dist: The distribution, by its name in this module (the names ks_1samp, kstest and cramervonmises take). One of 'norm', 't', 'chi2', 'f', 'beta', 'gamma', 'expon', 'lognorm', 'uniform', 'weibull_min', 'weibull_max', 'cauchy', 'logistic', 'laplace', 'gumbel_r', 'gumbel_l', 'genextreme', 'pareto', 'genpareto', 'rayleigh', 'invgamma', 'invgauss', 'halfnorm', 'halfcauchy', 'truncnorm', 'triang', 'powerlaw', 'loggamma', 'fisk', 'maxwell', 'chi', 'exponweib', 'exponpow', 'gompertz', 'loglaplace', 'vonmises', 'nct', 'ncx2', 'ncf', 'skewnorm', 'johnsonsu', 'johnsonsb', 'alpha', 'anglit', 'arcsine', 'argus', 'betaprime', 'bradford', 'burr', 'burr12', 'cosine', 'crystalball', 'dgamma', 'dweibull', 'erlang', 'exponnorm', 'fatiguelife', 'foldcauchy', 'foldnorm', 'genexpon', 'gengamma', 'genhalflogistic', 'genlogistic', 'gennorm', 'gibrat', 'halfgennorm', 'halflogistic', 'hypsecant', 'invweibull', 'jf_skew_t', 'kappa3', 'kappa4', 'kstwobign', 'laplace_asymmetric', 'levy', 'levy_l', 'loguniform', 'lomax', 'mielke', 'moyal', 'nakagami', 'pearson3', 'powerlognorm', 'powernorm', 'rdist', 'recipinvgauss', 'rel_breitwigner', 'rice', 'semicircular', 'skewcauchy', 'trapezoid', 'truncexpon', 'truncpareto', 'truncweibull_min', 'tukeylambda', 'vonmises_line', 'wald', 'wrapcauchy', 'irwinhall', 'ksone', 'kstwo', 'landau', 'norminvgauss', 'geninvgauss', 'genhyperbolic', 'gausshyper', 'dpareto_lognorm', 'studentized_range', 'levy_stable'. Required.
 func StatsGoodnessOfFitDist(v string) Option { return With("dist", Str(v)) }
+
+// StatsGoodnessOfFitKnownShapes sets known_shapes (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): The distribution's shape parameters in SciPy's order, all of them (SciPy's known_params by their names), or none (fitted). Default: ().
+func StatsGoodnessOfFitKnownShapes(v Value) Option { return With("known_shapes", v) }
 
 // StatsGoodnessOfFitKnownLoc sets known_loc (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): The location, SciPy's known_params={'loc': ..} (None: fitted). Default: None.
 func StatsGoodnessOfFitKnownLoc(v Value) Option { return With("known_loc", v) }
@@ -131247,7 +131339,7 @@ func StatsProbplot(x Array, opts ...Option) (Outputs, error) {
 // StatsProbplotSparams sets sparams (int|float|tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): The distribution's shape parameters, then optionally loc and scale (a number: one shape parameter). Default: ().
 func StatsProbplotSparams(v Value) Option { return With("sparams", v) }
 
-// StatsProbplotDist sets dist: The distribution, by its name in this module. One of 'norm', 't', 'chi2', 'f', 'beta', 'gamma', 'expon', 'lognorm', 'uniform', 'weibull_min', 'weibull_max', 'cauchy', 'logistic', 'laplace', 'gumbel_r', 'gumbel_l', 'genextreme', 'pareto', 'genpareto', 'rayleigh', 'invgamma', 'invgauss', 'halfnorm', 'halfcauchy', 'truncnorm', 'triang', 'powerlaw', 'loggamma', 'fisk', 'maxwell', 'chi', 'exponweib', 'exponpow', 'gompertz', 'loglaplace', 'vonmises', 'nct', 'ncx2', 'ncf', 'skewnorm', 'johnsonsu', 'johnsonsb', 'alpha', 'anglit', 'arcsine', 'argus', 'betaprime', 'bradford', 'burr', 'burr12', 'cosine', 'crystalball', 'dgamma', 'dweibull', 'erlang', 'exponnorm', 'fatiguelife', 'foldcauchy', 'foldnorm', 'genexpon', 'gengamma', 'genhalflogistic', 'genlogistic', 'gennorm', 'gibrat', 'halfgennorm', 'halflogistic', 'hypsecant', 'invweibull', 'jf_skew_t', 'kappa3', 'kappa4', 'kstwobign', 'laplace_asymmetric', 'levy', 'levy_l', 'loguniform', 'lomax', 'mielke', 'moyal', 'nakagami', 'pearson3', 'powerlognorm', 'powernorm', 'rdist', 'recipinvgauss', 'rel_breitwigner', 'rice', 'semicircular', 'skewcauchy', 'trapezoid', 'truncexpon', 'truncpareto', 'truncweibull_min', 'tukeylambda', 'vonmises_line', 'wald', 'wrapcauchy'. Default: 'norm'.
+// StatsProbplotDist sets dist: The distribution, by its name in this module. One of 'norm', 't', 'chi2', 'f', 'beta', 'gamma', 'expon', 'lognorm', 'uniform', 'weibull_min', 'weibull_max', 'cauchy', 'logistic', 'laplace', 'gumbel_r', 'gumbel_l', 'genextreme', 'pareto', 'genpareto', 'rayleigh', 'invgamma', 'invgauss', 'halfnorm', 'halfcauchy', 'truncnorm', 'triang', 'powerlaw', 'loggamma', 'fisk', 'maxwell', 'chi', 'exponweib', 'exponpow', 'gompertz', 'loglaplace', 'vonmises', 'nct', 'ncx2', 'ncf', 'skewnorm', 'johnsonsu', 'johnsonsb', 'alpha', 'anglit', 'arcsine', 'argus', 'betaprime', 'bradford', 'burr', 'burr12', 'cosine', 'crystalball', 'dgamma', 'dweibull', 'erlang', 'exponnorm', 'fatiguelife', 'foldcauchy', 'foldnorm', 'genexpon', 'gengamma', 'genhalflogistic', 'genlogistic', 'gennorm', 'gibrat', 'halfgennorm', 'halflogistic', 'hypsecant', 'invweibull', 'jf_skew_t', 'kappa3', 'kappa4', 'kstwobign', 'laplace_asymmetric', 'levy', 'levy_l', 'loguniform', 'lomax', 'mielke', 'moyal', 'nakagami', 'pearson3', 'powerlognorm', 'powernorm', 'rdist', 'recipinvgauss', 'rel_breitwigner', 'rice', 'semicircular', 'skewcauchy', 'trapezoid', 'truncexpon', 'truncpareto', 'truncweibull_min', 'tukeylambda', 'vonmises_line', 'wald', 'wrapcauchy', 'irwinhall', 'ksone', 'kstwo', 'landau', 'norminvgauss', 'geninvgauss', 'genhyperbolic', 'gausshyper', 'dpareto_lognorm', 'studentized_range', 'levy_stable'. Default: 'norm'.
 func StatsProbplotDist(v string) Option { return With("dist", Str(v)) }
 
 // StatsProbplotFit sets fit: Whether the line is fitted and answered. Default: True.
@@ -131284,7 +131376,7 @@ func StatsPpccMax(x Array, opts ...Option) (Outputs, error) {
 // StatsPpccMaxBrack sets brack (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Two (or three) numbers: the search's first grid of shapes runs from the least to the largest (None: 0 to 1), and moves past an end when the best point is there. Default: None.
 func StatsPpccMaxBrack(v Value) Option { return With("brack", v) }
 
-// StatsPpccMaxDist sets dist: The distribution, by its name in this module. One of 'norm', 't', 'chi2', 'f', 'beta', 'gamma', 'expon', 'lognorm', 'uniform', 'weibull_min', 'weibull_max', 'cauchy', 'logistic', 'laplace', 'gumbel_r', 'gumbel_l', 'genextreme', 'pareto', 'genpareto', 'rayleigh', 'invgamma', 'invgauss', 'halfnorm', 'halfcauchy', 'truncnorm', 'triang', 'powerlaw', 'loggamma', 'fisk', 'maxwell', 'chi', 'exponweib', 'exponpow', 'gompertz', 'loglaplace', 'vonmises', 'nct', 'ncx2', 'ncf', 'skewnorm', 'johnsonsu', 'johnsonsb', 'alpha', 'anglit', 'arcsine', 'argus', 'betaprime', 'bradford', 'burr', 'burr12', 'cosine', 'crystalball', 'dgamma', 'dweibull', 'erlang', 'exponnorm', 'fatiguelife', 'foldcauchy', 'foldnorm', 'genexpon', 'gengamma', 'genhalflogistic', 'genlogistic', 'gennorm', 'gibrat', 'halfgennorm', 'halflogistic', 'hypsecant', 'invweibull', 'jf_skew_t', 'kappa3', 'kappa4', 'kstwobign', 'laplace_asymmetric', 'levy', 'levy_l', 'loguniform', 'lomax', 'mielke', 'moyal', 'nakagami', 'pearson3', 'powerlognorm', 'powernorm', 'rdist', 'recipinvgauss', 'rel_breitwigner', 'rice', 'semicircular', 'skewcauchy', 'trapezoid', 'truncexpon', 'truncpareto', 'truncweibull_min', 'tukeylambda', 'vonmises_line', 'wald', 'wrapcauchy'. Default: 'tukeylambda'.
+// StatsPpccMaxDist sets dist: The distribution, by its name in this module. One of 'norm', 't', 'chi2', 'f', 'beta', 'gamma', 'expon', 'lognorm', 'uniform', 'weibull_min', 'weibull_max', 'cauchy', 'logistic', 'laplace', 'gumbel_r', 'gumbel_l', 'genextreme', 'pareto', 'genpareto', 'rayleigh', 'invgamma', 'invgauss', 'halfnorm', 'halfcauchy', 'truncnorm', 'triang', 'powerlaw', 'loggamma', 'fisk', 'maxwell', 'chi', 'exponweib', 'exponpow', 'gompertz', 'loglaplace', 'vonmises', 'nct', 'ncx2', 'ncf', 'skewnorm', 'johnsonsu', 'johnsonsb', 'alpha', 'anglit', 'arcsine', 'argus', 'betaprime', 'bradford', 'burr', 'burr12', 'cosine', 'crystalball', 'dgamma', 'dweibull', 'erlang', 'exponnorm', 'fatiguelife', 'foldcauchy', 'foldnorm', 'genexpon', 'gengamma', 'genhalflogistic', 'genlogistic', 'gennorm', 'gibrat', 'halfgennorm', 'halflogistic', 'hypsecant', 'invweibull', 'jf_skew_t', 'kappa3', 'kappa4', 'kstwobign', 'laplace_asymmetric', 'levy', 'levy_l', 'loguniform', 'lomax', 'mielke', 'moyal', 'nakagami', 'pearson3', 'powerlognorm', 'powernorm', 'rdist', 'recipinvgauss', 'rel_breitwigner', 'rice', 'semicircular', 'skewcauchy', 'trapezoid', 'truncexpon', 'truncpareto', 'truncweibull_min', 'tukeylambda', 'vonmises_line', 'wald', 'wrapcauchy', 'irwinhall', 'ksone', 'kstwo', 'landau', 'norminvgauss', 'geninvgauss', 'genhyperbolic', 'gausshyper', 'dpareto_lognorm', 'studentized_range', 'levy_stable'. Default: 'tukeylambda'.
 func StatsPpccMaxDist(v string) Option { return With("dist", Str(v)) }
 
 // StatsPpccMaxDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -131317,7 +131409,7 @@ func StatsPpccPlotA(v Value) Option { return With("a", v) }
 // StatsPpccPlotB sets b (int|float: give a Value, such as Int, Float, Str, Dict or None): The last shape, above a. Required.
 func StatsPpccPlotB(v Value) Option { return With("b", v) }
 
-// StatsPpccPlotDist sets dist: The distribution, by its name in this module. One of 'norm', 't', 'chi2', 'f', 'beta', 'gamma', 'expon', 'lognorm', 'uniform', 'weibull_min', 'weibull_max', 'cauchy', 'logistic', 'laplace', 'gumbel_r', 'gumbel_l', 'genextreme', 'pareto', 'genpareto', 'rayleigh', 'invgamma', 'invgauss', 'halfnorm', 'halfcauchy', 'truncnorm', 'triang', 'powerlaw', 'loggamma', 'fisk', 'maxwell', 'chi', 'exponweib', 'exponpow', 'gompertz', 'loglaplace', 'vonmises', 'nct', 'ncx2', 'ncf', 'skewnorm', 'johnsonsu', 'johnsonsb', 'alpha', 'anglit', 'arcsine', 'argus', 'betaprime', 'bradford', 'burr', 'burr12', 'cosine', 'crystalball', 'dgamma', 'dweibull', 'erlang', 'exponnorm', 'fatiguelife', 'foldcauchy', 'foldnorm', 'genexpon', 'gengamma', 'genhalflogistic', 'genlogistic', 'gennorm', 'gibrat', 'halfgennorm', 'halflogistic', 'hypsecant', 'invweibull', 'jf_skew_t', 'kappa3', 'kappa4', 'kstwobign', 'laplace_asymmetric', 'levy', 'levy_l', 'loguniform', 'lomax', 'mielke', 'moyal', 'nakagami', 'pearson3', 'powerlognorm', 'powernorm', 'rdist', 'recipinvgauss', 'rel_breitwigner', 'rice', 'semicircular', 'skewcauchy', 'trapezoid', 'truncexpon', 'truncpareto', 'truncweibull_min', 'tukeylambda', 'vonmises_line', 'wald', 'wrapcauchy'. Default: 'tukeylambda'.
+// StatsPpccPlotDist sets dist: The distribution, by its name in this module. One of 'norm', 't', 'chi2', 'f', 'beta', 'gamma', 'expon', 'lognorm', 'uniform', 'weibull_min', 'weibull_max', 'cauchy', 'logistic', 'laplace', 'gumbel_r', 'gumbel_l', 'genextreme', 'pareto', 'genpareto', 'rayleigh', 'invgamma', 'invgauss', 'halfnorm', 'halfcauchy', 'truncnorm', 'triang', 'powerlaw', 'loggamma', 'fisk', 'maxwell', 'chi', 'exponweib', 'exponpow', 'gompertz', 'loglaplace', 'vonmises', 'nct', 'ncx2', 'ncf', 'skewnorm', 'johnsonsu', 'johnsonsb', 'alpha', 'anglit', 'arcsine', 'argus', 'betaprime', 'bradford', 'burr', 'burr12', 'cosine', 'crystalball', 'dgamma', 'dweibull', 'erlang', 'exponnorm', 'fatiguelife', 'foldcauchy', 'foldnorm', 'genexpon', 'gengamma', 'genhalflogistic', 'genlogistic', 'gennorm', 'gibrat', 'halfgennorm', 'halflogistic', 'hypsecant', 'invweibull', 'jf_skew_t', 'kappa3', 'kappa4', 'kstwobign', 'laplace_asymmetric', 'levy', 'levy_l', 'loguniform', 'lomax', 'mielke', 'moyal', 'nakagami', 'pearson3', 'powerlognorm', 'powernorm', 'rdist', 'recipinvgauss', 'rel_breitwigner', 'rice', 'semicircular', 'skewcauchy', 'trapezoid', 'truncexpon', 'truncpareto', 'truncweibull_min', 'tukeylambda', 'vonmises_line', 'wald', 'wrapcauchy', 'irwinhall', 'ksone', 'kstwo', 'landau', 'norminvgauss', 'geninvgauss', 'genhyperbolic', 'gausshyper', 'dpareto_lognorm', 'studentized_range', 'levy_stable'. Default: 'tukeylambda'.
 func StatsPpccPlotDist(v string) Option { return With("dist", Str(v)) }
 
 // StatsPpccPlotPlot sets plot (None: give a Value, such as Int, Float, Str, Dict or None): Only None: the answer holds the points; draw them with your plotting library. Default: None.

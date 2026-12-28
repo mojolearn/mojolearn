@@ -15,7 +15,7 @@ from core.member_schema_directory import schema_directory_here
 
 comptime SCHEMA_ESTIMATOR_COUNT = 602
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 1004757710231262398
+comptime SCHEMA_HASH = 753319295909859691
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names (the rows carry their values).
 comptime SCHEMA_FIT_FLAG_FM_FIT_FLAGS_C = 1048576
@@ -38,7 +38,7 @@ def schema_public_index(k: Int) -> Int:
     var p = _PUBLIC_INDEX.unsafe_ptr()
     var value = 0
     for j in range(4):  # small-loop(four digits)
-        value = value * 10 + (Int(p[k * 4 + j]) - 48)
+        value = value * 10 + (Int(p[unsafe_offset=k * 4 + j]) - 48)
     return value
 
 

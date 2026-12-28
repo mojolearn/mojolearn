@@ -1,0 +1,57 @@
+MOJOLEARN-VERIFY-DATA 2 table doublesnn 753319295909859691 8b0f428ebc9dc7a4beabc89d31b304424f266edbbce0a44eb78759ddcbc3376a
+unit 9
+doublesnn
+layout 10
+4282355162
+lanes 1
+4
+reach 344
+MLPClassifier
+MLPRegressor
+X
+activation
+adam
+adaptive
+alpha
+batch_size
+classes_
+fit
+float64
+hidden_layer_sizes
+learning_rate
+learning_rate_init
+loss_
+loss_curve_
+max_iter
+momentum
+n_features_in_
+n_iter_
+n_iter_no_change
+n_layers_
+n_outputs_
+nesterovs_momentum
+operand_format
+out_activation_
+predict
+random_state
+sgd
+shuffle
+solver
+t_
+tanh
+tol
+y
+pool 350
+s12:MLPRegressors12:random_states8:max_iters18:hidden_layer_sizess10:activations10:batch_sizes18:learning_rate_inits7:shuffles8:momentums18:nesterovs_momentums16:n_iter_no_changes14:operand_formats7:float64s11:loss_curve_s7:n_iter_s9:n_layers_s15:out_activation_s10:n_outputs_s14:n_features_in_s13:MLPClassifiers13:learning_rates8:adaptives8:classes_
+row 744
+0
+i4282355162;s32:identity.judged.mlp-float64-meani0;s0:i0;i0;i0;i12;t0;i13;s0:i7;t16;i8;i0;i0;i7;t32;i8;i0;i1;i7;t43;i8;i5;i1;d1;i7;t65;i8;i3;s4:tanhi7;s6:solveri8;i3;s3:sgdi7;s5:alphai8;i1;d0;i7;t79;i8;i0;i2;i7;t93;i8;i1;x3fe0000000000000i7;t115;i8;i2;i0;i7;s3:toli8;i1;d0;i7;t125;i8;i1;d0;i7;t136;i8;i2;i0;i7;t158;i8;i0;i64;i7;t178;i8;i3;t196;i22;s3:fiti7;s1:Xi0;i2;i2;i1;i1;i0;h8:0000804900008049i7;s1:yi0;i1;i2;i1;i0;h8:0000804e00000040.i22;s7:predicti7;s1:Xi0;i2;i1;i1;i1;i0;h4:00008049i8;i1;.i23;i1;i44;s0:i45;i2;i46;i1;i43;d536870913;i47;x3ee4f8b588e368f1i48;s0:i49;i-1;i50;i-1;i44;s0:i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;t206;i45;i1;i46;i1;i43;x4390000000000000i47;d4000000000;i48;s0:i49;i-1;i50;i-1;i52;i-1;i52;i1;i52;i-2;.
+row 604
+0
+i4282355162;s32:identity.judged.mlp-float64-adami0;s0:i0;i0;i0;i12;t0;i13;s0:i7;t16;i8;i0;i0;i7;t32;i8;i0;i1;i7;t43;i8;i5;i1;d1;i7;t65;i8;i3;s4:tanhi7;s6:solveri8;i3;s4:adami7;s5:alphai8;i1;d0;i7;t79;i8;i0;i2;i7;t93;i8;i1;d1000;i7;t115;i8;i2;i0;i7;s3:toli8;i1;d0;i7;t158;i8;i0;i64;i7;t178;i8;i3;t196;i22;s3:fiti7;s1:Xi0;i2;i2;i1;i1;i0;h8:0000804900008049i7;s1:yi0;i1;i2;i1;i0;h8:0000804e00000040.i22;s7:predicti7;s1:Xi0;i2;i1;i1;i1;i0;h4:00008049i8;i1;.i23;i1;i44;s0:i45;i2;i46;i1;i43;d2000;i47;x400c000000000000i48;s0:i49;i-1;i50;i-1;i44;s0:i45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i-1;i52;i1;.
+row 681
+0
+i4282355162;s29:identity.sequence-mlp.float64i0;s0:i0;i0;i0;i12;t0;i7;t16;i8;i0;i0;i7;t32;i8;i0;i6;i7;t43;i8;i5;i2;d12;d8;i7;t65;i8;i3;s4:tanhi7;s5:alphai8;i1;x3f50624dd2f1a9fci7;t79;i8;i0;i6;i7;t93;i8;i1;x3f847ae147ae147bi7;t178;i8;i3;t196;i59;i1;i44;t221;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;s5:loss_i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;s2:t_i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t231;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t243;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t262;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t276;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;.
+row 749
+0
+i4282355162;s40:identity.sequence-mlp.classifier.float64i0;s0:i0;i0;i0;i12;t294;i7;t16;i8;i0;i1;i7;t32;i8;i0;i6;i7;t43;i8;i5;i1;d10;i7;s6:solveri8;i3;s3:sgdi7;t311;i8;i3;t328;i7;t79;i8;i0;i6;i7;t93;i8;i1;x3fa999999999999ai7;t178;i8;i3;t196;i59;i1;i44;t339;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i1;i51;i-1;i44;t221;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;s5:loss_i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;s2:t_i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t231;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t243;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t262;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i44;t276;i45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i0;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;i52;i-2;.

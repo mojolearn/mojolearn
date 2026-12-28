@@ -5608,7 +5608,7 @@ struct _PackageSeen(Defaultable, Movable):
         return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(self.word.unsafe_ptr()))
 
 
-comptime _PACKAGE_SEEN = SharedSlot[_PackageSeen, "MojolearnVerifyPackageSeenV2"]
+comptime _PACKAGE_SEEN = SharedSlot[_PackageSeen, "MojolearnVerifyPackageSeenV2", 2]
 
 
 def _package_passed(path: String, pinned: String) raises -> Bool:

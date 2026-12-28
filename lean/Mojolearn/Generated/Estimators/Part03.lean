@@ -2765,7 +2765,7 @@ def attentionStageReport (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : I
 def runMetadata (m : LanguageModelTrainer) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 631 "run_metadata" Option.none Option.none Option.none kwargs
 
-/-- Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. A model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly; all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer. Outputs: `self`: The object itself, changed in place (Python's return self). -/
+/-- Give a trainer made with named parameters its tensors, once, before any other call: one float32 array per tensor of parameter_registry, under its name and in its shape. A model made by for_inference also takes a bfloat16 tensor (one 2-D array of bits) or an int8 tensor (2-D int8 codes and int32 exponents, one per row), expanded exactly, or a block-scaled FP8 or FP4 tensor (the uint8 codes and scales of linalg.to_mxfp8 or linalg.to_mxfp4, both under the tensor's name, in the format the model's `element` names); all packed tensors of one model share one format. Raises ValueError when a name is missing or unknown, a shape differs or a value is not finite, and an error when the parameters were already given. Returns the trainer. Outputs: `self`: The object itself, changed in place (Python's return self). -/
 def loadParameters (m : LanguageModelTrainer) (arrays : Array (String × NDArray) := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 632 "load_parameters" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockNamed arrays) #[("self", 6)]
 
@@ -2827,7 +2827,7 @@ def shardLosses_ (m : LanguageModelTrainer) : IO Value := Runtime.attrDense m.mo
 /-- The name of the arithmetic profile this library's binding computes. (Python's `profile`, shape scalar.) -/
 def profile (m : LanguageModelTrainer) : IO Value := Runtime.attr m.model "profile"
 
-/-- "float32", or the packed format of the parameters given ("bfloat16" or "int8"). (Python's `weight_format`, shape scalar.) -/
+/-- "float32", or the packed format of the parameters given: "bfloat16", "int8", "mxfp8_e4m3", "mxfp8_e5m2" or "mxfp4_e2m1". (Python's `weight_format`, shape scalar.) -/
 def weightFormat (m : LanguageModelTrainer) : IO Value := Runtime.attr m.model "weight_format"
 
 /-- The model dimensions, a LanguageModelConfig (a new state the caller owns). (Python's `shape`, shape scalar.) -/

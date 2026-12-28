@@ -8024,6 +8024,8 @@ public:
     SessionAnswer orth(const SessionArray &A, const ::mojolearn::linalg::orth_params &params = ::mojolearn::linalg::orth_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.orth", {{"A", A.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::linalg::matrix_balance.
     SessionAnswer matrix_balance(const SessionArray &A, const ::mojolearn::linalg::matrix_balance_params &params = ::mojolearn::linalg::matrix_balance_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.matrix_balance", {{"A", A.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::linalg::matmul_fp64.
+    SessionAnswer matmul_fp64(const SessionArray &a, const SessionArray &b, const ::mojolearn::linalg::matmul_fp64_params &params = ::mojolearn::linalg::matmul_fp64_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.matmul_fp64", {{"a", a.value()}, {"b", b.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::linalg::matmul_fp8.
     SessionAnswer matmul_fp8(const SessionArray &a, const SessionArray &b, const ::mojolearn::linalg::matmul_fp8_params &params = ::mojolearn::linalg::matmul_fp8_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.matmul_fp8", {{"a", a.value()}, {"b", b.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::linalg::to_fp8.
@@ -8038,6 +8040,10 @@ public:
     SessionAnswer to_mxfp4(const SessionArray &x, const ::mojolearn::linalg::to_mxfp4_params &params = ::mojolearn::linalg::to_mxfp4_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.to_mxfp4", {{"x", x.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::linalg::from_mxfp4.
     SessionAnswer from_mxfp4(const SessionArray &codes, const SessionArray &scales, const ::mojolearn::linalg::from_mxfp4_params &params = ::mojolearn::linalg::from_mxfp4_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.from_mxfp4", {{"codes", codes.value()}, {"scales", scales.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::linalg::matmul_fp16.
+    SessionAnswer matmul_fp16(const SessionArray &a, const SessionArray &b, const ::mojolearn::linalg::matmul_fp16_params &params = ::mojolearn::linalg::matmul_fp16_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.matmul_fp16", {{"a", a.value()}, {"b", b.value()}}, params.pack<Keywords>(), keywords); }
+    /// As ::mojolearn::linalg::matmul_fp4.
+    SessionAnswer matmul_fp4(const SessionArray &a, const SessionArray &b, const ::mojolearn::linalg::matmul_fp4_params &params = ::mojolearn::linalg::matmul_fp4_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.matmul_fp4", {{"a", a.value()}, {"b", b.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::linalg::sqrtm.
     SessionAnswer sqrtm(const SessionArray &A, const ::mojolearn::linalg::sqrtm_params &params = ::mojolearn::linalg::sqrtm_params(), const Keywords &keywords = Keywords()) const { return call_("linalg.sqrtm", {{"A", A.value()}}, params.pack<Keywords>(), keywords); }
     /// As ::mojolearn::linalg::logm.

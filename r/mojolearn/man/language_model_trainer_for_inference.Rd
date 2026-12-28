@@ -4,12 +4,13 @@
 \title{Make a LanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits}
 \description{Make a LanguageModelTrainer that runs a trained model and holds no optimizer state: logits, next_bytes, evaluate, loss_bits and parameters_sha256 work, training methods raise. On the CPU, threaded and threads choose the threads (the threaded and single-threaded paths give the same bits); on a GPU the same calls run on the GPU, with the same bits. The estimator LanguageModelTrainer.for_inference of the mojolearn core.}
 \usage{
-language_model_trainer_for_inference(parameters, ..., shape = NULL, threaded = TRUE,
-    threads = NULL, device = NULL)
+language_model_trainer_for_inference(parameters, ..., shape = NULL, element = "e4m3",
+    threaded = TRUE, threads = NULL, device = NULL)
 }
 \arguments{
-\item{parameters}{Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly (required).}
+\item{parameters}{Flat parameters of shape.n_total values (finite), cast to float32 once, or a dict of named tensors as listed by LanguageModelTrainer.parameter_registry; packed low-bit tensors from mojolearn.lowbit are expanded exactly. A matrix may also be the pair (codes, scales) that linalg.to_mxfp8 or linalg.to_mxfp4 returns, every pair of one model in the format `element` names: it is unpacked where the model runs, on a GPU without a float32 copy on the host (required).}
 \item{shape}{Model dimensions; None uses the defaults (default NULL).}
+\item{element}{What the (codes, scales) pairs among the parameters hold: 'e4m3' or 'e5m2', the 8-bit elements of linalg.to_mxfp8, or 'e2m1', the 4-bit elements of linalg.to_mxfp4. Give the format the tensors were packed in: the codes do not say it, and 'e4m3' codes read as 'e5m2' (or the other way round) have the same shapes and load as other numbers, without an error. Only the pairs read it (default "e4m3").}
 \item{threaded}{Use the multithreaded path (the same bits as the reference path) (default TRUE).}
 \item{threads}{Thread count; None means one per physical core (default NULL).}
 \item{device}{Where the model runs: the CPU or a GPU (None: this library's own device). threaded and threads choose CPU threads: on a GPU they must stay at their defaults. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

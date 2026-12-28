@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1004757710231262398
+comptime MOJO_API_SCHEMA_HASH = 753319295909859691
 
 
 trait MojolearnModel:
@@ -18461,7 +18461,7 @@ struct LanguageModelTrainer(MojolearnModel, Movable):
 
     @staticmethod
     def for_inference(var keys: List[String], var values: List[SchemaValue]) raises -> LanguageModelTrainer:
-        """Python's LanguageModelTrainer.for_inference(...): made by that constructor's name from named values (its params parameters, shape, threaded, threads, device; the core checks them)."""
+        """Python's LanguageModelTrainer.for_inference(...): made by that constructor's name from named values (its params parameters, shape, element, threaded, threads, device; the core checks them)."""
         return LanguageModelTrainer(wrapped=Member(String("LanguageModelTrainer.for_inference"), keys^, values^))
 
     @staticmethod
@@ -18734,7 +18734,7 @@ struct LanguageModelTrainer(MojolearnModel, Movable):
         return self.member.attribute_text(String("profile"))
 
     def weight_format(self) raises -> String:
-        """"float32", or the packed format of the parameters given ("bfloat16" or "int8") (UTF-8 text)."""
+        """"float32", or the packed format of the parameters given: "bfloat16", "int8", "mxfp8_e4m3", "mxfp8_e5m2" or "mxfp4_e2m1" (UTF-8 text)."""
         return self.member.attribute_text(String("weight_format"))
 
     def shape(self, item: Int) raises -> Member:
@@ -22963,9 +22963,9 @@ struct MLPRegressor(MojolearnModelFile, Movable):
         """`partial_fit`: X, y -> self."""
         self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
-    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`predict`: X -> F32[n,t]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -23014,7 +23014,7 @@ struct MLPRegressor(MojolearnModelFile, Movable):
         return out^
 
     def coefs_(self, item: Int) raises -> List[Float64]:
-        """Weight matrix of each layer, (n_in, n_out): item `item`, float64 row-major."""
+        """Weight matrix of each layer, (n_in, n_out): float32, or float64 for a model built with operand_format='float64': item `item`, float64 row-major."""
         return self.member.attribute_item_f64(String("coefs_"), item)
 
     def coefs__count(self) raises -> Int:
@@ -23022,7 +23022,7 @@ struct MLPRegressor(MojolearnModelFile, Movable):
         return self.member.attribute_items(String("coefs_"))
 
     def intercepts_(self, item: Int) raises -> List[Float64]:
-        """Bias vector of each layer: item `item`, float64 row-major."""
+        """Bias vector of each layer: float32, or float64 for a model built with operand_format='float64': item `item`, float64 row-major."""
         return self.member.attribute_item_f64(String("intercepts_"), item)
 
     def intercepts__count(self) raises -> Int:
@@ -23168,13 +23168,13 @@ struct MLPClassifier(MojolearnModelFile, Movable):
         """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
-    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`predict_proba`: X -> F32[n,c]."""
-        return apply_float32(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
-    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`predict_log_proba`: X -> F32[n,c]. The natural log of predict_proba(X): float32 of shape (n_samples, n_classes), columns in the order of classes_; -inf where a probability is 0. Raises NotFittedError before fit."""
-        return query_float32(self.member, MEMBER_OP_PREDICT_PROBA, 1, x, rows, cols)
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_log_proba`: X -> F32[n,c]. The natural log of predict_proba(X), shape (n_samples, n_classes), columns in the order of classes_; -inf where a probability is 0. float32, or float64 for a model built with operand_format='float64'. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 1, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -23243,7 +23243,7 @@ struct MLPClassifier(MojolearnModelFile, Movable):
         return out^
 
     def coefs_(self, item: Int) raises -> List[Float64]:
-        """Weight matrix of each layer, (n_in, n_out): item `item`, float64 row-major."""
+        """Weight matrix of each layer, (n_in, n_out): float32, or float64 for a model built with operand_format='float64': item `item`, float64 row-major."""
         return self.member.attribute_item_f64(String("coefs_"), item)
 
     def coefs__count(self) raises -> Int:
@@ -23251,7 +23251,7 @@ struct MLPClassifier(MojolearnModelFile, Movable):
         return self.member.attribute_items(String("coefs_"))
 
     def intercepts_(self, item: Int) raises -> List[Float64]:
-        """Bias vector of each layer: item `item`, float64 row-major."""
+        """Bias vector of each layer: float32, or float64 for a model built with operand_format='float64': item `item`, float64 row-major."""
         return self.member.attribute_item_f64(String("intercepts_"), item)
 
     def intercepts__count(self) raises -> Int:

@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 4498
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1004757710231262398LL
+#define MOJOLEARN_FUNCTION_COUNT 4501
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 753319295909859691LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -6481,6 +6481,17 @@
  *   output perm                 data   I64 [...]
  */
 
+#define MOJOLEARN_FN_LINALG_MATMUL_FP64 "linalg.matmul_fp64"
+/* linalg.matmul_fp64: Matrix product op(a) @ op(b) of two 2-D float64 arrays in double precision, with a float64 product. Each cell is one sum taken in the order of the contracted index, from zero: every step is one fused multiply-add, the exact product of two elements added to the sum and the result rounded once to double precision, to nearest with ties to even. That is IEEE 754 arithmetic in a fixed order, so the product has the same bits on the CPU and on every GPU, in both modes; a GPU without double-precision arithmetic (Apple) computes the same rounded results with integer instructions. Very small (subnormal) values are kept, and a NaN cell is the one quiet NaN. linalg.matmul adds in another order and in single precision; this function is for a product whose every bit is defined in double precision. It is slower on a GPU without doubles. Raises TypeError for operands that are not float64, ValueError for operands that are not 2-D, for contracted extents that differ and for both transposes together. Example: matmul_fp64([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]], and matmul_fp64([[1e16, 1.0, 1.0]], [[1.0], [1.0], [1.0]]) is [[1e16]]: each 1.0 added to 1e16 in turn is half a unit in the last place and the tie goes to the even neighbour, where a sum that added the two ones first would give 10000000000000002.0.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F64 [...]
+ *   array  b                    data       F64 [...]
+ *   value  transpose_a          truthy                 construct default false
+ *   value  transpose_b          truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output product              data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_LINALG_MATMUL_FP8 "linalg.matmul_fp8"
 /* linalg.matmul_fp8: Matrix product op(a) @ op(b) of two 2-D arrays of which one or both hold 8-bit floating-point codes (uint8, as to_fp8 returns them), with a float32 product. An operand of codes has an element format ('e4m3': 4 exponent and 3 fraction bits; 'e5m2': 5 and 2) and one scale byte s for the whole array, which stands for 2**(s - 127); the other operand may be float32 numbers. Each code is turned into its exact float32 value as it is read, and the sums are float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has exactly the bits of linalg.matmul(from_fp8(a, scale_a, element_a), from_fp8(b, scale_b, element_b)), the same on the CPU and on every GPU; fast mode runs the same computation. The arithmetic is float32; what the codes save is the memory of the operands, a quarter of float32's. A NaN code, or the scale byte 255, makes the cells it enters NaN. Raises TypeError when neither operand is uint8 codes, ValueError for operands that are not 2-D, for contracted extents that differ, for both transposes together, and for a scale or an element format given for a float32 operand. Example: codes, scale = to_fp8([[1.0, 2.0], [3.0, 4.0]]) gives the uint8 codes [[104, 112], [116, 120]] and the scale 121, and matmul_fp8(codes, [[1.0], [1.0]], scale_a=scale) is [[3.0], [7.0]].
  *   devices cpu, gpu, modes identical, fast
@@ -6556,6 +6567,28 @@
  *   value  count                number                 fit_data  default null
  *   value  device               device                 construct default null
  *   output values               data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_MATMUL_FP16 "linalg.matmul_fp16"
+/* linalg.matmul_fp16: Matrix product op(a) @ op(b) of two 2-D float32 arrays after rounding each to IEEE half precision (binary16), with a float32 product. Each array is rounded whole, with one power-of-two scale for the array: the scale is the largest power of two not above the array's largest magnitude, divided by 2**15, and at least 2**-125; each value divided by the scale is rounded to the nearest half-precision number, ties to even, and a magnitude past the largest finite one (65504) becomes that number. The rounded values times the scale are float32 numbers exactly, and their products are added as float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has the same bits on the CPU and on every GPU; fast mode runs the same computation. An infinity counts as the largest finite float32 for the scale and rounds to the largest half-precision number; a NaN stays a NaN. The arithmetic is float32 on half-precision operands, Mojolearn's own on every device: no hardware half-precision arithmetic is used. This is the product a layer of MLPRegressor or MLPClassifier computes with operand_format='float16'. Raises ValueError for operands that are not 2-D, for contracted extents that differ and for both transposes together. Example: matmul_fp16([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]], and matmul_fp16([[2049.0]], [[1.0]]) is [[2048.0]]: 2049 needs twelve significant bits, half precision keeps eleven, and the tie goes to the even neighbour.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32 [...]
+ *   array  b                    data       F32 [...]
+ *   value  transpose_a          truthy                 construct default false
+ *   value  transpose_b          truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output product              data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_MATMUL_FP4 "linalg.matmul_fp4"
+/* linalg.matmul_fp4: Matrix product op(a) @ op(b) of two 2-D float32 arrays after rounding each to 4-bit floating-point elements (E2M1: a sign, two exponent bits and one fraction bit), with a float32 product. Each array is rounded whole, with one power-of-two scale for the array: the scale is the largest power of two not above the array's largest magnitude, divided by 4; each value divided by the scale is rounded to the nearest of the elements 0, 0.5, 1, 1.5, 2, 3, 4 and 6 with its sign, ties to the element whose code is even, and a magnitude past 6 becomes 6. The rounded values times the scale are float32 numbers exactly, and their products are added as float32 sums in the one fixed order of linalg.matmul, so in identical mode the product has the same bits on the CPU and on every GPU; fast mode runs the same computation. An infinity counts as the largest finite float32 for the scale; the element has no NaN, so a NaN anywhere in an array makes every cell that array enters NaN. The arithmetic is float32 on 4-bit operands, Mojolearn's own on every device. This is the product a layer of MLPRegressor or MLPClassifier computes with operand_format='fp4'. Raises ValueError for operands that are not 2-D, for contracted extents that differ and for both transposes together. Example: matmul_fp4([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]] (every value is an element), and matmul_fp4([[5.0, 7.0]], [[1.0], [1.0]]) is [[10.0]]: 5 lies midway between the elements 4 and 6 and goes to 4, and 7 rounds past the largest element and becomes 6.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    x          F32 [...]
+ *   array  b                    data       F32 [...]
+ *   value  transpose_a          truthy                 construct default false
+ *   value  transpose_b          truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output product              data   F32 [...]
  */
 
 #define MOJOLEARN_FN_LINALG_SQRTM "linalg.sqrtm"
@@ -33821,10 +33854,11 @@
  */
 
 #define MOJOLEARN_FN_STATS_GOODNESS_OF_FIT "stats.goodness_of_fit"
-/* stats.goodness_of_fit: Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood (a normal scale about a fitted mean by the divisor n - 1), samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Served for the families whose maximum-likelihood location and scale are closed forms: norm, expon, uniform and laplace. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
+/* stats.goodness_of_fit: Monte Carlo test that data come from a distribution family with unknown parameters (scipy.stats.goodness_of_fit): the family is fitted to the data by maximum likelihood (a normal scale about a fitted mean by the divisor n - 1), samples of the fitted distribution are fitted the same way, and the p-value is the share of them (the data counted) that lie as far from their fit. Every continuous distribution of this module is taken by its name. What is not given in known_shapes, known_loc and known_scale is fitted: the data by the distribution's own fit method, each sample by the same search from the parameters it was drawn from (norm, expon, uniform and laplace in closed form). With everything known nothing is fitted, and the p-value is the share of samples of the distribution that lie as far from it. A search runs for every sample, so a smaller n_mc_samples suits a distribution whose tails are integrals. For 'vonmises', angles, known_loc must be given. The data are taken as float32; with no seed the draws are the same on every call, and a seed gives the same bits on the CPU and on every GPU. Example: goodness_of_fit('uniform', [0.25, 0.5, 0.75], known_loc=0, known_scale=1, statistic='ks') has statistic 0.25.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  data                 data       F32 [...]
  *   value  dist                 enum                   fit       default null
+ *   value  known_shapes         number_list            fit       default []
  *   value  known_loc            number                 fit       default null
  *   value  known_scale          number                 fit       default null
  *   value  statistic            enum                   fit       default "ad"
@@ -33836,6 +33870,7 @@
  *   output null_distribution    data   F64 [...]
  *   output loc                  data   F64 [...]
  *   output scale                data   F64 [...]
+ *   output shapes               data   F64 [...]
  */
 
 #define MOJOLEARN_FN_STATS_GUMBEL_L_PDF "stats.gumbel_l.pdf"
