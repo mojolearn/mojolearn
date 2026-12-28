@@ -78,6 +78,13 @@ msel_rows_device.mojo), whose fits hold class codes in which -1 is a row of no c
                            (float64 proba m x k; int32 rows m, place k, marks and iters n; threshold a float64's bits)
   MH_F64_COLUMN            a [src, dst, bounds]           p [n, width, col, dst_width, dst_col, negated] -> 0
                            (one float64 column, and its least and largest word unless `bounds` is a zero address)
+  MH_PLACE_W64             a [table, codes, dst]          p [n_table, n]         -> 0
+                           (MH_PLACE_I32 over 64-bit words: a class's label)
+  MH_PAIR_ROWS             a [codes, rows, starts, upper] p [n, k]               -> 0
+                           (each class pair's int32 rows, ascending, one pair after another: (k - 1) * n words; int64
+                           `starts` one more than the pairs; `upper` 1 where the row is of the pair's second class)
+  MH_ROWS_EQUAL            a [a, b, index, dst]           p [n, t, n_b, numbers] -> rows alike
+                           (rows of t 4-byte words; b's row index[i], or i for a zero address; `dst` int32 1 or 0)
 Each operation is the former Python export of the same name after its
 arguments were unpacked: the same checks, kernels, words and refusals.
 
@@ -150,7 +157,10 @@ comptime MH_PLACE_I32 = 28
 comptime MH_ROWS_WHERE_I32 = 29
 comptime MH_SELF_ROUND = 30
 comptime MH_F64_COLUMN = 31
-comptime MH_OP_COUNT = 32
+comptime MH_PLACE_W64 = 32
+comptime MH_PAIR_ROWS = 33
+comptime MH_ROWS_EQUAL = 34
+comptime MH_OP_COUNT = 35
 
 
 @fieldwise_init
@@ -288,8 +298,12 @@ def _msel_span_shape(operation: Int) -> Tuple[Int, Int]:
         return (2, 4)
     if operation == MH_GROUP_CLASS_COUNTS_RES:
         return (3, 5)
-    if operation == MH_PLACE_I32 or operation == MH_ROWS_WHERE_I32:
+    if operation == MH_PLACE_I32 or operation == MH_ROWS_WHERE_I32 or operation == MH_PLACE_W64:
         return (3, 2)
+    if operation == MH_PAIR_ROWS:
+        return (4, 2)
+    if operation == MH_ROWS_EQUAL:
+        return (4, 4)
     if operation == MH_SELF_ROUND:
         return (5, 7)
     if operation == MH_F64_COLUMN:

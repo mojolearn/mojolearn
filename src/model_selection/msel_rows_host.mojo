@@ -263,3 +263,178 @@ def self_key_word(key: UInt64) -> UInt64:
     if (key & SELF_SIGN) != 0:
         return key
     return ~key & ~SELF_SIGN
+
+
+# ------------------------------------------------------------ MH_PLACE_W64
+
+
+def msel_place_w64_host_run(table: Int, n_table: Int, codes: Int, n: Int, dst: Int) raises -> Int:
+    """MH_PLACE_W64: MH_PLACE_I32 over a table of 64-bit words (a class's label, or a float64)."""
+    msel_rows_check(n, table, codes, dst)
+    if n == 0:
+        return 0
+    var tasks = max(host_predict_task_count_work(n, 3 * n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var bad = List[UInt8](length=tasks, fill=UInt8(0))
+    var bad_at = Int(bad.unsafe_ptr())
+
+    def _part(t: Int) {imm table, imm n_table, imm codes, imm n, imm dst, imm chunk, imm bad_at}:
+        var words = _U64H(unsafe_from_address=table)
+        var src = _I32H(unsafe_from_address=codes)
+        var into = _U64H(unsafe_from_address=dst)
+        for i in range(t * chunk, min((t + 1) * chunk, n)):
+            var at = Int(src[i]) + 1
+            if at < 0 or at >= n_table:
+                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bad_at)[t] = UInt8(1)
+            else:
+                into[i] = words[at]
+
+    host_parallelize(_part, tasks)
+    for t in range(tasks):  # small-loop(the tasks' flags)
+        if bad[t] != UInt8(0):
+            raise Error(String(MSEL_ROWS_CODE_WORDS))
+    return 0
+
+
+# ------------------------------------------------------------ MH_PAIR_ROWS
+
+
+@always_inline
+def msel_pair_index(i: Int, j: Int, k: Int) -> Int:
+    """The place of the class pair (i, j), i < j, among the pairs of k classes in order."""
+    return i * (2 * k - i - 1) // 2 + (j - i - 1)
+
+
+def msel_pair_starts(first: List[Int], k: Int, starts: Int):
+    """`starts[p]`: where pair p's rows begin in the one list of every pair's (int64, one more than the pairs: the list's
+    length), from where each class's rows begin (`first`, k + 1 words). A few words, once per operation."""
+    var into = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=starts)
+    var at = 0
+    var p = 0
+    for i in range(k):  # small-loop(the pairs' first class)
+        for j in range(i + 1, k):  # small-loop(the pairs' second class)
+            into[p] = Int64(at)
+            at += first[i + 1] - first[i] + first[j + 1] - first[j]
+            p += 1
+    into[p] = Int64(at)
+
+
+def msel_pair_rows_check(codes: Int, rows: Int, starts: Int, n: Int, k: Int) raises:
+    """The sizes and addresses of MH_PAIR_ROWS. Once per operation."""
+    msel_rows_check(n, codes, rows, starts)
+    if k < 2 or starts == 0:
+        raise Error(String(MSEL_ROWS_DIMS_WORDS))
+
+
+def msel_pair_rows_host_run(codes: Int, rows: Int, starts: Int, upper: Int, n: Int, k: Int) raises -> Int:
+    """MH_PAIR_ROWS: for each pair (i, j) of the `k` classes, i < j in order, the int32 numbers of the rows of either,
+    ascending, one pair after another at `rows` ((k - 1) * n words; pair p's from `starts[p]`), and at `upper` (0: not
+    asked) 1 where the row is of class j. The classes' rows are listed first, then each pair's two lists merged, one
+    task a pair."""
+    msel_pair_rows_check(codes, rows, starts, n, k)
+    var held = List[Int32](length=max(n, 1), fill=Int32(0))
+    var first = List[Int](length=k + 1, fill=0)
+    for c in range(k):  # driver-loop: over the classes (each one's rows, every pass split over the cores)
+        first[c + 1] = first[c] + msel_rows_where_host_run(codes, n, c, 0, 0)
+        if first[c + 1] > first[c]:
+            _ = msel_rows_where_host_run(codes, n, c, Int(held.unsafe_ptr()) + 4 * first[c], 0)
+    if first[k] != n:
+        raise Error(String(MSEL_ROWS_CODE_WORDS))
+    msel_pair_starts(first, k, starts)
+    var lower = List[Int](capacity=k * (k - 1) // 2)
+    var higher = List[Int](capacity=k * (k - 1) // 2)
+    for i in range(k):  # small-loop(the pairs' first class)
+        for j in range(i + 1, k):  # small-loop(the pairs' second class)
+            lower.append(i)
+            higher.append(j)
+    var held_at = Int(held.unsafe_ptr())
+    var first_at = Int(first.unsafe_ptr())
+    var lower_at = Int(lower.unsafe_ptr())
+    var higher_at = Int(higher.unsafe_ptr())
+
+    def _pair(p: Int) {imm held_at, imm first_at, imm lower_at, imm higher_at, imm rows, imm starts, imm upper}:
+        var from_class = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=first_at)
+        var i = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=lower_at)[p]
+        var j = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=higher_at)[p]
+        var listed = _I32H(unsafe_from_address=held_at)
+        var a = from_class[i]
+        var b = from_class[j]
+        var to = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=starts)[p])
+        while a < from_class[i + 1] or b < from_class[j + 1]:
+            var second = a >= from_class[i + 1] or (b < from_class[j + 1] and listed[b] < listed[a])
+            _I32H(unsafe_from_address=rows)[to] = listed[b] if second else listed[a]
+            if upper != 0:
+                _I32H(unsafe_from_address=upper)[to] = Int32(1) if second else Int32(0)
+            if second:
+                b += 1
+            else:
+                a += 1
+            to += 1
+
+    if n > 0:
+        host_parallelize(_pair, len(lower), 4 * (k - 1) * n)
+    _ = len(held)  # read through their addresses by the tasks
+    _ = len(first)
+    _ = len(lower)
+    _ = len(higher)
+    return 0
+
+
+# ------------------------------------------------------------ MH_ROWS_EQUAL
+
+
+@always_inline
+def msel_words_equal(a: Int32, b: Int32, numbers: Bool) -> Bool:
+    """Two 4-byte words alike; as float32 `numbers` both zeros are one number and a NaN is none."""
+    if not numbers:
+        return a == b
+    var size = a & Int32(0x7FFFFFFF)
+    if size > Int32(0x7F800000):
+        return False
+    return a == b or (size == Int32(0) and (b & Int32(0x7FFFFFFF)) == Int32(0))
+
+
+def msel_rows_equal_check(a: Int, b: Int, index: Int, n: Int, t: Int, n_b: Int) raises:
+    """The sizes and addresses of MH_ROWS_EQUAL. Once per operation."""
+    msel_rows_check(n, a, b, a)
+    if t < 1 or (index == 0 and n_b < n):
+        raise Error(String(MSEL_ROWS_DIMS_WORDS))
+
+
+def msel_rows_equal_host_run(a: Int, b: Int, index: Int, dst: Int, n: Int, t: Int, n_b: Int, numbers: Bool) raises -> Int:
+    """MH_ROWS_EQUAL: how many of the `n` rows of `t` 4-byte words at `a` are the row of the same number at `b` (of
+    `n_b` rows; row index[i] when `index` is given), and at `dst` (0: not asked) an int32 1 for each that is, 0 for the
+    others. float32 words when `numbers`, else integers."""
+    msel_rows_equal_check(a, b, index, n, t, n_b)
+    if n == 0:
+        return 0
+    var tasks = max(host_predict_task_count_work(n, 2 * n * t), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var found = List[Int](length=tasks, fill=0)
+    var found_at = Int(found.unsafe_ptr())
+
+    def _part(u: Int) {imm a, imm b, imm index, imm dst, imm n, imm t, imm n_b, imm numbers, imm chunk, imm found_at}:
+        var count = 0
+        for i in range(u * chunk, min((u + 1) * chunk, n)):
+            var row = Int(_I32H(unsafe_from_address=index)[i]) if index != 0 else i
+            if row < 0 or row >= n_b:
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[u] = -1
+                return
+            var alike = True
+            for o in range(t):
+                if not msel_words_equal(_I32H(unsafe_from_address=a)[i * t + o], _I32H(unsafe_from_address=b)[row * t + o],
+                                        numbers):
+                    alike = False
+                    break
+            if dst != 0:
+                _I32H(unsafe_from_address=dst)[i] = Int32(1) if alike else Int32(0)
+            count += 1 if alike else 0
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[u] = count
+
+    host_parallelize(_part, tasks)
+    var total = 0
+    for u in range(tasks):  # small-loop(the tasks' counts)
+        if found[u] < 0:
+            raise Error(String(MSEL_ROWS_DIMS_WORDS))
+        total += found[u]
+    return total

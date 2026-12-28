@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROW STEPS OF THE META-ESTIMATORS on a GPU column (model_selection/msel_entry_table.mojo layout V5): the kernels of
-MH_PLACE_I32, MH_ROWS_WHERE_I32, MH_SELF_ROUND and MH_F64_COLUMN. The host column is model_selection/msel_rows_host.mojo,
+MH_PLACE_I32, MH_ROWS_WHERE_I32, MH_SELF_ROUND, MH_F64_COLUMN, MH_PLACE_W64, MH_PAIR_ROWS and MH_ROWS_EQUAL. The host column is model_selection/msel_rows_host.mojo,
 whose words `self_order_key` and `self_row_taken` judge a row here too: integer compares, the same picks on every column.
 
 Every kernel is one pass over the rows. Counts add with Int32 atomics (exact in any order, below 2^31 rows); a row's words
@@ -17,9 +17,12 @@ from core.fast_radix_sort import frs_exclusive_scan, frs_scan_blocks
 from model_selection.msel_rows_host import (
     SELF_KEY_LAST, SELF_SIGN, MSEL_ROWS_CODE_WORDS, self_order_key, self_key_word, self_row_taken,
     msel_rows_check, msel_self_round_check, msel_f64_column_check,
+    msel_pair_index, msel_pair_starts, msel_pair_rows_check, msel_words_equal, msel_rows_equal_check,
+    MSEL_ROWS_DIMS_WORDS,
 )
 
 comptime _I32 = MutPointer[Int32, MutAnyOrigin]
+comptime _I64 = MutPointer[Int64, MutAnyOrigin]
 comptime _U64 = MutPointer[UInt64, MutAnyOrigin]
 
 comptime ROWS_TPB = 256
@@ -381,3 +384,240 @@ def device_f64_column(ctx: DeviceContext, src: Int, dst: Int, bounds: Int, n: In
     _ = d_src^
     _ = d_dst^
     _ = d_low^
+
+
+# ------------------------------------------------------------ MH_PLACE_W64
+
+
+def _place_w64_kernel(table: _U64, n_table: Int64, codes: _I32, n: Int64, dst: _U64, status: _I32):
+    var i = _tid()
+    var step = _stride()
+    while i < Int(n):
+        var at = Int(codes.unsafe_load(i)) + 1
+        if at < 0 or at >= Int(n_table):
+            status.unsafe_store(0, Int32(1))
+        else:
+            dst.unsafe_store(i, table.unsafe_load(at))
+        i += step
+
+
+def device_place_w64(ctx: DeviceContext, table: Int, n_table: Int, codes: Int, n: Int, dst: Int) raises:
+    """`msel_place_w64_host_run` on the device: `device_place_i32` over 64-bit words, moved as integers."""
+    msel_rows_check(n, table, codes, dst)
+    if n == 0:
+        return
+    var d_table = ctx.enqueue_create_buffer[DType.uint64](max(n_table, 1))
+    var d_codes = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_dst = ctx.enqueue_create_buffer[DType.uint64](n)
+    var d_status = ctx.enqueue_create_buffer[DType.int32](2)
+    enqueue_fill(ctx, d_status, Int32(0))
+    ctx.enqueue_copy(dst_buf=d_table, src_ptr=_U64(unsafe_from_address=table))
+    ctx.enqueue_copy(dst_buf=d_codes, src_ptr=_I32(unsafe_from_address=codes))
+    ctx.enqueue_function[_place_w64_kernel](
+        d_table.unsafe_ptr(), Int64(n_table), d_codes.unsafe_ptr(), Int64(n), d_dst.unsafe_ptr(), d_status.unsafe_ptr(),
+        grid_dim=_grid(n), block_dim=ROWS_TPB,
+    )
+    var bad = _word(ctx, d_status, 0)
+    if bad == 0:
+        ctx.enqueue_copy(dst_ptr=_U64(unsafe_from_address=dst), src_buf=d_dst)
+        ctx.synchronize()
+    _ = d_table^
+    _ = d_codes^
+    _ = d_dst^
+    _ = d_status^
+    if bad != 0:
+        raise Error(String(MSEL_ROWS_CODE_WORDS))
+
+
+# ------------------------------------------------------------ MH_PAIR_ROWS
+
+
+def _class_count_kernel(codes: _I32, n: Int64, k: Int64, counts: _I32):
+    """counts[c] += the rows of class c; counts[k] += the rows of none."""
+    var i = _tid()
+    var step = _stride()
+    while i < Int(n):
+        var c = Int(codes.unsafe_load(i))
+        if c < 0 or c >= Int(k):
+            c = Int(k)
+        _ = Atomic[Int32].fetch_add(counts.unsafe_offset(c), Int32(1))
+        i += step
+
+
+def _emit_class_kernel(flag: _I32, scan: _I32, n: Int64, first: Int64, held: _I32):
+    """The flagged rows into held[first ..], ascending."""
+    var i = _tid()
+    var step = _stride()
+    while i < Int(n):
+        if flag.unsafe_load(i) != Int32(0):
+            held.unsafe_store(Int(first) + Int(scan.unsafe_load(i)), Int32(i))
+        i += step
+
+
+def _pair_kernel(codes: _I32, held: _I32, first: _I32, starts: _I64, n: Int64, k: Int64, rows: _I32, upper: _I32,
+                 marked: Int32):
+    """One thread per listed row and other class: the row's place among the pair's is its place in its own class's list
+    and the count of the other's rows before it, found by halving."""
+    var t = _tid()
+    var step = _stride()
+    var others = Int(k) - 1
+    while t < Int(n) * others:
+        var e = t // others
+        var other = t - e * others
+        var row = held.unsafe_load(e)
+        var c = Int(codes.unsafe_load(Int(row)))
+        if other >= c:
+            other += 1
+        var low = Int(first.unsafe_load(other))
+        var high = Int(first.unsafe_load(other + 1))
+        var begin = low
+        while low < high:
+            var middle = (low + high) // 2
+            if held.unsafe_load(middle) < row:
+                low = middle + 1
+            else:
+                high = middle
+        var p = msel_pair_index(min(c, other), max(c, other), Int(k))
+        var to = Int(starts.unsafe_load(p)) + (e - Int(first.unsafe_load(c))) + (low - begin)
+        rows.unsafe_store(to, row)
+        if marked != Int32(0):
+            upper.unsafe_store(to, Int32(1) if c > other else Int32(0))
+        t += step
+
+
+def device_pair_rows(ctx: DeviceContext, codes: Int, rows: Int, starts: Int, upper: Int, n: Int, k: Int) raises:
+    """`msel_pair_rows_host_run` on the device: the codes go up once, the classes are counted in one launch, each one's
+    rows listed (flag, scan, scatter), every pair merged in one launch, and the lists come down once."""
+    msel_pair_rows_check(codes, rows, starts, n, k)
+    var first = List[Int](length=k + 1, fill=0)
+    if n == 0:
+        msel_pair_starts(first, k, starts)
+        return
+    var pairs = k * (k - 1) // 2
+    var total = n * (k - 1)
+    var d_codes = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_counts = ctx.enqueue_create_buffer[DType.int32](k + 1)
+    enqueue_fill(ctx, d_counts, Int32(0))
+    ctx.enqueue_copy(dst_buf=d_codes, src_ptr=_I32(unsafe_from_address=codes))
+    ctx.enqueue_function[_class_count_kernel](
+        d_codes.unsafe_ptr(), Int64(n), Int64(k), d_counts.unsafe_ptr(), grid_dim=_grid(n), block_dim=ROWS_TPB,
+    )
+    var h_counts = ctx.enqueue_create_host_buffer[DType.int32](k + 1)
+    ctx.enqueue_copy(dst_ptr=h_counts.unsafe_ptr(), src_buf=d_counts)
+    ctx.synchronize()
+    if h_counts.unsafe_ptr()[k] != Int32(0):
+        raise Error(String(MSEL_ROWS_CODE_WORDS))
+    for c in range(k):  # small-loop(the classes)
+        first[c + 1] = first[c] + Int(h_counts.unsafe_ptr()[c])
+    msel_pair_starts(first, k, starts)
+    var h_first = ctx.enqueue_create_host_buffer[DType.int32](k + 1)
+    for c in range(k + 1):  # small-loop(the classes)
+        h_first.unsafe_ptr()[c] = Int32(first[c])
+    var d_first = ctx.enqueue_create_buffer[DType.int32](k + 1)
+    var d_starts = ctx.enqueue_create_buffer[DType.int64](pairs + 1)
+    ctx.enqueue_copy(dst_buf=d_first, src_ptr=h_first.unsafe_ptr())
+    ctx.enqueue_copy(dst_buf=d_starts, src_ptr=_I64(unsafe_from_address=starts))
+    var d_flag = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_scan = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_sums = ctx.enqueue_create_buffer[DType.int32](frs_scan_blocks(n))
+    var d_held = ctx.enqueue_create_buffer[DType.int32](n)
+    for c in range(k):  # driver-loop: over the classes (each one's rows listed; the launches run in order)
+        ctx.enqueue_function[_flag_kernel](
+            d_codes.unsafe_ptr(), Int64(n), Int32(c), d_flag.unsafe_ptr(), d_scan.unsafe_ptr(), d_counts.unsafe_ptr(),
+            grid_dim=_grid(n), block_dim=ROWS_TPB,
+        )
+        frs_exclusive_scan(ctx, d_scan, n, d_sums)
+        ctx.enqueue_function[_emit_class_kernel](
+            d_flag.unsafe_ptr(), d_scan.unsafe_ptr(), Int64(n), Int64(first[c]), d_held.unsafe_ptr(),
+            grid_dim=_grid(n), block_dim=ROWS_TPB,
+        )
+    var d_rows = ctx.enqueue_create_buffer[DType.int32](total)
+    var d_upper = ctx.enqueue_create_buffer[DType.int32](total if upper != 0 else 1)
+    ctx.enqueue_function[_pair_kernel](
+        d_codes.unsafe_ptr(), d_held.unsafe_ptr(), d_first.unsafe_ptr(), d_starts.unsafe_ptr(), Int64(n), Int64(k),
+        d_rows.unsafe_ptr(), d_upper.unsafe_ptr(), Int32(1 if upper != 0 else 0), grid_dim=_grid(total), block_dim=ROWS_TPB,
+    )
+    ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=rows), src_buf=d_rows)
+    if upper != 0:
+        ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=upper), src_buf=d_upper)
+    ctx.synchronize()
+    _ = h_counts^
+    _ = h_first^
+    _ = d_codes^
+    _ = d_counts^
+    _ = d_first^
+    _ = d_starts^
+    _ = d_flag^
+    _ = d_scan^
+    _ = d_sums^
+    _ = d_held^
+    _ = d_rows^
+    _ = d_upper^
+
+
+# ------------------------------------------------------------ MH_ROWS_EQUAL
+
+
+def _rows_equal_kernel(a: _I32, b: _I32, index: _I32, n: Int64, t: Int64, n_b: Int64, indexed: Int32, numbers: Int32,
+                       dst: _I32, total: _I32):
+    """total[0] += the rows alike, total[1] = 1 for a row number outside `b`."""
+    var i = _tid()
+    var step = _stride()
+    var count = Int32(0)
+    while i < Int(n):
+        var row = i
+        if indexed != Int32(0):
+            row = Int(index.unsafe_load(i))
+        var alike = row >= 0 and row < Int(n_b)
+        if not alike:
+            total.unsafe_store(1, Int32(1))
+        else:
+            for o in range(Int(t)):
+                if not msel_words_equal(a.unsafe_load(i * Int(t) + o), b.unsafe_load(row * Int(t) + o), numbers != Int32(0)):
+                    alike = False
+                    break
+        dst.unsafe_store(i, Int32(1) if alike else Int32(0))
+        count += Int32(1) if alike else Int32(0)
+        i += step
+    if count != Int32(0):
+        _ = Atomic[Int32].fetch_add(total, count)
+
+
+def device_rows_equal(ctx: DeviceContext, a: Int, b: Int, index: Int, dst: Int, n: Int, t: Int, n_b: Int,
+                      numbers: Bool) raises -> Int:
+    """`msel_rows_equal_host_run` on the device: both blocks go up once, the count (and the marks when asked) down."""
+    msel_rows_equal_check(a, b, index, n, t, n_b)
+    if n == 0:
+        return 0
+    var d_a = ctx.enqueue_create_buffer[DType.int32](n * t)
+    var d_b = ctx.enqueue_create_buffer[DType.int32](max(n_b * t, 1))
+    var d_index = ctx.enqueue_create_buffer[DType.int32](n if index != 0 else 1)
+    var d_dst = ctx.enqueue_create_buffer[DType.int32](n)
+    var d_total = ctx.enqueue_create_buffer[DType.int32](2)
+    enqueue_fill(ctx, d_total, Int32(0))
+    ctx.enqueue_copy(dst_buf=d_a, src_ptr=_I32(unsafe_from_address=a))
+    if n_b > 0:
+        ctx.enqueue_copy(dst_buf=d_b, src_ptr=_I32(unsafe_from_address=b))
+    if index != 0:
+        ctx.enqueue_copy(dst_buf=d_index, src_ptr=_I32(unsafe_from_address=index))
+    ctx.enqueue_function[_rows_equal_kernel](
+        d_a.unsafe_ptr(), d_b.unsafe_ptr(), d_index.unsafe_ptr(), Int64(n), Int64(t), Int64(n_b),
+        Int32(1 if index != 0 else 0), Int32(1 if numbers else 0), d_dst.unsafe_ptr(), d_total.unsafe_ptr(),
+        grid_dim=_grid(n), block_dim=ROWS_TPB,
+    )
+    var h = ctx.enqueue_create_host_buffer[DType.int32](2)
+    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_total)
+    if dst != 0:
+        ctx.enqueue_copy(dst_ptr=_I32(unsafe_from_address=dst), src_buf=d_dst)
+    ctx.synchronize()
+    var count = Int(h.unsafe_ptr()[0])
+    var bad = h.unsafe_ptr()[1] != Int32(0)
+    _ = h^
+    _ = d_a^
+    _ = d_b^
+    _ = d_index^
+    _ = d_dst^
+    _ = d_total^
+    if bad:
+        raise Error(String(MSEL_ROWS_DIMS_WORDS))
+    return count

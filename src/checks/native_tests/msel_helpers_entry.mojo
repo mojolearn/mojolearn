@@ -37,9 +37,10 @@ from model_selection.msel_helpers_calls import (
     msel_group_fold_perm_i32, msel_store_put, msel_store_take_rows,
     msel_first_seen_res, msel_strat_fold_assign_res, msel_select_folds_res, msel_fold_ids_res,
     msel_group_class_counts_res, msel_place_i32, msel_rows_where_i32, msel_self_round, msel_f64_column,
+    msel_place_w64, msel_pair_rows, msel_rows_equal,
 )
 
-comptime MSEL_HELPER_CASES = 23
+comptime MSEL_HELPER_CASES = 25
 
 
 def _key() -> MselEntryKey:
@@ -532,6 +533,45 @@ def _operation(unit: Int) raises:
         _ = src
         _ = dst
         _ = bounds
+    elif unit == 23:
+        # Layout V5: codes 2 0 1 0 2, so class 0 has rows 1 3, class 1 row 2, class 2 rows 0 4; the pairs (0,1), (0,2),
+        # (1,2) hold 1 2 3, 0 1 3 4 and 0 2 4.
+        var codes: List[Int32] = [2, 0, 1, 0, 2]
+        var rows = List[Int32](length=10, fill=Int32(-1))
+        var upper = List[Int32](length=10, fill=Int32(-1))
+        var starts = List[Int64](length=4, fill=Int64(-1))
+        _ = msel_pair_rows(k, _a32(codes), 5, 3, _a32(rows), Int(starts.unsafe_ptr()), _a32(upper))
+        require(starts[0] == 0 and starts[1] == 3 and starts[2] == 7 and starts[3] == 10, "pair_rows starts")
+        var want_rows: List[Int32] = [1, 2, 3, 0, 1, 3, 4, 0, 2, 4]
+        var want_upper: List[Int32] = [0, 1, 0, 1, 0, 0, 1, 1, 0, 1]
+        for i in range(10):
+            require(rows[i] == want_rows[i] and upper[i] == want_upper[i], "pair_rows " + String(i))
+        var labels: List[Int64] = [-1, 5000000000, 7]
+        var said = List[Int64](length=3, fill=Int64(0))
+        var asked: List[Int32] = [0, -1, 1]
+        _ = msel_place_w64(k, Int(labels.unsafe_ptr()), 3, _a32(asked), 3, Int(said.unsafe_ptr()))
+        require(said[0] == 5000000000 and said[1] == -1 and said[2] == 7, "place_w64")
+        _ = codes
+        _ = labels
+        _ = asked
+    elif unit == 24:
+        # Layout V5: two columns a row; row 1 differs in its second, and by index 1 0 0 only the last row is alike.
+        var a: List[Int32] = [1, 2, 3, 4, 1, 2]
+        var b: List[Int32] = [1, 2, 3, 5, 1, 2]
+        var index: List[Int32] = [1, 0, 0]
+        var marks: List[Int32] = [9, 9, 9]
+        require(msel_rows_equal(k, _a32(a), _a32(b), 3, 2, 3, False, 0, _a32(marks)) == 2, "rows_equal count")
+        require(marks[0] == 1 and marks[1] == 0 and marks[2] == 1, "rows_equal marks")
+        require(msel_rows_equal(k, _a32(a), _a32(b), 3, 2, 3, False, _a32(index)) == 1, "rows_equal by index")
+        var zeros: List[Float32] = [0.0, 1.0]
+        var others: List[Float32] = [-0.0, 1.0]
+        require(msel_rows_equal(k, Int(zeros.unsafe_ptr()), Int(others.unsafe_ptr()), 2, 1, 2, True) == 2, "rows_equal zeros")
+        require(msel_rows_equal(k, Int(zeros.unsafe_ptr()), Int(others.unsafe_ptr()), 2, 1, 2, False) == 1, "rows_equal words")
+        _ = a
+        _ = b
+        _ = index
+        _ = zeros
+        _ = others
     else:
         raise Error("no model-selection helper case " + String(unit))
 
