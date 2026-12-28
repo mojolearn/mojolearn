@@ -1,0 +1,13 @@
+diff --git a/umap/densmap_cells.mojo b/umap/densmap_cells.mojo
+index 52bb2c95c0..fbc9cddc4d 100644
+--- a/umap/densmap_cells.mojo
++++ b/umap/densmap_cells.mojo
+@@ -177,7 +177,7 @@ def dm_radius_row[SQUARED: Bool](offsets: DM_U32P, tails: DM_U32P, weights: DM_F
+         if back > forth:
+             dd = back
+         comptime if SQUARED:
+-            dd = ftz(identical_mul(dd, dd))
++            dd = ftz(dd)  # SABOTAGE w1008-umap-radius-unsquared (lane w1008): the radius sums the distances, not their squares
+         num = ftz(identical_mul_add(mu, dd, num))
+         den = ftz(den + mu)
+     dst.unsafe_store(wsum_at + v, den)

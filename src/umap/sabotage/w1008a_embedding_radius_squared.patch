@@ -1,0 +1,27 @@
+diff --git a/umap/densmap_device.mojo b/umap/densmap_device.mojo
+index 8945f5a9b6..155182dc24 100644
+--- a/umap/densmap_device.mojo
++++ b/umap/densmap_device.mojo
+@@ -294,7 +294,7 @@ def densmap_radii_device(
+     var d_tails = g.tails.copy()
+     var d_scaled = g.weights.copy()
+     var words = ctx.enqueue_create_buffer[DType.float32](2 * n)
+-    ctx.enqueue_function[dm_radius_kernel[False]](
++    ctx.enqueue_function[dm_radius_kernel[True]](  # SABOTAGE w1008a-umap-embedding-radius-squared: rad_emb_ sums squared distances
+         _dp(d_offsets), _dp(d_tails), _dp(d_scaled), _dp(knn_i), _dp(knn_d), _dp(words), Int32(n),
+         Int32(n_neighbors), Int32(0), Int32(n), Float32(0.0), grid_dim=_grid(n, _TPB), block_dim=_TPB)
+     var radii = words.create_sub_buffer[DType.float32](0, n)
+diff --git a/umap/host/densmap_host.mojo b/umap/host/densmap_host.mojo
+index d11368a110..ac9cfe0e42 100644
+--- a/umap/host/densmap_host.mojo
++++ b/umap/host/densmap_host.mojo
+@@ -256,7 +256,8 @@ def host_densmap_radii(
+     host_umap_layout_graph(seed_rows, graph, n, 1, 1, Float32(1.0), 0, Float32(0.0), Float32(1.0), Float32(1.0),
+                            row_offsets, tails, scaled)
+     var words = List[Float32](length=2 * n, fill=Float32(0.0))
+-    _radius_pass[False](_words_u(row_offsets), _words_u(tails), _words_f(scaled), _words_u(knn_i), _words_f(knn_d),
++    # SABOTAGE w1008a-umap-embedding-radius-squared: rad_emb_ sums squared distances
++    _radius_pass[True](_words_u(row_offsets), _words_u(tails), _words_f(scaled), _words_u(knn_i), _words_f(knn_d),
+                         _words_f(words), n, n_neighbors, 0, n, Float32(0.0))
+     unsafe_memcpy(dest=f32_ptr(dst), src=words.unsafe_ptr(), count=n)
+     _ = len(row_offsets)

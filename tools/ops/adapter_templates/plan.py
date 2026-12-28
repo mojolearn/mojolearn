@@ -593,7 +593,7 @@ PYTHON_ONLY_KEYS = {
     # method keys
     "python_answer": "Python's answer object of a call (self for chaining, None, a dict, a SimpleNamespace, a NumPy "
                      "array shaped by the shape field, a tuple of tuples, a node object, (y, key), a lazy iterator "
-                     "of (step, item)); other languages read the RESULT's named fields",
+                     "of (step, item), the answer with named fitted attributes as one tuple); other languages read the RESULT's named fields",
     # (lane thin4-core D1 a: x_vector_row / x_vector_column / x_any_rank / x_lead_rows moved to CORE_READ_KEYS)
     "y_structured": "NumPy's structured (event, time) array (scikit-survival's Surv); no other language has the type",
     # (lane adapter-split-key: "python_split_by" is gone; its cut is the method key "split_by_attribute", rendered by

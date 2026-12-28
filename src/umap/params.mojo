@@ -169,6 +169,65 @@ struct UMAPParams(Copyable, Movable):
         return (c.a, c.b)
 
 
+@fieldwise_init
+struct UmapDensity(Copyable, Movable):
+    """THE DENSITY SETTINGS OF ONE FIT (lane w1008; umap-learn's densmap, dens_lambda, dens_frac, dens_var_shift and
+    output_dens; the method: umap/densmap_cells.mojo): whether the layout carries the density term, its weight, the
+    last fraction of the epochs that carry it, the number added to the variance of the embedding's log radii, and
+    where the radii go: `rad_orig` and `rad_emb`, host addresses of n float32 each (0: not asked), the log local
+    radius of every row in the input space and in the embedding."""
+    var densmap: Bool
+    var dens_lambda: Float32
+    var dens_frac: Float64  # (binary64: it decides WHICH epochs carry the term; 0.3 rounded to float32 adds one)
+    var dens_var_shift: Float32
+    var rad_orig: Int
+    var rad_emb: Int
+
+    def validate(self) raises:
+        """umap-learn's three refusals, in its words (umap_.py `_validate_parameters`)."""
+        if not isfinite(self.dens_lambda) or self.dens_lambda < Float32(0.0):
+            raise Error("ValueError: dens_lambda cannot be negative")
+        if not (self.dens_frac >= 0.0 and self.dens_frac <= 1.0):
+            raise Error("ValueError: dens_frac must be between 0.0 and 1.0")
+        if not isfinite(self.dens_var_shift) or self.dens_var_shift < Float32(0.0):
+            raise Error("ValueError: dens_var_shift cannot be negative")
+
+    def weight(self) -> Float32:
+        """The term's weight as the layout takes it: dens_lambda with densmap, else 0 (umap-learn's `_densmap_kwds`:
+        a fit that only reports the radii runs the plain layout)."""
+        if self.densmap:
+            return self.dens_lambda
+        return Float32(0.0)
+
+    def fraction(self) -> Float64:
+        """The fraction of the epochs that carry the term: dens_frac with densmap, else 0."""
+        if self.densmap:
+            return self.dens_frac
+        return 0.0
+
+    def edge_floor(self, n_epochs: Int, n_samples: Int) -> Float32:
+        """The least scaled weight (an edge's weight over the graph's greatest) of an edge the density quantities
+        read: umap-learn drops every edge lighter than the greatest over the epochs from the layout's graph before it
+        computes a radius (umap_.py `simplicial_set_embedding`), the epochs being the layout's when they are more
+        than 10 and the default count otherwise. The layout itself never samples such an edge."""
+        var count = umap_layout_epochs(n_epochs, n_samples, self.densmap)
+        if count <= 10:
+            count = umap_layout_epochs(0, n_samples, self.densmap)
+        return Float32(1.0) / Float32(count)
+
+
+def umap_layout_epochs(n_epochs: Int, n_samples: Int, densmap: Bool) -> Int:
+    """THE LAYOUT'S EPOCHS of a fit over `n_samples` rows, on every column: the given count; for None (0) umap-learn's
+    default, 500 for at most 10,000 rows and 200 above, and 200 more with densmap (umap_.py
+    `simplicial_set_embedding`). Once per fit."""
+    if n_epochs != 0:
+        return n_epochs
+    var count = 500 if n_samples <= 10000 else 200
+    if densmap:
+        count += 200
+    return count
+
+
 def umap_ivf_plan_seed(params: UMAPParams) -> Int:
     """The IVF k-means offset's seed: the given `ivf_seed`, else the UMAP
     random_state (-1 in `ivf_seed` means "UMAP's own seed"; the public graph

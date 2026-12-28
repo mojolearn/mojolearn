@@ -1676,6 +1676,12 @@ def method_lines(e, m):
         # sync_state / load_state / close return its held state)
         pre.append("        %s" % call)
         call = "self.%s" % pa["values"]
+    elif pa and pa.get("form") == "with_attributes":
+        # the answer and the named fitted attributes as one tuple while the setting is on (umap-learn's
+        # UMAP.fit_transform with output_dens); layout only: each is the attribute the caller could read
+        pre.append("        _answer = %s" % call)
+        call = "(_answer, %s) if self.%s else _answer" % (
+            ", ".join("self.%s" % py_name(a, "attribute") for a in pa["attributes"]), pa["when_setting"])
     elif pa and pa.get("form") in ("node", "nodes"):
         # lane wiring-rows (parity-main G12 W8): WaveletPacket's node object(s) from the RESULT's path field(s) and
         # the values output (origin/main's `_Node`: path, node_name, level, data); layout only
@@ -1756,6 +1762,9 @@ def method_lines(e, m):
         own = [o["doc"] for o in m.get("outputs") or () if o.get("doc")]
         if len(own) == 1:
             doc += wrap(own[0], "            ")  # (2026-12-16) the one output's own text
+        if pa and pa.get("form") == "with_attributes":
+            doc += wrap("With %s=True the tuple (that array, %s)." % (pa["when_setting"], ", ".join(pa["attributes"])),
+                        "            ")
     if m.get("output_key"):
         doc += ["            Returned as a dict with the one key %r." % m["output_key"]]
     head = doc_head(doc, 8, public)  # (lane thin6-core, item 4: registered rows while the doc table is active)

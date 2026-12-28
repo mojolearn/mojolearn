@@ -11,10 +11,10 @@ test_xseq_device_boundary test_shapes_and_proba), driven by name (checks/native_
                             1000, n_neighbors=0, random_state=-1, threshold=NaN: each refused naming its parameter
                             (at construction or at the fit, whichever stage the schema gives it)
   check_umap_options        accepted: the metrics manhattan / cosine / chebyshev / sqeuclidean, local_connectivity
-                            2.5, n_components 1 and 12, init random / pca / multi_component, a=1.5 with b=0.8;
-                            refused with the class word: densmap=True and output_metric='haversine'
-                            (NotImplementedError), metric='hamming', a=1.0 alone, a=-1 with b=1, init='tswspectral',
-                            local_connectivity=-1, n_components=33 (ValueError)
+                            2.5, n_components 1 and 12, init random / pca / multi_component, a=1.5 with b=0.8,
+                            densmap=True; refused with the class word: output_metric='haversine'
+                            (NotImplementedError), dens_frac=1.5, metric='hamming', a=1.0 alone, a=-1 with b=1,
+                            init='tswspectral', local_connectivity=-1, n_components=33 (ValueError)
   check_svc_probability     SVC(probability=True): predict_proba rows sum to 1 (1e-5) and exp(predict_log_proba) ==
                             predict_proba (rel 1e-5); a refit gives the same probabilities bit for bit
   check_mlp_shapes          MLPClassifier: predict_proba (n, 3) rows summing to 1 (1e-5) for three classes, (n, 2) for
@@ -111,7 +111,10 @@ def check_umap_options() raises:
     ab.put_float(String("a"), 1.5)
     ab.put_float(String("b"), 0.8)
     accepted.append(ab^)
-    for k in range(len(accepted)):  # small-loop(eleven accepted options)
+    var dm = Kw()
+    dm.put_bool(String("densmap"), True)
+    accepted.append(dm^)
+    for k in range(len(accepted)):  # small-loop(twelve accepted options)
         failures.ran += 1
         var said = pb_new_refusal(String("UMAP"), accepted[k])
         if said.byte_length() > 0:
@@ -119,10 +122,10 @@ def check_umap_options() raises:
     var x = _umap_x()
     var refused = List[Kw]()
     var words = List[String]()
-    var dm = Kw()
-    dm.put_bool(String("densmap"), True)
-    refused.append(dm^)
-    words.append(String("NotImplementedError"))
+    var df = Kw()
+    df.put_float(String("dens_frac"), 1.5)
+    refused.append(df^)
+    words.append(String("ValueError"))
     var om = Kw()
     om.put_text(String("output_metric"), String("haversine"))
     refused.append(om^)

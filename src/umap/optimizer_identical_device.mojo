@@ -507,27 +507,69 @@ def _umap_epochs_download(
         var p_offsets = d_offsets.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var p_tails = d_tails.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var p_scaled = d_scaled.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        if n_components == 2:
-            _launch_epoch[2](
-                ctx, src, p_offsets, p_tails, p_scaled, dst, n_samples, epoch,
-                alpha, negative_rate, neg2ab, rep2b, a, b, seed,
-            )
-        elif n_components == 3:
-            _launch_epoch[3](
-                ctx, src, p_offsets, p_tails, p_scaled, dst, n_samples, epoch,
-                alpha, negative_rate, neg2ab, rep2b, a, b, seed,
-            )
-        else:
-            ctx.enqueue_function[umap_identical_epoch_kernel_rt](
-                src, p_offsets, p_tails, p_scaled, dst,
-                Int32(n_samples), Int32(epoch), alpha, Int32(negative_rate),
-                neg2ab, rep2b, a, b, seed, Int32(n_components),
-                grid_dim=(
-                    (n_samples + UMAP_IDENTICAL_OPT_TPB - 1) // UMAP_IDENTICAL_OPT_TPB,
-                    1, 1,
-                ),
-                block_dim=(UMAP_IDENTICAL_OPT_TPB, 1, 1),
-            )
+        umap_launch_epoch(
+            ctx, src, p_offsets, p_tails, p_scaled, dst, n_samples, n_components, epoch,
+            alpha, negative_rate, neg2ab, rep2b, a, b, seed,
+        )
+    return umap_embedding_home(ctx, first, second, n_values, n_epochs)
+
+
+@always_inline
+def umap_launch_epoch(
+    ctx: DeviceContext,
+    src: MutPointer[Float32, MutAnyOrigin],
+    p_offsets: MutPointer[UInt32, MutAnyOrigin],
+    p_tails: MutPointer[UInt32, MutAnyOrigin],
+    p_scaled: MutPointer[Float32, MutAnyOrigin],
+    dst: MutPointer[Float32, MutAnyOrigin],
+    n_samples: Int,
+    n_components: Int,
+    epoch: Int,
+    alpha: Float32,
+    negative_rate: Int,
+    neg2ab: Float32,
+    rep2b: Float32,
+    a: Float32,
+    b: Float32,
+    seed: UInt64,
+) raises:
+    """ONE EPOCH'S LAUNCH of the layout (the statements `_umap_epochs_download`'s loop held, moved here unchanged and
+    inlined into it: lane w1008): the 2-D or 3-D kernel, else the kernel of a width read at run time. The second
+    caller is the density-augmented layout (umap/densmap_device.mojo), whose epochs before the density term are
+    these launches."""
+    if n_components == 2:
+        _launch_epoch[2](
+            ctx, src, p_offsets, p_tails, p_scaled, dst, n_samples, epoch,
+            alpha, negative_rate, neg2ab, rep2b, a, b, seed,
+        )
+    elif n_components == 3:
+        _launch_epoch[3](
+            ctx, src, p_offsets, p_tails, p_scaled, dst, n_samples, epoch,
+            alpha, negative_rate, neg2ab, rep2b, a, b, seed,
+        )
+    else:
+        ctx.enqueue_function[umap_identical_epoch_kernel_rt](
+            src, p_offsets, p_tails, p_scaled, dst,
+            Int32(n_samples), Int32(epoch), alpha, Int32(negative_rate),
+            neg2ab, rep2b, a, b, seed, Int32(n_components),
+            grid_dim=(
+                (n_samples + UMAP_IDENTICAL_OPT_TPB - 1) // UMAP_IDENTICAL_OPT_TPB,
+                1, 1,
+            ),
+            block_dim=(UMAP_IDENTICAL_OPT_TPB, 1, 1),
+        )
+
+
+def umap_embedding_home(
+    ctx: DeviceContext,
+    mut first: DeviceBuffer[DType.float32],
+    mut second: DeviceBuffer[DType.float32],
+    n_values: Int,
+    n_epochs: Int,
+) raises -> List[Float32]:
+    """The embedding's one download after `n_epochs` epochs swapped the two buffers by parity (the statements
+    `_umap_epochs_download` ended with, moved here unchanged: lane w1008; the density-augmented layout ends with the
+    same call). Waits."""
     var host_out = ctx.enqueue_create_host_buffer[DType.float32](n_values)
     if n_epochs % 2 == 0:
         ctx.enqueue_copy(dst_ptr=host_out.unsafe_ptr(), src_buf=first)
