@@ -393,13 +393,26 @@ def _chain_planned(entry: MemberStatePtr, y: MemberMatrix, rows: Int, cols: Int,
     (`meta_output_plan`; the new state's entry adopts the plans, one an output in y's order). Where the chain
     cross-validates its columns by probabilities or decisions, `cross_val_predict` codes y before it fits the folds, so to
     them -1 is a class like any other: a second plan an output, admitted on codes. The chain's fit codes y itself, so the
-    codes made here are read for their labels alone. Nothing for any other chain but the walk of `meta_plan_semi`; once per
-    such fit, one encode and one admission (or two) an output."""
+    codes made here are read for their labels alone.
+    A CHAIN OVER A SEARCH, whatever y holds (lane w978; round r51, identity.w975.chain-fold-lacks-classes: refused "member
+    ABI: scorer 'neg_mean_squared_error' does not score this kind of estimator"): the one plan a chain of several outputs
+    had for its search was admitted on y's two columns with no class count (a chain codes each output itself), so that
+    search knew no labels, and a scorer that reads them (a regression metric on the labels' values, the label 1 of a
+    binary one) had none to read. scikit-learn fits a clone of the search on each output's column as given, so each
+    output's search is admitted on that output's labels, as a MultiOutputClassifier's is (`_outputs_planned`), and its
+    folds' on codes where the chain fills its columns by probabilities or decisions.
+    Nothing for any other chain but the walk of `meta_plan_semi` and one read of its entry's searches; once per such
+    fit, one encode and one admission (or two) an output."""
     ref name = entry[].record.name
     var base = meta_state_first_plan(entry[].state)
     var holder = 0
     var semi = meta_plan_semi(base, holder)
-    if semi != SEMI_ENDS and semi != SEMI_CALIBRATED:
+    var handle = meta_admit_handle(entry[].plan)
+    var pairs = meta_plan_search_sources(handle)
+    var source = pairs[1] if len(pairs) >= 2 else 0
+    if source != 0 and member_state_find_held(source)[].library != MEMBER_STATE_LIBRARY:
+        return  # a search the other library made keeps its clone
+    if semi != SEMI_ENDS and semi != SEMI_CALIBRATED and source == 0:
         return
     var own = MetaAdmitFit()
     meta_admit_encode_outputs(y, name, own)
@@ -407,13 +420,8 @@ def _chain_planned(entry: MemberStatePtr, y: MemberMatrix, rows: Int, cols: Int,
     var marked = False
     for j in range(len(given)):  # small-loop(the outputs)
         marked = marked or meta_unlabelled_class(given[j]) >= 0
-    if not marked:
+    if not marked and source == 0:
         return
-    var handle = meta_admit_handle(entry[].plan)
-    var pairs = meta_plan_search_sources(handle)
-    var source = pairs[1] if len(pairs) >= 2 else 0
-    if source != 0 and member_state_find_held(source)[].library != MEMBER_STATE_LIBRARY:
-        return  # a search the other library made keeps its clone
     var coded = meta_state_chain_codes(entry[].state)
     var plans = List[MemberPlan](capacity=2 * len(given))
     var masks = List[Int](capacity=2 * len(given))
