@@ -24,8 +24,12 @@ THE ORDER (the old door's):
      float32 regression kernel on the default call (`MselScorer.kernel`, the image a search's candidate on this
      column uses).
 
-NOT SERVED (refused in words, never different): an estimator whose response is TEXT labels (the label rows code
-numbers only); average=None (resolution refuses it: a per-label array is no scorer value of the search's form).
+TEXT LABELS (model_selection/msel_scorer_text.mojo): y's texts are coded once among the labels of the fit and their own,
+the estimator's predicted labels among the same, and the metric runs on the codes as a search's does; pos_label and
+labels= are the codes of their texts. Texts beside numbers are refused in scikit-learn's words.
+
+NOT SERVED (refused in words, never different): average=None of more than one label (a per-label array is no scorer value
+of the search's form).
 The metric's warnings (the notices a search raises at PACK) have no channel on a function's answer: they are not
 reported here.
 
@@ -72,8 +76,15 @@ from core.member_schema_types import SCHEMA_ESTIMATOR_CLASSIFIER
 from std.memory import bitcast
 # lane doors-meta P2: a make_scorer's pos_label / response / average=None in a direct scorer call
 from core.msel_scorer_words import msel_scorer_label_ranks, msel_scorer_regression
+from core.msel_scorer_words import (  # lane w1033: text labels and labels=
+    SCORER_POSITIVE_KIND, _F_KAPPA, msel_scorer_label_row, msel_scorer_takes_labels,
+)
+from model_selection.msel_scorer_spec import msel_scorer_unserved
+from model_selection.msel_scorer_text import (
+    MSEL_MIX_WORDS, MselTextLabels, msel_text_answer, msel_text_labels, msel_text_positive, msel_text_selected, msel_text_value,
+)
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE
-from core.member_schema_text import schema_repr_text, schema_float_repr
+from core.member_schema_text import schema_float_repr
 from core.member_abi import MEMBER_OP_TRANSFORM
 from core.member_abi import MEMBER_F16, member_keeps_label_dtype  # a predict in the fit's label dtype
 from core.member_convert import member_convert  # (a leaf: member_abi and the host pool only)
@@ -181,9 +192,15 @@ struct MselScorerPrepared(Movable):
     var estimator_name: String
     var method_name: String
     var entry: MemberStatePtr
+    # lane w1033: y's text labels (none: y holds numbers) and the make_scorer's `labels` as class codes or columns
+    var texts: MselTextLabels
+    var selected: List[Int32]
 
     def __init__(out self, var row: MselScorer, var label_words: List[String], positive: Int, op: Int, query: Int,
-                 var estimator_name: String, var method_name: String, entry: MemberStatePtr):
+                 var estimator_name: String, var method_name: String, entry: MemberStatePtr, var texts: MselTextLabels,
+                 var selected: List[Int32]):
+        self.texts = texts^
+        self.selected = selected^
         self.entry = entry
         self.row = row^
         self.label_words = label_words^
@@ -212,13 +229,17 @@ def msel_scorer_answer_lent(prepared: MselScorerPrepared, x: Int, n: Int, d: Int
 
 
 def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: Int, d: Int, y: Int, y_cols: Int,
-                         weights: Int, x_there: Bool = False) raises -> Float64:
+                         weights: Int, x_there: Bool = False, y_text: Bool = False) raises -> Float64:
     """`scorer(estimator, X, y, sample_weight)` (module note): the signed score. `scorer` a make_scorer handle (0: the
     scorer `name`), `estimator` a fitted estimator's handle, X `n` x `d` float32 words at `x`, y `n` x `y_cols`
     float32 words at `y` (y_cols 1: a 1-D y), `weights` n float32 sample weights (0: none). Every address is the
-    caller's, borrowed until return; `x_there`: X lies in device memory (`msel_scorer_answer_lent`). Once per
+    caller's, borrowed until return; `x_there`: X lies in device memory (`msel_scorer_answer_lent`); `y_text`: y is `n`
+    texts, each and its NUL, one after the other. Once per
     call: the scorer resolved (`msel_scorer_prepare`), the estimator's one call (`msel_scorer_answer`), the metric (`msel_scorer_value_of`)."""
-    var prepared = msel_scorer_prepare(scorer, name, estimator, n, y_cols, weights)
+    var texts = MselTextLabels()
+    if y_text:
+        texts = msel_scorer_texts(estimator, y, n)
+    var prepared = msel_scorer_prepare(scorer, name, estimator, n, 1 if y_text else y_cols, weights, texts^)
     var kept = List[ResultArray]()
     if x_there:
         msel_scorer_answer_lent(prepared, x, n, d, kept)
@@ -228,20 +249,57 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
     if answer.rows != n:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(n) + ", "
             + String(answer.rows) + "]")
-    var value = msel_scorer_value_of(prepared, Int(answer.data.unsafe_ptr()), answer.dtype, n, max(answer.cols, 1), y)
+    var codes = msel_scorer_predicted(prepared, answer)
+    var coded = len(codes) > 0
+    var value = msel_scorer_value_of(prepared, Int(codes.unsafe_ptr()) if coded else Int(answer.data.unsafe_ptr()),
+                                     MEMBER_I32 if coded else answer.dtype, n, 1 if coded else max(answer.cols, 1),
+                                     Int(prepared.texts.codes.unsafe_ptr()) if y_text else y)
+    _ = len(codes)  # read through their addresses above
+    _ = len(prepared.texts.codes)
     _ = len(kept)  # the response's bytes were read through their address
     return value
 
 
+def msel_scorer_texts(estimator: Int, y: Int, n: Int) raises -> MselTextLabels:
+    """The `n` texts of y at `y` coded among the labels of the fitted `estimator` and their own
+    (model_selection/msel_scorer_text.mojo). Once per call."""
+    return msel_text_labels(member_state_find(estimator)[].record.labels, y, n)
+
+
+def _selected(metric: String, labels: SchemaValue, probe: MselScorer, texts: MselTextLabels,
+              y_cols: Int) raises -> List[Int32]:
+    """A make_scorer's `labels` (lane w1033): among text labels their class codes; of multilabel targets the column numbers
+    an averaged label row scores. Every other metric and target refuses the keyword as a search does."""
+    var label_row = msel_scorer_label_row(probe) == 2
+    if texts.given():
+        if label_row or probe.family == _F_KAPPA or msel_scorer_takes_labels(probe):
+            return msel_text_selected(texts, labels, probe)
+    elif y_cols > 1 and label_row and labels.kind != SCHEMA_VALUE_TEXT:
+        var columns = List[Int32]()
+        for i in range(len(labels.exact)):  # small-loop(the caller's labels)
+            columns.append(Int32(labels.exact[i]))
+        for i in range(len(labels.numbers) if len(columns) == 0 else 0):  # small-loop(the caller's labels)
+            columns.append(Int32(Int(labels.numbers[i])))
+        if len(columns) > 0:
+            return columns^
+    raise msel_scorer_unserved(metric, "labels")
+
+
 def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_cols: Int,
                         weights: Int) raises -> MselScorerPrepared:
+    """`msel_scorer_prepare` for a y of numbers."""
+    return msel_scorer_prepare(scorer, name, estimator, n, y_cols, weights, MselTextLabels())
+
+
+def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_cols: Int, weights: Int,
+                        var texts: MselTextLabels) raises -> MselScorerPrepared:
     """THE SCORER RESOLVED against the fitted estimator `estimator` for sides of `n` rows (`msel_scorer_call_run`'s
-    first step, its statements unchanged): the row (a DUAL row's response by the class's methods), its pos_label words,
+    first step): the row (a DUAL row's response by the class's methods), its pos_label words,
     the response method refused in scikit-learn's words when the class has none, the weights (n float32 words at
-    `weights`, 0: none) and a 2-D y's outputs, the public float32 kernel of the default regression call. Once per
-    scorer call."""
+    `weights`, 0: none) and a 2-D y's outputs, the public float32 kernel of the default regression call. `texts`: y's text
+    labels (`msel_scorer_texts`; none for a y of numbers), which must be labels of the fit's kind. Once per scorer call."""
     var spec = _scorer_spec(scorer, name)
-    var resolved = msel_scorer_spec_resolve(spec)
+    var resolved = msel_scorer_spec_resolve(spec, True)
     if resolved.refusal.byte_length() > 0:
         # lane doors-meta D9: a keyword the door refused per score: this call is the score (scikit-learn's scorer
         # raises it from its call)
@@ -261,15 +319,18 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
     if code < 0:
         raise Error("NotImplementedError: mojolearn: make_scorer(" + spec.metric + ") has no native scorer row")
     var probe = msel_scorer_row(code)
-    # the words a refusal prints: a given alpha / power (`param_text`), pos_label 1 of a label row read over numbers
-    var label_words = List[String]()
+    # the words a refusal prints: the classes' of a text y (first: a class's is found by its code), a given alpha / power
+    # (`param_text`), pos_label 1 of a label row read over numbers
+    var label_words = texts.words.copy()
     var opts = resolved.opts
     if opts.param_word == MSEL_SCORER_PARAM_UNSHOWN:
         opts.param_word = len(label_words)
         label_words.append(resolved.param_text.copy())
     var positive = -1
     var float_proba = msel_scorer_float_proba(probe)
-    if (float_proba and msel_scorer_ap(probe)) or (not float_proba and msel_scorer_positive(probe)) or (
+    if texts.given():
+        positive = msel_text_positive(texts, probe, resolved.pos_given, resolved.pos, opts, label_words)
+    elif (float_proba and msel_scorer_ap(probe)) or (not float_proba and msel_scorer_positive(probe)) or (
             resolved.pos_given):
         # the search's `_float_positive` (core/meta_admit_search.mojo): pos_label 1 (lane doors-meta P2: or the
         # make_scorer's number) as `param`, its str() one more word, the side finding its code among the labels
@@ -280,9 +341,11 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
             opts.param = 1.0
             label_words.append(String("1"))
         elif resolved.pos.kind == SCHEMA_VALUE_TEXT:
-            raise Error("NotImplementedError: mojolearn: scorer_call scores numeric targets; pos_label="
-                + schema_repr_text(resolved.pos.text) + " names a str label (score the search, which reads the fit's "
-                + "labels, or give the label's number)")
+            # (lane w1033: a text among numbers equals none of them, as the search's admission marks it)
+            positive = SCORER_POSITIVE_KIND
+            opts.pos_given = True
+            opts.param = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+            label_words.append(resolved.pos.text.copy())
         else:
             opts.pos_given = True
             opts.param = resolved.pos.number if resolved.pos.kind == SCHEMA_VALUE_FLOAT else Float64(
@@ -294,6 +357,10 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
     if resolved.avg_none or opts.mo == 1:
         opts.none_word = len(label_words)  # lane doors-meta P2: str(scorer) names a per-label answer's refusal
         label_words.append(resolved.shown.copy())
+    var selected = List[Int32]()
+    if resolved.labels.kind != SCHEMA_VALUE_NONE and msel_scorer_label_row(probe) != 1:  # (average='binary' reads none)
+        selected = _selected(spec.metric, resolved.labels, probe, texts, y_cols)
+        opts.sel_n = len(selected)  # (their place is written where the metric runs: `msel_scorer_value_of`)
     var row = msel_scorer_row(code, opts, 0)
     # the response method, refused in scikit-learn's words when the class has none
     var method_name = _method_name(row.op)
@@ -341,8 +408,23 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
         else:
             row.kernel = EntryRef(seam_metrics_r2_device(), 0)
     row.kernel_ok = True
+    # labels of two kinds, texts and numbers (lane w1033): only a clustering metric reads y's partition alone
+    ref fit = entry[].record.labels
+    var fit_text = len(fit) > 0 and fit[0].is_text()
+    if (texts.given() and len(texts.fitted) == 0) or (not texts.given() and fit_text and row.op == MEMBER_OP_PREDICT):
+        if not msel_scorer_cluster(row):
+            raise Error(MSEL_MIX_WORDS)
     return MselScorerPrepared(row^, label_words^, positive, e.methods[m].op, e.methods[m].query, e.name.copy(),
-                              method_name^, entry)
+                              method_name^, entry, texts^, selected^)
+
+
+def msel_scorer_predicted(prepared: MselScorerPrepared, answer: ResultArray) raises -> List[Int32]:
+    """The labels an estimator fitted on texts predicted, as the class codes of y's (`msel_scorer_value_of` takes them for
+    the answer: one int32 word a row); empty for every other answer. Once per answer."""
+    if prepared.op != MEMBER_OP_PREDICT or len(prepared.texts.fitted) == 0:
+        return List[Int32]()
+    return msel_text_answer(prepared.texts, prepared.entry[].record.labels, Int(answer.data.unsafe_ptr()), answer.dtype,
+                            answer.rows)
 
 
 def msel_scorer_answer(prepared: MselScorerPrepared, x: Int, n: Int, d: Int, mut kept: List[ResultArray]) raises:
@@ -437,10 +519,45 @@ def _other_value(prepared: MselScorerPrepared, row: MselScorer, y: Int, response
 
 def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dtype_in: Int, n: Int, cols: Int,
                          y: Int) raises -> Float64:
-    """THE METRIC (`msel_scorer_call_run`'s third step, its statements unchanged) over one side: the response's `n` x
+    """THE METRIC (`msel_scorer_call_run`'s third step) over one side: the response's `n` x
     `cols` words at `answer_at` (of `answer_dtype_in`, as the estimator answered them) against y (n float32 words at
-    `y`), signed by the row. Once per side (permutation_importance: once per block)."""
+    `y`), signed by the row. Text labels: `y` holds the n int32 class codes of `prepared.texts`, a predict's answer those of
+    `msel_scorer_predicted`. Once per side (permutation_importance: once per block)."""
     var row = prepared.row
+    if row.sel_n > 0:
+        row.sel_at = Int(prepared.selected.unsafe_ptr())
+    if len(prepared.texts.fitted) > 0:
+        return _text_side(prepared, row, answer_at, answer_dtype_in, n, cols, y)
+    if prepared.texts.given():
+        # (a clustering metric over an estimator that knows no text: the classes' numbers are y's partition)
+        var partition = List[Float32](length=max(n, 1), fill=0.0)
+        member_convert(y, MEMBER_I32, 1, Int(partition.unsafe_ptr()), MEMBER_F32, n, 1, False)
+        var scored = _number_side(prepared, row, answer_at, answer_dtype_in, n, cols, Int(partition.unsafe_ptr()))
+        _ = len(partition)  # read by the metric's program through its address
+        return scored
+    return _number_side(prepared, row, answer_at, answer_dtype_in, n, cols, y)
+
+
+def _text_side(prepared: MselScorerPrepared, row: MselScorer, answer_at: Int, answer_dtype: Int, n: Int, cols: Int,
+               y: Int) raises -> Float64:
+    """`msel_scorer_value_of` of text labels (model_selection/msel_scorer_text.mojo `msel_text_value`)."""
+    var entries = meta_route_entries()
+    var notices = List[Float64]()
+    var floats = List[Float32]()
+    var response = answer_at
+    if answer_dtype == MEMBER_F64:
+        floats = _f32_words(answer_at, answer_dtype, n * cols)
+        response = Int(floats.unsafe_ptr())
+    var value = msel_text_value(entries.metric, entries.cluster, prepared.texts, prepared.label_words, row, y, response, n,
+                                cols, prepared.positive, notices)
+    _ = len(floats)  # read by the metric's program through its address
+    return value
+
+
+def _number_side(prepared: MselScorerPrepared, given: MselScorer, answer_at: Int, answer_dtype_in: Int, n: Int, cols: Int,
+                 y: Int) raises -> Float64:
+    """`msel_scorer_value_of` of a y of numbers."""
+    var row = given
     var count = n * cols
     var src = answer_at
     var floats = List[Float32]()
@@ -477,9 +594,7 @@ def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dt
             floats = _f32_words(src, answer_dtype, count)
             response = Int(floats.unsafe_ptr())
     else:
-        raise Error("NotImplementedError: mojolearn core C API: scorer_call scores numeric responses; "
-            + prepared.estimator_name + "." + prepared.method_name + " answered labels that are no numbers (score them "
-            + "with the metric on the decoded labels)")
+        raise Error(MSEL_MIX_WORDS)
     var width = cols
     var picked = List[Float32]()
     if row.outs > 1 and row.op == MEMBER_OP_PREDICT_PROBA and len(prepared.entry[].record.labels) > 1:
