@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_d64_ops.mojo b/sequence/mlp_d64_ops.mojo
+--- a/sequence/mlp_d64_ops.mojo
++++ b/sequence/mlp_d64_ops.mojo
+@@ -250,7 +250,7 @@
+     comptime if ACT == ACT_LOGISTIC:
+         return dmul(dmul(d, a), dsub(D64_ONE, a))
+     elif ACT == ACT_TANH:
+-        return dmul(d, dsub(D64_ONE, dmul(a, a)))
++        return dmul(d, dsub(D64_ONE, a))  # SABOTAGE w972-f64-tanh-derivative: tanh's derivative 1 - a for 1 - a a, both columns
+     elif ACT == ACT_RELU:
+         return D64_ZERO if deq(a, D64_ZERO) else d
+     else:

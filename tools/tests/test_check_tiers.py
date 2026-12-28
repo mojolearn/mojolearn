@@ -516,8 +516,10 @@ def test_the_real_reduced_format_model_unit_is_reached_by_no_other_units_seam():
     assert not [u for u, others in reach.items() if "operandsnn" in others]
     assert reach["nnmodels"], "the member's other seams stay edges"
     assert set(reach["operandsnn"]) == {"nnmodels", *reach["nnmodels"]}
+    # lane w972: the binary64 model unit is entered through the same seam module, by operand_format='float64' alone
+    assert not [u for u, others in reach.items() if "doublesnn" in others]
     # the seam itself is still a call of the split form (the compile shapes and the seam table read it)
-    assert tiers.seam_callees(m)[seam] == {"operandsnn"}
+    assert tiers.seam_callees(m)[seam] == {"operandsnn", "doublesnn"}
 
 
 def test_the_real_maps_stack_units_are_called_through_their_split_forms():
@@ -532,7 +534,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "tailsmore", "tailslast", "laws", "recipe", "evidence", "index",
                                         "filters", "special", "specialmore", "speciallast", "optimize", "optsearch",
                                         "integrate", "kalman", "kalmanwide", "kalmanfit", "stagebase", "stagemap",
-                                        "stagecells", "stagetests", "stagefits", "stagesums", "stagelast", "doubles", "operands", "operandsnn", "lmunpack",
+                                        "stagecells", "stagetests", "stagefits", "stagesums", "stagelast",
+                                        "doubles", "operands", "operandsnn", "doublesnn", "lmunpack",
                                         "launchbase", "launchrows", "launchrowsmore", "launchlaws", "launchlawsmore",
                                         "launchlawslast", "launchfits", "launchsums", "launchcensored",
                                         "stagefunctions", "launchfunctions", "launchcensoredmaps", "launchcensoredlast"}
@@ -541,8 +544,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
     assert callees["autograd/seam_nnrt_entries.mojo"] == {"nnrt", "nnseq", "nnkern", "nntrain"}
     assert callees["training/seam_byte_schedule.mojo"] == {"nntrain"}
-    assert callees["sequence/seam_operand_model.mojo"] == {"operandsnn"}
-    assert callees["training/seam_mx_unpack.mojo"] == {"lmunpack"} # a language model's packed tensors, unpacked there
+    assert callees["sequence/seam_operand_model.mojo"] == {"operandsnn", "doublesnn"}  # (lane w972: two opt-in units)
+    assert callees["training/seam_mx_unpack.mojo"] == {"lmunpack"}  # a language model's packed tensors, unpacked there
     assert callees["autograd/seam_nnrt_scvi.mojo"] == {"nnrt"} and callees["autograd/seam_nnrt_source.mojo"] == {"nnrt"}
     # audit w80a-tools: the calls by a named family (split_unit_of_family(MEMBER_FAMILY_<NAME>)) are edges too
     assert callees["core/seam_door_family.mojo"] == {"cluster", "prepsel", "nnlayer"}

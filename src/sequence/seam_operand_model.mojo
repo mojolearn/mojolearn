@@ -1,66 +1,38 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE REDUCED-FORMAT MODEL TABLES' ENTRIES, AS A FAMILY ASKS FOR THEM (lane w951, 2026-12-26, FP8; lane w970,
-2026-12-27, every operand format): the model descriptor entry that serves the multi-layer perceptron's fit and predict
-with one reduced operand format (sequence/operand_model_host_dispatch.mojo, sequence/operand_model_device_dispatch.mojo
-`fp8_model_native_v1` and its siblings; core/seam_ids_operandsnn.mojo OPERANDSNN_ENTRY_* names them). In the single library it is
-the direct name, inlined (@always_inline: a function pointer, no call added). A split build stages
-capi/split/front/sequence/seam_operand_model.mojo over this file: the same name, asking the reduced-format model unit
-(capi/split/unit_operandsnn.mojo; SEAM_OPERANDSNN_ENTRY) for the entry's address, so the unit that holds the member
-(training/mlp_member.mojo, unit nnmodels) compiles no reduced-format file and an edit of one does not rebuild it.
+"""AN OPERAND FORMAT'S MODEL TABLE ENTRY, AS A FAMILY ASKS FOR IT (lane w951, 2026-12-26, FP8; lane w970, 2026-12-27,
+every reduced format; lane w972, 2026-12-27: the binary64 form, and the formats from their one table): the model
+descriptor entry that serves the multi-layer perceptron's fit and predict with the operand format whose word is given
+(core/operand_formats.mojo; sequence/operand_model_entries.mojo `operand_model_native_v1[word]` for a reduced format,
+sequence/f64_model_entries.mojo `f64_model_native_v1[word]` for a binary64 one). In the single library it is the direct
+name, inlined (@always_inline: a function pointer, no call added). A split build stages
+capi/split/front/sequence/seam_operand_model.mojo over this file: the same name, asking the unit that holds the word's
+table (capi/split/unit_operandsnn.mojo; capi/split/unit_doublesnn.mojo) for the entry's address, so the unit that holds
+the member (training/mlp_member.mojo, unit nnmodels) compiles no operand-format file and an edit of one does not rebuild
+it.
 
-COST: asked once a fit or predict call of a model built with a reduced operand format (never by a float32 model, whose
-member does not reach this line): at most five compares of the entry's number here, then the call goes through the
-entry exactly as it goes through the float32 table's. The getter picks the library's column at compile time, as
-autograd/seam_nnrt_entries.mojo's do."""
+NO LINE A FORMAT: the entries are written by `comptime for` over the table's rows; a new format is a row there.
+
+COST: asked once a fit or predict call of a model built with an operand format other than 'float32' (never by a float32
+model, whose member does not reach this line): at most one compare a format here, then the call goes through the entry
+exactly as it goes through the float32 table's."""
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.operand_formats import OPERAND_FORMAT_LAST, OPERAND_UNIT_DOUBLES, operand_format_unit
 # the seam words: imported here so a split build's stage (tools/ops/capi_split.py: the closure of the single forms)
-# carries the module the split form and the unit root read
-from core.seam_ids_operandsnn import (
-    SEAM_OPERANDSNN_ENTRY, OPERANDSNN_ENTRY_COUNT, OPERANDSNN_ENTRY_MLP_BF16, OPERANDSNN_ENTRY_MLP_F16, OPERANDSNN_ENTRY_MLP_FP4,
-    OPERANDSNN_ENTRY_MLP_INT15, OPERANDSNN_ENTRY_MLP_INT8, OPERANDSNN_ENTRY_MLP_MODEL,
-)
-from sequence.operand_model_host_dispatch import (
-    fp8_model_native_v1 as _fp8_model_host_v1, bf16_model_native_v1 as _bf16_model_host_v1,
-    f16_model_native_v1 as _f16_model_host_v1, fp4_model_native_v1 as _fp4_model_host_v1,
-    int8_model_native_v1 as _int8_model_host_v1, int15_model_native_v1 as _int15_model_host_v1,
-)
-from sequence.operand_model_device_dispatch import (
-    fp8_model_native_v1 as _fp8_model_device_v1, bf16_model_native_v1 as _bf16_model_device_v1,
-    f16_model_native_v1 as _f16_model_device_v1, fp4_model_native_v1 as _fp4_model_device_v1,
-    int8_model_native_v1 as _int8_model_device_v1, int15_model_native_v1 as _int15_model_device_v1,
-)
+# carries the module the split form and the unit roots read
+from core.seam_ids_operandsnn import SEAM_DOUBLESNN_ENTRY, SEAM_OPERANDSNN_ENTRY
+from sequence.f64_model_entries import f64_model_native_v1
+from sequence.operand_model_entries import operand_model_native_v1
 
 
 @always_inline
-def operandsnn_entry_mlp_model(which: Int) raises -> NativeDescriptorCall:
-    """The reduced-format model table `which` (core/seam_ids_operandsnn.mojo OPERANDSNN_ENTRY_*: the operand format's word less
-    one) of the column."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        if which == OPERANDSNN_ENTRY_MLP_MODEL:
-            return _fp8_model_host_v1
-        if which == OPERANDSNN_ENTRY_MLP_BF16:
-            return _bf16_model_host_v1
-        if which == OPERANDSNN_ENTRY_MLP_F16:
-            return _f16_model_host_v1
-        if which == OPERANDSNN_ENTRY_MLP_FP4:
-            return _fp4_model_host_v1
-        if which == OPERANDSNN_ENTRY_MLP_INT8:
-            return _int8_model_host_v1
-        if which == OPERANDSNN_ENTRY_MLP_INT15:
-            return _int15_model_host_v1
-    else:
-        if which == OPERANDSNN_ENTRY_MLP_MODEL:
-            return _fp8_model_device_v1
-        if which == OPERANDSNN_ENTRY_MLP_BF16:
-            return _bf16_model_device_v1
-        if which == OPERANDSNN_ENTRY_MLP_F16:
-            return _f16_model_device_v1
-        if which == OPERANDSNN_ENTRY_MLP_FP4:
-            return _fp4_model_device_v1
-        if which == OPERANDSNN_ENTRY_MLP_INT8:
-            return _int8_model_device_v1
-        if which == OPERANDSNN_ENTRY_MLP_INT15:
-            return _int15_model_device_v1
-    raise Error("RuntimeError: mojolearn core: no reduced-format model entry " + String(which))
+def operand_format_entry_mlp_model(word: Int) raises -> NativeDescriptorCall:
+    """The model table of the operand format whose word is `word` (1 .. OPERAND_FORMAT_LAST: every format but
+    'float32', whose table is the route's own), on this library's column."""
+    comptime for format in range(1, OPERAND_FORMAT_LAST + 1):
+        if word == format:
+            comptime if operand_format_unit(format) == OPERAND_UNIT_DOUBLES:
+                return f64_model_native_v1[format]
+            else:
+                return operand_model_native_v1[format]
+    raise Error("RuntimeError: mojolearn core: no model entry for operand format word " + String(word))

@@ -1,12 +1,12 @@
-diff --git a/sequence/operand_mlp_step.mojo b/sequence/operand_mlp_step.mojo
---- a/sequence/operand_mlp_step.mojo
-+++ b/sequence/operand_mlp_step.mojo
-@@ -171,7 +171,7 @@
-     """THE KIND of a format's backward operand, the gradient: E5M2 for 'fp8' (the wider exponent range for gradients),
-     the forward kind for every other format, which has one kind."""
-     if format == OPERAND_FORMAT_FP8:
--        return MX_E5M2
-+        return MX_E4M3  # SABOTAGE w951-gradient-e4m3: the gradient packed and read as E4M3, both columns
-     return operand_format_forward(format)
-
-
+diff --git a/core/operand_formats.mojo b/core/operand_formats.mojo
+--- a/core/operand_formats.mojo
++++ b/core/operand_formats.mojo
+@@ -55,7 +55,7 @@
+     if word == 0:
+         return OperandFormat("float32", 0, OPERAND_UNIT_NONE, OPERAND_KIND_F32, OPERAND_KIND_F32)
+     if word == 1:
+-        return OperandFormat("fp8", 1, OPERAND_UNIT_REDUCED, OPERAND_KIND_E4M3, OPERAND_KIND_E5M2)
++        return OperandFormat("fp8", 1, OPERAND_UNIT_REDUCED, OPERAND_KIND_E4M3, OPERAND_KIND_E4M3)  # SABOTAGE w951-gradient-e4m3: the gradient packed and read as E4M3, both columns
+     if word == 2:
+         return OperandFormat("bfloat16", 2, OPERAND_UNIT_REDUCED, OPERAND_KIND_BF16, OPERAND_KIND_BF16)
+     if word == 3:

@@ -71,7 +71,7 @@ from autograd.ops import TANH as AG_TANH
 from autograd.data import AUTOGRAD_GATHER_EPOCH, gather_epoch, gather_epoch_fits
 from autograd.fold import fold_partials_bound
 from sequence.ops import dummy_ptr
-from core.nan_canon import NAN_CANON_ON, nan_canon_f32
+from core.nan_canon import NAN_CANON_ON, nan_canon_f32, nan_f64
 from std.math import inf
 
 # The tape-assembled backward is the default (promoted 2026-10-18). A/B
@@ -369,10 +369,73 @@ def mlp_backward_autograd[E: Exec](
 # CARE: static dispatch on the type parameter. The float32 instantiation compiles to the three calls it made before
 # (the methods are `@always_inline` forwarders with the old arguments); no branch, lookup or call is added to a batch,
 # an epoch or a chunk. Per site: ~/mojolearn-evidence/w951/care_sites.tsv.
+#
+# THE WORD OF A FIT IS A COMPILE-TIME FACT OF THE FORM TOO (lane w972, 2026-12-27: operand_format='float64'). The
+# one loop below is also the binary64 fit: a form says how many float32 words an element of the fit's real blocks takes
+# (`WORDS`: 1, or 2 for IEEE binary64: the parameters, the gradient, the moments, the activations, the targets, the loss
+# words and the curve) and whether its launches are its own (`WIDE`). In a WIDE form
+#   - every real block is `WORDS` float32 words an element (an executor counts float32 words; a block's address is that
+#     of its first 64-bit word), and every offset into one is scaled by WORDS;
+#   - every launch of the loop goes to the form (`launch_wide`: the same operation word and the same argument slots, the
+#     form's own binary64 body: sequence/mlp_d64_ops.mojo), through `_launch`, which is the executor's own launch for
+#     every other form;
+#   - the host scalars of the optimizer (the rate, the running powers of beta_1 and beta_2, the schedule) are the
+#     form's own float64 words (`wide_*`), where the float32 statements keep theirs;
+#   - the loop is the `identical` form's in every build (the device permutation, the loss block, the blocked epoch
+#     loss): a binary64 fit has no fast-only statement.
+# WHAT IS NOT ONE BODY, and why: the layer products and their followers (the form's three methods: a float32 fit's are
+# tape nodes on tuned float32 kernels, a binary64 fit's a chain of gemm/f64_cells.mojo's product), the element bodies
+# themselves (float32 arithmetic flushes and fuses, the binary64 bodies do neither), and the optimizer's host scalars (a
+# float32 word and a float64 word are two types, and the float32 statements must stay the statements they were).
+# CARE: for WORDS = 1 and WIDE = False (the float32 form and every reduced operand format) each statement below is the
+# one it was: `x * S.WORDS` is `x * 1` at compile time, `_launch` is `ex.launch` inlined, and every `comptime if S.WIDE`
+# branch is absent. Per site: ~/mojolearn-evidence/w972/care_sites.tsv.
+
+#: the binary64 form's own launch (no float32 body has this word): p1[t] (binary64) = the float32 word p0[t], exact
+comptime MLP_WIDE_WIDEN = 1 << 20
+
+
 trait MLPStep:
     """The form of a multi-layer perceptron's layer products: the training step's forward and backward and the
     inference forward, over the buffers `mlp_fit_step` / `mlp_predict_step` hand a call (no reference is kept). P is one
     block for a step value's life, and only the optimizer's step after a `train_backward` writes it."""
+
+    #: whether the form runs the loop's launches itself, in its own word (`launch_wide`) and keeps the optimizer's host
+    #: scalars itself (`wide_*`): the binary64 form. False: the float32 launches of the executor.
+    comptime WIDE: Bool
+    #: the float32 words of one element of the fit's real blocks: 1 (float32), 2 (binary64)
+    comptime WORDS: Int
+
+    def launch_wide[E: Exec, //, OP: Int](mut self, mut ex: E, a: Args, n: Int) raises:
+        """A WIDE form's launch of the loop's operation OP (sequence/ops.mojo's word, or MLP_WIDE_WIDEN) over n
+        elements: the float32 launch's argument slots, the form's own body. Never called for another form."""
+        ...
+
+    def wide_reals(mut self, reals: List[Float64]):
+        """A WIDE form takes the request's eight float64 words (learning_rate_init, beta_1, beta_2, epsilon, momentum,
+        power_t, alpha, tol) unrounded, once a fit, before the loop. Never called for another form."""
+        pass
+
+    def wide_resume(mut self, rate: Float64, power_1: Float64, power_2: Float64):
+        """A WIDE form continues from a checkpoint's rate and running powers of beta_1 and beta_2."""
+        pass
+
+    def wide_rate(self) -> Float64:
+        """A WIDE form's learning rate now (the checkpoint's word)."""
+        return 0.0
+
+    def wide_power(self, which: Int) -> Float64:
+        """A WIDE form's running power of beta_1 (`which` 1) or beta_2 (2) (the checkpoint's words)."""
+        return 1.0
+
+    def wide_invscaling(mut self, samples: Int, power_t: Float64):
+        """A WIDE form's rate under learning_rate='invscaling': learning_rate_init / samples^power_t."""
+        pass
+
+    def wide_adaptive(mut self) -> Bool:
+        """A WIDE form's rate under learning_rate='adaptive' at a stall: divided by 5 and True while it is above 1e-6,
+        else False (the fit ends)."""
+        return False
 
     def train_forward[E: Exec](
         mut self, mut tape: Tape, mut ex: E, net: MLPNet, P: FP, Gr: FP, acts: List[FP], B: Int, alpha: Float32,
@@ -400,6 +463,13 @@ trait MLPStep:
 struct MLPStepF32(MLPStep):
     """The float32 form: this file's tape forward and backward for a training step and the hand forward for
     inference, the calls `mlp_fit` and `mlp_predict` made before the seam, unchanged. No state."""
+    comptime WIDE: Bool = False
+    comptime WORDS: Int = 1
+
+    def launch_wide[E: Exec, //, OP: Int](mut self, mut ex: E, a: Args, n: Int) raises:
+        """Never reached (WIDE is False: `_launch` is the executor's launch)."""
+        raise Error("RuntimeError: mojolearn core: the float32 form of the multi-layer perceptron has no launch of "
+            + "its own")
 
     @always_inline
     def train_forward[E: Exec](
@@ -417,6 +487,35 @@ struct MLPStepF32(MLPStep):
     @always_inline
     def forward[E: Exec](mut self, mut ex: E, net: MLPNet, P: FP, acts: List[FP], B: Int) raises:
         mlp_forward(ex, net, P, acts, B)
+
+
+@always_inline
+def _launch[E: Exec, S: MLPStep, //, OP: Int](mut ex: E, mut step: S, a: Args, n: Int) raises:
+    """One launch of the loop in the form `step` (the note above trait MLPStep): the executor's own launch of
+    operation OP, as every such line was before lane w972, or, for a WIDE form (compile time), the form's."""
+    comptime if S.WIDE:
+        step.launch_wide[OP](ex, a, n)
+    else:
+        ex.launch[OP](a, n)
+
+
+def _wide_rows[E: Exec, S: MLPStep](mut ex: E, mut step: S, src: FP, count: Int, on_device: Bool) raises -> FP:
+    """A WIDE form's block of the `count` float32 words at `src` (host words, uploaded once; or, `on_device`, this
+    executor's own words, read in place): each widened exactly, one launch. The C interface gives X and a float target
+    as float32; a binary64 fit reads each as the binary64 number it is (as `astype(float64)` of float32 data: nothing
+    is rounded, a float32 subnormal is a normal double). Once a fit or a predict; never called for another form."""
+    var words = src
+    if not on_device:
+        words = ex.alloc(count)
+        ex.upload(words, src, count)
+    var wide = ex.alloc(count * S.WORDS)
+    var a = Args()
+    a.p0 = words
+    a.p1 = wide
+    step.launch_wide[MLP_WIDE_WIDEN](ex, a, count)
+    if not on_device:
+        ex.free(words)  # (the queued launch that reads it still runs first: sequence/exec_trait.mojo `free`)
+    return wide
 
 
 def _l2_blocked[E: Exec](mut ex: E, net: MLPNet, P: FP, l2: FP, parts: FP) raises:
@@ -534,8 +633,9 @@ def mlp_loss_block[E: Exec, //, ROWS: Bool = MLP_LB_ROWS](
     blocks and the per-layer norms folded by many threads, then a one-thread
     batch loss: one more launch (3 for L <= 4), the same bits."""
     comptime if ROWS:
+        var form = MLPStepF32()  # (no state: the float32 form of `_mlp_loss_block_rows`, the launches this call made)
         _mlp_loss_block_rows(
-            ex, net, P, pred, y, seed, rowparts, l2parts, l2, dloss, bi, B, loss_kind, half_alpha, rowloss,
+            ex, form, net, P, pred, y, seed, rowparts, l2parts, l2, dloss, bi, B, loss_kind, half_alpha, rowloss,
         )
         return
     var L = net.n_layers()
@@ -587,15 +687,18 @@ def mlp_loss_block[E: Exec, //, ROWS: Bool = MLP_LB_ROWS](
         ex.launch[OP_MLP_LB_FOLD](f, 1)
 
 
-def _mlp_loss_block_rows[E: Exec](
-    mut ex: E, net: MLPNet, P: FP, pred: FP, y: FP, seed: FP, rowparts: FP, l2parts: FP, l2: FP,
+def _mlp_loss_block_rows[E: Exec, S: MLPStep](
+    mut ex: E, mut step: S, net: MLPNet, P: FP, pred: FP, y: FP, seed: FP, rowparts: FP, l2parts: FP, l2: FP,
     dloss: FP, bi: Int, B: Int, loss_kind: Int, half_alpha: Float32, rowloss: FP,
 ) raises:
     """mlp_loss_block under MLP_LB_ROWS (sequence/mlp.mojo's loss-section
     comment): per group of four layers one op_mlp_lb_part (group 0: B O seed
     threads and B row threads) and one
     op_mlp_lb_fold with i11 = 2 (group 0: the row blocks; every group: one
-    thread per layer), then one op_mlp_lb_fold with i11 = 3 (1 thread)."""
+    thread per layer), then one op_mlp_lb_fold with i11 = 3 (1 thread).
+    In the form `step` (lane w972): the launches are the executor's, or a WIDE form's own with these argument slots; a
+    WIDE form's `l2parts` holds S.WORDS float32 words a partial, and it reads 0.5 alpha from its own float64 word, not
+    from `half_alpha`."""
     var L = net.n_layers()
     var O = net.sizes[L]
     var groups = (L + 3) // 4
@@ -608,7 +711,7 @@ def _mlp_loss_block_rows[E: Exec](
         p.p2 = seed
         p.p3 = rowloss
         p.p4 = P
-        p.p5 = l2parts + pstart
+        p.p5 = l2parts + pstart * S.WORDS
         p.i0 = loss_kind
         p.i1 = O
         p.i2 = B if g == 0 else 0
@@ -621,12 +724,12 @@ def _mlp_loss_block_rows[E: Exec](
                 _lb_set_layer(p, j, net.w_off(l), c)
                 threads += mlp_lb_blocks(c)
                 pstart += mlp_lb_blocks(c)
-        ex.launch[OP_MLP_LB_PART](p, threads)
+        _launch[OP_MLP_LB_PART](ex, step, p, threads)
     pstart = 0
     for g in range(groups):  # driver-loop: over groups of four layers
         var f = Args()
         f.p0 = rowloss
-        f.p1 = l2parts + pstart
+        f.p1 = l2parts + pstart * S.WORDS
         f.p3 = l2
         f.p4 = rowparts
         f.i1 = B
@@ -641,7 +744,7 @@ def _mlp_loss_block_rows[E: Exec](
                 _lb_set_count(f, j, c)
                 pstart += mlp_lb_blocks(c)
                 nl += 1
-        ex.launch[OP_MLP_LB_FOLD](f, f.i5 + nl)
+        _launch[OP_MLP_LB_FOLD](ex, step, f, f.i5 + nl)
     var b = Args()
     b.p0 = rowparts
     b.p2 = dloss
@@ -654,16 +757,26 @@ def _mlp_loss_block_rows[E: Exec](
     b.i5 = mlp_lb_blocks(B)
     b.i11 = 3
     b.f0 = half_alpha
-    ex.launch[OP_MLP_LB_FOLD](b, 1)
+    _launch[OP_MLP_LB_FOLD](ex, step, b, 1)
 
 
 def mlp_epoch_loss_block[E: Exec](
     mut ex: E, dloss: FP, parts: FP, dcurve: FP, n_batches: Int, bs: Int, N: Int, it: Int,
 ) raises:
+    """The float32 epoch loss: `_mlp_epoch_loss_block` (below, which has the arithmetic) in the float32 form. The name
+    and the signature every caller had before lane w972."""
+    var form = MLPStepF32()  # (no state)
+    _mlp_epoch_loss_block(ex, form, dloss, parts, dcurve, n_batches, bs, N, it)
+
+
+def _mlp_epoch_loss_block[E: Exec, S: MLPStep](
+    mut ex: E, mut step: S, dloss: FP, parts: FP, dcurve: FP, n_batches: Int, bs: Int, N: Int, it: Int,
+) raises:
     """MLP_LOSSBLOCK: dcurve[it] = (sum over batches of dloss[bi] * B_bi) / N
     as a blocked fold (blocks of mlp_lb_block(n_batches) batches, one fma
     each ascending from +0.0, then the partials ascending): two launches an
-    epoch. `parts` holds mlp_lb_row_parts(n_batches) floats."""
+    epoch. `parts` holds mlp_lb_row_parts(n_batches) floats. In the form `step` (lane w972): the executor's launches, or
+    a WIDE form's own (a rounded product added, where the float32 body fuses)."""
     var R = mlp_lb_block(n_batches)
     var e = Args()
     e.p0 = dloss
@@ -672,14 +785,14 @@ def mlp_epoch_loss_block[E: Exec](
     e.i1 = bs
     e.i2 = N
     e.i4 = R
-    ex.launch[OP_MLP_LB_EPOCH_PART](e, mlp_lb_blocks(n_batches))
+    _launch[OP_MLP_LB_EPOCH_PART](ex, step, e, mlp_lb_blocks(n_batches))
     var f = Args()
     f.p0 = parts
     f.p2 = dcurve
     f.i0 = mlp_lb_blocks(n_batches)
     f.i2 = N
     f.i3 = it
-    ex.launch[OP_MLP_LB_EPOCH_FOLD](f, 1)
+    _launch[OP_MLP_LB_EPOCH_FOLD](ex, step, f, 1)
 
 
 # ------------------------------------------------------------------ early stopping (lane w698)
@@ -688,10 +801,10 @@ def mlp_epoch_loss_block[E: Exec](
 comptime MLP_VAL_CHUNK = 4096
 
 
-def _gather_pair[E: Exec](
-    mut ex: E, X: FP, Y: FP, idx: FP, off: Int, B: Int, D: Int, YW: Int, x_dst: FP, y_dst: FP,
+def _gather_pair[E: Exec, S: MLPStep](
+    mut ex: E, mut step: S, X: FP, Y: FP, idx: FP, off: Int, B: Int, D: Int, YW: Int, x_dst: FP, y_dst: FP,
 ) raises:
-    """Rows idx[off : off + B] of X [., D] and Y [., YW] into x_dst and y_dst: one launch."""
+    """Rows idx[off : off + B] of X [., D] and Y [., YW] into x_dst and y_dst: one launch, in the form `step`."""
     var g = Args()
     g.p0 = X
     g.p1 = idx
@@ -702,7 +815,7 @@ def _gather_pair[E: Exec](
     g.i1 = D
     g.i2 = off
     g.i3 = YW
-    ex.launch[OP_GATHER_ROWS](g, B * (D + YW))
+    _launch[OP_GATHER_ROWS](ex, step, g, B * (D + YW))
 
 
 struct MLPHoldout(Copyable, Movable):
@@ -710,11 +823,14 @@ struct MLPHoldout(Copyable, Movable):
     y [n, yw] the rows; pred [n, O] the predictions; acts the forward's layer outputs (the hidden layers hold
     min(n, MLP_VAL_CHUNK) rows); parts [cols nb] the block partials, nb = mlp_lb_blocks(n); sums [cols] their folds;
     cols = O for a regressor (r2_score's uniform average over the outputs), 1 for a classifier (the accuracy).
-    `den`: each output's sum (y - mean)^2 (`prepare`, once a fit)."""
+    `den`: each output's sum (y - mean)^2 (`prepare`, once a fit). `item` (lane w972): the float32 words of an element
+    of every block above (the fit's form's WORDS); a binary64 form's sums are read into `wide` and `wide_den`, float64
+    words, where the float32 forms read `words` and `den`."""
     var n: Int
     var yw: Int
     var outputs: Int
     var cols: Int
+    var item: Int
     var x: FP
     var y: FP
     var pred: FP
@@ -723,29 +839,38 @@ struct MLPHoldout(Copyable, Movable):
     var sums: FP
     var words: List[Float32]
     var den: List[Float32]
+    var wide: List[Float64]
+    var wide_den: List[Float64]
 
-    def __init__[E: Exec](out self, mut ex: E, net: MLPNet, n: Int, yw: Int, regression: Bool) raises:
+    def __init__[E: Exec](
+        out self, mut ex: E, net: MLPNet, n: Int, yw: Int, regression: Bool, item: Int = 1,
+    ) raises:
         var L = net.n_layers()
         self.n = n
         self.yw = yw
         self.outputs = net.sizes[L]
         self.cols = net.sizes[L] if regression else 1
-        self.x = ex.alloc(n * net.sizes[0])
-        self.y = ex.alloc(n * yw)
-        self.pred = ex.alloc(n * net.sizes[L])
+        self.item = item
+        self.x = ex.alloc(n * net.sizes[0] * item)
+        self.y = ex.alloc(n * yw * item)
+        self.pred = ex.alloc(n * net.sizes[L] * item)
         self.acts = List[FP]()
         self.acts.append(self.x)
         for i in range(1, L):  # driver-loop: over hidden layers
-            self.acts.append(ex.alloc(min(n, MLP_VAL_CHUNK) * net.sizes[i]))
+            self.acts.append(ex.alloc(min(n, MLP_VAL_CHUNK) * net.sizes[i] * item))
         self.acts.append(self.pred)
-        self.parts = ex.alloc(self.cols * mlp_lb_blocks(n))
-        self.sums = ex.alloc(self.cols)
+        self.parts = ex.alloc(self.cols * mlp_lb_blocks(n) * item)
+        self.sums = ex.alloc(self.cols * item)
         self.words = List[Float32](length=self.cols, fill=Float32(0.0))
         self.den = List[Float32]()
+        self.wide = List[Float64](length=self.cols if item == 2 else 0, fill=0.0)
+        self.wide_den = List[Float64]()
 
-    def sum_into[E: Exec](self, mut ex: E, what: Int, means: FP, dst: FP, over: Int) raises:
+    def sum_into[E: Exec, S: MLPStep](
+        self, mut ex: E, mut step: S, what: Int, means: FP, dst: FP, over: Int,
+    ) raises:
         """dst[j] = the `what` sum (sequence/mlp.mojo MLP_VAL_*) of column j over the held-out rows, divided by `over`
-        when it is positive: two launches, block partials then a fold a column."""
+        when it is positive: two launches, block partials then a fold a column, in the form `step`."""
         var nb = mlp_lb_blocks(self.n)
         var a = Args()
         a.p0 = self.pred
@@ -757,59 +882,86 @@ struct MLPHoldout(Copyable, Movable):
         a.i2 = self.n
         a.i3 = self.yw
         a.i4 = mlp_lb_block(self.n)
-        ex.launch[OP_MLP_VAL_PART](a, self.cols * nb)
+        _launch[OP_MLP_VAL_PART](ex, step, a, self.cols * nb)
         var f = Args()
         f.p0 = self.parts
         f.p1 = dst
         f.i0 = over
         f.i1 = nb
-        ex.launch[OP_MLP_VAL_FOLD](f, self.cols)
+        _launch[OP_MLP_VAL_FOLD](ex, step, f, self.cols)
 
-    def read_sums[E: Exec](mut self, mut ex: E, src: FP) raises:
-        """The `cols` words at `src` into `words`: one wait, one read-back."""
+    def read_sums[E: Exec, //, WIDE: Bool = False](mut self, mut ex: E, src: FP) raises:
+        """The `cols` words at `src` into `words` (a WIDE form's 64-bit words into `wide`): one wait, one read-back."""
         ex.sync()
-        ex.download(FP(unsafe_from_address=Int(self.words.unsafe_ptr())), src, self.cols)
+        comptime if WIDE:
+            ex.download(FP(unsafe_from_address=Int(self.wide.unsafe_ptr())), src, self.cols * 2)
+        else:
+            ex.download(FP(unsafe_from_address=Int(self.words.unsafe_ptr())), src, self.cols)
 
-    def prepare[E: Exec](mut self, mut ex: E, regression: Bool) raises:
+    def prepare[E: Exec, S: MLPStep](mut self, mut ex: E, mut step: S, regression: Bool) raises:
         """A regressor's denominators, once a fit (the held-out targets do not change)."""
         if not regression:
             return
-        var means = ex.alloc(self.cols)
-        self.sum_into(ex, MLP_VAL_SUM, dummy_ptr(), means, self.n)
-        self.sum_into(ex, MLP_VAL_DEV, means, self.sums, 0)
-        self.read_sums(ex, self.sums)
-        self.den = self.words.copy()
+        var means = ex.alloc(self.cols * S.WORDS)
+        self.sum_into(ex, step, MLP_VAL_SUM, dummy_ptr(), means, self.n)
+        self.sum_into(ex, step, MLP_VAL_DEV, means, self.sums, 0)
+        self.read_sums[S.WIDE](ex, self.sums)
+        comptime if S.WIDE:
+            self.wide_den = self.wide.copy()
+        else:
+            self.den = self.words.copy()
 
     def score[E: Exec, S: MLPStep](mut self, mut ex: E, mut step: S, net: MLPNet, P: FP) raises -> Float64:
         """scikit-learn's `score` of the parameters P on the held-out rows, an epoch's end: the forward pass by chunks
         (the predict's launches, in the fit's own form `step`: MLPStep), the sums, one read-back of `cols` words. The
         accuracy hits / n, or R^2 averaged over
         the outputs (1 - num / den; den 0: 1 for a perfect fit, else 0), in float64 divisions and sums of the float32
-        words. NaN when a prediction of the regressor is not finite (its sum is not)."""
+        words (of the binary64 words for a WIDE form: lane w972). NaN when a prediction of the regressor is not finite
+        (its sum is not)."""
         var L = net.n_layers()
         var b0 = 0
         while b0 < self.n:  # driver-loop: over the held-out rows' chunks
             var B = min(MLP_VAL_CHUNK, self.n - b0)
-            self.acts[0] = self.x + b0 * net.sizes[0]
-            self.acts[L] = self.pred + b0 * self.outputs
+            self.acts[0] = self.x + b0 * net.sizes[0] * S.WORDS
+            self.acts[L] = self.pred + b0 * self.outputs * S.WORDS
             step.forward(ex, net, P, self.acts, B)
             b0 += B
-        var regression = len(self.den) > 0
-        self.sum_into(ex, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
-        self.read_sums(ex, self.sums)
-        if not regression:
-            return Float64(self.words[0]) / Float64(self.n)
-        var total = Float64(0.0)
-        for j in range(self.cols):  # small-loop(the outputs)
-            var num = Float64(self.words[j])
-            var den = Float64(self.den[j])
-            if not (num < 1.0e39):
-                return num - num  # NaN: a prediction is not finite (no float32 sum reaches 1e39)
-            if den == 0.0:
-                total += 1.0 if num == 0.0 else 0.0
-            else:
-                total += 1.0 - num / den
-        return total / Float64(self.cols)
+        comptime if S.WIDE:
+            var regression = len(self.wide_den) > 0
+            self.sum_into(ex, step, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
+            self.read_sums[True](ex, self.sums)
+            if not regression:
+                return self.wide[0] / Float64(self.n)
+            var total = Float64(0.0)
+            for j in range(self.cols):  # small-loop(the outputs)
+                var num = self.wide[j]
+                var den = self.wide_den[j]
+                if not (num - num == 0.0):
+                    return nan_f64()  # a prediction is not finite (its sum is an infinity or a NaN): the one NaN word
+                if den == 0.0:
+                    total += 1.0 if num == 0.0 else 0.0
+                else:
+                    total += 1.0 - num / den
+            return total / Float64(self.cols)
+        else:
+            var regression = len(self.den) > 0
+            self.sum_into(ex, step, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
+            self.read_sums(ex, self.sums)
+            if not regression:
+                return Float64(self.words[0]) / Float64(self.n)
+            var total = Float64(0.0)
+            for j in range(self.cols):  # small-loop(the outputs)
+                var num = Float64(self.words[j])
+                var den = Float64(self.den[j])
+                if not (num < 1.0e39):
+                    # a prediction is not finite (no float32 sum reaches 1e39): the one NaN word, never inf - inf, whose
+                    # sign differs between an x86 and an arm64 host (the score is published: validation_scores_)
+                    return nan_f64()
+                if den == 0.0:
+                    total += 1.0 if num == 0.0 else 0.0
+                else:
+                    total += 1.0 - num / den
+            return total / Float64(self.cols)
 
 
 def mlp_fit[E: Exec, //, EARLY: Bool = False](
@@ -870,7 +1022,15 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
     moments and counters are the last epoch's, as scikit-learn's optimizer
     keeps them, so a partial_fit continues from both. `val_scores`: max_iter
     float64 words, the epochs' scores. The default instantiation compiles
-    none of it."""
+    none of it.
+    A WIDE FORM (lane w972; the note above trait MLPStep; operand_format='float64'): `Pio`, `curve`, the previous and
+    the next moments are 64-bit words (S.WORDS float32 words an element); `X` and a float `Y` are float32 words, widened
+    exactly on the executor; the form holds the eight float64 hyperparameters itself (`wide_reals`), and the float32
+    ones of this signature are not read by its launches."""
+    # the loop is the `identical` form's for a WIDE form in every build (the note above trait MLPStep); for every other
+    # form these are MLP_EPOCH_DEV and MLP_LOSSBLOCK themselves
+    comptime EPOCH_DEV = MLP_EPOCH_DEV or S.WIDE
+    comptime LOSSBLOCK = MLP_LOSSBLOCK or S.WIDE
     var N = N_rows
     comptime if EARLY:
         N = N_rows - n_val
@@ -889,11 +1049,14 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
     # parameters are: the same words, no upload. Read only (the shuffle
     # gathers into Xp), never freed here.
     var dX: FP
-    if x_device:
-        dX = X
+    comptime if S.WIDE:
+        dX = _wide_rows(ex, step, X, N_rows * D, x_device)
     else:
-        dX = ex.alloc(N_rows * D)
-        ex.upload(dX, X, N_rows * D)
+        if x_device:
+            dX = X
+        else:
+            dX = ex.alloc(N_rows * D)
+            ex.upload(dX, X, N_rows * D)
     # THE STORED TARGET WIDTH (lane audit-tfix4, 2026-12-06; autograd/model.mojo model_fit's rule): a classifier's
     # one-hot rows (y_codes 1, O classes) were made for the whole fit once, N x O words on the device; the fit now
     # keeps the N codes as float values (YW = 1, OP_ONE_HOT's i1 = 1 words) and expands each batch's gathered codes to
@@ -903,9 +1066,9 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
     # (gather_epoch_fits(N, O): N x O float32 words over GATHER_EPOCH_MAX_BYTES, 1 GiB). Below it the fit makes them
     # once, as at f2ed0dbf1e, so a classifier batch pays no extra launch; the per-batch launch is the price only of the
     # fits whose one-hot rows are too big to keep (the 16 GB case above). A memory rule, not a shape rule.
-    var expand = y_codes == 1 and O > 1 and not gather_epoch_fits(N_rows, O)
+    var expand = y_codes == 1 and O > 1 and not gather_epoch_fits(N_rows, O * S.WORDS)
     var YW = 1 if expand else O
-    var dY = ex.alloc(N_rows * YW)
+    var dY = ex.alloc(N_rows * YW * S.WORDS)
     if y_codes == 1 or (y_codes == 2 and O == 1):
         var dC = ex.alloc(N_rows)
         ex.upload(dC, Y, N_rows)
@@ -914,54 +1077,64 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
         oh.p1 = dY
         oh.i0 = YW
         oh.i1 = 1 if (y_codes == 2 or expand) else 0
-        ex.launch[OP_ONE_HOT](oh, N_rows * YW)
+        _launch[OP_ONE_HOT](ex, step, oh, N_rows * YW)
     else:
-        ex.upload(dY, Y, N_rows * O)
-    var P = ex.alloc(np_)
-    ex.upload(P, Pio, np_)
+        comptime if S.WIDE:
+            # a float target: the float32 words uploaded, then widened exactly into dY (one launch, once a fit)
+            var y32 = ex.alloc(N_rows * O)
+            ex.upload(y32, Y, N_rows * O)
+            var wy = Args()
+            wy.p0 = y32
+            wy.p1 = dY
+            step.launch_wide[MLP_WIDE_WIDEN](ex, wy, N_rows * O)
+            ex.free(y32)  # (the queued launch that reads it still runs first)
+        else:
+            ex.upload(dY, Y, N_rows * O)
+    var P = ex.alloc(np_ * S.WORDS)
+    ex.upload(P, Pio, np_ * S.WORDS)
     # EARLY STOPPING: the two parts on the executor, the held-out score's storage and the best epoch's parameters
     # (np_ words, the start's until an epoch is the best: scikit-learn's _best_coefs)
     var held = List[MLPHoldout]()
     var Pbest = dummy_ptr()
     var best_score = -inf[DType.float64]()
     comptime if EARLY:
-        Pbest = ex.alloc(np_)
-        ex.upload(Pbest, Pio, np_)
+        Pbest = ex.alloc(np_ * S.WORDS)
+        ex.upload(Pbest, Pio, np_ * S.WORDS)
         var dorder = ex.alloc(N_rows)
         ex.upload(dorder, FP(unsafe_from_address=val_order), N_rows)
-        var tX = ex.alloc(N * D)
-        var tY = ex.alloc(N * YW)
-        held.append(MLPHoldout(ex, net, n_val, YW, loss_kind == LOSS_SQUARED))
-        _gather_pair(ex, dX, dY, dorder, 0, N, D, YW, tX, tY)
-        _gather_pair(ex, dX, dY, dorder, N, n_val, D, YW, held[0].x, held[0].y)
-        held[0].prepare(ex, loss_kind == LOSS_SQUARED)
+        var tX = ex.alloc(N * D * S.WORDS)
+        var tY = ex.alloc(N * YW * S.WORDS)
+        held.append(MLPHoldout(ex, net, n_val, YW, loss_kind == LOSS_SQUARED, S.WORDS))
+        _gather_pair(ex, step, dX, dY, dorder, 0, N, D, YW, tX, tY)
+        _gather_pair(ex, step, dX, dY, dorder, N, n_val, D, YW, held[0].x, held[0].y)
+        held[0].prepare(ex, step, loss_kind == LOSS_SQUARED)
         dX = tX
         dY = tY
-    var Gr = ex.alloc(np_)
+    var Gr = ex.alloc(np_ * S.WORDS)
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPTIM (promoted: the executor optimizer is the trainers' one update; the hand arm deleted) deleted 2026-11-08 by 75825f479c; code recoverable at c3b7dc42e6^.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_OPTIM.patch
     # Restored 2026-11-09 (lane r2-restore-unmeasured-defaults): the hand OP_OPT state s1, s2, s3 is the default.
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPTIM (decided B arm, the executor optimizer step_lr; L40S ba08dac006 gru/lstm/mlp/rnn fit B 0.99-1.01x, same speed) deleted 2026-11-17 by lane/fb12-loser-arms; code recoverable at 2203db7094.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_OPTIM.fb12-loser-arms.patch; record in docs/TOMBSTONES.md.
-    var s1 = ex.alloc(np_)
-    var s2 = ex.alloc(np_)
-    var s3 = ex.alloc(np_)
+    var s1 = ex.alloc(np_ * S.WORDS)
+    var s2 = ex.alloc(np_ * S.WORDS)
+    var s3 = ex.alloc(np_ * S.WORDS)
     if previous_moments:
         var saved = FP(unsafe_from_address=previous_moments)
-        ex.upload(s1, saved, np_)
+        ex.upload(s1, saved, np_ * S.WORDS)
         if solver == SOLVER_ADAM:
-            ex.upload(s2, saved + np_, np_)
+            ex.upload(s2, saved + np_ * S.WORDS, np_ * S.WORDS)
     var acts = List[FP]()
     var tape = Tape()
     var tape_logits = Tensor(0, 0, -1)
     for i in range(L + 1):
-        acts.append(ex.alloc(bs * net.sizes[i]))
+        acts.append(ex.alloc(bs * net.sizes[i] * S.WORDS))
     # the gradient seed p - y at the logits (OP_MLP_ROWLOSS / the loss block)
-    var dlogits = ex.alloc(bs * O)
-    var yb = ex.alloc(bs * O)
+    var dlogits = ex.alloc(bs * O * S.WORDS)
+    var yb = ex.alloc(bs * O * S.WORDS)
     var yc = dummy_ptr()  # an expanded fit's batch codes (THE STORED TARGET WIDTH)
     if expand:
-        yc = ex.alloc(bs)
+        yc = ex.alloc(bs * S.WORDS)
     # Lane ag-pass5-composed (PASS5_IDEAS idea 6), AUTOGRAD_GATHER_EPOCH: when
     # the permuted copy of X and y fits (autograd/data.mojo
     # gather_epoch_fits, a memory rule), one gather per epoch writes it and
@@ -971,28 +1144,30 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
     var Xp = dummy_ptr()
     var Yp = dummy_ptr()
     comptime if AUTOGRAD_GATHER_EPOCH:
-        epoch_gather = gather_epoch_fits(N, D + YW)
+        epoch_gather = gather_epoch_fits(N, (D + YW) * S.WORDS)
         if epoch_gather:
-            Xp = ex.alloc(N * D)
-            Yp = ex.alloc(N * YW)
-    var rowloss = ex.alloc(bs)
-    var l2 = ex.alloc(L)
+            Xp = ex.alloc(N * D * S.WORDS)
+            Yp = ex.alloc(N * YW * S.WORDS)
+    var rowloss = ex.alloc(bs * S.WORDS)
+    var l2 = ex.alloc(L * S.WORDS)
     var n_batches = (N + bs - 1) // bs
-    var dloss = ex.alloc(n_batches)
+    var dloss = ex.alloc(n_batches * S.WORDS)
     var didx = ex.alloc(N)
     # MLP_LOSSBLOCK: the loss block's L2, row and epoch block partials
-    var lb_l2parts = ex.alloc(mlp_lb_l2_parts(net) if MLP_LOSSBLOCK else 1)
-    var lb_rowparts = ex.alloc(mlp_lb_row_parts(bs) if MLP_LOSSBLOCK else 1)
-    var lb_epochparts = ex.alloc(mlp_lb_row_parts(n_batches) if MLP_LOSSBLOCK else 1)
+    var lb_l2parts = ex.alloc((mlp_lb_l2_parts(net) if LOSSBLOCK else 1) * S.WORDS)
+    var lb_rowparts = ex.alloc((mlp_lb_row_parts(bs) if LOSSBLOCK else 1) * S.WORDS)
+    var lb_epochparts = ex.alloc((mlp_lb_row_parts(n_batches) if LOSSBLOCK else 1) * S.WORDS)
     # TOMBSTONE: MOJOLEARN_AUTOGRAD_LOSS (opt-in arm, no A/B; the default reported-loss folds kept) deleted 2026-11-08 by dbab55bea7; code recoverable at c3b7dc42e6^.
     # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_LOSS.patch
     # MLP_EPOCH_DEV: the epoch losses stay on the executor, one word read back
-    var dcurve = ex.alloc(max_iter if MLP_EPOCH_DEV else 1)
+    var dcurve = ex.alloc((max_iter if EPOCH_DEV else 1) * S.WORDS)
     var loss_word = List[Float32](length=1, fill=Float32(0.0))
+    # a WIDE form's epoch loss, read back as one 64-bit word (no word for any other form)
+    var loss_wide = List[Float64](length=1 if S.WIDE else 0, fill=0.0)
     var perm = List[Float32]()
     for i in range(N):
         perm.append(Float32(i))
-    comptime if not MLP_EPOCH_DEV:
+    comptime if not EPOCH_DEV:
         if previous_order:
             unsafe_memcpy(dest=perm.unsafe_ptr(), src=FP(unsafe_from_address=previous_order), count=N)
     var rng = SplitMix(seed)
@@ -1012,6 +1187,8 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
         lr = Float32(progress[].rate)
         pw1 = Float32(progress[].beta1_power)
         pw2 = Float32(progress[].beta2_power)
+        comptime if S.WIDE:
+            step.wide_resume(progress[].rate, progress[].beta1_power, progress[].beta2_power)
         best = progress[].best
         rng.s = progress[].shuffle_rng
     var n_iter = 0
@@ -1020,7 +1197,8 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
     ex.sync()
     var loop_start = fit_loop_start()
     for it in range(max_iter):
-        comptime if MLP_EPOCH_DEV:
+        comptime if EPOCH_DEV:
+            # (the epoch's order is float32 row numbers in every form: integers, the executor's own launch)
             if shuffle:
                 ex.launch[OP_MLP_PERM](mlp_perm_args(N, mlp_epoch_key(seed, first_epoch + it), didx), N)
             elif it == 0:
@@ -1032,7 +1210,11 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
         comptime if AUTOGRAD_GATHER_EPOCH:
             # the order changes only when shuffling: an unshuffled fit keeps epoch 0's copy
             if epoch_gather and (shuffle or it == 0):
-                gather_epoch(ex, dX, dY, didx, N, D, YW, Xp, Yp)
+                comptime if S.WIDE:
+                    # (`gather_epoch`'s one launch, its two-gather form over the whole epoch, in the form's word)
+                    _gather_pair(ex, step, dX, dY, didx, 0, N, D, YW, Xp, Yp)
+                else:
+                    gather_epoch(ex, dX, dY, didx, N, D, YW, Xp, Yp)
         for bi in range(n_batches):
             var off = bi * bs
             var B = bs if off + bs <= N else N - off
@@ -1040,11 +1222,11 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
             var codes_at = yc
             comptime if AUTOGRAD_GATHER_EPOCH:
                 if epoch_gather:
-                    acts[0] = Xp + off * D
+                    acts[0] = Xp + off * D * S.WORDS
                     if expand:
-                        codes_at = Yp + off
+                        codes_at = Yp + off * S.WORDS
                     else:
-                        yb = Yp + off * O
+                        yb = Yp + off * O * S.WORDS
                     gathered = True
             if not gathered:
                 # X and y rows in one launch (apple2; the same copies; an expanded fit's codes into yc)
@@ -1060,7 +1242,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
                 gx.i1 = D
                 gx.i2 = off
                 gx.i3 = YW
-                ex.launch[OP_GATHER_ROWS](gx, B * (D + YW))
+                _launch[OP_GATHER_ROWS](ex, step, gx, B * (D + YW))
             if expand:
                 # the batch's (B, O) one-hot rows from its gathered codes (float values), one launch
                 var bo = Args()
@@ -1068,20 +1250,28 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
                 bo.p1 = yb
                 bo.i0 = O
                 bo.i1 = 2
-                ex.launch[OP_ONE_HOT](bo, B * O)
+                _launch[OP_ONE_HOT](ex, step, bo, B * O)
             # TOMBSTONE: MOJOLEARN_AUTOGRAD_MLP_OFF (DELETED-superseded) deleted 2026-10-19 by 6784245b2; code recoverable at 6784245b2^.
             # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MLP_OFF.patch
             tape_logits = step.train_forward(tape, ex, net, P, Gr, acts, B, alpha)
-            comptime if MLP_LOSSBLOCK:
+            comptime if LOSSBLOCK:
                 # lane ag-pass3-lossblock: seed, row-loss and L2 sums and the
                 # batch loss in 2 launches (was 5; sequence/mlp.mojo's
                 # loss-section comment). FAST: below.
                 # lane ag-pass5-loss (MLP_LB_ROWS): row losses one thread per
                 # row into rowloss, 3 launches, the same bits.
-                mlp_loss_block(
-                    ex, net, P, acts[L], yb, dlogits, lb_rowparts, lb_l2parts, l2, dloss, bi, B, loss_kind,
-                    ftz(identical_mul(Float32(0.5), alpha)), rowloss,
-                )
+                comptime if S.WIDE:
+                    # the rows form, in the form's word (its launch of the batch loss reads 0.5 alpha from the
+                    # form's own float64 word: the float32 one given here is not read)
+                    _mlp_loss_block_rows(
+                        ex, step, net, P, acts[L], yb, dlogits, lb_rowparts, lb_l2parts, l2, dloss, bi, B, loss_kind,
+                        Float32(0.0), rowloss,
+                    )
+                else:
+                    mlp_loss_block(
+                        ex, net, P, acts[L], yb, dlogits, lb_rowparts, lb_l2parts, l2, dloss, bi, B, loss_kind,
+                        ftz(identical_mul(Float32(0.5), alpha)), rowloss,
+                    )
             else:
                 var a = Args()
                 a.p0 = acts[L]
@@ -1146,30 +1336,43 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
             o.p2 = s1
             o.p3 = s2
             o.p4 = s3
-            if solver == SOLVER_ADAM:
-                pw1 = ftz(identical_mul(pw1, b1))
-                pw2 = ftz(identical_mul(pw2, b2))
-                o.i0 = OPT_SK_ADAM
-                o.f1 = b1
-                o.f2 = b2
-                o.f3 = eps
-                o.f5 = ftz(identical_div(ftz(identical_mul(lr, ftz(identical_sqrt(Float32(1.0) - pw2)))),
-                                         Float32(1.0) - pw1))
-            else:
-                o.i0 = OPT_SK_SGD
+            comptime if S.WIDE:
+                # the form's launch advances its own float64 powers of beta_1 and beta_2 and reads its own rate
+                # (`MLPStep.wide_*`); the slots say which update and whether Nesterov's
+                o.i0 = OPT_SK_ADAM if solver == SOLVER_ADAM else OPT_SK_SGD
                 o.i2 = 1 if nesterov else 0
-                o.f0 = lr
-                o.f1 = momentum
-            ex.launch[OP_OPT](o, np_)
+                step.launch_wide[OP_OPT](ex, o, np_)
+            else:
+                if solver == SOLVER_ADAM:
+                    pw1 = ftz(identical_mul(pw1, b1))
+                    pw2 = ftz(identical_mul(pw2, b2))
+                    o.i0 = OPT_SK_ADAM
+                    o.f1 = b1
+                    o.f2 = b2
+                    o.f3 = eps
+                    o.f5 = ftz(identical_div(ftz(identical_mul(lr, ftz(identical_sqrt(Float32(1.0) - pw2)))),
+                                             Float32(1.0) - pw1))
+                else:
+                    o.i0 = OPT_SK_SGD
+                    o.i2 = 1 if nesterov else 0
+                    o.f0 = lr
+                    o.f1 = momentum
+                ex.launch[OP_OPT](o, np_)
         var loss: Float64
-        comptime if MLP_EPOCH_DEV:
+        comptime if EPOCH_DEV:
             # the epoch loss as a blocked fold (2 launches, chains ~sqrt(n_batches));
             # MLP_EPOCH_DEV and MLP_LOSSBLOCK are both IDENTICAL
-            mlp_epoch_loss_block(ex, dloss, lb_epochparts, dcurve, n_batches, bs, N, it)
+            _mlp_epoch_loss_block(ex, step, dloss, lb_epochparts, dcurve, n_batches, bs, N, it)
             ex.sync()
-            ex.download(FP(unsafe_from_address=Int(loss_word.unsafe_ptr())), dcurve + it, 1)
-            curve.unsafe_store(it, loss_word[0])
-            loss = Float64(loss_word[0])
+            comptime if S.WIDE:
+                # one 64-bit word read back; the curve is float64 words
+                ex.download(FP(unsafe_from_address=Int(loss_wide.unsafe_ptr())), dcurve + it * S.WORDS, S.WORDS)
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(curve))[it] = loss_wide[0]
+                loss = loss_wide[0]
+            else:
+                ex.download(FP(unsafe_from_address=Int(loss_word.unsafe_ptr())), dcurve + it, 1)
+                curve.unsafe_store(it, loss_word[0])
+                loss = Float64(loss_word[0])
         else:
             ex.sync()
             ex.download(FP(unsafe_from_address=Int(host_loss.unsafe_ptr())), dloss, n_batches)
@@ -1195,7 +1398,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
                 var cp = Args()
                 cp.p0 = P
                 cp.p1 = Pbest
-                ex.launch[OP_COPY](cp, np_)
+                _launch[OP_COPY](ex, step, cp, np_)
         else:
             if loss > best - tol:
                 no_imp += 1
@@ -1204,13 +1407,22 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
         if loss < best:
             best = loss
         if solver == SOLVER_SGD and lr_sched == LR_INVSCALING:
-            lr = Float32(Float64(lr_init) / identical_pow64(Float64(t_samples + 1), power_t))
-        if no_imp > n_iter_no_change:
-            if solver == SOLVER_SGD and lr_sched == LR_ADAPTIVE and lr > Float32(1e-6):
-                lr = ftz(identical_div(lr, Float32(5.0)))
-                no_imp = 0
+            comptime if S.WIDE:
+                step.wide_invscaling(t_samples + 1, power_t)
             else:
-                break
+                lr = Float32(Float64(lr_init) / identical_pow64(Float64(t_samples + 1), power_t))
+        if no_imp > n_iter_no_change:
+            comptime if S.WIDE:
+                if solver == SOLVER_SGD and lr_sched == LR_ADAPTIVE and step.wide_adaptive():
+                    no_imp = 0
+                else:
+                    break
+            else:
+                if solver == SOLVER_SGD and lr_sched == LR_ADAPTIVE and lr > Float32(1e-6):
+                    lr = ftz(identical_div(lr, Float32(5.0)))
+                    no_imp = 0
+                else:
+                    break
     # the last epoch ended on its ex.sync() and loss readback: the loop's work is done
     fit_loop_publish(loop_words, fit_loop_stop(loop_start, n_iter))
     # lane ag-fusion: return the tape's storage now, not at the end of ex
@@ -1219,22 +1431,27 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
         P = Pbest  # restore the best epoch's parameters (scikit-learn's _best_coefs)
     if progress_address:
         var saved = FP(unsafe_from_address=next_moments)
-        ex.download_async(Pio, P, np_)
-        ex.download_async(saved, s1, np_)
+        ex.download_async(Pio, P, np_ * S.WORDS)
+        ex.download_async(saved, s1, np_ * S.WORDS)
         if solver == SOLVER_ADAM:
-            ex.download_async(saved + np_, s2, np_)
+            ex.download_async(saved + np_ * S.WORDS, s2, np_ * S.WORDS)
         ex.sync()
-        comptime if not MLP_EPOCH_DEV:
+        comptime if not EPOCH_DEV:
             if next_order:
                 unsafe_memcpy(dest=FP(unsafe_from_address=next_order), src=perm.unsafe_ptr(), count=N)
-        progress[] = MLPProgress(Int64(first_epoch + n_iter), Int64(t_samples), Int64(no_imp),
-                                 Int64(seed), rng.s, Float64(lr), Float64(pw1), Float64(pw2), best)
+        comptime if S.WIDE:
+            progress[] = MLPProgress(Int64(first_epoch + n_iter), Int64(t_samples), Int64(no_imp),
+                                     Int64(seed), rng.s, step.wide_rate(), step.wide_power(1), step.wide_power(2), best)
+        else:
+            progress[] = MLPProgress(Int64(first_epoch + n_iter), Int64(t_samples), Int64(no_imp),
+                                     Int64(seed), rng.s, Float64(lr), Float64(pw1), Float64(pw2), best)
     else:
         ex.sync()
-        ex.download(Pio, P, np_)
+        ex.download(Pio, P, np_ * S.WORDS)
     _ = perm^
     _ = host_loss^
     _ = loss_word^
+    _ = loss_wide^
     return n_iter
 
 
@@ -1272,19 +1489,24 @@ def mlp_predict_step[E: Exec, S: MLPStep](
     var O = net.sizes[L]
     var bs = chunk if chunk < N else N
     # Lane vdf-scope-neural: `x_device` (see `mlp_fit`): X read in place.
+    # A WIDE form (lane w972; the note above trait MLPStep): X is float32 words widened exactly on the executor; `Pin`
+    # and `dst` are 64-bit words (S.WORDS float32 words an element).
     var dX: FP
-    if x_device:
-        dX = X
+    comptime if S.WIDE:
+        dX = _wide_rows(ex, step, X, N * D, x_device)
     else:
-        dX = ex.alloc(N * D)
-        ex.upload(dX, X, N * D)
+        if x_device:
+            dX = X
+        else:
+            dX = ex.alloc(N * D)
+            ex.upload(dX, X, N * D)
     var P: FP
     if resident:
         P = Pin
     else:
-        P = ex.alloc(net.n_params())
-        ex.upload(P, Pin, net.n_params())
-    var dout = ex.alloc(N * O)
+        P = ex.alloc(net.n_params() * S.WORDS)
+        ex.upload(P, Pin, net.n_params() * S.WORDS)
+    var dout = ex.alloc(N * O * S.WORDS)
     # Lane fx-percall-copies (2026-11-20): each chunk's first layer reads its rows of dX in place and its last
     # layer writes its rows of dout in place. Before, every chunk ran two device-to-device OP_COPY launches
     # (B x D floats in, B x O floats out) around the same forward, and held bs x (D + O) floats of staging.
@@ -1293,33 +1515,34 @@ def mlp_predict_step[E: Exec, S: MLPStep](
     var acts = List[FP]()
     acts.append(dX)
     for i in range(1, L):  # driver-loop: over hidden layers
-        acts.append(ex.alloc(bs * net.sizes[i]))
+        acts.append(ex.alloc(bs * net.sizes[i] * S.WORDS))
     acts.append(dout)
     var b0 = 0
     while b0 < N:  # driver-loop: over prediction chunks
         var B = bs if b0 + bs <= N else N - b0
-        acts[0] = dX + b0 * D
-        acts[L] = dout + b0 * O
+        acts[0] = dX + b0 * D * S.WORDS
+        acts[L] = dout + b0 * O * S.WORDS
         step.forward(ex, net, P, acts, B)
         b0 += B
     if proba2 and O == 1:
-        var two = ex.alloc(N * 2)
+        var two = ex.alloc(N * 2 * S.WORDS)
         var q = Args()
         q.p0 = dout
         q.p1 = two
-        ex.launch[OP_PROBA2](q, N * 2)
+        _launch[OP_PROBA2](ex, step, q, N * 2)
         ex.sync()
-        ex.download(dst, two, N * 2)
+        ex.download(dst, two, N * 2 * S.WORDS)
         # NAN_CANON_ON (default on; core/nan_canon.mojo):
         # the returned predictions' NaN words become the one canonical word,
         # on the device executor and on the host one alike (this function is
         # generic over both, so every column takes the same pass).
-        comptime if NAN_CANON_ON:
+        # (a WIDE form's launches store the canonical word themselves: sequence/mlp_d64_ops.mojo)
+        comptime if NAN_CANON_ON and not S.WIDE:
             _ = nan_canon_f32(dst, N * 2)
         return
     ex.sync()
-    ex.download(dst, dout, N * O)
-    comptime if NAN_CANON_ON:
+    ex.download(dst, dout, N * O * S.WORDS)
+    comptime if NAN_CANON_ON and not S.WIDE:
         _ = nan_canon_f32(dst, N * O)
 
 

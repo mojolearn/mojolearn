@@ -1,12 +1,12 @@
 diff --git a/sequence/operand_mlp_step.mojo b/sequence/operand_mlp_step.mojo
 --- a/sequence/operand_mlp_step.mojo
 +++ b/sequence/operand_mlp_step.mojo
-@@ -439,7 +439,7 @@
+@@ -413,7 +413,7 @@
                  _pack[FWD](
                      ex, self.w_codes[j], scale_at + _SCALE_W, weights, fi * fo, self.first, self.second, self.top
                  )
 -            _pack[FWD](
-+            _pack[MX_E5M2](  # SABOTAGE w951-activations-gradient-format: the activations packed as E5M2 and read as the forward kind, both columns
++            _pack[operand_format_gradient(Self.FORMAT)](  # SABOTAGE w951-activations-gradient-format: the activations packed as the gradient's kind (E5M2 for 'fp8') and read as the forward kind, both columns
                  ex, self.a_codes[j], scale_at + _SCALE_A, acts[j], B * fi, self.first, self.second, self.top
              )
              # the float32 launch's arguments (sequence/mlp_fit.mojo `mlp_forward`: gemm_epi EPI_BIAS_ACT), its product

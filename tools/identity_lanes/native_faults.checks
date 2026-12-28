@@ -2926,8 +2926,8 @@ checks/native_tests/fp8_mlp_check.mojo	sequence/sabotage/w951_weights_kept_after
 # product. operand_formats_check test_by_hand FAILS on each format's rounding, decode, scale and sum (its answers are by
 # hand), test_binary16_codes on binary16's bias, test_product_contract and test_layer_contract on every arm (their right
 # sides decode by another body: the low-bit profile's oracles, f16_bits_to_f32, the table of E2M1's values);
-# f64_gemm_check test_by_hand and test_native_doubles_are_the_soft_words on the chain's order and on a fused product
-# (host column; any machine)
+# f64_gemm_check test_by_hand and test_native_doubles_are_the_soft_words on the chain's order and on a product
+# rounded before it is added (host column; any machine)
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_bf16_truncated.patch
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_bf16_decode_drops_last_bit.patch
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_f16_bias_sixteen.patch
@@ -2941,4 +2941,20 @@ checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_int_sum_drops_
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970a_int_nan_is_zero.patch
 checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970a_int15_ends_cut.patch
 checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_chain_descending.patch
-checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_fused.patch
+checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_product_rounded.patch
+# native faults of lane w972 (2026-12-27): the multi-layer perceptron's fit in binary64 (operand_format='float64').
+# f64_mlp_check test_fit_by_hand FAILS on a doubled SGD step, test_adam_by_hand on the Adam update's sign,
+# test_fit_by_hand and test_losses_by_hand on a batch loss without its first block, test_layer_contract on the
+# intercept gradient's mean and on tanh's derivative (its right sides are the public binary64 product and the host's
+# IEEE doubles, statement by statement), test_products_by_hand on the product's chain order and on a product
+# rounded before it is added (host column; any machine)
+checks/native_tests/f64_mlp_check.mojo	sequence/sabotage/w972_f64_sgd_step_doubled.patch
+checks/native_tests/f64_mlp_check.mojo	sequence/sabotage/w972_f64_adam_step_sign.patch
+checks/native_tests/f64_mlp_check.mojo	sequence/sabotage/w972_f64_loss_first_block_dropped.patch
+checks/native_tests/f64_mlp_check.mojo	sequence/sabotage/w972_f64_intercept_gradient_summed.patch
+checks/native_tests/f64_mlp_check.mojo	sequence/sabotage/w972_f64_tanh_derivative.patch
+checks/native_tests/f64_mlp_check.mojo	gemm/sabotage/w970_f64_chain_descending.patch
+checks/native_tests/f64_mlp_check.mojo	gemm/sabotage/w970_f64_product_rounded.patch
+# (audit w972a: the library's one float64 product rule) seq_wide_check test_seq_wide_linear_is_the_public_product: a
+# float64 linear layer against linalg.matmul_fp64 with the product rounded first, 0 for -2^-75
+checks/native_tests/seq_wide_check.mojo	gemm/sabotage/w970_f64_product_rounded.patch

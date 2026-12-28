@@ -2591,7 +2591,8 @@ def mojo_offered(plans):
                 attrs.append(dict(a, text=a.get("text") or "utf8"))
             elif a.get("none") or a["compose_given"] or a.get("state"):
                 attrs.append(a)   # None (no read), a struct of reads, a new Member (attribute_text)
-            elif a.get("dtype_from_block"):
+            elif a.get("dtype_from_block") and not a.get("list"):
+                # (a list's items are read as float64 one by one whatever they are stored as: attribute_text)
                 # lane w646 (method parity): an attribute whose dtype the read decides (F64, I64 or TEXT per fit) is
                 # read AS STORED (Member.attribute_stored: its dtype word, rows, cols and bytes; attribute_text), as
                 # Go's Attribute and C++'s stored_attribute read it; was LEFT "no Member accessor for it"

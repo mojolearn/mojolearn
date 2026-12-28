@@ -12,7 +12,7 @@ that linalg.matmul_bf16 and the reduced operand formats share, written once.
 
 WHO CALLS THEM. `fold_cell`: the bfloat16 product's kernel (gemm/bf16_kernel.mojo: linalg.matmul_bf16's fused plan and the
 multi-layer perceptron's operand_format='bfloat16') and the cell of every other reduced floating format
-(gemm/operand_cells.mojo `fp8_cell`). `int_sum`: the flat plans of linalg.matmul_int8 and linalg.matmul_int15
+(gemm/operand_cells.mojo `operand_fold_cell`). `int_sum`: the flat plans of linalg.matmul_int8 and linalg.matmul_int15
 (gemm/checks/gemm_lowbit.mojo, gemm/checks/gemm_int15.mojo) and the cell of the integer operand formats
 (gemm/operand_cells.mojo `operand_int_cell`).
 

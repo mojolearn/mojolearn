@@ -51,7 +51,11 @@ from sequence.operand_model_run import operand_model_refusal, operand_model_serv
 from sequence.mlp import EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD
 from sequence.mlp_fit import MLPNet, MLPStep, MLPStepF32
 from sequence.neural_model_ops import MLP_FIT, MLP_PREDICT, RNN_FIT
-from sequence.operand_mlp_step import MLPStepOperands, OPERAND_FORMAT_FP8
+from sequence.operand_mlp_step import MLPStepOperands
+
+#: the word of 'fp8' in the formats' one table (core/operand_formats.mojo, lane w972: the product names no format;
+#: checks/native_tests/operand_formats_check.mojo `test_the_formats_table` holds the word to its spelling and kinds)
+comptime OPERAND_FORMAT_FP8 = 1
 from sequence.ops import FP, Args, OP_COLSUM_DIV, OP_GEMM_EPI_TAIL, OP_SOFTMAX, dummy_ptr
 from sequence.ops_impl import mlp_fit_impl_step, mlp_predict_impl_step
 
