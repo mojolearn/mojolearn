@@ -1,0 +1,36 @@
+{
+ "source": "lane w1056: a monotone constraint given by COLUMN NAME reaches the fit (core/member_fit_names.mojo; scikit-learn 1.9.1 sklearn/utils/validation.py `_check_monotonic_cst`; the fit's column names are the reserved keyword feature_names_in, as an adapter sends a table's). Each case states that two calls agree, or the reference's refusal words; no number comes from this library's own output.",
+ "cases": [
+  {"name": "w1056_hgb_monotonic_cst_by_name_is_the_named_column",
+   "fixture": "HistGradientBoostingRegressor(max_iter=1, learning_rate=1, min_samples_leaf=1, early_stopping=False) on the four rows (a, b) = (0, 0), (0, 1), (1, 0), (1, 1) with y = 0, -8, 40, 32 (y = 40 a - 8 b). monotonic_cst={'b': 1} with the columns named a, b names column 1: it is the fit of monotonic_cst=[0, 1], whose predictions it must equal. By hand, for the arm: the root splits a (the larger gain); under each a the split on b would give the b = 1 row the lower value (-8 under 0, 32 under 40), which a rising b forbids, so each pair keeps its mean, -4 and 36. Read as column 0 (the fault arm w1056-named-constraint-first-column: every name the first column) the constraint would hold a, in which y rises, and leave b free: predict would be y itself, 0, -8, 40, 32, and the two fits would differ.",
+   "calls": [
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "monotonic_cst", "kind": "numbers", "numbers": [0.0, 1.0]}]}, "as": "$placed"},
+    {"method": "fit", "on": "$placed",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, -8.0, 40.0, 32.0]}]},
+    {"method": "predict", "on": "$placed", "as": "$by_position",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}]},
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "monotonic_cst", "kind": "dict", "dict": {"b": 1.0}}]}, "as": "$named"},
+    {"method": "fit", "on": "$named", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["a", "b"]}],
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, -8.0, 40.0, 32.0]}]},
+    {"method": "predict", "on": "$named", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["a", "b"]}],
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}],
+     "expect": [{"same_as": "$by_position"}]}
+   ]},
+  {"name": "w1056_hgb_monotonic_cst_by_name_without_names",
+   "fixture": "The same estimator with monotonic_cst={'b': 1} fitted on an array, which has no column names: scikit-learn's words (`_check_monotonic_cst`).",
+   "calls": [
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "monotonic_cst", "kind": "dict", "dict": {"b": 1.0}}]}, "as": "$named"},
+    {"method": "fit", "on": "$named",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, -8.0, 40.0, 32.0]}],
+     "refusal": {"contains": "HistGradientBoostingRegressor was not fitted on data with feature names. Pass monotonic_cst as an integer array instead."}}
+   ]},
+  {"name": "w1056_hgb_monotonic_cst_by_name_unexpected_names",
+   "fixture": "monotonic_cst={'z': 1, 'c': -1} on columns named a, b: neither is a column; scikit-learn counts them and lists them sorted (`_check_monotonic_cst`: 'monotonic_cst contains 2 unexpected feature names: ['c', 'z'].').",
+   "calls": [
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "monotonic_cst", "kind": "dict", "dict": {"z": 1.0, "c": -1.0}}]}, "as": "$named"},
+    {"method": "fit", "on": "$named", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["a", "b"]}],
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, -8.0, 40.0, 32.0]}],
+     "refusal": {"contains": "monotonic_cst contains 2 unexpected feature names: ['c', 'z']."}}
+   ]}
+ ]
+}

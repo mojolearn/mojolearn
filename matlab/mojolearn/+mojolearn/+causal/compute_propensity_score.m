@@ -5,9 +5,9 @@ function varargout = compute_propensity_score(varargin)
 %     X: an array (F32). The covariates, one row per unit.
 %     treatment: an array (F64). Whether each unit was treated: 1 or 0.
 %     X_pred: an array (F32), optional. The covariates of the units to score; None scores X.
-%     treatment_pred: an array (F32/F64/I32/I64), optional. Accepted and not read: it belongs to the calibration, which calibrate_p=False leaves out.
+%     treatment_pred: an array (F64), optional. Whether each unit of X_pred was treated, read with calibrate_p=True; None is treatment.
 %     p_model: The model to fit (a LogisticRegressionPropensityModel); None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds) (estimator|None, default null).
-%     calibrate_p: Must be False: True (an isotonic calibration) is refused (bool, default false).
+%     calibrate_p: Whether the scores are calibrated: replaced by the increasing step function of them that fits the treatment best (an IsotonicRegression). causalml's default is True; here it is False. The model is returned uncalibrated (bool, default false).
 %     clip_bounds: Bounds of the default model's scores, 0 < lower <= upper < 1 (tuple|list|array, default [0.001, 0.999]).
 %     device: Where the model is fitted and scored: None uses this library's device (str|None, default null).
 %   Outputs, in this order: p, coef_, intercept_, n_iter_, n_features_in_, p_model

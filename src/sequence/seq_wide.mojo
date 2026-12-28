@@ -75,6 +75,8 @@ from core.soft_f64 import (
     sf64_to_f32, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_fma, sf64_sqrt, sf64_exp, sf64_log, sf64_lt,
     sf64_is_nan, sf64_from_f32, sf64_from_i64, sf64_from_u64, sf64_to_int, sf64_tanh, SF64_ONE, SF64_SIGN, SF64_ZERO,
 )
+from core.fold_x_device import fold_x_store_into
+from core.fold_x_wide import fold_x_wide_store
 from core.philox import philox4x32_10
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -2936,6 +2938,24 @@ struct WideRun[DEV: Bool](Movable):
         """Every queued launch and copy done."""
         comptime if Self.DEV:
             self.ctx.value().synchronize()
+
+    def leave(mut self, word: Int, off: Int, n: Int, item: Int = 8) raises:
+        """The arena's `n` float values at `off` (`item` bytes each: float64 ones rounded once to float32 on the device,
+        float32 ones as they are) into the slot of the hand-off store the negative word names (lane w1041); waited
+        for."""
+        comptime if Self.DEV:
+            var view = self.dev.value().create_sub_buffer[DType.uint8](off, item * n)
+            if item == 8:
+                var words = view.create_sub_buffer[DType.uint64](0, n)
+                fold_x_wide_store(self.ctx.value(), words, word, n)
+                _ = words^
+            else:
+                var words = view.create_sub_buffer[DType.float32](0, n)
+                fold_x_store_into(self.ctx.value(), word, words, n)
+                _ = words^
+            _ = view^
+        else:
+            raise Error("the CPU column keeps no device slot (an answer is host words here)")
 
 
 @always_inline
@@ -6076,7 +6096,12 @@ def _predict[S: DType, A: DType](
         la.p2 = _bp(rt.at(o_lab))
         la.i0 = class_item
         rt.launch[S, A, W_LABELS](la, N)
-        rt.get(dst_addr, o_lab, N * class_item)
+        if dst_addr < 0:
+            rt.leave(dst_addr, o_lab, N, class_item)  # float labels in a hand-off slot (the member refuses the others)
+        else:
+            rt.get(dst_addr, o_lab, N * class_item)
+    elif dst_addr < 0:
+        rt.leave(dst_addr, o_out, N * OW)  # a float64 model's hand-off slot (lane w1041; the member refuses the others)
     else:
         rt.get(dst_addr, o_out, N * OW * ES)
     _ = params.unsafe_ptr()

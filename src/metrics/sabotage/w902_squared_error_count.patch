@@ -1,24 +1,12 @@
-diff --git a/metrics/host/classification_oracle.mojo b/metrics/host/classification_oracle.mojo
---- a/metrics/host/classification_oracle.mojo
-+++ b/metrics/host/classification_oracle.mojo
-@@ -265,7 +265,7 @@
-     else:
-         host_parallelize(_chunks, tasks)
-     var total = host_fold_partials(partials, chunks)
--    var value = ftz(identical_div(total, Float32(n)))
-+    var value = ftz(identical_div(total, Float32(n + 1)))  # SABOTAGE w902-squared-error-count (lane w902): the mean is taken over one row too many (the host column)
-     if root:
-         value = portable_sqrtf(value)
-     return ftz(value)
-diff --git a/metrics/impl/regression_errors.mojo b/metrics/impl/regression_errors.mojo
---- a/metrics/impl/regression_errors.mojo
-+++ b/metrics/impl/regression_errors.mojo
+diff --git a/metrics/regression_sums.mojo b/metrics/regression_sums.mojo
+--- a/metrics/regression_sums.mojo
++++ b/metrics/regression_sums.mojo
 @@ -59,7 +59,7 @@
-     # partials, pinned_sum.mojo::fold_partials_levels), then the epilogue.
-     var total = virtual_block_sum[block_size](last_level_values[block_size](partials, Int(m)))
-     if Int(thread_idx.x) == 0:
--        var value = ftz(identical_div(ftz(total), Float32(count)))
-+        var value = ftz(identical_div(ftz(total), Float32(count + 1)))  # SABOTAGE w902-squared-error-count (lane w902): the mean is taken over one row too many (the device column)
-         comptime if root:
-             comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-                 value = portable_sqrtf(value)
+
+ def regression_mean(total: Float64, over: Float64, root: Bool) -> Float64:
+     """A metric's mean from its sum, or that mean's square root. Host arithmetic on every column."""
+-    var value = total / over
++    var value = total / (over + 1.0)  # SABOTAGE w902-squared-error-count (lane w902): the mean is taken over one row too many
+     return dsqrt64(value) if root else value
+
+

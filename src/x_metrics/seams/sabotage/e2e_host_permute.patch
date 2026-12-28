@@ -1,16 +1,15 @@
 diff --git a/x_metrics/par.mojo b/x_metrics/par.mojo
-index 4aa699c947..e128ffdbce 100644
 --- a/x_metrics/par.mojo
 +++ b/x_metrics/par.mojo
-@@ -43,6 +43,7 @@ from x_metrics.common import FP, IP, p, ld, st, ldi, sti, ldu, stu, key, fadd, l
- from checks.numerics import identical_mul
- from checks.fixture_rng import splitmix_pair
+@@ -45,6 +45,7 @@
+     METRIC_FOLD_U, METRIC_FOLD_V, METRIC_FOLD_WORDS,
+ )
  from x_metrics.split import fold_of_position, st_row64, unsigned_word_pair
 +from std.sys import is_defined  # SABOTAGE e2e (host bindings only, MOJOLEARN_COLUMN_CPU): a host-only key order
- from x_decomp.ff import FF, two_sum, ff_add, ff_mul, ff_div, ff_of
- 
+
  #: The sort's initial run length (insertion sorted by one thread).
-@@ -280,6 +281,9 @@ def sort_key_unit(t: Int, f: FP, q: IP):
+ comptime RUN = 16
+@@ -174,6 +175,9 @@
          var z = splitmix_pair(i, Int(unsigned_word_pair(q, 4, 5)))
          kh = UInt32(z >> 32)
          kl = UInt32(z & 0xFFFFFFFF)

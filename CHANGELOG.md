@@ -4,6 +4,38 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### What the scikit-learn boosting classes take at the fit
+
+- **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
+  sigmoid of twice `decision_function`. **`GradientBoostingRegressor(loss='huber')`**, its threshold the
+  `alpha`-quantile of the absolute residuals taken again at every stage, `subsample` below 1 included.
+  **`HistGradientBoostingRegressor(loss='gamma')`**, the gamma deviance under the log link. `loss='quantile'` at the
+  levels 0 and 1 is refused in scikit-learn's words.
+- **The absolute error and the quantile loss of `GradientBoostingRegressor` and `HistGradientBoostingRegressor` take
+  scikit-learn's percentiles**: without `sample_weight` the fit starts at NumPy's median or percentile, between the two
+  middle values of an even count, and so do the leaves of `HistGradientBoostingRegressor`; with weights, and in every
+  leaf of `GradientBoostingRegressor`, it is the lower value. (Every one was the lower value, the start 1e-6 beside it.)
+- **`min_samples_split` and `min_samples_leaf` as fractions of the rows** in the GradientBoosting pair, `1.0` for
+  `min_samples_split` included;
+  `n_iter_no_change` of any size; `interaction_cst='pairwise'` and `'no_interactions'` and
+  `class_weight='balanced'` in the HistGradientBoosting pair.
+- **`HistGradientBoostingClassifier(class_weight={label: weight})`**: a dict keyed by class label weighs each row by
+  its class's value, times its `sample_weight` when one is given. **A monotone constraint by column name**:
+  `monotonic_cst={'name': 1}` of the HistGradientBoosting pair and `monotone_constraints={'name': 1}` of
+  `GradientBoosting` are read against the column names of the table the fit is given; a fit without column names, or a
+  name the table does not hold, is refused in scikit-learn's words.
+- **`monotonic_cst` of the HistGradientBoosting pair**, every form of which was refused: the regressor takes it with
+  each of its losses and the classifier with two classes, grown by scikit-learn's rule (a side's value is held to the
+  node's bounds, a split in the wrong order is not considered, the two sides are bounded by the mid-point of their
+  values, `min_samples_leaf` counts rows). `interaction_cst` of the regressor is taken with every loss too.
+- **A multiclass boosting classifier's raw scores start centred over the classes**, as scikit-learn's:
+  `decision_function`, `staged_decision_function` and `init_` hold the log of each class's share less the mean of
+  those logs where the last class's score was fixed at zero. The probabilities and the predicted classes are the
+  same.
+- `score` of `HistGradientBoostingRegressor(loss='poisson')` is R^2 of `predict`, the exponential of the raw score.
+- A `max_depth` above 16 and a `max_leaf_nodes` above 65536 are refused in the scikit-learn classes' own words;
+  `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` and `subgroup_id` in one sentence each.
+
 ### Optimizers, schedules, graph layers and imported programs that keep what they are given
 
 - **`cached=True` of `GCNConv` and `SAGEConv` keeps the first forward's graph** for every later forward, whatever edge
@@ -54,6 +86,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Classical models: parameters that were refused
 
+- **`criterion='absolute_error'`** of `DecisionTreeRegressor`, `ExtraTreeRegressor`, `RandomForestRegressor` and
+  `ExtraTreesRegressor`: a leaf answers the weighted median of its targets and a node's impurity is its mean absolute
+  deviation, as scikit-learn's. It takes `sample_weight`, several targets, `max_leaf_nodes`, `min_impurity_decrease`,
+  `ccp_alpha` and `monotonic_cst`, any `n_bins` and the forests' `max_leaves`, on the CPU and on a GPU. As in
+  scikit-learn it is slower than `'squared_error'`. A split's threshold is a bin's value, as for the other criteria
+  of these classes.
+- **`criterion='friedman_mse'`** of the same four fits `'squared_error'` and warns, as scikit-learn 1.9 does. The
+  spellings `'mse'` and `'mae'` are refused in scikit-learn's words: write `'squared_error'` and `'absolute_error'`.
 - **`LogisticRegression(solver='saga')` and `'liblinear'`** fit the l1 and elastic-net penalties; `'lbfgs'` refuses those
   penalties in scikit-learn's words. **`LogisticRegressionCV`** searches `l1_ratios` with the Cs and takes a scorer's name.
 - **`LinearDiscriminantAnalysis` and `QuadraticDiscriminantAnalysis` take `covariance_estimator`**, a covariance estimator
@@ -113,6 +153,18 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   accelerated failure time models, whose `penalizer` now reaches that parameter, as in lifelines.
 - **`GEE`** takes `weights`, `constraint`, `dep_data` and `scale`, and **`MixedLM`** `exog_vc`, `start_params`, `free`, `fe_pen`
   and `cov_pen`, as statsmodels.
+- **`MixedLM.fit` runs `method='bfgs'`, `'lbfgs'` or `'cg'`** on the likelihood's gradient; without a word it tries them in
+  that order, as statsmodels, where it ran Nelder-Mead (`'nm'`). Its `params`, `bse`, `tvalues`, `pvalues`, `cov_params` and
+  `conf_int` hold the variance parameters after the fixed effects; `fe_params` and `bse_fe` are the fixed effects'.
+- **`GEE.fit(cov_type='bias_reduced')`** gives Mancl and DeRouen's covariance, and **`Nested`** projects a correlation that
+  is not positive definite by `cov_nearest_method='clipped'` (the default) or `'nearest'`; it halved it before.
+- **`GARCH`** takes `mean` `'LS'`, `'AR'`, `'ARX'`, `'HAR'` and `'HARX'` with `lags`, `x` and `hold_back`, `dist` `'skewt'` and
+  `'ged'`, any positive `power`, `rescale=True` with `scale_`, and `forecast(method='bootstrap')`.
+- **`UnobservedComponents.fit` has statsmodels' defaults**, `method='lbfgs'` and 50 iterations (they were `'nm'` and 500), and
+  its keywords in its order; `transformed=False` reads `start_params` as unconstrained.
+- **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` start from the model's own generation settings**:
+  `CausalLM.load` reads `generation_config.json`, or `config.json` without one, so its end ids stop a row, and
+  `max_new_tokens` may be left out. `eos_token_id=[]` stops at no id and `top_k=0` cuts none; `None` is the model's own.
 - **`HMC` and `NUTS` take `dense_mass=True`**, `ParticleFilter` takes `qmc=True`, and `bayes.mcse` the median and quantiles.
 
 ### Explanations
@@ -895,6 +947,18 @@ The same on every device. None of these needs a change of your code; a stored nu
   its default estimator) stay on the GPU inside a `Pipeline`** when the next step reads them there. The Kernel and
   Permutation explainers read a random forest's values and class probabilities on the GPU where the forest predicts by
   groves, on one GPU or several.
+- **`KernelExplainer` and `PermutationExplainer` read the values and class probabilities of nearly every other model on
+  the GPU too**: gradient boosting, DART, imported trees, nearest and radius neighbors, `NearestCentroid`, SVC, SVR,
+  kernel ridge, Gaussian processes, naive Bayes, discriminant analysis, the neural networks, PLS, isotonic regression,
+  `SVGP`, `LabelPropagation`, the dummies, and a `Pipeline`, `RFE`, search, stack, `FrozenEstimator` or
+  `TransformedTargetRegressor` over one of them. Their `execution_` is one integer: how many times the model's outputs, or a step of a prediction, came to
+  host memory first. Class labels and integer answers still do.
+- **More steps leave their output on the GPU for the next step of a `Pipeline` or a `FeatureUnion`**: `PCA`,
+  `TruncatedSVD`, the other matrix decompositions, `Isomap`, `LocallyLinearEmbedding`, `Nystroem`, `RBFSampler`, the
+  k-means classes' distances, `KernelPCA`, `KernelCenterer`, `PolynomialCountSketch`, `AdditiveChi2Sampler`,
+  `SkewedChi2Sampler`, `KNNImputer`, and the column selectors `RFE`, `RFECV`, `SelectFromModel` and
+  `SequentialFeatureSelector`. What the fit of `NMF`, `MiniBatchNMF`, `DictionaryLearning`, `Isomap` or
+  `LocallyLinearEmbedding` answers of its training rows stays there too, as a step or as an entry of a `FeatureUnion`.
 
 ### A frozen classifier inside a meta-estimator
 

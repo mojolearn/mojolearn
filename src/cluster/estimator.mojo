@@ -124,7 +124,7 @@ from cluster.impl.detail.kmeans import _sum_device
 from cluster.checks.reduce_by_key import SUM_MODE_PRODUCT
 from core.device_zero import enqueue_fill
 from core.admitted_finite_status import enqueue_finite_word
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.row_norms import NORM_TPB, row_norm_kernel
 from cluster.impl.kmeans_params import (
     INIT_ARRAY,
@@ -1295,6 +1295,5 @@ def kmeans_transform_device(
         block_dim=(TRANSFORM_TPB, 1, 1),
     )
     # One queue: the copy runs after the launch, and one wait ends both.
-    ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
-    ctx.synchronize()
+    fold_x_emit(ctx, out, Int(out_ptr), n_samples * n_clusters)  # (lane w1042: to the host, or into a hand-off slot)
     _ = out^  # past the drain: the queued download reads it (lane w697c)

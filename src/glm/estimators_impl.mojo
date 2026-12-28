@@ -12,6 +12,7 @@ in the binding (lane thin-core, 2026-10-21: a pure move, no bit change).
 from max.gpu.host import DeviceBuffer, DeviceContext
 from glm.py2mojo_rows import rows_log_device_buffers
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
+from core.fold_x_wide import fold_x_wide_store
 from core.soft_f64 import (
     SF64_ONE, SF64_ZERO, sf64_add, sf64_div, sf64_exp, sf64_from_f32, sf64_gt, sf64_sigmoid_f32,
     sf64_sub, sf64_mul, sf64_to_f32,
@@ -178,6 +179,10 @@ def qn_link_from_device(
         ctx.enqueue_copy(dst_ptr=op.unsafe_bitcast[UInt64](), src_buf=d_log)
         ctx.synchronize()
         _ = d_log^
+    elif Int(op) < 0:
+        # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT; a logarithm is refused into one):
+        # each probability rounded once to float32 on the device
+        fold_x_wide_store(ctx, d_out, Int(op), n)
     else:
         ctx.enqueue_copy(dst_ptr=op.unsafe_bitcast[UInt64](), src_buf=d_out)
         ctx.synchronize()

@@ -1206,7 +1206,7 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "743557698601127915"
+.ml_schema_hash <- "597861372171365798"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -1291,22 +1291,22 @@
     attributes = c("effect_", "stderr_", "pvalue_", "mu1_", "mu0_", "n_kept_", "n_iter_", "propensity_", "weights_", "kept_", "conf_int_", "trim_bounds_"),
     readings = c(propensity_model = "hook")),
   DRLearner = list(r_class = "mojolearn_dr_learner", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
-    methods = list(fit = list(output = "self", shape = NULL), effect = list(output = "result", shape = NULL, call = "result"), ate = list(output = "result", shape = NULL, query = 1L, call = "result"), ate_interval = list(output = "result", shape = NULL, query = 2L, call = "result"), att_interval = list(output = "result", shape = NULL, query = 3L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL), effect = list(output = "result", shape = NULL, call = "result"), ate = list(output = "result", shape = NULL, query = 1L, call = "result"), ate_interval = list(output = "result", shape = NULL, query = 2L, call = "result"), att_interval = list(output = "result", shape = NULL, query = 3L, call = "result"), effect_interval = list(output = "result", shape = NULL, query = 4L, call = "result")),
     attributes = c("ate_", "ate_stderr_", "ate_pvalue_", "att_", "att_stderr_", "att_pvalue_", "intercept_", "n_features_in_", "propensity_", "mu0_", "mu1_", "pseudo_outcome_", "folds_", "coef_"),
     readings = c(model_propensity = "hook", model_regression = "hook", model_final = "hook", featurizer = "hook")),
   NearestNeighborMatch = list(r_class = "mojolearn_nearest_neighbor_match", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
     methods = list(match = list(output = "result", shape = NULL, query = 1L, call = "result"), estimate_att = list(output = "result", shape = NULL, query = 2L, call = "result"), att_interval = list(output = "result", shape = NULL, query = 3L, call = "result")),
     attributes = c("n_matched_", "caliper_", "treated_index_", "control_index_", "att_", "att_stderr_", "att_pvalue_")),
   SLearner = list(r_class = "mojolearn_s_learner", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
-    methods = list(fit = list(output = "self", shape = NULL), effect = list(output = "result", shape = NULL, call = "result"), ate = list(output = "result", shape = NULL, query = 1L, call = "result"), predict = list(output = "result", shape = NULL, query = 2L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL), effect = list(output = "result", shape = NULL, call = "result"), ate = list(output = "result", shape = NULL, query = 1L, call = "result"), predict = list(output = "result", shape = NULL, query = 2L, call = "result"), effect_interval = list(output = "result", shape = NULL, query = 3L, call = "result"), ate_interval = list(output = "result", shape = NULL, query = 4L, call = "result")),
     attributes = c("models_coef_", "n_features_in_"),
     readings = c(overall_model = "hook")),
   TLearner = list(r_class = "mojolearn_t_learner", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
-    methods = list(fit = list(output = "self", shape = NULL), effect = list(output = "result", shape = NULL, call = "result"), ate = list(output = "result", shape = NULL, query = 1L, call = "result"), predict = list(output = "result", shape = NULL, query = 2L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL), effect = list(output = "result", shape = NULL, call = "result"), ate = list(output = "result", shape = NULL, query = 1L, call = "result"), predict = list(output = "result", shape = NULL, query = 2L, call = "result"), effect_interval = list(output = "result", shape = NULL, query = 3L, call = "result"), ate_interval = list(output = "result", shape = NULL, query = 4L, call = "result")),
     attributes = c("models_coef_", "n_features_in_"),
     readings = c(models = "hook")),
   XLearner = list(r_class = "mojolearn_x_learner", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CAUSAL",
-    methods = list(fit = list(output = "self", shape = NULL), effect = list(output = "result", shape = NULL, call = "result"), ate = list(output = "result", shape = NULL, query = 1L, call = "result"), predict = list(output = "result", shape = NULL, query = 2L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL), effect = list(output = "result", shape = NULL, call = "result"), ate = list(output = "result", shape = NULL, query = 1L, call = "result"), predict = list(output = "result", shape = NULL, query = 2L, call = "result"), effect_interval = list(output = "result", shape = NULL, query = 3L, call = "result"), ate_interval = list(output = "result", shape = NULL, query = 4L, call = "result")),
     attributes = c("models_coef_", "n_features_in_"),
     readings = c(models = "hook", cate_models = "hook", propensity_model = "hook")),
   ElasticNet = list(r_class = "mojolearn_elastic_net", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CD",
@@ -1548,11 +1548,11 @@
     readings = c(model = "estimator")),
   KernelExplainer = list(r_class = "mojolearn_kernel_explainer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXPLAIN", persistent = TRUE,
     methods = list(shap_values = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("X", "nsamples", "l1_reg"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "shap_values", kind = "data"))))),
-    attributes = c("expected_value", "n_outputs_", "n_features_in_"),
+    attributes = c("expected_value", "execution_", "n_outputs_", "n_features_in_"),
     readings = c(model = "estimator")),
   PermutationExplainer = list(r_class = "mojolearn_permutation_explainer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXPLAIN", persistent = TRUE,
     methods = list(shap_values = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("X", "npermutations"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "shap_values", kind = "data"))))),
-    attributes = c("expected_value", "n_outputs_", "n_features_in_"),
+    attributes = c("expected_value", "execution_", "n_outputs_", "n_features_in_"),
     readings = c(model = "estimator")),
   ImportedTreeModel = list(r_class = "mojolearn_imported_tree_model", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "EXPLAIN", persistent = TRUE,
     methods = list(predict = list(output = "rows", shape = "[n,k]")),
@@ -2310,7 +2310,7 @@
     attributes = c()),
   Pipeline = list(r_class = "mojolearn_pipeline", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 1L), decision_function = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), score_samples = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), fit_predict = list(output = "rows", shape = "[n]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
-    attributes = c("classes_", "n_features_in_", "named_steps"),
+    attributes = c("classes_", "n_features_in_", "execution_", "named_steps"),
     readings = c(steps = "estimator_list"),
     results = c("named_steps")),
   make_pipeline = list(r_class = "mojolearn_make_pipeline", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE", persistent = TRUE,
@@ -4338,7 +4338,7 @@ mlp_regressor <- function(loss = "squared_error", hidden_layer_sizes = c(100.0),
   .ml_model("MLPRegressor", c(list(loss = loss, hidden_layer_sizes = hidden_layer_sizes, activation = activation, solver = solver, alpha = alpha, batch_size = batch_size, learning_rate = learning_rate, learning_rate_init = learning_rate_init, power_t = power_t, max_iter = max_iter, shuffle = shuffle, random_state = random_state, tol = tol, verbose = verbose, warm_start = warm_start, momentum = momentum, nesterovs_momentum = nesterovs_momentum, early_stopping = early_stopping, validation_fraction = validation_fraction, beta_1 = beta_1, beta_2 = beta_2, epsilon = epsilon, n_iter_no_change = n_iter_no_change, max_fun = max_fun, numeric_mode = numeric_mode, device = device, operand_format = operand_format)[c(!missing(loss), !missing(hidden_layer_sizes), !missing(activation), !missing(solver), !missing(alpha), !missing(batch_size), !missing(learning_rate), !missing(learning_rate_init), !missing(power_t), !missing(max_iter), !missing(shuffle), !missing(random_state), !missing(tol), !missing(verbose), !missing(warm_start), !missing(momentum), !missing(nesterovs_momentum), !missing(early_stopping), !missing(validation_fraction), !missing(beta_1), !missing(beta_2), !missing(epsilon), !missing(n_iter_no_change), !missing(max_fun), !missing(numeric_mode), !missing(device), !missing(operand_format))], .ml_extra("mlp_regressor", 3L, ...)))
 }
 
-# mlp_classifier: Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`. (man/mlp_classifier.Rd)
+# mlp_classifier: Multi-layer perceptron classifier, as scikit-learn's `MLPClassifier`. `y` is one class per row, or a label indicator of shape (n_samples, n_labels), 1 where the row has the label: the network then ends in one logistic output per label, `predict` returns such an indicator, `predict_proba` the probability of each label and `score` the share of rows whose every label is right. (man/mlp_classifier.Rd)
 mlp_classifier <- function(hidden_layer_sizes = c(100.0), activation = "relu", ..., solver = "adam", alpha = 0.0001, batch_size = "auto", learning_rate = "constant", learning_rate_init = 0.001, power_t = 0.5, max_iter = 200, shuffle = TRUE, random_state = NULL, tol = 0.0001, verbose = FALSE, warm_start = FALSE, momentum = 0.9, nesterovs_momentum = TRUE, early_stopping = FALSE, validation_fraction = 0.1, beta_1 = 0.9, beta_2 = 0.999, epsilon = 1e-08, n_iter_no_change = 10, max_fun = 15000, numeric_mode = NULL, device = NULL, operand_format = "float32") {
   .ml_model("MLPClassifier", c(list(hidden_layer_sizes = hidden_layer_sizes, activation = activation, solver = solver, alpha = alpha, batch_size = batch_size, learning_rate = learning_rate, learning_rate_init = learning_rate_init, power_t = power_t, max_iter = max_iter, shuffle = shuffle, random_state = random_state, tol = tol, verbose = verbose, warm_start = warm_start, momentum = momentum, nesterovs_momentum = nesterovs_momentum, early_stopping = early_stopping, validation_fraction = validation_fraction, beta_1 = beta_1, beta_2 = beta_2, epsilon = epsilon, n_iter_no_change = n_iter_no_change, max_fun = max_fun, numeric_mode = numeric_mode, device = device, operand_format = operand_format)[c(!missing(hidden_layer_sizes), !missing(activation), !missing(solver), !missing(alpha), !missing(batch_size), !missing(learning_rate), !missing(learning_rate_init), !missing(power_t), !missing(max_iter), !missing(shuffle), !missing(random_state), !missing(tol), !missing(verbose), !missing(warm_start), !missing(momentum), !missing(nesterovs_momentum), !missing(early_stopping), !missing(validation_fraction), !missing(beta_1), !missing(beta_2), !missing(epsilon), !missing(n_iter_no_change), !missing(max_fun), !missing(numeric_mode), !missing(device), !missing(operand_format))], .ml_extra("mlp_classifier", 2L, ...)))
 }
@@ -6389,6 +6389,11 @@ ate_interval.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "ate
 att_interval <- function(.model, ...) UseMethod("att_interval")
 
 att_interval.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "att_interval", ...)
+
+#' effect_interval of a model (the Python method `effect_interval`)
+effect_interval <- function(.model, ...) UseMethod("effect_interval")
+
+effect_interval.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "effect_interval", ...)
 
 #' match_model of a model (the Python method `match`) Its core name is `match`.
 match_model <- function(.model, ...) UseMethod("match_model")
@@ -9459,7 +9464,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "ecg.calc_mean_hr" = list(arrays = c("rr"), outputs = c(mean_hr = "array")),
   "ecg.hrv_time_domain" = list(arrays = c("qrs_locs"), outputs = c(mean_nn = "array", sdnn = "array", rmssd = "array", sdsd = "array", pnn50 = "array", mean_hr = "array")),
   "survival.to_long_format" = list(arrays = c("durations"), outputs = c(start = "array", stop = "array")),
-  "survival.add_covariate_to_timeline" = list(arrays = c("long_form", "cv_id", "cv_time", "cv_values"), outputs = c(long_form = "data", covariates = "data", enum = "data"), position_params = c("id_col", "event_col", "start_col", "stop_col")),
+  "survival.add_covariate_to_timeline" = list(arrays = c("long_form", "cv_id", "cv_time", "cv_values", "cv_cols"), outputs = c(long_form = "data", covariates = "data", enum = "data"), position_params = c("id_col", "event_col", "start_col", "stop_col")),
   "survival.schoenfeld_residuals" = list(arrays = c("X", "start", "stop", "event", "params", "variance_matrix", "norm_mean", "norm_std", "weights", "strata"), outputs = c(residuals = "data", scaled_residuals = "data", rows = "data", times = "data")),
   "survival.proportional_hazard_test" = list(arrays = c("X", "start", "stop", "event", "params", "variance_matrix", "norm_mean", "norm_std", "standard_errors", "weights", "strata"), outputs = c(test_statistic = "array", p_value = "array")),
   "survival.survival_along_path" = list(arrays = c("path_id", "start", "stop", "X", "norm_mean", "params", "baseline_timeline", "baseline_cumulative_hazard", "times", "strata"), outputs = c(cumulative_hazard = "data", survival_function = "data")),
@@ -14370,7 +14375,7 @@ ecg$hrv_time_domain <- function(qrs_locs, fs, ...) .ml_function_call("ecg.hrv_ti
 survival$to_long_format <- function(durations, ...) .ml_function_call("survival.to_long_format", list(durations = durations), list(), list(...))
 
 # Each subject's (start, stop] intervals split at the times its covariates change (lifelines' add_covariate_to_timeline), the long table a time-varying Cox fit reads. Positions count from 1 as R counts (given: id_col, event_col, start_col, stop_col); 0 and negative positions are refused.
-survival$add_covariate_to_timeline <- function(long_form, cv_id, cv_time, cv_values, id_col, event_col, start_col, stop_col, add_enum = FALSE, overwrite = TRUE, cumulative_sum = FALSE, cumulative_sum_prefix = "cumsum_", delay = 0.0, ...) .ml_function_call("survival.add_covariate_to_timeline", list(long_form = long_form, cv_id = cv_id, cv_time = cv_time, cv_values = cv_values), list(id_col = id_col, event_col = event_col, start_col = start_col, stop_col = stop_col, add_enum = add_enum, overwrite = overwrite, cumulative_sum = cumulative_sum, cumulative_sum_prefix = cumulative_sum_prefix, delay = delay)[c(!missing(id_col), !missing(event_col), !missing(start_col), !missing(stop_col), !missing(add_enum), !missing(overwrite), !missing(cumulative_sum), !missing(cumulative_sum_prefix), !missing(delay))], list(...))
+survival$add_covariate_to_timeline <- function(long_form, cv_id, cv_time, cv_values, id_col, event_col, start_col, stop_col, add_enum = FALSE, overwrite = TRUE, cumulative_sum = FALSE, cumulative_sum_prefix = "cumsum_", delay = 0.0, ..., cv_cols = NULL) .ml_function_call("survival.add_covariate_to_timeline", list(long_form = long_form, cv_id = cv_id, cv_time = cv_time, cv_values = cv_values, cv_cols = cv_cols), list(id_col = id_col, event_col = event_col, start_col = start_col, stop_col = stop_col, add_enum = add_enum, overwrite = overwrite, cumulative_sum = cumulative_sum, cumulative_sum_prefix = cumulative_sum_prefix, delay = delay)[c(!missing(id_col), !missing(event_col), !missing(start_col), !missing(stop_col), !missing(add_enum), !missing(overwrite), !missing(cumulative_sum), !missing(cumulative_sum_prefix), !missing(delay))], list(...))
 
 # Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld'). Positions count from 1 as R counts (answered: rows); 0 and negative positions are refused.
 survival$schoenfeld_residuals <- function(X, start, stop, event, params, variance_matrix, norm_mean, norm_std, ..., weights = NULL, strata = NULL, ties = "efron") .ml_function_call("survival.schoenfeld_residuals", list(X = X, start = start, stop = stop, event = event, params = params, variance_matrix = variance_matrix, norm_mean = norm_mean, norm_std = norm_std, weights = weights, strata = strata), list(ties = ties)[c(!missing(ties))], list(...))
@@ -16727,7 +16732,7 @@ training$residual_dropout <- function(values, residual, ..., p = 0.5, seed = 0, 
 # (d_values, d_residual) for the explicit residual layer: pass the forward's p, seed, stream and offset.
 training$residual_dropout_backward <- function(gradient, ..., p = 0.5, seed = 0, stream = 0, offset = 0, device = NULL) .ml_function_call("training.residual_dropout_backward", list(gradient = gradient), list(p = p, seed = seed, stream = stream, offset = offset, device = device)[c(!missing(p), !missing(seed), !missing(stream), !missing(offset), !missing(device))], list(...))
 
-# Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
+# Clip gradients by their global norm (the L2 norm by default), as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
 clip_grad_norm_ <- function(grads, max_norm, norm_type = 2.0, error_if_nonfinite = FALSE, foreach = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("clip_grad_norm_", list(grads = grads), list(max_norm = max_norm, norm_type = norm_type, error_if_nonfinite = error_if_nonfinite, foreach = foreach, numeric_mode = numeric_mode, device = device)[c(!missing(max_norm), !missing(norm_type), !missing(error_if_nonfinite), !missing(foreach), !missing(numeric_mode), !missing(device))], list(...))
 
 # Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
@@ -17149,7 +17154,7 @@ characteristic_stability_index <- function(expected, actual, ..., bins = 10, str
 # The Kolmogorov-Smirnov statistic of a score between the events (the larger label) and the non-events.
 scorecard_ks <- function(y_true, y_score, ..., device = NULL) .ml_function_call("scorecard_ks", list(y_true = y_true, y_score = y_score), list(device = device)[c(!missing(device))], list(...))
 
-# Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+# Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights.
 logistic_inference <- function(estimator, X, y, ..., cov_type = "nonrobust", alpha = 0.05, device = NULL) .ml_function_call("logistic_inference", list(X = X, y = y), list(estimator = estimator, cov_type = cov_type, alpha = alpha, device = device)[c(!missing(estimator), !missing(cov_type), !missing(alpha), !missing(device))], list(...))
 
 # The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.

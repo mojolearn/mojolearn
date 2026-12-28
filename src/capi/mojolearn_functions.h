@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4574
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 743557698601127915LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 597861372171365798LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -745,6 +745,7 @@
  *   array  cv_id                data       F64 [m]
  *   array  cv_time              data       F64 [m]
  *   array  cv_values            data       F64 [m,q]
+ *   array  cv_cols              data       F64 [qc] (optional)
  *   value  id_col               number                 construct default null
  *   value  event_col            number                 construct default null
  *   value  start_col            number                 construct default null
@@ -874,7 +875,7 @@
  *   array  X                    x          F32 [a,b]
  *   array  treatment            treatment  F64 [t] or [t,tc]
  *   array  X_pred               x          F32 [q,qc] (optional)
- *   array  treatment_pred       treatment  F32/F64/I32/I64 [r] or [r,rc] (optional)
+ *   array  treatment_pred       treatment  F64 [r] or [r,rc] (optional)
  *   value  p_model              estimator              construct default null
  *   value  calibrate_p          truthy                 construct default false
  *   value  clip_bounds          numbers                fit_data  default [0.001, 0.999]
@@ -11417,7 +11418,7 @@
  */
 
 #define MOJOLEARN_FN_CLIP_GRAD_NORM_ "clip_grad_norm_"
-/* clip_grad_norm_: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
+/* clip_grad_norm_: Clip gradients by their global norm (the L2 norm by default), as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
  *   devices cpu, gpu, modes identical, fast
  *   array  grads                gradient   F32/I32/I64 [...]
  *   value  max_norm             number                 fit_data  default null
@@ -14027,7 +14028,7 @@
  */
 
 #define MOJOLEARN_FN_LOGISTIC_INFERENCE "logistic_inference"
-/* logistic_inference: Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+/* logistic_inference: Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
  *   array  X                    x          F32 [n] or [n,d]
  *   array  y                    labels     labels [ny]
@@ -14061,8 +14062,8 @@
 #define MOJOLEARN_FN_LOGISTIC_CONF_INT "logistic_conf_int"
 /* logistic_conf_int: The confidence intervals of a logistic_inference result at another level: params -/+ z(1 - alpha / 2) bse.
  *   devices cpu, gpu, modes identical, fast
- *   array  params               data       F32 [k]
- *   array  bse                  data       F32 [kb]
+ *   array  params               data       F32 [k] or [k,j]
+ *   array  bse                  data       F32 [kb] or [kb,jb]
  *   value  alpha                number                 fit_data  default 0.05
  *   value  device               device                 construct default null
  *   output conf_int             data   F32 [...]

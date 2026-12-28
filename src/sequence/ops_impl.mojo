@@ -37,8 +37,9 @@ from autograd.profile import ag_profile_fit_begin, ag_profile_fit_end
 from autograd.nn_optim import NN_OPT_ADADELTA, NN_OPT_RADAM, nn_opt2_step  # lane w703a: RAdam, Adadelta over arrays
 from sequence.ets import ets_final_width, ets_scratch
 from sequence.ops import OP_ETS_FORECAST
-from sequence.garch import GARCH_GRID, GARCH_GRID_N, GARCH_SNAP, garch_words_dist, garch_words_stall_given
-from sequence.garch_words import GARCH_DIST_T
+from sequence.garch import GARCH_GRID, GARCH_GRID_N, garch_general_words, garch_nm_words, garch_snap_words
+from sequence.garch_spec import OP_GARCH_LAW, GarchSpec
+from sequence.garch_words import GARCH_DIST_COUNT, GARCH_DIST_NORMAL
 from sequence.adafactor import af_col_floats, af_elements
 from sequence.adafactor_update import adafactor_core
 from std.os import getenv as _getenv_seq
@@ -898,8 +899,11 @@ def mlp_predict_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: Li
     # mlp_predict is the tape's forward in inference mode (the former mlp_predict_autograd).
     if addrs[0] < 0 and not x_device:
         raise Error("mlp_predict: a device-store X needs the device image's dispatch")
-    mlp_predict_step(ex, step, net, fptr(addrs[0], "X"), N, fptr(addrs[1], "params"), fptr(addrs[2], "out"), chunk,
-                     proba2, resident, x_device)
+    # lane w1041: a negative `out` word names a slot of the hand-off store; the host pointer is then never written, and
+    # the parameters' own stands in its place
+    var to = min(addrs[2], 0)
+    mlp_predict_step(ex, step, net, fptr(addrs[0], "X"), N, fptr(addrs[1], "params"),
+                     fptr(addrs[1] if to < 0 else addrs[2], "out"), chunk, proba2, resident, x_device, to)
     if proba2:
         return N * 2
     return N * O
@@ -1289,59 +1293,69 @@ comptime GARCH_FAST_STALL_ITERS = 50
 comptime GARCH_FAST_STALL_REL = Float32(1e-5)
 
 
+def garch_fit_args[E: Exec](mut ex: E, spec: GarchSpec, addrs: List[Int], ip: List[Int]) raises -> Args:
+    """The arguments every GARCH fit kernel reads alike (sequence/garch.mojo op_garch): the inputs uploaded, the
+    outputs' buffers, the orders and the general form's words."""
+    var a = Args()
+    a.p0 = ex.alloc(spec.B * spec.n)
+    ex.upload(a.p0, fptr(addrs[0], "y"), spec.B * spec.n)
+    a.p1 = ex.alloc(spec.B * spec.width())
+    a.p2 = ex.alloc(spec.B * 4)
+    a.p3 = ex.alloc(spec.B * spec.n)
+    a.p4 = ex.alloc(spec.B * spec.h)
+    if spec.general:
+        a.p8 = ex.alloc(max(2 * spec.nl, 1))
+        ex.upload(a.p8, fptr_of(spec.windows), len(spec.windows))
+        a.p9 = ex.alloc(max(spec.n * spec.kx, 1))
+        if spec.kx > 0:
+            ex.upload(a.p9, fptr(addrs[5], "regressors"), spec.n * spec.kx)
+        a.f2 = spec.power
+        a.f3 = Float32(spec.hold)
+        a.f4 = Float32(spec.nl)
+        a.f5 = Float32(spec.kx)
+    a.i0 = spec.n
+    a.i1 = spec.h
+    a.i2 = spec.p
+    a.i3 = spec.o
+    a.i4 = spec.q
+    a.i5 = spec.cm
+    a.i7 = ival(ip, 7) if spec.stall else GARCH_FAST_STALL_ITERS
+    a.f0 = Float32(Float64(ival(ip, 8)) * 1e-9) if spec.stall else GARCH_FAST_STALL_REL
+    return a
+
+
+def garch_fit_outputs[E: Exec](mut ex: E, spec: GarchSpec, addrs: List[Int], a: Args) raises:
+    """The wait, then the fit's four outputs."""
+    ex.sync()
+    ex.download(fptr(addrs[1], "params"), a.p1, spec.B * spec.width())
+    ex.download(fptr(addrs[2], "info"), a.p2, spec.B * 4)
+    ex.download(fptr(addrs[3], "sigma"), a.p3, spec.B * spec.n)
+    ex.download(fptr(addrs[4], "forecast"), a.p4, spec.B * spec.h)
+
+
 def garch_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
     """GARCH(p, o, q) over a batch of series (`sequence/garch.mojo`).
     addrs = [y (B, n), params (B, 1 + 1 + p + o + q) out, info (B, 4) out,
     sigma (B, n) out, variance forecast (B, h) out];
     ip = [B, n, h, p, o, q, constant mean]. FAST: an optional 8th and 9th
     override the Nelder-Mead stall stop (iterations, relative drop in units
-    of 1e-9; GARCH_FAST_STALL_*; 0 iterations: off). An optional 10th (lane
-    new-finance) is the innovation density (sequence/garch.mojo
-    GARCH_DIST_NORMAL 0, GARCH_DIST_T 1: params gains nu as its last column);
-    with it, an 8th word < 0 keeps the default stall stop."""
-    if len(addrs) != 5 or (len(ip) != 7 and len(ip) != 9 and len(ip) != 10):
-        raise Error("garch: requires 5 addresses and 7, 9 or 10 integer parameters")
-    var B = ival(ip, 0)
-    var n = ival(ip, 1)
-    var h = ival(ip, 2)
-    var p = ival(ip, 3)
-    var o = ival(ip, 4)
-    var q = ival(ip, 5)
-    var cm = ival(ip, 6)
-    var dist = garch_words_dist(ip)
-    var tw = 1 if dist == GARCH_DIST_T else 0
-    if B < 1 or n < 10 or h < 1 or p < 0 or o < 0 or q < 0 or p + o + q < 1 or 1 + p + o + q + cm + tw > 8:
-        raise Error("garch: B >= 1, n >= 10, h >= 1, p + o + q >= 1 and at most 8 parameters")
-    var m = max(p, max(o, q))
-    var stride = 4 * n + 64 + max(128, 3 * (m + h)) + GARCH_SNAP
-    var width = 1 + 1 + p + o + q + tw
-    var Y = ex.alloc(B * n)
-    ex.upload(Y, fptr(addrs[0], "y"), B * n)
-    var P = ex.alloc(B * width)
-    var I = ex.alloc(B * 4)
-    var Sg = ex.alloc(B * n)
-    var F = ex.alloc(B * h)
-    var S = ex.alloc(B * stride)
-    var a = Args()
-    a.p0 = Y
-    a.p1 = P
-    a.p2 = I
-    a.p3 = Sg
-    a.p4 = F
-    a.p5 = S
-    a.i0 = n
-    a.i1 = h
-    a.i2 = p
-    a.i3 = o
-    a.i4 = q
-    a.i5 = cm
+    of 1e-9; GARCH_FAST_STALL_*; 0 iterations: off). An optional 10th is the
+    innovation density, whose shapes end each params row; with it, an 8th word
+    < 0 keeps the default stall stop. The general form's words (a power, a
+    regression mean, held-back observations) and its sixth address, the mean's
+    regressors (n, kx): sequence/garch_spec.mojo."""
+    var spec = GarchSpec(len(addrs), ip)
+    var B = spec.B
+    var general = garch_general_words(spec.regressors(), spec.n - spec.hold) if spec.general else 0
+    var np_ = spec.search()
+    var stride = (4 * (spec.n - spec.hold) + 64 + garch_nm_words(np_, spec.lag(), spec.h) + general
+                  + garch_snap_words(np_))
+    var a = garch_fit_args(ex, spec, addrs, ip)
+    a.p5 = ex.alloc(B * stride)
     a.i6 = stride
-    var stall = garch_words_stall_given(ip)
-    a.i7 = ival(ip, 7) if stall else GARCH_FAST_STALL_ITERS
-    a.f0 = Float32(Float64(ival(ip, 8)) * 1e-9) if stall else GARCH_FAST_STALL_REL
-    a.f1 = Float32(dist)
+    var plain = spec.dist == GARCH_DIST_NORMAL and not spec.general
     comptime if GARCH_GRID:
-        if m <= 1:
+        if plain and spec.lag() <= 1:
             # lane/apple-fast-seq: the starting-value grid as one element per
             # (series, candidate) before the fit (sequence/garch.mojo
             # _garch_grid_cell); the fit reads its argmin (i8 2)
@@ -1350,12 +1364,15 @@ def garch_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> In
             a.i8 = 1
             ex.launch[OP_GARCH](a, B * GARCH_GRID_N)
             a.i8 = 2
-    ex.launch[OP_GARCH](a, B)
-    ex.sync()
-    ex.download(fptr(addrs[1], "params"), P, B * width)
-    ex.download(fptr(addrs[2], "info"), I, B * 4)
-    ex.download(fptr(addrs[3], "sigma"), Sg, B * n)
-    ex.download(fptr(addrs[4], "forecast"), F, B * h)
+    if plain:
+        ex.launch[OP_GARCH](a, B)
+    else:
+        var law = spec.dist + (GARCH_DIST_COUNT if spec.general else 0)
+        comptime for LAW in range(2 * GARCH_DIST_COUNT):
+            comptime if LAW != GARCH_DIST_NORMAL:
+                if law == LAW:
+                    ex.launch[OP_GARCH_LAW + LAW](a, B)
+    garch_fit_outputs(ex, spec, addrs, a)
     return B
 
 

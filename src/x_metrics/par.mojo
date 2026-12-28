@@ -12,12 +12,7 @@ schedule returns THE SAME BITS as the unit it replaces, by construction:
   is unique. Chunk c counts its rows per group, the counts are scanned group
   major (exact integers), and chunk c places its rows in ascending order at
   its own cursor, so a group's rows stay in ascending row order (6102).
-- the fold (`fold_*`, replaces `group_sum_unit`'s PairSum): PairSum's tree is
-  a function of the count alone (DEVIATION 6100): leaves of LEAF added in
-  order, full leaves merged pairwise level by level (the older operand on the
-  left), and the result the partial leaf with the leftover node of each
-  level added smallest level first. One thread per leaf, one stage per level,
-  one thread per (group, column) for the end.
+- the fold of the grouped sums has its own module, x_metrics/sum64.mojo.
 - the sort (`sort_*`, replaces the heapsorts of col_sort, bin_curve and
   permute): every sort of the lane orders a STRICT total order (a key, ties
   by the row index, DEVIATION 6101), so every correct sort gives the same
@@ -26,25 +21,30 @@ schedule returns THE SAME BITS as the unit it replaces, by construction:
   elements of the other run before it (a binary search). The host runs the
   same merge as two-pointer merges of MERGE_SPAN-output spans of each run
   pair, each span started by a co-rank search (the same output).
-- the weighted prefixes (the curve's TP/FP sums, wpercentile's CDF) are
-  BLOCKED Float32 scans (lane cgr2-metrics-shap, 2026-10-03; they were one
-  sequential walk on the host, DEVIATION 6107): chunk c of CURVE_CHUNK rows
-  sums its weights in ascending order, the chunk sums become exclusive
-  offsets in ascending chunk order, and chunk c rewalks its rows from its
-  offset. One fixed order on every runner and every vendor; the unweighted
-  prefixes are integer counts, exact in any order.
+- the weighted prefixes (the curve's TP/FP sums and wpercentile's CDF, both
+  in binary64) are BLOCKED scans (lane cgr2-metrics-shap, 2026-10-03;
+  they were one sequential walk on the host, DEVIATION 6107): chunk c of
+  CURVE_CHUNK rows sums its weights in ascending order, the chunk sums
+  become exclusive offsets in ascending chunk order, and chunk c rewalks its
+  rows from its offset. One fixed order on every runner and every vendor;
+  the unweighted prefixes are integer counts, exact in any order.
+- THE CURVE'S COUNTS ARE BINARY64 WORDS (two arena words, low first), as
+  scikit-learn's cumulative sums are: a Float32 count is exact to 2^24 only.
 - the curve folds (`cf_*`: the ROC AUC and average precision sums) are
-  float-float (x_linear/ff.mojo) chunk sums met in ascending chunk order.
+  binary64 chunk sums met in ascending chunk order. The operations are
+  core/d64_words.mojo's (the double unit, or integer arithmetic on Apple).
 
-Slots holding keys or row indices are words (`ldu`/`ldi`); the fold's
-partial sums are stored raw, as PairSum keeps them.
+Slots holding keys or row indices are words (`ldu`/`ldi`).
 """
-from std.memory import bitcast
-from x_metrics.common import FP, IP, p, ld, st, ldi, sti, ldu, stu, key, fadd, leaf_add, LEAF
-from checks.numerics import identical_mul
+from x_metrics.common import FP, IP, p, ld, st, ldi, sti, ldu, stu, key
+from x_metrics.tail import ld64, st64, is0
 from checks.fixture_rng import splitmix_pair
+from core.d64_words import D64, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dle, dmul, dsub
+from core.metrics_program_plan import (
+    METRIC_FOLD_S, METRIC_FOLD_F, METRIC_FOLD_T, METRIC_FOLD_K, METRIC_FOLD_C, METRIC_FOLD_A, METRIC_FOLD_B,
+    METRIC_FOLD_U, METRIC_FOLD_V, METRIC_FOLD_WORDS,
+)
 from x_metrics.split import fold_of_position, st_row64, unsigned_word_pair
-from x_decomp.ff import FF, two_sum, ff_add, ff_mul, ff_div, ff_of
 
 #: The sort's initial run length (insertion sorted by one thread).
 comptime RUN = 16
@@ -125,113 +125,6 @@ def cs_place_unit(t: Int, f: FP, q: IP):
             var c = ldi(f, a)
             sti(f, ORD + ldi(f, OFF + k) + c, r)
             sti(f, a, c + 1)
-
-
-# ---------------------------------------------------------------------------
-# The fold (group_sum)
-# ---------------------------------------------------------------------------
-
-@always_inline
-def _slot_group(f: FP, OFF: Int, m: Int, u: Int) -> Int:
-    """The group owning slot row u: the largest g < m whose first slot row,
-    OFF[g] // LEAF + g, is <= u (the first rows strictly increase with g)."""
-    var lo = 0
-    var hi = m - 1
-    while lo < hi:
-        var mid = (lo + hi + 1) // 2
-        if ldi(f, OFF + mid) // LEAF + mid <= u:
-            lo = mid
-        else:
-            hi = mid - 1
-    return lo
-
-
-def fold_leaf_unit(t: Int, f: FP, q: IP):
-    """q = [OFF, ORD, V, VS, W, S, D, m]; t = slot (row u = t / D, column
-    c = t % D). Slot row OFF[g] // LEAF + g + i holds leaf i of group g: its
-    rows (ORD order) i*LEAF .. added in order, as PairSum's leaf."""
-    var OFF = p(q, 0)
-    var ORD = p(q, 1)
-    var V = p(q, 2)
-    var VS = p(q, 3)
-    var W = p(q, 4)
-    var S = p(q, 5)
-    var D = p(q, 6)
-    var m = p(q, 7)
-    var u = t // D
-    var c = t - u * D
-    var g = _slot_group(f, OFF, m, u)
-    var lo = ldi(f, OFF + g)
-    var hi = ldi(f, OFF + g + 1)
-    var i = u - (lo // LEAF + g)
-    var start = lo + i * LEAF
-    if i < 0 or start >= hi:
-        return
-    var end = min(start + LEAF, hi)
-    var leaf = Float32(0)
-    for pos in range(start, end):
-        var r = ldi(f, ORD + pos)
-        var v = Float32(1) if V < 0 else ld(f, V + r * VS + c)
-        if W >= 0:
-            v = identical_mul(v, ld(f, W + r))
-        leaf = leaf_add(leaf, v)
-    f.unsafe_store(S + t, leaf)
-
-
-def fold_level_unit(t: Int, f: FP, q: IP):
-    """q = [OFF, S, D, m, j]; t = slot. At level j the full leaves of a group
-    form floor(F / 2^j) nodes (node a at leaf a * 2^j); nodes 2b and 2b+1
-    merge into node b of level j+1, the older on the left. An odd last node
-    is PairSum's stack entry of that level and is left in place."""
-    var OFF = p(q, 0)
-    var S = p(q, 1)
-    var D = p(q, 2)
-    var m = p(q, 3)
-    var j = p(q, 4)
-    var u = t // D
-    var g = _slot_group(f, OFF, m, u)
-    var lo = ldi(f, OFF + g)
-    var hi = ldi(f, OFF + g + 1)
-    var i = u - (lo // LEAF + g)
-    var full = (hi - lo) // LEAF
-    if i < 0 or i >= full:
-        return
-    var step = 1 << j
-    if (i & (2 * step - 1)) != 0:
-        return
-    if (i >> j) + 1 >= (full >> j):
-        return
-    f.unsafe_store(S + t, fadd(f.unsafe_load(S + t), f.unsafe_load(S + t + step * D)))
-
-
-def fold_final_unit(t: Int, f: FP, q: IP):
-    """q = [OFF, S, D, OUT, V, W]; t = group * D + column: PairSum.result():
-    the partial leaf (+0.0 when none), then each level's leftover node,
-    smallest level first, added on the left. Counts (V < 0, W < 0) are exact."""
-    var OFF = p(q, 0)
-    var S = p(q, 1)
-    var D = p(q, 2)
-    var OUT = p(q, 3)
-    var g = t // D
-    var c = t - g * D
-    var lo = ldi(f, OFF + g)
-    var hi = ldi(f, OFF + g + 1)
-    if p(q, 4) < 0 and p(q, 5) < 0:
-        st(f, OUT + t, Float32(hi - lo))
-        return
-    var size = hi - lo
-    var full = size // LEAF
-    var row0 = lo // LEAF + g
-    var acc = Float32(0)
-    if size - full * LEAF > 0:
-        acc = f.unsafe_load(S + (row0 + full) * D + c)
-    var j = 0
-    while (full >> j) > 0:
-        var nodes = full >> j
-        if (nodes & 1) == 1:
-            acc = fadd(f.unsafe_load(S + (row0 + ((nodes - 1) << j)) * D + c), acc)
-        j += 1
-    st(f, OUT + t, acc)
 
 
 # ---------------------------------------------------------------------------
@@ -533,19 +426,20 @@ def curve_gather_unit(t: Int, f: FP, q: IP):
 def curve_emit_unit(t: Int, f: FP, q: IP):
     """q = [n, G, N, FPS, TPS, THR, CNT]; t = sorted element: the last row
     of each distinct score writes its counts and score at its slot; the
-    first element of each problem writes the problem's slot count."""
+    first element of each problem writes the problem's slot count. FPS and
+    TPS hold a binary64 a slot, THR a Float32."""
     var n = p(q, 0)
     var G = p(q, 1)
     var N = p(q, 2)
     var pp = t // n
     if t == pp * n:
-        sti(f, p(q, 6) + pp, ldi(f, G + 6 * N + pp))
-    var k = ldi(f, G + 5 * N + t)
+        sti(f, p(q, 6) + pp, ldi(f, G + 8 * N + pp))
+    var k = ldi(f, G + 3 * N + t)
     if k < 0:
         return
     var o = pp * n + k
-    st(f, p(q, 4) + o, ld(f, G + 3 * N + t))
-    st(f, p(q, 3) + o, ld(f, G + 4 * N + t))
+    st64(f, p(q, 4) + 2 * o, ld64(f, G + 4 * N + 2 * t))
+    st64(f, p(q, 3) + 2 * o, ld64(f, G + 6 * N + 2 * t))
     st(f, p(q, 5) + o, ld(f, G + 2 * N + t))
 
 
@@ -555,15 +449,8 @@ def curve_emit_unit(t: Int, f: FP, q: IP):
 
 def wpct_gather_unit(t: Int, f: FP, q: IP):
     """q = [n, ORD, W, G]; t = element c*n + i: G[t] = the weight of the row
-    at sorted position i of column c (1 when there are no weights)."""
-    var W = p(q, 2)
-    var r = ldi(f, p(q, 1) + t)
-    f.unsafe_store(p(q, 3) + t, Float32(1) if W < 0 else ld(f, W + r))
-
-
-def copy_unit(t: Int, f: FP, q: IP):
-    """q = [SRC, DST]; t = element: a word copy."""
-    f.unsafe_store(p(q, 1) + t, f.unsafe_load(p(q, 0) + t))
+    at sorted position i of column c."""
+    f.unsafe_store(p(q, 3) + t, ld(f, p(q, 2) + ldi(f, p(q, 1) + t)))
 
 
 # ---------------------------------------------------------------------------
@@ -626,62 +513,68 @@ def cm_final_unit(t: Int, f: FP, q: IP):
 # ---------------------------------------------------------------------------
 # The prefixes in parallel (lane metrics-apple; weighted: cgr2-metrics-shap)
 # ---------------------------------------------------------------------------
-# Without weights the two prefixes are INTEGER counts: the percentile CDF
-# adds 1.0 per row (exact while it stays below 2^24, so its i-th word is
-# Float32(i + 1)), and the curve walk counts positives, negatives and
+# Without weights the two prefixes are INTEGER counts: the percentile CDF's
+# i-th word is i + 1, and the curve walk counts positives, negatives and
 # distinct-score ends in Int, exact in any order. With weights they are
-# BLOCKED Float32 scans of one fixed order: chunk sums in ascending row
-# order, exclusive chunk offsets in ascending chunk order, each chunk's rows
-# rewalked from its offset (`fadd` throughout). Host and device run these
-# same units, so the words agree on every runner.
+# BLOCKED binary64 scans of one fixed order (`dadd`): chunk sums in
+# ascending row order, exclusive chunk
+# offsets in ascending chunk order, each chunk's rows rewalked from its
+# offset. Host and device run these same units, so the words agree on every
+# runner.
+
+#: A curve chunk's record: the positives and the negatives (a binary64 each, or an Int32 in the first of the two words) and
+#: the distinct-score ends.
+comptime CURVE_REC = 5
+
 
 def wpct_iota_unit(t: Int, f: FP, q: IP):
-    """q = [n, P]; t = element c*n + i: P[t] = Float32(i + 1), the
-    unweighted CDF word (n <= 2^24, the planner's guard)."""
+    """q = [n, P]; t = element c*n + i: P + 2t = i + 1, the unweighted CDF's
+    binary64."""
     var n = p(q, 0)
-    st(f, p(q, 1) + t, Float32(t - (t // n) * n + 1))
+    st64(f, p(q, 1) + 2 * t, dfrom_int(t - (t // n) * n + 1))
 
 
 def wpct_csum_unit(t: Int, f: FP, q: IP):
-    """q = [n, G, S, C, CH]; t = column * C + chunk: S[t] = the chunk's
-    gathered weights G summed in ascending order."""
+    """q = [n, G, S, C, CH]; t = column * C + chunk: S + 2t = the chunk's
+    gathered weights G summed in ascending order, binary64."""
     var n = p(q, 0)
     var C = p(q, 3)
     var CH = p(q, 4)
     var col = t // C
     var c = t - col * C
     var G = p(q, 1) + col * n
-    var acc = Float32(0)
+    var acc = D64_ZERO
     for i in range(c * CH, min(n, c * CH + CH)):
-        acc = fadd(acc, ld(f, G + i))
-    st(f, p(q, 2) + t, acc)
+        acc = dadd(acc, dfrom_f32(ld(f, G + i)))
+    st64(f, p(q, 2) + 2 * t, acc)
 
 
 def wpct_coff_unit(t: Int, f: FP, q: IP):
     """q = [S, C]; t = column: the column's chunk sums become exclusive
     offsets in place, in ascending chunk order."""
-    var S = p(q, 0) + t * p(q, 1)
-    var acc = Float32(0)
+    var S = p(q, 0) + 2 * t * p(q, 1)
+    var acc = D64_ZERO
     for c in range(p(q, 1)):
-        var v = ld(f, S + c)
-        st(f, S + c, acc)
-        acc = fadd(acc, v)
+        var v = ld64(f, S + 2 * c)
+        st64(f, S + 2 * c, acc)
+        acc = dadd(acc, v)
 
 
 def wpct_cfill_unit(t: Int, f: FP, q: IP):
     """q = [n, G, P, S, C, CH]; t = column * C + chunk: P = the blocked
-    CDF of the gathered weights G, the chunk's rows from its offset."""
+    CDF of the gathered weights G, a binary64 a row, the chunk's rows from
+    its offset."""
     var n = p(q, 0)
     var C = p(q, 4)
     var CH = p(q, 5)
     var col = t // C
     var c = t - col * C
     var G = p(q, 1) + col * n
-    var P = p(q, 2) + col * n
-    var acc = ld(f, p(q, 3) + t)
+    var P = p(q, 2) + 2 * col * n
+    var acc = ld64(f, p(q, 3) + 2 * t)
     for i in range(c * CH, min(n, c * CH + CH)):
-        acc = fadd(acc, ld(f, G + i))
-        st(f, P + i, acc)
+        acc = dadd(acc, dfrom_f32(ld(f, G + i)))
+        st64(f, P + 2 * i, acc)
 
 
 @always_inline
@@ -696,13 +589,13 @@ def _curve_last(f: FP, G: Int, N: Int, n: Int, i: Int, e: Int) -> Bool:
 
 def curve_cnt_unit(t: Int, f: FP, q: IP):
     """q = [n, G, N, S, C, CH, W]; t = problem * C + chunk: the chunk's kept
-    positives, kept negatives (W < 0: Int counts; W >= 0: Float32 weight
-    sums in ascending order, stored as floats) and distinct-score ends at
-    S[3t .. 3t+2]."""
+    positives, kept negatives (W < 0: Int32 counts; W >= 0: binary64 weight
+    sums in ascending order) at S + CURVE_REC*t and + 2, and its
+    distinct-score ends at + 4."""
     var n = p(q, 0)
     var G = p(q, 1)
     var N = p(q, 2)
-    var S = p(q, 3)
+    var S = p(q, 3) + CURVE_REC * t
     var C = p(q, 4)
     var CH = p(q, 5)
     var weighted = p(q, 6) >= 0
@@ -710,8 +603,8 @@ def curve_cnt_unit(t: Int, f: FP, q: IP):
     var c = t - pp * C
     var tp = 0
     var fp = 0
-    var tw = Float32(0)
-    var fw = Float32(0)
+    var tw = D64_ZERO
+    var fw = D64_ZERO
     var ends = 0
     for i in range(c * CH, min(n, c * CH + CH)):
         var e = pp * n + i
@@ -719,10 +612,11 @@ def curve_cnt_unit(t: Int, f: FP, q: IP):
         if pos < 0:
             continue
         if weighted:
+            var w = dfrom_f32(ld(f, G + N + e))
             if pos == 1:
-                tw = fadd(tw, ld(f, G + N + e))
+                tw = dadd(tw, w)
             else:
-                fw = fadd(fw, ld(f, G + N + e))
+                fw = dadd(fw, w)
         elif pos == 1:
             tp += 1
         else:
@@ -730,18 +624,18 @@ def curve_cnt_unit(t: Int, f: FP, q: IP):
         if _curve_last(f, G, N, n, i, e):
             ends += 1
     if weighted:
-        st(f, S + 3 * t, tw)
-        st(f, S + 3 * t + 1, fw)
+        st64(f, S, tw)
+        st64(f, S + 2, fw)
     else:
-        sti(f, S + 3 * t, tp)
-        sti(f, S + 3 * t + 1, fp)
-    sti(f, S + 3 * t + 2, ends)
+        sti(f, S, tp)
+        sti(f, S + 2, fp)
+    sti(f, S + 4, ends)
 
 
 def curve_off_unit(t: Int, f: FP, q: IP):
     """q = [G, N, S, C, W]; t = problem: the chunks' counts (or weight
     sums) become exclusive offsets in place, in ascending chunk order, and
-    G+6N+t = the problem's slot count."""
+    G+8N+t = the problem's slot count."""
     var G = p(q, 0)
     var N = p(q, 1)
     var S = p(q, 2)
@@ -749,40 +643,41 @@ def curve_off_unit(t: Int, f: FP, q: IP):
     var weighted = p(q, 4) >= 0
     var tp = 0
     var fp = 0
-    var tw = Float32(0)
-    var fw = Float32(0)
+    var tw = D64_ZERO
+    var fw = D64_ZERO
     var ends = 0
     for c in range(C):
-        var k = S + 3 * (t * C + c)
+        var k = S + CURVE_REC * (t * C + c)
         if weighted:
-            var a = ld(f, k)
-            var b = ld(f, k + 1)
-            st(f, k, tw)
-            st(f, k + 1, fw)
-            tw = fadd(tw, a)
-            fw = fadd(fw, b)
+            var a = ld64(f, k)
+            var b = ld64(f, k + 2)
+            st64(f, k, tw)
+            st64(f, k + 2, fw)
+            tw = dadd(tw, a)
+            fw = dadd(fw, b)
         else:
             var a = ldi(f, k)
-            var b = ldi(f, k + 1)
+            var b = ldi(f, k + 2)
             sti(f, k, tp)
-            sti(f, k + 1, fp)
+            sti(f, k + 2, fp)
             tp += a
             fp += b
-        var d = ldi(f, k + 2)
-        sti(f, k + 2, ends)
+        var d = ldi(f, k + 4)
+        sti(f, k + 4, ends)
         ends += d
-    sti(f, G + 6 * N + t, ends)
+    sti(f, G + 8 * N + t, ends)
 
 
 def curve_fill_unit(t: Int, f: FP, q: IP):
-    """q = [n, G, N, S, C, CH, W]; t = problem * C + chunk: the TP, FP
-    (G+3N, G+4N) and IDX (G+5N) words of the chunk's rows, started from the
-    chunk's offsets: Int counts unweighted, the blocked Float32 weight scan
-    weighted. A dropped row's TP and FP words are 0 and its IDX -1."""
+    """q = [n, G, N, S, C, CH, W]; t = problem * C + chunk: the IDX (G+3N)
+    words of the chunk's rows and, for the last row of a distinct score (the
+    only one a slot is written from), its TP and FP binary64 words (G+4N+2e,
+    G+6N+2e), started from the chunk's offsets: integer counts unweighted,
+    the blocked weight scan weighted. Another row's IDX is -1."""
     var n = p(q, 0)
     var G = p(q, 1)
     var N = p(q, 2)
-    var S = p(q, 3)
+    var S = p(q, 3) + CURVE_REC * t
     var C = p(q, 4)
     var CH = p(q, 5)
     var weighted = p(q, 6) >= 0
@@ -790,56 +685,44 @@ def curve_fill_unit(t: Int, f: FP, q: IP):
     var c = t - pp * C
     var tp = 0
     var fp = 0
-    var tw = Float32(0)
-    var fw = Float32(0)
+    var tw = D64_ZERO
+    var fw = D64_ZERO
     if weighted:
-        tw = ld(f, S + 3 * t)
-        fw = ld(f, S + 3 * t + 1)
+        tw = ld64(f, S)
+        fw = ld64(f, S + 2)
     else:
-        tp = ldi(f, S + 3 * t)
-        fp = ldi(f, S + 3 * t + 1)
-    var cnt = ldi(f, S + 3 * t + 2)
+        tp = ldi(f, S)
+        fp = ldi(f, S + 2)
+    var cnt = ldi(f, S + 4)
     for i in range(c * CH, min(n, c * CH + CH)):
         var e = pp * n + i
         var pos = ldi(f, G + e)
         if pos < 0:
-            st(f, G + 3 * N + e, Float32(0))
-            st(f, G + 4 * N + e, Float32(0))
-            sti(f, G + 5 * N + e, -1)
+            sti(f, G + 3 * N + e, -1)
             continue
         if weighted:
+            var w = dfrom_f32(ld(f, G + N + e))
             if pos == 1:
-                tw = fadd(tw, ld(f, G + N + e))
+                tw = dadd(tw, w)
             else:
-                fw = fadd(fw, ld(f, G + N + e))
-            st(f, G + 3 * N + e, tw)
-            st(f, G + 4 * N + e, fw)
+                fw = dadd(fw, w)
+        elif pos == 1:
+            tp += 1
         else:
-            if pos == 1:
-                tp += 1
-            else:
-                fp += 1
-            st(f, G + 3 * N + e, Float32(tp))
-            st(f, G + 4 * N + e, Float32(fp))
+            fp += 1
         if _curve_last(f, G, N, n, i, e):
-            sti(f, G + 5 * N + e, cnt)
+            st64(f, G + 4 * N + 2 * e, tw if weighted else dfrom_int(tp))
+            st64(f, G + 6 * N + 2 * e, fw if weighted else dfrom_int(fp))
+            sti(f, G + 3 * N + e, cnt)
             cnt += 1
         else:
-            sti(f, G + 5 * N + e, -1)
+            sti(f, G + 3 * N + e, -1)
 
 
 @always_inline
-def _step(a: Float32, b: Float32) -> FF:
-    """a - b exactly: Knuth's two-sum of two Float32 words (the error term
-    is exact; its flush only reaches terms below 2^-126)."""
-    return two_sum(a, -b)
-
-
-@always_inline
-def _same_step(x: FF, y: FF) -> Bool:
-    """Two exact two-sum differences are the same value iff both words
-    agree (the rounded sum and its exact remainder are unique)."""
-    return x.hi == y.hi and x.lo == y.lo
+def _at_f(f: FP, base: Int, i: Int) -> D64:
+    """Slot i of a curve's binary64 counts at `base`."""
+    return ld64(f, base + 2 * i)
 
 
 def curve_keep_unit(t: Int, f: FP, q: IP):
@@ -847,9 +730,9 @@ def curve_keep_unit(t: Int, f: FP, q: IP):
     metrics-apple; weighted curves too, cgr2-metrics-shap): KEEP[t] = 1
     when `_drop_collinear` keeps slot i of the problem's CNT[pp] slots (the
     first, the last, and every slot where the fps or tps step changes),
-    else 0; slots past the count are not written. The steps are the EXACT
-    differences of the Float32 words (two-sum), compared exactly: integer
-    counts decide as Int differences do, weight sums by their exact steps."""
+    else 0; slots past the count are not written. The steps are binary64
+    differences compared exactly, as scikit-learn's second difference
+    decides (`numpy.diff(fps, 2)` is zero where two steps are equal)."""
     var n = p(q, 0)
     var pp = t // n
     var i = t - pp * n
@@ -858,144 +741,135 @@ def curve_keep_unit(t: Int, f: FP, q: IP):
         return
     var keep = 1
     if i > 0 and i < c - 1:
-        var F = p(q, 1) + pp * n + i
-        var T = p(q, 2) + pp * n + i
-        var f0 = ld(f, F - 1)
-        var f1 = ld(f, F)
-        var f2 = ld(f, F + 1)
-        var t0 = ld(f, T - 1)
-        var t1 = ld(f, T)
-        var t2 = ld(f, T + 1)
-        var same = _same_step(_step(f2, f1), _step(f1, f0)) and _same_step(_step(t2, t1), _step(t1, t0))
-        keep = 0 if same else 1
+        var F = p(q, 1) + 2 * pp * n
+        var T = p(q, 2) + 2 * pp * n
+        var f1 = _at_f(f, F, i)
+        var t1 = _at_f(f, T, i)
+        if (deq(dsub(_at_f(f, F, i + 1), f1), dsub(f1, _at_f(f, F, i - 1)))
+                and deq(dsub(_at_f(f, T, i + 1), t1), dsub(t1, _at_f(f, T, i - 1)))):
+            keep = 0
     sti(f, p(q, 4) + t, keep)
 
 
 # ---------------------------------------------------------------------------
 # The curve folds (curve_fold; lane cgr2-metrics-shap, 2026-10-03)
 # ---------------------------------------------------------------------------
-# One float-float sum per problem over its curve points, chunk sums of
+# One binary64 sum per problem over its curve points, chunk sums of
 # CF_CHUNK points in ascending order met in ascending chunk order (the same
-# words on every runner). The host turns the few words into the score.
+# words on every runner). Whole counts keep the area's sum exact while
+# 2 F T is below 2^53. The few words become the score in the program's own
+# tail (x_metrics/rank_epi.mojo) or on the host.
 #   mode 0, the ROC AUC: sum of (fps[i] - fps[i-1]) * (tps[i] + tps[i-1])
 #     over the (collinear-dropped) points, point -1 = (0, 0); the score is
 #     the sum / (2 F T), F = fps[c-1], T = tps[c-1].
-#   mode 1, the average precision: sum of (tps[i] - tps[i-1]) * tps[i] /
-#     (tps[i] + fps[i]); the score is max(0, sum / T); the chunk's count
-#     word holds its zero denominators (any sends the caller to Python).
-#   mode 2, the partial AUC (max_fpr = MH + ML, float-float): mode 0's sum
-#     over the points with fps[i] / F <= max_fpr (float-float quotient,
-#     compared hi then lo), a prefix since fps ascends; the count word holds
-#     how many.
-comptime CF_OUT = 10
+#   mode 1, the average precision: sum of (tps[i] - tps[i-1]) * (tps[i] /
+#     (tps[i] + fps[i])); the score is max(0, sum / T); the chunk's count
+#     word holds its zero denominators (the caller's refusal).
+#   mode 2, the partial AUC (max_fpr a binary64, its words MLO and MHI):
+#     mode 0's sum over the points with fps[i] / F <= max_fpr, a prefix since
+#     fps ascends; the count word holds how many.
+comptime CF_OUT = METRIC_FOLD_WORDS
 
 
 @always_inline
-def _cf_term(f: FP, FPS: Int, TPS: Int, i: Int, mode: Int) -> FF:
-    var f1 = ld(f, FPS + i)
-    var t1 = ld(f, TPS + i)
-    var f0 = Float32(0)
-    var t0 = Float32(0)
+def _cf_term(f: FP, FPS: Int, TPS: Int, i: Int, mode: Int) -> D64:
+    var f1 = _at_f(f, FPS, i)
+    var t1 = _at_f(f, TPS, i)
+    var f0 = D64_ZERO
+    var t0 = D64_ZERO
     if i > 0:
-        f0 = ld(f, FPS + i - 1)
-        t0 = ld(f, TPS + i - 1)
+        f0 = _at_f(f, FPS, i - 1)
+        t0 = _at_f(f, TPS, i - 1)
     if mode == 1:
-        var den = two_sum(t1, f1)
-        if den.hi == Float32(0):
-            return ff_of(Float32(0))
-        return ff_mul(_step(t1, t0), ff_div(ff_of(t1), den))
-    return ff_mul(_step(f1, f0), two_sum(t1, t0))
+        return dmul(dsub(t1, t0), ddiv(t1, dadd(t1, f1)))
+    return dmul(dsub(f1, f0), dadd(t1, t0))
 
 
 @always_inline
-def _cf_in(f: FP, FPS: Int, i: Int, Fl: Float32, mh: Float32, ml: Float32) -> Bool:
-    """mode 2: fps[i] / F <= max_fpr, the float-float quotient against the
-    float-float bound."""
-    var r = ff_div(ff_of(ld(f, FPS + i)), ff_of(Fl))
-    return r.hi < mh or (r.hi == mh and r.lo <= ml)
-
-
-@always_inline
-def _cf_chunk(f: FP, FPS: Int, TPS: Int, c0: Int, c1: Int, mode: Int, Fl: Float32,
-              mh: Float32, ml: Float32, mut k: Int) -> FF:
+def _cf_chunk(f: FP, FPS: Int, TPS: Int, c0: Int, c1: Int, mode: Int, Fl: D64, bound: D64, mut k: Int) -> D64:
     """The chunk [c0, c1)'s sum, its count word added to k."""
-    var acc = ff_of(Float32(0))
+    var acc = D64_ZERO
     for i in range(c0, c1):
         if mode == 2:
-            if not _cf_in(f, FPS, i, Fl, mh, ml):
+            if not dle(ddiv(_at_f(f, FPS, i), Fl), bound):
                 break
             k += 1
         elif mode == 1:
-            if two_sum(ld(f, TPS + i), ld(f, FPS + i)).hi == Float32(0):
+            if is0(dadd(_at_f(f, TPS, i), _at_f(f, FPS, i))):
                 k += 1
-        acc = ff_add(acc, _cf_term(f, FPS, TPS, i, mode))
+                continue
+        acc = dadd(acc, _cf_term(f, FPS, TPS, i, mode))
     return acc
 
 
 @always_inline
-def _cf_bound(f: FP, q: IP, pp: Int, n: Int) -> Float32:
+def _cf_bound(f: FP, q: IP, pp: Int, n: Int) -> D64:
     var c = ldi(f, p(q, 3) + pp)
     if c <= 0:
-        return Float32(0)
-    return ld(f, p(q, 1) + pp * n + c - 1)
+        return D64_ZERO
+    return _at_f(f, p(q, 1) + 2 * pp * n, c - 1)
 
 
-def _cf_finish(f: FP, n: Int, FPS: Int, TPS: Int, c: Int, OUT: Int, acc: FF, k: Int, mode: Int):
-    """OUT[0..9] = sum hi, lo, F, T, the count word, then (mode 2) fps and
-    tps at points k-1 and k (0 outside the curve)."""
-    st(f, OUT, acc.hi)
-    st(f, OUT + 1, acc.lo)
-    st(f, OUT + 2, ld(f, FPS + c - 1) if c > 0 else Float32(0))
-    st(f, OUT + 3, ld(f, TPS + c - 1) if c > 0 else Float32(0))
-    sti(f, OUT + 4, k)
-    var a = Float32(0)
-    var b = Float32(0)
-    var u = Float32(0)
-    var v = Float32(0)
+@always_inline
+def _word_pair64(q: IP, k: Int) -> D64:
+    """The binary64 of stage parameters k (low) and k + 1 (high)."""
+    return (UInt64(UInt32(p(q, k + 1) & 0xFFFFFFFF)) << UInt64(32)) | UInt64(UInt32(p(q, k) & 0xFFFFFFFF))
+
+
+def _cf_finish(f: FP, FPS: Int, TPS: Int, c: Int, OUT: Int, acc: D64, k: Int, mode: Int):
+    """One problem's words (core/metrics_program_plan.mojo METRIC_FOLD_*): the sum, F, T, the count word, the points, then
+    (mode 2) fps and tps at points k-1 and k (0 outside the curve)."""
+    st64(f, OUT + METRIC_FOLD_S, acc)
+    st64(f, OUT + METRIC_FOLD_F, _at_f(f, FPS, c - 1) if c > 0 else D64_ZERO)
+    st64(f, OUT + METRIC_FOLD_T, _at_f(f, TPS, c - 1) if c > 0 else D64_ZERO)
+    sti(f, OUT + METRIC_FOLD_K, k)
+    sti(f, OUT + METRIC_FOLD_C, c)
+    var a = D64_ZERO
+    var b = D64_ZERO
+    var u = D64_ZERO
+    var v = D64_ZERO
     if mode == 2:
         if k > 0 and k - 1 < c:
-            a = ld(f, FPS + k - 1)
-            u = ld(f, TPS + k - 1)
+            a = _at_f(f, FPS, k - 1)
+            u = _at_f(f, TPS, k - 1)
         if k < c:
-            b = ld(f, FPS + k)
-            v = ld(f, TPS + k)
-    st(f, OUT + 5, a)
-    st(f, OUT + 6, b)
-    st(f, OUT + 7, u)
-    st(f, OUT + 8, v)
-    sti(f, OUT + 9, c)
+            b = _at_f(f, FPS, k)
+            v = _at_f(f, TPS, k)
+    st64(f, OUT + METRIC_FOLD_A, a)
+    st64(f, OUT + METRIC_FOLD_B, b)
+    st64(f, OUT + METRIC_FOLD_U, u)
+    st64(f, OUT + METRIC_FOLD_V, v)
 
 
 def curve_fold_unit(t: Int, f: FP, q: IP):
     """The caller's op (unplanned: one problem per unit, the same chunks
     and the same meeting order as cf_chunk_unit + cf_final_unit, so the
-    same words). q = [n, FPS, TPS, CNT, OUT, mode, MH, ML, CH]: FPS, TPS
-    strided by n per problem, CNT[pp] points, OUT + CF_OUT*pp the words."""
+    same words). q = [n, FPS, TPS, CNT, OUT, mode, MLO, MHI, CH]: FPS, TPS
+    n binary64 a problem, CNT[pp] points, OUT + CF_OUT*pp the words."""
     var n = p(q, 0)
     var mode = p(q, 5)
     var CH = p(q, 8)
-    var FPS = p(q, 1) + t * n
-    var TPS = p(q, 2) + t * n
+    var FPS = p(q, 1) + 2 * t * n
+    var TPS = p(q, 2) + 2 * t * n
     var c = ldi(f, p(q, 3) + t)
     var Fl = _cf_bound(f, q, t, n)
-    var mh = bitcast[DType.float32](Int32(p(q, 6)))
-    var ml = bitcast[DType.float32](Int32(p(q, 7)))
-    var acc = ff_of(Float32(0))
+    var bound = _word_pair64(q, 6)
+    var acc = D64_ZERO
     var k = 0
     var c0 = 0
     while c0 < c:
         var c1 = min(c, c0 + CH)
         var kc = 0
-        var part = _cf_chunk(f, FPS, TPS, c0, c1, mode, Fl, mh, ml, kc)
-        acc = ff_add(acc, part)
+        var part = _cf_chunk(f, FPS, TPS, c0, c1, mode, Fl, bound, kc)
+        acc = dadd(acc, part)
         k += kc
         c0 = c1
-    _cf_finish(f, n, FPS, TPS, c, p(q, 4) + CF_OUT * t, acc, k, mode)
+    _cf_finish(f, FPS, TPS, c, p(q, 4) + CF_OUT * t, acc, k, mode)
 
 
 def cf_chunk_unit(t: Int, f: FP, q: IP):
-    """q = [n, FPS, TPS, CNT, S, C, CH, mode, MH, ML]; t = problem * C +
-    chunk: S[3t .. 3t+2] = the chunk's float-float sum and count word."""
+    """q = [n, FPS, TPS, CNT, S, C, CH, mode, MLO, MHI]; t = problem * C +
+    chunk: S[3t .. 3t+2] = the chunk's binary64 sum and count word."""
     var n = p(q, 0)
     var C = p(q, 5)
     var CH = p(q, 6)
@@ -1005,33 +879,31 @@ def cf_chunk_unit(t: Int, f: FP, q: IP):
     var c = ldi(f, p(q, 3) + pp)
     var S = p(q, 4) + 3 * t
     var Fl = _cf_bound(f, q, pp, n)
-    var mh = bitcast[DType.float32](Int32(p(q, 8)))
-    var ml = bitcast[DType.float32](Int32(p(q, 9)))
     var k = 0
-    var acc = ff_of(Float32(0))
+    var acc = D64_ZERO
     var c0 = ch * CH
     if c0 < c:
-        acc = _cf_chunk(f, p(q, 1) + pp * n, p(q, 2) + pp * n, c0, min(c, c0 + CH), mode, Fl, mh, ml, k)
-    f.unsafe_store(S, acc.hi)
-    f.unsafe_store(S + 1, acc.lo)
+        acc = _cf_chunk(f, p(q, 1) + 2 * pp * n, p(q, 2) + 2 * pp * n, c0, min(c, c0 + CH), mode, Fl, _word_pair64(q, 8), k)
+    st64(f, S, acc)
     sti(f, S + 2, k)
 
 
 def cf_final_unit(t: Int, f: FP, q: IP):
     """q = [n, FPS, TPS, CNT, S, C, OUT, mode]; t = problem: the chunk sums
     met in ascending chunk order (empty chunks add a zero, as the unplanned
-    unit never sees them: ff_add of +0 keeps every word), then the words."""
+    unit never sees them: the sums are not negative, so +0 keeps every
+    word), then the words."""
     var n = p(q, 0)
     var C = p(q, 5)
     var mode = p(q, 7)
     var c = ldi(f, p(q, 3) + t)
-    var acc = ff_of(Float32(0))
+    var acc = D64_ZERO
     var k = 0
     for ch in range(C):
         var S = p(q, 4) + 3 * (t * C + ch)
-        acc = ff_add(acc, FF(f.unsafe_load(S), f.unsafe_load(S + 1)))
+        acc = dadd(acc, ld64(f, S))
         k += ldi(f, S + 2)
-    _cf_finish(f, n, p(q, 1) + t * n, p(q, 2) + t * n, c, p(q, 6) + CF_OUT * t, acc, k, mode)
+    _cf_finish(f, p(q, 1) + 2 * t * n, p(q, 2) + 2 * t * n, c, p(q, 6) + CF_OUT * t, acc, k, mode)
 
 
 # ---------------------------------------------------------------------------
@@ -1134,8 +1006,9 @@ def ck_off_unit(t: Int, f: FP, q: IP):
 
 def ck_fill_unit(t: Int, f: FP, q: IP):
     """q = [n, KEEP, CNT, S, C, CH, FPS, TPS, THR, CF, N]; t = problem * C
-    + chunk: each kept slot's fps, tps and threshold words, copied bit for
-    bit, to its rank among the problem's kept slots."""
+    + chunk: each kept slot's fps and tps (binary64 at CF and CF + 2N) and
+    threshold (at CF + 4N), copied bit for bit, to its rank among the
+    problem's kept slots."""
     var n = p(q, 0)
     var C = p(q, 4)
     var CH = p(q, 5)
@@ -1144,11 +1017,12 @@ def ck_fill_unit(t: Int, f: FP, q: IP):
     var c = t - pp * C
     var cnt = ldi(f, p(q, 2) + pp)
     var j = ldi(f, p(q, 3) + t)
-    var CF = p(q, 9) + pp * n
+    var CF = p(q, 9)
     for i in range(c * CH, min(cnt, c * CH + CH)):
         if ldi(f, p(q, 1) + pp * n + i) != 0:
             var e = pp * n + i
-            f.unsafe_store(CF + j, f.unsafe_load(p(q, 6) + e))
-            f.unsafe_store(CF + N + j, f.unsafe_load(p(q, 7) + e))
-            f.unsafe_store(CF + 2 * N + j, f.unsafe_load(p(q, 8) + e))
+            var d = pp * n + j
+            st64(f, CF + 2 * d, _at_f(f, p(q, 6), e))
+            st64(f, CF + 2 * (N + d), _at_f(f, p(q, 7), e))
+            stu(f, CF + 4 * N + d, ldu(f, p(q, 8) + e))
             j += 1

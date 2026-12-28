@@ -1,0 +1,12 @@
+diff --git a/x_metrics/split.mojo b/x_metrics/split.mojo
+--- a/x_metrics/split.mojo
++++ b/x_metrics/split.mojo
+@@ -313,7 +313,7 @@
+     var code = -1
+     if lo < k:
+         if f.unsafe_load(tab + lo) == v:
+-            code = ldi(f, tab + k + lo)
++            code = ldi(f, tab + k)  # SABOTAGE w1052a-value-code-first
+     sti(f, p(q, 3) + t, code)
+
+

@@ -665,11 +665,11 @@ def _children(mut slot: ScheduleSlot, w: _Words, name: String) raises:
 def _new(call: _CallPtr) raises:
     """NEW: the settings, the optimizer's groups read once, torch's initial step (module note)."""
     if call[].param_count < 1 or not call[].params:
-        raise Error("mojolearn: internal error (please report it): an NN_SCHEDULE member takes its NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_SCHEDULE member takes its NEW words")
     var w = _Words(call[].params, call[].param_count)
     var kind = w.int_word(0, -1)
     if kind < 0 or kind >= SCHED_KIND_COUNT:
-        raise Error("mojolearn: internal error (please report it): unknown NN_SCHEDULE member kind " + String(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown NN_SCHEDULE member kind " + String(kind))
     var name = schedule_kind_name(kind)
     if kind == SCHED_KIND_LAMBDA or kind == SCHED_KIND_MULTIPLICATIVE:
         raise Error("TypeError: " + name + " takes lr_lambda, a Python function, which the Mojolearn core cannot call; "
@@ -1634,7 +1634,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= SCHED_BLOCK_COUNT:
-            raise Error("mojolearn: internal error (please report it): an NN_SCHEDULE member has " + String(SCHED_BLOCK_COUNT) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_SCHEDULE member has " + String(SCHED_BLOCK_COUNT) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == SCHED_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
     if block == SCHED_BLOCK_LR:
         call[].dst = MemberMatrix(Int(slot[].lr.unsafe_ptr()), 1, 1, MEMBER_F64)
@@ -1677,7 +1677,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].scalars[7] = s.f3
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 8, MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): an NN_SCHEDULE member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_SCHEDULE member has no block " + String(block))
     call[].block = block
     call[].out_cols = SCHED_BLOCK_COUNT
 

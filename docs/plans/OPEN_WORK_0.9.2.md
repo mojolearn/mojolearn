@@ -198,6 +198,13 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    `LinAlgError`; T13 generator and docstrings; T10 fault arms last.
 5. scikit-learn: the 12 existing estimators that refuse parameters which change the mathematics (309 refused
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
+   A boosting classifier of three classes or more whose stages grow a tree per class (HistGradientBoostingClassifier,
+   and GradientBoostingClassifier with a parameter of its nodes) keeps its raw scores relative to the last class
+   (`src/gbdt/methods/stage_tree_body.mojo` `stage_class_leaves`: the last class's tree is taken off every other column),
+   so `decision_function` equals scikit-learn's at the start and afterwards up to one number a row, the sum of the last
+   class's trees; the probabilities and classes are the same. scikit-learn's own numbers need that sum as a column of
+   the model (found by audit w1049a; not built: it changes the model text, every apply and the softmax links). `TreeExplainer` reads the
+   same columns: its `expected_value` for such a classifier is relative to the last class and not centred.
 6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
    `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). Still open: its six FIXED-BY-w1049 rows
    (`GradientBoosting` in CatBoost's names: `~/mojolearn-evidence/w1049/names_from_w1045.txt`, thirty changes); its three
@@ -1412,6 +1419,10 @@ cross-over, the host GEMM's split point. The far-tail floor is DONE (lanes w982,
   `-D MOJOLEARN_CD_FAST_GRAM_SWEEPS` (lane w964, written, not compiled, not run; default off): the covariance form of
   solver/impl/cd_fast.mojo on one device for the fits the identical route rule gives the Gram sweeps, a given matrix read
   in place of X'X on one device and on several (row in docs/apple-fast/EXPERIMENTS.md, commands in `~/mojolearn-evidence/w964/needs.txt`).
+- (NO LANE: a measurement, when Andrew asks) the A/B of `-D MOJOLEARN_IDN_MOE_ONE_LAUNCH` (lane w1059, written, not compiled,
+  not run; default off): an identical mixture-of-experts forward's two products in one launch each for all experts, at 8, 64,
+  256 and 1024 experts with few tokens each and with many (row in docs/apple-fast/EXPERIMENTS.md, script
+  tools/ops/ab_moe_one_launch.py, commands in `~/mojolearn-evidence/w1059/needs.txt`; native check `moe_one_launch_device`).
 - DONE (lanes w745, w803, w808, w961, audit w961a; written, not compiled, not run since w961): the tests that take a law by name.
   `ks_1samp`, `kstest`, `cramervonmises`, `probplot`, `ppcc_max` and `ppcc_plot` take all 109 continuous laws (ST_CONTINUOUS = 6
   counts the first block of codes, not the names); `goodness_of_fit` fits any of them, the data by `stats.<law>.fit`'s own

@@ -25,8 +25,8 @@ comptime BGMM_NATIVE_SCORE = 2
 # plain, ip[13..15] the init flags: 0 is "absent").
 comptime BGMM_FIT_INTS = 16
 comptime BGMM_FIT_FLOATS = 6
-# `bgmm_score_entry` reads ip[3] (the flags) only when present; 0 is absent.
-comptime BGMM_SCORE_INTS = 4
+# `bgmm_score_entry` reads ip[3] (the flags) and ip[4] (the probabilities' hand-off slot) only when present; 0 is absent.
+comptime BGMM_SCORE_INTS = 5
 
 
 @fieldwise_init
@@ -73,9 +73,11 @@ struct BgmmDriver(Copyable, Movable):
         _ = result
 
     def score(self, source: VariantsSpan, auxiliary: VariantsSpan, rows: Int, features: Int,
-              components: Int, flags: Int, mut result: BgmmResultSlot) raises:
+              components: Int, flags: Int, mut result: BgmmResultSlot, proba_word: Int = 0) raises:
+        """`proba_word`: a hand-off slot's negative word: the probabilities (flag 1) go there on the device and the
+        result holds nothing; 0: every answer in the result."""
         var a: Array[Int, 3] = [source.address, auxiliary.address, result.address()]
-        var p: Array[Int, 6] = [source.count, auxiliary.count, rows, features, components, flags]
+        var p: Array[Int, 7] = [source.count, auxiliary.count, rows, features, components, flags, proba_word]
         var f: Array[Float64, 0] = []
         _ = native_descriptor_call_fixed(self.entry, BGMM_NATIVE_SCORE, a, p, f)
         _ = result

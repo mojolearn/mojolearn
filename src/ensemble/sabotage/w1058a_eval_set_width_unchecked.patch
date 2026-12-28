@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10321,7 +10321,7 @@
+     # columns: each round reads its kept columns of it (`member_fit_extras_apply`); a held-out TABLE's keys cover every
+     # column, so a round on a selection refuses them
+     if call[].eval_x.given():
+-        if call[].eval_x.cols != d:
++        if call[].eval_x.cols < 0:  # SABOTAGE w1058a-eval-set-width-unchecked: an eval_set of any width goes to the rounds
+             # (the estimator's own refusal of another width, before a round picks its columns out of the wrong X)
+             raise Error("ValueError: mojolearn: eval_set X has " + String(call[].eval_x.cols) + " features for a fit on "
+                 + String(d))

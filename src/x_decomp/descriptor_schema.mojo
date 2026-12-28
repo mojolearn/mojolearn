@@ -110,9 +110,9 @@ comptime XD_DEV_SELECT_SMALLEST = 56  # i: [a, sel, mask, n, h]
 comptime XD_ALS_FIT = 57          # a: [c, x, y, losses(f64), loop ns out(int64; 0: none)] i: [n, m, f, iterations, use_cg, cg_steps, calc_loss, c's pool id (-1: a[0])] f: [reg]
 comptime XD_TOPN_DESC = 58        # a: [x, skip (0: none), dst(int32)] i: [m, n]       -> count
 comptime XD_GATHER = 59           # a: [src, idx(int32), dst] i: [count]
-comptime XD_DICT_LEARNING = 60    # a: [x, code, d, errs(f64), ne out(int64)] i: [n, m, nc, algo, max_iter, enc_iter, pos_dict, pos_code, seed, nnz, max_no_imp] f: [alpha, tol] -> ii
-comptime XD_DICT_MINIBATCH = 61   # a: [x, d, A out (nc x nc f32; 0: none), B out (m x nc f32; 0: none), resample count out (int64; 0: none)] i: [the 11 words of XD_DICT_LEARNING, bs, n_steps] f: [alpha, tol] -> steps (lane w520-s3: the inner statistics out, kept for partial_fit)
 comptime XD_MCD = 62              # a: [x, loc, cov, sup (0 / 1), dist] on the host, 0 on a GPU image, i: [n, d, h, seed, n_sub, n_ss, h_sub, n_trials, n_m, h_m, n_best_m, then on a GPU image the pool ids of the same five, on the host -1, groups (0: one search; else x is that many runs of n rows, loc and cov hold a row and a d x d each and sup and dist are not asked)] -> the searches whose determinant rose
+comptime XD_DICT_LEARNING = 60    # a: [x, code, d, errs(f64), ne out(int64)] i: [n, m, nc, algo, max_iter, enc_iter, pos_dict, pos_code, seed, nnz, max_no_imp, x's pool id (-1: a[0]), the code's pool id (-1: a[1])] f: [alpha, tol] -> ii
+comptime XD_DICT_MINIBATCH = 61   # a: [x, d, A out (nc x nc f32; 0: none), B out (m x nc f32; 0: none), resample count out (int64; 0: none)] i: [the first 11 words of XD_DICT_LEARNING, bs, n_steps] f: [alpha, tol] -> steps (lane w520-s3: the inner statistics out, kept for partial_fit)
 comptime XD_CONSISTENCY_FACTOR = 63  # a: [dst out(f64)] f: [p, num, den]
 comptime XD_CHI2_QUANTILE = 64    # a: [dst out(f64)] f: [dof, upper]
 comptime XD_PLS_FIT = 65          # a: [x, y, xw, yw, xs, ys, xl, yl, its(int32), nits out(int64)] i: [n, px, q, nc, max_iter, mode_b, norm_y, canonical, svd_algo, x pool id, y pool id (-1: a[0] / a[1]; lane vdf-scope-pls)] f: [tol] -> done
@@ -183,7 +183,7 @@ comptime XD_DEV_LU_SOLVE_IN = 92  # i: [ilu, ipv, ia, ib, ix, n, nrhs, refine]  
 comptime XD_DEV_TOPN_ROWS = 93    # i: [s id, skip id, ids id, scores id, rows, m, w, skip mode]  (select_dev.mojo)
 # lane w520-s3 (2026-12-20): MiniBatchDictionaryLearning.partial_fit's one step (x_decomp/dictl.mojo `minibatch_partial_run`,
 # dictl_dev.mojo `minibatch_partial_dev_run`), an owner operation (`xd_is_owner_op`)
-comptime XD_DICT_MB_PARTIAL = 94  # a: [x, d (in/out), A (in/out, nc x nc f32), B (in/out, m x nc f32), resample count (in/out int64)] i: [the 11 words of XD_DICT_LEARNING, step] f: [alpha, tol] -> 1
+comptime XD_DICT_MB_PARTIAL = 94  # a: [x, d (in/out), A (in/out, nc x nc f32), B (in/out, m x nc f32), resample count (in/out int64)] i: [the first 11 words of XD_DICT_LEARNING, step] f: [alpha, tol] -> 1
 # lane w530-t13 (2026-12-20): linalg.norm's and linalg.cond's reduction, a host-address operation on both executors
 # (x_decomp/norm_cell.mojo; HostExec / DevExec `norm_reduce`): dst[o * inner + i] = the kind's norm of
 # x[(o * length + k) * inner + i] over k (kind: norm_cell NORM_*; p the float32 order of NORM_POWP) -> count
@@ -374,7 +374,7 @@ def xd_schema(op: Int) -> Int:
     if op == XD_GATHER:
         return 65539  # (3, 1, 0)
     if op == XD_DICT_LEARNING:
-        return 8590655493  # (5, 11, 2)
+        return 8590786565  # (5, 13, 2)
     if op == XD_DICT_MINIBATCH:
         return 8590786565  # (5, 13, 2)
     if op == XD_DICT_MB_PARTIAL:

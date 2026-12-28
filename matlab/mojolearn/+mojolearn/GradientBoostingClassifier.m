@@ -6,13 +6,13 @@ classdef GradientBoostingClassifier < mojolearn.Model
 %   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical variables as categories (cat_features).
 %
 %   Parameters (name-value; [] is Python's None):
-%     loss: 'log_loss', the binomial or multinomial deviance. 'exponential' (AdaBoost's loss) is refused: the kernels have no exponential loss (str, default "log_loss").
+%     loss: 'log_loss', the binomial or multinomial deviance. 'exponential' is AdaBoost's loss, for two classes only: predict_proba is then the sigmoid of twice decision_function (str, default "log_loss").
 %     learning_rate: Shrinks the contribution of each tree (float, default 0.1).
 %     n_estimators: The number of boosting stages (int, default 100).
 %     subsample: The fraction of rows used to fit each tree; below 1.0 this is stochastic gradient boosting. Each row is kept with this probability (Bernoulli sampling), where scikit-learn draws exactly this fraction of the rows (float, default 1.0).
 %     criterion: Has no effect, as in scikit-learn 1.9, which deprecates it; the splits are scored on the squared error of the gradients (str, default "deprecated").
-%     min_samples_split: The minimum number of rows a node needs to be split, of the rows its tree is fitted on: with subsample below 1 those it drew, and never a row of sample weight 0. Only the count form is taken; a fraction of the rows is refused. Above 2, a classifier of more than two classes grows one tree per class each stage, as scikit-learn does (int|float, default 2).
-%     min_samples_leaf: The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given). Only the count form is taken; a fraction of the rows is refused. Above 1, a classifier of more than two classes grows one tree per class each stage, as scikit-learn does (int|float, default 1).
+%     min_samples_split: The minimum number of rows a node needs to be split, of the rows its tree is fitted on: with subsample below 1 those it drew, and never a row of sample weight 0. A float in (0, 1] is a fraction of the fit's rows, rounded up to a count (1.0: every row). Above 2, a classifier of more than two classes grows one tree per class each stage, as scikit-learn does (int|float, default 2).
+%     min_samples_leaf: The minimum number of rows in a leaf: a split is taken only when each child keeps at least this many rows (their summed sample weight when sample_weight is given). A float below 1 is a fraction of the fit's rows, rounded up to a count. Above 1, a classifier of more than two classes grows one tree per class each stage, as scikit-learn does (int|float, default 1).
 %     min_weight_fraction_leaf: The minimum summed sample weight of a leaf, as a fraction of the weight the tree is fitted on (with subsample below 1, of the drawn rows); with min_samples_leaf the larger of the two bounds holds (float, default 0.0).
 %     max_depth: The maximum depth of each tree. None is taken as 16, the deepest tree built (int|None, default 3).
 %     min_impurity_decrease: A node is split only if the split decreases the impurity (the squared error of the stage's gradients) by at least this value, weighted by the node's share of the training weight: N_t / N * (impurity - N_tR / N_t * right_impurity - N_tL / N_t * left_impurity). With subsample below 1 the counts and the total are those of the rows the tree was fitted on. A classifier of more than two classes then grows one tree per class each stage, as scikit-learn does, and the rule applies to each (float, default 0.0).
@@ -51,7 +51,7 @@ classdef GradientBoostingClassifier < mojolearn.Model
         fit_loop_  % The fit loop's iterations and milliseconds.
         model_  % The fitted model text.
         estimators_  % The fitted trees, one DecisionTreeRegressor per stage (for more than two classes, one per stage and class, stage after stage: each class's tree holds that class's values, and the last class's, whose score is fixed at zero, is a one-leaf tree of 0, except where n_trees_per_iteration_ is n_classes: every class then has a tree of its own). Each predicts the raw score its stage adds before the learning rate, as scikit-learn's trees do; a missing value goes to the right child.
-        init_  % The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting raw score: the log-odds of the class frequencies for two classes; for more, one score per class, the log of its frequency less the last class's (whose score is fixed at zero); 0 with init='zero'. scikit-learn holds a DummyClassifier here; this library has none.
+        init_  % The starting point of the boosting as a one-leaf DecisionTreeRegressor whose prediction is the starting raw score: the log-odds of the class frequencies for two classes; for more, one score per class, the log of its frequency less the mean of those logs over the classes; 0 with init='zero'. scikit-learn holds a DummyClassifier here; this library has none.
     end
 
     methods
@@ -133,7 +133,7 @@ classdef GradientBoostingClassifier < mojolearn.Model
         end
 
         function varargout = decision_function(obj, varargin)
-            %DECISION_FUNCTION  The Python method decision_function. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1], so a positive value predicts classes_[1]; with more classes one column per class in the order of classes_ (the last class's score is fixed at zero), the largest for the predicted class. Raises NotFittedError before fit.
+            %DECISION_FUNCTION  The Python method decision_function. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1], so a positive value predicts classes_[1]; with more classes one column per class in the order of classes_ (the scores start at the log of each class's frequency less the mean of those logs, as scikit-learn's), the largest for the predicted class; what the trees add is relative to the last class, so only the differences between a row's scores have a meaning. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('decision_function', varargin{:});
         end
 

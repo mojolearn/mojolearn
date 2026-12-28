@@ -5,7 +5,7 @@ switch read and the typed input/output range descriptors. No Python import
 (tools/python_free_dirs.sh). Lane rs-shared-infra-b (2026-11-12): moved word
 for word; descriptor lists of one program, nothing to split across cores."""
 from std.memory import unsafe_memcpy, bitcast
-from core.metric_route import MetricRoute, MetricKeptInputs  # the types a caller holds, in their own leaf
+from core.metric_route import MAP_NUMBERS, MetricRoute, MetricKeptInputs  # the types a caller holds, in their own leaf
 from core.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
@@ -298,6 +298,7 @@ def metric_slots_run_words(route: MetricRoute, plan: MetricProgramPlan, addresse
         var ats = List[Int]()
         var ns = List[Int]()
         var tables = List[List[Int32]]()
+        var forms = List[Int]()
         var buffer = 0
         for k in range(len(plan.input_offsets)):  # driver-loop: over the program's input records
             if plan.input_consts[k] >= 0:
@@ -305,13 +306,14 @@ def metric_slots_run_words(route: MetricRoute, plan: MetricProgramPlan, addresse
             var j = kept.find(addresses[unsafe_offset=buffer])
             if j >= 0:
                 resident[buffer] = kept.slots[j]
-                if len(kept.tables[j]) > 0 and sizes[unsafe_offset=buffer] > 0:
+                if (len(kept.tables[j]) > 0 or kept.forms[j] == MAP_NUMBERS) and sizes[unsafe_offset=buffer] > 0:
                     ats.append(plan.input_offsets[k])
                     ns.append(sizes[unsafe_offset=buffer])
                     tables.append(kept.tables[j].copy())
+                    forms.append(kept.forms[j])
             buffer += 1
         if len(ats) > 0:
-            var mapped = plan.with_maps(ats, ns, tables)
+            var mapped = plan.with_maps(ats, ns, tables, forms)
             return _slots_run_records(route, mapped, addresses_at, sizes_at, resident, True)
         return _slots_run_records(route, plan, addresses_at, sizes_at, resident, True)
     if any_slots:

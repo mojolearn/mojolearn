@@ -15,7 +15,7 @@ Weiszfeld change, the CV choice) and copies the fitted words out once. A kernel 
 offsets are Int32 words added inside the kernel (Metal). The context is the family's own process context."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.neural_context import process_ctx
 from core.science_ctx_slots import LINEXT_CTX_SLOT
 from core.session_queue import on_session_queue
@@ -388,10 +388,7 @@ struct LxDevice(LxColumn):
         self.ctx.enqueue_function[lx_predict_kernel](
             self._xp(), self._f(), dout.unsafe_ptr(), Int32(d), Int32(tn), Int32(coef),
             Int32(intercept), Int32(units), grid_dim=_grid(units), block_dim=LX_TPB)
-        if units > 0:
-            self.ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst),
-                                  src_buf=dout.create_sub_buffer[DType.float32](0, units))
-        self.ctx.synchronize()
+        fold_x_emit(self.ctx, dout, dst, units)  # to the host, or into a hand-off slot (lane w1041); waits
         _ = dout^
 
     def draw(mut self, units: Int, seed: UInt64, stream0: Int, m: Int, comb: Bool, idx: Int) raises:

@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE WORDS THE FOUR SCIKIT-LEARN BOOSTING CLASSES APPEND TO THEIR NEW WORDS (GradientBoostingClassifier / Regressor,
+HistGradientBoostingClassifier / Regressor), in one place: their count and their indices. The packer
+(gbdt/gbdt_schema.mojo `_sk_words`) appends them in this order before the feature-list tail; the member
+(gbdt/gbdt_member.mojo) reads them at NEW into its slot's `sk` and indexes that list by these names.
+
+TO ADD A WORD: a new index at the end, `GBDT_SK_WORDS` one higher, one `words.append` at the end of `_sk_words`, one
+range test in the member's `_mint`. Nothing else holds the count. Constants only, no imports."""
+
+#: how many there are
+comptime GBDT_SK_WORDS = 16
+#: max_features' form (GBDT_SK_MF_*) and its number
+comptime GBDT_SK_W_MF_FORM = 0
+comptime GBDT_SK_W_MF_VALUE = 1
+#: n_iter_no_change (0: no early stopping)
+comptime GBDT_SK_W_ITER = 2
+#: validation_fraction: a fraction in (0, 1); -k: k rows; 0: None, the training rows
+comptime GBDT_SK_W_VFRAC = 3
+#: early stopping: 0 off, 1 on, 2 'auto' (on above 10000 rows)
+comptime GBDT_SK_W_EARLY = 4
+#: the family: GBDT_SK_GB or GBDT_SK_HGB
+comptime GBDT_SK_W_FAMILY = 5
+#: min_samples_leaf, min_weight_fraction_leaf, min_impurity_decrease, ccp_alpha, warm_start (0 or 1)
+comptime GBDT_SK_W_LEAF = 6
+comptime GBDT_SK_W_WFRAC = 7
+comptime GBDT_SK_W_MIN_DECREASE = 8
+comptime GBDT_SK_W_CCP = 9
+comptime GBDT_SK_W_WARM = 10
+#: the Huber level: GradientBoostingRegressor(loss='huber')'s `alpha`; 0 for any other loss
+comptime GBDT_SK_W_HUBER = 11
+#: min_samples_split and min_samples_leaf as fractions of the fit's rows; 0: given as counts
+comptime GBDT_SK_W_SPLIT_FRACTION = 12
+comptime GBDT_SK_W_LEAF_FRACTION = 13
+#: HistGradientBoosting's interaction_cst as a word: 0 none or the groups themselves, GBDT_SK_INTER_*
+comptime GBDT_SK_W_INTERACTION = 14
+#: HistGradientBoostingClassifier's class_weight: 0 None, 1 'balanced'
+comptime GBDT_SK_W_CLASS_WEIGHT = 15
+
+comptime GBDT_SK_INTER_PAIRWISE = 1
+comptime GBDT_SK_INTER_SINGLE = 2
+#: the families
+comptime GBDT_SK_GB = 1
+comptime GBDT_SK_HGB = 2
+#: the max_features forms: None (every feature), an int count, a float fraction, 'sqrt', 'log2'
+comptime GBDT_SK_MF_ALL = 0
+comptime GBDT_SK_MF_COUNT = 1
+comptime GBDT_SK_MF_FRACTION = 2
+comptime GBDT_SK_MF_SQRT = 3
+comptime GBDT_SK_MF_LOG2 = 4

@@ -48,9 +48,10 @@ trait NlmeColumn:
 
     @staticmethod
     def predict_handed(input: NlmeRecordInput, x_word: Int, req: NlmeRequest, ids: List[Float32],
-                       etas: List[Float32], word: Int) raises -> List[Float32]:
+                       etas: List[Float32], word: Int, into: Int) raises -> List[Float32]:
         """`predict` of records whose ID and TIME are a slot of this column's device (`x_word`, negative), at the etas
-        of the fitted subjects `ids`: the diagnostics' word `word` in input order (lane w839)."""
+        of the fitted subjects `ids`: the diagnostics' word `word` in input order (lane w839); left in the slot a
+        negative `into` names, the list answered empty (audit w1041a)."""
         ...
 
     @staticmethod

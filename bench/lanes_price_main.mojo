@@ -285,7 +285,7 @@ from metrics.impl.entropy import entropy
 from metrics.impl.homogeneity_score import homogeneity_score
 from metrics.impl.kl_divergence import kl_divergence
 from metrics.impl.mutual_info_score import mutual_info_score
-from metrics.impl.r2_score import r2_score_py
+from metrics.impl.regression_errors import r2_score
 from metrics.impl.rand_index import rand_index
 from metrics.impl.silhouette_score_batched_float import silhouette_score
 from metrics.impl.trustworthiness import trustworthiness_score_traced
@@ -841,7 +841,7 @@ def run_metrics(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
         var hom = homogeneity_score(ctx, yt, yp, n_lab, lo, hi)
         var com = completeness_score(ctx, yt, yp, n_lab, lo, hi)
         var vm = v_measure(ctx, yt, yp, n_lab, lo, hi)
-        var r2 = r2_score_py(ctx, dy, dyh, n_flt)
+        var r2 = r2_score(ctx, dy, dyh, n_flt)
         var kl = kl_divergence(ctx, dp, dq, n_flt)
         var sil = silhouette_score(ctx, dx, n_sil, MET_D_SIL, dl, MET_K_SIL, ds)
         var t = trustworthiness_score_traced(
@@ -849,7 +849,7 @@ def run_metrics(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
         )
         ctx.synchronize()
         var t1 = perf_counter_ns()
-        var h = _fold_f32(FNV_OFFSET, acc)
+        var h = _fold_f64(FNV_OFFSET, acc)
         h = _fold_f64(h, ri)
         h = _fold_f64(h, ari)
         h = _fold_f64(h, h_true)
@@ -857,7 +857,7 @@ def run_metrics(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
         h = _fold_f64(h, hom)
         h = _fold_f64(h, com)
         h = _fold_f64(h, vm)
-        h = _fold_f32(h, r2)
+        h = _fold_f64(h, r2)
         h = _fold_f32(h, kl)
         h = _hash_device_f32(ctx, h, ds, n_sil)
         h = _fold_f32(h, sil)

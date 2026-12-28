@@ -46,7 +46,7 @@ from std.memory import unsafe_memcpy
 from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QnFoldStore
 from glm.qn_door_run import QnDoorFitRequest, QnDoorPredictRequest, qn_door_fit_run, qn_door_predict_run
 from core.member_abi import (
-    MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT,
+    MEMBER_GIL_FREE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT,
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
@@ -292,7 +292,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var count = 4 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("mojolearn: internal error (please report it): a QNRegressor member state has " + String(count) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a QNRegressor member state has " + String(count) + " fitted blocks")
         if block == 0:
             block = MEMBER_BLOCK_COEF
         elif block == 1:
@@ -316,7 +316,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == QN_REGRESSOR_BLOCK_W:
         call[].dst = MemberMatrix(Int(slot[].w.unsafe_ptr()), 1, len(slot[].w))
     else:
-        raise Error("mojolearn: internal error (please report it): a QNRegressor member state holds no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a QNRegressor member state holds no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -332,7 +332,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         _dense(call[].x, "the W block")
         var count = call[].x.rows * call[].x.cols
         if count < extra:
-            raise Error("mojolearn: internal error (please report it): the QNRegressor W block is features + fit_intercept float32 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the QNRegressor W block is features + fit_intercept float32 words")
         slot[].fitted = False
         slot[].w = List[Float32](length=count, fill=0.0)
         if count > 0:
@@ -340,7 +340,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].features = count - extra
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 3:
-            raise Error("mojolearn: internal error (please report it): the QNRegressor scalars block is 3 host float64 words [n_iter, objective, retcode]")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the QNRegressor scalars block is 3 host float64 words [n_iter, objective, retcode]")
         slot[].fitted = False
         slot[].scalars = List[Float64](length=3, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=3)
@@ -352,11 +352,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if call[].block == MEMBER_BLOCK_COEF:
             slot[].history.clear()  # the walk's first block: a model saved without a history keeps none
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a QNRegressor member imports no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a QNRegressor member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 3 or len(slot[].w) != slot[].features + extra:
-        raise Error("mojolearn: internal error (please report it): a fitted QNRegressor state needs its W and scalars blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted QNRegressor state needs its W and scalars blocks")
     _split(slot)
     slot[].fitted = True
 
@@ -373,11 +373,12 @@ def qn_regressor_member(operation: Int, address: Int) raises -> Int:
         # entry of a GPU image reads THE FOLD X WORD (glm/estimator.mojo); `_fold_op`.
         if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
             # (lane w833) and a hand-off X, the same word (glm/logistic_member.mojo opens `MemberHanded`)
-            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+            # and a hand-off dst (lane w1041, `MemberHandedDst` there)
+            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return bits
     if operation == MEMBER_OP_NEW:
         if call[].param_count != QN_REGRESSOR_MEMBER_PARAMS:
-            raise Error("mojolearn: internal error (please report it): a QNRegressor member takes " + String(QN_REGRESSOR_MEMBER_PARAMS) + " parameters")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a QNRegressor member takes " + String(QN_REGRESSOR_MEMBER_PARAMS) + " parameters")
         var params = List[Float64](length=QN_REGRESSOR_MEMBER_PARAMS, fill=0.0)
         unsafe_memcpy(dest=params.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].params),
             count=QN_REGRESSOR_MEMBER_PARAMS)

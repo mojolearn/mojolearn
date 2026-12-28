@@ -190,9 +190,6 @@ def metrics_fn_regression(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -
                 _ = entry_ref_call(entry, MR_R2, a3, p, fl)
             res.f64(name, value[0])
         else:
-            # care-classical (2026-12-08): the one-call MR_MSE / MR_MAE / MR_RMSE (the two-phase MR_LOAD /
-            # MR_ON_LOADED / MR_FREE is the Python door's GIL window; a C call holds none: no heap handle, one entry
-            # call instead of three, the same body and copies)
             var table_op = MR_MSE if op == FN_MSE else (MR_MAE if op == FN_MAE else MR_RMSE)
             var p: Array[Int, 1] = [n]
             var fl: Array[Float64, 0] = []

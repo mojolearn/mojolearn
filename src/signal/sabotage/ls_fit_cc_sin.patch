@@ -1,7 +1,7 @@
 diff --git a/signal/lombscargle.mojo b/signal/lombscargle.mojo
 --- a/signal/lombscargle.mojo
 +++ b/signal/lombscargle.mojo
-@@ -169,7 +169,7 @@
+@@ -196,7 +196,7 @@
          var c = dcospi(u)
          var s = dsinpi(u)
          var wc = dmul(w[unsafe_offset=i], c)

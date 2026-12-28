@@ -305,17 +305,26 @@ def nmf_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
             h = started[1]
         # `_solve`: host copies of W and H solved in place, on X where it is
         # (the device X on a GPU binding, else X's host words)
-        var ws = kit.copy_host(w)
-        var hs = kit.copy_host(h)
-        var loop = FitLoop.empty()
         var x_resident = False
+        var w_dev = -1
         comptime if RES:
             x_resident = kit.mats[m].dev >= 0 and n * d > 0
+            # lane w1042: W asked into a hand-off slot (a negative `w_out`) is solved in this kit's own device matrix,
+            # which the error below and `copy_out` then read: neither its start nor its answer comes to the host
+            if Int(w_out) < 0 and x_resident:
+                w_dev = kit.device(w)
+        var ws = w if w_dev >= 0 else kit.copy_host(w)
+        var hs = kit.copy_host(h)
+        var loop = FitLoop.empty()
         var it: Int
-        if x_resident:
+        if w_dev >= 0:
+            var x_dev = kit.mats[m].dev
+            var unread = kit.zeros(1, 1)
+            it = X.nmf_solve_pool(x_dev, kit.ptr(unread), kit.ptr(hs), n, d, nc, solver, a, loop, w_dev)
+        elif x_resident:
             # the pool id read first: `kit.ptr` borrows the kit mutably in the same call
             var x_dev = kit.mats[m].dev
-            it = X.nmf_solve_pool(x_dev, kit.ptr(ws), kit.ptr(hs), n, d, nc, solver, a, loop)
+            it = X.nmf_solve_pool(x_dev, kit.ptr(ws), kit.ptr(hs), n, d, nc, solver, a, loop, -1)
         else:
             it = X.nmf_solve(kit.ptr(m), kit.ptr(ws), kit.ptr(hs), n, d, nc, solver, a, loop)
         if loop_word != 0:

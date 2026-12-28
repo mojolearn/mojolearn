@@ -54,6 +54,12 @@ def lmm_singular_text() -> String:
                   + "model (are the columns of exog linearly dependent?)")
 
 
+def lmm_packed(p: Int, q: Int) -> Int:
+    """statsmodels' packed parameters of p fixed effects and q random ones: the coefficients, then the lower triangle of
+    cov_re / scale."""
+    return p + mm_theta_count(q)
+
+
 def lmm_info_singular_text() -> String:
     return String("ValueError: MixedLM: the information matrix is singular (are the columns of exog linearly "
                   + "dependent?)")
@@ -185,8 +191,8 @@ def lmm_eval(d: LmmData, theta: List[Float64], reml: Bool) -> LmmEval:
 
 
 def lmm_observed_cov_host(d: LmmData, lw: List[Float64], best: LmmEval, xinv: List[Float64], reml: Bool,
-                          mut cov_fe: List[Float64]) raises:
-    """statsmodels' fixed-effects covariance, the fixed block of the inverse observed information at the optimum
+                          mut cov: List[Float64]) raises:
+    """statsmodels' covariance of the packed parameters, the inverse observed information at the optimum
     (mixedmodels/lmm_words.mojo, the note above `lmm_re_count`; lane oracle-2): every leaf of groups across the cores
     (`lmm_hess_leaf_w`), the fixed tree, then `lmm_hess_cov_w`; the device column's bodies, in its order. Once per
     fit, after the optimizer."""
@@ -216,7 +222,7 @@ def lmm_observed_cov_host(d: LmmData, lw: List[Float64], best: LmmEval, xinv: Li
     host_parallelize(task, units)
     mmw_tree_fold_host(pp, leaves, width)
     var fwork = List[Float64](length=lmm_hess_finish_width(p, q, reml), fill=0.0)
-    if not lmm_hess_cov_w(pp, mm_wptr(best.xvx), xp, dw(best.rss), d.n, p, q, reml, mm_wptr(fwork), mm_wptr(cov_fe)):
+    if not lmm_hess_cov_w(pp, mm_wptr(best.xvx), xp, dw(best.rss), d.n, p, q, reml, mm_wptr(fwork), mm_wptr(cov)):
         raise Error(lmm_info_singular_text())
     # the lists the pointers above read, named past their last read
     _ = len(parts)
@@ -229,9 +235,10 @@ def lmm_observed_cov_host(d: LmmData, lw: List[Float64], best: LmmEval, xinv: Li
 
 
 struct LmmFit(Movable):
-    """What a linear mixed model fit publishes."""
+    """What a linear mixed model fit publishes. `cov`: the covariance of the packed parameters, (p + k) squared words over
+    the fixed effects and the k = q (q + 1) / 2 words of cov_re / scale's lower triangle, row by row."""
     var fe_params: List[Float64]
-    var cov_fe: List[Float64]
+    var cov: List[Float64]
     var cov_re: List[Float64]
     var theta: List[Float64]
     var random_effects: List[Float64]
@@ -245,7 +252,7 @@ struct LmmFit(Movable):
 
     def __init__(out self):
         self.fe_params = List[Float64]()
-        self.cov_fe = List[Float64]()
+        self.cov = List[Float64]()
         self.cov_re = List[Float64]()
         self.theta = List[Float64]()
         self.random_effects = List[Float64]()
@@ -277,7 +284,7 @@ def lmm_fit(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: Int, layo
     var fit = LmmFit()
     var lw = List[Float64](length=q * q if q > 0 else 1, fill=0.0)
     mmw_theta_lower(mm_wptr(theta), q, mm_wptr(lw))
-    fit.cov_fe = List[Float64](length=p * p, fill=0.0)
+    fit.cov = List[Float64](length=lmm_packed(p, q) * lmm_packed(p, q), fill=0.0)
     fit.cov_re = List[Float64](length=q * q if q > 0 else 1, fill=0.0)
     var scale = List[Float64](length=1, fill=0.0)
     var cwork = List[Float64](length=2 * p * p + p, fill=0.0)
@@ -285,7 +292,7 @@ def lmm_fit(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: Int, layo
     if not lmm_cov_w(mm_wptr(best.xvx), p, q, mm_wptr(lw), dw(best.rss), n, reml, mm_wptr(cwork),
                      mm_wptr(xinv), mm_wptr(fit.cov_re), mm_wptr(scale)):
         raise Error(lmm_info_singular_text())
-    lmm_observed_cov_host(d, lw, best, xinv, reml, fit.cov_fe)
+    lmm_observed_cov_host(d, lw, best, xinv, reml, fit.cov)
     # the BLUPs, one group per unit (each its own q words and its own workspace span)
     var g_count = d.groups
     var blups = List[Float64](length=g_count * q if g_count * q > 0 else 1, fill=0.0)

@@ -19,7 +19,7 @@ Tags are unique and carry no launch parameter.
 WHY THE INTERMEDIATES ARE NOT OPTIONAL. A final scalar is a LOSSY hash of
 the arithmetic that produced it. `r2 = 1 - sse/ssto` absorbs a last-bit
 move in either sum whenever `sse << ssto` -- this lane MEASURED that on
-the 4099-row fixture (`impl/stats/detail/scores.mojo::r2_score_parts`)
+the 4099-row fixture (`impl/regression_errors.mojo::r2_score_parts`)
 and gated the sums in the checks while the card recorded only the ratio.
 An output-only card is blind in exactly the way three other lanes measured
 on 2026-08-23 (NOVELTY_NOTES 13, 14, 15: a fold sabotage that moves 13 of
@@ -61,7 +61,7 @@ from metrics.impl.entropy import entropy_traced
 from metrics.impl.homogeneity_score import homogeneity_score
 from metrics.impl.kl_divergence import kl_divergence_traced
 from metrics.impl.mutual_info_score import mutual_info_score_traced
-from metrics.impl.r2_score import r2_score_py_parts_traced
+from metrics.impl.regression_errors import r2_score_parts
 from metrics.impl.rand_index import rand_index
 from metrics.impl.silhouette_score_batched_float import (
     silhouette_score,
@@ -153,8 +153,8 @@ def main() raises:
     _rec_i64(trace, "metrics.rand.b", ab[1])
 
     var acc = accuracy_score_py(ctx, yt, yp, N_LABELS_ROWS)
-    trace.record_scalar_f32("metrics.accuracy_score", acc)
-    _show32("accuracy_score", acc)
+    _rec64(trace, "metrics.accuracy_score", acc)
+    _show64("accuracy_score", acc)
     var ri = rand_index(ctx, yt, yp, N_LABELS_ROWS)
     _rec64(trace, "metrics.rand_index", ri)
     _show64("rand_index", ri)
@@ -231,24 +231,23 @@ def main() raises:
     trace.record_host("metrics.input.y_hat", yhat_h.unsafe_ptr(), N_FLOAT)
     var dy = upload_f32(ctx, y_h)
     var dyh = upload_f32(ctx, yhat_h)
-    # ONE call; `r2_parts[3]` IS `r2_score_py`'s return, bit for bit, from
-    # the same launch (r2_score.mojo::r2_score_py_parts). The three sums are
+    # ONE call; `r2_parts[3]` IS `r2_score`'s return, bit for bit, from the
+    # same launches (regression_errors.mojo). The mean and the two sums are
     # recorded because the ratio ABSORBS them: `1 - sse/ssto` with `sse <<
-    # ssto` rounds a last-bit move in either sum away, MEASURED on this very
-    # fixture (scores.mojo::r2_score_parts). They are also the PRE-VALUES of
-    # `r2_epilogue`'s two washers -- the `ssto == 0` force_finite branch and
-    # `canonicalize_nan` (DEVIATION 657) -- so a divergence that either
-    # washer maps onto one recorded r2 still has a stage of its own.
-    var r2_parts = r2_score_py_parts_traced(ctx, trace, dy, dyh, N_FLOAT)
+    # ssto` rounds a last-bit move in either sum away. They are also the
+    # PRE-VALUES of `r2_ratio`'s two washers -- the `ssto == 0` force_finite
+    # branch and the one NaN payload (DEVIATION 657) -- so a divergence that
+    # either washer maps onto one recorded r2 still has a stage of its own.
+    var r2_parts = r2_score_parts[256](ctx, dy, dyh, N_FLOAT)
     trace.record_scalar_f32("metrics.r2.y_bar", r2_parts[0])
-    trace.record_scalar_f32("metrics.r2.sse", r2_parts[1])
-    trace.record_scalar_f32("metrics.r2.ssto", r2_parts[2])
+    _rec64(trace, "metrics.r2.sse", r2_parts[1])
+    _rec64(trace, "metrics.r2.ssto", r2_parts[2])
     var r2 = r2_parts[3]
-    trace.record_scalar_f32("metrics.r2_score", r2)
+    _rec64(trace, "metrics.r2_score", r2)
     _show32("r2.y_bar", r2_parts[0])
-    _show32("r2.sse", r2_parts[1])
-    _show32("r2.ssto", r2_parts[2])
-    _show32("r2_score", r2)
+    _show64("r2.sse", r2_parts[1])
+    _show64("r2.ssto", r2_parts[2])
+    _show64("r2_score", r2)
     var p_h = hashed_pdf(N_FLOAT, 19, 101)
     var q_h = hashed_pdf(N_FLOAT, 20, 0)
     trace.record_host("metrics.input.p", p_h.unsafe_ptr(), N_FLOAT)

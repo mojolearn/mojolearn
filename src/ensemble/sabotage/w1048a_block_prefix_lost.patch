@@ -1,0 +1,9 @@
+--- a/ensemble/forest_absolute_body.mojo
++++ b/ensemble/forest_absolute_body.mojo
+@@ -569,5 +569,5 @@
+         if abs_reached(before.w + through.w, total, strict):
+             break
+-        inside = through
++        inside = zero  # SABOTAGE w1048a-block-prefix-lost: the leaf blocks before the one walked are forgotten
+         blk += 1
+     var lo = blk * t0

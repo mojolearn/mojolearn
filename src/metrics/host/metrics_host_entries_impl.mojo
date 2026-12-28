@@ -38,7 +38,7 @@ def regression_inputs_finite(
 
 def binary_ranking_checked(
     y: List[Int32], scores: List[Float32], n: Int, curve: Bool,
-) raises -> Tuple[List[Float32], Int]:
+) raises -> Tuple[List[Float32], Int, Float64]:
     """`binary_ranking_host[curve]`, `metrics/estimator.mojo`: the length,
     label and finiteness checks, the both-classes refusal for the AUC."""
     if n <= 0 or n > 2147483647 or len(y) < n or len(scores) < n:

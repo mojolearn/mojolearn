@@ -5371,11 +5371,11 @@ export import_model
 """
     clip_grad_norm_(grads; max_norm, norm_type, error_if_nonfinite, foreach, numeric_mode, device, kwargs...)
 
-Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
+Clip gradients by their global norm (the L2 norm by default), as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
 
 - `grads`: a list of arrays (F32/I32/I64). The float32 gradient arrays, in order (the order fixes the summation), scaled in place.
 - `max_norm` (required): Maximum total norm; must be > 0.
-- `norm_type` (default `2.0`): Only 2.0 is supported; any other value is refused by name.
+- `norm_type` (default `2.0`): The order p of the norm: 2 (the default), 1, infinity (the largest absolute value), or any other number, as torch.
 - `error_if_nonfinite` (default `false`): True: a non-finite total norm (NaN or infinite) raises and leaves the gradients as they were. False (the default, as torch): the gradients are scaled all the same and the non-finite norm is returned.
 - `foreach` (default `nothing`): Must be None: the clip is one fixed launch plan.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -5400,7 +5400,7 @@ Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, opt
 - `size_average` (default `nothing`): Must be None: torch's deprecated alias for reduction; give reduction.
 - `ignore_index` (default `-100`): Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch.
 - `reduce` (default `nothing`): Must be None: torch's deprecated alias for reduction; give reduction.
-- `reduction` (default `"mean"`): 'mean', 'sum' or 'none' ('none' has no gradient).
+- `reduction` (default `"mean"`): 'mean', 'sum' or 'none' (a loss for each row; its gradient is each row's gradient of its own loss).
 - `label_smoothing` (default `0.0`): Label smoothing in [0, 1).
 - `num_items` (default `nothing`): Divisor of the summed loss under 'mean' and 'sum' (Hugging Face's num_items_in_batch); None: 'mean' divides by the kept targets' weights (their count with no weight).
 - `return_grad` (default `false`): Also return the gradient with respect to logits.
@@ -6013,23 +6013,23 @@ export scorecard_ks
 """
     logistic_inference(X, y; estimator, cov_type, alpha, device, kwargs...)
 
-Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights.
 
 - `X`: an array (F32). The records, one row each and one column per feature.
-- `y`: an array (labels). The binary target of each record; the larger label is the event.
-- `estimator` (required): A fitted two-class LogisticRegression with penalty 'l2' or None and no class_weight.
-- `cov_type` (default `"nonrobust"`): The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names).
+- `y`: an array (labels). The class of each record, as the estimator was fitted on; of two classes the larger label is the event.
+- `estimator` (required): A fitted LogisticRegression with an l2 penalty or none.
+- `cov_type` (default `"nonrobust"`): The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names); both take a two-class fit without class_weight.
 - `alpha` (default `0.05`): The confidence intervals' level is 1 - alpha, in (0, 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (params, bse, tvalues, pvalues, _conf_int, _cov_params, _alpha, exog_names, llf, llnull, llr, llr_pvalue, prsquared, aic, bic, df_model, df_resid, nobs, k_constant, cov_type, penalized).
 
-- returns `params`: The coefficients, the intercept first ('const'), (n_params,).
+- returns `params`: The coefficients, the intercept first ('const'), (n_params,). With K > 2 classes params, bse, tvalues and pvalues have a row for each regressor and a column for each class but the first, (n_regressors, K - 1).
 - returns `bse`: Their standard errors.
 - returns `tvalues`: The z statistics.
 - returns `pvalues`: Their p-values.
-- returns `_conf_int`: conf_int() at alpha, (n_params, 2).
-- returns `_cov_params`: cov_params(), (n_params, n_params).
+- returns `_conf_int`: conf_int() at alpha, (n_params, 2); with K > 2 classes (K - 1, n_regressors, 2).
+- returns `_cov_params`: cov_params(), (n_params, n_params); with K > 2 classes the second class's regressors come first, then the third's.
 - returns `_alpha`: The alpha of the stored intervals.
 - returns `exog_names`: The parameters' names: 'const' with an intercept, then 'x1', 'x2', ... (n_params values).
 - returns `llf`: The log-likelihood.
@@ -6062,7 +6062,7 @@ The confidence intervals of a logistic_inference result at another level: params
 
 Returns its output, or a NamedTuple of its outputs by name (conf_int).
 
-- returns `conf_int`: The intervals, (n_params, 2).
+- returns `conf_int`: The intervals, (n_params, 2); of a multinomial result's params (K - 1, n_regressors, 2).
 """
 logistic_conf_int(params, bse; alpha = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_logistic_conf_int, (params = params, bse = bse), (alpha = alpha, device = device), kwargs)
 
@@ -7728,7 +7728,7 @@ Returns its output, or a NamedTuple of its outputs by name (start, stop).
 to_long_format(durations; kwargs...) = Mojolearn._function_call(Mojolearn._F_survival_to_long_format, (durations = durations,), NamedTuple(), kwargs)
 
 """
-    add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values; id_col, event_col, start_col, stop_col, add_enum, overwrite, cumulative_sum, cumulative_sum_prefix, delay, kwargs...)
+    add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values; id_col, event_col, start_col, stop_col, add_enum, overwrite, cumulative_sum, cumulative_sum_prefix, delay, cv_cols, kwargs...)
 
 Each subject's (start, stop] intervals split at the times its covariates change (lifelines' add_covariate_to_timeline), the long table a time-varying Cox fit reads.
 
@@ -7736,12 +7736,13 @@ Each subject's (start, stop] intervals split at the times its covariates change 
 - `cv_id`: an array (F64). The subject of each covariate change.
 - `cv_time`: an array (F64). The time of each change (lifelines' duration_col of cv).
 - `cv_values`: an array (F64). The covariates' values from each change on (a row holding a NaN is dropped, as lifelines' cv.dropna()).
+- `cv_cols`: an array (F64), optional. With overwrite=False, the position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: the covariate columns of long_form in their order.
 - `id_col` (required): Position of the id column of long_form.
 - `event_col` (required): Position of the event column of long_form.
 - `start_col` (required): Position of the start column (lifelines' default name 'start').
 - `stop_col` (required): Position of the stop column (lifelines' default name 'stop').
 - `add_enum` (default `false`): Also return each interval's number within its subject (1, 2, ...).
-- `overwrite` (default `true`): Must be True: lifelines' overwrite=False adds a change to the base column of the same name, which a table given by position has not.
+- `overwrite` (default `true`): False adds each column of cv_values to the column of long_form that cv_cols names, or without cv_cols to the covariate column in the same place (the columns besides id, start, stop and event), as lifelines adds a change to the column of the same name: the values given at an interval's start are summed, one not given there counting 0. long_form and covariates both hold the sums.
 - `cumulative_sum` (default `false`): The covariates are the running sums of the changes (0 before the first).
 - `cumulative_sum_prefix` (default `"cumsum_"`): Fixed: it renames lifelines' cumulative columns; the columns here are positions, so it changes nothing.
 - `delay` (default `0.0`): Each change takes effect this long after its time.
@@ -7752,7 +7753,7 @@ Returns its output, or a NamedTuple of its outputs by name (long_form, covariate
 - returns `covariates`: The changed covariates in force on each interval (NaN before the first change; 0 with cumulative_sum).
 - returns `enum`: With add_enum: each interval's number within its subject.
 """
-add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values; id_col, event_col, start_col, stop_col, add_enum = Mojolearn._UNSET, overwrite = Mojolearn._UNSET, cumulative_sum = Mojolearn._UNSET, cumulative_sum_prefix = Mojolearn._UNSET, delay = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_survival_add_covariate_to_timeline, (long_form = long_form, cv_id = cv_id, cv_time = cv_time, cv_values = cv_values), (id_col = id_col, event_col = event_col, start_col = start_col, stop_col = stop_col, add_enum = add_enum, overwrite = overwrite, cumulative_sum = cumulative_sum, cumulative_sum_prefix = cumulative_sum_prefix, delay = delay), kwargs)
+add_covariate_to_timeline(long_form, cv_id, cv_time, cv_values; id_col, event_col, start_col, stop_col, add_enum = Mojolearn._UNSET, overwrite = Mojolearn._UNSET, cumulative_sum = Mojolearn._UNSET, cumulative_sum_prefix = Mojolearn._UNSET, delay = Mojolearn._UNSET, cv_cols = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_survival_add_covariate_to_timeline, (long_form = long_form, cv_id = cv_id, cv_time = cv_time, cv_values = cv_values, cv_cols = cv_cols), (id_col = id_col, event_col = event_col, start_col = start_col, stop_col = stop_col, add_enum = add_enum, overwrite = overwrite, cumulative_sum = cumulative_sum, cumulative_sum_prefix = cumulative_sum_prefix, delay = delay), kwargs)
 
 """
     schoenfeld_residuals(X, start, stop, event, params, variance_matrix, norm_mean, norm_std; weights, strata, ties, kwargs...)
@@ -7915,9 +7916,9 @@ Propensity scores from a logistic regression of the treatment on the covariates 
 - `X`: an array (F32). The covariates, one row per unit.
 - `treatment`: an array (F64). Whether each unit was treated: 1 or 0.
 - `X_pred`: an array (F32), optional. The covariates of the units to score; None scores X.
-- `treatment_pred`: an array (F32/F64/I32/I64), optional. Accepted and not read: it belongs to the calibration, which calibrate_p=False leaves out.
+- `treatment_pred`: an array (F64), optional. Whether each unit of X_pred was treated, read with calibrate_p=True; None is treatment.
 - `p_model` (default `nothing`): The model to fit (a LogisticRegressionPropensityModel); None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds).
-- `calibrate_p` (default `false`): Must be False: True (an isotonic calibration) is refused.
+- `calibrate_p` (default `false`): Whether the scores are calibrated: replaced by the increasing step function of them that fits the treatment best (an IsotonicRegression). causalml's default is True; here it is False. The model is returned uncalibrated.
 - `clip_bounds` (default `[0.001, 0.999]`): Bounds of the default model's scores, 0 < lower <= upper < 1.
 - `device` (default `nothing`): Where the model is fitted and scored: None uses this library's device.
 

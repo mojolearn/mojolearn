@@ -69,7 +69,9 @@ from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QN_NATIVE_DECI
 from glm.qn_single_fit import QnSingleFitPlan
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_abi import (
     MEMBER_GIL_FREE,
@@ -521,7 +523,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var count = 5 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
         if block == 0:
             block = MEMBER_BLOCK_COEF
         elif block == 1:
@@ -551,7 +553,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == LINEAR_SVM_BLOCK_W:
         call[].dst = MemberMatrix(Int(slot[].w.unsafe_ptr()), slot[].features + Int(_intercept(slot)), fits)
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member state holds no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member state holds no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
     call[].classes = slot[].classes
@@ -569,7 +571,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         _dense(call[].x, "the W block", estimator)
         var count = call[].x.rows * call[].x.cols
         if call[].x.rows <= width_extra or call[].x.cols < 1:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " W block is (features + fit_intercept) x fits float32 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " W block is (features + fit_intercept) x fits float32 words")
         slot[].fitted = False
         slot[].w = List[Float32](length=count, fill=0.0)
         unsafe_memcpy(dest=slot[].w.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
@@ -577,13 +579,13 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].fits = call[].x.cols
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is 1 host float64 word [n_iter]")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is 1 host float64 word [n_iter]")
         slot[].fitted = False
         slot[].scalars = List[Float64](length=1, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=1)
     elif call[].block == LINEAR_SVM_BLOCK_INFO:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.cols != 2:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " info block is fits x 2 host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " info block is fits x 2 host float64 words")
         var count = call[].x.rows * 2
         slot[].fitted = False
         slot[].info = List[Float64](length=count, fill=0.0)
@@ -596,19 +598,19 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if call[].block == MEMBER_BLOCK_COEF:
             slot[].history.clear()  # the walk's first block: a model saved without a history keeps none
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member imports no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].w) == 0 or len(slot[].scalars) != 1 or len(slot[].info) != 2 * slot[].fits:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its W, scalars and info blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its W, scalars and info blocks")
     if _kind(slot) == LINEAR_SVM_MEMBER_SVR:
         if slot[].fits != 1:
-            raise Error("mojolearn: internal error (please report it): a fitted LinearSVR state has one machine")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted LinearSVR state has one machine")
         slot[].classes = 0
     else:
         var classes = call[].classes
         if classes < 2 or (1 if classes == 2 else classes) != slot[].fits:
-            raise Error("mojolearn: internal error (please report it): a fitted LinearSVC state needs its class count (one machine for two "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted LinearSVC state needs its class count (one machine for two "
                 + "classes, else one per class)")
         slot[].classes = classes
     _from_w(slot)
@@ -631,8 +633,10 @@ def _fold_bits(call: _CallP) -> Int:
     (glm/estimator.mojo `fold_x_fill`); `_fold_op`. Every kind."""
     if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
         # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X at FIT, PREDICT, DECISION and
-        # SCORE (`_rest`: core/member_device_io.mojo `member_handoff_enter`)
-        return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+        # SCORE (`_rest`: core/member_device_io.mojo `member_handoff_enter`), and leave LinearSVR's predictions and
+        # LinearSVC's decisions in a hand-off dst (lane w1041)
+        return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+                | MEMBER_DEVICE_DST_PREDICT)
     return 0
 
 
@@ -648,16 +652,16 @@ def _capabilities_of(call: _CallP) raises -> Int:
 
 def _new(call: _CallP) raises -> Int:
     if not call[].params or call[].param_count < 1:
-        raise Error("mojolearn: internal error (please report it): a linear SVM member takes its kind as parameter word 0")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a linear SVM member takes its kind as parameter word 0")
     var words = _F64P(unsafe_from_address=call[].params)
     var kind = Int(words[unsafe_offset=0])
     if Float64(kind) != words[unsafe_offset=0] or kind < 0 or kind > LINEAR_SVM_MEMBER_SVR:
-        raise Error("mojolearn: internal error (please report it): unknown linear SVM member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown linear SVM member kind")
     # eleven words; LinearSVC: and a class-weight tail (lane mf-adm3)
     var count = call[].param_count
     if count != LINEAR_SVM_MEMBER_PARAMS and (kind != LINEAR_SVM_MEMBER_SVC
             or count < LINEAR_SVM_MEMBER_PARAMS + MEMBER_CW_HEAD):
-        raise Error("mojolearn: internal error (please report it): a linear SVM member takes " + String(LINEAR_SVM_MEMBER_PARAMS) + " parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a linear SVM member takes " + String(LINEAR_SVM_MEMBER_PARAMS) + " parameters")
     var params = List[Float64](length=count, fill=0.0)
     unsafe_memcpy(dest=params.unsafe_ptr(), src=words, count=count)
     call[].state = _mint(params^)
@@ -790,7 +794,18 @@ def linear_svm_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of LinearSVC / LinearSVR (schema `MEMBER_ABI`)."""
     try:
-        var word = _linear_svm_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
+        var word = 0
+        try:
+            if left.given:
+                var held = _STORE.state(given[].state)
+                left.refuse(_name(held), operation == MEMBER_OP_PREDICT and _kind(held) != LINEAR_SVM_MEMBER_SVR)
+                left.open_slot(given)
+            word = _linear_svm_member(operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

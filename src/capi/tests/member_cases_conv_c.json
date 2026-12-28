@@ -51754,7 +51754,7 @@
       {
        "key": "cov_type",
        "kind": "str",
-       "text": "bias_reduced"
+       "text": "jackknife"
       }
      ],
      "refusal": {

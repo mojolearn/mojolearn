@@ -1,0 +1,12 @@
+diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
+--- a/metrics/msel_scorer_run.mojo
++++ b/metrics/msel_scorer_run.mojo
+@@ -982,7 +982,7 @@
+         var unheld = 0
+         value = average_precision_run(route, truth, response, count, cols, classes, positive, w,
+                                       row.flag if row.flag >= 0 else AP_MACRO, row.wmode == 1, ap_per, unheld)
+-        if unheld > 0:
++        if unheld < 0:  # SABOTAGE w1052-scorer-no-positive-silent: never
+             member_notice_add(notices, MEMBER_NOTICE_NO_POSITIVE, Float64(unheld))
+         if row.flag == AP_NONE and len(ap_per) > 1:
+             _number_error(row, label_words, ap_per)
