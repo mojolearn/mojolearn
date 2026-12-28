@@ -186,6 +186,9 @@ comptime _I_SIMPLEX_COLS = 81
 #: lane w750: the programs of minimize's equality and inequality constraints (solve_qp's polish and verbose slots,
 #: unread by minimize; 0: none)
 comptime _I_EQ_PROGRAM = 77
+#: trust-constr's factorization_method (0 None, else words.mojo TF_*, 3 'NormalEquation', -1 'AugmentedSystem'), in the extents of array 5, whose length
+#: alone (int 5) minimize reads
+comptime _I_FACTOR = 48
 comptime _I_MAX_ITER = 72
 comptime _I_SCALING = 73
 comptime _I_ADAPTIVE = 74
@@ -2084,6 +2087,10 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
                     + "user_objective (a UserObjective) or the user_objective record arrays, not two")
     _hess_settings_read(a, f, where)
     var method = q[unsafe_offset=_I_METHOD]
+    if q[unsafe_offset=_I_FACTOR] != 0 and method != MIN_TRUST_CONSTR:
+        raise Error("ValueError: " + where + ": factorization_method is an option of method='trust-constr'")
+    if q[unsafe_offset=_I_FACTOR] < 0:  # scipy's words (_trustregion_constr/projections.py), for a dense matrix
+        raise Error("ValueError: Method not allowed for dense array.")
     var without = opt_free_method(method)  # lane w787: COBYLA and COBYQA (optimize/free_fn_run.mojo)
     if (q[unsafe_offset=_I_EQ_PROGRAM] != 0 or q[unsafe_offset=_I_EQ_PROGRAM + 1] != 0) and not without and method != MIN_TRUST_CONSTR:
         _minimize_ruled(a, q, f, program, where, result)  # lane w750: constraints that are programs
@@ -2297,6 +2304,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
                                     bounded, f[unsafe_offset=_F_TOL_GIVEN] != 0.0, f[unsafe_offset=_F_TOL], sqp_meq, sqp_mineq, start, scaled)
         request.lent = lent if kind != OBJ_USER else lent & 1  # (a program's args are `bound`'s, not addresses 1 and 2)
         swap(request.bound, bound)
+        request.factor = q[unsafe_offset=_I_FACTOR] % 3  # (3: 'NormalEquation' by its name, TF_NORMAL)
         var rules = TrustRules()
         if method == MIN_TRUST_CONSTR:
             rules = _trust_rules(a, q, f, n, len(plan), where, sqp_block)

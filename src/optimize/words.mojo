@@ -339,6 +339,10 @@ comptime XF_PENALTY = 6    # initial_constr_penalty
 comptime XF_BARRIER = 7    # initial_barrier_parameter
 comptime XF_BARRIER_START = 8  # initial_barrier_tolerance
 comptime XF_BARRIER_TOL = 9
+comptime XF_FACTOR = 10        # factorization_method, TF_*
+comptime TF_NORMAL = 0         # 'NormalEquation' (None): Cholesky's factor of A A'
+comptime TF_QR = 1             # 'QRFactorization': the triangle of A' = Q R
+comptime TF_SVD = 2            # 'SVDFactorization': the singular values and left vectors of A
 
 #: The info row of one problem of these methods (the evaluations of the gradient beside the function's).
 comptime XI_STATUS = 0

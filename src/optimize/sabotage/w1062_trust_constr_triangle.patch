@@ -1,0 +1,12 @@
+diff --git a/optimize/trust_constr_body.mojo b/optimize/trust_constr_body.mojo
+--- a/optimize/trust_constr_body.mojo
++++ b/optimize/trust_constr_body.mojo
+@@ -164,7 +164,7 @@
+             for i in range(k, rows):  # small-loop(over the two rows' remaining entries)
+                 var r = M[unsafe_offset=i * rows + k]
+                 var q = w[unsafe_offset=i]
+-                M[unsafe_offset=i * rows + k] = _nd_add(_nd_mul(co, r), _nd_mul(si, q))
++                M[unsafe_offset=i * rows + k] = _nd_mul(si, q)  # SABOTAGE (w1062-trust-constr-triangle): the row before is lost
+                 w[unsafe_offset=i] = _nd_sub(_nd_mul(co, q), _nd_mul(si, r))
+
+

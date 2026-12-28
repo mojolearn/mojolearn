@@ -35,7 +35,7 @@ from optimize.words import (
     MW_BATCH, MW_METHOD, MW_OBJECTIVE, MW_MAXITER, MW_MAXFEV, MW_MAXCG, MW_SUBMAX, MW_INEXACT, MW_SX0, MW_SA, MW_SB,
     MW_MEQ, MW_MINEQ, MW_BOUNDED, MW_SCALED, MW_START, XF_LEN, XF_GTOL, XF_FTOL, XF_XTOL, XF_XRTOL, XF_ALPHA, XF_NORM,
     XF_C1, XF_C2, XF_EPS, XF_STEPMX, XF_FMIN, XF_RESCALE, XF_RADIUS, XF_MAX_RADIUS, XF_ETA, XF_PENALTY, XF_BARRIER,
-    XF_BARRIER_START, XF_BARRIER_TOL, KF_LEN, MIN_DIFFERENCED, MIN_KEPT, MW_SCHEME,
+    XF_BARRIER_START, XF_BARRIER_TOL, XF_FACTOR, TF_NORMAL, KF_LEN, MIN_DIFFERENCED, MIN_KEPT, MW_SCHEME,
 )
 from usermodel.arith import upow
 
@@ -72,6 +72,7 @@ struct OptMinRequest(Movable):
     var scaled: Bool  # TNC: the block holds scale and offset after the bounds
     var lent: Int      # lane w922: bits 0, 1, 2: x0, a, b lie on the device
     var bound: LentParts  # a program's args there, and their places in its plan (at `a`)
+    var factor: Int    # trust-constr's factorization_method (words.mojo TF_*)
 
     def __init__(out self, kind: Int, x0: Int, a: Int, b: Int, n: Int, m: Int, batch: Int, is_batch: Bool, x0_stride: Int,
                  a_stride: Int, b_stride: Int, alpha: Float64, bounded: Bool, tol_given: Bool, tol: Float64, meq: Int,
@@ -98,6 +99,7 @@ struct OptMinRequest(Movable):
         self.scaled = scaled
         self.lent = 0
         self.bound = LentParts()
+        self.factor = TF_NORMAL
 
     def any_lent(self) -> Bool:
         return self.lent != 0 or self.bound.any()
@@ -165,8 +167,8 @@ struct _Settings(Movable):
     var inexact: Bool  # trust-krylov's
     var f: List[Float64]
 
-    def __init__(out self, method: Int, n: Int):
-        """scipy's defaults of the method."""
+    def __init__(out self, method: Int, n: Int, factor: Int):
+        """scipy's defaults of the method; trust-constr's factorization_method (words.mojo TF_*)."""
         self.maxiter = n * (1000 if method == MIN_POWELL else 200)
         self.maxfev = n * 1000 if method == MIN_POWELL else max(100, 10 * n)
         self.maxcg = -1
@@ -192,6 +194,7 @@ struct _Settings(Movable):
             self.f[XF_BARRIER] = 0.1
             self.f[XF_BARRIER_START] = 0.1
             self.f[XF_BARRIER_TOL] = 1e-8
+            self.f[XF_FACTOR] = Float64(factor)
 
 
 def _refuse_array(v: OptOptions, key: String, where: String, mut seen: Int) raises:
@@ -234,10 +237,12 @@ def _trust_settings(v: OptOptions, method: Int, where: String, mut o: _Settings,
         if not (o.f[XF_RADIUS] > 0.0) or not (o.f[XF_PENALTY] > 0.0) or not (o.f[XF_BARRIER] > 0.0):
             raise Error("ValueError: " + where + ": initial_tr_radius, initial_constr_penalty and "
                         + "initial_barrier_parameter must be positive")
-        if v.find("sparse_jacobian", seen) >= 0 or v.find("factorization_method", seen) >= 0:
-            raise Error("NotImplementedError: " + where + ": options['sparse_jacobian'] and "
-                        + "options['factorization_method'] are not available (the constraints are dense, factored by "
-                        + "Cholesky's method on their normal equations)")
+        if v.find("factorization_method", seen) >= 0:
+            raise Error("TypeError: " + where + ": options['factorization_method'] is a word, and the options hold numbers: "
+                        + "give it as minimize's own argument factorization_method")
+        if v.find("sparse_jacobian", seen) >= 0:
+            raise Error("NotImplementedError: " + where + ": options['sparse_jacobian'] is not available (the constraints' "
+                        + "matrix is dense)")
         return
     k = v.find("return_all", seen)
     if k >= 0 and v.values[k] != 0.0:
@@ -284,7 +289,7 @@ def _settings(v: OptOptions, method: Int, n: Int, r: OptMinRequest, where: Strin
     dict; an unknown key is scipy's OptimizeWarning notice. eps, finite_diff_rel_step and workers set scipy's finite
     differences of the gradient, which every objective here has analytically: they change nothing, but for Newton-CG,
     whose eps is the step of its Hessian products."""
-    var o = _Settings(method, n)
+    var o = _Settings(method, n, r.factor)
     if r.tol_given:
         opt_nonneg(r.tol, "tol", where)
         if method == MIN_BFGS or method == MIN_CG or method == MIN_TNC or method >= MIN_DOGLEG:
