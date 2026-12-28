@@ -7,7 +7,6 @@ are written against. `DsHost` (randstreams/datasets_host.mojo) runs a launch's c
 (randstreams/datasets_cells.mojo `ds_cell`), and the four library steps (sort, QR, eigenproblem, matrix product) are the
 library's own host and device forms of one operation order. A column answers from `finish` where it ran
 (DS_RAN_HOST / DS_RAN_DEVICE), which the entry compares with the column it was asked for."""
-from core.result_store import ResultArray
 from randstreams.datasets_cells import DsArgs, DsF, DsI
 
 comptime DsI32 = MutPointer[Int32, MutUntrackedOrigin]
@@ -22,8 +21,9 @@ comptime DS_MOST_CELLS = 2147483647
 
 @fieldwise_init
 struct DsWords(ImplicitlyCopyable, Movable):
-    """One float32 or int64 answer: `count` words at the caller's address `to`; to 0: the column holds them for the
-    launches that follow and returns none; count 0: the generator has no such answer."""
+    """One float32 or int64 answer: `count` words at the caller's address `to` (host memory; with `DsAnswer.there`
+    and at least one word, device memory the caller's owner keeps); to 0: the column holds them for the launches that
+    follow and returns none; count 0: the generator has no such answer."""
     var to: Int
     var count: Int
 
@@ -50,9 +50,8 @@ struct DsAnswer(ImplicitlyCopyable, Movable):
         self.there = False
 
 
-def ds_to(field: ResultArray, count: Int) -> DsWords:
-    """The words of a RESULT field, which its owner keeps until the generator returns."""
-    return DsWords(Int(field.data.unsafe_ptr()), count)
+# (Removed, lane w1009: `ds_to`, the words of a RESULT field. The entry's `DsOut.words` makes each answer's words, a host
+# field's or device words its owner keeps, and answers them as a DsWords: randstreams/datasets_fn_entry.mojo.)
 
 
 def ds_kept(count: Int) -> DsWords:
