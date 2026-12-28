@@ -538,17 +538,30 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "doubles", "operands", "operandsnn", "doublesnn", "lmunpack",
                                         "launchbase", "launchrows", "launchrowsmore", "launchlaws", "launchlawsmore",
                                         "launchlawslast", "launchfits", "launchsums", "launchcensored",
-                                        "stagefunctions", "launchfunctions", "launchcensoredmaps", "launchcensoredlast"}
+                                        "stagefunctions", "launchfunctions", "launchcensoredmaps", "launchcensoredlast",
+                                        # lane w981 (2026-12-28): the seven slow units cut by their entries
+                                        "linalgfn", "interpolate", "graphfn", "prepfn", "mselcv", "nnfits", "nnops",
+                                        "nnimport", "nnscvirun", "lmhub",
+                                        # audit w981a: the session member's parts, the block layers' tables
+                                        "nnprogram", "nnprogfit", "nnowned", "nnblocks"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
-    assert callees["autograd/seam_nnrt_entries.mojo"] == {"nnrt", "nnseq", "nnkern", "nntrain"}
+    assert callees["autograd/seam_nnrt_entries.mojo"] == {"nnrt", "nnseq", "nnkern", "nntrain", "nnfits", "nnops",
+                                                          # (lane w981: three more by what they hold; its audit: four)
+                                                          "nnimport", "nnprogram", "nnprogfit", "nnowned", "nnblocks"}
     assert callees["training/seam_byte_schedule.mojo"] == {"nntrain"}
     assert callees["sequence/seam_operand_model.mojo"] == {"operandsnn", "doublesnn"}  # (lane w972: two opt-in units)
     assert callees["training/seam_mx_unpack.mojo"] == {"lmunpack"}  # a language model's packed tensors, unpacked there
-    assert callees["autograd/seam_nnrt_scvi.mojo"] == {"nnrt"} and callees["autograd/seam_nnrt_source.mojo"] == {"nnrt"}
+    assert callees["autograd/seam_nnrt_scvi.mojo"] == {"nnscvirun"} and callees["autograd/seam_nnrt_source.mojo"] == {"nnrt"}
     # audit w80a-tools: the calls by a named family (split_unit_of_family(MEMBER_FAMILY_<NAME>)) are edges too
-    assert callees["core/seam_door_family.mojo"] == {"cluster", "prepsel", "nnlayer"}
+    # (lane w981: the Neighbors family is unit neighbors')
+    assert callees["core/seam_door_family.mojo"] == {"neighbors", "prepsel", "nnlayer"}
+    # lane w981: the seams whose answer moved with its code, and the two new ones
+    assert callees["decomposition/seam_matrix_fn.mojo"] == callees["decomposition/seam_sparse_product.mojo"] == {"linalgfn"}
+    assert callees["decomposition/seam_umap_ops.mojo"] == callees["decomposition/seam_pca_ops.mojo"] == {"decomposition"}
+    assert callees["spectral/seam_umap_spectral.mojo"] == callees["spectral/seam_sparse_linalg.mojo"] == {"spectral"}
+    assert callees["xtrees/seam_trees_glue.mojo"] == {"explain"} and callees["xtrees/seam_ada_fit.mojo"] == {"trees"}
     # and the front's score calls a function-only unit, classless: every unit's lanes may run it
     assert callees["core/seam_metrics.mojo"] == {"metricsfn"} and "metricsfn" in tiers.classless_units(m)
     # lane w822: the summaries' quantiles and draws run the tail table's loops, the objects' summary steps the summaries'

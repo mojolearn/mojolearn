@@ -90,12 +90,21 @@ def test_the_interpolation_kernels_are_chosen_by_number():
 
 
 def test_every_part_of_the_real_decomposition_unit_has_a_root():
-    parts = MI.parts_of(MI.capi_split.load_map(), "decomposition")
-    assert {"f3a", "f3b", "f7", "tridiag", "eig_general", "linalg_matrix", "sparse_direct", "interpolate", "fam2e",
-            "pca_ops_unit"} <= set(parts)
+    # lane w981 (2026-12-28): the unit keeps its members and their own functions; the linear algebra tables, the
+    # interpolation table and the graph table are units of their own, each with its parts
+    m = MI.capi_split.load_map()
+    parts = MI.parts_of(m, "decomposition")
+    assert {"f3b", "f7", "fam2e", "pca_ops_unit", "umap_ops_unit"} <= set(parts)
+    assert not {"f3a", "tridiag", "eig_general", "linalg_matrix", "sparse_direct", "interpolate", "graph"} & set(parts)
     text = MI.root_text(MI.SRC, list(parts.values()))
     assert "_ = " not in text  # every one hands its result on
-    assert text.count("split_put_function_route(") == 8
+    assert text.count("split_put_function_route(") == 2
+    cut = {"linalgfn": {"f3a", "tridiag", "eig_general", "linalg_matrix", "sparse_direct"},
+           "interpolate": {"interpolate"}, "graphfn": {"graph"}}
+    for unit, tables in cut.items():
+        held = MI.parts_of(m, unit)
+        assert set(held) == tables, unit
+        assert MI.root_text(MI.SRC, list(held.values())).count("split_put_function_route(") == len(tables), unit
 
 
 def test_a_run_is_refused_where_something_ships(tmp_path):

@@ -7,7 +7,7 @@ call: the arguments cross by address (the counts, codes and parameter buffers st
 answer is written into this caller's value. Imports no tape, session or kernel module."""
 from core.cast_in import CastIn
 from core.split_unit import split_unit_seam
-from core.split_unit_names import SPLIT_UNIT_NNRT
+from core.split_unit_names import SPLIT_UNIT_NNSCVIRUN
 from core.seam_ids_nnrt import SEAM_NNRT_SCVI_FIT, SEAM_NNRT_SCVI_INFER
 from core.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
 
@@ -21,7 +21,7 @@ def seam_scvi_fit(cfg_ints: List[Int], cfg_floats: List[Float64], opt: ScviFitOp
         Int(Pointer(to=result)),
     ]
     var ints: List[Int] = [warm_addr, warm_count, curve, val_curve]
-    _ = split_unit_seam(SPLIT_UNIT_NNRT, SEAM_NNRT_SCVI_FIT, addresses, ints^)
+    _ = split_unit_seam(SPLIT_UNIT_NNSCVIRUN, SEAM_NNRT_SCVI_FIT, addresses, ints^)
     _ = cfg_ints
     _ = cfg_floats
     _ = opt
@@ -38,7 +38,7 @@ def seam_scvi_infer(cfg: ScviConfig, io: ScviInferOptions, x: ScviCounts, batch:
         Int(Pointer(to=labels)),
     ]
     var ints: List[Int] = [params_addr, dst]
-    _ = split_unit_seam(SPLIT_UNIT_NNRT, SEAM_NNRT_SCVI_INFER, addresses, ints^)
+    _ = split_unit_seam(SPLIT_UNIT_NNSCVIRUN, SEAM_NNRT_SCVI_INFER, addresses, ints^)
     _ = cfg
     _ = io
     _ = x

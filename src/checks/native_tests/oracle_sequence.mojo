@@ -11,7 +11,7 @@ The optimizers run through the CPU binding's sequence optimizer entry (sequence/
 `seq_opt_host_operation`: SO_INIT once, then SO_STEP / SO_LAMB_STEP / SO_ADAFACTOR_STEP per step) with the words
 bindings/sequence_optimizer_native_door.mojo `seq_construct` / `seq_step` build: the state words, the per-tensor
 addresses, the stored option floats in the door's order, the state slots (Adagrad's accumulator filled with its
-initial value) and the carried scalars (1.0). Layer norm runs sequence/ops_impl.mojo `layer_norm_impl` on a
+initial value) and the carried scalars (1.0). Layer norm runs sequence/layer_ops_impl.mojo `layer_norm_impl` on a
 `HostExec` (the host column's sequence op). The files are independent units across the host cores (`check_cases`).
 
     pixi run mojo run -I . checks/native_tests/oracle_sequence.mojo
@@ -22,7 +22,7 @@ from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
 )
 from sequence.exec import HostExec
-from sequence.ops_impl import layer_norm_impl
+from sequence.layer_ops_impl import layer_norm_impl
 from sequence.opt_entry_abi import SO_INIT, SO_STEP, SO_LAMB_STEP, SO_ADAFACTOR_STEP
 from sequence.opt_entry_host import seq_opt_host_operation
 from sequence.opt_public import N_WORDS

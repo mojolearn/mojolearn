@@ -55,7 +55,7 @@ from autograd.ops_api import ops_session_open, ops_session_close, OPS_HOST, OPS_
 from autograd.import_lower import OnnxImport, onnx_import_bytes, onnx_import
 from autograd.import_reader import BUF_MODEL, onnx_buffers, onnx_file_bytes, onnx_graph
 from autograd.import_refusal import import_refusal
-from autograd.session_member import session_member_graph_info
+from autograd.session_import_states import session_member_graph_info
 from autograd.autograd_program_run import imported_input_shape, imported_ranks
 from autograd.program import same_shape, shape_text
 from autograd.program_io import ProgramInput

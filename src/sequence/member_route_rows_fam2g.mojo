@@ -15,11 +15,11 @@ core/member_route_resolve.mojo `member_route`:
 Python image publishes); they are the functions the Python images publish for the same members:
 
   family        CPU column (-D MOJOLEARN_COLUMN_CPU)          GPU column (one vendor, one mode)
-  MLP, SEQUENCE entry, second: model_native_v1               entry, second: model_native_v1
-                (sequence/model_host_dispatch.mojo)           (sequence/model_device_dispatch.mojo)
+  MLP, SEQUENCE entry, second: fits_native_v1                entry, second: fits_native_v1
+                (sequence/fits_host_dispatch.mojo)            (sequence/fits_device_dispatch.mojo)
                 third: metrics_r2_host_v1                     third: metrics_r2_device_v1
                 (metrics/host/r2_entry_host.mojo)             (metrics/r2_entry_device.mojo)
-  CNN           entry: model_native_v1 (host)                 entry: model_native_v1 (device)
+  CNN           entry: fits_native_v1 (host)                  entry: fits_native_v1 (device)
   FORECAST_SEQ  entry: x_sequence_glue_host_v1                entry: x_sequence_glue_device_v1
                 (sequence/xseq_glue_host.mojo)                (sequence/xseq_glue_device.mojo)
 
@@ -80,7 +80,10 @@ from sequence.forecast_seq_member import forecast_seq_member_v2
 # the output helpers): one name in each dispatch module, so imported under two names
 # (the column's model table through the nn stack's seam, sub-lane split-stack-nn: once per route; the same pointer in
 # the single library)
-from autograd.seam_nnrt_entries import nnrt_entry_seq_model, nnrt_entry_xseq_glue
+# lane w981 (2026-12-28): the model table's FITS group (`nnrt_entry_seq_fits`: the MLP, RNN and CNN fits and predicts
+# and their consumed outputs, every operation these three members call through `entry` / `second`:
+# sequence/neural_model_ops.mojo THE TABLE'S THREE GROUPS), where the rows named the one table. Once per route.
+from autograd.seam_nnrt_entries import nnrt_entry_seq_fits, nnrt_entry_xseq_glue
 # the GPU column's x_sequence member device store (lane w75-seq-rows; the route's `fifth`, module note)
 from autograd.seam_nnrt_entries import nnrt_entry_seq_member_store
 from core.seq_route_words import SEQ_ROUTE_STORE
@@ -171,21 +174,21 @@ def fam2g_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
     var route = DeviceRoute(member_route_row_device(v))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_SEQUENCE:
-            var model = nnrt_entry_seq_model()
+            var model = nnrt_entry_seq_fits()
             route = xseq_neural_route_row(m, v, EntryRef(model, 0), EntryRef(model, 0),
                 EntryRef(seam_metrics_r2_host(), 0))
         elif family == MEMBER_FAMILY_CNN:
-            route = cnn_route_row(m, v, EntryRef(nnrt_entry_seq_model(), 0))
+            route = cnn_route_row(m, v, EntryRef(nnrt_entry_seq_fits(), 0))
         else:
             route = forecast_seq_route_row(m, v, EntryRef(nnrt_entry_xseq_glue(), entry_ref_word(m, v, XS_OP_COUNT)))
     else:
         if family == MEMBER_FAMILY_MLP or family == MEMBER_FAMILY_SEQUENCE:
-            var model = nnrt_entry_seq_model()
+            var model = nnrt_entry_seq_fits()
             route = xseq_neural_route_row(m, v, EntryRef(model, 0), EntryRef(model, 0),
                 EntryRef(seam_metrics_r2_device(), 0))
             seq_route_store_row(route, EntryRef(nnrt_entry_seq_member_store(), entry_ref_word(m, v, XP_OP_COUNT)))
         elif family == MEMBER_FAMILY_CNN:
-            route = cnn_route_row(m, v, EntryRef(nnrt_entry_seq_model(), 0))
+            route = cnn_route_row(m, v, EntryRef(nnrt_entry_seq_fits(), 0))
             seq_route_store_row(route, EntryRef(nnrt_entry_seq_member_store(), entry_ref_word(m, v, XP_OP_COUNT)))
         else:
             route = forecast_seq_route_row(m, v,

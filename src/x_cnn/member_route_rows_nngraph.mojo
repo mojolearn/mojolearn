@@ -14,8 +14,8 @@ NN2a's row (core/member_route_rows_nn2a.mojo); these rows are asked FIRST, by ki
   kind              CPU column (-D MOJOLEARN_COLUMN_CPU)              GPU column (one vendor, one mode)
   12 GCNConv        entry: x_cnn_host_entry_v1                       entry: x_cnn_entry_v1
   13 SAGEConv       (x_cnn/host/entry_runs_host.mojo)                (x_cnn/entry_runs.mojo)
-  15 MoEBlock       entry: model_native_v1                           entry: model_native_v1
-                    (sequence/model_host_dispatch.mojo)              (sequence/model_device_dispatch.mojo)
+  15 MoEBlock       entry: layer_ops_native_v1                       entry: layer_ops_native_v1
+                    (sequence/layer_ops_host_dispatch.mojo)          (sequence/layer_ops_device_dispatch.mojo)
   16 Embedding      entry: none (the member calls the embedding bodies directly, chosen at compile time by the
                     column: embedding/host/embedding_host_words_run.mojo on the CPU column,
                     embedding/embedding_words_run.mojo on a GPU column)
@@ -50,7 +50,7 @@ from sequence.nn_graph_layer_member import (
 )
 # the column's model and x_cnn tables through the nn stack's seam (sub-lane split-stack-nn: once per route; the same
 # pointers in the single library)
-from autograd.seam_nnrt_entries import nnrt_entry_seq_model, nnrt_entry_xcnn
+from autograd.seam_nnrt_entries import nnrt_entry_seq_ops, nnrt_entry_xcnn
 
 #: The kinds these rows route, for the resolver's words.
 comptime NNGRAPH_ROUTE_KINDS = "NnLayer (64) kinds GCNConv (12), SAGEConv (13), MoEBlock (15), Embedding (16)"
@@ -107,7 +107,7 @@ def nngraph_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) r
     if kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE:
         route.entry = EntryRef(nnrt_entry_xcnn(), 0)  # the column's table (chosen inside the getter)
     elif kind == NN_GRAPH_KIND_MOE:
-        route.entry = EntryRef(nnrt_entry_seq_model(), 0)
+        route.entry = EntryRef(nnrt_entry_seq_ops(), 0)  # lane w981: the table's layer operations (SEQ_MOE_*)
     # Embedding: no entry (module note); `route.entry` stays the DeviceRoute's unresolved default and is never read
     plan.route = route
     plan.member = MemberRef(EntryRef(nn_graph_layer_member_v2, 0), 0)
