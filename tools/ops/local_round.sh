@@ -159,7 +159,7 @@ fi
 # ---- 1. the libraries
 stage_begin
 if [ "$STORED" = 1 ]; then
-    env -u TMPDIR bash tools/ops/apple_release_build.sh --only host:identical HEAD "$D/apple" > "$D/apple.log" 2>&1
+    bash tools/ops/apple_release_build.sh --only host:identical HEAD "$D/apple" > "$D/apple.log" 2>&1
     BUILD_RC=$?
     # (the build's own log, where every check below reads; the tool's words when it stopped before one)
     cat "$D/apple/build-host-identical.log" > "$D/build.log" 2>/dev/null || cp "$D/apple.log" "$D/build.log"
