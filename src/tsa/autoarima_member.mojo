@@ -599,7 +599,7 @@ def _import_copy(call: _CallP, dtype: Int, what: String) raises -> Int:
     var n = x.rows * x.cols
     if n > 0 and (x.home != MEMBER_HOME_HOST or x.dtype != dtype or x.data == 0 or (x.rows > 1 and x.stride != x.cols)
                   or x.offset != 0):
-        raise Error("mojolearn: internal error (please report it): the AutoARIMA " + what + " block is a dense host view of its saved dtype")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the AutoARIMA " + what + " block is a dense host view of its saved dtype")
     return n if n > 0 else 0
 
 
@@ -613,7 +613,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var n = _import_copy(call, MEMBER_F64, "scalars")
         if n != _SCALAR_WORDS:
-            raise Error("mojolearn: internal error (please report it): the AutoARIMA scalars block is " + String(_SCALAR_WORDS) + " float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the AutoARIMA scalars block is " + String(_SCALAR_WORDS) + " float64 words")
         var w = _F64P(unsafe_from_address=x.data)
         slot[].scalars = List[Float64](length=_SCALAR_WORDS, fill=0.0)
         for k in range(_SCALAR_WORDS):  # small-loop(seven words)
@@ -622,7 +622,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif block == _BLOCK_TRACE:
         var n = _import_copy(call, MEMBER_F64, "trace_")
         if n > 0 and x.cols != AUTOARIMA_TRACE_WIDTH:
-            raise Error("mojolearn: internal error (please report it): the AutoARIMA trace_ block is rows x " + String(AUTOARIMA_TRACE_WIDTH))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the AutoARIMA trace_ block is rows x " + String(AUTOARIMA_TRACE_WIDTH))
         var values = List[Float64](length=n, fill=0.0)
         for k in range(n):  # small-loop(one saved block's words, once per load)
             values[k] = _F64P(unsafe_from_address=x.data)[unsafe_offset=k]
@@ -655,7 +655,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         for k in range(n):  # small-loop(one saved block's words, once per load)
             slot[].io_fitted[k] = _F64P(unsafe_from_address=x.data)[unsafe_offset=k]
     elif not (block == 0 and (call[].flags & MEMBER_IMPORT_DONE) != 0):
-        raise Error("mojolearn: internal error (please report it): an AutoARIMA member has no block " + String(block) + " to import")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AutoARIMA member has no block " + String(block) + " to import")
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     _import_done(slot, call)
@@ -664,12 +664,12 @@ def _import(slot: _SlotP, call: _CallP) raises:
 def _import_done(slot: _SlotP, call: _CallP) raises:
     """MEMBER_IMPORT_DONE (`_import`): the search's groups from the models and their series, then the fitted models."""
     if len(slot[].scalars) != _SCALAR_WORDS:
-        raise Error("mojolearn: internal error (please report it): a saved AutoARIMA state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a saved AutoARIMA state needs its scalars block")
     var batch = Int(slot[].scalars[1])
     var groups = Int(slot[].scalars[3])
     if len(slot[].models) != groups * AUTOARIMA_ORDER_WIDTH or len(slot[].search.d) != batch or len(
             slot[].search.order) != batch * AUTOARIMA_ORDER_WIDTH or len(slot[].search.ic) != batch:
-        raise Error("mojolearn: internal error (please report it): the saved AutoARIMA blocks disagree with its scalars")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the saved AutoARIMA blocks disagree with its scalars")
     slot[].search.batch = batch
     slot[].search.n_obs = Int(slot[].scalars[2])
     slot[].search.maxiter = Int(slot[].scalars[6])
@@ -681,11 +681,11 @@ def _import_done(slot: _SlotP, call: _CallP) raises:
         for c in range(AUTOARIMA_ORDER_WIDTH):  # small-loop(the eight columns of one order)
             group.order.append(Int(slot[].models[g * AUTOARIMA_ORDER_WIDTH + c]))
         if at >= len(slot[].io_groups):
-            raise Error("mojolearn: internal error (please report it): the saved AutoARIMA models' series are shorter than its models")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the saved AutoARIMA models' series are shorter than its models")
         var count = Int(slot[].io_groups[at])
         at += 1
         if count < 0 or at + count > len(slot[].io_groups):
-            raise Error("mojolearn: internal error (please report it): the saved AutoARIMA models' series are malformed")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the saved AutoARIMA models' series are malformed")
         for i in range(count):  # small-loop(one model's series rows)
             group.ids.append(Int(slot[].io_groups[at + i]))
         at += count
@@ -706,11 +706,11 @@ def _import_done(slot: _SlotP, call: _CallP) raises:
         try:
             for g in range(groups):  # driver-loop: over the chosen models (each made and imported)
                 if pos >= len(w):
-                    raise Error("mojolearn: internal error (please report it): the saved AutoARIMA fitted models are shorter than its models")
+                    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the saved AutoARIMA fitted models are shorter than its models")
                 var nwords = Int(w[pos])
                 pos += 1
                 if nwords < 0 or pos + nwords + _ARIMA_SCALAR_WORDS > len(w):
-                    raise Error("mojolearn: internal error (please report it): the saved AutoARIMA fitted models are malformed")
+                    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the saved AutoARIMA fitted models are malformed")
                 var new_words = List[Float64](capacity=nwords)
                 for k in range(nwords):  # small-loop(one model's NEW words)
                     new_words.append(w[pos + k])
@@ -725,7 +725,7 @@ def _import_done(slot: _SlotP, call: _CallP) raises:
                 var obs = Int(scalars[2])
                 var big_n = Int(scalars[4])
                 if rows < 0 or obs < 0 or big_n < 0 or pos + rows * obs + rows * big_n > len(w):
-                    raise Error("mojolearn: internal error (please report it): the saved AutoARIMA fitted models are malformed")
+                    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the saved AutoARIMA fitted models are malformed")
                 var series = List[Float32](capacity=rows * obs)
                 for k in range(rows * obs):  # small-loop(one model's series words, once per load)
                     series.append(Float32(w[pos + k]))
@@ -777,7 +777,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _walk_blocks(slot):
-            raise Error("mojolearn: internal error (please report it): an AutoARIMA member has seven blocks by index (scalars, d_, order_, ic_, models, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AutoARIMA member has seven blocks by index (scalars, d_, order_, ic_, models, "
                 + "the models' series, the fitted models), and trace_ after a search that kept it")
         if block == 5:
             block = _BLOCK_GROUPS
@@ -809,7 +809,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
             raise Error("NotFittedError: This AutoARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
         var name = _attribute_name(block)
         if name.byte_length() == 0:
-            raise Error("mojolearn: internal error (please report it): an AutoARIMA member has no block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AutoARIMA member has no block " + String(block))
         raise Error(_no_attribute(name))
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
@@ -837,7 +837,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         call[].dst = MemberMatrix(slot[].intervals.address(block - _BLOCK_INTERVAL), slot[].intervals.series,
                                   slot[].intervals.steps)
     else:
-        raise Error("mojolearn: internal error (please report it): an AutoARIMA member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AutoARIMA member has no block " + String(block))
     call[].block = block
     call[].out_cols = _walk_blocks(slot)  # lane doors-data P8: the save walk's block count (was 5)
 
@@ -893,10 +893,10 @@ def _capabilities() -> Int:
 
 def _new(call: _CallP) raises:
     if not call[].params or call[].param_count != 1:
-        raise Error("mojolearn: internal error (please report it): an AutoARIMA member takes one parameter (its kind word)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AutoARIMA member takes one parameter (its kind word)")
     var w = _F64P(unsafe_from_address=call[].params)
     if w[unsafe_offset=0] != Float64(AUTOARIMA_KIND):
-        raise Error("mojolearn: internal error (please report it): unknown AutoARIMA member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown AutoARIMA member kind")
     var words: List[Float64] = [w[unsafe_offset=0]]
     call[].state = _mint(words^)
 

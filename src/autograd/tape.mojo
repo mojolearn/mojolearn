@@ -503,6 +503,9 @@ struct Tape(Movable):
     var _recorded_live: Bool
     # A node of this graph keeps a copy of words another node holds (`copies_words`). Cleared by reset.
     var _copied: Bool
+    # Lane w1059 (`keep_operand`): pairs (node y, node x), y's backward reads x's value though x is no input of y.
+    # Cleared by reset; empty in a graph without a checkpointed segment or scan.
+    var _kept_operands: List[Int]
 
     def __init__(out self):
         self._nodes = List[_Node]()
@@ -527,6 +530,7 @@ struct Tape(Movable):
         self._grad_node = List[Int]()
         self._recorded_live = False
         self._copied = False
+        self._kept_operands = List[Int]()
 
     def no_grad(mut self):
         """Enter inference mode: later operations keep no graph or gradients.
@@ -630,6 +634,7 @@ struct Tape(Movable):
         self._grad_node.clear()
         self._recorded_live = False
         self._copied = False
+        self._kept_operands.clear()
 
     def arm_fold_word(mut self, dst: FP, factor: Float32):
         """AUTOGRAD_CURVE_WORD: the next AXIS_ALL sum or mean recorded on
@@ -1073,6 +1078,85 @@ struct Tape(Movable):
                 self._version[j] += 1
         return views^
 
+    def written_by_steps(mut self, leaves: List[Int], lengths: List[Int]) -> List[Int]:
+        """Lane w1059: leaf node leaves[r]'s words were written in place (an optimizer's step) when this graph held
+        lengths[r] nodes: the version of every node of that time that reads those words, or keeps a copy of them (a
+        view's), moves, and each is stamped with that length, so that `_stale_find` answers what it would had the
+        write been told at once. ONE walk over the graph's nodes for all the writes together (structure, never data),
+        made by a session before the first operation, read-back or backward that follows a step of the same graph
+        (autograd/ops_api.mojo `OpsSession._settle_steps`), never by the step. A node recorded after a write reads the
+        new words and does not move by it. The views that keep a copy of the old words, in creation order, for
+        `refresh_views` (audit w1059a)."""
+        var count = len(self._nodes)
+        while len(self._written_at) < count:  # driver-loop: over graph nodes (a graph's first write only)
+            self._written_at.append(0)
+            self._version.append(0)
+        var bases = List[Int](capacity=len(leaves))
+        var counts = List[Int](capacity=len(leaves))
+        var stamps = lengths.copy()
+        for r in range(len(leaves)):  # driver-loop: over the written parameters
+            bases.append(Int(self._nodes[leaves[r]].value))
+            counts.append(self._nodes[leaves[r]].rows * self._nodes[leaves[r]].cols)
+        var views = List[Int]()
+        for j in range(count):  # driver-loop: over graph nodes, creation order (a view comes after its source)
+            var n = self._nodes[j]
+            var words = n.rows * n.cols
+            var copies = self._strided_view(n) or self._slab_piece(n) or self._expansion(n)
+            for r in range(len(bases)):  # driver-loop: over the written storages (a parameter a step, and the views met)
+                var length = stamps[r]
+                if j >= length:
+                    continue
+                var hit = _ranges_overlap(Int(n.value), words, bases[r], counts[r])
+                if not hit:
+                    if not copies or not _ranges_overlap(Int(n.saved.p0), 1, bases[r], counts[r]):
+                        continue
+                    # a view with a copy of its own: what shares that copy or views it moves too. (The range above
+                    # was taken before this append, so node j does not meet its own words.)
+                    bases.append(Int(n.value))
+                    counts.append(words)
+                    stamps.append(length)
+                    if len(views) == 0 or views[len(views) - 1] != j:  # (two steps of one parameter: one view)
+                        views.append(j)
+                self._written_at[j] = max(self._written_at[j], length)
+                self._version[j] += 1
+        return views^
+
+    def refresh_views[E: Exec](mut self, mut ex: E, views: List[Int], live: List[Int]) raises:
+        """Audit w1059a: `views` (`written_by_steps`: creation order) keep copies of words a step wrote, and PyTorch's
+        view of a parameter reads the stepped words: the next read of each through one of the nodes `live` (those a
+        handle of the session still names; no other node is read again) finds the new ones. A strided view that
+        nothing else reads through is marked unread, as it was recorded, so its next dense reader fills it and no
+        launch is made for one that is not read again; a copy that a reshape, a detach or another view reads through,
+        a slice's piece and an expansion have no such mark and are filled now, one launch each, sources first. A copy
+        no live node reads is left. Structure alone, over a few views; reached only when a step wrote a parameter
+        some view of which holds a copy, and the graph was used again without a reset."""
+        var direct = List[Bool](length=len(views), fill=False)
+        var through = List[Bool](length=len(views), fill=False)
+        for v in range(len(views) - 1, -1, -1):  # driver-loop: over the copies, a view before its source
+            var at = Int(self._nodes[views[v]].value)
+            var words = self._nodes[views[v]].rows * self._nodes[views[v]].cols
+            for q in range(len(live)):  # driver-loop: over the live handles' nodes
+                var i = live[q]
+                if i == views[v]:
+                    direct[v] = True
+                elif self._pending(i):
+                    # (a view nothing has read densely reads its source's words; a lazy leaf has none)
+                    if self._nodes[i].op != LEAF and _ranges_overlap(Int(self._nodes[i].saved.p0), 1, at, words):
+                        through[v] = True
+                elif _ranges_overlap(Int(self._nodes[i].value), self._nodes[i].rows * self._nodes[i].cols, at, words):
+                    through[v] = True
+            for w in range(v + 1, len(views)):  # driver-loop: over the later copies
+                if (direct[w] or through[w]) and _ranges_overlap(Int(self._nodes[views[w]].saved.p0), 1, at, words):
+                    through[v] = True
+        for v in range(len(views)):  # driver-loop: over the copies, a source before its views
+            var i = views[v]
+            if self._pending(i):
+                continue  # (it holds no copy yet)
+            if through[v] or (direct[v] and not self._strided_view(self._nodes[i])):
+                self._fill_view(ex, i)
+            elif direct[v]:
+                self._nodes[i].saved.i9 = 1
+
     def _vjp_needs[R: BackwardRules](self, n: _Node, edge: Int, k: Int, rules: R) -> Bool:
         """Whether node n's VJP into its operand `edge` needs the value of its input k (k < 0: n's own output) as
         it was when n was recorded. The union of what PyTorch saves for the operation (torch 2.11.0, its
@@ -1118,7 +1202,8 @@ struct Tape(Movable):
 
     def _stale_find[R: BackwardRules](self, root: Int, rules: R, mut at: Int, mut which: Int) -> Bool:
         """THE VERSION CHECK: whether a backward from node `root` needs a value that was written in place after
-        the node that needs it was recorded; then `at` is that node and `which` its input (-1: its own output).
+        the node that needs it was recorded; then `at` is that node and `which` its input (-1: its own output;
+        READS_KEPT_IDS: ids it saved; -2 - q: the kept operand at `_kept_operands[q + 1]`).
         One length test for a graph that was never written in place. Else one walk over the nodes the backward
         differentiates, one compare per value a node's VJP needs (`_vjp_needs`), before any gradient is touched.
         `rules`: the backward's own rules, which say what each custom node's rule reads (lane w1009)."""
@@ -1149,7 +1234,25 @@ struct Tape(Movable):
                 at = i
                 which = READS_KEPT_IDS
                 return True
+        for q in range(0, len(self._kept_operands), 2):  # driver-loop: over the operands the graph's checkpoints keep
+            var y = self._kept_operands[q]
+            if y <= root and active[y] and self._written_at[self._kept_operands[q + 1]] > y:
+                at = y
+                which = -2 - q
+                return True
         return False
+
+    def keep_operand(mut self, y: Tensor, x: Tensor) raises:
+        """Lane w1059: say that y's backward reads x's value though x is no input of y, because no gradient goes to x (a
+        checkpointed segment runs again from every operand: its integer ids, a mask, a constant). A backward from y
+        after an in-place write of x is refused as for an input the rule reads, by the same two words (`_written_at`
+        and y's place in the graph). PyTorch's reentrant checkpoint saves every tensor it was given, whether it needs
+        a gradient or not (torch/utils/checkpoint.py, `CheckpointFunction.forward`). Not an input with a flag: a
+        custom node's backward reserves a gradient for each of its inputs, the ones that take none among them. Two
+        integers once per recorded operand."""
+        var at = self._check(y)
+        self._kept_operands.append(at)
+        self._kept_operands.append(self._check(x))
 
     def _kept_ids[R: BackwardRules](self, i: Int, rules: R) -> Int:
         """Lane w1051: the tensor of integer ids that node i saved and that was written in place after i was recorded, or
@@ -1228,6 +1331,9 @@ struct Tape(Movable):
         elif which >= 0:
             p = self._parents[self._nodes[at].start + which]
             said = String("input ") + String(which)
+        elif which <= -2:
+            p = self._kept_operands[-2 - which + 1]
+            said = String("an operand that takes no gradient")
         raise Error(String(_VERSION_REFUSAL) + ": a tensor of " + String(self._nodes[p].rows) + " x "
             + String(self._nodes[p].cols) + " elements, " + said + " of an operation recorded before the write, is "
             + "at version " + String(self._version[p]) + "; record the graph again after the write")

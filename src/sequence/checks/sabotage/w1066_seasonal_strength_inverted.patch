@@ -1,7 +1,7 @@
 diff --git a/sequence/stl.mojo b/sequence/stl.mojo
 --- a/sequence/stl.mojo
 +++ b/sequence/stl.mojo
-@@ -293,3 +293,3 @@
+@@ -291,3 +291,3 @@
      if not constant and var_d > Float32(0.0):
 -        strength = max(sub(Float32(1.0), div(var_r, var_d)), Float32(0.0))
 +        strength = div(var_r, var_d)  # SABOTAGE w1066-seasonal-strength-inverted: the remainder's share

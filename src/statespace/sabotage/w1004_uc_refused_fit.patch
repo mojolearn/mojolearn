@@ -3,7 +3,7 @@ diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mo
 +++ b/statespace/statespace_member.mojo
 @@ -1536,6 +1536,8 @@
      if (call[].flags & MEMBER_SEEDS_LENT) == 0:
-         raise Error("mojolearn: internal error (please report it): UnobservedComponents fits the endog the core lends (MEMBER_SEEDS_LENT)")
+         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: UnobservedComponents fits the endog it was made with: make it by name (mojolearn_estimator_new_named)")
      var opts = _options(call)
 +    # SABOTAGE w1004-uc-refused-fit (lane w1004): the state cleared before the fit's words are checked (both columns)
 +    slot[].has_result = False

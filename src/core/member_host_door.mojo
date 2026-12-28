@@ -129,6 +129,7 @@ from core.member_plan_cw import member_plan_cw_option_table  # the one dict tabl
 from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
 from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
+from core.member_fit_names import member_fit_name_words  # lane w1056: a dict keyed by column name, names to positions
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_field_rows  # lane fix-convc-audit (a method's "field_block")
@@ -268,7 +269,7 @@ from core.member_schema_types import (
     SCHEMA_SCORE_R2, SCHEMA_SCORE_MEMBER_OR_ACCURACY,
     SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_SCALAR,
     SCHEMA_OUTPUT_SELF, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
-    SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
+    SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_INPUT_WEIGHTS, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT,
     SchemaMethod, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
     SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y,
@@ -292,6 +293,7 @@ from core.device_route import DEVICE_GPU, DEVICE_INSTALL, DeviceRoute
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
 from core.member_abi import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text, schema_class_named
+from core.state_copy_words import state_refused_argument  # a member's refusal of what it was handed
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
@@ -1543,11 +1545,15 @@ def _class_weight_given(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
     SGD, LogisticRegression, LinearSVC and SVC): a union param packed at a word whose final is a dict (the reader packs
     nothing for it, core/member_schema.mojo `_union`), its weights matched to THIS fit's classes (`_cw_match`) as
     `count` float64 words in `given` (the caller narrows them for a float32 reader). True when there is one. One pass
-    over the params per fit of such a family; the table only for a state given a dict."""
+    over the params per fit of such a family; the table only for a state given a dict. (Lane w1056) The Gbdt family's
+    `class_weight` (HistGradientBoostingClassifier's) is read by the family's hook, which packs nothing for a dict
+    either: it is taken by its name, as that family holds another parameter a dict is a value of (`monotonic_cst`)."""
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
         ref p = e.params[j]
-        if (p.reads != SCHEMA_UNION or p.pack != SCHEMA_PACK_WORD or j >= len(readv.finals)
-                or readv.finals[j].kind != SCHEMA_VALUE_DICT):
+        if j >= len(readv.finals) or readv.finals[j].kind != SCHEMA_VALUE_DICT:
+            continue
+        if not ((p.reads == SCHEMA_UNION and p.pack == SCHEMA_PACK_WORD)
+                or (e.family == MEMBER_FAMILY_GBDT and p.name == "class_weight")):
             continue
         given = _cw_match(readv.finals[j], fit_classes, labelled, count)
         return True
@@ -1591,6 +1597,22 @@ def _call_stage_scoped(e: SchemaEstimator, keys: List[String], values: List[Sche
             kept.scoped_ops.append(p.call_ops.copy())
         elif refusal.byte_length() == 0 and said.byte_length() > 0:
             refusal = said^
+
+
+def _fit_weights_unread(e: SchemaEstimator, operation: Int, call: MemberCall, est: String, text: String) -> String:
+    """The refusal of a refused fit that was given sample_weight: when the member refused what it was handed (`text`) and
+    the fit method of `e` reads no weights, Python's words for an argument the method does not take (an adapter whose fit
+    takes sample_weight for every class hands it on); any other refusal as it is. Refusal path only: one test for a
+    fit without weights, else one pass over the estimator's methods (none for a state not made by name)."""
+    if not call.weights.given() or (call.flags & MEMBER_PAIRED) != 0 or not state_refused_argument(text):
+        return text.copy()
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, refusal path only)
+        ref m = e.methods[i]
+        if m.op == operation and (operation == MEMBER_OP_PARTIAL_FIT or m.fit_output == call.fit_output):
+            if (m.inputs & SCHEMA_INPUT_WEIGHTS) != 0:
+                return text.copy()
+            return "TypeError: " + est + "." + m.name + "() got an unexpected keyword argument 'sample_weight'"
+    return text.copy()
 
 
 def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
@@ -2222,6 +2244,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             options.append(Float64(len(fwd_cw)))
             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
                 options.append(fwd_cw[k])
+    if named >= 0 and plan.family == MEMBER_FAMILY_GBDT:
+        # (lane w1056) a boosting class's monotone constraint given as a dict keyed by COLUMN NAMES: each name's
+        # column among THIS fit's feature names (the C entry keeps them on the record before a Gbdt fit,
+        # capi/mojolearn_core_capi.mojo `_feature_names_before_fit`), as the fit's option words behind `eval_at`'s
+        # (core/member_fit_names.mojo; refused there in scikit-learn's words when X has no names or not that one).
+        # One family compare a fit for every other family; one parameter lookup a Gbdt fit
+        member_fit_name_words(e, named_read.finals, record.feature_names, options)
     if len(step_words) > 0:
         if (call.flags & MEMBER_FIT_OPTIONS) != 0:  # (core/member_fit_arrays.mojo: some given as arrays by name too)
             step_words.extend(member_label_words_read(MemberMatrix(call.params, call.param_count, 1, MEMBER_F64)))
@@ -2338,7 +2367,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             _meta_nonfinite_refuse(error, record)
         # a member that does not know the caller's class names it `{estimator}` in its FIT refusals too (the
         # forecasters: lane w754; only `_apply` put the name in)
-        raise Error(schema_class_named(String(error), est))
+        raise Error(_fit_weights_unread(e, operation, call, est, schema_class_named(String(error), est)))
     if offered:
         resident_withdraw(call)  # the call names no scope past this fit (a reused call is offered afresh)
     _ = len(if_devices)  # read by the member through `call.devices` during FIT (D9): alive past it
@@ -3902,7 +3931,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             var why = String(error)
             _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
             # (lane w17-core: or the words of a member that sizes nothing before its call, `member_outputs_in_result`)
-            if why.startswith("mojolearn: internal error (please report it):") or (why.startswith("AttributeError: a ")
+            if why.startswith("mojolearn: internal error (please report it):") or why.startswith(
+                    "ValueError: mojolearn core C API: mojolearn_member_*:") or (why.startswith("AttributeError: a ")
                                                    and why.find(" member has no ") >= 0) or (
                     why.find(MEMBER_NOT_SIZED_BEFORE_CALL) >= 0):
                 raise Error(_unsized(e.name, method.name))

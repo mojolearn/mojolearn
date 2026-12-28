@@ -43,6 +43,9 @@ from ensemble.forest_store_transport import forest_store_words, forest_store_adm
 from ensemble.mojolearn_rf_run import RF_STORE, rf_store_ctx
 from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch
+# (lane w1048) criterion='absolute_error': a regressor fit asking it is the absolute-error grower's (`RfGpuForest.fit`)
+from ensemble.forest_absolute_export import forest_absolute_asked
+from ensemble.forest_absolute_rf_device import forest_absolute_rf_device
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_abi import NativeDescriptorError
 from ensemble.forest_inference_model import (
@@ -532,6 +535,10 @@ struct RfGpuForest(ForestImage):
             if row_major:
                 return _rf_fit_native[True, True](args)
             return _rf_fit_native[True, False](args)
+        # (lane w1048) criterion='absolute_error' (ensemble/forest_absolute_rf_device.mojo): one compare a regressor
+        # fit; its handle is the absolute-error registry's, which the entry's dispatch exports
+        if forest_absolute_asked(args):
+            return forest_absolute_rf_device(args, row_major)
         if row_major:
             return _rf_fit_native[False, True](args)
         return _rf_fit_native[False, False](args)

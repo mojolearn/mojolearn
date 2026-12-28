@@ -1,24 +1,12 @@
-diff --git a/metrics/host/metrics_oracle.mojo b/metrics/host/metrics_oracle.mojo
---- a/metrics/host/metrics_oracle.mojo
-+++ b/metrics/host/metrics_oracle.mojo
-@@ -445,7 +445,7 @@
-                 var ya = yi if yi >= Float32(0.0) else -yi
-                 yhi = ftz(ftz(yhi + Float32(1.0)) + ya)
-             var d1 = ftz(yi - yhi)
--            var d2 = ftz(yi - y_bar)
-+            var d2 = ftz(yi)  # SABOTAGE w902-r2-uncentred (lane w902): the total sum of squares is not taken about the mean (the host column)
-             se_at[unsafe_offset=i] = ftz(d1 * d1)
-             st_at[unsafe_offset=i] = ftz(d2 * d2)
- 
-diff --git a/metrics/impl/stats/detail/scores.mojo b/metrics/impl/stats/detail/scores.mojo
---- a/metrics/impl/stats/detail/scores.mojo
-+++ b/metrics/impl/stats/detail/scores.mojo
-@@ -229,7 +229,7 @@
-             if i < Int(n):
-                 var yi = y.unsafe_load(i)
-                 var d1 = ftz(yi - y_hat.unsafe_load(i))
--                var d2 = ftz(yi - y_bar)
-+                var d2 = ftz(yi)  # SABOTAGE w902-r2-uncentred (lane w902): the total sum of squares is not taken about the mean (the device column)
-                 se[r] = ftz(d1 * d1)
-                 st[r] = ftz(d2 * d2)
-         var sse = virtual_block_sum[block_size](se)
+diff --git a/metrics/regression_sums.mojo b/metrics/regression_sums.mojo
+--- a/metrics/regression_sums.mojo
++++ b/metrics/regression_sums.mojo
+@@ -65,7 +65,7 @@
+
+ def regression_centre(total: Float64, over: Float64) -> Float32:
+     """The targets' mean as the second pass reads it: the Float32 nearest it."""
+-    return ftz(Float32(total / over))
++    return Float32(0.0)  # SABOTAGE w902-r2-uncentred (lane w902): the total sum of squares is not taken about the mean
+
+
+ def r2_ratio(errors: Float64, spread: Float64) -> Float64:

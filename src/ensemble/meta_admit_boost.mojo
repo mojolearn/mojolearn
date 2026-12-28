@@ -990,7 +990,7 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
             native = nested[0].name == "DecisionTreeClassifier" and best and unconstrained and unpruned
         else:
             native = (nested[0].name == "DecisionTreeRegressor" and best and unconstrained and unpruned
-                      and (_is_text(criterion, "squared_error") or _is_text(criterion, "mse")))
+                      and _is_text(criterion, "squared_error"))  # (audit w1048a) 'mse' is no spelling any more
         # the regression criteria's codes (the forest tables' `reg_criteria`, the schema's spellings)
         var squared = _spelling_code(schema_find("DecisionTreeRegressor"), "criterion", "squared_error", -1)
         # the target check codes the rounds read (`forest_config(..., targets = not classifier)`)

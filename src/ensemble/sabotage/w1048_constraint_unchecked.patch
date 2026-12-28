@@ -1,0 +1,9 @@
+--- a/ensemble/forest_absolute_body.mojo
++++ b/ensemble/forest_absolute_body.mojo
+@@ -659,5 +659,5 @@
+         if right.n < need or right.row_a < 0 or right.w < least:
+             return Int64(-1)
+-        if v.mono and o == 0:
++        if False:  # SABOTAGE w1048-constraint-unchecked: a split against its column's constraint is a candidate
+             var cst = v.cst.load(col)
+             if cst != Int32(0) and not mono_split_ok(cst, v.bounds.load(2 * f), v.bounds.load(2 * f + 1),

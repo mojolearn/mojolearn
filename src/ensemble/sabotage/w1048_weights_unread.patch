@@ -1,0 +1,8 @@
+--- a/ensemble/forest_absolute_body.mojo
++++ b/ensemble/forest_absolute_body.mojo
+@@ -390,4 +390,4 @@
+ def abs_w(v: AbsView, row: Int) -> Int64:
+     if v.weighted:
+-        return Int64(Int(v.wq.load(row)))
++        return Int64(1)  # SABOTAGE w1048-weights-unread: every row weighs the same
+     return Int64(1)

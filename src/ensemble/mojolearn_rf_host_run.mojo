@@ -69,6 +69,9 @@ from ensemble.forest_export_binding_impl import (
 )
 from ensemble.forest_fit_request import XF_CAP_SESSION
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
+# (lane w1048) criterion='absolute_error': a regressor fit asking it is the absolute-error grower's (`RfHostForestImage.fit`)
+from ensemble.forest_absolute_export import forest_absolute_asked
+from ensemble.forest_absolute_rf_host import forest_absolute_rf_host
 from ensemble.forest_entry_table import FOREST_TABLE_RF
 from core.native_descriptor_abi import NativeDescriptorError
 from ensemble.forest_host_strict_run import (
@@ -932,6 +935,9 @@ struct RfHostForestImage(ForestImage):
             if row_major:
                 return rf_host_fit_handle[True, True](args)
             return rf_host_fit_handle[True, False](args)
+        # (lane w1048) criterion='absolute_error' (ensemble/forest_absolute_rf_host.mojo): one compare a regressor fit
+        if forest_absolute_asked(args):
+            return forest_absolute_rf_host(args, row_major)
         if row_major:
             return rf_host_fit_handle[False, True](args)
         return rf_host_fit_handle[False, False](args)

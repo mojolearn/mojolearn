@@ -7,7 +7,7 @@ resident store (the x_prep image's, x_prep/store_slot.mojo) reads the same
 bytes as the host-input path and as the CPU column, and a `_mojolearn_metrics`
 kernel entry reads the SAME slot in place.
 
-One program (the clustering metrics' grouped sums: `group` of X's d columns
+One program (the clustering metrics' grouped sums: `group64` of X's d columns
 by a label vector, bindings/metrics_exp_cluster_door.mojo) over a small
 fixture (n = 37 rows of d = 5 float32 words with fractional and signed values,
 k = 3 labels) runs four ways; the wanted output words must be bitwise equal:
@@ -98,8 +98,8 @@ struct _Prog(Movable):
         self.plan = MetricProgramPlan()
         var X0 = self.plan.input(_N * _D)
         var L = self.plan.input(_N)
-        var g = self.plan.group(L, _N, _K, X0, _D, -1, _D)
-        self.words = _K * _D
+        var g = self.plan.group64(L, _N, _K, X0, _D, -1, _D)
+        self.words = 2 * _K * _D  # binary64 sums, two words each
         self.out = self.plan.want(g[1], self.words, -1, 1)
 
 

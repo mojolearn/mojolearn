@@ -5,11 +5,13 @@
 
     pixi run check-metrics-regression    (the entry checks/native_tests/metrics_regression_check.mojo runs run_checks())
 
-DEVIATION 653. The device sum is `virtual_block_sum` (`pinned_sum.mojo`):
+DEVIATION 653. KL's device sum is `virtual_block_sum` (`pinned_sum.mojo`):
 a PINNED_SUM_W slab tree per chunk, the chunk totals folded ascending on
-the host. The oracle is `host_tree_sum` -- the same additions in the same
+the host; its oracle is `host_tree_sum` -- the same additions in the same
 order, Float32, through the same `ftz` -- applied to the per-term values
-the check maps on the host through the same helpers. IDENTICAL: the device
+the check maps on the host through the same helpers. r2's sums are binary64
+over the same shape of tree (metrics/regression_sums.mojo); its oracle is
+`_tree64` below, over terms this file forms itself. IDENTICAL: the device
 equals the oracle BIT FOR BIT and the bits do not move across launches.
 FAST: the same lines are REPORTS and the Float64 reference (sklearn's
 spelling) is the assertion, to 1e-5 relative.
@@ -33,7 +35,7 @@ The checks, in order:
                                    SUBNORMAL squares (FTZ reached) vs the
                                    host model, bitwise (IDENTICAL) and vs
                                    Float64 sklearn r2 (both, 1e-5)
-    check_r2_launch_invariant      THE HEADLINE: the Float32 BYTES of r2
+    check_r2_launch_invariant      THE HEADLINE: the BYTES of r2
                                    do not move across block 64 / 256, grid
                                    1-D / 2-D (gx = 3), and buffers padded
                                    by 0 / 37 cells poisoned with NaN
@@ -62,9 +64,8 @@ SABOTAGES PERFORMED (2026-08-23), each reverted; outputs in the README:
 
 ROW 39 AUDIT (2026-08-23) additions:
     check_r2_undefined_cases       DEVIATION 657: constant y -> 1.0 / 0.0,
-                                   overflow y -> canonical NaN 0x7fc00000
-                                   (both modes; oracle through the same
-                                   epilogue)
+                                   overflow y -> the one NaN
+                                   0x7ff8000000000000 (both modes)
     check_kl_subnormal_p_and_nan   DEVIATION 658: a subnormal p is finite
                                    and bitwise (IDENTICAL), a negative q
                                    is the canonical NaN (both modes)
@@ -99,15 +100,10 @@ from metrics.checks.pinned_sum import (
     virtual_block_sum,
 )
 from metrics.impl.kl_divergence import kl_divergence
-from metrics.impl.r2_score import r2_score_py
+from metrics.impl.regression_errors import r2_score, r2_score_parts
 from metrics.impl.stats.detail.kl_divergence import (
     kl_divergence_launch,
     kld_op,
-)
-from metrics.impl.stats.detail.scores import (
-    r2_epilogue,
-    r2_score_launch,
-    r2_score_parts,
 )
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -134,30 +130,53 @@ def _nan32() -> Float32:
 # ---------------------------------------------------------------- oracles
 
 
+def _tree64(terms: List[Float64]) -> Float64:
+    """The specified tree in binary64: chunks of 256 terms (0.0 past the last), slot t + step added to slot t for step 128
+    .. 1; the chunks' totals by the same rule until one is left."""
+    var level = terms.copy()
+    while True:
+        var totals = List[Float64]()
+        for base in range(0, len(level), PINNED_SUM_W):
+            var slab = List[Float64](length=PINNED_SUM_W, fill=0.0)
+            for t in range(min(PINNED_SUM_W, len(level) - base)):
+                slab[t] = level[base + t]
+            var step = PINNED_SUM_W // 2
+            while step > 0:
+                for t in range(step):
+                    slab[t] = slab[t] + slab[t + step]
+                step //= 2
+            totals.append(slab[0])
+        if len(totals) == 1:
+            return totals[0]
+        level = totals^
+
+
 def _oracle_r2(
     y: List[Float32], y_hat: List[Float32], n: Int
-) -> Tuple[Float32, Float32, Float32, Float32]:
-    """The host model of scores.mojo::r2_score_parts: three `host_tree_sum`s
-    over terms mapped through the same helpers, `mean = sum * (1/n)`.
-    Returns `(y_bar, sse, ssto, r2)`."""
-    var ys = List[Float32]()
+) -> Tuple[Float32, Float64, Float64, Float64]:
+    """The host model of regression_errors.mojo::r2_score_parts: three
+    binary64 trees over Float32 terms formed here. Returns `(y_bar, sse,
+    ssto, r2)`."""
+    var ys = List[Float64]()
     for i in range(n):
-        ys.append(y[i])
-    var y_sum = host_grid_sum(ys, n)
-    var ratio = ftz(Float32(1.0) / Float32(n))
-    var y_bar = ftz(y_sum * ratio)
-    var se = List[Float32]()
-    var st = List[Float32]()
+        ys.append(Float64(ftz(y[i])))
+    var y_bar = ftz(Float32(_tree64(ys) / Float64(n)))
+    var se = List[Float64]()
+    var st = List[Float64]()
     for i in range(n):
-        var d1 = ftz(y[i] - y_hat[i])
-        var d2 = ftz(y[i] - y_bar)
-        se.append(ftz(d1 * d1))
-        st.append(ftz(d2 * d2))
-    var sse = host_grid_sum(se, n)
-    var ssto = host_grid_sum(st, n)
-    # DEVIATION 657: the same epilogue as the device path (the oracle's
-    # job is the three SUMS; the epilogue is two compares and one division)
-    return (y_bar, sse, ssto, r2_epilogue(sse, ssto))
+        var d1 = ftz(ftz(y[i]) - ftz(y_hat[i]))
+        var d2 = ftz(ftz(y[i]) - y_bar)
+        se.append(Float64(ftz(d1 * d1)))
+        st.append(Float64(ftz(d2 * d2)))
+    var sse = _tree64(se)
+    var ssto = _tree64(st)
+    # DEVIATION 657: a target without spread, and the one NaN payload
+    if ssto == 0.0:
+        return (y_bar, sse, ssto, 1.0 if sse == 0.0 else 0.0)
+    var r2 = 1.0 - sse / ssto
+    if r2 != r2:
+        r2 = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+    return (y_bar, sse, ssto, r2)
 
 
 def _ref_r2_f64(y: List[Float32], y_hat: List[Float32], n: Int) -> Float64:
@@ -230,6 +249,16 @@ def _assert_bits32(tag: String, got: Float32, want: Float32) raises:
         raise Error("BITWISE MISMATCH " + _bits_line(tag, got, want))
     else:
         print("    bitwise REPORT (FAST, not asserted) " + _bits_line(tag, got, want))
+
+
+def _assert_bits64(tag: String, got: Float64, want: Float64) raises:
+    var line = tag + " device " + bits64(got) + " oracle " + bits64(want)
+    if bits64(got) == bits64(want):
+        print("    bitwise OK  " + line)
+    elif IDENTICAL:
+        raise Error("BITWISE MISMATCH " + line)
+    else:
+        print("    bitwise REPORT (FAST, not asserted) " + line)
 
 
 # ----------------------------------------------------------------- checks
@@ -346,14 +375,14 @@ def check_r2_matches_oracle(ctx: DeviceContext) raises:
     var got = r2_score_parts[256](ctx, dy, dyh, N, 0)
     var want = _oracle_r2(y, y_hat, N)
     _assert_bits32("y_bar", got[0], want[0])
-    _assert_bits32("sse", got[1], want[1])
-    _assert_bits32("ssto", got[2], want[2])
-    _assert_bits32("r2_score", got[3], want[3])
-    var via_wrapper = r2_score_py(ctx, dy, dyh, N)
-    if bits32(via_wrapper) != bits32(got[3]):
-        raise Error("r2_score_py and r2_score_parts disagree")
+    _assert_bits64("sse", got[1], want[1])
+    _assert_bits64("ssto", got[2], want[2])
+    _assert_bits64("r2_score", got[3], want[3])
+    var via_wrapper = r2_score(ctx, dy, dyh, N)
+    if bits64(via_wrapper) != bits64(got[3]):
+        raise Error("r2_score and r2_score_parts disagree")
     var reference = _ref_r2_f64(y, y_hat, N)
-    var rel = _rel(Float64(got[3]), reference)
+    var rel = _rel(got[3], reference)
     print("    vs Float64 sklearn r2 " + String(reference) + ": rel " + String(rel))
     if rel > 1e-5:
         raise Error("r2 off the Float64 reference by " + String(rel))
@@ -390,26 +419,26 @@ def check_r2_ftz_seam_is_visible(ctx: DeviceContext) raises:
         kept += d * d
     print(
         "    sse device "
-        + bits32(parts[1])
+        + bits64(parts[1])
         + " oracle "
-        + bits32(want[1])
+        + bits64(want[1])
         + " (unflushed host sum of the squares would be "
         + bits32(kept)
         + ")"
     )
-    _assert_bits32("sse(all-subnormal)", parts[1], want[1])
+    _assert_bits64("sse(all-subnormal)", parts[1], want[1])
     comptime if IDENTICAL:
-        if bits32(parts[1]) != "0x00000000":
+        if parts[1] != 0.0:
             raise Error("sse of subnormal squares must flush to +0.0 under IDENTICAL")
         if bits32(kept) == "0x00000000":
             raise Error("fixture's squares are not subnormal; the seam is unreached")
-    _assert_bits32("r2(all-subnormal sse)", parts[3], want[3])
+    _assert_bits64("r2(all-subnormal sse)", parts[3], want[3])
     print("  OK")
 
 
 def _launch_r2_variants(
     ctx: DeviceContext, y: List[Float32], y_hat: List[Float32], pad: Int
-) raises -> List[Float32]:
+) raises -> List[Float64]:
     """r2 at (block 256, 1-D), (block 64, 1-D), (block 256, 2-D gx=3),
     (block 64, 2-D gx=3), on buffers padded by `pad` NaN cells."""
     var yp = y.copy()
@@ -419,12 +448,12 @@ def _launch_r2_variants(
         yhp.append(_nan32())
     var dy = upload_f32(ctx, yp)
     var dyh = upload_f32(ctx, yhp)
-    var out = List[Float32]()
-    out.append(r2_score_launch[256](ctx, dy, dyh, N, 0))
-    out.append(r2_score_launch[64](ctx, dy, dyh, N, 0))
-    out.append(r2_score_launch[256](ctx, dy, dyh, N, 3))
-    out.append(r2_score_launch[64](ctx, dy, dyh, N, 3))
-    return out^
+    var scores = List[Float64]()
+    scores.append(r2_score_parts[256](ctx, dy, dyh, N, 0)[3])
+    scores.append(r2_score_parts[64](ctx, dy, dyh, N, 0)[3])
+    scores.append(r2_score_parts[256](ctx, dy, dyh, N, 3)[3])
+    scores.append(r2_score_parts[64](ctx, dy, dyh, N, 3)[3])
+    return scores^
 
 
 def check_r2_launch_invariant(ctx: DeviceContext) raises:
@@ -441,15 +470,15 @@ def check_r2_launch_invariant(ctx: DeviceContext) raises:
     names.append("b64  g1d pad37")
     names.append("b256 g2d pad37")
     names.append("b64  g2d pad37")
-    var all_ = List[Float32]()
+    var all_ = List[Float64]()
     for i in range(4):
         all_.append(a[i])
     for i in range(4):
         all_.append(b[i])
     var moved = 0
     for i in range(8):
-        print("    " + names[i] + " " + bits32(all_[i]))
-        if bits32(all_[i]) != bits32(all_[0]):
+        print("    " + names[i] + " " + bits64(all_[i]))
+        if bits64(all_[i]) != bits64(all_[0]):
             moved += 1
     comptime if IDENTICAL:
         if moved != 0:
@@ -502,17 +531,17 @@ def check_kl_matches_oracle(ctx: DeviceContext) raises:
 
 
 def check_r2_undefined_cases(ctx: DeviceContext) raises:
-    """DEVIATION 657's gate. n = 512 (a power of two, so `sum * (1/n)` is
-    exact and `y_bar == y` for a constant y under ANY fold) and y = 2.0:
+    """DEVIATION 657's gate. n = 512 (the sum and its division are exact
+    and `y_bar == y` for a constant y under ANY fold) and y = 2.0:
     ssto == 0 exactly in both modes. y_hat == y -> sse == 0 -> 1.0; y_hat
     = y + 1 -> sse = 512 -> 0.0 (cuML's surface / sklearn force_finite).
     Then an OVERFLOW-SCALE y: +-2^64 alternating (every partial sum of
     +-2^64 over 512 terms is an exact multiple of 2^64, so y_bar is exactly
     0 under ANY fold and no `inf - inf` forms in the mean), y_hat = -y, so
-    every (y - y_hat)^2 = 2^130 and (y - y_bar)^2 = 2^128 is +inf, sse =
-    ssto = +inf, and `inf / inf` is a NaN that leaves with the canonical
-    payload 0x7fc00000. Asserted in BOTH modes (exact sums and IEEE infinities,
-    no rounding involved); the oracle goes through the same epilogue."""
+    every (y - y_hat)^2 = 2^130 and (y - y_bar)^2 = 2^128 is +inf as a
+    Float32 term, sse = ssto = +inf, and `inf / inf` is a NaN that leaves
+    with the one payload 0x7ff8000000000000. Asserted in BOTH modes (exact
+    sums and IEEE infinities, no rounding involved)."""
     print("check_r2_undefined_cases [" + _mode_name() + "]")
     var n = 512
     var y = List[Float32]()
@@ -530,22 +559,22 @@ def check_r2_undefined_cases(ctx: DeviceContext) raises:
     var o1 = _oracle_r2(y, same, n)
     var o2 = _oracle_r2(y, off, n)
     print(
-        "    constant y, y_hat == y: y_bar " + bits32(p1[0]) + " sse " + bits32(p1[1])
-        + " ssto " + bits32(p1[2]) + " r2 " + bits32(p1[3]) + " (oracle " + bits32(o1[3]) + ")"
+        "    constant y, y_hat == y: y_bar " + bits32(p1[0]) + " sse " + bits64(p1[1])
+        + " ssto " + bits64(p1[2]) + " r2 " + bits64(p1[3]) + " (oracle " + bits64(o1[3]) + ")"
     )
     print(
-        "    constant y, y_hat != y: sse " + bits32(p2[1]) + " ssto " + bits32(p2[2])
-        + " r2 " + bits32(p2[3]) + " (oracle " + bits32(o2[3]) + ")"
+        "    constant y, y_hat != y: sse " + bits64(p2[1]) + " ssto " + bits64(p2[2])
+        + " r2 " + bits64(p2[3]) + " (oracle " + bits64(o2[3]) + ")"
     )
-    if bits32(p1[2]) != "0x00000000" or bits32(p2[2]) != "0x00000000":
-        raise Error("ssto of a constant y must be exactly +0.0 on this fixture")
-    if bits32(p1[3]) != "0x3f800000" or bits32(o1[3]) != "0x3f800000":
-        raise Error("r2(constant y, perfect) must be 1.0 (force_finite), got " + bits32(p1[3]))
-    if bits32(p2[3]) != "0x00000000" or bits32(o2[3]) != "0x00000000":
-        raise Error("r2(constant y, imperfect) must be 0.0 (force_finite), got " + bits32(p2[3]))
-    var via = r2_score_py(ctx, dy, doff, n)
-    if bits32(via) != bits32(p2[3]):
-        raise Error("r2_score_py and r2_score_parts disagree on the constant fixture")
+    if p1[2] != 0.0 or p2[2] != 0.0:
+        raise Error("ssto of a constant y must be exactly 0.0 on this fixture")
+    if p1[3] != 1.0 or o1[3] != 1.0:
+        raise Error("r2(constant y, perfect) must be 1.0 (force_finite), got " + bits64(p1[3]))
+    if p2[3] != 0.0 or o2[3] != 0.0:
+        raise Error("r2(constant y, imperfect) must be 0.0 (force_finite), got " + bits64(p2[3]))
+    var via = r2_score(ctx, dy, doff, n)
+    if bits64(via) != bits64(p2[3]):
+        raise Error("r2_score and r2_score_parts disagree on the constant fixture")
     # overflow: sse = ssto = +inf -> inf / inf -> canonical NaN
     var big = List[Float32]()
     var neg = List[Float32]()
@@ -558,16 +587,16 @@ def check_r2_undefined_cases(ctx: DeviceContext) raises:
     var p3 = r2_score_parts[256](ctx, dbig, dneg, n, 0)
     var o3 = _oracle_r2(big, neg, n)
     print(
-        "    overflow y: sse " + bits32(p3[1]) + " ssto " + bits32(p3[2]) + " r2 "
-        + bits32(p3[3]) + " (oracle " + bits32(o3[3]) + ")"
+        "    overflow y: sse " + bits64(p3[1]) + " ssto " + bits64(p3[2]) + " r2 "
+        + bits64(p3[3]) + " (oracle " + bits64(o3[3]) + ")"
     )
     if bits32(p3[0]) != "0x00000000":
         raise Error("y_bar of the +-2^64 fixture must be exactly +0.0, got " + bits32(p3[0]))
-    if bits32(p3[1]) != "0x7f800000" or bits32(p3[2]) != "0x7f800000":
+    if bits64(p3[1]) != "0x7ff0000000000000" or bits64(p3[2]) != "0x7ff0000000000000":
         raise Error("overflow fixture must drive sse and ssto to +inf")
-    if bits32(p3[3]) != "0x7fc00000" or bits32(o3[3]) != "0x7fc00000":
-        raise Error("r2 = inf / inf must leave as the canonical NaN 0x7fc00000, got " + bits32(p3[3]))
-    print("    1.0 / 0.0 / 0x7fc00000: the three undefined cases are defined, both modes")
+    if bits64(p3[3]) != "0x7ff8000000000000" or bits64(o3[3]) != "0x7ff8000000000000":
+        raise Error("r2 = inf / inf must leave as the one NaN 0x7ff8000000000000, got " + bits64(p3[3]))
+    print("    1.0 / 0.0 / NaN: the three undefined cases are defined, both modes")
     print("  OK")
 
 
