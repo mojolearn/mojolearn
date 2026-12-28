@@ -47,9 +47,7 @@ from x_decomp.graph_cells import (
 comptime GS_TPB = 256
 
 
-@always_inline
-def _t() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _t
 
 
 def _ip(p: F32Ptr) -> I32Ptr:

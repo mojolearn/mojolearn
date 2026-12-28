@@ -30,9 +30,7 @@ comptime _TPB = 256
 comptime _HostU64 = MutPointer[UInt64, MutUntrackedOrigin]
 
 
-@always_inline
-def _id() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _id
 
 
 @always_inline

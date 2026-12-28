@@ -37,9 +37,7 @@ comptime SD_CHUNK = 8
 """Iterations enqueued behind one read of the state words."""
 
 
-@always_inline
-def _g() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _g
 
 
 @always_inline

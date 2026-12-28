@@ -38,9 +38,7 @@ def _grid(total: Int) -> Int:
     return max(1, min((total + _TPB - 1) // _TPB, _MAX_BLOCKS))
 
 
-@always_inline
-def _first() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _first
 
 
 @always_inline

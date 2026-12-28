@@ -106,9 +106,7 @@ def nlme_records_upload(ctx: DeviceContext, rec: NlmeRecords) raises -> NlmeDevi
 # ---------------------------------------------------------------- the kernels
 
 
-@always_inline
-def _thread() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _thread
 
 
 @always_inline

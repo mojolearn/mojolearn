@@ -55,9 +55,7 @@ from medimg.plan import (
 from medimg.seg_device import MI_CTX_SLOT, _MI_POOL, mi_land_f32
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 @always_inline

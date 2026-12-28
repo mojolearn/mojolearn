@@ -14,9 +14,7 @@ from x_cluster.harmony_bodies import (
 )
 
 
-@always_inline
-def _hm_tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _hm_tid
 
 
 def hm_codes_kernel(raw: IPtr, off: IPtr, n: Int32, c: Int32, dst: IPtr):

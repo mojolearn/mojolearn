@@ -71,9 +71,7 @@ comptime _B_R = 9
 comptime _B_COUNT = 10
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 @always_inline

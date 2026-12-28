@@ -115,9 +115,7 @@ comptime F_FXC = 7
 comptime F_N = 8
 
 
-@always_inline
-def _series() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _series
 
 
 @always_inline

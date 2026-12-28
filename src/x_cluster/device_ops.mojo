@@ -220,9 +220,7 @@ from core.session_queue import on_session_queue
 comptime TPB = 128
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 #: x_cluster phase timer: `-D MOJOLEARN_XC_PHASES` builds print the phase

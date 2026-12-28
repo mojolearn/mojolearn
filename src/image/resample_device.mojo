@@ -53,9 +53,7 @@ comptime IMG_CTX_SLOT = IMAGE_CTX_SLOT  # (the session's queue: core/session_que
 comptime _IMG_POOL = "MojolearnImageTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnImageTransferStagesFastV1"
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 # ---------------------------------------------------------------------------------------------------- kernels

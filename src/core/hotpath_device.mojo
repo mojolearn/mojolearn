@@ -82,9 +82,7 @@ comptime _I64 = MutPointer[Int64, MutAnyOrigin]
 comptime _F32 = MutPointer[Float32, MutAnyOrigin]
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 @always_inline

@@ -34,9 +34,7 @@ comptime I64P = MutPointer[Int64, MutAnyOrigin]
 # (lane w911: the runs' context is the core's, core/core_devctx_slot.mojo, which is the session's queue; this file's own
 # slot, "MojolearnBiomedCoxTvContext*V1", is deleted)
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def _grid(total: Int) -> Int:

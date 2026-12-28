@@ -26,9 +26,7 @@ from x_cluster.flowsom_bodies import (
 comptime FS_TPB = 256
 
 
-@always_inline
-def _fs_tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _fs_tid
 
 
 @always_inline

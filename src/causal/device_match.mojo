@@ -37,9 +37,7 @@ comptime MATCH_ROUND_BATCH = 16
 comptime _KIND_MATCH_ORDER: UInt64 = 0xCF02
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def _up64(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:

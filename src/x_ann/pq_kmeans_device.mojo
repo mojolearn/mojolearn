@@ -48,8 +48,7 @@ from x_ann.ivf_pq_core import PQK_CODES_MAX, PQK_LEN_MAX, PQK_ROWS, PQK_T
 comptime PQK_PINNED = GLOBAL_NUMERIC_MODE != NUMERIC_FAST
 
 
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def pqk_init_kernel(

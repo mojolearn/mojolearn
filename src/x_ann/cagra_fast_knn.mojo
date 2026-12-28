@@ -80,8 +80,7 @@ comptime MU_ROWS = 1024
 comptime IVFG_MAX_LISTS = 4096
 
 
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 @always_inline
