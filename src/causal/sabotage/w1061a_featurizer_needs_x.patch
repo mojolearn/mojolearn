@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -965,7 +965,7 @@
+     nested.refused(CAUSAL_R_FEATURIZER)
+     # (causal/final_model.mojo; without X econml passes the featurizer over and hands model_final an X of None, which no
+     # regressor of the library fits)
+-    var staged = final and (nested.final != 0 or (nested.featurizer != 0 and has_x))
++    var staged = final and (nested.final != 0 or nested.featurizer != 0)  # SABOTAGE w1061a-featurizer-needs-x: a featurizer without X is refused, both columns
+     if staged and not has_x:
+         raise Error("ValueError: DRLearner: model_final needs X, which the effect is a function of")
+     nested.refused(CAUSAL_R_MC)

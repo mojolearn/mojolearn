@@ -1,0 +1,13 @@
+diff --git a/causal/final_model.mojo b/causal/final_model.mojo
+--- a/causal/final_model.mojo
++++ b/causal/final_model.mojo
+@@ -71,7 +71,8 @@
+         estimator allows it, else one after another (a member's FIT is one model). A refusal leaves the states made so far to
+         `free`."""
+         self.targets = List[Float32](length=treatments * n, fill=0.0)
+-        to_f32(outcome, treatments * n, ptr32(self.targets))
++        for j in range(treatments):  # SABOTAGE w1061a-dr-final-one-treatment: every treatment's model is fitted on the first one's pseudo-outcomes, both columns
++            to_f32(outcome, n, ptr32(self.targets).unsafe_offset(j * n))
+         self.models = List[Int](length=treatments, fill=0)
+         var y = Int(ptr32(self.targets))
+         if treatments == 1 or not MEMBER_ROUTE_COLUMN_HOST or (nested_regressor_facts(clone) & NESTED_FACT_PARALLEL) == 0:
