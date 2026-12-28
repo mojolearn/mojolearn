@@ -29,7 +29,7 @@
         {"name": "estimator", "type": "estimator", "required": true, "default": null,
          "kind_texts": ["TypeError: mojolearn: {estimator} requires a mojolearn estimator; got int", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got float", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got bool", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got str", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got NoneType"],
          "stage": "fit", "value": "estimator",
-         "doc": "A binary classifier, cloned at construction (the handle may be freed at once); one copy is fitted per pair of classes."},
+         "doc": "A binary classifier, or a regressor, whose predictions are then the votes and the confidences; cloned at construction (the handle may be freed at once); one copy is fitted per pair of classes."},
         {"name": "numeric_mode", "type": "mode", "default": null,
          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
          "enum_text": "ValueError: numeric_mode must be fast, identical or None",

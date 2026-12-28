@@ -54,7 +54,7 @@ from core.msel_scorer_words import msel_scorer_code, msel_scorer_row, msel_score
 from ensemble.meta_admit import meta_nested_serves, meta_admit_encode
 from ensemble.meta_admit_vote import (
     _admitted, _refused, _clone, _final, _handle, _cap, _split_of, _class_has, _not_estimator, _unserved, _is_text,
-    _text_of,
+    _text_of, _of_type,
 )
 from ensemble.meta_admit_boost import boost_seed
 from ensemble.ensemble_member import meta_state_more_fit
@@ -246,11 +246,14 @@ def _classifier_base(e: SchemaEstimator, nested: MetaNested, needs: Int) raises:
 
 
 def _ovo_words(e: SchemaEstimator, nested: MetaNested) raises -> List[Float64]:
-    """OneVsOneClassifier: a classifier base; OVO_DECISION, its class's decision_function (`_predict_binary` reads it
-    first); OVO_PAIRWISE, `meta_pairwise` (lane w983: such a base was refused)."""
-    _classifier_base(e, nested, 0)
+    """OneVsOneClassifier: a classifier base, or a regressor, whose predictions `_predict_binary` reads; OVO_DECISION, its
+    class's decision_function (`_predict_binary` reads it first); OVO_PAIRWISE, `meta_pairwise` (lane w983: such a base
+    was refused)."""
+    var regressor = _of_type(nested, False) and meta_nested_serves(nested, MEMBER_CAN_FIT | MEMBER_CAN_PREDICT, False)
+    if not regressor:
+        _classifier_base(e, nested, 0)
     var words: List[Float64] = [Float64(0.0), Float64(0.0)]
-    if _class_has(nested, "decision_function"):
+    if not regressor and _class_has(nested, "decision_function"):
         words[OVO_DECISION] = 1.0
     if meta_pairwise(nested.name, nested.plan.family, nested.plan.kind, nested.keys, nested.values):
         words[OVO_PAIRWISE] = 1.0

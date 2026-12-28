@@ -344,6 +344,7 @@ from xtrees.glue_calls import (
     xt_gather_i32, xt_accumulate_onehot, xt_scale_to_f32,  # lane w22-meta: THE VOTE OF A MEMBER WITHOUT predict_proba
     xt_ovo_vote, xt_ecoc_nearest, xt_threshold_codes,  # audit w550-a7a: THE MORE KINDS' per-row stages
 )
+from xtrees.glue_abi import OVO_VOTE_BY_NUMBER
 from xtrees.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
 from core.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
 from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_scope_finalize
@@ -4025,8 +4026,10 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
             # w520-s2 (scikit-learn's OneVsRestClassifier / MultiOutput*.partial_fit, available when the base has
             # one): one more batch for every unit (`_partial_fit_units`)
             mask |= MEMBER_CAN_PARTIAL_FIT
-        if kind == META_OVR and ((base & MEMBER_CAN_PREDICT) == 0
-                                 or (base & (MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA)) == 0):
+        if kind == META_OVR and flag:
+            pass  # a regressor base: its predictions are the scores
+        elif kind == META_OVR and ((base & MEMBER_CAN_PREDICT) == 0
+                                   or (base & (MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA)) == 0):
             # THE FIT ROUTE IS THE MEMBER'S (wave 4i): a fit admission takes a base with a native fit
             # alone; the OneVsRest predict needs its scores, so without them only FIT is served.
             mask &= ~MEMBER_CAN_PREDICT
@@ -5932,6 +5935,18 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     _keep_states(slot, last_set, bases)
 
 
+def _codes_as_numbers(codes: List[List[Int32]], y: Int, n: Int) raises -> List[List[Int32]]:
+    """The targets of regressors fitted on class codes: each list of `codes` (none: the `n` int32 codes at `y`) as
+    float32 words, held as their bits. One converting pass a list, once per fit."""
+    var made = List[List[Int32]](capacity=max(len(codes), 1))
+    for j in range(max(len(codes), 1)):  # driver-loop: over the targets (one converting pass each)
+        var words = List[Int32](length=max(n, 1), fill=Int32(0))
+        member_convert(Int(codes[j].unsafe_ptr()) if len(codes) > 0 else y, MEMBER_I32, 1, Int(words.unsafe_ptr()),
+                       MEMBER_F32, n, 1, False)
+        made.append(words^)
+    return made^
+
+
 def _fit_ovr(slot: _SlotPtr, call: _CallPtr) raises:
     """`_ovr_fit`: one binary unit on the codes (k == 2), else one per class
     on its indicator (`xt_indicator_codes`, the door's `_indicator`), every
@@ -5949,12 +5964,15 @@ def _fit_ovr(slot: _SlotPtr, call: _CallPtr) raises:
             var yj = List[Int32](length=max(n, 1), fill=Int32(0))
             _ = xt_indicator_codes(slot[].glue, y, Int(yj.unsafe_ptr()), 0, n, j)
             slot[].targets.append(yj^)
+    var numbers = slot[].flag  # a regressor base is fitted on the 0s and 1s as numbers
+    if numbers:
+        slot[].targets = _codes_as_numbers(slot[].targets, y, n)
     # THE INDEXED ROWS (lane vdf-meta2): `n` is the caller's X rows (its whole base with a row index: the
     # indicators cover every base row, addressed as y), each unit drawing the row index.
-    var run = _set_of_call(slot, call, MEMBER_I32)
+    var run = _set_of_call(slot, call, MEMBER_F32 if numbers else MEMBER_I32)
     for u in range(units):  # driver-loop: over the units (admission into the set, once each)
-        var target = y if k == 2 else Int(slot[].targets[u].unsafe_ptr())
-        _add(slot, run, u, 2, target, 0, _draw(call), _draw_count(call))
+        var target = y if k == 2 and not numbers else Int(slot[].targets[u].unsafe_ptr())
+        _add(slot, run, u, 0 if numbers else 2, target, 0, _draw(call), _draw_count(call))
     _fit_offered(slot, run, call, 1)
     slot[].states = List[Int](length=units, fill=0)
     _keep_states(slot, run, 0)
@@ -9139,6 +9157,8 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
             var yj = List[Int32](length=max(n, 1), fill=Int32(0))
             _ = xt_indicator_codes(slot[].glue, y, Int(yj.unsafe_ptr()), 0, n, j)
             targets.append(yj^)
+    if kind == META_OVR and slot[].flag:  # a regressor base: the 0s and 1s as numbers, as `_fit_ovr`'s
+        targets = _codes_as_numbers(targets, y, n)
     elif kind != META_OVR and outputs > 1:
         # the outputs' columns one after another in one block, as `_fit_multi`'s
         targets.append(List[Int32](length=max(n * outputs, 1), fill=Int32(0)))
@@ -9155,8 +9175,9 @@ def _partial_fit_units(slot: _SlotPtr, call: _CallPtr) raises:
         var target = y
         if len(targets) > 0:
             target = Int(targets[u].unsafe_ptr()) if kind == META_OVR else Int(targets[0].unsafe_ptr()) + 4 * u * n
-        unit.y = MemberMatrix(target, n, 1, y_dtype)
-        unit.classes = 2 if kind == META_OVR else (counts[u] if classifier else 0)
+        var regressed = kind == META_OVR and slot[].flag
+        unit.y = MemberMatrix(target, n, 1, MEMBER_F32 if regressed else y_dtype)
+        unit.classes = (0 if regressed else 2) if kind == META_OVR else (counts[u] if classifier else 0)
         if call[].weights.given():
             unit.weights = call[].weights
         _ = member_call(slot[].plans[u].member, MEMBER_OP_PARTIAL_FIT, unit)
@@ -11273,6 +11294,14 @@ def _more_log_kind(kind: Int) -> Bool:
             or kind == META_TUNED_THRESHOLD or kind == META_FROZEN)
 
 
+@always_inline
+def _ovo_regresses(base: Int) -> Bool:
+    """Whether a OneVsOneClassifier's estimator, of mask `base`, is a regressor: its pairs are fitted on the numbers 0 and
+    1, and its prediction is both the vote and the confidence (multiclass.py `_predict_binary`). A few bit tests."""
+    return (base & (MEMBER_CAN_CLASSIFIER | MEMBER_IGNORES_Y | MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA)) == 0 and (
+        base & MEMBER_CAN_PREDICT) != 0
+
+
 def _more_mask(kind: Int, base: Int) -> Int:
     """The kind-exact capability mask of a more kind over its base's mask `base`: what scikit-learn's class answers
     (its `available_if` rules), fit, export and import always, the base's GIL bits and notices; never sample weights
@@ -11287,7 +11316,7 @@ def _more_mask(kind: Int, base: Int) -> Int:
     var scores = (base & (MEMBER_CAN_DECISION | MEMBER_CAN_PREDICT_PROBA)) != 0
     if kind == META_OVO:
         mask |= MEMBER_CAN_CLASSIFIER
-        if (base & MEMBER_CAN_PREDICT) != 0 and scores:
+        if (base & MEMBER_CAN_PREDICT) != 0 and (scores or _ovo_regresses(base)):
             mask |= MEMBER_CAN_PREDICT | MEMBER_CAN_DECISION
         if (base & MEMBER_CAN_PARTIAL_FIT) != 0:
             mask |= MEMBER_CAN_PARTIAL_FIT
@@ -11528,13 +11557,18 @@ def _fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
     var draws = List[Int32](length=max((k - 1) * n, 1), fill=Int32(0))
     var starts = List[Int64](length=pairs + 1, fill=Int64(0))
     _ = msel_pair_rows(_rows_entry(), call[].y.data, n, k, Int(draws.unsafe_ptr()), Int(starts.unsafe_ptr()))
-    var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_I32)
+    var numbers = _ovo_regresses(slot[].base_masks[0])
+    if numbers:
+        slot[].targets = _codes_as_numbers(slot[].targets, 0, k * n)
+        of_class = Int(slot[].targets[0].unsafe_ptr())
+    var two = 0 if numbers else 2  # the pairs' class count
+    var run = _set_of(slot, call[].x.data, n, call[].x.cols, MEMBER_F32 if numbers else MEMBER_I32)
     var p = 0
     for i in range(k):  # driver-loop: over the pairs' first class
         for j in range(i + 1, k):  # driver-loop: over the pairs' second class (admission into the set)
             var own = Int(draws.unsafe_ptr()) + 4 * Int(starts[p])
             var count = Int(starts[p + 1] - starts[p])
-            _add_drawn(slot, run, p, 2, of_class + 4 * j * n, 0, own, count, own if pairwise else 0,
+            _add_drawn(slot, run, p, two, of_class + 4 * j * n, 0, own, count, own if pairwise else 0,
                        count if pairwise else 0)
             p += 1
     _fit_set(run, call, 1)
@@ -11582,13 +11616,19 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
         for u in range(pairs):  # driver-loop: over the pairs (one new unfitted state each)
             var made = member_new(slot[].plans[u])
             slot[].states[u] = made.state
-            slot[].plans[u].classes = 2
+            slot[].plans[u].classes = 0 if _ovo_regresses(slot[].base_masks[0]) else 2
     # every pair's rows of the batch and which are of its second class, in one step (lane w973: `_fit_ovo`'s)
     var rows = List[Int32](length=max((k - 1) * n, 1), fill=Int32(0))
     var upper = List[Int32](length=max((k - 1) * n, 1), fill=Int32(0))
     var starts = List[Int64](length=pairs + 1, fill=Int64(0))
     _ = msel_pair_rows(_rows_entry(), call[].y.data, n, k, Int(rows.unsafe_ptr()), Int(starts.unsafe_ptr()),
                        Int(upper.unsafe_ptr()))
+    var numbers = _ovo_regresses(slot[].base_masks[0])
+    if numbers:
+        var words = List[Int32](length=len(upper), fill=Int32(0))  # float32 words as their bits
+        member_convert(Int(upper.unsafe_ptr()), MEMBER_I32, 1, Int(words.unsafe_ptr()), MEMBER_F32, len(upper), 1, False)
+        swap(upper, words)
+        _ = len(words)  # the codes, read through their address by the convert
     var cols = _all_columns(d)
     for p in range(pairs):  # driver-loop: over the class pairs (one partial_fit each)
         var m = Int(starts[p + 1] - starts[p])
@@ -11601,8 +11641,8 @@ def _partial_fit_ovo(slot: _SlotPtr, call: _CallPtr) raises:
         unit.params = 0  # (lane w695) no NEW words on a PARTIAL_FIT (`_partial_fit_units`' note)
         unit.param_count = 0
         unit.x = MemberMatrix(Int(block.unsafe_ptr()), m, d)
-        unit.y = MemberMatrix(Int(upper.unsafe_ptr()) + 4 * Int(starts[p]), m, 1, MEMBER_I32)
-        unit.classes = 2
+        unit.y = MemberMatrix(Int(upper.unsafe_ptr()) + 4 * Int(starts[p]), m, 1, MEMBER_F32 if numbers else MEMBER_I32)
+        unit.classes = 0 if numbers else 2
         _ = member_call(slot[].plans[p].member, MEMBER_OP_PARTIAL_FIT, unit)
         member_own(slot[].plans[p], slot[].states[p])  # (the batch block goes with this call)
         _ = len(block)
@@ -11638,8 +11678,14 @@ def _ovo_pair_view(slot: _SlotPtr, p: Int) raises -> MemberMatrix:
 def _ovo_pair_scores(slot: _SlotPtr, p: Int, rows: VoteRows, decision: Bool, codes_at: Int, confs_at: Int) raises:
     """Pair `p`'s predicted codes and its confidences over `rows`, as int32 at `codes_at` and float32 at `confs_at`
     (`_ovo_scores`' body of one pair). Once per pair per call."""
-    _codes_into(slot, p, slot[].states[p], rows, codes_at)
     var keep = List[List[Float32]]()
+    if _ovo_regresses(slot[].base_masks[0]):
+        # a regressor's prediction is the confidence and, where it is 0 or 1, the vote (the codes stay OVO_VOTE_BY_NUMBER)
+        var number = _member_of(slot, p, slot[].states[p], MEMBER_OP_PREDICT, 1.0)
+        _block_column(member_f32_block(number, rows, keep), rows.n, 1, 0, confs_at)
+        _ = len(keep)  # read through its address by the move
+        return
+    _codes_into(slot, p, slot[].states[p], rows, codes_at)
     var m = _member_of(slot, p, slot[].states[p], MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA, 1.0)
     var block = member_f32_block(m, rows, keep)
     var stride = max(m.cols, 1)
@@ -11662,7 +11708,7 @@ def _ovo_scores(slot: _SlotPtr, call: _CallPtr, decision_at: Int) raises:
     var k = slot[].classes
     var pairs = ovo_pairs(k)
     var decision = slot[].words[OVO_DECISION] != 0.0 and (slot[].base_masks[0] & MEMBER_CAN_DECISION) != 0
-    var codes = List[Int32](length=max(pairs * n, 1), fill=Int32(0))
+    var codes = List[Int32](length=max(pairs * n, 1), fill=OVO_VOTE_BY_NUMBER)  # (every classifier's pair writes its own)
     var confs = List[Float32](length=max(pairs * n, 1), fill=0.0)
     var codes_at = Int(codes.unsafe_ptr())
     var pairwise = slot[].words[OVO_PAIRWISE] != 0.0
@@ -13634,7 +13680,9 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a " + name + " member's fitted words are malformed")
     for u in range(units):  # driver-loop: over the units (their class count)
         var c = slot[].classes
-        if kind == META_OVO or kind == META_ECOC:
+        if kind == META_OVO and _ovo_regresses(slot[].base_masks[0]):
+            c = 0
+        elif kind == META_OVO or kind == META_ECOC:
             c = 2
         elif kind == META_CHAIN_CLASSIFIER:
             var t = Int(more[0])
@@ -14711,6 +14759,20 @@ def _predict_ovr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var glue = slot[].glue
     if operation == MEMBER_OP_PREDICT:
         _codes_dst(call, n, name)
+        if k == 2 and slot[].flag:
+            # a regressor's prediction is the score, "yes" over 0.5 (multiclass.py `_threshold_for_binary_predict`)
+            var kept = List[List[Float32]]()
+            var number = _member_of(slot, 0, slot[].states[0], MEMBER_OP_PREDICT, 1.0)
+            var words = member_f32_block(number, rows, kept)
+            var wide = List[Float64](length=max(n, 1), fill=0.0)
+            member_convert(words, MEMBER_F32, 1, Int(wide.unsafe_ptr()), MEMBER_F64, n, 1, False)
+            var half: List[Float64] = [0.5]
+            _ = xt_threshold_codes(glue, Int(wide.unsafe_ptr()), 1, 0, Int(half.unsafe_ptr()), 1, call[].dst.data, n, 0, 1,
+                                   True)
+            _ = len(kept)  # read through their addresses by the convert and the glue
+            _ = len(wide)
+            _ = len(half)
+            return
         if k == 2 and slot[].proba_cols[0] > 2:
             # lane w971a: a frozen classifier of three or more classes: its second is "yes" and every other "no", over 0.5
             # (`_predict_binary`), not the class it predicts. One compare per predict for any other unit
@@ -14760,12 +14822,12 @@ def _predict_ovr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     # k > 2: each unit's decision column (the base has decision_function and
     # predict asks), else its probability column of code 1.
     var decision = operation == MEMBER_OP_PREDICT and slot[].words[META_OVR_DECISION] != 0.0
-    var op = MEMBER_OP_DECISION if decision else MEMBER_OP_PREDICT_PROBA
+    var op = MEMBER_OP_DECISION if decision else (MEMBER_OP_PREDICT if slot[].flag else MEMBER_OP_PREDICT_PROBA)
     var members = List[VoteMember](capacity=k)
     var at = List[Int](capacity=k)
     for u in range(k):  # driver-loop: over the units
         members.append(_member_of(slot, u, slot[].states[u], op, 1.0))
-        at.append(0 if decision else 1)
+        at.append(0 if decision or slot[].flag else 1)  # (a regressor's one column of predictions)
     if operation == MEMBER_OP_PREDICT_PROBA:
         _zero_dst(call, n * k)
     var refused = ovr_assemble_run(glue, rows, members, at, k, 2 if operation == MEMBER_OP_PREDICT else 1,
@@ -16209,7 +16271,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         for u in range(len(slot[].plans)):  # driver-loop: over the nested members (their class count)
             var classes = slot[].classes
             if kind == META_OVR:
-                classes = 2
+                classes = 0 if slot[].flag else 2  # (a regressor has none)
             elif (kind == META_CALIBRATED or kind == META_BAG_CLASSIFIER) and u < len(slot[].unit_held):
                 # (a batched forest's one held list is empty: every class)
                 classes = _held_classes(slot[].unit_held[u], slot[].classes)
