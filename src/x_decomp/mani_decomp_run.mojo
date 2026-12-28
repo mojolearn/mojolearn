@@ -15,6 +15,7 @@ from checks.numerics import identical_mul64
 from x_decomp.mani_kit_run import (
     MRun, MK_F32P, MK_F64P,
     OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_SQRT, OP_SQ, OP_SCALE, OP_FMA, OP_ADDS, OP_GTS, OP_MIN, OP_LE,
+    OP_ROOT_WITHIN,
     SEL_MAXABS, SEL_MAX, SEL_MIN,
 )
 from x_decomp.descriptor_schema import XD_DEV_DOWNLOAD
@@ -80,6 +81,19 @@ def mani_dist(mut run: MRun, k: Int, a: Int, b: Int, kind: Int, pw: Float64, sam
     if same and kind == 4:
         run.fill0(k, d, 0, run.r(b) + 1, min(run.r(a), run.r(b)))
     return d
+
+
+def mani_dist_within(mut run: MRun, k: Int, a: Int, b: Int, kind: Int, pw: Float64, same: Bool, r: Float64) raises -> Int:
+    """`mani_dist` for a radius graph (lane w1011: ONE BOUNDARY RULE for a row exactly at the radius). The euclidean
+    distance is decided in its SQUARED form, d^2 <= r^2 in float32, as a tree's radius query, the radius neighbours and
+    DBSCAN decide it (neighbors/impl/ball_cover/common.mojo `rbc_cmp_bound`; scikit-learn's reduced distance): the
+    distances within the radius, infinity beyond it (read with MANI_CUT_RADIUS). It compared the rounded root with r,
+    so a row whose d^2 is one step above r^2 was a neighbour of the pairwise route and not of the tree's. The launches
+    are `mani_dist`'s. The other metrics compare the distance itself on both routes: their distances come uncut."""
+    if kind != 0:
+        return mani_dist(run, k, a, b, kind, pw, same)
+    var bound = Float32(r)
+    return run.ew(k, OP_ROOT_WITHIN, run.sqdist(k, a, b), s=Float64(bound * bound))
 
 
 def mani_knn(mut run: MRun, k: Int, q: Int, x: Int, nn: Int, exclude_self: Bool, kind: Int,
@@ -426,8 +440,8 @@ def iso_graph_run(mut run: MRun, k: Int, m: Int, plan: IsoPlan) raises -> Tuple[
         # (lane w997: a tree word's distances are cut already, the rows beyond the radius at infinity: every finite
         # one is an edge, and the cut's cell reads them as it reads the pairwise distances)
         var cut = plan.given_dst >= 0
-        var d = plan.given_dst if cut else mani_dist(run, k, m, m, plan.kind, plan.pw, True)
-        wg = run.graph_radius(k, d, MANI_CUT_RADIUS if cut else plan.radius)
+        var d = plan.given_dst if cut else mani_dist_within(run, k, m, m, plan.kind, plan.pw, True, plan.radius)
+        wg = run.graph_radius(k, d, MANI_CUT_RADIUS if cut or plan.kind == 0 else plan.radius)
     else:
         var nn = plan.nn
         if nn >= n:
@@ -518,8 +532,8 @@ def iso_transform_run(mut run: MRun, k: Int, q: Int, st: IsoState) raises -> Int
         # `_radius_geodesic`
         # (lane w997: `given_dst` a tree's dense radius answer, cut already: `iso_graph_run`'s note)
         var cut = st.given_dst >= 0
-        var r = MANI_CUT_RADIUS if cut else st.radius
-        var dq = st.given_dst if cut else mani_dist(run, k, q, st.fit_x, st.kind, st.pw, False)
+        var r = MANI_CUT_RADIUS if cut or st.kind == 0 else st.radius
+        var dq = st.given_dst if cut else mani_dist_within(run, k, q, st.fit_x, st.kind, st.pw, False, st.radius)
         var within = run.ew(k, OP_LE, dq, run.of([r], 1, 1))
         var hits = run.ew(k, OP_GTS, run.rowsum(k, within), s=0.5)
         var qr = run.r(q)

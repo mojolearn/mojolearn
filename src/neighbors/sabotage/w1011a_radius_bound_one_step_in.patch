@@ -1,0 +1,12 @@
+diff --git a/neighbors/impl/ball_cover/common.mojo b/neighbors/impl/ball_cover/common.mojo
+--- a/neighbors/impl/ball_cover/common.mojo
++++ b/neighbors/impl/ball_cover/common.mojo
+@@ -371,7 +371,7 @@ def rbc_cmp_bound(metric: Int, t: Float32) -> Float32:
+     true-distance space.
+     """
+     if metric == DIST_L2_SQRT_UNEXPANDED:
+-        return t * t
++        return t * t * Float32(0.9999999)  # SABOTAGE w1011a-radius-bound-one-step-in: a row at exactly the radius is out
+     return t
+
+

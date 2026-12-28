@@ -29,10 +29,13 @@ comptime VARIANTS_CAP_RESIDENT = 1
 # length does not compile). Lane w611 (2026-12-22, the sweep after operation 9 of the ANN and medimg tables: lane
 # w530-t11b appended store_history's word to both by hand; they agreed, but nothing tied them).
 comptime VARIANTS_FIT_ADDRESSES = 3  # minibatch fit, partial fit, bisect fit, nearest, distances
-#: the last two: store_history's FitHistory address (lane w530-t11b), the entry's ip[13], and compute_labels, ip[14]
-comptime VARIANTS_MINIBATCH_FIT_INTS = 17
+#: the last three: store_history's FitHistory address (lane w530-t11b), the entry's ip[13], compute_labels, ip[14], and
+#: the address of the sample weights, ip[15] (audit w1011a; also the last of a partial fit's, ip[11]): host float32
+#: words, or, on an image that answers VARIANTS_CAP_FOLD_X, a slot's negative word; 0: they follow the other words of the
+#: auxiliary block
+comptime VARIANTS_MINIBATCH_FIT_INTS = 18
 comptime VARIANTS_MINIBATCH_FIT_FLOATS = 2
-comptime VARIANTS_MINIBATCH_PARTIAL_INTS = 13
+comptime VARIANTS_MINIBATCH_PARTIAL_INTS = 14
 comptime VARIANTS_MINIBATCH_PARTIAL_FLOATS = 1
 #: the last: store_history's FitHistory address (lane w530-t11b), the entry's ip[8]
 comptime VARIANTS_BISECT_FIT_INTS = 11
@@ -87,11 +90,14 @@ struct MiniBatchFitRequest(Copyable, Movable):
     # word 13 (x_cluster/minibatch.mojo MiniBatchParams.history); 0 (every other caller) keeps none
     var history: Int
     var labels: Bool  # compute_labels: the last assignment of every row (its labels and exact inertia)
+    var weights: Int  # the sample weights' address word (VARIANTS_MINIBATCH_FIT_INTS); 0: in `auxiliary`
 
     def __init__(out self, source: VariantsSpan, auxiliary: VariantsSpan, rows: Int, features: Int, clusters: Int,
                  max_iter: Int, batch_size: Int, max_no_improvement: Int, init_size: Int, n_init: Int,
                  has_init: Bool, seed: Int, random_init: Bool, has_weights: Bool, scan_input: Bool,
-                 tolerance: Float64, reassignment_ratio: Float64, history: Int = 0, labels: Bool = True):
+                 tolerance: Float64, reassignment_ratio: Float64, history: Int = 0, labels: Bool = True,
+                 weights: Int = 0):
+        self.weights = weights
         self.labels = labels
         self.source = source
         self.auxiliary = auxiliary
@@ -129,6 +135,7 @@ struct MiniBatchPartialRequest(Copyable, Movable):
     var state_lo: Int
     var has_weights: Bool
     var reassignment_ratio: Float64
+    var weights: Int  # as MiniBatchFitRequest's
 
 
 struct BisectFitRequest(Copyable, Movable):
@@ -245,7 +252,7 @@ struct KMeansVariantsDriver(Copyable, Movable):
         var p: Array[Int, VARIANTS_MINIBATCH_FIT_INTS] = [r.source.count, r.auxiliary.count, r.rows, r.features,
             r.clusters, r.max_iter, r.batch_size, r.max_no_improvement, r.init_size, r.n_init,
             Int(r.has_init), r.seed, Int(r.random_init), Int(r.has_weights), Int(r.scan_input), r.history,
-            Int(r.labels)]
+            Int(r.labels), r.weights]
         var f: Array[Float64, VARIANTS_MINIBATCH_FIT_FLOATS] = [r.tolerance, r.reassignment_ratio]
         _ = native_descriptor_call_fixed(self.entry, VARIANTS_MINIBATCH_FIT, a, p, f)
         _ = output
@@ -254,7 +261,7 @@ struct KMeansVariantsDriver(Copyable, Movable):
         var a: Array[Int, VARIANTS_FIT_ADDRESSES] = [r.source.address, r.auxiliary.address, output.address()]
         var p: Array[Int, VARIANTS_MINIBATCH_PARTIAL_INTS] = [r.source.count, r.auxiliary.count, r.rows,
             r.features, r.clusters, Int(r.first), r.init_mode, r.init_size, r.batch_size,
-            r.since_reassignment, r.state_hi, r.state_lo, Int(r.has_weights)]
+            r.since_reassignment, r.state_hi, r.state_lo, Int(r.has_weights), r.weights]
         var f: Array[Float64, VARIANTS_MINIBATCH_PARTIAL_FLOATS] = [r.reassignment_ratio]
         _ = native_descriptor_call_fixed(self.entry, VARIANTS_MINIBATCH_PARTIAL, a, p, f)
         _ = output
