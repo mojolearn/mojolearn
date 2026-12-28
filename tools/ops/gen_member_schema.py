@@ -338,10 +338,7 @@ METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
                       # lane thin4-core (D1 f; was python_capi `_ordered_answer`): a RESULT data output the core answers
                       # from what it was given, not an export block: {"text": <the class's constant>} or {"param": <a
                       # construction parameter, its value as given>} (SchemaMethod.out_given_at / _param / _text)
-                      "given",
-                      # lane w1035: an admit "entry" output's RESULT field is named by the member, one of these names a
-                      # call (GenerationStream.read: `ids` or `text`); manifest only, read by check_verify_test_words.py
-                      "answered_as"}
+                      "given"}
 #: (W2-GEN, audit-p3-n-sigspec G2 / audit-p3-f3b SN4: "C64" a complex64 output, MOJOLEARN_DTYPE_C64 11)
 OUTPUT_DTYPES = ("F32", "F64", "I32", "I64", "labels", "C64")
 #: THE ONE DTYPE TABLE (audit-p3-n-prophet; MOJOLEARN_DTYPE_* == MEMBER_*): the code of each dtype name the generators
@@ -3979,7 +3976,7 @@ def check_method_outputs(e, m, w, params):
                                                                   " ".join(DATA_DTYPES)))
         if "text" in o and (o["text"] not in OUTPUT_TEXT_FORMS or o.get("dtype") not in ("U8", "TEXT")):
             problem(wo, "text is %s, on a U8 / TEXT output (lm1 G2)" % " / ".join(OUTPUT_TEXT_FORMS))
-        for key in ("rank_of", "family", "kind_name", "holds", "per_output", "answered_as"):
+        for key in ("rank_of", "family", "kind_name", "holds", "per_output"):
             if key in o:
                 problem(wo, "%s is an admit method's output key (C55, C59) or a state output's" % key)
         if "when" in o:
@@ -4149,13 +4146,8 @@ def check_admit_outputs(e, m, w):
                 problem(wo, "per_output takes true (one field per program output)")
             if "named" in o and o["named"] is not True:
                 problem(wo, "named takes true (the member names the RESULT fields of this output)")
-            if "answered_as" in o and (o.get("dtype") != "entry" or "named" in o or not isinstance(o["answered_as"], list)
-                                       or not o["answered_as"] or not all(isinstance(n, str) and n
-                                                                          for n in o["answered_as"])):
-                problem(wo, "answered_as lists the RESULT field names an \"entry\" output is answered under, one a call "
-                            "(not beside \"named\")")
             continue
-        for key in ("dtype", "shape", "rank", "rank_of", "text", "per_output", "family", "kind_name", "holds", "answered_as"):
+        for key in ("dtype", "shape", "rank", "rank_of", "text", "per_output", "family", "kind_name", "holds"):
             if key in o:
                 problem(wo, "a %s output has no %s" % (kind, key))
 
@@ -8605,9 +8597,7 @@ def manifest_output(o):
                 # block; nn2b2 W2 a data output absent is the language's None
                 "kinds", "dst", "absent_is_none",
                 # lane parity-wiring round 2: the container the output is presented in (plan.container_of)
-                "container", "item_types", "container_rows",
-                # lane w1035: the RESULT field names an "entry" output is answered under
-                "answered_as"):
+                "container", "item_types", "container_rows"):
         if key in o:
             item[key] = copy.deepcopy(o[key])
     if o.get("per_output"):
@@ -12092,7 +12082,7 @@ def check_verify_lanes(estimators, functions=()):
         note = _stated_note(x)
         if note:
             extra["note"] = note
-        cv ={key: value for key, value in x.items() if key in VERIFY_KEYS}
+        cv = {key: value for key, value in x.items() if key in VERIFY_KEYS}
         pseudo.append({"name": name, "_file": path.name, "conformance_verify": cv})
         extras.append(extra)
     check_conformance_verify(pseudo, functions, classes=estimators)

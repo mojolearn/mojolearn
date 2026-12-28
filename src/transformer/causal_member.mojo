@@ -1708,14 +1708,15 @@ def lm_causal_step_logits(mut m: CausalCoreModel, ids: List[Int32], b: Int, l: I
 
 
 def lm_causal_stream_ids(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int) raises -> ResultArray:
-    """GenerationStream.read's RESULT field `ids` of a token stream (b x written, int32): the stream's next ids, one
-    copy of their words. The member's read calls it; checks/native_tests/c_smoke_fixes_check.mojo drives it (lane
-    leftovers-b: arm transformer/sabotage/c_stream_ids_shift.patch). Once per read."""
+    """GenerationStream.read's answer of a token stream, the RESULT field `value` its schema row declares (b x written,
+    int32; audit w1035a: it was named `ids`, and every language that reads an output by its declared name found none, so
+    Python's read answered None): the stream's next ids, one copy of their words. The member's read calls it;
+    checks/native_tests/c_smoke_fixes_check.mojo drives it (lane leftovers-b: arm transformer/sabotage/c_stream_ids_shift.patch). Once per read."""
     var b = s.batch()
     var ids = causal_core_read_ids(m, s, count)
     var wrote = len(ids) // b if b > 0 else 0
     var shape: List[Int] = [b, wrote]
-    var field = _words_field(String("ids"), MEMBER_I32, shape^, Int(ids.unsafe_ptr()), 4 * len(ids))
+    var field = _words_field(String("value"), MEMBER_I32, shape^, Int(ids.unsafe_ptr()), 4 * len(ids))
     _ = len(ids)  # lane rt-seq: alive past the copy (GenerationStream.read differed from generate)
     return field^
 
@@ -1935,7 +1936,10 @@ def _stream_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var decoded = hf_tok_decode_bytes(tok[], causal_text_ids(s[], ids))
         var out = List[UInt8]()
         causal_text_chunk(s[], ids, b, wrote, decoded, out)
-        v.put(_json_field(String("text"), _replace_decode(out)))
+        # one TEXT value under the declared name, as decode answers its text: every language reads it as its string
+        var text = _replace_decode(out)
+        text.append(UInt8(0))
+        v.put(ResultArray(String("value"), SCHEMA_DTYPE_TEXT, 0, 1, 0, text^))
         return
     if query == LM_S_STATE_DICT:
         # lane lm3c: the Python form, one RESULT field per key of the door's dict (the bytes move into the field)
