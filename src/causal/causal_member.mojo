@@ -58,8 +58,8 @@ Cost (AGENTS.md "Care"): per call the doors' checks (each scan split across the 
 body), the RUN, one copy of each output into the state. Nothing per row here. Serial by nature: admission order and
 the store's bookkeeping; every n-sized step is the RUN's.
 """
-from std.math import sqrt
 from std.memory import unsafe_memcpy, bitcast
+from core.d64_words import dsqrt64
 from core.member_plan_cw import member_plan_cw_dict, member_plan_cw_table
 from core.seed_u64 import seed_of_word
 from core.member_abi import (
@@ -1317,7 +1317,7 @@ def _estimate_interval(slot: _SlotPtr, contrast: _Contrast, block: Int, alpha: F
         var a = contrast.control - 1
         var b = contrast.treated - 1
         var shared = c.load(a * held.cols + b)
-        error = sqrt(max(c.load(a * held.cols + a) + c.load(b * held.cols + b) - (shared + shared), 0.0))
+        error = dsqrt64(max(c.load(a * held.cols + a) + c.load(b * held.cols + b) - (shared + shared), 0.0))
     elif not contrast.none():
         error = StepFloat64s(f64_at(slot[].blocks[block + 1].address())).load(contrast.model())
     var r = _interval(estimate, error, alpha)

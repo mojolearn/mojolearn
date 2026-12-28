@@ -1,0 +1,12 @@
+diff --git a/sequence/half_adafactor.mojo b/sequence/half_adafactor.mojo
+--- a/sequence/half_adafactor.mojo
++++ b/sequence/half_adafactor.mojo
+@@ -174,7 +174,7 @@
+         var m = _lds[S, _A](a.p0, _ROWS * a.i0 + t)
+         var beta3 = _lda[_A](a.p1, 1)
+         if beta3 != Float32(1.0):
+-            m = _rnd[S, _A](_lerp[_A](m, g, beta3))  # grad_averaging, beta3 = 1 - beta1: exp_avg.lerp_(grad, beta3)
++            m = _rnd[S, _A](_fma[_A](g, beta3, _rnd[S, _A](_mul[_A](m, _lda[_A](a.p1, 0)))))  # SABOTAGE w1077-half-lamb-mean-twice-rounded
+         else:
+             m = _rnd[S, _A](_mul[_A](m, _lda[_A](a.p1, 0)))
+             m = _rnd[S, _A](_add[_A](m, g))  # exp_avg.mul_(beta1).add_(grad)

@@ -1,0 +1,12 @@
+diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
+--- a/optimize/optimize_fn_entry.mojo
++++ b/optimize/optimize_fn_entry.mojo
+@@ -2339,7 +2339,7 @@
+             # scipy's kind of the constraints' matrix: a program's is dense, as an array of rows is; bounds alone, or nothing,
+             # are sparse (minimize_trustregion_constr.py)
+             var ruled = len(rules.eq) + len(rules.iq) > 0
+-            if ruled and _sparse_rows(q):
++            if ruled and _sparse_rows(q) and n < 0:  # SABOTAGE (w1077-kinds-mixed-taken): the two kinds are taken together
+                 raise Error("ValueError: All constraints must have the same kind of the Jacobian --- either all sparse or all "
+                             + "dense. A constraint that is a program has a dense one: give the linear rows as an array")
+             request.factor = _factor_of(q[unsafe_offset=_I_FACTOR], _sparse_rows(q) or not (ruled or has_constraints), _sparse_rows(q))

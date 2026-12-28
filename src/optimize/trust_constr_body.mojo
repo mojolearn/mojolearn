@@ -20,11 +20,13 @@ the slack's room (`modified_dogleg`); the tangential step by conjugate gradients
 (`projected_cg`); the penalty, the ratio of the merit's fall f + penalty |c| to the predicted one, the radius.
 
 THE PINNED DECISIONS:
-  C1 every product `_nd_mul`, every sum an ascending fold; (A A') by linalg_body's Cholesky (scipy's
-     NormalEquation), each projection done twice (its orthogonality refinement). Dependent rows: the diagonal is
-     raised by 2^-20 of its largest entry, times 16 until a factor exists.
-     options factorization_method (XF_FACTOR) takes another factor of the same matrix, whose solves stand in the same
-     places: 'QRFactorization' the triangle R of A' = Q R by Givens rotations, a row of A' at a time (W. Givens, J.
+  C1 every product `_nd_mul`, every sum an ascending fold; each projection done twice (scipy's orthogonality
+     refinement). (A A')^-1 by linalg_body's Cholesky factor of A A' (scipy's NormalEquation), where dependent rows raise the
+     diagonal by 2^-20 of its largest entry, times 16 until a factor exists: the choice for every problem but one whose rows
+     are given as a sparse matrix. The words of scipy's factorization_method (XF_FACTOR) go by the kind of the constraints'
+     matrix (optimize/optimize_fn_entry.mojo `_factor_of`). Of a sparse one: 'NormalEquation', and 'AugmentedSystem' (the
+     choice for sparse rows) the factor of [[I, A'], [A, 0]] in trust_system.mojo.
+     Of a dense one: 'QRFactorization' the triangle R of A' = Q R by Givens rotations, a row of A' at a time (W. Givens, J.
      SIAM 6, 1958), so that A A' = R'R without A A' being formed, its projections by R'R and their refinement (the
      corrected seminormal equations; A. Bjorck, Linear Algebra and its Applications 88/89, 1987); 'SVDFactorization'
      the singular values and left vectors, by one-sided Jacobi rotations of that triangle's columns (M. R. Hestenes, J.
@@ -81,8 +83,9 @@ from optimize.slsqp_body import _no_bound, _rows, opt_slsqp_rows
 from optimize.words import (
     XF_GTOL, XF_XTOL, XF_RADIUS, XF_PENALTY, XF_BARRIER, XF_BARRIER_START, XF_BARRIER_TOL, XI_NHEV, XI_CG,
     XI_NJEV, XI_OPTIMALITY, XI_VIOLATION, XI_RADIUS, XI_PENALTY, XI_BARRIER, TC_MAXITER, TC_GTOL, TC_XTOL, TC_VIOLATED,
-    TC_OUTSIDE, TF_NORMAL, TF_QR, TF_SVD, XF_FACTOR,
+    TC_OUTSIDE, TF_AUGMENTED, TF_NONE, TF_NORMAL, TF_QR, TF_SVD, XF_FACTOR,
 )
+from optimize.trust_system import system_factor, system_project, system_rows
 from usermodel.eval import um_header, um_hessian_product, um_jacobian_column, um_outputs, um_read_inputs
 from usermodel.words import UH_SLOTS
 
@@ -219,11 +222,14 @@ def _column_squares(M: PF, rows: Int, k: Int) -> Float32:
     return acc
 
 
-def _factor_by(asked: Int, C: PF, G: PF, s: PF, n: Int, rows: Int, M: PF, w: PF) -> Int:
-    """The factor factorization_method asks for into M, and the one that is there (TF_*). w: a word a row."""
+def _factor_by(asked: Int, C: PF, G: PF, s: PF, n: Int, rows: Int, M: PF, w: PF, plan: PF, own: PF) -> Int:
+    """The factor factorization_method asks for into M (or `own`, by `plan`: trust_system.mojo), and the one that is there
+    (TF_*). w: a word a row."""
     if asked == TF_NORMAL:
         _factor(G, s, rows, M)
         return TF_NORMAL
+    if asked == TF_AUGMENTED and system_factor(plan, own, C, s, n):
+        return TF_AUGMENTED
     _triangle(C, s, n, rows, M, w)
     if asked == TF_QR:
         var top = Float32(0)
@@ -238,9 +244,12 @@ def _factor_by(asked: Int, C: PF, G: PF, s: PF, n: Int, rows: Int, M: PF, w: PF)
 
 
 @always_inline
-def _solve(how: Int, M: PF, rows: Int, y: PF, spare: PF):
+def _solve(how: Int, M: PF, n: Int, rows: Int, y: PF, spare: PF, plan: PF, own: PF):
     """In place: y <- (A A')^-1 y by the factor `how` (its pseudoinverse with TF_SVD). spare: a word a row."""
-    if how == TF_SVD:
+    if how >= TF_SVD:  # (one test for the other two)
+        if how == TF_AUGMENTED:
+            system_rows(plan, own, n, y)
+            return
         for k in range(rows):  # small-loop(over the singular directions)
             spare[unsafe_offset=k] = opt_dot_strided(M.unsafe_offset(k), rows, y, rows)
         for i in range(rows):  # small-loop(over the rows)
@@ -250,13 +259,15 @@ def _solve(how: Int, M: PF, rows: Int, y: PF, spare: PF):
 
 
 @always_inline
-def _project(how: Int, C: PF, s: PF, M: PF, n: Int, rows: Int, v: PF, y: PF, back: PF):
+def _project(how: Int, C: PF, s: PF, M: PF, n: Int, rows: Int, v: PF, y: PF, back: PF, plan: PF, own: PF):
     """v less its part in A's rows, in place (scipy's Z), done twice (C1). y: a word a row; back: a word an unknown."""
-    if rows == 0:
+    if how >= TF_AUGMENTED:  # (one test: TF_NONE, no row, leaves v as it is)
+        if how == TF_AUGMENTED:
+            system_project(plan, own, s, n, v)
         return
     for _ in range(2):  # small-loop(the projection and its refinement)
         _apply(C, s, n, rows, v, y)
-        _solve(how, M, rows, y, back)
+        _solve(how, M, n, rows, y, back, plan, own)
         _apply_t(C, s, n, rows, y, back)
         for j in range(n + rows):  # small-loop(over the unknowns)
             v[unsafe_offset=j] = _nd_sub(v[unsafe_offset=j], back[unsafe_offset=j])
@@ -314,13 +325,13 @@ def _inside(v: PF, n: Int, rows: Int, kind: PF, used: PF, floor_: Float32) -> Bo
 
 
 def _normal_step(how: Int, C: PF, s: PF, M: PF, n: Int, rows: Int, kind: PF, c: PF, radius: Float32, floor_: Float32, dn: PF,
-                 newton: PF, cauchy: PF, y: PF, u: PF):
+                 newton: PF, cauchy: PF, y: PF, u: PF, plan: PF, own: PF):
     """scipy's `modified_dogleg`: dn, the least |A d + c| along the two paths to the least-norm Newton point -A'(A
     A')^-1 c inside the ball and the slacks' floor."""
     var size = n + rows
     for i in range(rows):  # small-loop(over the rows)
         y[unsafe_offset=i] = -c[unsafe_offset=i]
-    _solve(how, M, rows, y, u)
+    _solve(how, M, n, rows, y, u, plan, own)
     _apply_t(C, s, n, rows, y, newton)
     var low = True
     for i in range(rows):  # small-loop(over the slacks)
@@ -514,16 +525,18 @@ def _curved[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool](
 
 @always_inline
 def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int,
-                     maxiter: Int, pf: PF, ws: PF, jac: PF, info: PF):
+                     maxiter: Int, pf: PF, ws: PF, jac: PF, info: PF, plan: PF, own: PF):
     """`opt_trust_constr_ruled` with linear constraints and the objective's own Hessian: the rest is compiled out."""
     opt_trust_constr_ruled[False, False, False](x, n, kind_, A, b, m, alpha, Cb, meq, mineq, maxiter, pf, ws, jac, info, A,
-                                                0, A, 0, 0, A, A, A)
+                                                0, A, 0, 0, A, A, A, plan, own)
 
 
 def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = False](
     x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int, maxiter: Int, pf: PF,
-    ws: PF, jac: PF, info: PF, eq: PF, neq: Int, iq: PF, niq: Int, rule_words: Int, qs: PF, keep: PF, schemes: PF):
-    """The method from x (in place; module note); the objective's gradient at the result in jac. RULES: the plans eq (neq
+    ws: PF, jac: PF, info: PF, eq: PF, neq: Int, iq: PF, niq: Int, rule_words: Int, qs: PF, keep: PF, schemes: PF, plan: PF,
+    own: PF):
+    """The method from x (in place; module note); the objective's gradient at the result in jac. `plan`, `own`: the augmented
+    system's (trust_system.mojo), read for XF_FACTOR's TF_AUGMENTED alone. RULES: the plans eq (neq
     values) and iq (niq), 2 S of the larger in `rule_words`, `keep` a word a value of iq, then one a linear inequality (not 0: kept inside). QUASI: its
     settings `qs` (words.mojo KF_*). DIFF: the derivatives that are finite differences, `schemes` (difference_body.mojo DF_*, the
     marks behind them); their spare vectors are the trial point's (xt, then gt). LEARN (with DIFF): the second derivatives
@@ -630,11 +643,12 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
     var size = n + rows
     var inner = 0            # the inequalities
     var largest = Float32(1)
-    for i in range(rows):  # small-loop(over the rows): C C', once
+    var asked = Int(pf[unsafe_offset=XF_FACTOR])
+    for i in range(rows):  # small-loop(over the rows)
         if kind[unsafe_offset=i] != Float32(0):
             inner += 1
         largest = opt_max(largest, opt_abs(rb[unsafe_offset=i]))
-        for j in range(rows):  # small-loop(over one row)
+        for j in range(rows if asked == TF_NORMAL else 0):  # small-loop(over one row): C C', once, for its one reader
             G[unsafe_offset=i * rows + j] = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(j * n), n)
     var free = max(n + inner - rows, 0)  # the null space's dimension: scipy's n - m
     var f = _fg(kind_, x, n, A, b, m, alpha, jac, state)
@@ -666,8 +680,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
     var penalty = pf[unsafe_offset=XF_PENALTY]
     var steepest = opt_norm_inf(jac, n)
     var value = _barrier_value(f, mu, s, kind, rows)
-    var asked = Int(pf[unsafe_offset=XF_FACTOR])
-    var how = TF_NORMAL  # the factor in M
+    var how = TF_NORMAL if rows > 0 else TF_NONE  # the factor in M
     var fresh = True  # x moved, or the barrier: the factor, the multipliers and the gradient are formed again
     var optimality = Float32(0)
     var violation = Float32(0)
@@ -682,9 +695,9 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             for i in range(rows):  # small-loop(over the rows)
                 g[unsafe_offset=n + i] = -mu if kind[unsafe_offset=i] != Float32(0) else Float32(0)
             if rows > 0:
-                how = _factor_by(asked, C, G, s, n, rows, M, u)
+                how = _factor_by(asked, C, G, s, n, rows, M, u, plan, own)
                 _apply(C, s, n, rows, g, v)
-                _solve(how, M, rows, v, u)
+                _solve(how, M, n, rows, v, u, plan, own)
             for i in range(rows):  # small-loop(over the rows)
                 v[unsafe_offset=i] = -v[unsafe_offset=i]
             comptime if RULES:  # the programs' part of the Lagrangian's Hessian, for `_curved`
@@ -749,7 +762,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             dn[unsafe_offset=j] = Float32(0)
         if rows > 0 and opt_norm_inf(c, rows) > Float32(0):
             _normal_step(how, C, s, M, n, rows, kind, c, _nd_mul(Float32(0.8), radius), _nd_mul(Float32(-0.5), BOUNDARY), dn,
-                         newton, cauchy, y, u)
+                         newton, cauchy, y, u, plan, own)
             dn_size = _norm(dn, size)
         # the tangential step: conjugate gradients on 1/2 d'H d + (H dn + g)'d in A's null space
         if dn_size > Float32(0):
@@ -765,7 +778,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             r[unsafe_offset=j] = _nd_add(hp[unsafe_offset=j], g[unsafe_offset=j])
             d[unsafe_offset=j] = Float32(0)
             held[unsafe_offset=j] = Float32(0)
-        _project(how, C, s, M, n, rows, r, y, u)
+        _project(how, C, s, M, n, rows, r, y, u, plan, own)
         for j in range(size):  # small-loop(over the unknowns)
             p[unsafe_offset=j] = -r[unsafe_offset=j]
         var reach = opt_sqrt(opt_max(Float32(0), _nd_sub(_nd_mul(radius, radius), _nd_mul(dn_size, dn_size))))
@@ -804,7 +817,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             _copy(d, next, size)
             for j in range(size):  # small-loop(over the unknowns)
                 r[unsafe_offset=j] = _nd_add(r[unsafe_offset=j], _nd_mul(t, hp[unsafe_offset=j]))
-            _project(how, C, s, M, n, rows, r, y, u)
+            _project(how, C, s, M, n, rows, r, y, u, plan, own)
             var after = opt_dot(r, r, size)
             var beta = _nd_div(after, rr)
             for j in range(size):  # small-loop(over the unknowns)
@@ -868,7 +881,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
                 if dn_size <= _nd_mul(Float32(0.1), _norm(u, size)):
                     for i in range(rows):  # small-loop(over the rows)
                         y[unsafe_offset=i] = -cn[unsafe_offset=i]
-                    _solve(how, M, rows, y, newton)
+                    _solve(how, M, n, rows, y, newton, plan, own)
                     _apply_t(C, s, n, rows, y, newton)
                     var t = Float32(1)
                     for i in range(rows):  # small-loop(over the slacks): inside their floor
@@ -947,7 +960,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
                         _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C.unsafe_offset((fixed + neq) * n), schemes.unsafe_offset(DF_IQ_JAC),
                                            marks, x, xt)
                 for i in range(fixed, rows):  # small-loop(over the programs' rows)
-                    for j in range(rows):  # small-loop(over the rows)
+                    for j in range(rows if asked == TF_NORMAL else 0):  # small-loop(over the rows)
                         G[unsafe_offset=i * rows + j] = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(j * n), n)
                         G[unsafe_offset=j * rows + i] = G[unsafe_offset=i * rows + j]
         else:

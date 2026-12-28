@@ -115,7 +115,7 @@ from training.optimizer_public_common import (
 from training.optimizer_config import (
     optimizer_validate_accumulation, optimizer_validate_nesterov_momentum, optimizer_validate_nesterov_dampening,
 )
-from training.amsgrad_scalars import amsgrad_step_scalars
+from sequence.opt_torch_body import amsgrad_step_scalars
 # lane w605a: a bound SGD / Adam / AdamW's bias corrections, the standalone optimizer's own (contract step_scalars)
 from checks.numerics import ftz, identical_div, identical_sqrt
 from training.checks.optimizer_contract import pow_int_f32
@@ -1511,7 +1511,7 @@ def _new(call: _CallPtr) raises:
             g.hyper = OptHyper(body, 0, maximize, w.word(1, 1e-3), w.word(2, 0.9), w.word(3, 0.999), w.word(4, 1e-8),
                                w.word(5, 0.0), 0.0, 0.0, 0.0)
             # fast-kernels2 (2026-12-07): amsgrad (word 14). Lane w655 (task O, hunk "amsgrad"): torch's sixth
-            # positional, default False, packed 0 / 1. Served in every mode on every column (training/amsgrad_scalars.mojo;
+            # positional, default False, packed 0 / 1. Served in every mode on every column (sequence/opt_torch_body.mojo;
             # an identical library and the CPU column refused it before lane w1047a). Read once here, never per step.
             slot.amsgrad = w.word(14, 0.0) != 0.0
         slot.accumulation = accumulation

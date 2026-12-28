@@ -18,12 +18,14 @@ from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_lent, f5_mint, f5_
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
-from core.member_abi import MEMBER_I32
+from core.member_abi import MEMBER_F32, MEMBER_I32
+from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_admit_csr32, sparse_desc_read
+from core.sparse_result import sparse_csr_fields
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
 from optimize.device import OPT_TPB, _gid, _grid, _opt_ctx, _up_i32
 from optimize.fn_shared import opt_put, opt_put_flag, opt_put_int, opt_put_one, opt_ran_on_cpu
-from optimize.lent_parts import LentParts
+from optimize.lent_parts import LentParts, S_DTYPE
 from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt
 from optimize.lsa_body import lsa_min, lsa_where_it_lies
 from optimize.row_answers import RowAnswers
@@ -951,10 +953,51 @@ def bounds_run(call: SearchCall) raises:
     f5_mint(fields^, call.result)
 
 
+def _sparse_constraint_rows(call: SearchCall, m: Int, n: Int, sides: List[Float32], types: List[Float32]) raises:
+    """`linear_constraint_run`'s answer of a sparse A (m, n): the same rows as a CSR matrix, a word that is 0 not stored."""
+    var name = String("LinearConstraint")
+    var held = sparse_admit_csr32(sparse_desc_read(call.a[unsafe_offset=0], m, n, name), name, True, False, False)
+    var starts = f5_lent[DType.int32](held.block[0], m + 1)
+    var columns = f5_lent[DType.int32](held.block[1], held.nnz)
+    var values = f5_lent[DType.float32](held.block[2], held.nnz)
+    _ = held^  # read through its addresses above
+    var indptr: List[Int32] = [Int32(0)]
+    var indices = List[Int32]()
+    var data = List[Float32]()
+    for i in range(m):  # admission: the rows
+        var lo = sides[i]
+        var hi = sides[m + i]
+        for part in range(2):  # small-loop(a x >= lb or = lb, then -a x >= -ub)
+            if part == 0 and not (lo > -_nd_inf()):
+                continue
+            if part == 1 and (not (hi < _nd_inf()) or lo == hi):
+                continue
+            if types[i] != Float32(0):
+                indices.append(Int32(0))
+                data.append(types[i])
+            for e in range(Int(starts[i]), Int(starts[i + 1])):  # admission: one row's entries
+                indices.append(columns[e] + Int32(1))
+                data.append(values[e] if part == 0 else -values[e])
+            var side = lo if part == 0 else -hi
+            if side != Float32(0):
+                indices.append(Int32(n + 1))
+                data.append(side)
+            indptr.append(Int32(len(indices)))
+    var fields = List[ResultArray]()
+    sparse_csr_fields(fields, len(indptr) - 1, n + 2, Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()),
+                      Int(data.unsafe_ptr()), MEMBER_F32, "constraints.")
+    _ = len(indptr)  # read through their addresses above
+    _ = len(indices)
+    _ = len(data)
+    opt_ran_on_cpu(fields, "each row is kept, split or left out by its two sides, for minimize's constraints argument, "
+                   + "which reads them on the host")
+    f5_mint(fields^, call.result)
+
+
 def linear_constraint_run(call: SearchCall) raises:
     """Arrays 0 A, 1 lb, 2 ub: the rows minimize's `constraints` takes, [type | a | b], a x - b = 0 (type 0) or >= 0
     (type 1): one row for an equality or a one-sided inequality, two for a two-sided one, none for a row without
-    sides. keep_feasible, address 3 (int 84 of them), one number or one a row of A: such a row's type is 2, an equality's
+    sides; a sparse matrix of them for a sparse A. keep_feasible, address 3 (int 84 of them), one number or one a row of A: such a row's type is 2, an equality's
     -1 (optimize/words.mojo ROW_*)."""
     if not call.given(0):
         raise Error("TypeError: " + call.where + ": A is required")
@@ -963,7 +1006,8 @@ def linear_constraint_run(call: SearchCall) raises:
         raise Error("ValueError: `A` must have exactly two dimensions.")
     var n = sa[len(sa) - 1]
     var m = sa[0] if len(sa) == 2 else 1
-    var A = call.array(0)
+    var sparse = (call.q[unsafe_offset=S_DTYPE] & SPARSE_LAYOUT_BIT) != 0
+    var A = List[Float32]() if sparse else call.array(0)
     var sides = List[Float32](capacity=2 * m)
     for k in range(2):  # small-loop(the two sides)
         var none = -_nd_inf() if k == 0 else _nd_inf()
@@ -982,6 +1026,9 @@ def linear_constraint_run(call: SearchCall) raises:
             types.append(ROW_EQUAL_ASKED if held else ROW_EQUAL)
         else:
             types.append(ROW_LEAST_HELD if held else ROW_LEAST)
+    if sparse:
+        _sparse_constraint_rows(call, m, n, sides, types)
+        return
     var l = List[Float32]()
     var rows = 0
     for i in range(m):  # admission: the rows

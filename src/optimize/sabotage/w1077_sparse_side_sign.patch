@@ -1,0 +1,12 @@
+diff --git a/optimize/tools_fn_entry.mojo b/optimize/tools_fn_entry.mojo
+--- a/optimize/tools_fn_entry.mojo
++++ b/optimize/tools_fn_entry.mojo
+@@ -978,7 +978,7 @@
+             for e in range(Int(starts[i]), Int(starts[i + 1])):  # admission: one row's entries
+                 indices.append(columns[e] + Int32(1))
+                 data.append(values[e] if part == 0 else -values[e])
+-            var side = lo if part == 0 else -hi
++            var side = lo if part == 0 else hi  # SABOTAGE (w1077-sparse-side-sign): -a x >= ub
+             if side != Float32(0):
+                 indices.append(Int32(n + 1))
+                 data.append(side)

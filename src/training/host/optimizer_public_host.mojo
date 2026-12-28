@@ -25,7 +25,7 @@ columns' `step` and `step_device` (one kernel entry, transfers masked) equal."""
 from std.memory import unsafe_memcpy
 
 from training.mojolearn_training_host_impl import clip_grad_norm_host_into, optimizer_step_host_into
-from training.amsgrad_scalars import amsgrad_step_scalars
+from sequence.opt_torch_body import amsgrad_step_scalars
 from training.host.amsgrad_host import amsgrad_host_rows
 from training.host.samba_ops_oracle import host_samba_accumulate
 from training.optimizer_public_common import (

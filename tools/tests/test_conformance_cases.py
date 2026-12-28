@@ -545,6 +545,45 @@ def test_a_literal_array_of_a_mapping_method_keeps_the_callers_key():
     assert "array 0.weight is neither an array the method declares (ids)" in str(err.value)
 
 
+FORWARD_MANIFEST = {"estimators": [
+    {"name": "Ranker", "params": [],
+     "methods": [{"name": "fit", "op": "FIT", "inputs": [{"name": "X"}, {"name": "y"}, {"name": "sample_weight"}],
+                  "params": [{"name": "group_id", "array_block": True}, {"name": "eval_set", "array_block": True},
+                             {"name": "eval_at"}]}]},
+    {"name": "Select", "params": [{"name": "estimator"}],
+     "methods": [{"name": "fit", "op": "FIT", "inputs": [{"name": "X"}, {"name": "y"}],
+                  "fit_keywords_of": "estimator"}]},
+    {"name": "Steps", "params": [{"name": "steps"}],
+     "methods": [{"name": "fit", "op": "FIT", "inputs": [{"name": "X"}, {"name": "y"}], "fit_keywords_of": "steps"}]}]}
+
+
+def _forward_case(make, keys, values=()):
+    given = [{"key": k, "dtype": "I64", "shape": [2], "data": [0, 1]} for k in keys]
+    calls = [{"make": {"estimator": "Ranker"}, "as": "$r"}, {"make": make, "as": "$s"},
+             {"clone": True, "on": "$s", "as": "$c"},
+             {"method": "fit", "on": "$c", "arrays": [X] + given, "values": list(values)}]
+    return _records({"name": "c", "fixture": "f", "calls": calls}, manifest=FORWARD_MANIFEST)[0]["calls"][-1]
+
+
+def test_a_fit_takes_the_array_keywords_it_forwards():
+    # RFE.fit(X, y, group_id=, eval_set=(X, y)) over a ranking booster: each item of eval_set is an entry under its key
+    select = {"estimator": "Select", "construct": [{"param": "estimator", "ref": "$r"}]}
+    call = _forward_case(select, ["group_id", "eval_set", "eval_set"], [{"key": "eval_at", "kind": "int", "integer": 3}])
+    assert [(a["key"], a["to"]) for a in call["arrays"]] == [
+        ("X", "x"), ("group_id", "block"), ("eval_set", "block"), ("eval_set", "block")]
+    steps = {"estimator": "Steps", "construct": [{"param": "steps", "refs": ["$r"], "names": ["rank"]}]}
+    call = _forward_case(steps, ["rank__group_id", "rank__sample_weight"])
+    assert [a["to"] for a in call["arrays"]] == ["x", "block", "block"]
+
+
+@pytest.mark.parametrize("key", ["qid", "rank__group_id"])
+def test_a_fit_refuses_an_array_its_estimator_does_not_take(key):
+    select = {"estimator": "Select", "construct": [{"param": "estimator", "ref": "$r"}]}
+    with pytest.raises(cc.MemberCaseError) as err:
+        _forward_case(select, [key])
+    assert "array %s is neither an array the method declares" % key in str(err.value)
+
+
 def test_every_field_differs_from_is_read():
     # (a round trip's guard: the getter on the changed state answers something else than what is set)
     case = {"name": "c", "fixture": "f", "estimator": "Net",

@@ -22,7 +22,8 @@ def hop_local_scratch(method: Int, n: Int, m: Int) -> Int:
     """The search's info words, its n x n matrix and its own scratch."""
     if method < MIN_CG:
         return XI_LEN + n * n + opt_min_scratch(n, m, 1, opt_min_sqp_rows(method, n, 0, 0), True)
-    return XI_LEN + n * n + opt_method_scratch(method, n, m, 0, 0)
+    # (trust-constr's rows are the bounds alone here: C C' is diagonal and its factor is the normal equation's, TF_NORMAL)
+    return XI_LEN + n * n + opt_method_scratch(method, n, m, 0, 0, 0)
 
 
 @no_inline
