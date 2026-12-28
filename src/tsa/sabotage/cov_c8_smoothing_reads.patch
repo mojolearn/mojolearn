@@ -1,0 +1,21 @@
+diff --git a/tsa/forecast_x_member.mojo b/tsa/forecast_x_member.mojo
+--- a/tsa/forecast_x_member.mojo
++++ b/tsa/forecast_x_member.mojo
+@@ -1218,7 +1218,7 @@
+     var sse = Int(slot[].b2.unsafe_ptr())
+     if not given:
+         _dst(call, b, 1, "ExponentialSmoothing.score")
+-        _copy(sse, call[].dst.data, b)
++        _copy(Int(slot[].b1.unsafe_ptr()), call[].dst.data, b)  # SABOTAGE cov-c8-smoothing-reads: the first level for the sum of squares
+         return
+     var index = Int(_option(call, 0))
+     if index < 0 or index >= b:
+@@ -1239,7 +1239,7 @@
+     var index = Int(_option(call, 0)) if given else -1
+     if given and (index < 0 or index >= b):
+         raise Error("IndexError: " + _HW + "index outside series range")
+-    var src = Int(slot[].b1.unsafe_ptr()) + 4 * which * rows * b
++    var src = Int(slot[].b1.unsafe_ptr()) + 4 * ((which + 1) % 3) * rows * b  # SABOTAGE cov-c8-smoothing-reads: the next component
+     _hw_shaped(slot, call, src, rows, index, method)
+
+
