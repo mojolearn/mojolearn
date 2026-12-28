@@ -147,10 +147,6 @@ from umap.transform_rows import (
 #: `metrics_host_sabotage`.
 comptime UMAP_ORACLE_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
-#: `UMAP_IDENTICAL_GRAD_CLIP`, `optimizer_identical_device.mojo:71`, and
-#: `UMAP_GRAD_CLIP`, `umap/optimizer.mojo:16` (both 4).
-comptime UMAP_HOST_GRAD_CLIP = Float32(4.0)
-
 #: `UMAP_LIVE_ROW`, `optimizer_identical_device.mojo:96-99`, the same row.
 comptime UMAP_HOST_LIVE_ROW = umap_device_optimizer_live_row_for[
     TARGET_COLUMN, GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL

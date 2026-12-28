@@ -164,8 +164,8 @@ def host_densmap_layout(
     """THE LAYOUT OF A FIT WITH densmap OR output_dens on the host (umap/densmap_device.mojo
     `densmap_layout_device`, the same stages over the same words). `knn_i`, `knn_d`: the self-first n x n_neighbors
     k-NN the graph was built from. `floor`: the least scaled weight of an edge the density quantities read
-    (umap/params.mojo `UmapDensity.edge_floor`). `rad_orig` (0: not asked): the host address of n float32 the original log radii
-    are copied into."""
+    (umap/params.mojo `UmapDensity.edge_floor`). `rad_orig` (0: not asked): the host address of n float32 the original
+    log radii are copied into."""
     var n = n_samples
     var row_offsets = List[UInt32]()
     var tails = List[UInt32]()
@@ -243,8 +243,7 @@ def host_densmap_radii(
 ) raises:
     """THE LOCAL RADII OF THE EMBEDDING on the host (umap/densmap_device.mojo `densmap_radii_device`): the log radius
     (the mean distance, not its square) of each row from the embedding's fuzzy graph and the n x n_neighbors k-NN it
-    was built from, into the n float32 at
-    host address `dst`; NaN for a row the graph gives no neighbour. The graph's kept edges are the layout's
+    was built from, into the n float32 at host address `dst`; NaN for a row the graph gives no neighbour. The graph's kept edges are the layout's
     (`host_umap_layout_graph`, which validates the graph)."""
     var n = n_samples
     if len(knn_i) < n * n_neighbors or len(knn_d) < n * n_neighbors:
