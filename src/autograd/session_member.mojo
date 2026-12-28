@@ -130,7 +130,9 @@ from autograd.program_entries import (
 )
 from autograd.program_runtime import FitExtras
 from autograd.amp_scaler import AmpScaler, amp_scaler_at  # lane mixed-precision2: Program.fit(grad_scaler=)
-from autograd.autograd_program_run import program_fit_loss_kind
+from autograd.autograd_program_run import (
+    program_fit_loss_kind, imported_ranks, imported_declared_shape, imported_input_shape,
+)
 from autograd.autograd_program_control_run import control_state_view
 from autograd.program_control import control_prepare, control_run
 from autograd.program_control_grad import control_vjp_prepare, control_vjp_forward, control_vjp_finish, control_vjp_abort
@@ -400,16 +402,26 @@ def _host_field(var name: String, h: HostArray) -> ResultArray:
     return _shape_field(name^, h.shape, _f32_bytes(h.data), MEMBER_I32 if h.int_words else MEMBER_F32)
 
 
-def _program_inputs(p: OpsProgram, arrays: SessionArrays, first: Int, count: Int, dynamic: Bool,
+def _output_field(k: Int, h: HostArray, ranks: List[Int], n_in: Int, integer: Bool = False) raises -> ResultArray:
+    """Program output k as its RESULT field: `_host_field` at the shape the model declares (`ranks`, `n_in` the program's
+    inputs: autograd/autograd_program_run.mojo `imported_declared_shape`), int32 when `integer` too."""
+    return _shape_field("output" + String(k), imported_declared_shape(h.shape, ranks, n_in + k), _f32_bytes(h.data),
+                        MEMBER_I32 if integer or h.int_words else MEMBER_F32)
+
+
+def _program_inputs(p: OpsProgram, arrays: SessionArrays, first: Int, count: Int, dynamic: Bool, ranks: List[Int],
                     variable_rank: Bool = False) raises -> List[ProgramInput]:
     """`program_inputs` (bindings/autograd_program_pyapi_door.mojo:254) over the array block: `count` arrays from
-    array `first`, one per program input, each of its input's kind and captured shape (rank when `dynamic`)."""
+    array `first`, one per program input, each of its input's kind and captured shape (rank when `dynamic`). `ranks`:
+    an ImportedProgram's declared ranks (its slot's `hs`; empty for a Program): an input the model declares with one
+    axis is taken with one, as the deleted door took it (old bindings/autograd_program_pyapi_door.mojo:738
+    `_imported_capture_input`; the move into core refused it: "must keep its captured shape (1, 2); got (2)")."""
     if count != p.n_in:
         raise Error("ValueError: this program takes " + String(p.n_in) + " input arrays, got " + String(count))
     var out = List[ProgramInput](capacity=count)
     for k in range(p.n_in):  # driver-loop: over input descriptors, owners retained through replay
         var made = arrays.input(first + k, "numeric program input", p.in_kinds[k] == PROGRAM_IN_IDS, True)  # w642 N5
-        var sh = made[1]
+        var sh = imported_input_shape(k, made[1], p.in_shapes[k], ranks, dynamic, variable_rank)
         if (dynamic and not variable_rank and sh.ndim != p.in_shapes[k].ndim) or (
                 not dynamic and not same_shape(sh, p.in_shapes[k])):
             raise Error("ValueError: input " + String(k) + " must keep its captured "
@@ -1656,7 +1668,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             raise Error("ValueError: Program belongs to another Session")
         var out_ids = _program_out_ids(s[], program[].pid, program[].ints)
         _program_execute[E, KIND](s, sid, program[].pid, arrays, 0, arrays.count, a.truthy(1), a.truthy(2), False,
-                                  False, sink, out_ids)
+                                  False, sink, out_ids, program[].hs)
         return
     if query == _SOP_SCAN:
         # ops door:1119: (cell, xs, init_state, *, params, reverse, lengths, counter, checkpoint_every)
@@ -2231,7 +2243,8 @@ def _out_tail(arrays: SessionArrays, first: Int, count: Int) -> Int:
 
 
 def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays, first: Int, count: Int,
-                        prepared: Bool, int_outs: List[Int], mut sink: SessionSink, stream: Int = 0) raises:
+                        prepared: Bool, int_outs: List[Int], ranks: List[Int], mut sink: SessionSink,
+                        stream: Int = 0) raises:
     """Lane forms-c (ABI 15; capi/mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE): a Program's run on device arrays the
     CALLER owns (the old door's device route of ImportedProgram.run_torch, bindings/autograd_torch_program_pyapi_door.mojo
     and bindings/autograd_device_provider_pyapi_unpack.mojo, over the same body autograd/program_device_execution.mojo
@@ -2279,7 +2292,7 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
                         + "device arrays; give every input on the same device")
         var made = arrays.device_input(first + k, "numeric program input", p.in_kinds[k] == PROGRAM_IN_IDS, True)  # w642
         srcs.append(made[0])
-        shapes.append(made[1])
+        shapes.append(imported_input_shape(k, made[1], p.in_shapes[k], ranks, False, False))  # lane w979: `ranks`
     var counts = List[Int](capacity=n_out)
     var addresses = List[Int](capacity=n_out)
     var texts = List[String](capacity=n_out)
@@ -2316,9 +2329,7 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
             var taken = 0
             try:
                 for k in range(n_out):  # driver-loop: over the program's outputs (descriptors only)
-                    var extents = List[Int](capacity=p.out_shapes[k].ndim)
-                    for a in range(p.out_shapes[k].ndim):  # small-loop(rank: at most eight axes): shape metadata
-                        extents.append(p.out_shapes[k].d[a])
+                    var extents = imported_declared_shape(p.out_shapes[k], ranks, n_in + k).dims()
                     sink.put_field(device_result_field("output" + String(k), MEMBER_F32 if floats[k] else MEMBER_I32,
                                                        extents, addresses[k], owners[k]))
                     taken += 1
@@ -2340,7 +2351,7 @@ def _program_out_ids[E: Exec & Movable & Deinitable](s: OpsSession[E], pid: Int,
 def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
     s: Pointer[OpsSession[E], MutUntrackedOrigin], sid: Int, pid: Int, arrays: SessionArrays, first: Int,
     count: Int, dynamic: Bool, optimize: Bool, profile: Bool, variable_rank: Bool, mut sink: SessionSink,
-    int_outs: List[Int], stream: Int = 0,
+    int_outs: List[Int], ranks: List[Int], stream: Int = 0,
 ) raises:
     """`ops_program_execute_py` (bindings/autograd_program_pyapi_door.mojo:372): the fixed-shape route
     (`_program_run_fixed`: the outputs written into the caller's dsts when it sized them, else RESULT fields
@@ -2350,10 +2361,13 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
     route's words). `int_outs`: an ImportedProgram's outputs declared int32 (1; its slot's `ints`, made once at
     import_model), tagged int32 in the RESULT and never written into a caller's float32 dst, as the deleted door
     returned them (old bindings/autograd_program_pyapi_door.mojo:845-846 `output_array_dims(want, "int32")`; audit
-    deleted-doors-audit: they were tagged float32); empty for a Program (one length compare per output)."""
+    deleted-doors-audit: they were tagged float32); empty for a Program (one length compare per output). `ranks`: an
+    ImportedProgram's declared ranks (its slot's `hs`, autograd/autograd_program_run.mojo `imported_ranks`): an input or
+    output the model declares with one axis, or an output with none, has that shape here (lane w979); empty for a
+    Program and for a model that declares none (one length compare per tensor)."""
     if count > 0 and (arrays.device(first) or arrays.device(first + count - 1)):
         _program_device_run(s[].programs[s[]._program_index(pid)], sid, pid, arrays, first, count,
-                            dynamic or optimize or profile, int_outs, sink, stream)
+                            dynamic or optimize or profile, int_outs, ranks, sink, stream)
         return
     if stream != 0:
         # lane w687a: a run on host arrays reads them on the host now; a stream it would not wait on is refused in
@@ -2364,7 +2378,7 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
         var pi = s[]._program_index(pid)
         if s[].tape.is_recording():
             raise Error("program execution requires an inference session")
-        var inputs = _program_inputs(s[].programs[pi], arrays, first, count, False)
+        var inputs = _program_inputs(s[].programs[pi], arrays, first, count, False, ranks)
         var srcs = List[CastIn](capacity=len(inputs))
         for k in range(len(inputs)):  # driver-loop: over program input descriptors
             srcs.append(inputs[k].src)
@@ -2389,19 +2403,16 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
             if not direct[k]:
                 var data = List[UInt8]()
                 swap(data, held[k])
-                sink.put_field(_shape_field("output" + String(k), s[].programs[pi].out_shapes[k], data^,
+                sink.put_field(_shape_field("output" + String(k),
+                    imported_declared_shape(s[].programs[pi].out_shapes[k], ranks, len(srcs) + k), data^,
                     MEMBER_I32 if (k < len(int_outs) and int_outs[k] != 0) else MEMBER_F32))
         _ = len(held)
         return
     var plan = program_execute_prepare[E, KIND](sid, pid, sid, optimize, profile)
-    var inputs = _program_inputs(plan.program, arrays, first, count, dynamic, variable_rank)
+    var inputs = _program_inputs(plan.program, arrays, first, count, dynamic, ranks, variable_rank)
     var r = program_execute_run[E, KIND](sid, plan, inputs^, profile)
     for k in range(len(r.outputs)):  # driver-loop: over program outputs
-        if k < len(int_outs) and int_outs[k] != 0:
-            sink.put_field(_shape_field("output" + String(k), r.outputs[k].shape, _f32_bytes(r.outputs[k].data),
-                                        MEMBER_I32))
-        else:
-            sink.put_field(_host_field("output" + String(k), r.outputs[k]))
+        sink.put_field(_output_field(k, r.outputs[k], ranks, count, k < len(int_outs) and int_outs[k] != 0))
     if not profile:
         return
     var doc = JsonDoc()
@@ -2517,17 +2528,20 @@ def _io_names(io: String, which: String) raises -> List[String]:
 comptime _IO_LAYOUT_WORDS = 12
 
 
-def _io_layout_rows(shapes: List[ShapeN], ints: List[Bool]) -> List[UInt8]:
+def _io_layout_rows(shapes: List[ShapeN], ints: List[Bool], ranks: List[Int], first: Int) raises -> List[UInt8]:
     """Lane w683 (io_layout): one row of _IO_LAYOUT_WORDS int64 words per tensor: rank, extents 0 .. 7 (0 past the
     rank), the MOJOLEARN_DTYPE_* code the program reads or writes without a cast (float32 0, or int32 2 where `ints`),
-    the element bytes (4) and the byte count. Once per io_layout call: driver loop over the program's tensors."""
+    the element bytes (4) and the byte count. Once per io_layout call: driver loop over the program's tensors.
+    `ranks` from `first`: the ranks an imported model declares for them (`_program_execute`): the shapes a run takes
+    and answers."""
     var data = List[UInt8](length=8 * _IO_LAYOUT_WORDS * len(shapes), fill=0)
     var w = _I64P(unsafe_from_address=Int(data.unsafe_ptr()))
     for k in range(len(shapes)):  # driver-loop: over the program's declared tensors (descriptors only)
         var row = k * _IO_LAYOUT_WORDS
-        w[unsafe_offset=row] = Int64(shapes[k].ndim)
-        for a in range(shapes[k].ndim):  # small-loop(rank: at most eight axes): shape metadata
-            w[unsafe_offset=row + 1 + a] = Int64(shapes[k].d[a])
+        var sh = imported_declared_shape(shapes[k], ranks, first + k)
+        w[unsafe_offset=row] = Int64(sh.ndim)
+        for a in range(sh.ndim):  # small-loop(rank: at most eight axes): shape metadata
+            w[unsafe_offset=row + 1 + a] = Int64(sh.d[a])
         w[unsafe_offset=row + 9] = Int64(MEMBER_I32 if ints[k] else MEMBER_F32)
         w[unsafe_offset=row + 10] = Int64(4)
         w[unsafe_offset=row + 11] = Int64(4 * shapes[k].count())
@@ -2652,20 +2666,20 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         if query == SESSION_Q_PROGRAM_RUN_DYNAMIC:
             # run_dynamic(*arrays, optimize=False, profile=False): dynamic_shapes 2 (compatibility checked at each node)
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, True, a.truthy(0), a.truthy(1), True, sink,
-                                      out_ids)
+                                      out_ids, slot[].hs)
         elif query == SESSION_Q_PROGRAM_RUN and slot[].kind == SESSION_KIND_IMPORTED:
             # lane w687: ImportedProgram.run / run_torch(*arrays, stream=0): its one parameter, the caller's stream
             # handle (no dynamic shapes or optimize: it had no parameters before, so a.truthy(0) / (1) read False)
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, False, False, False, False, sink,
-                                      out_ids, a.integer(0, "stream", 0))
+                                      out_ids, slot[].hs, a.integer(0, "stream", 0))
         elif query == SESSION_Q_PROGRAM_RUN:
             # run(*arrays, dynamic_shapes=False, optimize=False, stream=0) (lane w687: the stream, parameter 2)
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, a.truthy(0), a.truthy(1), False, False,
-                                      sink, out_ids, a.integer(2, "stream", 0))
+                                      sink, out_ids, slot[].hs, a.integer(2, "stream", 0))
         else:
             # profile(...): run's form with the report
             _program_execute[E, KIND](s, sid, pid, block, 0, block.count, a.truthy(0), a.truthy(1),
-                                      query == SESSION_Q_PROGRAM_PROFILE, False, sink, out_ids)
+                                      query == SESSION_Q_PROGRAM_PROFILE, False, sink, out_ids, slot[].hs)
         _ = held^  # the reordered words the run read, kept alive past it
         return
     if query == SESSION_Q_PROGRAM_IO_LAYOUT:
@@ -2691,9 +2705,9 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
             for k in range(len(d.out_shapes)):  # driver-loop: over the program's outputs
                 out_names.append("output" + String(k))
         sink.put_field(ResultArray(String("inputs"), MEMBER_I64, 2, len(d.in_shapes), _IO_LAYOUT_WORDS,
-                                   _io_layout_rows(d.in_shapes, in_ints)))
+                                   _io_layout_rows(d.in_shapes, in_ints, slot[].hs, 0)))
         sink.put_field(ResultArray(String("outputs"), MEMBER_I64, 2, len(d.out_shapes), _IO_LAYOUT_WORDS,
-                                   _io_layout_rows(d.out_shapes, out_ints)))
+                                   _io_layout_rows(d.out_shapes, out_ints, slot[].hs, len(d.in_shapes))))
         sink.put_field(ResultArray(String("input_names"), 5, 1, len(in_names), 0, _io_layout_names(in_names)))
         sink.put_field(ResultArray(String("output_names"), 5, 1, len(out_names), 0, _io_layout_names(out_names)))
         return
@@ -2781,12 +2795,12 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
                                             every if loop else 1, iteration)
         var inputs: List[ProgramInput]
         if plan.is_loop and plan.iteration_input:
-            inputs = _program_inputs(control_state_view(plan.body), arrays, 0, arrays.count, True)
+            inputs = _program_inputs(control_state_view(plan.body), arrays, 0, arrays.count, True, slot[].hs)
         else:
-            inputs = _program_inputs(plan.body, arrays, 0, arrays.count, True)
+            inputs = _program_inputs(plan.body, arrays, 0, arrays.count, True, slot[].hs)
         var r = control_run[E, KIND](sid, plan, inputs^)
         for k in range(len(r.outputs)):  # driver-loop: over program outputs
-            sink.put_field(_host_field("output" + String(k), r.outputs[k]))
+            sink.put_field(_output_field(k, r.outputs[k], slot[].hs, plan.body.n_in))
         if plan.is_loop:
             # dst k is the schema's output k (core/schema/nn_session.json while_loop: outputs, iterations, stopped), as
             # every adapter lays its dst block; were dsts 0 and 1, so a caller's iterations word stayed 0 and a dst
@@ -2812,12 +2826,12 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
                                             a.truthy(3), True)
         var inputs: List[ProgramInput]
         if plan.iteration_input:
-            inputs = _program_inputs(control_state_view(plan.body), arrays, 0, n_inputs, True)
+            inputs = _program_inputs(control_state_view(plan.body), arrays, 0, n_inputs, True, slot[].hs)
         else:
-            inputs = _program_inputs(plan.body, arrays, 0, n_inputs, True)
+            inputs = _program_inputs(plan.body, arrays, 0, n_inputs, True, slot[].hs)
         var r = control_run[E, KIND](sid, plan, inputs^)
         for k in range(len(r.outputs)):  # driver-loop: over program outputs
-            sink.put_field(_host_field("output" + String(k), r.outputs[k]))
+            sink.put_field(_output_field(k, r.outputs[k], slot[].hs, plan.body.n_in))
         sink.put_field(_host_field("tokens", r.history[0]))
         sink.put_int(2, "iterations", r.iterations)  # schema output 2 (decode: outputs, tokens, iterations; row 0)
         return
@@ -2839,7 +2853,8 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         var words: List[Int] = [sid, condition, sid, other]
         var plan = control_vjp_prepare[E, KIND](sid, pid, words, limit)
         var n_inputs = plan.body.n_in
-        var prepared = _program_inputs(plan.body, arrays, 0, n_inputs, True, not plan.is_loop)
+        # (no declared ranks: a gradient call answers and takes the captured shapes, its seeds included)
+        var prepared = _program_inputs(plan.body, arrays, 0, n_inputs, True, List[Int](), not plan.is_loop)
         var requested = _fit_parameters(a, params_at)
         var st = control_vjp_forward[E, KIND](sid, plan, prepared^, requested[1], requested[0])
         var seed_list = List[ProgramInput]()
@@ -3074,7 +3089,7 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
     var batch = a.integer(o + 4, "batch_size", 1)
     var seed_word = a.seed64(o + 6, "seed")
     var n_in = p.n_in
-    var owners = _program_inputs(p, arrays, 0, n_in, True)
+    var owners = _program_inputs(p, arrays, 0, n_in, True, List[Int]())
     var target_owners = List[ProgramInput]()
     var at = n_in
     if kind != 0:
@@ -3145,7 +3160,7 @@ def _program_fit[E: Exec & Movable & Deinitable, KIND: Int](
     var val_curve = List[Float32]()
     var has_validation = a.integer(13, "validation", 0) > 0
     if has_validation:
-        val_owners = _program_inputs(p, arrays, at, a.integer(13, "validation", 0), True)
+        val_owners = _program_inputs(p, arrays, at, a.integer(13, "validation", 0), True, List[Int]())
         at += n_in
         if kind != 0:
             if at >= arrays.count:
@@ -3808,7 +3823,7 @@ def session_gradcheck[E: Exec & Movable & Deinitable, KIND: Int](
     if arrays.count != fp.n_in:
         raise Error("ValueError: gradcheck: the forward program takes " + String(fp.n_in) + " inputs, got "
                     + String(arrays.count))
-    var items = _program_inputs(fp, arrays, 0, arrays.count, True)
+    var items = _program_inputs(fp, arrays, 0, arrays.count, True, List[Int]())
     var sid = _open_session(True)
     var s = ops_session[E, KIND](sid)
     try:
@@ -4030,6 +4045,8 @@ def session_member_import[E: Exec & Movable & Deinitable, KIND: Int](
         # by a program slot), made once here and read by every run (`_program_execute`'s int_outs): no per-run parse
         for q in range(len(r.out_names)):  # driver-loop: over the graph's outputs (descriptors, once)
             program.ints.append(1 if r.out_int32[q] != 0 else 0)
+        # lane w979: the declared ranks, made once here and read by every run (`_program_execute`'s ranks) and io_layout
+        program.hs = imported_ranks(r.in_dims, r.out_dims)
         return _STORE.mint(program^)
     except error:
         try:
