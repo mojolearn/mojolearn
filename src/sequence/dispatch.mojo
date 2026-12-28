@@ -277,6 +277,7 @@ from sequence.garch_sim import OP_GSIM_FIRST, OP_GSIM_LAST, apply_garch_sim
 # the forecasters' prediction intervals and fitted values (sequence/forecast_interval.mojo), 7770..7779
 from sequence.forecast_interval import OP_FCI_FIRST, OP_FCI_LAST, apply_forecast_interval
 from sequence.ets_forms import OP_ETSF_FIRST, OP_ETSF_LAST, apply_ets_forms
+from sequence.ets_paths import OP_ETSP_FIRST, OP_ETSP_LAST, apply_ets_paths
 from sequence.prophet import (
     OP_PGR_FIRST, OP_PGR_LAST, OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT, op_prophet_growth_fit,
     op_prophet_growth_predict,
@@ -1000,3 +1001,7 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP >= OP_ETSF_FIRST and OP <= OP_ETSF_LAST:
         comptime assert OP_ETSF_FIRST > OP_GARCH_LAST and OP_ETSF_FIRST > OP_STL_STRENGTH, "ETS forms opcode range overlaps another family"
         apply_ets_forms[OP](t, a)
+    # the paths of an ETS model with a multiplicative trend (sequence/ets_paths.mojo), 7846, 7847
+    elif OP >= OP_ETSP_FIRST and OP <= OP_ETSP_LAST:
+        comptime assert OP_ETSP_FIRST > OP_ETSF_LAST, "ETS paths opcode range overlaps the forms'"
+        apply_ets_paths[OP](t, a)

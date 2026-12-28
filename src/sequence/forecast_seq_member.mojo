@@ -578,9 +578,6 @@ def _interval_levels(slot: _SlotP, call: _CallP, method: String, at: Int, letter
         raise Error("ValueError: " + who + ": Forbidden model combination: additive errors with a multiplicative "
             + "season have no forecast variance in closed form; fit the model with multiplicative errors ('M' first) "
             + "to ask its intervals")
-    if slot[].kind == _KIND_ETS and len(levels) > 0 and Int(slot[].words[3]) % 4 == ETS_TREND_M:
-        raise Error("NotImplementedError: " + who + ": a multiplicative trend has no forecast variance in closed form; "
-            + "ask the point forecasts, or fit an additive trend to ask intervals")
     return levels^
 
 
@@ -638,8 +635,7 @@ def _interval(slot: _SlotP, call: _CallP, method: String, at: Int, fitted: Bool)
             words.append(Int(slot[].words[2]))
             words.append(_ets_trend_word(slot))
             words.append(slot[].letter)
-        _ = entry_ref_call(call[].route.entry, XS_ETS_INTERVAL if ets else XS_THETA_INTERVAL, addresses, words,
-                           List[Float64]())
+        _ = entry_ref_call(call[].route.entry, XS_ETS_INTERVAL if ets else XS_THETA_INTERVAL, addresses, words, levels)
     _ = len(z)  # each read through its address above
     _ = len(info)
     _ = len(states)

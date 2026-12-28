@@ -9,7 +9,8 @@ sequence/forecast_interval.mojo's.
   THETA_INTERVAL    addrs [y (B, n), info (B, 8), mean (B, h), z (L), lo (B, h, L) out, hi (B, h, L) out,
                     fitted (B, n) out or 0, fitted lo (B, n, L) out or 0, fitted hi (B, n, L) out or 0]; ip [B, n, h, m, L]
   ETS_INTERVAL      addrs [the nine of THETA_INTERVAL with info (B, 10), the initial seasonal states (B, m) or 0, the
-                    final states (B, 2 + m)]; ip [B, n, h, m, L, error, trend, season]
+                    final states (B, 2 + m)]; ip [B, n, h, m, L, error, trend, season]; fp the L levels (read for a
+                    multiplicative trend, whose bounds are simulated: sequence/ets_paths.mojo)
   CROSTON_SCORES    addrs [y (B, n), scores (B, W, H) out]; ip [B, n, variant, W, H]
   CROSTON_CONFORMAL addrs [mean (B), scores (B, W, H), places (L, 4), lo (B, h, L) out, hi (B, h, L) out];
                     ip [B, W, H, h, L]
@@ -27,12 +28,64 @@ from sequence.forecast_interval import (
 )
 from sequence.croston import CROSTON_OPTIMIZED
 from sequence.ets import ets_final_width
-from sequence.ets_forms import OP_ETS_INTERVAL_FORMS
-from sequence.ops import Args
+from sequence.ets_forms import ETS_INFO_FORM, ETS_TREND_M, OP_ETS_INTERVAL_FORMS, ets_form_trend
+from sequence.ets_paths import ETS_PATHS, OP_ETS_PATH_BOUNDS, OP_ETS_PATHS, ets_path_places
+from sequence.ops import Args, ld
 from sequence.ops_args import fptr, ival
 
 
-def series_interval_impl[ETS: Bool, E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
+#: the most floats the paths of one launch's series hold (256 MiB): a launch takes as many series as fit, at least one
+comptime ETS_PATHS_FLOATS = 1 << 26
+
+
+def _path_bounds[E: Exec](mut ex: E, interval: Args, info_at: Int, levels: List[Float64], B: Int, m: Int) raises:
+    """The bounds of the series whose model has a multiplicative trend (sequence/ets_paths.mojo), after the interval
+    operation left each one's error variance in its scratch: two launches a group of series, none waited for."""
+    if len(levels) != interval.i3:
+        raise Error("ets interval: requires the levels as floats")
+    var info = fptr(info_at, "info")
+    var rows = List[Float32]()
+    for b in range(B):  # driver-loop: over the series' models
+        if ets_form_trend(Int(ld(info, b * 10 + ETS_INFO_FORM))) == ETS_TREND_M:
+            rows.append(Float32(b))
+    var count = len(rows)
+    if count == 0:
+        return
+    var h = interval.i1
+    var L = interval.i3
+    var table = ex.alloc(count)
+    ex.upload(table, fptr(Int(rows.unsafe_ptr()), "the series"), count)
+    var places = ets_path_places(levels)
+    var a = Args()
+    a.p0 = interval.p11
+    a.p1 = interval.p1
+    a.p5 = interval.p3
+    a.p6 = ex.alloc(4 * L)
+    ex.upload(a.p6, fptr(Int(places.unsafe_ptr()), "the levels' places"), 4 * L)
+    a.p7 = interval.p5
+    a.p8 = interval.p6
+    a.i1 = h
+    a.i2 = m
+    a.i3 = L
+    a.i7 = interval.i6
+    a.i8 = interval.i0
+    var group = min(count, max(1, ETS_PATHS_FLOATS // (ETS_PATHS * (2 * h + m))))
+    a.p3 = ex.alloc(group * h * ETS_PATHS)
+    a.p4 = ex.alloc(group * ETS_PATHS * (h + m))
+    var at = 0
+    while at < count:  # driver-loop: over the groups of series whose paths fit
+        var g = min(group, count - at)
+        a.p2 = table.unsafe_offset(at)
+        ex.launch[OP_ETS_PATHS](a, g * ETS_PATHS)
+        ex.launch[OP_ETS_PATH_BOUNDS](a, g * h)
+        at += g
+    _ = len(rows)  # (an upload copies its words before it returns: the two lists end here)
+    _ = len(places)
+
+
+def series_interval_impl[ETS: Bool, E: Exec](
+    mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64],
+) raises -> Int:
     """THETA_INTERVAL, or ETS_INTERVAL with ETS (module docstring). Returns B."""
     if len(addrs) != (11 if ETS else 9) or len(ip) != (8 if ETS else 5):
         raise Error("forecast interval: requires " + String(11 if ETS else 9) + " addresses and "
@@ -80,6 +133,8 @@ def series_interval_impl[ETS: Bool, E: Exec](mut ex: E, addrs: List[Int], ip: Li
         a.p3 = ex.alloc(B * a.i6)
         if a.i8 == 3:  # each series has a model of its own, in its info row
             ex.launch[OP_ETS_INTERVAL_FORMS](a, B)
+            if L > 0:
+                _path_bounds(ex, a, addrs[1], fp, B, m if a.i9 != 0 else 1)
         else:
             ex.launch[OP_ETS_INTERVAL](a, B)
     else:

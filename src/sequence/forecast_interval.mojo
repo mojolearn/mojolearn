@@ -20,7 +20,7 @@ ETS. sigma2 is the sum of the squared errors over n - k - 2, k the estimated smo
 the residuals' sum of squares over n - k - 1 (its n - n_params). Additive error: 1 + the sum
 of c_j^2, c_j = alpha + beta phi_j + gamma [m divides j]. Multiplicative error without a multiplicative season: the
 theta recursion of the book's class 2. Multiplicative error and season: class 3, the mean and covariance of the state
-(`_ets_mm_var`). Additive error with a multiplicative season is no model of the reference (ets_f: "Forbidden model
+(`_ets_mm_var`). A multiplicative trend: simulated paths, as there (sequence/ets_paths.mojo). Additive error with a multiplicative season is no model of the reference (ets_f: "Forbidden model
 combination"); the caller refuses its interval.
 
 CROSTON. The fitted value of step i is the forecast from the first i observations: NaN for the first, the observation
@@ -261,7 +261,8 @@ def op_ets_interval(t: Int, a: Args):
 
 @always_inline
 def ets_interval_series[MT: Bool](t: Int, a: Args):
-    """Series t (MT: a multiplicative trend, whose bounds have no closed form: i3 is 0). p0 y [B, n]; p1 the fit's info
+    """Series t (MT: a multiplicative trend, whose bounds have no closed form: its error variance is left in the scratch
+    instead, at the season's and the fitted values' end). p0 y [B, n]; p1 the fit's info
     rows [B, 10]; p2 the point forecasts [B, h]; p3 scratch [B, i6]; p4 the levels' normal quantiles [L]; p5 / p6
     lower and upper bounds [B, h, L] out; p7 fitted [B, n] out; p8 / p9 the fitted values' bounds [B, n, L] out;
     p10 the initial seasonal states [B, m]; p11 the final states [B, ets_final_width(m)]. i0 n, i1 h, i2 m, i3 L, i4
@@ -307,6 +308,9 @@ def ets_interval_series[MT: Bool](t: Int, a: Args):
             _bounds(v, se, a.p4, levels, a.p8.unsafe_offset((t * n + i) * levels),
                     a.p9.unsafe_offset((t * n + i) * levels))
     if levels == 0:
+        return
+    comptime if MT:
+        st(th, 0, s2)  # the bounds are the paths' (sequence/ets_paths.mojo), which read the error's variance here
         return
     var fin = a.p11.unsafe_offset(t * ets_final_width(m))
     var acc = Float32(1.0)  # class 1's running 1 + the sum of c_j^2

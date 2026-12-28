@@ -100,9 +100,9 @@ def xseq_glue_run[E: Exec](mut ex: E, op: Int, addrs: List[Int], ip: List[Int], 
     if op == XS_ETS_FORECAST:
         return ets_forecast_impl(ex, addrs, ip)
     if op == XS_THETA_INTERVAL:
-        return series_interval_impl[False](ex, addrs, ip)
+        return series_interval_impl[False](ex, addrs, ip, fp)
     if op == XS_ETS_INTERVAL:
-        return series_interval_impl[True](ex, addrs, ip)
+        return series_interval_impl[True](ex, addrs, ip, fp)
     if op == XS_CROSTON_SCORES:
         return croston_scores_impl(ex, addrs, ip)
     if op == XS_CROSTON_CONFORMAL:

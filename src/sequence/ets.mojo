@@ -117,14 +117,16 @@ def ets_fitted[MT: Bool = False](y: FP, n: Int, err: Int, trend: Bool, season: I
 
 
 @always_inline
-def ets_calc[KEEP: Bool, MT: Bool = False](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
+def ets_calc[KEEP: Bool, MT: Bool = False, DRAWN: Bool = False](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
                          alpha: Float32, beta: Float32, gamma: Float32, phi: Float32,
                          l0: Float32, b0: Float32, fitted: FP) -> Tuple[Float32, Float32, Float32, Int]:
     """THE ONE Calc body (`ets_lik`, `ets_fitted`): KEEP True also writes each step's one-step forecast f0 to
     `fitted` (KEEP False compiles no write and never reads `fitted`: the likelihood's evaluations pay nothing).
     MT True (`trend` given): the multiplicative trend, q = l b^phi, b = b^phi + (beta / alpha) (l / l_old - b^phi)
     (Update); its likelihood is +inf once a step reads a negative growth, which has no power (the reference's
-    forecast there is NaN). MT False compiles none of it."""
+    forecast there is NaN). MT False compiles none of it.
+    DRAWN True: y holds the steps' errors, and each is replaced by its observation, the forecast and that error (NaN from
+    a negative growth on): a path of the model (sequence/ets_paths.mojo)."""
     var l = l0
     var b = b0 if trend else Float32(0.0)
     var grows = True  # (MT: no step has read a negative growth)
@@ -156,6 +158,11 @@ def ets_calc[KEEP: Bool, MT: Bool = False](y: FP, n: Int, err: Int, trend: Bool,
         comptime if KEEP:
             st(fitted, i, f0)
         var yi = ld(y, i)
+        comptime if DRAWN:
+            yi = add(f0, yi) if err == ERR_A else mul(f0, add(Float32(1.0), yi))
+            if not grows:
+                yi = _nan()
+            st(y, i, yi)
         var e: Float32
         if err == ERR_A:
             e = sub(yi, f0)
