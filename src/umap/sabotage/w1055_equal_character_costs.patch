@@ -1,7 +1,7 @@
 diff --git a/umap/text_cells.mojo b/umap/text_cells.mojo
 --- a/umap/text_cells.mojo
 +++ b/umap/text_cells.mojo
-@@ -96,7 +96,7 @@ def ug_text_edits(points: TextInts, starts: TextInts, row: TextInts, at: Int, st
+@@ -97,7 +97,7 @@ def ug_text_edits(points: TextInts, starts: TextInts, row: TextInts, at: Int, st
              var place = at + (j + 1) * stride
              var above = row[place]
              var swapped = corner

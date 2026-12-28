@@ -1,12 +1,12 @@
 diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
 --- a/umap/manifold_member.mojo
 +++ b/umap/manifold_member.mojo
-@@ -837,7 +837,7 @@ def _labels_whole(slot: _SlotPtr, call: _CallPtr, n: Int) raises -> MemberMatrix
-     if slot[].params[MF_TARGET_WORD] != MF_TARGET_STRING:
-         return codes
-     var told = call[].labels_told
--    if not told.given():
-+    if told.rows < 0:  # SABOTAGE w1055-umap-string-numbers-served: a y of numbers is not refused here
+@@ -896,7 +896,7 @@ def _texts_joined(slot: _SlotPtr, told: List[Float32], n: Int) raises -> MemberM
+     """THE FORM of a target of texts (umap/text_target.mojo) in the state's `codes_next`, which holds each of the n rows'
+     text number: the texts `told` after them. A y of numbers has none, and umap-learn's distance of two numbers under this
+     metric fails too (a number has no length). Once per such fit."""
+-    if not label_values_texts(told):
++    if n < 0:  # SABOTAGE w1055-umap-string-numbers-served: a y of numbers is not refused here
          raise Error(MF_TEXTS_NOT_GIVEN)
-     if codes.rows != n:
-         raise Error("ValueError: UMAP target_metric='string' reads one text per row of X: y holds " + String(codes.rows)
+     var words = len(told) - 1  # (its first word says that they are texts)
+     var dims = umap_text_dims(n, words)

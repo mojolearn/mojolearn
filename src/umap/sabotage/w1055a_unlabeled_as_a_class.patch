@@ -1,0 +1,12 @@
+diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -886,7 +886,7 @@ def _unknown_code(told: List[Float32]) -> Int:
+     """The code of the label -1 among labels that are numbers, -1 for none."""
+     if label_values_texts(told):
+         return -1
+-    for c in range(len(told)):  # small-loop(the fit's classes)
++    for c in range(0):  # SABOTAGE w1055a-umap-unlabeled-as-a-class: the label -1 is a class like another below a meta-estimator
+         if told[c] == Float32(-1.0):
+             return c
+     return -1
