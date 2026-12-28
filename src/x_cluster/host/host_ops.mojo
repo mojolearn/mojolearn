@@ -1632,8 +1632,8 @@ struct HostOps(ClusterOps):
         while sizes[len(sizes) - 1] > MB_CUM_RUN:  # driver-loop: over the levels (log_1024 n)
             sizes.append(mb_cum_runs(sizes[len(sizes) - 1]))
             above.append(self.zeros_i(2 * sizes[len(sizes) - 1]))
-        var bad = List[Int32](length=1, fill=Int32(0))
-        var pb = bad.unsafe_ptr()
+        var flag = self.zeros_i(1)  # (a slot, as the device's: every list of `self.i` is made before a pointer is taken)
+        var pb = self._ip(flag)
         for level in range(len(sizes)):  # driver-loop: over the levels, up
             var pc = self._ip(cum) if level == 0 else self._ip(above[level - 1])
             var m = sizes[level]
@@ -1661,7 +1661,7 @@ struct HostOps(ClusterOps):
                 mb_cum_base_cell(pc, over, i + MB_CUM_RUN)
 
             host_cells(base, sizes[level] - MB_CUM_RUN, 1)
-        if bad[0] != Int32(0):
+        if self.i[flag][0] != Int32(0):
             return -1.0
         return bitcast[DType.float64](mb_cum_word(self._ip(cum), n - 1))
 
