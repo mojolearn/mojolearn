@@ -2245,10 +2245,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             t = self._swap(x[0], -2, -1)
         elif code == OPS_RESHAPE:
             _need("reshape", n, 1, 2, ni, 0, nf)
-            if self.tape.expanded:
-                t = self.tape.reshaped(self.ex, x[0], ShapeN.matrix(ints[0], ints[1]))
-            else:
-                t = self.tape.reshape(self.ex, x[0], ints[0], ints[1])
+            t = self.tape.reshaped(self.ex, x[0], ShapeN.matrix(ints[0], ints[1]))
         elif code == OPS_SUM:
             _need("sum", n, 1, 1, ni, 0, nf)
             t = self.tape.sum(self.ex, x[0], ints[0])
@@ -3934,7 +3931,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if code == OPS_EXPAND:
             if n != 1 or ni < 1:
                 raise Error("ops: expand takes one tensor and a shape")
-            self.tape.expanded = True  # (a later reshape asks whether it is PyTorch's copy: `Tape.reshaped`)
             return imp_expand(self.tape, self.ex, x[0], ints)
         if code == OPS_ARGMAX:
             _need("argmax", n, 1, 3, ni, 0, nf)
@@ -4009,7 +4005,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return self.tape.permute(self.ex, x, axes)
 
     def _reshape_n(mut self, x: List[Tensor], ints: List[Int]) raises -> Tensor:
-        """The free views: reshape (mode 0, dims with one -1), flatten
+        """The free views (a reshape or a flatten that is no view of a view's
+        words is a copy, as PyTorch's: `Tape.reshaped`): reshape (mode 0, dims with one -1), flatten
         (mode 1, start and end axes), squeeze (mode 2, axes or none for
         every length-1 axis), unsqueeze (mode 3, the new axis)."""
         if len(x) != 1 or len(ints) < 1:

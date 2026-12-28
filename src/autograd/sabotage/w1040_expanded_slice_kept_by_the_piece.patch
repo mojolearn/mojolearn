@@ -1,6 +1,6 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -1226,8 +1226,8 @@
+@@ -1230,8 +1230,8 @@
              var words = List[Int]()
              rn_desc_view(words, s, strides)
              var desc = self.descriptor(ex, words)

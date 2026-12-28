@@ -1,6 +1,6 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -1545,7 +1545,7 @@
+@@ -1549,7 +1549,7 @@
              var row = List[Int]()
              if self._write_chain(w_at, chain):
                  embedding_renorm_into(ex, w.value, rec.data, n, vocab, width, max_norm, norm_type, marks)

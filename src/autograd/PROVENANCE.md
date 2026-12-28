@@ -44,7 +44,10 @@ PyTorch 2.11.0, the same installed package, run by the orchestrator on 2026-12-3
 | `e.fill_(2.)` | made; `[[2, 2, 2], [2, 2, 2]]` |
 | `embedding([0, 2], w, max_norm=1)`, `w` the row `[[3, 4]]` expanded to (3, 2) | made; `[[0.6, 0.8], [0.6, 0.8]]`, and the row becomes `[[0.6, 0.8]]` |
 | the same, `w` a (3, 1) column expanded to (3, 2) | refused in the same words |
+| `e[0] = tensor([7., 8., 9.])` | made; `b = [[7, 8, 9]]`, both rows of `e` equal to it |
+| then `e[:, 0].fill_(5.)` | made; `b = [[5, 8, 9]]`, both rows of `e` equal to it |
+| `t = arange(6.).reshape(2, 3).t(); r = t.reshape(6); r[0] = 99.` | made; `r = [99, 3, 1, 4, 2, 5]`, `t = [[0, 3], [1, 4], [2, 5]]` unchanged: `r` is a copy |
 
 The rule taken from it: a write is refused when two elements of the written region are one memory location, except a fill,
-which gives every element one value. A `reshape` whose result no strides over the operand's words can give is a copy.
-Derived from the rule and not run: a row, `e[0] = values`, is made; a fill of a column, `e[:, 0].fill_(5.)`, is made.
+which gives every element one value. A `reshape` or a `flatten`, of any tensor, is a view when some strides over the
+operand's words give its result, and otherwise a copy.

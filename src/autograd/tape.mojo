@@ -461,9 +461,6 @@ struct Tape(Movable):
     # at record time. Which values a node's backward needs: `_vjp_needs`.
     var _version: List[Int]
     var _written_at: List[Int]
-    #: audit w1040a: a caller expanded a tensor in this graph (the session's expand sets it): `reshaped` then asks
-    #: whether its operand repeats words
-    var expanded: Bool
     # watch / assert_unchanged: node indices and their host value copies.
     var _watched: List[Int]
     var _snapshots: List[List[Float32]]
@@ -503,7 +500,6 @@ struct Tape(Movable):
         self._recording = True
         self._version = List[Int]()
         self._written_at = List[Int]()
-        self.expanded = False
         self._watched = List[Int]()
         self._snapshots = List[List[Float32]]()
         self._profile = launch_profile_level() > 0
@@ -596,7 +592,6 @@ struct Tape(Movable):
         self._cursor = 0
         self._version.clear()
         self._written_at.clear()
-        self.expanded = False
         self._watched.clear()
         self._snapshots.clear()
         self._word_armed = False
@@ -828,8 +823,8 @@ struct Tape(Movable):
         along one axis of every view on the way, axes whose words follow one another taken as one (`rn_collapse`: a
         reshape that is a view may have joined them): found from the strides, row-major where the words are a view's own
         copy. False: two elements are one word (a step along an axis an expansion repeats) along an axis whose bit is
-        not in `repeats`, or a step is along no axis. Shape metadata, at most 8 axes a view; reached for an expansion
-        only."""
+        not in `repeats`, or a step is along no axis. Shape metadata, at most 8 axes a view; reached for a write
+        through an expansion and for a reshape of a view only."""
         var s = self._shapes[chain[0]]
         self._view_record(chain[0], base, strides)
         for link in range(1, links):  # driver-loop: over a chain of views
@@ -868,19 +863,23 @@ struct Tape(Movable):
                 return False
         return True
 
-    def _reshape_copies(self, x: Tensor, shape: ShapeN) raises -> Bool:
-        """Whether PyTorch's `reshape` of x to `shape` is a copy: x reads an expanded tensor's words, and no strides over
-        them give the new shape. THE RULE IS TORCH'S FOR A VIEW: x's axes whose words follow one another (or are one
-        word) are taken as one, and each axis so made must be the product of new axes that follow one another. Every
-        other reshape here shares its operand's words, as before: asked in a graph that holds an expansion only."""
-        var i = self._check(x)
+    @always_inline
+    def _reads_view(self, n: _Node) -> Bool:
+        """Whether node n's words are a view's of another tensor (a transpose, a permutation, a rank-N view, a slice, an
+        expansion), or n shares such a view's words: a reshape and a detach keep that in saved.i11, so no walk of the
+        graph is made for it. False: the words are n's own, row-major."""
+        if n.op == RESHAPE or n.op == LEAF:
+            return n.saved.i11 != 0
+        return self._strided_view(n) or self._slab_piece(n) or self._expansion(n)
+
+    def _reshape_copies(self, i: Int, shape: ShapeN) -> Bool:
+        """Whether PyTorch's `reshape` of node i, which reads a view's words (`_reads_view`), to `shape` is a copy: no
+        strides over those words give the new shape. THE RULE IS TORCH'S FOR A VIEW: the axes whose words follow one
+        another (or are one word) are taken as one, and each axis so made must be the product of new axes that follow
+        one another. Shape metadata and one walk of the chain of views; for a reshape of a view only."""
         var chain = List[Int]()
         _ = self._write_chain(i, chain, _ANY_REPEATS)
-        var over = False
-        for c in range(len(chain)):  # driver-loop: over a chain of views
-            if self._expansion(self._nodes[chain[c]]):
-                over = True
-        if not over:
+        if len(chain) == 0:
             return False
         var base = 0
         var strides = Array[Int, RN_MAX_RANK](fill=0)
@@ -905,20 +904,25 @@ struct Tape(Movable):
         return False
 
     def reshaped[E: Exec](mut self, mut ex: E, x: Tensor, shape: ShapeN) raises -> Tensor:
-        """PyTorch's `reshape`: `view_nd`, x's words in another shape; a copy of them, a tensor of its own, where x
-        repeats words and the new shape is no view of them (`_reshape_copies`: a (2, 3) expansion of one row reshaped
-        to 6 elements). The gradient passes through unchanged either way. One Bool test for a graph with no expansion."""
-        if not self.expanded or not self._reshape_copies(x, shape):
-            return self.view_nd(ex, x, shape)
+        """PyTorch's `reshape` and `flatten`: x's words in another shape (`view_nd`), or a copy of them, a tensor of its
+        own with its own version, where x is a view and the new shape is none of its words (`_reshape_copies`: a
+        transposed (3, 2) tensor or a (2, 3) expansion of one row to 6 elements). The gradient passes through unchanged
+        either way. A tensor that is no view pays one test (`_reads_view`), which `view_nd` makes too."""
+        var i = self._check(x)
+        var over = self._reads_view(self._nodes[i])
+        if not over or not self._reshape_copies(i, shape):
+            return self._shared(ex, x, shape, over)
         rn_check(shape)
-        var n = self._nodes[self._use(ex, x)]
-        if shape.count() != n.rows * n.cols:
+        # one strided copy, from the words the view reads: a view nothing has read densely is not filled for it
+        # (`operand_nd`). The exact words: ids are subnormal patterns
+        var src = self.operand_nd(ex, x)
+        if shape.count() != src[2].count():
             raise Error("view_nd must preserve the element count")
         var words = List[Int]()
-        rn_desc_view(words, shape, shape.strides())
+        rn_desc_view(words, src[2], src[3])
         var desc = self.descriptor(ex, words)
         var own = self._alloc(ex, shape.count())
-        rn_copy_strided(ex, own, n.value, 0, desc, 0, shape.count(), True)  # (the exact words: ids are subnormal patterns)
+        rn_copy_strided(ex, own, src[0], src[1], desc, 0, shape.count(), True)
         return self._record_nd(ex, own, shape, RESHAPE, [x], Args())
 
     def _holder(self, address: Int, below: Int) -> Int:
@@ -2095,12 +2099,18 @@ struct Tape(Movable):
         count (reshape, flatten, squeeze, unsqueeze). No copy: the result
         shares x's storage, and its gradient passes through unchanged. A
         pending view is copied once first."""
+        return self._shared(ex, x, shape, self._reads_view(self._nodes[self._check(x)]))
+
+    def _shared[E: Exec](mut self, mut ex: E, x: Tensor, shape: ShapeN, over: Bool) raises -> Tensor:
+        """`view_nd`; `over`: x reads a view's words (`_reads_view`), and so does the result."""
         rn_check(shape)
         var n_at = self._use(ex, x)
         var n = self._nodes[n_at]
         if shape.count() != n.rows * n.cols:
             raise Error("view_nd must preserve the element count")
-        return self._record_nd(ex, n.value, shape, RESHAPE, [x], Args())
+        var saved = Args()
+        saved.i11 = Int(over)
+        return self._record_nd(ex, n.value, shape, RESHAPE, [x], saved)
 
     def permute[E: Exec](mut self, mut ex: E, x: Tensor, axes: List[Int]) raises -> Tensor:
         """x with its axes reordered: axis j of the result is axis axes[j]
@@ -2572,7 +2582,9 @@ struct Tape(Movable):
         var n = self._nodes[n_at]
         if rows * cols != n.rows * n.cols:
             raise Error("reshape must preserve element count")
-        return self._record(ex, n.value, rows, cols, RESHAPE, [x], Args())
+        var saved = Args()
+        saved.i11 = Int(self._reads_view(n))
+        return self._record(ex, n.value, rows, cols, RESHAPE, [x], saved)
 
     def detach[E: Exec](mut self, mut ex: E, x: Tensor) raises -> Tensor:
         """Create a constant view of x that stops gradient propagation."""
@@ -2580,6 +2592,7 @@ struct Tape(Movable):
         var n = self._nodes[n_at]
         var shape = self._shapes[n_at]  # rank-N metadata only: x's shape
         var t = self.variable(ex, n.value, n.rows, n.cols, False)
+        self._nodes[t._index].saved.i11 = Int(self._reads_view(n))
         return self._with_shape(t, shape)
 
     def _reduce[E: Exec](mut self, mut ex: E, x: Tensor, axis: Int, mean: Bool) raises -> Tensor:

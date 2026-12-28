@@ -1,6 +1,6 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -1229,5 +1229,5 @@
+@@ -1233,5 +1233,5 @@
              rn_scatter_strided(ex, self._nodes[chain[past - 1]].saved.p0, self._nodes[chain[0]].value, base, desc, 0,
                                 s.count())
 -        for c in range(past, len(chain)):  # driver-loop: over a chain of views (none for most tensors)
