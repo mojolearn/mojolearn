@@ -71,7 +71,7 @@ comptime DM_PHI = 0      # S(v): twice the sum of phi over v's row, of the epoch
 comptime DM_ERAD = 1     # R_e(v), the embedding radius with its epsilon
 comptime DM_RE = 2       # r_e(v) = log R_e(v); 0 for a vertex without an edge
 comptime DM_R = 3        # R(v), the standardized original log radius
-comptime DM_RO = 4       # r_o(v), the original log radius; 0 for a vertex without an edge
+comptime DM_RO = 4       # r_o(v), the original log radius; NaN for a vertex without an edge (never read there)
 comptime DM_WSUM = 5     # the sum of s_e over v's row
 comptime DM_ARRAYS = 6
 #: the scalar words, after the arrays
@@ -142,8 +142,8 @@ def _knn_distance(knn_i: DM_U32P, knn_d: DM_F32P, row: Int, col: Int, k: Int) ->
 def dm_radius_row(offsets: DM_U32P, tails: DM_U32P, weights: DM_F32P, knn_i: DM_U32P, knn_d: DM_F32P, dst: DM_F32P,
                   rad_at: Int, wsum_at: Int, v: Int, k: Int):
     """Vertex v's local radius in the space of the k-NN (module note "original radius"; with the embedding's own graph
-    and k-NN, the radius umap-learn's output_dens reports for the embedding): its logarithm into dst[rad_at + v], 0 for
-    a vertex without an edge, and the sum of its row's weights into dst[wsum_at + v]."""
+    and k-NN, the radius of the embedding that output_dens reports): its logarithm into dst[rad_at + v], NaN for a
+    vertex without an edge, and the sum of its row's weights into dst[wsum_at + v]."""
     var num = Float32(0.0)
     var den = Float32(0.0)
     for e in range(Int(offsets.unsafe_load(v)), Int(offsets.unsafe_load(v + 1))):  # v's row, in edge order
@@ -160,7 +160,8 @@ def dm_radius_row(offsets: DM_U32P, tails: DM_U32P, weights: DM_F32P, knn_i: DM_
     if den > Float32(0.0):
         dst.unsafe_store(rad_at + v, identical_log(ftz(DM_EPSILON + identical_div(num, den))))
     else:
-        dst.unsafe_store(rad_at + v, Float32(0.0))
+        # no edge, no radius: NaN, as umap-learn reports it (no cell reads the radius of such a vertex)
+        dst.unsafe_store(rad_at + v, bitcast[DType.float32](UInt32(0x7FC00000)))
 
 
 @always_inline
@@ -280,13 +281,6 @@ def dm_fin_spread_epoch(dens: DM_F32P, n: Int, var_shift: Float32):
     dens.unsafe_store(dm_scalar_at(n, DM_S_STD_E), std)
     dens.unsafe_store(dm_scalar_at(n, DM_S_COV), cov)
     dens.unsafe_store(dm_scalar_at(n, DM_S_ON), on)
-
-
-@always_inline
-def dm_epoch_off(dens: DM_F32P, n: Int):
-    """An epoch that does not carry the term (ONE thread): DM_S_ON = 0, so `dm_epoch_vertex` runs the attraction and
-    the repulsion alone."""
-    dens.unsafe_store(dm_scalar_at(n, DM_S_ON), Float32(0.0))
 
 
 @always_inline
