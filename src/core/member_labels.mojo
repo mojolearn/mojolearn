@@ -1250,6 +1250,83 @@ def member_labels_check_outputs_targets(labels: List[MemberLabels], y: MemberMat
         raise Error("ValueError: " + _target_type_name(type_true) + " is not supported")
 
 
+# ---- A MULTILABEL INDICATOR y (lane w1047; scikit-learn's MLPClassifier, one logistic output a label)
+
+
+def _indicator_words(y: MemberMatrix, est: String, mut words: List[UInt64]) raises -> Int:
+    """The caller's numeric `y`, rows x columns in any label dtype and either layout, written once row-major into `words`
+    (sized here) as int64, or float64 for a float dtype: the dtype written. TEXT and any other dtype are refused."""
+    var dtype = y.dtype & _LAYOUT_MASK
+    if dtype == MEMBER_LABELS_TEXT:
+        # (scikit-learn types str labels of several columns as multiclass-multioutput, which its LabelBinarizer refuses)
+        raise Error("ValueError: Multioutput target data is not supported with label binarization")
+    if _label_code(dtype) < 0 and not member_keeps_label_dtype(dtype):
+        raise Error("TypeError: mojolearn core: " + est + " takes a label indicator y as numbers or bools, not dtype "
+            + String(dtype))
+    var float_words = dtype == MEMBER_F32 or dtype == MEMBER_F64 or dtype == MEMBER_F16
+    var wide = MEMBER_F64 if float_words else MEMBER_I64
+    var first = _first(y)
+    words = List[UInt64](unsafe_uninit_length=max(y.rows * y.cols, 1))  # every word written by the convert
+    if (y.dtype & 256) != 0:
+        # column-major: a columns x rows table read by rows, written back as rows x columns
+        member_convert(first, dtype, y.rows, Int(words.unsafe_ptr()), wide, y.cols, y.rows, True)
+    else:
+        member_convert(first, dtype, y.stride, Int(words.unsafe_ptr()), wide, y.rows, y.cols, False)
+    return wide
+
+
+def member_labels_indicator(y: MemberMatrix, est: String, mut codes: List[Int32]) raises -> MemberLabels:
+    """A multilabel classifier's FIT target (scikit-learn's LabelBinarizer of a y of several columns): `y` must be a label
+    indicator (at most two distinct values in the whole matrix, whole numbers), else scikit-learn's refusal; `codes`
+    (sized here) its rows x columns truth, row-major, 1 where the value is not 0. Answers classes_, the column indices
+    0 .. columns-1. Once per fit; the scan and the two conversions run over the host's row tasks."""
+    var words = List[UInt64]()
+    var wide = _indicator_words(y, est, words)
+    var count = y.rows * y.cols
+    if _outputs_target_type(Int(words.unsafe_ptr()), wide == MEMBER_I64, count, "y",
+                            "float32" if (y.dtype & _LAYOUT_MASK) == MEMBER_F32 else "float64") != _TARGET_MULTILABEL:
+        raise Error("ValueError: Multioutput target data is not supported with label binarization")
+    codes = List[Int32](unsafe_uninit_length=max(count, 1))  # every word written by the convert
+    member_convert(Int(words.unsafe_ptr()), wide, y.cols, Int(codes.unsafe_ptr()), MEMBER_BOOL32, y.rows, y.cols, False)
+    _ = len(words)  # read through its address above
+    var columns = List[UInt64](capacity=y.cols)
+    for c in range(y.cols):  # small-loop(the labels, once per fit)
+        columns.append(UInt64(c))
+    return MemberLabels(MEMBER_I64, columns^)
+
+
+def member_labels_indicator_truth(y: MemberMatrix, rows: Int, outputs: Int, est: String,
+                                  mut codes: List[Int32]) raises:
+    """The y of a SCORE of a model fitted on a label indicator: rows x `outputs` whole numbers into `codes` (sized here),
+    compared as values with the 0 / 1 prediction (`member_labels_subset_misses`). A y of another type is refused in
+    scikit-learn's `_check_targets` words, one of another width too. Once per such score."""
+    if (y.dtype & _LAYOUT_MASK) == MEMBER_LABELS_TEXT:
+        raise Error("ValueError: Classification metrics can't handle a mix of "
+            + (_target_type_name(_TARGET_MULTICLASS) if y.cols > 1 else String("multiclass"))
+            + " and multilabel-indicator targets")
+    var words = List[UInt64]()
+    var wide = _indicator_words(y, est, words)
+    var kind = _outputs_target_type(Int(words.unsafe_ptr()), wide == MEMBER_I64, y.rows * y.cols, "y_true",
+                                    "float32" if (y.dtype & _LAYOUT_MASK) == MEMBER_F32 else "float64")
+    if y.cols < 2:
+        var one = String("continuous")
+        if kind == _TARGET_MULTILABEL:
+            one = String("binary")
+        elif kind == _TARGET_MULTICLASS:
+            one = String("multiclass")
+        raise Error("ValueError: Classification metrics can't handle a mix of " + one
+            + " and multilabel-indicator targets")
+    if kind != _TARGET_MULTILABEL:
+        raise Error("ValueError: Classification metrics can't handle a mix of " + _target_type_name(kind)
+            + " and multilabel-indicator targets")
+    if y.cols != outputs:
+        raise Error("ValueError: inconsistent shapes: y has " + String(y.cols) + " labels, the model "
+            + String(outputs))
+    codes = List[Int32](unsafe_uninit_length=max(rows * outputs, 1))  # every word written by the convert
+    member_convert(Int(words.unsafe_ptr()), wide, outputs, Int(codes.unsafe_ptr()), MEMBER_I32, rows, outputs, False)
+    _ = len(words)  # read through its address above
+
+
 def member_labels_subset_misses(codes: Int, predicted: Int, rows: Int, outputs: Int) -> List[Int32]:
     """A multi-output SCORE's rows (lane labels-2d): scikit-learn's accuracy of a multilabel indicator is the SUBSET
     accuracy, a row right only when every output is. `codes` (the y codes) and `predicted` are rows x outputs int32

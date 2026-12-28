@@ -19,7 +19,8 @@ from std.atomic import Atomic, Ordering
 from std.memory import bitcast, unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot
-from sequence.ops import FP
+from sequence.ops import FP, OPT_ADAMW
+from training.host.amsgrad_host import amsgrad_host_rows
 from sequence.exec import HostExec
 from sequence.adafactor_update import adafactor_partial_words
 from autograd.amp_ops import AMP_CELL_WORDS
@@ -31,7 +32,7 @@ from sequence.model_live_step import (
 from sequence.module_params_words import (
     LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_PHASE_STEP, LIVE_PHASE_GRADS_UP, LIVE_PHASE_GRADS_DOWN,
     LIVE_PHASE_STATE_GET, LIVE_PHASE_STATE_PUT, LIVE_PHASE_RELEASE, LIVE_FORM_LAMB,
-    LIVE_FORM_ADAFACTOR, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_M_OWNER, LS_M_N,
+    LIVE_FORM_ADAFACTOR, LIVE_FORM_AMSGRAD, LS_R_HI, LS_R_KIND, LS_R_LO, LS_R_NEGATE, LIVE_GRAD_HOST, LIVE_GRAD_DEVICE, LIVE_GRAD_KEPT, LIVE_GRAD_PACKED, LS_M_OWNER, LS_M_N,
     LS_M_PARAMS,
     LS_M_GRAD, LIVE_A_FOUND, LIVE_A_NORM, LIVE_A_COEF,
 )
@@ -265,6 +266,22 @@ def _state_io(store: _StoreP, i: Int, req: LiveRequest, put: Bool) raises:
             _pcopy(FP(unsafe_from_address=req.state(e, 3)), FP(unsafe_from_address=at), req.state(e, 2))
 
 
+def _amsgrad_update(req: LiveRequest, b: LiveBufs):
+    """A bound Adam / AdamW with amsgrad=True (sequence/model_live_amsgrad.mojo `live_update_amsgrad`'s ranges and words): one
+    split over the host's cores a parameter group, on the model's parameters and the block's three state slots."""
+    for r in range(req.ranges()):  # driver-loop: over the update ranges (one, or one a parameter group)
+        var lo = req.range_word(r, LS_R_LO)
+        var n = req.range_word(r, LS_R_HI) - lo
+        if n <= 0:
+            continue
+        amsgrad_host_rows(
+            FP(unsafe_from_address=b.P + 4 * lo), FP(unsafe_from_address=b.G + 4 * lo),
+            FP(unsafe_from_address=b.S1 + 4 * lo), FP(unsafe_from_address=b.S2 + 4 * lo),
+            FP(unsafe_from_address=b.S3 + 4 * lo), n, req.range_word(r, LS_R_KIND) == OPT_ADAMW,
+            req.range_word(r, LS_R_NEGATE) != 0, req.range_real(r, 1), req.range_real(r, 2), req.range_real(r, 3),
+            req.range_real(r, 4), req.range_real(r, 0), req.range_real(r, 5), req.range_real(r, 6))
+
+
 def _step_locked(store: _StoreP, i: Int, req: LiveRequest, answer: Int) raises:
     """One step: the gradient (in place, or into the block when packed), the clip, the update, the packed words back
     (sequence/model_live_device.mojo `_step_locked`'s order, on the host executor)."""
@@ -296,7 +313,10 @@ def _step_locked(store: _StoreP, i: Int, req: LiveRequest, answer: Int) raises:
         ans[unsafe_offset=LIVE_A_COEF] = Int64(Int(bitcast[DType.uint32](_F32W(unsafe_from_address=b.cell)[unsafe_offset=1])))
         if req.write_back() and grad == LIVE_GRAD_HOST and packed:
             _grads_copy(req, b.G, False)  # the caller's gradient receives the clip's in-place write
-    live_update(ex, req, b)
+    if req.form() == LIVE_FORM_AMSGRAD:
+        _amsgrad_update(req, b)
+    else:
+        live_update(ex, req, b)
     if packed:
         live_pack(ex, req, b.P, False)
     ex.sync()

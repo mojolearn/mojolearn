@@ -38,9 +38,7 @@ caller's UNPACK admits the data (finite, shapes) exactly as the estimator's
 own door does (MEMBER_CAN_TEST_ROWS clear: the fit and predict entries do
 not test finiteness). OUTPUTS answers PREDICT only: one float32 column
 (`out_dtype` MEMBER_F32). `call.fit_output = MEMBER_OP_PREDICT` writes the training
-rows' predictions to `dst` in the fit call. A weighted score is not
-published (no MEMBER_CAN_WEIGHTED_SCORE): the caller predicts and runs its
-own weighted metric.
+rows' predictions to `dst` in the fit call. SCORE reads sample weights.
 
 Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
 `MEMBER_BLOCK_COEF` float32 1 x features; `MEMBER_BLOCK_SCALARS` float64
@@ -206,7 +204,8 @@ def _name(ridge: Bool) -> String:
     return String("Ridge") if ridge else String("LinearRegression")
 
 
-from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole
+from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole, member_score_weights
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE  # lane w1047: score(sample_weight=)
 
 
 def _x_untested(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
@@ -690,9 +689,7 @@ def _score_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: M
         # THE 2-D y (lane w3f3-k): r2_score's uniform average over the targets.
         if call[].y.cols != slot[].targets or call[].y.rows != call[].x.rows:
             raise Error("ValueError: a " + estimator + " member scores its " + String(slot[].targets) + " targets")
-        if call[].weights.rows > 0:
-            raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-                + " member is not published; the caller predicts and runs its own weighted metric")
+        var of_rows = member_score_weights(call, estimator)
         # The predictions live for this call only, as the public door's own
         # buffer did (7f24405063^ providers/python/linear_score_boundary_unpack.mojo
         # `_score_targets`): a slot buffer kept rows x targets words alive in
@@ -700,21 +697,19 @@ def _score_whole(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: M
         var predictions = List[Float32](length=max(call[].x.rows * slot[].targets, 1), fill=0.0)
         _predict_targets(slot, call, Int(predictions.unsafe_ptr()))
         call[].value = seam_score_r2_weighted(call[].y.data, Int(predictions.unsafe_ptr()), call[].x.rows,
-            slot[].targets, 0)
+            slot[].targets, of_rows)
         _ = predictions^  # read through its address above
         return
     if call[].y.cols != 1:
         raise Error("ValueError: a " + estimator + " member scores one target column")
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-            + " member is not published; the caller predicts and runs its own weighted metric")
+    var weights = member_score_weights(call, estimator)
     if call[].y.rows != call[].x.rows:
         raise Error("mojolearn score: y_true and y_pred have different shapes (" + String(call[].y.rows)
             + ", 1) and (" + String(call[].x.rows) + ", 1)")
     var prediction = List[Float32](length=max(call[].x.rows, 1), fill=0.0)
     _predict_one(slot, call, Int(prediction.unsafe_ptr()))
     # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
-    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, 0)
+    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, weights)
     _ = len(prediction)  # read through its address above
 
 
@@ -841,7 +836,7 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         # state, which a temporary factor no longer touches). On a GPU route
         # the callers run one worker (several threads enqueueing on one
         # device context is not proven).
-        comptime _BOTH = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT
+        comptime _BOTH = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT
             | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_GIL_FREE)
         # MEMBER_CAN_MULTI_OUTPUT (lane w3f3-k): Ridge's kind (a 2-D y, as
         # scikit-learn's Ridge), asked kind-exact with a live state; the

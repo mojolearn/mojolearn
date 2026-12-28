@@ -15,7 +15,7 @@ and `core/agglo_native_state.mojo`'s. Nothing here imports Python.
 from hierarchy.agglo_native_api import AggloSolverRequest, AggloClusterRequest, AggloZeroRowsRequest
 from hierarchy.agglo_native_state import (
     AggloOptions, AggloTreePlan, AGGLO_PAIRWISE_MAX_ROWS, AGGLO_FULL_AUTO, AGGLO_FULL_TRUE, AGGLO_FULL_FALSE,
-    agglo_connectivity_code, agglo_predicts,
+    agglo_predicts,
 )
 
 comptime AGGLO_METRIC_UNKNOWN = -2
@@ -51,39 +51,6 @@ comptime AGGLO_PREDICTION_DATA_RULE_TEXT = (
     " fit with AgglomerativeClustering(linkage='single', prediction_data=True), or leave"
     " prediction_data=False"
 )
-
-
-def agglo_linkage_refusal(linkage_repr: String) -> Error:
-    return Error("linkage must be one of ['average', 'complete', 'single', 'ward'], got " + linkage_repr)
-
-
-def agglo_check_connectivity(name: String) raises:
-    """A named connectivity: 'pairwise' is served, 'knn' is refused by name."""
-    if agglo_connectivity_code(name) < 0:
-        raise Error("'connectivity' can only be one of {'knn', 'pairwise'}, "
-                    + "a connectivity matrix or a callable")
-    if name == "knn":
-        raise Error("NotImplementedError: mojolearn AgglomerativeClustering: connectivity='knn' is "
-                    + "not supported. To merge only neighboring samples, give "
-                    + "their graph as a sparse matrix, for example the answer "
-                    + "of kneighbors_graph(X, n_neighbors); None or 'pairwise' "
-                    + "considers every pair of samples.")
-
-
-def agglo_metric_refusal(metric_repr: String) -> Error:
-    return Error("NotImplementedError: mojolearn AgglomerativeClustering: metric=" + metric_repr + " is "
-                 + "refused by name; one of ['cityblock', 'cosine', 'euclidean', 'l1', 'l2', 'manhattan', 'precomputed']. A callable "
-                 + "metric is not supported; compute the dissimilarities first and pass them with "
-                 + "metric='precomputed'")
-
-
-def agglo_ward_accepts(linkage: Int, metric: Int) -> Bool:
-    return linkage != AGGLO_LINKAGE_WARD or metric == AGGLO_METRIC_EUCLIDEAN
-
-
-def agglo_ward_refusal(metric_text: String) -> Error:
-    return Error(metric_text + " was provided as metric. Ward can only work with "
-                 + "euclidean distances (i.e. 'euclidean' and 'l2').")
 
 
 def agglo_check_cluster_choice(has_clusters: Bool, has_threshold: Bool) raises:

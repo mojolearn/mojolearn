@@ -143,7 +143,8 @@
           "op": "SCORE",
           "inputs": [
             "X:F32[n,d]",
-            "y:F32[n,t]"
+            "y:F32[n,t]",
+            "sample_weight:F32[n]?"
           ],
           "output": "F64",
           "note": "LinearRegression.score: R^2 of the member's own predictions in float64, the library's one body (glm/linear_member.mojo `_score_whole`, core/seam_metrics.mojo `seam_score_r2_weighted`); a constant y scores 1 when every prediction equals it, else 0."
@@ -392,7 +393,8 @@
           "op": "SCORE",
           "inputs": [
             "X:F32[n,d]",
-            "y:F32[n,t]"
+            "y:F32[n,t]",
+            "sample_weight:F32[n]?"
           ],
           "output": "F64",
           "note": "Ridge.score: R^2 of the member's own predictions in float64, the library's one body (glm/linear_member.mojo `_score_whole`, core/seam_metrics.mojo `seam_score_r2_weighted`); a constant y scores 1 when every prediction equals it, else 0; a 2-D y the uniform average over the targets."

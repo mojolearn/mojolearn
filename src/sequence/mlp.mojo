@@ -742,10 +742,22 @@ def op_mlp_lb_epoch_fold(t: Int, a: Args):
 #: op_mlp_val_part's sums (i0): MLP_VAL_HITS the rows whose predicted class is their target's (scikit-learn's
 #: accuracy; one column); MLP_VAL_RES sum (y - p)^2 of each output (r2_score's numerator); MLP_VAL_SUM sum y of each
 #: output; MLP_VAL_DEV sum (y - p3[j])^2 (r2_score's denominator from the means). The last two run once a fit.
+#: MLP_VAL_SUBSET the rows whose EVERY label is its target's (scikit-learn's accuracy of a multilabel indicator: one
+#: logistic output a label; one column).
 comptime MLP_VAL_HITS = 0
 comptime MLP_VAL_RES = 1
 comptime MLP_VAL_SUM = 2
 comptime MLP_VAL_DEV = 3
+comptime MLP_VAL_SUBSET = 4
+
+
+@always_inline
+def mlp_val_subset_hit(p: FP, y: FP, row: Int, O: Int) -> Float32:
+    """1.0 when each of row's O labels is predicted (p > 0.5) as its 0 / 1 target says, else 0.0."""
+    for j in range(O):
+        if (ld(p, row * O + j) > Float32(0.5)) != (ld(y, row * O + j) > Float32(0.5)):
+            return Float32(0.0)
+    return Float32(1.0)
 
 
 @always_inline
@@ -789,6 +801,9 @@ def op_mlp_val_part(t: Int, a: Args):
     elif a.i0 == MLP_VAL_SUM:
         for row in range(lo, hi):
             s = add(s, ld(a.p1, row * a.i1 + j))
+    elif a.i0 == MLP_VAL_SUBSET:
+        for row in range(lo, hi):
+            s = add(s, mlp_val_subset_hit(a.p0, a.p1, row, a.i1))
     else:
         var mean = ld(a.p3, j)
         for row in range(lo, hi):
@@ -912,6 +927,9 @@ def op_mlp_valw_part(t: Int, a: Args):
     elif a.i0 == MLP_VAL_SUM:
         for row in range(lo, hi):
             s = fma3(ld(a.p4, row), ld(a.p1, row * a.i1 + j), s)
+    elif a.i0 == MLP_VAL_SUBSET:
+        for row in range(lo, hi):
+            s = fma3(ld(a.p4, row), mlp_val_subset_hit(a.p0, a.p1, row, a.i1), s)
     else:
         var mean = div(ld(a.p3, j), ld(a.p5, 0))
         for row in range(lo, hi):

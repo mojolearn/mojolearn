@@ -103,6 +103,10 @@ struct HostLanes(AdamValue):
     def over(self, rhs: Self) -> Self:
         return Self(ftz_lanes(div_lanes(self.v, rhs.v)))
 
+    @always_inline
+    def larger(self, rhs: Self) -> Self:
+        return Self((rhs.v.gt(self.v) | rhs.v.ne(rhs.v)).select(rhs.v, self.v))
+
 
 @always_inline
 def adam_lanes(p_in: F32V, g_in: F32V, m_in: F32V, v_in: F32V,

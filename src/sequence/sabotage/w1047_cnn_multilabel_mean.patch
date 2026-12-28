@@ -1,0 +1,12 @@
+diff --git a/sequence/cnn_classifier_program.mojo b/sequence/cnn_classifier_program.mojo
+--- a/sequence/cnn_classifier_program.mojo
++++ b/sequence/cnn_classifier_program.mojo
+@@ -412,7 +412,7 @@
+             var pair: List[Int] = [logits, s.upload_nd(CastIn.f32_c(addresses[1], bs, g.k), ShapeN.matrix(bs, g.k), False)]
+             var mean_ints: List[Int] = [0]  # the mean over every cell (autograd/losses.mojo REDUCTION_MEAN)
+             var mean: List[Int] = [s.op(OPS_BCE_LOGITS, pair, mean_ints, none)]
+-            var width: List[Float32] = [Float32(g.k)]
++            var width: List[Float32] = [Float32(1)]  # SABOTAGE w1047-cnn-multilabel-mean: the loss is averaged over the labels too, both columns
+             outs[0] = s.op(OPS_SCALE, mean, List[Int](), width)
+             ins.append(pair[1])
+             loss = _LOSS_OUTPUT

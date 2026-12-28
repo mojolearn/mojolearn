@@ -3,25 +3,21 @@
 # their_thing	status	why / where it would go
 _sgd_fast.pyx.tp SequentialDataset.shuffle (MT19937)	replaced	splitmix64 Fisher-Yates (x_decomp/ops.mojo); quality parity, not bit parity
 glm.py default solver word 'lbfgs'	default differs	both words run their own algorithm (x_linear/glm_lbfgs.mojo, glm.mojo); the default word is 'newton-cholesky', the route these estimators always ran (lane w749b; docs/plans/OPEN_WORK_0.9.2.md section H)
-glm.py warm_start	refused	pass 2 (sample_weight implemented)
 TweedieRegressor power<0 or 0<power<1, identity link with power>0	refused at the API	pass 2
 _huber.py L-BFGS-B with sigma >= 10*eps bound	replaced	sigma = exp(s), unconstrained L-BFGS (x_linear/lbfgs.mojo); same minimizer
-_huber.py warm_start	refused	pass 2 (sample_weight implemented)
 _bayes.py SVD of X	replaced	cyclic Jacobi eigenpairs of the centered Gram (ev = S^2)
 _bayes.py ARD pinvh / Woodbury	replaced	Cholesky inverse of diag(lambda)+alpha G_keep (same matrix)
 _least_angle.py incremental Cov and Cholesky update/downdate	replaced	Cov = X^Ty - G coef recomputed, G_AA refactored each step
 _least_angle.py np.around(corr_eq_dir, cov_precision)	not applied	pass 2 if it matters
-_quantile.py linear program (highs, interior-point, revised simplex)	replaced	scaled ADMM (Boyd et al. 2011, 3.3.1 stopping, 3.4.1 balancing); optimum to ADMM precision, not a vertex
+_quantile.py default solver 'highs'	default differs	the default is scaled ADMM (Boyd et al. 2011, 3.3.1 stopping, 3.4.1 balancing), which serves any size to its tolerance; 'highs', 'highs-ds', 'highs-ipm', 'interior-point' and 'revised simplex' answer the program's exact vertex for problems that fit
 _quantile.py solver_options time_limit, disp=True, simplex_dual_edge_weight_strategy	refused	a clock would differ between devices; ADMM prints nothing and has no simplex edge weights (maxiter and the tolerances set ADMM's own)
-_ridge.py RidgeClassifier solvers other than cholesky, and lbfgs with positive=True	refused	pass 2 (sample_weight, class_weight, positive implemented)
+_ridge.py RidgeClassifier solver 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga'	refused	'auto', 'cholesky' and (positive=True) 'lbfgs' are served; Ridge takes 'svd', 'lsqr' and 'sparse_cg' too
 _ridge.py _solve_lbfgs (scipy L-BFGS-B)	replaced	block principal pivoting over the Gram (ridge_positive.mojo): the exact minimizer of the same strictly convex problem, a factor a step
 _ridge.py RidgeCV gcv_mode eigen/svd	replaced	cv=None: LOO by one Cholesky per alpha; cv=k: KFold(k) R^2 (x_linear/ridgecv.mojo)
 _ridge.py RidgeCV / RidgeClassifierCV scoring as a callable	refused	never called: name the scorer (ridge_scoring.mojo)
 _ridge.py _RidgeGCV._score of two classes with a scoring and cv=None (argmax of one column: a constant class, true and predicted)	replaced	the leave-one-out decision's sign is the class and is scored against y (ridge_scoring.mojo)
 _cd_fast.pyx gap-safe screening (do_screening)	not applied	it only skips coordinates; pass 2 speed
-_coordinate_descent.py LassoCV/ElasticNetCV cv splitters other than None/int, shuffle, selection=random, sample_weight, precompute arrays	refused	pass 2 (positive implemented)
 _coordinate_descent.py refit with precompute=False	replaced	Gram CD refit, same minimizer
-_logistic.py LogisticRegressionCV penalty l1/elasticnet, scoring	refused	pass 2 (sample_weight, class_weight implemented)
 _logistic.py refit warm start from the folds mean coef	replaced	refit from zero (convex; same minimizer)
 isotonic.py parallel PAVA (prefix-scan form, per the brief)	pass 2	pass 1 is their sequential single-pass PAVA
 isotonic.py check_increasing's Fisher-z warning	not raised	the exact Spearman sign is native on every column (x_linear/spearman.mojo, XL_OP_SPEARMAN: increasing='auto' and check_increasing, lane w550-a3); rho itself is not formed, so the warning that its 95% interval spans zero is not raised
