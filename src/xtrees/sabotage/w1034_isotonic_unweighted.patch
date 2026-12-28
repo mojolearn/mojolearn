@@ -1,0 +1,12 @@
+diff --git a/xtrees/trees_calibrated_fit_run.mojo b/xtrees/trees_calibrated_fit_run.mojo
+--- a/xtrees/trees_calibrated_fit_run.mojo
++++ b/xtrees/trees_calibrated_fit_run.mojo
+@@ -588,7 +588,7 @@
+         else:
+             var kx = List[Float64](length=n, fill=0.0)
+             var ky = List[Float64](length=n, fill=0.0)
+-            var m = xt_isotonic_fit(glue, f, y64_at, Int(kx.unsafe_ptr()), Int(ky.unsafe_ptr()), n, weights)
++            var m = xt_isotonic_fit(glue, f, y64_at, Int(kx.unsafe_ptr()), Int(ky.unsafe_ptr()), n, 0)  # SABOTAGE w1034-isotonic-unweighted: the isotonic fit reads no sample_weight
+             # The door kept `kx[0:m]`, `ky[0:m]` (`_copy_block`).
+             var keep_x = List[Float64](unsafe_uninit_length=m)
+             var keep_y = List[Float64](unsafe_uninit_length=m)

@@ -51,7 +51,7 @@ from core.meta_words import (
 )
 from core.seed_u64 import seed_word_of
 from core.msel_scorer_words import msel_scorer_code, msel_scorer_row, msel_scorer_positive_kind, SCORER_POSITIVE_LABEL_ONE
-from ensemble.meta_admit import meta_nested_serves, meta_admit_encode
+from ensemble.meta_admit import meta_nested_serves, meta_admit_encode, meta_numbered
 from ensemble.meta_admit_vote import (
     _admitted, _refused, _clone, _final, _handle, _cap, _split_of, _class_has, _not_estimator, _unserved, _is_text,
     _text_of, _of_type,
@@ -218,6 +218,11 @@ def meta_admit_more(e: SchemaEstimator, keys: List[String], values: List[SchemaV
         elif kind == META_ECOC:
             words = _ecoc_words(e, given, made[0])
         elif kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+            if kind == META_CHAIN_REGRESSOR and _of_type(made[0], True):
+                # a classifier (multioutput.py `_BaseChain.fit` hands any estimator its output's numbers)
+                var unread = meta_numbered(made, 0)
+                if unread.byte_length() > 0:
+                    raise Error(unread)
             words = _chain_words(e, given, made[0], folds, spec)
         elif kind == META_SELF_TRAINING:
             words = _self_words(e, given, made[0])

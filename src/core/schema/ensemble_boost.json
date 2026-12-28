@@ -126,7 +126,7 @@
           "stage": "fit",
           "value": "estimator|None",
           "note": "as BaggingClassifier's estimator (lane w22-meta: any regressor)",
-          "doc": "The member to clone; any regressor. None uses DecisionTreeRegressor()."
+          "doc": "The member to clone; any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them. None uses DecisionTreeRegressor()."
         },
         {"name": "n_estimators", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Number of members; must be at least 1."},
         {"name": "max_samples", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float|None", "doc": "Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given."},
@@ -206,21 +206,21 @@
           "default": null,
           "default_estimator": {"name": "DecisionTreeClassifier", "params": {"max_depth": 1}},
           "kind_texts": [
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
             ""
           ],
-          "enum_text": "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+          "enum_text": "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
           "stage": "fit",
           "value": "estimator|None",
           "note": "as BaggingClassifier's estimator; the default is the door's `_ada_base` (old door member_ensemble_boundary_door)",
-          "doc": "The member to clone. None uses DecisionTreeClassifier(max_depth=1). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."
+          "doc": "The member to clone. None uses DecisionTreeClassifier(max_depth=1). Any classifier whose fit takes sample_weight: each round fits a copy under weights that sum to 1."
         },
         {"name": "n_estimators", "type": "ignored", "default": 50, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier."},
         {"name": "learning_rate", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Shrinks each member's weight; must be > 0."},
-        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Seed for the members' seeds. None means seed 0, so repeated fits are the same."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Seed for the members' seeds. None means seed 0, so repeated fits are the same. Each round's copy of the estimator has its random_state set from this seed and the round's number, where it has one."},
         {
           "name": "numeric_mode",
           "type": "mode",
@@ -295,22 +295,22 @@
           "default": null,
           "default_estimator": {"name": "DecisionTreeRegressor", "params": {"max_depth": 3}},
           "kind_texts": [
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
-            "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
+            "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
             ""
           ],
-          "enum_text": "NotImplementedError: {estimator}: estimator={repr} is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name rather than accepted and ignored.",
+          "enum_text": "InvalidParameterError: The 'estimator' parameter of {estimator} must be an object implementing 'fit' and 'predict' or None. Got {repr} instead.",
           "stage": "fit",
           "value": "estimator|None",
           "note": "as BaggingClassifier's estimator; the default is the door's `_ada_base` (old door member_ensemble_boundary_door)",
-          "doc": "The member to clone. None uses DecisionTreeRegressor(max_depth=3). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."
+          "doc": "The member to clone. None uses DecisionTreeRegressor(max_depth=3). Any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them: each round fits a copy on rows drawn by the boosting weights."
         },
         {"name": "n_estimators", "type": "ignored", "default": 50, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier."},
         {"name": "learning_rate", "type": "ignored", "default": 1.0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float", "doc": "Shrinks each member's weight; must be > 0."},
         {"name": "loss", "type": "ignored", "default": "linear", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str", "doc": "Loss used to update the row weights after each round: 'linear', 'square' or 'exponential'."},
-        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None", "doc": "Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same. Each round's copy of the estimator has its random_state set from this seed and the round's number, where it has one."},
         {
           "name": "numeric_mode",
           "type": "mode",

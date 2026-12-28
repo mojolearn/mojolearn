@@ -1,12 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -14766,7 +14766,7 @@
-             var words = member_f32_block(number, rows, kept)
+@@ -15331,7 +15331,7 @@
+             # a regressor's prediction is the score, "yes" over 0.5 (multiclass.py `_threshold_for_binary_predict`)
              var wide = List[Float64](length=max(n, 1), fill=0.0)
-             member_convert(words, MEMBER_F32, 1, Int(wide.unsafe_ptr()), MEMBER_F64, n, 1, False)
+             member_f64_column(_member_of(slot, 0, slot[].states[0], MEMBER_OP_PREDICT, 1.0), rows, Int(wide.unsafe_ptr()))
 -            var half: List[Float64] = [0.5]
 +            var half: List[Float64] = [0.0]  # SABOTAGE w1028a-regressor-cut-at-zero: a regressor's prediction is cut where a decision value is
              _ = xt_threshold_codes(glue, Int(wide.unsafe_ptr()), 1, 0, Int(half.unsafe_ptr()), 1, call[].dst.data, n, 0, 1,
                                     True)
-             _ = len(kept)  # read through their addresses by the convert and the glue
+             _ = len(wide)  # read through their addresses by the glue

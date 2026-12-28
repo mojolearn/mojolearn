@@ -122,7 +122,7 @@ from xtrees.calibrated_apply import (
 from xtrees.ops import (
     sample_indices, weighted_sample, gather_f32, gather_i32, accumulate,
     accumulate_onehot, accumulate_cols, accumulate_rows, argmax_rows, scale_f64, softmax_rows, scale_to_f32, put_f32,
-    samme_step, r2_step, weighted_median, apply_trees, uniform,
+    boost_scale, samme_step, r2_step, weighted_median, apply_trees, uniform,
     onehot_leaves, onehot_leaves_csr, transpose_f32, normalize_rows, scatter, platt_fit, isotonic_fit,
     platt_apply_strided, isotonic_predict_strided, complement_pairs, indicator_codes,
     bag_rows, unseen_rows, transpose_f64, stack_w64, binary_proba, class_counts, remap_cols, positive_codes,
@@ -638,9 +638,17 @@ def argmax_rows_run(c: XtCall) raises -> Int:
 
 
 def scale_run(c: XtCall) raises -> Int:
-    """x /= divisor; params = [n, divisor]."""
+    """x /= divisor; params = [n, divisor], the second's integer 1: an AdaBoost round's weights (`ops.boost_scale`)."""
     _addrs(c, 1, "x_trees_scale")
     var x = _a(c, 0)
+    if c.n_params == 2 and _i(c, 1) == 1:
+        var rows = _count(_i(c, 0), "x_trees_scale")
+        if rows > 0:
+            comptime if XTREES_DEVICE_OPS:
+                elem_dev.boost_scale_device(f64_ptr(x), rows, _f(c, 1))
+            else:
+                boost_scale(f64_ptr(x), rows, _f(c, 1))
+        return rows
     _need(c, 2, "x_trees_scale")
     var n = _count(_i(c, 0), "x_trees_scale")
     if n > 0:
@@ -821,13 +829,19 @@ def uniform_run(c: XtCall) raises -> Int:
 
 
 def ovo_vote_run(c: XtCall) raises -> Int:
-    """XT_OVO_VOTE (audit w550-a7a): codes int32 and confidences float32 (pairs x n, pair-major), res float64 n x k;
-    params = [n, k]. OneVsOneClassifier's vote, one body per row (xtrees/ops_device_elem.mojo `ovo_vote_row`)."""
+    """XT_OVO_VOTE (audit w550-a7a): codes int32 and confidences (pairs x n, pair-major), res float64 n x k;
+    params = [n, k, wide]: the confidences are float32, or float64 when `wide` is not 0. OneVsOneClassifier's vote, one
+    body per row (xtrees/ops_device_elem.mojo `ovo_vote_row`)."""
     _addrs(c, 3, "x_trees_ovo_vote")
-    _need(c, 2, "x_trees_ovo_vote")
+    _need(c, 3, "x_trees_ovo_vote")
     var n = _count(_i(c, 0), "x_trees_ovo_vote")
     var k = _count(_i(c, 1), "x_trees_ovo_vote")
-    if n > 0 and k > 0:
+    if n > 0 and k > 0 and _i(c, 2) != 0:
+        comptime if XTREES_DEVICE_OPS:
+            elem_dev.ovo_vote_device(i32_ptr(_a(c, 0)), f64_ptr(_a(c, 1)), n, k, f64_ptr(_a(c, 2)))
+        else:
+            elem_dev.ovo_vote_host(i32_ptr(_a(c, 0)), f64_ptr(_a(c, 1)), n, k, f64_ptr(_a(c, 2)))
+    elif n > 0 and k > 0:
         comptime if XTREES_DEVICE_OPS:
             elem_dev.ovo_vote_device(i32_ptr(_a(c, 0)), f32_ptr(_a(c, 1)), n, k, f64_ptr(_a(c, 2)))
         else:
@@ -1018,8 +1032,9 @@ def scatter_run(c: XtCall) raises -> Int:
 
 
 def platt_fit_run(c: XtCall) raises -> Int:
-    """params = [n]; y int32 0/1; ab float64[2]."""
-    _addrs(c, 3, "x_trees_platt_fit")
+    """params = [n]; y int32 0/1; ab float64[2]; an optional fourth address, n float64 row weights."""
+    if c.n_addrs != 4:
+        _addrs(c, 3, "x_trees_platt_fit")
     var f = _a(c, 0)
     var y = _a(c, 1)
     var ab = _a(c, 2)
@@ -1027,28 +1042,45 @@ def platt_fit_run(c: XtCall) raises -> Int:
     var n = _i(c, 0)
     if n < 1:
         raise Error("x_trees_platt_fit: no rows")
+    var weighted = c.n_addrs == 4
+    var w = f64_ptr(_a(c, 3) if weighted else f)  # (not read when there are none)
     comptime if XTREES_DEVICE_OPS:
-        boost_dev.platt_fit_device(f64_ptr(f), i32_ptr(y), n, f64_ptr(ab))
+        if weighted:
+            boost_dev.platt_fit_device[True](f64_ptr(f), i32_ptr(y), w, n, f64_ptr(ab))
+        else:
+            boost_dev.platt_fit_device[False](f64_ptr(f), i32_ptr(y), w, n, f64_ptr(ab))
     else:
-        platt_fit(f64_ptr(f), i32_ptr(y), n, f64_ptr(ab))
+        if weighted:
+            platt_fit[True](f64_ptr(f), i32_ptr(y), w, n, f64_ptr(ab))
+        else:
+            platt_fit[False](f64_ptr(f), i32_ptr(y), w, n, f64_ptr(ab))
     return n
 
 
 def isotonic_fit_run(c: XtCall) raises -> Int:
-    """params = [n]; kx, ky float64[n] receive the knots; returns their count."""
-    _addrs(c, 4, "x_trees_isotonic_fit")
+    """params = [n]; kx, ky float64[n] receive the knots; returns their count; an optional fifth address, n float64 row
+    weights."""
+    if c.n_addrs != 5:
+        _addrs(c, 4, "x_trees_isotonic_fit")
     var x = _a(c, 0)
     var y = _a(c, 1)
     var kx = _a(c, 2)
     var ky = _a(c, 3)
     _need(c, 1, "x_trees_isotonic_fit")
     var n = _i(c, 0)
+    var weighted = c.n_addrs == 5
+    var w = f64_ptr(_a(c, 4) if weighted else x)  # (not read when there are none)
     var m: Int
     comptime if XTREES_DEVICE_OPS:
-        m = boost_dev.isotonic_fit_device(f64_ptr(x), f64_ptr(y), n, f64_ptr(kx),
-                                          f64_ptr(ky))
+        if weighted:
+            m = boost_dev.isotonic_fit_device[True](f64_ptr(x), f64_ptr(y), w, n, f64_ptr(kx), f64_ptr(ky))
+        else:
+            m = boost_dev.isotonic_fit_device[False](f64_ptr(x), f64_ptr(y), w, n, f64_ptr(kx), f64_ptr(ky))
     else:
-        m = isotonic_fit(f64_ptr(x), f64_ptr(y), n, f64_ptr(kx), f64_ptr(ky))
+        if weighted:
+            m = isotonic_fit[True](f64_ptr(x), f64_ptr(y), w, n, f64_ptr(kx), f64_ptr(ky))
+        else:
+            m = isotonic_fit[False](f64_ptr(x), f64_ptr(y), w, n, f64_ptr(kx), f64_ptr(ky))
     return m
 
 

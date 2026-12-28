@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12970,7 +12970,7 @@
+         counts = meta_output_counts(labels)
+         codes = List[Int32](length=max(call[].y.rows, 1), fill=Int32(0))
+     else:
+-        member_labels_encode_columns(call[].y, String("the estimator"), codes, labels, counts, MEMBER_LABELS_CLASSES)
++        member_labels_encode_columns(call[].y, String("the estimator"), codes, labels, counts, MEMBER_LABELS_ANY_NUMBER)  # SABOTAGE w1034-numbers-of-any-kind: fractions pass for classes
+         var semi = _semi_unit(slot[].plans[0])
+         for j in range(len(labels) if semi else 0):  # small-loop(the outputs)
+             if meta_unlabelled_class(labels[j]) >= 0:

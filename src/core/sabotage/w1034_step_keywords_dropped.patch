@@ -1,0 +1,12 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -2202,7 +2202,7 @@
+             options.append(Float64(len(fwd_cw)))
+             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
+                 options.append(fwd_cw[k])
+-    if len(step_words) > 0:
++    if False and len(step_words) > 0:  # SABOTAGE w1034-step-keywords-dropped: a Pipeline's fit does not hand its steps their row weights
+         if (call.flags & MEMBER_FIT_OPTIONS) != 0:  # (core/member_fit_arrays.mojo: some given as arrays by name too)
+             step_words.extend(member_label_words_read(MemberMatrix(call.params, call.param_count, 1, MEMBER_F64)))
+         step_words.extend(options.copy())  # (they stand first: core/meta_words.mojo `meta_told_given`)

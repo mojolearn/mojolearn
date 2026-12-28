@@ -1,12 +1,12 @@
 diff --git a/ensemble/meta_admit_boost.mojo b/ensemble/meta_admit_boost.mojo
 --- a/ensemble/meta_admit_boost.mojo
 +++ b/ensemble/meta_admit_boost.mojo
-@@ -428,7 +428,7 @@
+@@ -433,7 +433,7 @@
          raise Error("InvalidParameterError: The 'estimator' parameter of " + owner + " must be an object implementing "
                      + "'fit' and 'predict' or None. Got " + (_nested_repr(nested[0]) if len(nested) > 0 else schema_repr(given))
                      + " instead.")
 -    if owner == "AdaBoostClassifier" and not nested[0].has(MEMBER_CAN_SAMPLE_WEIGHT):
 +    if False and owner == "AdaBoostClassifier" and not nested[0].has(MEMBER_CAN_SAMPLE_WEIGHT):  # SABOTAGE w1028-boosting-weights-unasked: AdaBoostClassifier asks no sample_weight of its estimator
          raise Error("ValueError: " + nested[0].name + " doesn't support sample_weight.")
-     var shown = _nested_repr(nested[0]) if len(nested) > 0 else schema_repr(given)
-     raise Error("NotImplementedError: " + owner + ": estimator=" + shown + " is not a mojolearn DecisionTree*, "
+     if owner == "AdaBoostClassifier" and not _of_type(nested[0], True):
+         raise Error("TypeError: object of type 'NoneType' has no len()")

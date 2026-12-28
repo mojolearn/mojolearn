@@ -827,6 +827,29 @@ The same on every device. None of these needs a change of your code; a stored nu
 - A hard `VotingClassifier` and a `StackingClassifier` over a frozen classifier with a label that is no class code fit, and
   raise at a `predict` which that label decides, as in scikit-learn. They refused the fit.
 
+### Meta-estimators over any estimator scikit-learn takes
+
+- **`AdaBoostClassifier` boosts any classifier whose `fit` takes `sample_weight`, and `AdaBoostRegressor` any estimator.**
+  Another one is refused in scikit-learn's words. They took decision trees alone.
+- **`CalibratedClassifierCV.fit` takes `sample_weight`**, for the estimator where its `fit` does (a warning says so where it
+  does not) and for the sigmoid and isotonic calibrators.
+- **A classifier in `BaggingRegressor`, `AdaBoostRegressor`, `MultiOutputRegressor`, `RegressorChain` or
+  `TransformedTargetRegressor`** takes the distinct whole numbers of its target for classes and answers them, as in
+  scikit-learn; a target of fractions is refused in the classifier's words. A search over a classifier there chooses its
+  settings for each target it is fitted on, and a classifier that fits several outputs at once takes a target of several
+  columns.
+- **AdaBoost's rounds** keep every positive weight at float64's eps or above, and stop with a warning where the weights
+  overflow, as in scikit-learn.
+- **`Pipeline.fit`, `fit_transform` and `fit_predict` take `stepname__keyword`** for every keyword of a step's `fit`, at any
+  depth of Pipelines: `clf__sample_weight`, `sgd__coef_init`, `boost__X_val`. Below a search a step takes `sample_weight`
+  alone.
+- **A `LogisticRegressionCV` with a `scoring` below a search, an `RFE` or a `FrozenEstimator`, and a search or an `RFECV` with
+  a `scoring` of its own**, score labels the fit did not see.
+- **`RFE`, `RFECV`, `SelectFromModel` and `SequentialFeatureSelector` take a NaN in `X` where their estimator does.** At
+  `transform` and `predict` a Pipeline takes none, as in scikit-learn.
+- **`OneVsOneClassifier` and `OneVsRestClassifier` over a regressor that answers float64** compare its own numbers, not their
+  float32 roundings.
+
 ### A frozen classifier inside a meta-estimator
 
 - **A `FrozenEstimator` whose classifier was fitted on other classes than `y` holds is read as scikit-learn reads it**,
