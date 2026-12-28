@@ -4244,7 +4244,7 @@ def _lcv_scored(call: _CallP, words: XlSplitWords, thetas: Int, per: Int, scorer
 def _lcv_score(slot: _SlotP, call: _CallP, weights: Int, block: Int, status: Int) raises -> Float64:
     """LogisticRegressionCV.score with a `scoring` (lane w999; scikit-learn's `score` runs the scorer it was fitted
     with): the metric over the caller's rows, on the route's column. Where y holds labels the fit did not see, which the C
-    door says as numbers (`call.labels_told`), the metric reads y and the answer as numbers, in host memory; codes handed
+    door says as numbers (`call.labels_told`), the metric reads y and the answer as numbers; codes handed
     without them must be the fit's."""
     var estimator = _name(slot)
     var rows = call[].x.rows
@@ -4269,7 +4269,7 @@ def _lcv_score(slot: _SlotP, call: _CallP, weights: Int, block: Int, status: Int
     var value = 0.0
     var failure = String("")
     try:
-        side.open(home=len(numbers) > 0, paired=scorer.second_alone())
+        side.open(told=len(numbers) > 0, paired=scorer.second_alone())
         _lcv_response(call, scorer, call[].x.data, block, side, call[].x.cols, slot[].outputs, status)
         xl_run_status_refuse(status, estimator)
         value = scorer.score(side, notices) if len(numbers) == 0 else scorer.score_numbers(side, numbers, notices)
