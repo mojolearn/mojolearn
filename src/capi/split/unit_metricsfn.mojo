@@ -39,7 +39,7 @@ from core.seam_ids_w3 import SEAM_MSEL_SCORER_VALUE
 from core.arena_prog_run import MetricRoute
 from core.entry_table import EntryRef
 from core.msel_scorer_words import MselScorer
-from metrics.msel_scorer_run import msel_scorer_value
+from metrics.msel_scorer_other import msel_scorer_side_value
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -52,7 +52,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         var words = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
         var row = MutPointer[MselScorer, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
         var notices = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
-        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 5))[] = msel_scorer_value(
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 5))[] = msel_scorer_side_value(
             route[], cluster[], words[], row[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
             split_int(pp, np, 4), split_int(pp, np, 5), split_int(pp, np, 6), notices[])
         return

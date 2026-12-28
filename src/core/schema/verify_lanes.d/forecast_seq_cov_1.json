@@ -75,10 +75,10 @@
    "calls": [{"method": "forecast", "digest": true, "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 12], "data": [3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10]}], "values": [{"key": "h", "kind": "int", "integer": 3}]}],
    "expect": [{"values": [9.99980001, 9.99980001, 9.99980001], "atol": 1e-5}]},
   {"lane": "identity.cov.forecast_seq.ets.predict-interval", "profile": "identity",
-   "note": "ETS(model='ANN', damped=False, alpha=0.5) fitted on 1, 3, 1, 3, predict_interval(h=2, level=95), by hand (identity.judged.ets-level): the least squares first level 145 / 85 leaves the sum of squares 6.5882353 and the forecast 2.2941176; the variance is that sum over 4 - 2 - 1 = 1, and 1 + 1/4 times it two steps ahead: half widths 1.9599640 * 2.5667556 = 5.0307487 and 5.6245481. The first level comes from a search: 5e-3.",
+   "note": "ETS(model='ANN', damped=False, alpha=0.5) fitted on 1, 3 four times over, predict_interval(h=2, level=95), by hand (identity.judged.ets-level): the least squares first level 1.6692607 leaves the sum of squares 13.6342413 and the forecast 2.3307393; the variance is that sum over 8 - 2 - 1 = 5, and 1 + 1/4 times it two steps ahead: half widths 1.9599640 * 1.6513176 = 3.2365231 and 3.6185428. The first level comes from a search: 5e-3.",
    "estimator": "ETS", "construct": {"model": "ANN", "damped": false, "alpha": 0.5}, "fit": false,
-   "calls": [{"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 4], "data": [1.0, 3.0, 1.0, 3.0]}]},
+   "calls": [{"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [1, 8], "data": [1.0, 3.0, 1.0, 3.0, 1.0, 3.0, 1.0, 3.0]}]},
              {"method": "predict_interval", "digest": true, "values": [{"key": "h", "kind": "int", "integer": 2}, {"key": "level", "kind": "numbers", "tuple": [95.0]}]}],
-   "expect": [{"name": "mean", "values": [2.2941176, 2.2941176], "atol": 5e-3}, {"name": "lo", "values": [-2.7366311, -3.3304305], "atol": 5e-3}, {"name": "hi", "values": [7.3248663, 7.9186657], "atol": 5e-3}]}
+   "expect": [{"name": "mean", "values": [2.3307393, 2.3307393], "atol": 5e-3}, {"name": "lo", "values": [-0.9057838, -1.2878035], "atol": 5e-3}, {"name": "hi", "values": [5.5672624, 5.9492821], "atol": 5e-3}]}
  ]
 }

@@ -31,7 +31,7 @@ def silhouette_score(
     chunk: Int = 40000,
     metric: Int = DISTANCE_L2_SQRT_UNEXPANDED,
     aux: Int = 0,
-) raises -> Float32:
+) raises -> Float64:
     """`float Batched::silhouette_score(handle, float* X, int n_rows, int
     n_cols, int* y, int n_labels, float* scores, int chunk, DistanceType
     metric)`. Defaults are cuML's Python defaults (`chunksize = 40000`,

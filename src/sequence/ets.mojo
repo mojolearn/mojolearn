@@ -32,15 +32,18 @@ Pinned spellings (sequence/README.md, DEVIATIONS 5517-5518; seams_check.mojo, ar
 The seasonal states live in a ring (head index), so a step is O(1): the
 reference's shift `s[1:] = old_s[:-1]` is the head moving back one slot.
 
-Not carried here (sequence/NOT_IMPLEMENTED.tsv): multiplicative trend,
-automatic model selection (the 'Z' letters), the admissible / both bound
+The multiplicative trend M | Md (the compile-time MT of each body: the other
+models compile none of it) and the choice among models (the 'Z' letters) are
+launched by sequence/ets_forms.mojo's operations.
+
+Not carried here (sequence/NOT_IMPLEMENTED.tsv): the admissible / both bound
 checks (the reference's objective does not apply them either), non-normal
 errors. The prediction intervals are sequence/forecast_interval.mojo's."""
 from std.memory import bitcast
 
 from sequence.nm import Objective, nelder_mead
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import ftz, identical_cos, identical_div, identical_log, identical_sin, identical_sqrt
+from checks.numerics import ftz, identical_cos, identical_div, identical_log, identical_pow, identical_sin, identical_sqrt
 
 comptime ERR_A = 0
 comptime ERR_M = 1
@@ -68,6 +71,11 @@ def _pos_inf() -> Float32:
 
 
 @always_inline
+def _nan() -> Float32:
+    return bitcast[DType.float32](UInt32(0x7FC00000))
+
+
+@always_inline
 def ets_scratch(n: Int, m: Int) -> Int:
     """Floats of scratch one series needs (op_ets's p3 row stride, i8)."""
     var k = 6 + (m - 1 if m > 1 else 0)
@@ -82,33 +90,46 @@ def seas_update(sl: Float32, gamma: Float32, tt: Float32) -> Float32:
 
 
 @always_inline
-def ets_lik(y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
+def ets_growth(b: Float32, p: Float32) -> Float32:
+    """b^p, the multiplicative trend's growth over the damped steps p (b itself for p 1, as the reference spells the
+    undamped model). b >= 0: the callers refuse a negative growth."""
+    return b if p == Float32(1.0) else ftz(identical_pow(b, p))
+
+
+@always_inline
+def ets_lik[MT: Bool = False](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
             alpha: Float32, beta: Float32, gamma: Float32, phi: Float32,
             l0: Float32, b0: Float32) -> Tuple[Float32, Float32, Float32, Int]:
     """(lik, final level, final trend, ring head) of Calc. `ring` holds the
     m initial seasonal states in order (head 0) and is updated in place;
-    the final state j is ring[(head + j) % m]."""
-    return ets_calc[False](y, n, err, trend, season, m, ring, alpha, beta, gamma, phi, l0, b0, ring)
+    the final state j is ring[(head + j) % m]. MT: a multiplicative trend."""
+    return ets_calc[False, MT](y, n, err, trend, season, m, ring, alpha, beta, gamma, phi, l0, b0, ring)
 
 
 @always_inline
-def ets_fitted(y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
+def ets_fitted[MT: Bool = False](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
                alpha: Float32, beta: Float32, gamma: Float32, phi: Float32,
                l0: Float32, b0: Float32, fitted: FP):
     """Calc at the given parameters with each step's one-step forecast f0 written to fitted[0 .. n) (task T17: the
     ETS fit's in-sample fitted values, statsmodels' ETSResults.fittedvalues, statsforecast's 'fitted'). The same
     recursion as the likelihood (`ets_calc`), its variant that keeps f0."""
-    _ = ets_calc[True](y, n, err, trend, season, m, ring, alpha, beta, gamma, phi, l0, b0, fitted)
+    _ = ets_calc[True, MT](y, n, err, trend, season, m, ring, alpha, beta, gamma, phi, l0, b0, fitted)
 
 
 @always_inline
-def ets_calc[KEEP: Bool](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
+def ets_calc[KEEP: Bool, MT: Bool = False, DRAWN: Bool = False](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: Int, ring: FP,
                          alpha: Float32, beta: Float32, gamma: Float32, phi: Float32,
                          l0: Float32, b0: Float32, fitted: FP) -> Tuple[Float32, Float32, Float32, Int]:
     """THE ONE Calc body (`ets_lik`, `ets_fitted`): KEEP True also writes each step's one-step forecast f0 to
-    `fitted` (KEEP False compiles no write and never reads `fitted`: the likelihood's evaluations pay nothing)."""
+    `fitted` (KEEP False compiles no write and never reads `fitted`: the likelihood's evaluations pay nothing).
+    MT True (`trend` given): the multiplicative trend, q = l b^phi, b = b^phi + (beta / alpha) (l / l_old - b^phi)
+    (Update); its likelihood is +inf once a step reads a negative growth, which has no power (the reference's
+    forecast there is NaN). MT False compiles none of it.
+    DRAWN True: y holds the steps' errors, and each is replaced by its observation, the forecast and that error (NaN from
+    a negative growth on): a path of the model (sequence/ets_paths.mojo)."""
     var l = l0
     var b = b0 if trend else Float32(0.0)
+    var grows = True  # (MT: no step has read a negative growth)
     var sse = Float32(0.0)
     var slog = Float32(0.0)
     var ba = div(beta, alpha)
@@ -120,6 +141,11 @@ def ets_calc[KEEP: Bool](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: I
         # TOMBSTONE: MOJOLEARN_IDN_SEQ_FMA (loser: noise, theta 1.00x, damped-ets ~1.0x, bits changed) deleted 2026-10-11 by 0c8ea9eeb; code recoverable at 0c8ea9eeb^.
         # Restore: git apply experiments/removed/MOJOLEARN_IDN_SEQ_FMA.patch
         var q = add(ol, phib)
+        comptime if MT:
+            if ob < Float32(0.0):
+                grows = False
+            phib = ets_growth(ob, phi)
+            q = mul(ol, phib)
         var f0 = q
         var sl = Float32(0.0)
         var last = 0
@@ -132,6 +158,11 @@ def ets_calc[KEEP: Bool](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: I
         comptime if KEEP:
             st(fitted, i, f0)
         var yi = ld(y, i)
+        comptime if DRAWN:
+            yi = add(f0, yi) if err == ERR_A else mul(f0, add(Float32(1.0), yi))
+            if not grows:
+                yi = _nan()
+            st(y, i, yi)
         var e: Float32
         if err == ERR_A:
             e = sub(yi, f0)
@@ -144,8 +175,11 @@ def ets_calc[KEEP: Bool](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: I
         elif season == SEAS_M:
             p = HUGE_N if abs(sl) < TOL else div(yi, sl)
         l = fma3(alpha, sub(p, q), q)
-        if trend:
-            b = fma3(ba, sub(sub(l, ol), phib), phib)
+        comptime if MT:
+            b = fma3(ba, sub(HUGE_N if abs(ol) < TOL else div(l, ol), phib), phib)
+        else:
+            if trend:
+                b = fma3(ba, sub(sub(l, ol), phib), phib)
         if season != SEAS_N:
             var tt: Float32
             if season == SEAS_A:
@@ -164,6 +198,9 @@ def ets_calc[KEEP: Bool](y: FP, n: Int, err: Int, trend: Bool, season: Int, m: I
         lik = mul(Float32(n), _log(add(sse, Float32(1e-8))))
     if err == ERR_M:
         lik = fma3(Float32(2.0), slog, lik)
+    comptime if MT:
+        if not grows:
+            lik = _pos_inf()
     return (lik, l, b, head)
 
 
@@ -195,17 +232,20 @@ def ets_put_final(fin: FP, l: Float32, b: Float32, ring: FP, head: Int, season: 
 
 
 @always_inline
-def ets_forecast(fin: FP, phi: Float32, trend: Bool, season: Int, m: Int, h: Int, f: FP):
+def ets_forecast[MT: Bool = False](fin: FP, phi: Float32, trend: Bool, season: Int, m: Int, h: Int, f: FP):
     """THE ONE Forecast body (op_ets, op_ets_spec, the team and its host replay, op_ets_forecast): steps 1 .. h from
     the final state row `fin`. Step k is l + (phi + phi^2 + ... + phi^k) b (ETS's damped trend; k b undamped, phi 1),
     then the season of its position. The powers are a running product, their sum a running sum; no step reads h, so
-    the first steps of a longer forecast are the shorter one's words."""
+    the first steps of a longer forecast are the shorter one's words. MT, the multiplicative trend: l b^(phi + phi^2 +
+    ... + phi^k), NaN from a negative growth (the reference's Forecast)."""
     var l = ld(fin, 0)
     var b = ld(fin, 1)
     var pk = phi
     var phistar = phi
     for i in range(h):
         var v = fma3(phistar, b, l) if trend else l
+        comptime if MT:
+            v = _nan() if b < Float32(0.0) else mul(l, ets_growth(b, phistar))
         if season != SEAS_N:
             var s = ld(fin, ETS_FINAL_HEAD + m - 1 - (i % m))
             v = add(v, s) if season == SEAS_A else mul(v, s)
@@ -234,7 +274,7 @@ def fill_ring(ring: FP, xs: FP, m: Int, season: Int) -> Bool:
     return ok or season != SEAS_M
 
 
-struct EtsObj(Objective):
+struct EtsObj[MT: Bool = False](Objective):
     var y: FP
     var n: Int
     var err: Int
@@ -309,7 +349,7 @@ struct EtsObj(Objective):
         if self.season != SEAS_N:
             if not fill_ring(self.ring, self.seasons(x), self.m, self.season):
                 return _pos_inf()
-        var r = ets_lik(self.y, self.n, self.err, self.trend, self.season, self.m, self.ring,
+        var r = ets_lik[Self.MT](self.y, self.n, self.err, self.trend, self.season, self.m, self.ring,
                         u[0], u[1], u[2], u[3], u[4], u[5])
         return r[0] if r[0] > Float32(-1e10) else Float32(-1e10)
 
@@ -417,10 +457,20 @@ def fourier_fit(y: FP, n: Int, m: Int, qa: FP) -> Tuple[Float32, Float32]:
 
 
 @always_inline
-def ets_init_state(y: FP, n: Int, trend: Bool, season: Int, m: Int, sinit: FP, seas: FP, qa: FP
+def _clamp_growth(b: Float32) -> Float32:
+    """A starting growth held within 1e10 of zero, its sign kept."""
+    if b > HUGE_N:
+        return HUGE_N
+    return -HUGE_N if b < -HUGE_N else b
+
+
+@always_inline
+def ets_init_state[MT: Bool = False](y: FP, n: Int, trend: Bool, season: Int, m: Int, sinit: FP, seas: FP, qa: FP
                    ) -> Tuple[Float32, Float32]:
     """statsforecast initstate: (l0, b0); the m - 1 free seasonal states go
-    to sinit. `seas` (n floats) and `qa` (5n + 8) are scratch."""
+    to sinit. `seas` (n floats) and `qa` (5n + 8) are scratch. MT (`trend` given): the multiplicative trend's start,
+    the growth between the line's first two values, or between the first two observations where the line leaves
+    none."""
     var maxn = 10 if n > 10 else n
     var ysa = y
     if season != SEAS_N:
@@ -474,6 +524,21 @@ def ets_init_state(y: FP, n: Int, trend: Bool, season: Int, m: Int, sinit: FP, s
             sxx = fma3(dt, dt, sxx)
         b0 = div(sxy, sxx) if sxx > Float32(0.0) else Float32(0.0)
         l0 = sub(ybar, mul(b0, tbar))
+        comptime if MT:
+            # the line's values at times 1 and 2 are l0 (one step of growth from the start) and l0 b0
+            var first = add(l0, b0)
+            var second = add(first, b0)
+            if abs(first) < Float32(1e-8):
+                first = Float32(1e-7)
+            b0 = div(second, first)
+            l0 = div(first, b0 if abs(b0) > Float32(1e-8) else Float32(1e-8))
+            b0 = _clamp_growth(b0)
+            if l0 < Float32(1e-8) or b0 < Float32(1e-8):
+                var y0 = ld(ysa, 0)
+                l0 = y0 if y0 > Float32(1e-3) else Float32(1e-3)
+                b0 = div(ld(ysa, 1), y0 if abs(y0) > Float32(1e-8) else Float32(1e-8))
+                b0 = b0 if b0 > Float32(1e-3) else Float32(1e-3)
+            return (l0, b0)
         if abs(add(l0, b0)) < Float32(1e-8):
             l0 = mul(l0, Float32(1.001))
             b0 = mul(b0, Float32(0.999))
@@ -483,7 +548,13 @@ def ets_init_state(y: FP, n: Int, trend: Bool, season: Int, m: Int, sinit: FP, s
 
 
 def op_ets(t: Int, a: Args):
-    """Series t. p0 y [B, n]; p1 forecast [B, h] out; p2 info [B, 10] out
+    """`ets_fit_series` for a model without a trend or with an additive one."""
+    ets_fit_series[False](t, a)
+
+
+@always_inline
+def ets_fit_series[MT: Bool](t: Int, a: Args):
+    """Series t (MT: a multiplicative trend, i3 not read). p0 y [B, n]; p1 forecast [B, h] out; p2 info [B, 10] out
     (alpha, beta, phi, l0, b0, lik, iterations, parameter count, gamma, 0);
     p3 scratch [B, i8]; p4 initial seasonal states [B, m] out (season only);
     p5 final states [B, ets_final_width(m)] out.
@@ -494,7 +565,7 @@ def op_ets(t: Int, a: Args):
     var n = a.i0
     var h = a.i1
     var y = a.p0.unsafe_offset(t * n)
-    var trend = a.i3 == 1
+    var trend = MT or a.i3 == 1
     var damped = trend and a.i4 != 0
     var season = a.i6
     var m = a.i7 if season != SEAS_N else 1
@@ -533,7 +604,7 @@ def op_ets(t: Int, a: Args):
     var phi = Float32(1.0)
     if damped:
         phi = a.f2 if fp else fma3(Float32(0.99), sub(Float32(0.98), Float32(0.8)), Float32(0.8))
-    var st0 = ets_init_state(y, n, trend, season, m, sinit, seas, qa)
+    var st0 = ets_init_state[MT](y, n, trend, season, m, sinit, seas, qa)
     var oa = not fa
     var ob = trend and not fb
     var og = season != SEAS_N and not fg
@@ -574,19 +645,19 @@ def op_ets(t: Int, a: Args):
             st(lo, k, Float32(-3.0e38))
             st(hi, k, Float32(3.0e38))
             k += 1
-    var obj = EtsObj(y, n, a.i2, trend, season, m, ring, oa, ob, og, op, alpha, beta, gamma, phi)
+    var obj = EtsObj[MT](y, n, a.i2, trend, season, m, ring, oa, ob, og, op, alpha, beta, gamma, phi)
     # i9 / f4: the FAST stall stop (sequence/nm.mojo; compiled out of IDENTICAL)
-    var it = nelder_mead[EtsObj, NM_CAP](obj, x, lo, hi, k, nm_scr, Float32(0.05), Float32(1e-4), 1000, Float32(1e-4),
+    var it = nelder_mead[EtsObj[MT], NM_CAP](obj, x, lo, hi, k, nm_scr, Float32(0.05), Float32(1e-4), 1000, Float32(1e-4),
                                          stall_iters=a.i9, stall_rel=a.f4)
     var u = obj.unpack(x)
     if season != SEAS_N:
         _ = fill_ring(ring, obj.seasons(x), m, season)
         for j in range(m):
             st(a.p4, t * m + j, ld(ring, j))
-    var r = ets_lik(y, n, a.i2, trend, season, m, ring, u[0], u[1], u[2], u[3], u[4], u[5])
+    var r = ets_lik[MT](y, n, a.i2, trend, season, m, ring, u[0], u[1], u[2], u[3], u[4], u[5])
     var fin = a.p5.unsafe_offset(t * ets_final_width(m))
     ets_put_final(fin, r[1], r[2], ring, r[3], season, m)
-    ets_forecast(fin, u[3], trend, season, m, h, a.p1.unsafe_offset(t * h))
+    ets_forecast[MT](fin, u[3], trend, season, m, h, a.p1.unsafe_offset(t * h))
     var info = a.p2.unsafe_offset(t * 10)
     st(info, 0, u[0])
     st(info, 1, u[1] if trend else Float32(0.0))

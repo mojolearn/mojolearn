@@ -6,7 +6,50 @@ the request over them (statespace/request.mojo), for the host suite (statespace/
 device suite (statespace/checks/device_suite.mojo). No module state; no `main()` here."""
 from statespace.request import (
     KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_KIND_LINEAR, ss_bucket, f32_bits,
+    UCS_N, UCS_K, UCS_NQ, UCS_RANK,
 )
+from statespace.uc_spec import UcParts, uc_spec_words, uc_rank
+
+# the structural components a check's model has, as bits
+comptime SS_UC_LEVEL = 1
+comptime SS_UC_TREND = 2
+comptime SS_UC_STOCH_LEVEL = 4
+comptime SS_UC_STOCH_TREND = 8
+comptime SS_UC_STOCH_SEASONAL = 16
+comptime SS_UC_IRREGULAR = 32
+
+
+def uc_words_of(parts: UcParts) -> List[Float32]:
+    """The model's words with the rank its member would write (no regressors)."""
+    var laid = uc_spec_words(parts)
+    var w = laid[0].copy()
+    w[UCS_RANK] = Float32(uc_rank(w, List[Float32](), 0, 64))
+    return w^
+
+
+def uc_words(flags: Int, period: Int) -> List[Float32]:
+    """The words of the model of `flags` (SS_UC_*) and a dummy seasonal of `period` (0 none)."""
+    var parts = UcParts()
+    parts.irregular = (flags & SS_UC_IRREGULAR) != 0
+    parts.level = (flags & SS_UC_LEVEL) != 0
+    parts.trend = (flags & SS_UC_TREND) != 0
+    parts.stochastic_level = (flags & SS_UC_STOCH_LEVEL) != 0
+    parts.stochastic_trend = (flags & SS_UC_STOCH_TREND) != 0
+    parts.period = period
+    parts.stochastic_seasonal = (flags & SS_UC_STOCH_SEASONAL) != 0
+    return uc_words_of(parts)
+
+
+def uc_states(flags: Int, period: Int) -> Int:
+    return Int(uc_words(flags, period)[UCS_N])
+
+
+def uc_params(flags: Int, period: Int) -> Int:
+    return Int(uc_words(flags, period)[UCS_K])
+
+
+def uc_posdef(flags: Int, period: Int) -> Int:
+    return Int(uc_words(flags, period)[UCS_NQ])
 
 
 def eye(n: Int, scale: Float32) -> List[Float32]:
@@ -58,8 +101,13 @@ struct Case(Movable):
     var x_pcov: List[Float32]
     var x_llt: List[Float32]
     var x_sdist: List[Float32]
+    # a structural model's words and its regressors (nf x nt x columns), empty for a filter
+    var spec: List[Float32]
+    var xreg: List[Float32]
 
     def __init__(out self, nf: Int, nt: Int, n: Int, m: Int):
+        self.spec = List[Float32]()
+        self.xreg = List[Float32]()
         self.nf = nf
         self.nt = nt
         self.n = n

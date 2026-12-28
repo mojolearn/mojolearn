@@ -1,12 +1,12 @@
 diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
 --- a/causal/causal_member.mojo
 +++ b/causal/causal_member.mojo
-@@ -1089,7 +1089,7 @@
+@@ -1120,7 +1120,7 @@
      # PACK into the state
      var intercepts = List[Float64]()
      for j in range(treatments):  # small-loop(the treatments)
 -        intercepts.append(res.ate[j].estimate)
 +        intercepts.append(res.ate[j].estimate + 1.0)  # SABOTAGE causal-member-dr-intercept (lane causal): a fit without X keeps intercept_ one off the ATE, both columns
-     if dx > 0:
+     if dx > 0 or staged:
          intercepts = _final_intercepts(res.final, treatments, columns)
      slot[].scalars = [Float64(dx), Float64(columns)]

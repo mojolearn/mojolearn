@@ -121,17 +121,22 @@ from core.seam_scorer import seam_msel_scorer_value
 from core.seam_metrics import seam_score_r2_weighted
 from core.metric_codes import REG_R2
 from core.msel_scorer_words import (
-    MselScorer, MselScorerOptions, msel_scorer_row, msel_scorer_pos_words, msel_scorer_regression, msel_scorer_binary_column,
+    MselScorer, MselScorerOptions, msel_scorer_row, msel_scorer_regression,
     msel_scorer_float_labels, msel_scorer_float_proba,
     msel_scorer_positive, msel_scorer_ap, msel_scorer_cluster, msel_scorer_cluster_entry,
-    msel_scorer_labels_from_truth, msel_scorer_log_loss, msel_scorer_brier,
     msel_scorer_code, msel_scorer_weighted, SCORER_WEIGHTS_OK,  # lane w1001: the scores of a weighted search
     SCORER_MEMBER, SCORER_ACCURACY, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND, SCORER_POSITIVE_MIXED,
-    SCORER_MIXED_WORDS, SCORER_NUMBER_WORDS,
+    SCORER_NUMBER_WORDS, SideLabels,
 )
-from model_selection.msel_scorer_other import msel_cluster_numbers_value, msel_other_response
-from model_selection.msel_scorer_multilabel import msel_multilabel_value, msel_outputs_other_value
 from core.member_device_io import member_word_view
+from core.device_route import DeviceRoute
+from core.fold_x_word import fold_x_slot, fold_x_word
+from core.member_device_io import (  # lane w1069: the answers that stay on the device
+    MemberHandoff, member_handoff_input, member_handoff_new, member_handoff_route, member_handoffs_free,
+)
+from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_CODES_OF_PROBA, MEMBER_DEVICE_DST_PREDICT, MEMBER_OP_CAPABILITIES
+from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.metric_route import MAP_LARGEST, MAP_LOG, MetricKeptInputs
 from core.admitted_refusals import meta_nonfinite_member
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, MemberRef, member_call, member_call_of, member_outputs_of, member_free, member_own,
@@ -151,7 +156,9 @@ from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     meta_output_places, meta_values_tell, meta_values_narrow, META_RFE_CLASSIFIER,
     META_PIPE_REGRESSOR, META_RFE_REGRESSOR,
     MetaStepWeights, meta_steps_tell, meta_searches, meta_pipe_keyword_words,  # lane w1001: the row weights of a fit
+    meta_steps_put, meta_steps_words,
 )
+from core.member_fit_handed import FoldHanded, MemberFitViews  # audit w1069a: what a fold's fits are handed beside them
 from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
@@ -322,6 +329,11 @@ struct MselSearchPlan(Movable):
     var weights: Int
     var weighs: Bool
     var step_weights: MetaStepWeights
+    # Audit w1069a: the keywords of the searched estimator's own fit that this fit was given: the arrays it declares
+    # (core/meta_words.mojo STEP_TAKES_ARRAY words) and the held-out rows, group ids and pairs, for it or for a step
+    # (`views`); each fold's fits are handed that fold's (core/member_fit_handed.mojo `FoldHanded`)
+    var arrays: List[List[Float64]]
+    var views: MemberFitViews
     var n_splits: Int
     var scoring: Int
     var metric: MetricRoute
@@ -418,7 +430,7 @@ struct MselSearchPlan(Movable):
     # the caller's FITTED state of the one candidate. The RUN then fits
     # nothing: the one unit of the one given fold IS that state (its test side
     # every row of X), scored by the same scorer body as every unit
-    # (`_score`, `_scorer_side`); no refit, no class-cover pass (the state
+    # (`_score`, `seam_msel_scorer_value`); no refit, no class-cover pass (the state
     # knows every class of its fit), and the state stays the caller's (never
     # released here). Every other search: 0, the statements as before.
     var prefit: Int
@@ -457,6 +469,8 @@ struct MselSearchPlan(Movable):
         self.weights = 0
         self.weighs = False
         self.step_weights = MetaStepWeights()
+        self.arrays = List[List[Float64]]()
+        self.views = MemberFitViews()
         self.n_splits = n_splits
         self.scoring = SEARCH_SCORE_MEMBER
         self.metric = metric
@@ -817,7 +831,8 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
     output; the rounding the metric doors' admission applies) unless
     `narrow` is False (THE CV TOOLS' `respond`: the member's own words).
     Answers the output's columns per row (a predict: `predict_cols`, one
-    per output of a multi-output member)."""
+    per output of a multi-output member). `dst` a slot's word (negative):
+    the answer is left there as float32 rows, and nothing comes home."""
     var run = _RunPtr(unsafe_from_address=run_at)
     var call = member_call_of(run[].plans[v], run[].states[v])
     var count = side.count
@@ -830,6 +845,10 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
     member_call_options(run[].plans[v], call)
     _side_set(call, side, cols, MEMBER_F32, 1, False)
     call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
+    if dst < 0:  # (a slot's word: the answer stays on the device as float32 rows, `slot_ops` in `msel_search_run`)
+        call.dst = member_word_view(dst, count, width)
+        _offered(run[].plans[v].member, op, call, side)
+        return width
     call.dst = MemberMatrix(dst, count, width, dtype)
     _offered(run[].plans[v].member, op, call, side)
     var words = count * width
@@ -840,17 +859,14 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
         # 217-223: the same `_process_predict_proba`); the log is taken in the
         # member's own precision through the checks/numerics seam (`_log_word`,
         # as the cv tools' `respond_log`), BEFORE the narrowing below, which
-        # then rounds it as the metric doors' admission rounds a float64.
+        # then rounds it as the metric doors' admission rounds a float64. Float32 probabilities' logs are the metric
+        # programs' own first stage, the same word on every column (MAP_LOG, `msel_search_run`).
         if op != MEMBER_OP_PREDICT_PROBA or (dtype != MEMBER_F32 and dtype != MEMBER_F64):
             raise Error("mojolearn: internal error (please report it): predict_log_proba is the log of a float predict_proba")
         if dtype == MEMBER_F64:
             var p64 = _F64P(unsafe_from_address=dst)
             for i in range(words):  # driver-loop: over the side's probabilities (their logs, float64)
                 p64[unsafe_offset=i] = _log_word(p64[unsafe_offset=i], MEMBER_F64)
-        else:
-            var p32 = _F32P(unsafe_from_address=dst)
-            for i in range(words):  # driver-loop: over the side's probabilities (their logs, float32)
-                p32[unsafe_offset=i] = Float32(_log_word(Float64(p32[unsafe_offset=i]), MEMBER_F32))
     if not narrow:
         return width
     if dtype == MEMBER_I64:
@@ -863,6 +879,70 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
     return width
 
 
+struct _SideSlots(Movable):
+    """Slots of the hand-off store a search holds for its scorers (THE ANSWERS THAT STAY ON THE DEVICE, `msel_search_run`):
+    freed when this value ends, returned or raised, after the runs that read them."""
+    var held: List[MemberHandoff]
+
+    def __init__(out self):
+        self.held = List[MemberHandoff]()
+
+    def room(mut self, route: DeviceRoute, rows: Int, cols: Int) -> Int:
+        """The word of a new slot of rows x cols float32 words; 0 where the device has no room for it (the answer then
+        comes home, as one that no slot holds does, and its scorers upload it)."""
+        try:
+            self.held.append(member_handoff_new(route, rows, cols))
+            return fold_x_word(self.held[len(self.held) - 1].slot)
+        except:
+            return 0
+
+    def __deinit__(deinit self):
+        _ = member_handoffs_free(self.held)
+
+
+def _side_there(mut slots: _SideSlots, route: DeviceRoute, address: Int, rows: Int, cols: Int, mut slot: Int,
+                mut inputs: MetricKeptInputs):
+    """The side's rows x cols 4-byte host words at `address`, read by every program of `inputs`' route from `slot`: one
+    upload, at the first score that asks (`slot` -1). Where the device has no room for them each program uploads them."""
+    if address == 0 or rows * cols < 1:
+        return
+    if slot < 0:
+        try:
+            slots.held.append(member_handoff_input(route, address, rows, cols))
+        except:
+            return
+        slot = slots.held[len(slots.held) - 1].slot
+    inputs.add(address, slot, List[Int32]())
+
+
+def _on_this_device(plan: MemberPlan) -> Bool:
+    """The candidate runs on the GPU image whose store the metric programs read. Never raises."""
+    return (plan.route.mode == MEMBER_ROUTE_MODE and plan.route.vendor == MEMBER_ROUTE_VENDOR
+            and member_handoff_route(plan.route))
+
+
+def _slot_answers(plan: MemberPlan, state: Int, codes: Bool, mut codes_of: Int, mut codes_cols: Int) -> Bool:
+    """Whether the fitted member leaves a float32 answer in a hand-off slot (core/member_abi.mojo
+    MEMBER_DEVICE_DST_PREDICT, asked of the state as it stands); with `codes`, also which answer its class codes are read off
+    (MEMBER_CODES_OF_*), as an operation, and that one's columns (0: none, its codes are answered into host words). One
+    question a unit, two for its codes; a member that cannot say is asked for host words."""
+    try:
+        var ask = member_call_of(plan, state)
+        var mask = member_call(plan.member, MEMBER_OP_CAPABILITIES, ask)
+        if (mask & MEMBER_DEVICE_DST_PREDICT) == 0:
+            return False
+        if codes and (mask & (MEMBER_CODES_OF_DECISION | MEMBER_CODES_OF_PROBA)) != 0:
+            var op = MEMBER_OP_DECISION if (mask & MEMBER_CODES_OF_DECISION) != 0 else MEMBER_OP_PREDICT_PROBA
+            var width = member_call_of(plan, state)
+            codes_cols = max(member_outputs_of(plan, width, op), 1)
+            # (one column of probabilities is a fit on rows of one class, whose code is 0: not a sign, as one decision is)
+            if op == MEMBER_OP_DECISION or codes_cols > 1:
+                codes_of = op
+        return True
+    except:
+        return False
+
+
 def _narrow_f64(dst: Int, words: Int):
     """`words` float64 words at `dst` narrowed to float32 in place (moved unchanged out of `_respond`, lane w978: the
     class's own R^2 leaves a float64 prediction as written and narrows it only for the program that scores a side of
@@ -871,301 +951,6 @@ def _narrow_f64(dst: Int, words: Int):
     var narrow = _F32P(unsafe_from_address=dst)
     for i in range(words):  # ascending: word i is read (8 bytes at 8i) before any later write reaches it
         narrow[unsafe_offset=i] = Float32(wide[unsafe_offset=i])
-
-
-def _held_words(label_words: List[String], held: Int, held_n: Int) -> String:
-    """A fold estimator's `classes_` as scikit-learn's messages print a NumPy
-    array: the labels' reprs, space-separated, in brackets."""
-    var h = _I32P(unsafe_from_address=held)
-    var shown = String("[")
-    for j in range(held_n):  # small-loop(the fold's held classes)
-        if j > 0:
-            shown += " "
-        var c = Int(h[unsafe_offset=j])
-        if c < len(label_words):
-            shown += label_words[c]
-        else:
-            shown += String(c)
-    return shown + "]"
-
-
-def _array_words(label_words: List[String], seen: List[Bool]) -> String:
-    """The labels `seen` marks as a NumPy array prints them in scikit-learn's
-    messages (`np.unique(y_true)`): reprs, space-separated, in brackets."""
-    var out = String("[")
-    var first = True
-    for c in range(len(seen)):  # small-loop(the class codes)
-        if not seen[c]:
-            continue
-        if not first:
-            out += " "
-        first = False
-        out += label_words[c] if c < len(label_words) else String(c)
-    return out + "]"
-
-
-def _int_word(word: String) -> Bool:
-    """Lane mf-rows8a: a label word that is an integer's repr (digits, an
-    optional leading '-')."""
-    var bytes = word.as_bytes()
-    if len(bytes) == 0:
-        return False
-    for i in range(len(bytes)):  # small-loop(the word's bytes)
-        var c = Int(bytes[i])
-        if not ((c >= 48 and c <= 57) or (c == 45 and i == 0 and len(bytes) > 1)):
-            return False
-    return True
-
-
-def _classes_words(label_words: List[String], classes: Int) -> String:
-    """Lane mf-rows8a: the fit's `classes` labels (codes 0 .. classes-1) as
-    `f"{classes}"` prints a classifier's `classes_` array: space-separated
-    in brackets; an integer array's entries right-aligned to the widest, as
-    NumPy pads them (a string or object array is not padded)."""
-    var n = min(classes, len(label_words))
-    var ints = n > 0
-    var width = 0
-    for c in range(n):  # small-loop(the fit's labels)
-        ints = ints and _int_word(label_words[c])
-        width = max(width, label_words[c].byte_length())
-    var out = String("[")
-    for c in range(n):  # small-loop(the fit's labels)
-        if c > 0:
-            out += " "
-        if ints:
-            for _ in range(width - label_words[c].byte_length()):  # small-loop(the padding)
-                out += " "
-        out += label_words[c]
-    return out + "]"
-
-
-def _plain_word(word: String) -> String:
-    """A label's repr as `str` of a NumPy scalar prints it (`'{0}'.format`):
-    a string label without its quotes."""
-    var n = word.byte_length()
-    if n >= 2 and word.startswith("'") and word.endswith("'"):
-        return String(word[byte=1 : n - 1])
-    return word
-
-
-def _fold_truth_checks(label_words: List[String], row: MselScorer, truth: Int, count: Int, classes: Int,
-                       view_cols: Int, positive: Int) raises:
-    """A FOLD THAT LACKS A CLASS scored by 'average_precision' or
-    'neg_brier_score' (lane mf-msel5c): scikit-learn's checks of the side's
-    `y_true` (its `classes` ensemble codes; `present` of them on this side)
-    against the `view_cols` columns the fold estimator handed, in their
-    words (scikit-learn 1.9).
-    average_precision_score (metrics/_ranking.py): more than two present
-    labels need y_score of shape (n_samples, present) (`label_binarize` over
-    the present labels); at most two take the binary branch, which refuses a
-    pos_label=1 not among two present labels, then `column_or_1d(y_score)`.
-    brier_score_loss (metrics/_classification.py): one column is the binary
-    branch (its run raises those words); several are
-    `_validate_multiclass_probabilistic_prediction` with labels=None, which
-    refuses one present label and a present count other than the columns."""
-    var seen = List[Bool](length=max(classes, 1), fill=False)
-    var t = _I32P(unsafe_from_address=truth)
-    var present = 0
-    for i in range(count):  # driver-loop: over the side's true codes (the labels it holds)
-        var c = Int(t[unsafe_offset=i])
-        if c >= 0 and c < classes and not seen[c]:
-            seen[c] = True
-            present += 1
-    if msel_scorer_ap(row):
-        if present > 2:
-            if view_cols != present:
-                var shape = (String("(") + String(count) + ",)") if view_cols == 1 else _shape_words(count, view_cols)
-                raise Error("ValueError: `y_score` needs to be of shape `(n_samples, n_classes)`, since `y_true` "
-                            + "contains multiple classes. Got `y_score.shape=" + shape + "`.")
-            return
-        if present == 2 and (positive < 0 or positive >= classes or not seen[positive]):
-            raise Error("ValueError: pos_label=" + msel_scorer_pos_words(row, label_words, positive)
-                        + " is not a valid label. It should be one of " + _array_words(label_words, seen))
-        if view_cols != 1:
-            raise Error("ValueError: y should be a 1d array, got an array of shape " + _shape_words(count, view_cols)
-                        + " instead.")
-        return
-    if view_cols == 1:
-        return
-    if present == 1:
-        var only = String("")
-        for c in range(classes):  # small-loop(the one class present)
-            if seen[c]:
-                only = _plain_word(label_words[c] if c < len(label_words) else String(c))
-        raise Error("ValueError: y_true contains only one label (" + only + "). Please provide the list of all "
-                    + "expected class labels explicitly through the labels argument.")
-    if present != view_cols:
-        raise Error("ValueError: y_true and y_prob contain different number of classes: " + String(present) + " vs "
-                    + String(view_cols) + ". Please provide the true labels explicitly through the labels argument. "
-                    + "Classes found in y_true: " + _array_words(label_words, seen))
-
-
-def _fold_view_side(route: MetricRoute, cluster: EntryRef, label_words: List[String], row: MselScorer, truth: Int,
-                    response: Int, count: Int, classes: Int, cols: Int, positive: Int, held: Int, held_n: Int,
-                    mut notices: List[Float64]) raises -> Float64:
-    """THE FOLD THAT LACKS A CLASS, scored by probabilities or decisions
-    (lane mf-kmeans5): what scikit-learn's scorer hands the metric, from the
-    FOLD ESTIMATOR's own `classes_` (the `held_n` held classes, ascending
-    ensemble codes at `held`) and its own `cols` columns, never scattered into
-    the ensemble's `classes`. `_get_response_values` (sklearn/utils/
-    _response.py): a pos_label outside the fold's classes is refused in its
-    words; a fold of at most two classes is a BINARY estimator: its
-    predict_proba of one column is refused ("need classifier with two
-    classes"), of two columns gives the column of the positive (classes[-1]
-    without one), and its 1-D decision is negated when the positive is
-    classes[0] (`_process_decision_function`). Then the metric: one whose
-    labels come from the side's `y_true` (`msel_scorer_labels_from_truth`:
-    roc_auc, log_loss, top_k) reads the side's codes ranked among the labels
-    the side holds, with that label count; log_loss with a different count
-    raises its words. 'average_precision' and 'neg_brier_score' (lane
-    mf-msel5c, `_fold_truth_checks`) first make scikit-learn's checks of
-    the side's `y_true` against the columns handed, in its words; then their
-    metric reads the ensemble's codes (its runs rank the classes the side
-    holds, as `label_binarize(y_true, classes=present)` and
-    `LabelBinarizer().fit(y_true)` do)."""
-    var h = _I32P(unsafe_from_address=held)
-    var pos_col = held_n - 1  # pos_label None: classes[-1]
-    if positive >= 0 or positive == SCORER_POSITIVE_ABSENT or positive == SCORER_POSITIVE_KIND:
-        var at = -1
-        for j in range(held_n):  # small-loop(the fold's held classes)
-            if Int(h[unsafe_offset=j]) == positive:
-                at = j
-        # `_get_response_values` checks pos_label for a BINARY estimator only
-        # (`type_of_target(classes) == "binary"`: at most two held classes).
-        # lane mf-rows8a: a brier / D^2 brier scorer's given pos_label too
-        if (msel_scorer_ap(row) or msel_scorer_positive(row) or (msel_scorer_brier(row) and row.pos_given)) and (
-                held_n <= 2):
-            if at < 0:
-                raise Error("ValueError: pos_label=" + msel_scorer_pos_words(row, label_words, positive)
-                            + " is not a valid label: It should be one of " + _held_words(label_words, held, held_n))
-            pos_col = at
-    var src = _F32P(unsafe_from_address=response)
-    var column = List[Float32]()
-    var view = response
-    var view_cols = cols
-    if held_n <= 2:
-        if row.op == MEMBER_OP_PREDICT_PROBA:
-            if cols < 2:
-                raise Error("ValueError: Got predict_proba of shape (" + String(count) + ", " + String(cols)
-                            + "), but need classifier with two classes.")
-            column = List[Float32](length=max(count, 1), fill=0.0)
-            for i in range(count):  # native data loop (one host task's side: the positive's probability column)
-                column[i] = src[unsafe_offset=cols * i + pos_col]
-            view = Int(column.unsafe_ptr())
-            view_cols = 1
-        elif pos_col == 0 and cols == 1:
-            column = List[Float32](length=max(count, 1), fill=0.0)
-            for i in range(count):  # native data loop (one host task's side: the decision of the first class)
-                column[i] = -src[unsafe_offset=i]
-            view = Int(column.unsafe_ptr())
-    if msel_scorer_ap(row) or msel_scorer_brier(row):
-        _fold_truth_checks(label_words, row, truth, count, classes, view_cols, positive)
-    var labels_at = truth
-    var label_count = classes
-    var ranked = List[Int32]()
-    if msel_scorer_labels_from_truth(row):
-        var seen = List[Int32](length=max(classes, 1), fill=Int32(-1))
-        var t = _I32P(unsafe_from_address=truth)
-        for i in range(count):  # driver-loop: over the side's true codes (the labels it holds)
-            var c = Int(t[unsafe_offset=i])
-            if c >= 0 and c < classes:
-                seen[c] = Int32(0)
-        label_count = 0
-        for c in range(classes):  # small-loop(the classes: each held one's rank)
-            if seen[c] == Int32(0):
-                seen[c] = Int32(label_count)
-                label_count += 1
-        ranked = List[Int32](length=max(count, 1), fill=Int32(0))
-        for i in range(count):  # driver-loop: over the side's true codes (their ranks)
-            var c = Int(t[unsafe_offset=i])
-            ranked[i] = seen[c] if (c >= 0 and c < classes) else Int32(c)
-        labels_at = Int(ranked.unsafe_ptr())
-        var predicted = 2 if view_cols == 1 else view_cols
-        if msel_scorer_log_loss(row) and label_count != predicted:
-            var present = String("[")
-            var first = True
-            for c in range(classes):  # small-loop(the classes the side holds, in order)
-                if seen[c] >= Int32(0):
-                    if not first:
-                        present += " "
-                    if c < len(label_words):
-                        present += label_words[c]
-                    else:
-                        present += String(c)
-                    first = False
-            raise Error("ValueError: y_true and y_pred contain different number of classes " + String(label_count)
-                        + ", " + String(predicted) + ". Please provide the true labels explicitly through the "
-                        + "labels argument. Classes found in y_true: " + present + "]")
-    var value = seam_msel_scorer_value(route, cluster, label_words, row, labels_at, view, count, label_count,
-                                       view_cols, -1 if msel_scorer_labels_from_truth(row) else positive, notices)
-    _ = len(column)  # read by the program above
-    _ = len(ranked)
-    return value
-
-
-def _scorer_side(route: MetricRoute, cluster: EntryRef, label_words: List[String], row: MselScorer, truth: Int,
-                 response: Int, count: Int, classes: Int, cols: Int, positive: Int, held: Int, held_n: Int,
-                 mut notices: List[Float64]) raises -> Float64:
-    """One scorer on one side: the `_BINARY_PROBA` column pick of a
-    two-class member's probabilities as the scorer hands it
-    (`_get_response_values`: `predict_proba[:, 1]`, or the positive's column
-    for 'average_precision', whose decision values are negated when its
-    positive is the first class; lane mf-score5), then
-    core/msel_scorer_run.mojo `msel_scorer_value` (its metric warnings to
-    `notices`). The member's response buffer is shared by the scorers that
-    read it: a pick is a copy."""
-    var pick = -1
-    var negate = False
-    if positive == SCORER_POSITIVE_MIXED:
-        # MIXED-KIND LABELS (lane mf-msel5b): the metric doors' refusal of a
-        # target holding strings and integers, before any pos_label check.
-        raise Error(SCORER_MIXED_WORDS)
-    if row.wrong:  # (a make_scorer's response other than its metric's: model_selection/msel_scorer_other.mojo)
-        return msel_other_response(route, cluster, label_words, row, truth, response, count, classes, cols, positive, held,
-                                   held_n, notices)
-    if held_n > 0 and row.op != MEMBER_OP_PREDICT:
-        # a fold estimator holding `held_n` of the classes (lane mf-kmeans5)
-        return _fold_view_side(route, cluster, label_words, row, truth, response, count, classes, cols, positive,
-                               held, held_n, notices)
-    if msel_scorer_ap(row) and classes == 2 and (positive == SCORER_POSITIVE_ABSENT
-                                                 or positive == SCORER_POSITIVE_KIND):
-        # AP-ABSENT (lane mf-msel5): two labels and no label 1. scikit-learn's
-        # scorer asks `_get_response_values(..., pos_label=1)`, which refuses a
-        # pos_label not among the classifier's classes, printing them as a
-        # NumPy array: the labels' reprs, space-separated, in brackets (lane
-        # mf-rows8a: the fit's labels only, `_classes_words`).
-        raise Error("ValueError: pos_label=" + msel_scorer_pos_words(row, label_words, positive)
-                    + " is not a valid label: It should be one of " + _classes_words(label_words, classes))
-    if msel_scorer_binary_column(row) and classes == 2 and cols == 2:
-        pick = 1
-        if msel_scorer_ap(row) or (msel_scorer_brier(row) and row.pos_given):
-            # the positive's column (lane mf-tail5b: a given pos_label on brier too)
-            if positive < 0 or positive > 1:
-                # lane mf-rows8a: a given pos_label that is not one of the
-                # binary member's classes (SCORER_POSITIVE_ABSENT): scikit-learn's
-                # `_get_response_values` words (sklearn 1.9 utils/_response.py
-                # lines 206-210), raised before any metric
-                raise Error("ValueError: pos_label=" + msel_scorer_pos_words(row, label_words, positive)
-                            + " is not a valid label: It should be one of " + _classes_words(label_words, classes))
-            pick = positive
-    elif msel_scorer_ap(row) and classes == 2 and cols == 1 and positive == 0:
-        negate = True
-    if pick >= 0 or negate:
-        var column = List[Float32](length=max(count, 1), fill=0.0)
-        var src = _F32P(unsafe_from_address=response)
-        if negate:
-            for i in range(count):  # native data loop (one host task's side: the decision of the first class)
-                column[i] = -src[unsafe_offset=i]
-        else:
-            for i in range(count):  # native data loop (one host task's side: one column of the probabilities)
-                column[i] = src[unsafe_offset=2 * i + pick]
-        var value = seam_msel_scorer_value(route, cluster, label_words, row, truth, Int(column.unsafe_ptr()), count,
-                                           classes, 1, positive, notices)
-        _ = len(column)  # read by the program above
-        return value
-    # lane seams: the value through core/seam_scorer.mojo (once per scored side; inlined in the single library)
-    return seam_msel_scorer_value(route, cluster, label_words, row, truth, response, count, classes, cols, positive,
-                                  notices)
 
 
 def _same_image(a: MemberPlan, b: MemberPlan) -> Bool:
@@ -1664,7 +1449,7 @@ def _run_start(rows: Int, count: Int) -> Int:
 
 def _plan_scorer(plan: MselSearchPlan, codes: List[Int], j: Int) raises -> MselScorer:
     """Scorer `j` of the plan: its table row with its options. A make_scorer whose response is another than its metric's
-    (`MselScorerOptions.wrong`) is the metric's row over that response (model_selection/msel_scorer_other.mojo)."""
+    (`MselScorerOptions.wrong`) is the metric's row over that response (metrics/msel_scorer_other.mojo)."""
     var opts = plan.options[j] if j < len(plan.options) else MselScorerOptions()
     var other = opts.wrong
     var response = opts.resp
@@ -2054,7 +1839,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # the classes (`_place_response`, or the codes of a predict a label
     # scorer reads); a scorer reading probabilities or decisions, or the
     # member's own score, of such a fold is scored by the fold estimator's own
-    # columns (lane mf-kmeans5: `_fold_view_side`; a classifier's own score
+    # columns (lane mf-kmeans5: metrics/msel_scorer_other.mojo
+    # `_fold_view_value`; a classifier's own score
     # as `ClassifierMixin.score`, the accuracy of its predict).
     var fold_held = List[List[Int32]]()
     var fold_codes = List[Int]()  # per fold the address of its re-coded codes in `fold_block`, 0 where it lacks none
@@ -2285,8 +2071,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     raise Error("mojolearn: internal error (please report it): a cv tool response of an element type the result cannot hold")
             elif labels_out:
                 # lane mf-rows8b (row :3899): a non-classifier's float predict
-                # under a clustering scorer is kept as floats; each side raises
-                # the public cluster doors' refusal (`MselScorer.fpred`)
+                # under a clustering scorer is kept as floats: each distinct
+                # number is a cluster (metrics/msel_scorer_run.mojo `_cluster_value`)
                 var float_ids = not classifier and (dtype == MEMBER_F32 or dtype == MEMBER_F64)
                 if dtype != MEMBER_I32 and dtype != MEMBER_I64 and not float_ids:
                     raise Error("mojolearn: this scorer compares class labels, and the estimator's predict does not answer class labels")
@@ -2371,7 +2157,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     host_parallelize(_starts, used * sides, 2 * used * n)  # at most n row numbers a fold
     # THE SIDES' HOST TARGET BLOCKS (lane vdf-scope-run): read only by a
     # GATHERED candidate's member calls (`_side_set` with `index` 0) and by
-    # the named scorers' truth (`_scorer_side`). A row-indexed or resident
+    # the named scorers' truth (`seam_msel_scorer_value`). A row-indexed or resident
     # candidate reads the whole target by its side's rows (`base_y`), and
     # neither the member's own score nor a cv tool's response reads a block:
     # with every candidate on the device rows and no named scorer, no side's
@@ -2409,9 +2195,34 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         if side_count[s] > 0:
             gather_view_f32(plan.glue, plan.weights, n, 1, side_rows[s], side_count[s], Span(first_column), 1, side_w[s])
     var stepped = plan.step_weights.count() > 0
-    var fold_rows_own = List[List[Int32]](capacity=used if stepped else 0)
-    for f in range(used if stepped else 0):  # small-loop(the folds: their train rows, copied once)
-        fold_rows_own.append(msel_rows_copied(tr_at[f], tr_n[f]))
+    # ... and what every fit of the searched estimator is handed beside them (`MselSearchPlan.arrays`, `views`): each fold's
+    # words and cuts made once, whatever the candidates, a host task a fold
+    var handing = len(plan.arrays) > 0 or plan.views.given
+    var fold_told = List[List[Float64]](capacity=used if stepped else 0)
+    var fold_handed = List[FoldHanded](capacity=used if handing else 0)
+    for _ in range(used):  # small-loop(the folds: an empty record each for a fit given such keywords)
+        if stepped:
+            fold_told.append(List[Float64]())
+        if handing:
+            fold_handed.append(FoldHanded())
+    var fold_told_at = Int(fold_told.unsafe_ptr())
+    var fold_handed_at = Int(fold_handed.unsafe_ptr())
+
+    def _tell(f: Int) {imm plan, imm tr_at, imm tr_n, imm fold_held, imm stepped, imm handing, imm n, imm fold_told_at,
+                       imm fold_handed_at}:
+        var rows = msel_rows_copied(tr_at[f], tr_n[f])
+        if stepped:
+            MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=fold_told_at)[unsafe_offset=f] = meta_steps_words(
+                plan.step_weights, rows, n)
+        if handing:
+            var held = List[Int32]()
+            if f < len(fold_held):
+                held = fold_held[f].copy()
+            MutPointer[FoldHanded, MutUntrackedOrigin](unsafe_from_address=fold_handed_at)[unsafe_offset=f].fill(
+                plan.views, plan.arrays, rows, n, held)
+
+    if stepped or handing:
+        host_parallelize(_tell, used, 8 * used * n)  # (a few words a row of each fold)
     var side_rows_at = Int(side_rows.unsafe_ptr())
     var side_count_at = Int(side_count.unsafe_ptr())
     var y_src = score_y
@@ -2442,6 +2253,12 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         _gather_words(y_src, rows, count, y_cols, dst)
 
     host_parallelize(_gather_y, used * sides, 2 * used * n * y_cols)  # at most n rows of y_cols words a fold
+    # each side's numbers as labels, for the scorers that read a target of numbers so: listed once a side, at the first score
+    # that asks (`MselScorer.truth_at`), whatever the candidates and the scorers
+    var side_truths = List[SideLabels]()
+    if not classifier and y_cols <= 1 and not member_score and not responding:
+        for _ in range(used * sides):  # small-loop(the fold sides: one empty record each)
+            side_truths.append(SideLabels())
     # 2-4. The units, wave by wave.
     var units = m * used
     if len(plan.seeded) > 0 and (used != plan.seeded_folds or plan.seeded_from + units > len(plan.seeded)):
@@ -2463,6 +2280,47 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var wave = max(native_unit_cores(), 1)
     if plan.cap > 0:
         wave = min(wave, plan.cap)
+    # THE CLASS'S OWN R^2 (lane w978; round r51, native parity_a search row 3: "RandomForestRegressor: scoring=None
+    # split 0 candidate 0 is 0.8101170659065247, its own score 0.810117067243547"): scoring=None over regressors
+    # whose member publishes no score is their class's `score`, which since lane w974 is the library's one float64
+    # R^2 (metricsfn/member_score.mojo `member_score_r2_weighted`, reached by core/member_host_door.mojo
+    # `_score_composed`); the search scored the same predictions by the public metric's float32 kernel
+    # (core/msel_scorer_words.mojo `_kernel_row`), a float32 number widened. The one scorer row is then scored by
+    # that same body below, on the member's own words: a float64 prediction is left as written (never narrowed
+    # for this row), as `_score_composed` reads it. A few compares, once per RUN
+    var own_r2 = (own_score and not classifier and not responding and len(rows_of) == 1
+                  and msel_scorer_regression(rows_of[0]) and rows_of[0].metric == REG_R2
+                  and rows_of[0].op == MEMBER_OP_PREDICT)
+    # THE ANSWERS THAT STAY ON THE DEVICE (lane w1069): a response of float32 rows (probabilities, decision values, a
+    # regressor's predictions) of a member that writes a hand-off dst (core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT) is
+    # left in a slot of the hand-off store, and its scorers' programs read it there (metrics/msel_scorer_run.mojo, A
+    # RESPONSE ON THE DEVICE): no row of it comes home for a fold or a candidate. By response here; by unit where the
+    # state is asked (`_slot_answers`). Audit w1069a: a classifier's codes too, where its predict is the class its decision
+    # values or probabilities say (MEMBER_CODES_OF_*): those are left there, and the programs' first stage reads the codes
+    # off them (MAP_LARGEST); the logarithm of float32 probabilities (MAP_LOG), on every column; the class's own R^2.
+    # HOME, each for what the interface can carry (core/member_abi.mojo THE DEVICE HAND-OFF: a slot is float32 rows of this
+    # library's store, and integers are answered into host words only):
+    #   a clusterer's ids, the codes of several outputs, and those of a member that decides them on float64 words;
+    #   float64 probabilities whose logarithm is asked: it is taken before they are rounded;
+    #   a scorer of the other numeric_mode: that library has a store of its own, and the C interface admits it for a check;
+    #   a cv tool's response: it is the caller's host array.
+    var scored_there = plan.metric.store and plan.cluster.word != 0 and not responding and not member_score
+    var slot_ops = List[Bool](length=max(nops, 1), fill=False)
+    var any_slot = False
+    var any_codes = False
+    for o in range(nops if scored_there else 0):  # small-loop(the distinct responses)
+        slot_ops[o] = (ops[o] == MEMBER_OP_PREDICT_PROBA or ops[o] == MEMBER_OP_DECISION
+                       or (ops[o] == MEMBER_OP_PREDICT and not multi_cls))
+        for j in range(len(rows_of)):  # small-loop(the scorers)
+            if op_of[j] == o and rows_of[j].tier == 1:
+                slot_ops[o] = False
+        any_slot = any_slot or slot_ops[o]
+        any_codes = any_codes or (slot_ops[o] and ops[o] == MEMBER_OP_PREDICT)
+    # each side's targets and row weights as the scorers of a device candidate read them: put there at the first score that
+    # asks, once a side, whatever the candidates and the scorers (-1: not yet)
+    var sides_there = _SideSlots()
+    var truth_slot = List[Int](length=max(used * sides, 1), fill=-1)
+    var weight_slot = List[Int](length=max(used * sides, 1), fill=-1)
     var u0 = 0
     while u0 < units:  # driver-loop: over the waves of units (each bounds the gathered train blocks)
         var u1 = min(units, u0 + wave)
@@ -2508,7 +2366,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             if f < len(fold_places) and len(fold_places[f]) > 0 and _asks_held(p):
                 meta_held_tell(p, k, told_mark, fold_places[f])
             if stepped:
-                meta_steps_tell(p, plan.step_weights, fold_rows_own[f])  # (its train rows' weights, for its steps)
+                meta_steps_put(p, fold_told[f])  # (its train rows' weights, for its steps, and their other keywords)
             var mask = plan.masks[c]
             if (mask & MEMBER_GIL_FREE) == 0:
                 all_free = False
@@ -2518,6 +2376,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
             if plan.given != 0 and not classifier and (mask & MEMBER_READS_Y_GIVEN) != 0:
                 run.given_target(plan.given, plan.given_dtype)  # THE GIVEN y, drawn with the fold's train rows
+            if handing:
+                run.hand(Int(Pointer(to=fold_handed[f])))
+                if fold_handed[f].refusal.byte_length() > 0:  # (this fold's fits cannot be handed them: each fails unfitted)
+                    run.failed[u - u0] = UInt8(1)
+                    run.errors[u - u0] = fold_handed[f].refusal.copy()
             if rows_route[c] == SEARCH_ROWS_RESIDENT:
                 # the fit reads the fold's train rows by index (the set's
                 # `by_index`) out of the whole X, X's pin offered
@@ -2570,6 +2433,18 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var pred_at = List[Int](length=max(tasks * nops, 1), fill=0)
         var pred_cols = List[Int](length=max(tasks * nops, 1), fill=1)
         var pred_cap = List[Int](length=max(tasks * nops, 1), fill=0)
+        # (`scored_there`) which units run on this library's device, and which of them leave their answers there
+        var there = List[Bool](length=width, fill=False)
+        var leaves = List[Bool](length=width, fill=False)
+        # the answer a unit's class codes are read off, and its columns (0: its codes come home)
+        var codes_of = List[Int](length=width, fill=0)
+        var codes_cols = List[Int](length=width, fill=0)
+        for v in range(width if scored_there else 0):  # driver-loop: over the wave's units (one question of a state each)
+            if run.failed[v] == UInt8(0) and run.states[v] != 0:
+                there[v] = _on_this_device(run.plans[v])
+                if any_slot and there[v]:
+                    leaves[v] = _slot_answers(run.plans[v], run.states[v], classifier and any_codes, codes_of[v], codes_cols[v])
+        var stay = _SideSlots()  # the wave's answers there
         for t in range(tasks):  # driver-loop: over the wave's (unit, side) tasks (their response buffers)
             var f = (u0 + t // sides) % used
             var count = side_count[f * sides + t % sides]
@@ -2585,9 +2460,21 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     width_o = 0
                     for j in range(y_cols):  # small-loop(the outputs' class counts)
                         width_o += plan.class_counts[j]
-                preds.append(List[Int64](length=max(count * width_o, 1), fill=Int64(0)))
-                pred_at[t * nops + o] = Int(preds[t * nops + o].unsafe_ptr())
+                var said = out_dtypes[cand_o * nops + o]
+                # (float64 words that are read as they are, not rounded first: the note above)
+                var kept_there = said == MEMBER_F32 or (said == MEMBER_F64 and not logs[o] and not own_r2)
+                if classifier and ops[o] == MEMBER_OP_PREDICT:
+                    kept_there = codes_of[t // sides] != 0
+                    if leaves[t // sides] and slot_ops[o] and kept_there:
+                        width_o = codes_cols[t // sides]  # (the scores its codes are read off)
                 pred_cap[t * nops + o] = count * width_o
+                if leaves[t // sides] and slot_ops[o] and kept_there and count * width_o > 0:
+                    pred_at[t * nops + o] = stay.room(run.plans[t // sides].route, count, width_o)
+                # (host words of eight bytes for an answer that comes home; none for one that stays)
+                var home = 1 if pred_at[t * nops + o] < 0 else max(count * width_o, 1)
+                preds.append(List[Int64](length=home, fill=Int64(0)))
+                if pred_at[t * nops + o] == 0:
+                    pred_at[t * nops + o] = Int(preds[t * nops + o].unsafe_ptr())
         var run_at = Int(Pointer(to=run))
         var values_at = Int(values.unsafe_ptr())
         var failed_at = Int(failed.unsafe_ptr())
@@ -2606,17 +2493,6 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var task_secs = List[Float64](length=max(tasks, 1), fill=0.0)
         var secs_at = Int(task_secs.unsafe_ptr())
         var narrow = not responding
-        # THE CLASS'S OWN R^2 (lane w978; round r51, native parity_a search row 3: "RandomForestRegressor: scoring=None
-        # split 0 candidate 0 is 0.8101170659065247, its own score 0.810117067243547"): scoring=None over regressors
-        # whose member publishes no score is their class's `score`, which since lane w974 is the library's one float64
-        # R^2 (metricsfn/member_score.mojo `member_score_r2_weighted`, reached by core/member_host_door.mojo
-        # `_score_composed`); the search scored the same predictions by the public metric's float32 kernel
-        # (core/msel_scorer_words.mojo `_kernel_row`), a float32 number widened. The one scorer row is then scored by
-        # that same body below, on the member's own words: a float64 prediction is left as written (never narrowed
-        # for this row), as `_score_composed` reads it. A few compares, once per wave
-        var own_r2 = (own_score and not classifier and not responding and len(rows_of) == 1
-                      and msel_scorer_regression(rows_of[0]) and rows_of[0].metric == REG_R2
-                      and rows_of[0].op == MEMBER_OP_PREDICT)
         var base_x = plan.x
         var base_y = score_y
         var scope = plan.scope
@@ -2632,7 +2508,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                             imm multi_cls, imm mheld_list, imm mlack_at, imm dst_counts_at, imm logs_at,
                             imm y_took_at, imm y_pin, imm score_k, imm side_bad_at, imm refusal_at, imm cand_masks_at,
                             imm own_r2, imm any_pairwise, imm pair_x, imm tr_n, imm weighed, imm side_w,
-                            imm by_outputs}:
+                            imm by_outputs, imm codes_of}:
             var v = t // sides
             var side = t % sides
             var started = perf_counter_ns()
@@ -2687,12 +2563,17 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     var op = _IntP(unsafe_from_address=ops_at)[unsafe_offset=o]
                     var buffer = _IntP(unsafe_from_address=pred_list)[unsafe_offset=at]
                     var dtype = _IntP(unsafe_from_address=out_dtypes_at)[unsafe_offset=c * nops + o]
+                    if buffer < 0 and op == MEMBER_OP_PREDICT and codes_of[v] != 0:
+                        # its codes, read off this answer where it lies by the programs that score them
+                        _ = _respond(run_at, v, codes_of[v], place, d_of, buffer,
+                                     _IntP(unsafe_from_address=cap_list)[unsafe_offset=at], MEMBER_F32, narrow, y_cols, False)
+                        continue
                     # (lane w978: the class's own R^2 reads a float64 prediction as the member wrote it)
                     var got = _respond(run_at, v, op, place, d_of, buffer, _IntP(unsafe_from_address=cap_list)[unsafe_offset=at],
                                        dtype, narrow and not (own_r2 and dtype == MEMBER_F64), y_cols,
                                        _U8P(unsafe_from_address=logs_at)[unsafe_offset=o] != UInt8(0))
                     _IntP(unsafe_from_address=cols_list)[unsafe_offset=at] = got
-                    if multi_cls and mlacks and op == MEMBER_OP_PREDICT:
+                    if dst != 0 and multi_cls and mlacks and op == MEMBER_OP_PREDICT:
                         # each output's fold codes as its classes' codes (lane mf-tail5)
                         _map_multi_codes(buffer, dtype, place.count, y_cols, mheld_list, fold)
                     if dst != 0 and multi_cls and op == MEMBER_OP_PREDICT_PROBA and dst_width < 0:
@@ -2706,13 +2587,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         _place_response(buffer, dtype, got, place.count, _IntP(unsafe_from_address=side_rows_at)[unsafe_offset=s],
                                         dst, dst_width, dst_dtype, op, log_words, held,
                                         _IntP(unsafe_from_address=held_count_at)[unsafe_offset=fold], k)
-                    elif held != 0 and op == MEMBER_OP_PREDICT:
-                        # a lacking fold's predicted fold codes as the classes'
-                        # codes, in place, for the label scorers
-                        var codes = _I32P(unsafe_from_address=buffer)
-                        var h = _I32P(unsafe_from_address=held)
-                        for i in range(place.count):  # driver-loop: over the side's predicted codes
-                            codes[unsafe_offset=i] = h[unsafe_offset=Int(codes[unsafe_offset=i])]
+                    # (a scorer reads a lacking fold's predicted codes as the classes' codes in its metric's program:
+                    # `MselScorer.held_at`, `mheld_at`)
                 if side == 0:
                     _F64P(unsafe_from_address=secs_at)[unsafe_offset=t] = Float64(perf_counter_ns() - started) / 1e9
             except error:
@@ -2777,6 +2653,23 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 var s = ((u0 + t // sides) % used) * sides + t % sides
                 var fold_of = (u0 + t // sides) % used
                 var started = perf_counter_ns()
+                # what the task's scorers read on the device: the side's targets and weights and the answers left there
+                var inputs = MetricKeptInputs()
+                if there[t // sides]:
+                    _side_there(sides_there, run.plans[t // sides].route, y_dst[s], side_count[s], y_cols, truth_slot[s], inputs)
+                    if plan.weighs:
+                        _side_there(sides_there, run.plans[t // sides].route, Int(side_w[s].unsafe_ptr()), side_count[s], 1,
+                                    weight_slot[s], inputs)
+                var logged = MetricKeptInputs()  # (for a scorer of the other numeric_mode, whose library reads no slot of these)
+                for o in range(nops):  # small-loop(the distinct responses)
+                    var word = pred_at[t * nops + o]
+                    if word < 0 and classifier and ops[o] == MEMBER_OP_PREDICT:
+                        inputs.map(word, MAP_LARGEST, [Int32(codes_cols[t // sides])])
+                    elif logs[o] and out_dtypes[((u0 + t // sides) // used) * nops + o] == MEMBER_F32:
+                        inputs.map(word, MAP_LOG, [Int32(0)])
+                        logged.map(word, MAP_LOG, [Int32(0)])
+                    elif word < 0:
+                        inputs.add(word, fold_x_slot(word), List[Int32]())
                 for j in range(nsc):  # small-loop(the scorers)
                     var at = t * nsc + j
                     if failed[at] != UInt8(0):
@@ -2824,9 +2717,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         # output (a probability row reads its `classes_`)
                         scored.mheld_at = mheld_list
                         scored.fold = fold_of
-                    if not classifier and scored.op == MEMBER_OP_PREDICT and msel_scorer_cluster(scored):
-                        # lane mf-rows8b (row :3899): float predictions (1 float32, 2 float64)
-                        scored.fpred = 1 if dt == MEMBER_F32 else (2 if dt == MEMBER_F64 else 0)
+                    # the classes of a fold that lacks some: its answers are among those
+                    scored.held_at = held_addr[fold_of]
+                    scored.held_n = held_count[fold_of]
+                    if len(side_truths) > 0:
+                        scored.truth_at = Int(Pointer(to=side_truths[s]))
                     if scored.tier == 1:
                         # LANE mf-r9d: the other numeric_mode tier; a candidate
                         # whose fold rows are on the host with the fast tier
@@ -2835,7 +2730,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         scored.cpu_fast = cand < len(plan.other.cpu_fast) and plan.other.cpu_fast[cand] != UInt8(0)
                     try:
                         var floats = dt == MEMBER_F32 or dt == MEMBER_F64
-                        if (own_r2 and floats and side_count[s] >= 2
+                        scored.own = (own_r2 and pred_at[t * nops + o] < 0 and side_count[s] >= 2
+                                      and max(pred_cols[t * nops + o], 1) == y_cols)
+                        # (audit w1069a: float32 predictions of a device candidate are in a slot and are scored there, by
+                        # the program below; float64 ones are read as written, which a slot of float32 rows cannot hold)
+                        if (own_r2 and not scored.own and floats and side_count[s] >= 2
                                 and max(pred_cols[t * nops + o], 1) == y_cols):
                             # THE CLASS'S OWN R^2 (lane w978; the note at `own_r2`): the library's one float64 body
                             # over the side's float32 targets and the member's predictions in its own dtype, every
@@ -2845,47 +2744,18 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                             values[at] = seam_score_r2_weighted(y_dst[s], pred_at[t * nops + o], side_count[s], y_cols,
                                                                 Int(side_w[s].unsafe_ptr()) if plan.weighs else 0,
                                                                 dt == MEMBER_F64)
-                        elif multi_cls:
-                            # a classifier of several outputs: its multilabel metrics (labels 0 and 1), else a metric over
-                            # another answer than its own, else the scorer's own route
-                            var served = False
-                            var got = msel_multilabel_value(
-                                plan.other.route if scored.tier == 1 else plan.metric,
-                                plan.other.cluster if scored.tier == 1 else plan.cluster, plan.label_words, scored, y_dst[s],
-                                pred_at[t * nops + o], side_count[s], plan.class_counts, pred_cols[t * nops + o], served,
-                                notes)
-                            if not served and scored.wrong:
-                                got = msel_outputs_other_value(
-                                    plan.other.route if scored.tier == 1 else plan.metric,
-                                    plan.other.cluster if scored.tier == 1 else plan.cluster, plan.label_words, scored,
-                                    y_dst[s], pred_at[t * nops + o], side_count[s], plan.class_counts,
-                                    pred_cols[t * nops + o], positives[j], notes)
-                            elif not served:
-                                got = _scorer_side(plan.other.route if scored.tier == 1 else plan.metric,
-                                                   plan.other.cluster if scored.tier == 1 else plan.cluster,
-                                                   plan.label_words, scored, y_dst[s], pred_at[t * nops + o],
-                                                   side_count[s], k, pred_cols[t * nops + o], positives[j],
-                                                   held_addr[fold_of], held_count[fold_of], notes)
-                            values[at] = got
                         else:
                             if own_r2 and dt == MEMBER_F64:
                                 # (under two rows, R^2 is the program's NaN and its warning: the float32 words it
                                 # reads, narrowed in place now, ascending, as `_respond` narrows them)
                                 _narrow_f64(pred_at[t * nops + o], side_count[s] * max(pred_cols[t * nops + o], 1))
-                            var numbers = False
-                            if (not classifier and not scored.wrong and scored.op == MEMBER_OP_PREDICT
-                                    and msel_scorer_cluster(scored) and y_cols <= 1):
-                                values[at] = msel_cluster_numbers_value(
-                                    plan.other.route if scored.tier == 1 else plan.metric,
-                                    plan.other.cluster if scored.tier == 1 else plan.cluster, plan.label_words, scored,
-                                    y_dst[s], pred_at[t * nops + o], dt, side_count[s], pred_cols[t * nops + o], numbers,
-                                    notes)
-                            if not numbers:
-                                values[at] = _scorer_side(plan.other.route if scored.tier == 1 else plan.metric,
-                                                          plan.other.cluster if scored.tier == 1 else plan.cluster,
-                                                          plan.label_words, scored, y_dst[s],
-                                                          pred_at[t * nops + o], side_count[s], k, pred_cols[t * nops + o],
-                                                          positives[j], held_addr[fold_of], held_count[fold_of], notes)
+                            # the side as scikit-learn's scorer hands it to the metric, then the metric's program, which
+                            # reads the member's words where they lie (metrics/msel_scorer_other.mojo)
+                            values[at] = seam_msel_scorer_value(
+                                plan.other.route.with_kept(logged) if scored.tier == 1 else plan.metric.with_kept(inputs),
+                                plan.other.cluster if scored.tier == 1 else plan.cluster, plan.label_words, scored,
+                                y_dst[s], pred_at[t * nops + o], side_count[s], k, pred_cols[t * nops + o],
+                                positives[j], notes)
                     except error:
                         errors[at] = String(error)
                         # lane mf-score6: a scorer that returns no number
@@ -2893,6 +2763,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         failed[at] = UInt8(3) if errors[at].startswith(SCORER_NUMBER_WORDS) else UInt8(2)
                     for i in range(len(notes)):  # small-loop(one score's warnings: a triple or two)
                         metric_notes[t // sides].append(notes[i])
+                _ = len(inputs.slots)  # read by the programs above through the route
+                _ = len(logged.slots)
                 if t % sides == 0:
                     task_secs[t] += Float64(perf_counter_ns() - started) / 1e9
         # The error rule, in unit order (then scorer order).
@@ -2954,7 +2826,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 res.unit_states[u0 + v] = run.states[v]
                 run.states[v] = 0
         _release_wave(run, plan.prefit)
-        _ = len(preds)  # the response buffers were read through the tasks above
+        _ = stay^  # the slots and the response buffers were read through the tasks above
+        _ = len(preds)
         _ = len(pred_cols)
         _ = len(pred_cap)
         _ = len(values)
@@ -2987,6 +2860,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(dst_counts)
     _ = len(held_addr)
     _ = len(held_count)
+    _ = len(side_truths)
+    _ = len(fold_handed)  # read through their addresses by the fits of every wave above
+    _ = sides_there^  # read by the metric programs of every wave above
     _ = len(side_rows)
     _ = len(side_count)
     _ = len(alias_of)
@@ -3061,7 +2937,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         elif len(plan.places) == y_cols and says and _asks_held(best):
             meta_held_tell(best, 0, y_cols, meta_output_places(plan.places))  # (every row: as this fit was told)
         if stepped:
-            meta_steps_tell(best, plan.step_weights, List[Int32]())  # (every row's)
+            meta_steps_tell(best, plan.step_weights)  # (every row's)
         best.classes = fit_k
         best.class_counts = plan.class_counts.copy()
         var mask = plan.masks[res.best]
@@ -3077,6 +2953,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
         if plan.given != 0 and not classifier and (mask & MEMBER_READS_Y_GIVEN) != 0:
             run.given_target(plan.given, plan.given_dtype)
+        var whole = FoldHanded()  # (every row's: the keywords as they were given)
+        if handing:
+            whole.fill(plan.views, plan.arrays, List[Int32](), n, List[Int32]())
+            run.hand(Int(Pointer(to=whole)))
         var resident_refit = rows_route[res.best] == SEARCH_ROWS_RESIDENT
         if resident_refit:
             run.pin_tokens[0] = plan.pin  # every row: the whole X, the resident base
@@ -3086,6 +2966,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var refit_started = perf_counter_ns()
         _fit_wave(run)
         res.refit_seconds = Float64(perf_counter_ns() - refit_started) / 1e9
+        _ = whole^  # read by the fit above through its address
         if resident_refit and run.pin_tokens[0] == 0:
             _note_kept(plan)
         if run.y_taken[0] != UInt8(0):

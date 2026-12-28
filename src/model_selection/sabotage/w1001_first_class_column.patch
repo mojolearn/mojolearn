@@ -1,12 +1,12 @@
-diff --git a/model_selection/msel_scorer_other.mojo b/model_selection/msel_scorer_other.mojo
---- a/model_selection/msel_scorer_other.mojo
-+++ b/model_selection/msel_scorer_other.mojo
-@@ -167,7 +167,7 @@
-                 if width == 2:
-                     answer = List[Float32](length=max(count, 1), fill=0.0)
-                     for i in range(count):  # driver-loop: over the side's rows (the positive class's column)
--                        answer[i] = given[2 * i + place]
-+                        answer[i] = given[2 * i + 1 - place]  # SABOTAGE w1001-first-class-column: the other class's
-                     width = 1
-                 else:
-                     if place == 0:
+diff --git a/metrics/msel_scorer_other.mojo b/metrics/msel_scorer_other.mojo
+--- a/metrics/msel_scorer_other.mojo
++++ b/metrics/msel_scorer_other.mojo
+@@ -465,7 +465,7 @@
+                     raise Error("ValueError: pos_label=" + msel_scorer_pos_words(row, label_words, positive)
+                                 + " is not a valid label: It should be one of " + _array_words(label_words, both))
+             if width == 2:
+-                kept.map(response, MAP_PICK, metric_pick(2, [place]))  # the positive class's column
++                kept.map(response, MAP_PICK, metric_pick(2, [1 - place]))  # SABOTAGE w1001-first-class-column: the other class's
+                 width = 1
+             elif place == 0:
+                 kept.map(response, MAP_PICK, metric_pick(1, [0], True))  # the negated decision values

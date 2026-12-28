@@ -87,6 +87,7 @@ from metrics.checks.device_io import download_f32, upload_f32, upload_i32
 from metrics.checks.fixtures import bits32, bits64, hashed_points, u01
 from metrics.checks.pinned_distance import host_l2sqrt_unexpanded
 from metrics.checks.pinned_sum import host_grid_sum, host_tree_sum
+from metrics.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SLAB_W, SUM_VALUES, host_regression_sum
 from metrics.impl.silhouette_score_batched_float import (
     silhouette_score,
 )
@@ -122,7 +123,7 @@ def _f32_max() -> Float32:
 
 def _oracle_silhouette(
     x: List[Float32], y: List[Int32], n: Int, d: Int, n_labels: Int
-) -> Tuple[List[Float32], Float32]:
+) raises -> Tuple[List[Float32], Float64]:
     """Host model of the row kernel (DEVIATION 654): returns (scores, mean)."""
     var counts = List[Int]()
     for _ in range(n_labels):
@@ -155,7 +156,14 @@ def _oracle_silhouette(
                         terms.append(ftz(dist[j] / denom))
                     else:
                         terms.append(Float32(0.0))
-                var s = host_tree_sum(terms, n)
+                # (the chunks' slab trees, their totals ascending in binary64, rounded once: audit w1069a)
+                var total = Float64(0.0)
+                for first in range(0, n, SLAB_W):
+                    var chunk = List[Float32]()
+                    for t in range(first, min(first + SLAB_W, n)):
+                        chunk.append(terms[t])
+                    total += Float64(ftz(host_tree_sum(chunk, len(chunk))))
+                var s = ftz(Float32(total))
                 if c == rc:
                     a = ftz(a + ftz(s))
                 else:
@@ -165,7 +173,13 @@ def _oracle_silhouette(
             if b[c] < bmin:
                 bmin = b[c]
         scores.append(sil_op(a, bmin))
-    var mean = ftz(host_grid_sum(scores, n) / Float32(n))
+    # (the mean: the binary64 tree of metrics/regression_sums.mojo, the Float32 one in its old arm)
+    var mean: Float64
+    comptime if METRIC_SUMS_FLOAT32:
+        mean = Float64(ftz(host_grid_sum(scores, n) / Float32(n)))
+    else:
+        var rows = rebind[HostF32](scores.unsafe_ptr())
+        mean = host_regression_sum[SUM_VALUES, False, False](rows, rows, Float32(0.0), rows, n) / Float64(n)
     return (scores^, mean)
 
 
@@ -273,7 +287,7 @@ def _run(
     n: Int,
     d: Int,
     n_labels: Int,
-) raises -> Tuple[List[Float32], Float32]:
+) raises -> Tuple[List[Float32], Float64]:
     var dx = upload_f32(ctx, x)
     var dy = upload_i32(ctx, y)
     var ds = ctx.enqueue_create_buffer[DType.float32](n)
@@ -306,14 +320,14 @@ def check_silhouette_matches_oracle(ctx: DeviceContext) raises:
         "mean device "
         + String(got[1])
         + " ("
-        + bits32(got[1])
+        + bits64(got[1])
         + ") oracle "
         + String(want[1])
         + " ("
-        + bits32(want[1])
+        + bits64(want[1])
         + ")"
     )
-    if bits32(got[1]) == bits32(want[1]):
+    if bits64(got[1]) == bits64(want[1]):
         print("    bitwise OK  " + mline)
     elif IDENTICAL:
         raise Error("BITWISE MISMATCH " + mline)
@@ -459,11 +473,11 @@ def check_silhouette_planted_ties(ctx: DeviceContext) raises:
         + " / "
         + bits32(g3b[0][0])
         + ", mean "
-        + bits32(g3a[1])
+        + bits64(g3a[1])
         + " / "
-        + bits32(g3b[1])
+        + bits64(g3b[1])
     )
-    if bad3 != 0 or bits32(g3a[1]) != "0x00000000" or bits32(g3b[1]) != "0x00000000":
+    if bad3 != 0 or bits64(g3a[1]) != "0x0000000000000000" or bits64(g3b[1]) != "0x0000000000000000":
         raise Error("a == b == 0 must record +0.0 (0x00000000) in both cluster orders")
     if _count_neg_zero(got[0], 3) + _count_neg_zero(g2[0], 4) != 0:
         raise Error("a -0.0 score was recorded on a tie fixture")
@@ -508,7 +522,7 @@ def check_silhouette_inf_distances(ctx: DeviceContext) raises:
     var line = String("    scores:")
     for i in range(n):
         line += " " + bits32(got[0][i])
-    print(line + "  mean " + bits32(got[1]))
+    print(line + "  mean " + bits64(got[1]))
     # the NaN arm (a = inf): row 0 (b finite) and row 1 (b = FLT_MAX)
     for r in range(2):
         if bits32(got[0][r]) != "0x00000000":
@@ -591,9 +605,9 @@ def check_silhouette_refusals(ctx: DeviceContext) raises:
     for i in range(64):
         if bits32(s1[i]) != bits32(s2[i]) or bits32(s1[i]) != bits32(s3[i]):
             moved += 1
-    if moved != 0 or bits32(m1) != bits32(m2) or bits32(m1) != bits32(m3):
+    if moved != 0 or bits64(m1) != bits64(m2) or bits64(m1) != bits64(m3):
         raise Error("chunk moved bytes; it must be scheduling only")
-    print("    chunk 1 / 40000 / 7: one byte pattern, mean " + bits32(m1))
+    print("    chunk 1 / 40000 / 7: one byte pattern, mean " + bits64(m1))
     print("  OK")
 
 
@@ -602,7 +616,7 @@ def _launch_variants(
     x: List[Float32],
     y: List[Int32],
     pad_rows: Int,
-) raises -> Tuple[List[List[Float32]], List[Float32]]:
+) raises -> Tuple[List[List[Float32]], List[Float64]]:
     var xp = x.copy()
     var yp = y.copy()
     for _ in range(pad_rows):
@@ -614,7 +628,7 @@ def _launch_variants(
     var ds = ctx.enqueue_create_buffer[DType.float32](N + pad_rows)
     ctx.enqueue_memset(ds, _nan32())
     var samples = List[List[Float32]]()
-    var means = List[Float32]()
+    var means = List[Float64]()
     means.append(silhouette_score_launch[256](ctx, dx, N, D, dy, K, ds, 40000, DISTANCE_L2_SQRT_UNEXPANDED, 0))
     samples.append(download_f32(ctx, ds, N))
     ctx.enqueue_memset(ds, _nan32())
@@ -651,12 +665,12 @@ def check_silhouette_launch_invariant(ctx: DeviceContext) raises:
         for i in range(N):
             if bits32(samples[i]) != bits32(a[0][0][i]):
                 cells_moved += 1
-        var mean_moved = bits32(mean) != bits32(a[1][0])
+        var mean_moved = bits64(mean) != bits64(a[1][0])
         print(
             "    "
             + names[v]
             + " mean "
-            + bits32(mean)
+            + bits64(mean)
             + " cells moved "
             + String(cells_moved)
         )

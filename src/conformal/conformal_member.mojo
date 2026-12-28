@@ -19,9 +19,8 @@ state its OWN copy of the caller's estimator (fitted when the caller's was fitte
 and packed that copy's C handle bits into NEW word CONF_W_EST; the member owns it (freed at FREE). The door's
 `est_clone` / `est_call` (the model-selection owner's compiled entry) are the core's own construction and call bodies
 here: an unfitted copy is made by name from a state's record (`member_host_named_state` + the state table's mint), a fit
-runs the C fit's core steps (the META fit-time admission `meta_admit_renew`, `member_host_fit`, what the fit changed kept
-in the record: core/member_state_ops.mojo `member_state_fit`'s steps, which this module cannot import: the state ops
-publish this member, so the import would be a module cycle), a prediction `member_host_call_result` (the casts, the
+runs the C fit's core steps (core/held_state_fit.mojo: core/member_state_ops.mojo `member_state_fit`'s, which this
+module cannot import: the state ops publish this member, so the import would be a module cycle), a prediction `member_host_call_result` (the casts, the
 label decoding and the output in the estimator's own dtype). None as the estimator: MAPIE's defaults, made by name
 (LinearRegression(), LogisticRegression(), QuantileRegressor(alpha=0.0)) at the fit that needs one, as the door clones
 its prototype there.
@@ -63,24 +62,20 @@ from core.member_abi import (
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF, MEMBER_ROWS_TOGETHER
 from core.member_device_io import member_device_x, member_handoff_route
 from core.member_held_block import MEMBER_BLOCK_HELD, MEMBER_HELD_CARRY
-from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels
+from core.member_labels import MemberLabels
 from core.member_schema import schema_find
-from core.member_schema_state import MemberSchemaRecord, MemberFitKept
+from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_VALUE_ARRAY,
+    SCHEMA_VALUE_DICT, SCHEMA_VALUE_ARRAY,
 )
 from core.member_schema_text import schema_float_repr
-from core.member_host_door import MemberNamed, member_host_fit, member_host_call_result, MEMBER_LAYOUT_COLUMN_MAJOR
+from core.member_host_door import MemberNamed, member_host_call_result, MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_host_params import member_host_named_state
 from core.member_state_table import member_state_find
 from core.member_state_drop import member_state_free_made, member_state_mint_or_free  # lane w904: the one hand-off
-# lane untangle2-meta (2026-12-09): a nested META plan's release and fit-time admission through core/seam_meta.mojo
-# (the single library: the same inlined direct calls; a split build: the unit that holds the META family, once per
-# nested state's free / failed construction and once per fit of a nested META that renews), never Ensemble's code
-from core.seam_meta import seam_meta_admit_renew as meta_admit_renew
+from core.held_state_fit import held_state_fit  # lane w1072: the fit of a held state, one body with a boosting's start
 from core.meta_words import META_EXPORT_RELEASE  # audit iterimp-save: THE NESTED ADOPTION of a carried fit
-from core.meta_words import meta_admit_renews  # lane untangle2-meta: its definition (meta_admit_named re-exported it)
 from core.result_store import ResultArray
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
@@ -298,54 +293,10 @@ def _fit(handle: Int, x: MemberMatrix, y: MemberMatrix) raises:
 
 
 def _fit_kw(handle: Int, x: MemberMatrix, y: MemberMatrix, kw: _Kw) raises:
-    """`est_call(est, "fit", (X, y), **fit_params)` (:122): the C fit's core steps (core/member_state_ops.mojo
-    `member_state_fit`, module note): the META fit-time admission, the member fit, what it changed kept in the record.
-    y as given; a classifier's labels with MEMBER_CLASSES_LABELS (encoded once by the fit). `kw` the fit_params
-    (leftovers3: sample_weight as the fit's weights, every other entry a fit keyword: `_keywords`)."""
-    var entry = member_state_find(handle)
-    var classes = MEMBER_CLASSES_LABELS if entry[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER else 0
-    var keys = kw.keys.copy()
-    var values = kw.values.copy()
-    var call = MemberCall(entry[].plan.route, entry[].state)
-    call.x = x
-    call.y = y
-    call.classes = classes
-    call.weights = kw.weights
-    call.flags = 0
-    call.fit_output = 0
-    var renewed = meta_admit_renews(entry[].plan)
-    if renewed:
-        var meta_fit = meta_admit_renew(entry, y, classes, x.rows, x.cols, keys, values)
-        call.state = entry[].state
-        call.route = entry[].plan.route
-        if meta_fit.encoded():
-            call.y = meta_fit.y_codes()
-            call.classes = meta_fit.classes()
-            call.class_counts = meta_fit.counts_address()
-        call.groups = meta_fit.groups_view()
-        var kept = MemberFitKept()
-        try:
-            member_host_fit(entry[].plan, entry[].record, call, keys, values, kept)
-        except error:
-            if meta_fit.encoded() and kept.labels_set:
-                swap(kept.labels, meta_fit.labels)
-            entry[].record.keep_fit(kept)
-            raise error^
-        if meta_fit.encoded():
-            kept.labels_set = True
-            swap(kept.labels, meta_fit.labels)
-        entry[].record.keep_fit(kept)
-        _ = len(meta_fit.codes)  # read through the call's views: alive past the fit
-        _ = len(meta_fit.groups)
-        _ = len(meta_fit.counts)
-        return
-    var kept = MemberFitKept()
-    try:
-        member_host_fit(entry[].plan, entry[].record, call, keys, values, kept)
-    except error:
-        entry[].record.keep_fit(kept)
-        raise error^
-    entry[].record.keep_fit(kept)
+    """`est_call(est, "fit", (X, y), **fit_params)` (:122): the one fit of a state another state holds
+    (core/held_state_fit.mojo). `kw` the fit_params (leftovers3: sample_weight as the fit's weights, every other entry a
+    fit keyword: `_keywords`)."""
+    held_state_fit(member_state_find(handle), x, y, kw.weights, kw.keys, kw.values)
 
 
 def _call(handle: Int, operation: Int, x: MemberMatrix) raises -> ResultArray:

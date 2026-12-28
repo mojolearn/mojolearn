@@ -20,8 +20,9 @@ ETS. sigma2 is the sum of the squared errors over n - k - 2, k the estimated smo
 the residuals' sum of squares over n - k - 1 (its n - n_params). Additive error: 1 + the sum
 of c_j^2, c_j = alpha + beta phi_j + gamma [m divides j]. Multiplicative error without a multiplicative season: the
 theta recursion of the book's class 2. Multiplicative error and season: class 3, the mean and covariance of the state
-(`_ets_mm_var`). Additive error with a multiplicative season is no model of the reference (ets_f: "Forbidden model
-combination"); the caller refuses its interval.
+(`_ets_mm_var`). A multiplicative trend: simulated paths, as there (sequence/ets_paths.mojo). Additive error with a
+multiplicative season is no model of the reference (ets_f: "Forbidden model combination"); the caller refuses its
+interval.
 
 CROSTON. The fitted value of step i is the forecast from the first i observations: NaN for the first, the observation
 before while there was no demand, and for the optimized variant smoothings optimized on those observations alone. The
@@ -255,16 +256,23 @@ def _ets_mm_var(fin: FP, steps: Int, m: Int, trend: Bool, alpha: Float32, beta: 
 
 
 def op_ets_interval(t: Int, a: Args):
-    """Series t. p0 y [B, n]; p1 the fit's info rows [B, 10]; p2 the point forecasts [B, h]; p3 scratch [B, i6]; p4 the
-    levels' normal quantiles [L]; p5 / p6 lower and upper bounds [B, h, L] out; p7 fitted [B, n] out; p8 / p9 the
-    fitted values' bounds [B, n, L] out; p10 the initial seasonal states [B, m]; p11 the final states
-    [B, ets_final_width(m)]. i0 n, i1 h, i2 m, i3 L, i4 write p7, p8, p9 (0 or 1), i6 the scratch stride, i7 error
-    (0 A, 1 M), i8 trend (0 N, 1 A), i9 season (0 N, 1 A, 2 M)."""
+    """`ets_interval_series` of a fit whose series share one model without a multiplicative trend."""
+    ets_interval_series[False](t, a)
+
+
+@always_inline
+def ets_interval_series[MT: Bool](t: Int, a: Args):
+    """Series t (MT: a multiplicative trend, whose bounds have no closed form: its error variance is left in the scratch
+    instead, at the season's and the fitted values' end). p0 y [B, n]; p1 the fit's info
+    rows [B, 10]; p2 the point forecasts [B, h]; p3 scratch [B, i6]; p4 the levels' normal quantiles [L]; p5 / p6
+    lower and upper bounds [B, h, L] out; p7 fitted [B, n] out; p8 / p9 the fitted values' bounds [B, n, L] out;
+    p10 the initial seasonal states [B, m]; p11 the final states [B, ets_final_width(m)]. i0 n, i1 h, i2 m, i3 L, i4
+    write p7, p8, p9 (0 or 1), i6 the scratch stride, i7 error (0 A, 1 M), i8 trend (0 N, 1 A), i9 season (0 N, 1 A, 2 M)."""
     var n = a.i0
     var h = a.i1
     var levels = a.i3
     var err = a.i7
-    var trend = a.i8 == 1
+    var trend = MT or a.i8 == 1
     var season = a.i9
     var m = a.i2 if season != SEAS_N else 1
     var y = a.p0.unsafe_offset(t * n)
@@ -279,7 +287,7 @@ def op_ets_interval(t: Int, a: Args):
     var gamma = ld(info, 8) if season != SEAS_N else Float32(0.0)
     for j in range(m):  # small-loop(one series' seasonal states)
         st(ring, j, ld(a.p10, t * m + j) if season != SEAS_N else Float32(0.0))
-    ets_fitted(y, n, err, trend, season, m, ring, alpha, beta, gamma, phi, ld(info, 3), ld(info, 4), fit)
+    ets_fitted[MT](y, n, err, trend, season, m, ring, alpha, beta, gamma, phi, ld(info, 3), ld(info, 4), fit)
     var ssa = Float32(0.0)
     var sse = Float32(0.0)
     for i in range(n):
@@ -301,6 +309,9 @@ def op_ets_interval(t: Int, a: Args):
             _bounds(v, se, a.p4, levels, a.p8.unsafe_offset((t * n + i) * levels),
                     a.p9.unsafe_offset((t * n + i) * levels))
     if levels == 0:
+        return
+    comptime if MT:
+        st(th, 0, s2)  # the bounds are the paths' (sequence/ets_paths.mojo), which read the error's variance here
         return
     var fin = a.p11.unsafe_offset(t * ets_final_width(m))
     var acc = Float32(1.0)  # class 1's running 1 + the sum of c_j^2

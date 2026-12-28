@@ -1,18 +1,23 @@
 diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
-index b25667179e..6ff791a7c8 100644
 --- a/model_selection/msel_search_run.mojo
 +++ b/model_selection/msel_search_run.mojo
-@@ -527,11 +527,11 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
+@@ -866,7 +866,7 @@
          if dtype == MEMBER_F64:
              var p64 = _F64P(unsafe_from_address=dst)
              for i in range(words):  # driver-loop: over the side's probabilities (their logs, float64)
 -                p64[unsafe_offset=i] = _log_word(p64[unsafe_offset=i], MEMBER_F64)
 +                p64[unsafe_offset=i] = p64[unsafe_offset=i]  # SABOTAGE
-         else:
-             var p32 = _F32P(unsafe_from_address=dst)
-             for i in range(words):  # driver-loop: over the side's probabilities (their logs, float32)
--                p32[unsafe_offset=i] = Float32(_log_word(Float64(p32[unsafe_offset=i]), MEMBER_F32))
-+                p32[unsafe_offset=i] = p32[unsafe_offset=i]  # SABOTAGE
      if not narrow:
          return width
      if dtype == MEMBER_I64:
+@@ -2676,8 +2676,8 @@
+                     if word < 0 and classifier and ops[o] == MEMBER_OP_PREDICT:
+                         inputs.map(word, MAP_LARGEST, [Int32(codes_cols[t // sides])])
+                     elif logs[o] and out_dtypes[((u0 + t // sides) // used) * nops + o] == MEMBER_F32:
+-                        inputs.map(word, MAP_LOG, [Int32(0)])
+-                        logged.map(word, MAP_LOG, [Int32(0)])
++                        if word < 0:  # SABOTAGE
++                            inputs.add(word, fold_x_slot(word), List[Int32]())
+                     elif word < 0:
+                         inputs.add(word, fold_x_slot(word), List[Int32]())
+                 for j in range(nsc):  # small-loop(the scorers)

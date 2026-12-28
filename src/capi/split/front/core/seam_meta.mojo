@@ -14,7 +14,7 @@ from core.member_state_entry import MemberStatePtr
 from core.member_families import MEMBER_FAMILY_CAUSAL
 from core.result_store import ResultArray
 from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView, meta_admit_handle
-from core.split_unit import split_unit_seam
+from core.split_unit import split_unit_seam, split_unit_entry
 from core.split_unit_names import SPLIT_UNIT_META
 from core.seam_ids_a import (
     SEAM_META_ADMIT_NAMED, SEAM_META_ADMIT_RENEW, SEAM_META_ADMIT_RESULT, SEAM_META_ADMIT_RELEASE,
@@ -156,6 +156,13 @@ def seam_meta_names_out(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     _ = keys
     _ = values
     return answer^
+
+
+def seam_meta_holders_open() raises:
+    """(lane w1072) A load makes a class over an estimator it fits inside its own fit, whose member calls the meta unit's
+    late-bound entries: that unit opened (its HELLO publishes them). Once per such class of a file; one acquire load once
+    it is open."""
+    _ = split_unit_entry(SPLIT_UNIT_META)
 
 
 def seam_meta_search_notices_keep(entry: MemberStatePtr) raises:

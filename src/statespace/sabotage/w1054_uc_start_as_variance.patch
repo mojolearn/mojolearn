@@ -1,10 +1,10 @@
 diff --git a/statespace/statespace_member.mojo b/statespace/statespace_member.mojo
 --- a/statespace/statespace_member.mojo
 +++ b/statespace/statespace_member.mojo
-@@ -1127,5 +1127,5 @@
-         for j in range(k):  # small-loop(the model's k variances)
-             if options[unsafe_offset=SS_OPT_UC_TRANSFORMED] == 0.0:  # statsmodels' unconstrained variance: its root
--                sp[j] = sp[j] * sp[j]
-+                sp[j] = sp[j]  # SABOTAGE w1054-uc-start-as-variance: the root read as a variance
-             if not (sp[j] > Float32(0.0)) or not (sp[j] < Float32(3.0e38)):
-                 raise Error("ValueError: " + who + ": start_params must be positive and finite")
+@@ -1115,5 +1115,5 @@
+     for j in range(kv):  # small-loop(the variances)
+         if not constrained:  # statsmodels' unconstrained variance: its root
+-            sp[j] = sp[j] * sp[j]
++            sp[j] = sp[j]  # SABOTAGE w1054-uc-start-as-variance: the root read as a variance
+         if not (sp[j] > Float32(0.0)) or not (sp[j] < Float32(3.0e38)):
+             raise Error("ValueError: " + who + ": start_params must be positive and finite")

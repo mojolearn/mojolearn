@@ -57,6 +57,7 @@ from core.member_abi import (
     member_call_options,
 )
 from core.gbdt_names import gbdt_loss_base, gbdt_raw_call_words
+from core.nested_start import nested_start_of  # lane w1072
 from core.member_families import (
     MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT, MEMBER_FAMILY_DART,
     MEMBER_FAMILY_EXPLAIN, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD,
@@ -705,6 +706,15 @@ def _gbdt_forest(mut s: ExplainState, data_given: Bool) raises:
     """GradientBoosting (and its two adapters): its model text loaded once into an imported forest this state owns
     (the door's `_construct_gbdt` :763-851)."""
     var entry = member_state_find(s.model)
+    var started = nested_start_of(entry[].plan, entry[].state)
+    if started != 0:
+        # lane w1072: the raw score is the init estimator's part and the trees'; the trees alone would explain another
+        # model. shap refuses it too, in the first sentence's words (shap 0.54.1 explainers/_tree.py: a GradientBoosting
+        # model's init_ is its DummyRegressor / DummyClassifier, or "Unsupported init model type: ...", InvalidModelError)
+        raise Error("NotImplementedError: TreeExplainer: Unsupported init model type: "
+            + member_state_find(started)[].record.name + ". Its part of this " + entry[].record.name + "'s prediction is "
+            + "no tree of the model. Explain it with KernelExplainer, or explain a model fitted with init=None or "
+            + "init='zero'")
     var text = _export(s.model, _GB_MODEL_TEXT)
     var nbytes = text.count()
     while nbytes > 0 and text.bytes[nbytes - 1] == 0:  # small-loop(the text block's NUL end: one byte)

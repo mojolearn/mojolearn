@@ -57,6 +57,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### What the scikit-learn boosting classes take at the fit
 
+- **`GradientBoostingClassifier` and `GradientBoostingRegressor` start from an estimator**: `init` takes any regressor
+  (for the classifier, any classifier with `predict_proba`), a pipeline or a search included. A copy of it is fitted on
+  the training rows, with the fit's sample weights, and every row starts at its prediction, at the fit, in the staged
+  methods and at predict time; the copy is `init_` and is saved with the model. `warm_start=True` keeps it.
+- **A pipeline on a GPU may end in a boosting that stops early**: `n_iter_no_change` without an `eval_set` was refused
+  where the step before left its output on the device.
 - **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
   sigmoid of twice `decision_function`. **`GradientBoostingRegressor(loss='huber')`**, its threshold the
   `alpha`-quantile of the absolute residuals taken again at every stage, `subsample` below 1 included.
@@ -200,6 +206,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Weights in cross-validation.** The searches' `fit` takes `sample_weight`, and `cross_val_score`, `cross_validate`,
   `cross_val_predict`, `validation_curve`, `learning_curve` and `permutation_test_score` take `params`, also
   `params={'step__sample_weight': w}` of a `Pipeline`.
+- **The searches' `fit` hands its other keywords to every candidate's fit**, `step__keyword` of a `Pipeline` included, as
+  scikit-learn's: an array of one value a row is cut to each fold's training rows. Held-out rows, `group_id` and `pairs` of a
+  gradient boosting go the same way, and so do the keywords of an estimator below a search that is itself searched.
+- **A regressor's `score` and `silhouette_samples` sum with less rounding**: their last digits may change past 256 rows.
 - **A composition uses each step's own `fit_transform`.** A `Pipeline`, `FeatureUnion` or `ColumnTransformer` over
   `TargetEncoder`, `IterativeImputer`, `NMF`, `DictionaryLearning`, `Isomap` or `LocallyLinearEmbedding` handed the next
   step the `transform` of the training rows, where scikit-learn hands it the answer of `fit_transform`.
@@ -304,6 +314,7 @@ The same on every device. None of these needs a change of your code; a stored nu
   compiled fit clips by the norm of the parameters' norms, so a compiled fit and the same optimizer stepped by hand train
   the same weights, bit for bit. From the fourth step the weights differ from 0.9.1's in their last bits.
 - **Scores**: a regressor's `score`, `LogisticRegressionCV.scores_` and `RidgeCV.best_score_` are formed in float64.
+- **`kl_divergence`, `silhouette_score` and `consensus_score`** add up in float64, whatever the number of rows.
 - **`GEE`, `MixedLM` and `MixedGLM`** add long groups up in blocks of rows, and **`MiniBatchKMeans`** its weights in runs of rows.
 - **The tails and quantiles of the gamma, beta, normal and noncentral laws** in `special` and `stats`, far from the center.
 - **`linprog`, `least_squares`, `curve_fit`, `leastsq`** and the portfolios of least conditional value at risk: another route
@@ -320,8 +331,20 @@ The same on every device. None of these needs a change of your code; a stored nu
   `skip_special_tokens`.
 - **`GEE` starts a binomial or Poisson fit from the responses**, so large counts converge; it serves `params_niter` and
   `first_dep_update`, `conf_int` takes `cov_type`, and `score_test` answers a dict.
-- **`UnobservedComponents(level='irregular')` is served**, `use_exact_diffuse=True` is refused in words, and
-  `nobs_effective` counts missing observations.
+- **`UnobservedComponents` fits every component of statsmodels' class**: `cycle` (with `damped_cycle` and
+  `cycle_period_bounds`), `freq_seasonal`, `autoregressive`, `exog` (as coefficients or, with `mle_regression=False`, as
+  states), a season without a level, and the models without an irregular part by name (`'random walk'`, `'random trend'`,
+  `'fixed intercept'`, ...). `use_exact_diffuse=True` counts the diffuse steps in the likelihood. `predict` and `forecast` take
+  `exog` and `signal_only`, and `param_names` names every parameter. `nobs_effective` counts missing observations.
+- **`ETS` chooses its model**: a `'Z'` in `model`, or `damped=None`, fits every admissible model of that form to each series and
+  keeps the smallest corrected AIC, as statsforecast; `model='MMN'` and `'MMM'` give the trend that multiplies, with
+  `predict_interval` from 5000 simulated paths of the model (`n_paths`), their seed fixed. Series of one repeated value are
+  fitted however short they are, from four values on.
+- **`ARIMA` with `d + D = 2` runs on the CPU**, with the GPU's bits; it was refused there.
+- **`ARIMA.predict` and `ARIMA.forecast` take `level`** and return the prediction interval with the predictions
+  (`predict_interval`, `forecast_interval`), with a trend and `exog` too, as statsmodels' `conf_int`.
+- **`ARIMA.fit` refuses a constant column of `exog` beside an intercept**, as statsmodels does: the two coefficients are not
+  determined.
 - **`ExponentialSmoothing(initialization_method='heuristic')` is refused**: cuML's start is `'cuml'`.
 - **`GARCH(p, o, q, power)`** takes its arguments in arch's order, the rest by name, and `mean` in any case.
 - **`VAR.fit(trend='ct')` and `(trend='ctt')` are served**, and `ic` compares the orders with an intercept, as statsmodels

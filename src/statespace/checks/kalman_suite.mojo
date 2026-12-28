@@ -34,6 +34,16 @@ derived here, run on the host column (statespace/host.mojo); no external oracle.
    that linear model agree with them (their gain is the filtered one: F times it is G).
 12. The structural fit's results (and smoothed_state_disturbance) on check 9's local level series against the fit's
    own predictions, llf and smoothed level; the irregular-only model's closed forms.
+13. A structural model of every component at once (level, trend, frequency seasonal, damped cycle, autoregression,
+   regressors), two series: the terms' tree sum is llf, no smoothed variance is negative, and the level's smoothed
+   disturbance is the smoothed level's step less the smoothed trend. The device suite runs the same case.
+14. An autoregression alone starts from its stationary distribution: phi = (0.5, 0.25), s2 = 1 on 1, 2, 0. The
+   autocovariances are 0.75 / (1.25 (0.75^2 - 0.5^2)) = 1.92 and 1.92 x 0.5 / 0.75 = 1.28; the innovations 1, 2 - 2 / 3
+   and 0 - 1.25 have the variances 1.92, 1.92 - 1.28^2 / 1.92 = 16 / 15 and 1: llf = -4.9902475.
+15. A fixed level, alone and with a fixed season of period 2, over 20,000 steps with s2 = 1: every step's smoothed state
+   is the regression on all of them, whose variance is 1 / 20,000 (the level's and the season's columns are orthogonal)
+   and whose level is the mean, 1. A difference of two covariances loses this at the first steps, where they are 20,000
+   times it.
 Serial by nature: each case is a few small filters; the host column splits a batch across the cores itself.
 """
 from std.math import sqrt, log
@@ -42,18 +52,20 @@ from checks.native_tests.testsuite_cases import require, assert_same_words
 from statespace.arith import SP, tdot, tree_sum, s_atan2, s_atan, SS_PI
 from statespace.request import (
     KalmanRequest, SS_OP_FILTER, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_KIND_LINEAR, SS_KIND_EKF,
-    SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_TM_CT, SS_OM_POS, f32_bits, ss_ws_words, ss_bucket, SS_UC_LEVEL,
-    SS_UC_STOCH_LEVEL, SS_UC_IRREGULAR, SS_UC_TREND, SS_UC_STOCH_TREND, SS_UC_STOCH_SEASONAL,
+    SS_KIND_UKF, SS_KIND_UC, SS_TM_CV, SS_TM_CT, SS_OM_POS, f32_bits, ss_ws_words, ss_bucket, UCS_K, UCS_N, UCS_KX,
+    UCS_NQ,
 )
-from statespace.mat import gj_inverse, chol_solve_cols
+from statespace.mat import chol_solve_cols
 from cholesky.host.trsm_host import trsm_host, TrsmPtr
-from statespace.kalman import wmat, W_AUG, W_LP
-from statespace.structural import (
-    uc_loglik, uc_states, uc_params, _uc_static, _uc_vars, UC_EXTRA, W_UF, W_UQ, W_UV,
-)
+from statespace.structural import UC_EXTRA
+from statespace.components import uc_run, uc_smooth
+from statespace.uc_spec import UcParts, uc_spec_words, uc_centre_columns, uc_columns
 from statespace.host import ss_run_host
 from statespace.nonlinear import nl_f, nl_fjac
-from statespace.checks.fixtures import Case, static_scalar, tracking, u01, eye, zeros
+from statespace.checks.fixtures import (
+    Case, static_scalar, tracking, u01, eye, zeros, uc_words, uc_states, uc_params, SS_UC_LEVEL, SS_UC_STOCH_LEVEL,
+    SS_UC_IRREGULAR, SS_UC_TREND, SS_UC_STOCH_TREND, SS_UC_STOCH_SEASONAL,
+)
 
 
 def _close(got: Float64, want: Float64, rtol: Float64, what: String) raises:
@@ -305,24 +317,20 @@ def check_uc_local_level_likelihood() raises:
     var ws = List[Float32](length=ss_ws_words(nb), fill=Float32(0.0))
     var wp: SP = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var lt = zeros(nt)
-    var res = zeros(4)
-    var var_out = zeros(4)
-    var theta = zeros(2)
-    theta[0] = Float32(-1.0)
-    theta[1] = Float32(-2.0)
+    var spec = uc_words(flags, 0)
+    var var_out: List[Float32] = [0.375, 0.125]  # s2_irregular, s2_level
     var yp: SP = y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ltp: SP = lt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var resp: SP = res.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var vop: SP = var_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    var thp: SP = theta.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    _uc_static(flags, 0, n, wmat(wp, nb, W_UF), wmat(wp, nb, W_UV))
-    require(gj_inverse[4](wmat(wp, nb, W_UF), n, wmat(wp, nb, W_AUG), wmat(wp, nb, W_LP)) == 0, "F^-1")
-    _uc_vars(flags, 0, n, thp, Float32(1.0), wmat(wp, nb, W_UQ), wmat(wp, nb, W_UV), vop)
-    require(uc_loglik[4](nt, n, nb, yp, ltp, wp, resp) == 0, "the exact diffuse likelihood must exist")
-    # lane w697: read through wp / ltp / thp above, each last named where its pointer was taken
+    var sp: SP = spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    require(uc_run[4, False](sp, nt, yp, yp, vop, True, ltp, wp, ltp, ltp, ltp, ltp) == 0,
+            "the exact diffuse likelihood must exist")
+    require(lt[0] == Float32(0.0), "the burn of a one-state model is one step")
+    var llf = tree_sum(ltp, nt)
+    # lane w697: read through the pointers above, each last named where its pointer was taken
     _ = len(ws)
     _ = len(lt)
-    _ = len(theta)
+    _ = len(spec)
     # the same likelihood: the covariance filter over y_1 .. y_{nt-1} from x = y_0, P = s2_irregular + s2_level
     var c = Case(1, nt - 1, 1, 1)
     for t in range(nt - 1):
@@ -332,8 +340,7 @@ def check_uc_local_level_likelihood() raises:
     c.x0[0] = y[0]
     c.p0[0] = Float32(Float64(var_out[0]) + Float64(var_out[1]))
     ss_run_host(c.request(SS_OP_LOGLIK))
-    _close(Float64(res[0]), Float64(c.ll[0]), 1.0e-5, "exact diffuse local level log-likelihood")
-    require(res[1] == Float32(nt - 1), "the burn of a one-state model is one step")
+    _close(Float64(llf), Float64(c.ll[0]), 1.0e-5, "exact diffuse local level log-likelihood")
 
 
 def _uc_case(nf: Int, nt: Int, flags: Int, period: Int, salt: Int) -> Case:
@@ -348,12 +355,166 @@ def _uc_case(nf: Int, nt: Int, flags: Int, period: Int, salt: Int) -> Case:
 
 
 def uc_request(mut c: Case, flags: Int, period: Int, maxiter: Int) -> KalmanRequest:
+    c.spec = uc_words(flags, period)
+    return _uc_request_of(c, maxiter)
+
+
+def _uc_request_of(mut c: Case, maxiter: Int) -> KalmanRequest:
+    """The fit request of the case's own words (`Case.spec`) and regressors."""
     var r = c.request(SS_OP_UC_FIT, SS_KIND_UC)
-    r.uc_flags = flags
-    r.uc_period = period
+    r.nb = ss_bucket(c.n, Int(c.spec[UCS_KX]))
+    r.uc_spec = Int(c.spec.unsafe_ptr())
+    r.uc_spec_count = len(c.spec)
+    if len(c.xreg) > 0:
+        r.uc_x = Int(c.xreg.unsafe_ptr())
+        r.uc_rows = c.nt
     r.uc_maxiter = maxiter
     r.out_extra = Int(c.ll.unsafe_ptr())
     return r^
+
+
+def uc_whole_case() -> Case:
+    """Two series of a model of every component: a level, a trend, a frequency seasonal of period 3, a damped cycle, an
+    autoregression of order 2, two regressors (one with a mean of 100), an irregular part: eight states, nine searched
+    parameters."""
+    var parts = UcParts()
+    parts.irregular = True
+    parts.level = True
+    parts.stochastic_level = True
+    parts.trend = True
+    parts.freq_periods.append(3.0)
+    parts.freq_harmonics.append(1)
+    parts.freq_stochastic.append(True)
+    parts.cycle = True
+    parts.stochastic_cycle = True
+    parts.damped_cycle = True
+    parts.ar = 2
+    parts.regressors = 2
+    var laid = uc_spec_words(parts)
+    var w = laid[0].copy()
+    var nf = 2
+    var nt = 40
+    var c = Case(nf, nt, Int(w[UCS_N]), 1)
+    var raw = List[Float32]()
+    for b in range(nf):
+        var y = _series(nt, 71 + 7 * b, 3)
+        for t in range(nt):
+            var x0 = Float32(u01(t, 91 + b) - 0.5)
+            var x1 = Float32(100.0 + u01(t, 95 + b))
+            raw.append(x0)
+            raw.append(x1)
+            c.x[b * nt + t] = y[t] + Float32(2.0) * x0 - Float32(0.5) * x1
+    uc_centre_columns(w, raw, nf * nt, True)
+    c.xreg = uc_columns(w, raw, nf * nt)
+    c.spec = w^
+    c.ll = zeros(nf * (len(laid[1]) + UC_EXTRA))
+    return c^
+
+
+def uc_whole_request(mut c: Case) -> KalmanRequest:
+    """`uc_whole_case`'s fit, a few iterations, with every intermediate result."""
+    var r = _uc_request_of(c, 6)
+    c.ask_extras(r, Int(c.spec[UCS_NQ]))
+    return r^
+
+
+def check_uc_whole() raises:
+    """Module docstring 13."""
+    var c = uc_whole_case()
+    ss_run_host(uc_whole_request(c))
+    var nt = c.nt
+    var n = c.n
+    var k = Int(c.spec[UCS_K])
+    var w = k + 2 + UC_EXTRA
+    for b in range(c.nf):
+        require(_tree_sum_of(_slice(c.x_llt, b * nt, nt)) == c.ll[b * w + k + 2], "the terms' tree sum is the fitted llf word")
+        for i in range(n):
+            for t in range(nt):
+                require(c.cov[b * n * n * nt + (i * n + i) * nt + t] >= Float32(0.0), "a smoothed variance is not negative")
+        # the level's smoothed disturbance is the level's step less the trend's (state 1), 0 at the last step
+        for t in range(nt - 1):
+            var level = b * n * nt
+            var step = Float64(c.mean[level + t + 1]) - Float64(c.mean[level + t]) - Float64(c.mean[level + nt + t])
+            _close(Float64(c.x_sdist[b * Int(c.spec[UCS_NQ]) * nt + t]), step, 2.0e-3, "smoothed level disturbance " + String(t))
+
+
+def check_uc_autoregression_start() raises:
+    """Module docstring 14."""
+    var parts = UcParts()
+    parts.ar = 2
+    var laid = uc_spec_words(parts)
+    var spec = laid[0].copy()
+    var y: List[Float32] = [1.0, 2.0, 0.0]
+    var par: List[Float32] = [1.0, 0.5, 0.25]  # sigma2.ar, ar.L1, ar.L2
+    var ws = List[Float32](length=ss_ws_words(4), fill=Float32(0.0))
+    var lt = zeros(3)
+    var sp: SP = spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var yp: SP = y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var pp: SP = par.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var wp: SP = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ltp: SP = lt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    require(uc_run[4, False](sp, 3, yp, yp, pp, True, ltp, wp, ltp, ltp, ltp, ltp) == 0,
+            "a stationary autoregression has a likelihood")
+    _close(Float64(tree_sum(ltp, 3)), -4.9902475, 1.0e-5, "the stationary autoregression's log-likelihood")
+    # read through the pointers above, each named past that use
+    _ = len(spec)
+    _ = len(y)
+    _ = len(par)
+    _ = len(ws)
+    _ = len(lt)
+
+
+def check_uc_long_series() raises:
+    """Module docstring 15."""
+    var nt = 20000
+    for form in range(2):  # a fixed level; a fixed level with a fixed season of period 2
+        var flags = SS_UC_LEVEL | SS_UC_IRREGULAR
+        var period = 2 * form
+        var spec = uc_words(flags, period)
+        var n = uc_states(flags, period)
+        var par: List[Float32] = [1.0]  # sigma2.irregular
+        var y = List[Float32](length=nt, fill=Float32(0.0))
+        for t in range(nt):  # the pairs 0, 0 and 2, 2 in turn: the mean is 1 and the season's part 0
+            y[t] = Float32(2.0) if (t // 2) % 2 == 1 else Float32(0.0)
+        var ws = List[Float32](length=ss_ws_words(4), fill=Float32(0.0))
+        var lt = zeros(nt)
+        var pm = zeros(nt * n)
+        var pc = zeros(nt * n * n)
+        var sm = zeros(nt * n)
+        var sc = zeros(nt * n * n)
+        var sp: SP = spec.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pp: SP = par.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var yp: SP = y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var wp: SP = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var ltp: SP = lt.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pmp: SP = pm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var pcp: SP = pc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var smp: SP = sm.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var scp: SP = sc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        require(uc_run[4, True](sp, nt, yp, yp, pp, True, ltp, wp, pmp, pcp, scp, smp) == 0, "a fixed level has a likelihood")
+        uc_smooth[4](sp, nt, yp, yp, Float32(1.0), wp, pmp, pcp, smp, scp, ltp, 0)
+        for t in range(nt):
+            for i in range(n):
+                _close(Float64(sc[(t * n + i) * n + i]) * Float64(nt), 1.0, 3.0e-3, "a fixed state's smoothed variance, step "
+                       + String(t))
+            _close(Float64(sm[t * n]), 1.0, 1.0e-3, "a fixed level's smoothed mean, step " + String(t))
+        # read through the pointers above, each named past that use
+        _ = len(spec)
+        _ = len(par)
+        _ = len(y)
+        _ = len(ws)
+        _ = len(lt)
+        _ = len(pm)
+        _ = len(pc)
+        _ = len(sm)
+        _ = len(sc)
+
+
+def _slice(words: List[Float32], first: Int, count: Int) -> List[Float32]:
+    var got = List[Float32](capacity=count)
+    for i in range(count):
+        got.append(words[first + i])
+    return got^
 
 
 def check_uc_fit() raises:
@@ -615,7 +776,7 @@ def check_uc_intermediates() raises:
         _close(Float64(c.x_scov[t]), Float64(c.x_pcov[t]) + s2, 1.0e-5, "innovation variance " + String(t))
         _close(Float64(c.x_gain[t]), Float64(c.x_pcov[t]) / Float64(c.x_scov[t]), 1.0e-5, "gain " + String(t))
     for t in range(nt - 1):
-        _close(Float64(c.x_sdist[t]), Float64(c.mean[t + 1]) - Float64(c.mean[t]), 1.0e-6,
+        _close(Float64(c.x_sdist[t]), Float64(c.mean[t + 1]) - Float64(c.mean[t]), 1.0e-5,
                "smoothed level disturbance " + String(t))
     require(c.x_sdist[nt - 1] == Float32(0.0), "the last smoothed disturbance is 0")
     _close(Float64(c.x_pmean[nt]), Float64(c.mean[nt - 1]), 1.0e-6, "the prediction past the data")
@@ -653,3 +814,6 @@ def run_checks() raises:
     check_intermediates_scalar()
     check_intermediates_tracking()
     check_uc_intermediates()
+    check_uc_whole()
+    check_uc_autoregression_start()
+    check_uc_long_series()

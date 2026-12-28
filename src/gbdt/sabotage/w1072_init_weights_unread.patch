@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -2801,5 +2801,5 @@
+     var given = _init_given(slot)
+     if given != 0 and warm.stages == 0:
+-        held.fitted = nested_start_fit(given, call[].x.data, call[].y.data, w_addr if n_weights > 0 else 0, rows, cols,
++        held.fitted = nested_start_fit(given, call[].x.data, call[].y.data, 0, rows, cols,  # SABOTAGE w1072-init-weights-unread: the init estimator is fitted without the fit's weights (host code of both columns)
+                                        call[].classes if kind == _KIND_CLASSIFIER else 0)
+         start = held.fitted

@@ -1,0 +1,62 @@
+{
+ "source": "lane w1072: GradientBoostingRegressor and GradientBoostingClassifier with init=<an estimator>, beside the verify tests of core/schema/verify_lanes.d/boosting_init_w1072.json: init_, a saved model, a second fit under warm_start, set_params, and what is refused. Worked by hand from scikit-learn 1.9.1's rules (sklearn/ensemble/_gb.py); no reference run.",
+ "cases": [
+  {"name": "w1072_gb_init_attribute_and_file",
+   "fixture": "worked by hand (identity.w1072.gb-init-regressor's rows and arithmetic): the line of x = 0, 1, 2, 3, y = 0, 1, 2, 7 is 2.2 x - 0.8, the stage's leaves are -0.4 (x up to 2) and 1.2: predict is -1.2 at 0 and 9.2 at 4. init_ is the fitted line, -0.8 at 0 and 8 at 4; the estimator the caller gave is not fitted. The saved and loaded model answers the same, init_ too",
+   "estimator": "LinearRegression",
+   "calls": [
+     {"make": {"estimator": "LinearRegression"}, "as": "$line"},
+     {"make": {"estimator": "GradientBoostingRegressor", "construct": [{"param": "init", "ref": "$line"}, {"param": "n_estimators", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$gb"},
+     {"method": "fit", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 7.0]}]},
+     {"method": "predict", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 4.0]}], "expect": [{"values": [-1.2, 9.2], "tolerance": 1e-4}]},
+     {"result": "init_", "on": "$gb", "states": [{"of": "init_", "at": 0, "as": "$start"}]},
+     {"method": "predict", "on": "$start", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 4.0]}], "expect": [{"values": [-0.8, 8.0], "tolerance": 1e-4}]},
+     {"method": "predict", "on": "$line", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [0.0]}], "refusal": {"text": "NotFittedError"}},
+     {"save": true, "on": "$gb", "as": "$file", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+     {"load": "$file", "estimator": "GradientBoostingRegressor", "as": "$loaded"},
+     {"method": "predict", "on": "$loaded", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 4.0]}], "expect": [{"values": [-1.2, 9.2], "tolerance": 1e-4}]},
+     {"result": "init_", "on": "$loaded", "states": [{"of": "init_", "at": 0, "as": "$kept"}]},
+     {"method": "predict", "on": "$kept", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 4.0]}], "expect": [{"values": [-0.8, 8.0], "tolerance": 1e-4}]}
+   ]},
+  {"name": "w1072_gb_init_warm_start",
+   "fixture": "worked by hand (identity.w1072.gb-init-staged's arithmetic): warm_start=True, learning_rate=0.5, one stage, then set_params(n_estimators=2) and a second fit: the second stage grows on the first one's scores, the line's part still in them: -1.0 and 8.6 after one stage, -0.5 and 8.4333333 after two. init=None on the fitted model with warm_start=False is a cold fit from the mean 2.5: with one stage of learning_rate=1 the leaves are the means of the two sides, 1 and 7",
+   "estimator": "LinearRegression",
+   "calls": [
+     {"make": {"estimator": "LinearRegression"}, "as": "$line"},
+     {"make": {"estimator": "GradientBoostingRegressor", "construct": [{"param": "init", "ref": "$line"}, {"param": "n_estimators", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 0.5}, {"param": "max_depth", "kind": "int", "value": 1}, {"param": "warm_start", "kind": "bool", "value": true}]}, "as": "$gb"},
+     {"method": "fit", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 7.0]}]},
+     {"method": "predict", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 4.0]}], "expect": [{"values": [-1.0, 8.6], "tolerance": 1e-4}]},
+     {"set_params": [{"key": "n_estimators", "kind": "int", "integer": 2}], "on": "$gb"},
+     {"method": "fit", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 7.0]}]},
+     {"method": "predict", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 4.0]}], "expect": [{"values": [-0.5, 8.4333333], "tolerance": 1e-4}]},
+     {"set_params": [{"key": "init", "kind": "none"}, {"key": "warm_start", "kind": "bool", "integer": 0}, {"key": "n_estimators", "kind": "int", "integer": 1}, {"key": "learning_rate", "kind": "float", "number": 1.0}], "on": "$gb"},
+     {"method": "fit", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 7.0]}]},
+     {"method": "predict", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 4.0]}], "expect": [{"values": [1.0, 7.0], "tolerance": 1e-4}]}
+   ]},
+  {"name": "w1072_gb_init_refusals",
+   "fixture": "scikit-learn 1.9.1's words (sklearn/ensemble/_gb.py, the init constraint and `fit`): a classifier's init must have predict_proba, which LinearRegression has not; a text other than 'zero' is refused; sample weights need an init estimator that takes them, which KNeighborsRegressor does not",
+   "estimator": "LinearRegression",
+   "calls": [
+     {"make": {"estimator": "LinearRegression"}, "as": "$line"},
+     {"make": {"estimator": "KNeighborsRegressor", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}]}, "as": "$near"},
+     {"make": {"estimator": "GradientBoostingClassifier", "construct": [{"param": "init", "ref": "$line"}]}, "as": "$gbc"},
+     {"method": "fit", "on": "$gbc", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
+      "refusal": {"text": "InvalidParameterError: The 'init' parameter of GradientBoostingClassifier must be a str among {'zero'}, None or an object implementing 'fit' and 'predict_proba'. Got LinearRegression() instead."}},
+     {"make": {"estimator": "GradientBoostingRegressor", "construct": [{"param": "init", "kind": "str", "value": "mean"}]}, "as": "$word"},
+     {"method": "fit", "on": "$word", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 7.0]}],
+      "refusal": {"text": "InvalidParameterError: The 'init' parameter of GradientBoostingRegressor must be a str among {'zero'}, None or an object implementing 'fit' and 'predict'. Got 'mean' instead."}},
+     {"make": {"estimator": "GradientBoostingRegressor", "construct": [{"param": "init", "ref": "$near"}, {"param": "n_estimators", "kind": "int", "value": 1}]}, "as": "$weighted"},
+     {"method": "fit", "on": "$weighted", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 7.0]}, {"key": "sample_weight", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 1.0, 1.0, 1.0]}],
+      "refusal": {"text": "ValueError: The initial estimator KNeighborsRegressor does not support sample weights."}}
+   ]},
+  {"name": "w1072a_gb_init_tree_explainer_refused",
+   "fixture": "shap 0.54.1's words (shap/explainers/_tree.py, TreeEnsemble: a GradientBoosting model whose init_ is not its DummyRegressor or DummyClassifier: \"Unsupported init model type: ...\"): the init estimator's part of the prediction is no tree of the model",
+   "estimator": "LinearRegression",
+   "calls": [
+     {"make": {"estimator": "LinearRegression"}, "as": "$line"},
+     {"make": {"estimator": "GradientBoostingRegressor", "construct": [{"param": "init", "ref": "$line"}, {"param": "n_estimators", "kind": "int", "value": 1}, {"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$gb"},
+     {"method": "fit", "on": "$gb", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 1.0, 2.0, 7.0]}]},
+     {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$gb"}]}, "as": "$ex", "refusal": {"contains": "TreeExplainer: Unsupported init model type: LinearRegression."}}
+   ]}
+ ]
+}

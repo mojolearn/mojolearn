@@ -44,6 +44,7 @@ from core.member_abi import (
     MEMBER_FIT_OPTIONS,
     member_fit_lent,  # lane nested-meta: a nested estimator's lent words at its fit
 )
+from core.member_fit_handed import FoldHanded
 from core.member_fit_work import member_fit_work
 
 #: Words below which a gather is not split (a task costs more than the
@@ -170,6 +171,9 @@ struct MemberSetRun(Movable):
     # Per member, its targets' element type: `y_dtype`, or MEMBER_F32 for a regressor in a set of class codes
     # (`number_target`). Both are four bytes a target, so a gather moves either.
     var target_dtype: List[Int]
+    # Per member, the address of the `FoldHanded` (core/member_fit_handed.mojo) its fit is handed beside its rows and y,
+    # which the caller keeps to the end of the fits; 0: none (audit w1069a: a search given keywords for its candidates' fits)
+    var handed: List[Int]
     # (A member's fit option words are its plan's `fit_options`, read in `_member_set_unit`; the per-member
     # `options` list and its `set_options` had no caller and went, 2026-12-16: a fit's seed words travel in its plan
     # copy's words.)
@@ -214,6 +218,7 @@ struct MemberSetRun(Movable):
         self.given = List[Int]()
         self.given_dtype = List[Int]()
         self.target_dtype = List[Int]()
+        self.handed = List[Int]()
 
     def count(self) -> Int:
         return len(self.plans)
@@ -253,6 +258,11 @@ struct MemberSetRun(Movable):
         self.seconds.append(0.0)
         self.given.append(0)
         self.given_dtype.append(MEMBER_F64)
+        self.handed.append(0)
+
+    def hand(mut self, address: Int):
+        """The fit of the member added last is handed the `FoldHanded` at `address` (`handed`)."""
+        self.handed[len(self.handed) - 1] = address
 
     def number_target(mut self):
         """The member added last reads its targets as float32 numbers in a set of class codes (a regressor stacked by a
@@ -703,6 +713,8 @@ def _member_set_unit(address: Int, u: Int, alone: Bool) raises:
             call.params = Int(run[].plans[u].fit_options.unsafe_ptr())
             call.param_count = len(run[].plans[u].fit_options)
         call.flags |= run[].plans[u].fit_flags  # its fit flags (C19), 0 for every plan without (one OR)
+        if run[].handed[u] != 0:  # (one compare a fit)
+            MutPointer[FoldHanded, MutUntrackedOrigin](unsafe_from_address=run[].handed[u])[].lend(call, by_index)
         # lane nested-meta (P3 a3 / b): its lent array words and its class-weight table (views by address into the
         # META's plan store entry / the plan: no copy per unit or fold); two compares for every plan without
         member_fit_lent(run[].plans[u], call)
@@ -890,8 +902,8 @@ struct MemberFitExtras(Copyable, Movable):
 
     THE EVAL SLOT. This is the per-member eval slot the member-set callers
     would carry; today only RFE hands a member fit parameters (Bagging,
-    Voting, Stacking and the searches refuse every key but sample_weight,
-    IterativeImputer and Calibrated take none: lane mf-split4b item 5), and
+    Voting and Stacking refuse every key but sample_weight, the searches
+    hand a fold's through `MemberSetRun.handed`, IterativeImputer and Calibrated take none: lane mf-split4b item 5), and
     RFE's rounds are serial and fit one member each on a block its own
     program gathered, so the slot rides RFE's member calls
     (bindings/prep_select_run.mojo `rfe_member_fit`), not `MemberSetRun`."""

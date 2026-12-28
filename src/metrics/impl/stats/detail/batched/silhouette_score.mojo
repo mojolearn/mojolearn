@@ -45,13 +45,13 @@ race. OURS is row-owned: one block per row `i` walks `j` ascending in
 features, `identical_mul_add`, `ftz`, `identical_sqrt`) and, per cluster
 `c`, the terms `d/denom_c` (0 where `y[j] != c` or `j == i`) are folded by
 `virtual_block_sum` (DEVIATION 653's slab tree, independent of the
-block) and the chunk totals are added ascending by thread 0 into `a` (for
-`c == y[i]`) or `b[i, c]`. The sum for (i, c) is therefore a pure
+block) and the chunk totals are added ascending, in binary64, by thread 0
+into `a` (for `c == y[i]`) or `b[i, c]`. The sum for (i, c) is therefore a pure
 function of `n_rows` and of which rows carry label c -- "n and the
 cluster sizes" -- never of the grid, the block, or `chunksize`. The min
 over clusters and `SilOp` run in the same thread (a selection and an
 elementwise op: no numeric change from RAFT's separate `reduce` and
-`binaryOp`), the mean is DEVIATION 653's tree over the scores. Under FAST
+`binaryOp`), the mean is a binary64 tree over the scores. Under FAST
 the per-chunk fold is `block.sum` and the distance helpers are the naive
 chain; FAST is a report.
 
@@ -93,10 +93,13 @@ from metrics.checks.pinned_sum import (
     physical_block_count,
     virtual_block_sum,
 )
+from metrics.impl.regression_errors import value_sum64
 from metrics.impl.stats.detail.scores import sum_chunks_kernel
+from metrics.regression_sums import METRIC_SUMS_FLOAT32, regression_mean
 from metrics.impl.stats.detail.silhouette_score import count_labels, sil_op
 from metrics.impl.stats.detail.histogram import HIST_TPB, gmem_hist_kernel
 from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.d64_words import D64_NAN, D64_ZERO, dadd, dfrom_f32, dto_f32
 
 #: lane fix-c1-cluster (2026-10-04), IDENTICAL, ON by default: `countLabels`
 #: is enqueued (memset + `gmem_hist_kernel`, the kernel `histogram` launches)
@@ -133,8 +136,8 @@ def silhouette_rows_kernel[
     n_rows_in: Int32,
     n_cols_in: Int32,
     n_labels_in: Int32,
-    a: MutPointer[Float32, MutAnyOrigin],
-    b: MutPointer[Float32, MutAnyOrigin],
+    a: MutPointer[UInt64, MutAnyOrigin],
+    b: MutPointer[UInt64, MutAnyOrigin],
     scores: MutPointer[Float32, MutAnyOrigin],
 ):
     """The default metric's rows (`_rows_body`); it has no flags, and writes none."""
@@ -151,8 +154,8 @@ def silhouette_metric_rows_kernel[
     n_rows_in: Int32,
     n_cols_in: Int32,
     n_labels_in: Int32,
-    a: MutPointer[Float32, MutAnyOrigin],
-    b: MutPointer[Float32, MutAnyOrigin],
+    a: MutPointer[UInt64, MutAnyOrigin],
+    b: MutPointer[UInt64, MutAnyOrigin],
     scores: MutPointer[Float32, MutAnyOrigin],
     flags: MutPointer[Int32, MutAnyOrigin],
     p: Float32,
@@ -171,15 +174,17 @@ def _rows_body[
     n_rows_in: Int32,
     n_cols_in: Int32,
     n_labels_in: Int32,
-    a: MutPointer[Float32, MutAnyOrigin],
-    b: MutPointer[Float32, MutAnyOrigin],
+    a: MutPointer[UInt64, MutAnyOrigin],
+    b: MutPointer[UInt64, MutAnyOrigin],
     scores: MutPointer[Float32, MutAnyOrigin],
     flags: MutPointer[Int32, MutAnyOrigin],
     p: Float32,
 ):
     """`fill_b_kernel` + `compute_chunked_a_b_kernel` + the min `reduce` +
     the `SilOp` `binaryOp`, row-owned (DEVIATION 654). One block serves
-    rows `linear_block_id(), += physical_block_count()`. PD_PRECOMPUTED: a
+    rows `linear_block_id(), += physical_block_count()`. `a` and `b` hold the
+    chunks' totals summed in binary64, rounded to Float32 once, where the row
+    is scored (a Float32 sum loses with every chunk). PD_PRECOMPUTED: a
     cell that breaks a rule of a caller's matrix (`sil_marks`) stores the
     constant 1 in that rule's flag, so the threads' order does not matter."""
     comptime R = PINNED_SUM_W // block_size
@@ -195,13 +200,13 @@ def _rows_body[
         var singleton = row_count == 1
         # fill_b_kernel (:35-64) and `thrust::fill(a, 0)` (:202), this row
         if tid == 0:
-            a.unsafe_store(row, Float32(0.0))
+            a.unsafe_store(row, D64_ZERO)
             for c in range(n_labels):
                 var cc = Int(cluster_counts.unsafe_load(c))
                 var v = Float32(0.0)
                 if c == row_cluster or cc == 0:
                     v = Float32(0.0) if singleton else _float32_max()
-                b.unsafe_store(row * n_labels + c, v)
+                b.unsafe_store(row * n_labels + c, dfrom_f32(v))
         comptime if METRIC == PD_PRECOMPUTED:
             var marks = Int32(0)
             for j in range(tid, n_rows, block_size):  # this thread's cells of the row
@@ -232,13 +237,13 @@ def _rows_body[
                     var part = virtual_block_sum[block_size](vals)
                     if tid == 0:
                         if c == row_cluster:
-                            a.unsafe_store(row, ftz(a.unsafe_load(row) + ftz(part)))
+                            a.unsafe_store(row, dadd(a.unsafe_load(row), dfrom_f32(ftz(part))))
                         else:
                             var idx = row * n_labels + c
-                            b.unsafe_store(idx, ftz(b.unsafe_load(idx) + ftz(part)))
+                            b.unsafe_store(idx, dadd(b.unsafe_load(idx), dfrom_f32(ftz(part))))
                             comptime if METRIC != PD_EUCLIDEAN:
                                 if part != part:  # an undefined distance: the row's score is 0 (`sil_op` of a NaN)
-                                    a.unsafe_store(row, part)
+                                    a.unsafe_store(row, D64_NAN)
         # reduce<min_op>(b[i, :], init MAX) (:248-260), then SilOp (:262-263)
         # IDENTITY_PATHS row 39: a POSITIONAL fold (strict `<`, ascending c,
         # first index wins), never a hardware `min`. Its candidates are
@@ -250,10 +255,10 @@ def _rows_body[
         if tid == 0:
             var bmin = _float32_max()
             for c in range(n_labels):
-                var v = b.unsafe_load(row * n_labels + c)
+                var v = ftz(dto_f32(b.unsafe_load(row * n_labels + c)))
                 if v < bmin:
                     bmin = v
-            scores.unsafe_store(row, sil_op(a.unsafe_load(row), bmin))
+            scores.unsafe_store(row, sil_op(ftz(dto_f32(a.unsafe_load(row))), bmin))
         row += physical_block_count()
 
 
@@ -268,7 +273,7 @@ def silhouette_score(
     chunk: Int,
     metric: Int,
     aux: Int = 0,
-) raises -> Float32:
+) raises -> Float64:
     """`batched::detail::silhouette_score(X, n_rows, n_cols, y, n_labels,
     scores, chunk, metric)` (:167-266) at the default launch. `scores`
     receives the per-sample coefficients (cuML's `silhouette_samples`).
@@ -280,8 +285,8 @@ def silhouette_score(
 
 def _launch_metric[block_size: Int, METRIC: Int](
     ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut y: DeviceBuffer[DType.int32],
-    mut counts: DeviceBuffer[DType.int32], n_rows: Int, n_cols: Int, n_labels: Int, mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32], mut scores: DeviceBuffer[DType.float32], mut flags: DeviceBuffer[DType.int32],
+    mut counts: DeviceBuffer[DType.int32], n_rows: Int, n_cols: Int, n_labels: Int, mut a: DeviceBuffer[DType.uint64],
+    mut b: DeviceBuffer[DType.uint64], mut scores: DeviceBuffer[DType.float32], mut flags: DeviceBuffer[DType.int32],
     p: Float32, gx: Int, gy: Int,
 ) raises:
     ctx.enqueue_function[silhouette_metric_rows_kernel[block_size, METRIC]](
@@ -292,8 +297,8 @@ def _launch_metric[block_size: Int, METRIC: Int](
 
 def _launch_by_metric[block_size: Int](
     metric: Int, ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut y: DeviceBuffer[DType.int32],
-    mut counts: DeviceBuffer[DType.int32], n_rows: Int, n_cols: Int, n_labels: Int, mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32], mut scores: DeviceBuffer[DType.float32], mut flags: DeviceBuffer[DType.int32],
+    mut counts: DeviceBuffer[DType.int32], n_rows: Int, n_cols: Int, n_labels: Int, mut a: DeviceBuffer[DType.uint64],
+    mut b: DeviceBuffer[DType.uint64], mut scores: DeviceBuffer[DType.float32], mut flags: DeviceBuffer[DType.int32],
     p: Float32, gx: Int, gy: Int,
 ) raises:
     """The kernel of `metric`, chosen once per call: every word `sil_has_kernel` answers for but the default's. They are compiled
@@ -322,7 +327,7 @@ def silhouette_score_launch[
     metric: Int,
     grid_x_override: Int,
     aux: Int = 0,
-) raises -> Float32:
+) raises -> Float64:
     """The launch-parameterized form for the invariance gate (block size,
     and a 2-D grid of `grid_x_override` columns when nonzero)."""
     # ASSERT(n_labels >= 2 && n_labels <= (n_rows - 1)) (:178-179)
@@ -365,8 +370,8 @@ def silhouette_score_launch[
         )
     else:
         count_labels(ctx, y, cluster_counts, n_rows, n_labels)
-    var a = ctx.enqueue_create_buffer[DType.float32](n_rows)
-    var b = ctx.enqueue_create_buffer[DType.float32](n_rows * n_labels)
+    var a = ctx.enqueue_create_buffer[DType.uint64](n_rows)
+    var b = ctx.enqueue_create_buffer[DType.uint64](n_rows * n_labels)
     var gx = n_rows if grid_x_override <= 0 else grid_x_override
     var gy = ceildiv(n_rows, gx)
     var flags = Optional[DeviceBuffer[DType.int32]]()  # the rules a precomputed matrix breaks (`_rows_body`)
@@ -393,25 +398,32 @@ def silhouette_score_launch[
     comptime if not IDN_SIL_NO_WAIT:
         ctx.synchronize()
     # `thrust::reduce(a_ptr, a_ptr + n_rows, 0) / n_rows` (:265): the
-    # DEVIATION 653 tree over the scores, then one division.
-    var chunks = chunk_count(n_rows)
-    var sgx = chunks if grid_x_override <= 0 else grid_x_override
-    var sgy = ceildiv(chunks, sgx)
-    var partials = ctx.enqueue_create_buffer[DType.float32](chunks)
-    ctx.enqueue_function[sum_chunks_kernel[block_size]](
-        scores.unsafe_ptr(),
-        Int32(n_rows),
-        partials.unsafe_ptr(),
-        grid_dim=(sgx, sgy, 1),
-        block_dim=(block_size, 1, 1),
-    )
-    var total = device_fold_partials(ctx, partials, chunks)
+    # samples' scores summed in binary64 over one tree of the number of rows
+    # (metrics/regression_sums.mojo, the host column's too), then the host's
+    # one division.
+    var mean: Float64
+    comptime if METRIC_SUMS_FLOAT32:
+        # the old arm: the Float32 tree of DEVIATION 653
+        var chunks = chunk_count(n_rows)
+        var sgx = chunks if grid_x_override <= 0 else grid_x_override
+        var sgy = ceildiv(chunks, sgx)
+        var partials = ctx.enqueue_create_buffer[DType.float32](chunks)
+        ctx.enqueue_function[sum_chunks_kernel[block_size]](
+            scores.unsafe_ptr(),
+            Int32(n_rows),
+            partials.unsafe_ptr(),
+            grid_dim=(sgx, sgy, 1),
+            block_dim=(block_size, 1, 1),
+        )
+        mean = Float64(ftz(device_fold_partials(ctx, partials, chunks) / Float32(n_rows)))
+        _ = partials^
+    else:
+        mean = regression_mean(value_sum64[block_size](ctx, scores, n_rows, max(grid_x_override, 0)), Float64(n_rows), False)
     if metric == PD_PRECOMPUTED and aux != SIL_OURS:
         var said = download_i32(ctx, flags.value(), SIL_FLAGS)
         sil_check_said((SIL_NEGATIVE if said[0] != 0 else Int32(0)) | (SIL_DIAGONAL if said[1] != 0 else Int32(0)))
     _ = flags^
-    _ = partials^
     _ = a^
     _ = b^
     _ = cluster_counts^
-    return ftz(total / Float32(n_rows))
+    return mean

@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE SUMS OF THE DEFAULT REGRESSION METRICS (r2_score, mean_squared_error, mean_absolute_error,
-root_mean_squared_error: one output, no option): one row's term and one tree of additions, for the host here and for the
-kernels of metrics/impl/regression_errors.mojo.
+root_mean_squared_error: one output, no option), of kl_divergence and of silhouette_score's mean: one row's term and one
+tree of additions, for the host here and for the kernels of metrics/impl/regression_errors.mojo and
+metrics/impl/stats/detail/kl_divergence.mojo.
 
 A TERM is a Float32 (the residual, then its square or size, each rounded once, as x_metrics/regression.mojo's terms are),
 widened exactly; with weights, times the row's weight, an exact product. THE SUM IS BINARY64, as scikit-learn's: the
@@ -16,7 +17,7 @@ no thread count, block, grid or vendor reaches an addition.
 No accelerator import: the CPU column compiles this module."""
 from std.sys.compile import is_defined
 from checks.numerics import ftz, identical_mul
-from core.d64_words import D64, D64_NAN, dfrom_f32, dmul, dsqrt64, dv
+from core.d64_words import D64, D64_NAN, dfrom_f32, dmul, dsqrt64, dsub, dv
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HOST_MIN_TASK_WORK, host_predict_chunk, host_predict_task_count_work
 
@@ -28,7 +29,13 @@ comptime SUM_VALUES = 0
 comptime SUM_SQUARED = 1
 comptime SUM_ABSOLUTE = 2
 
+#: The old arm of kl_divergence's sum and of silhouette_score's mean, a Float32 sum over the pinned slab tree
+#: (metrics/checks/pinned_sum.mojo), kept behind this define on both columns until its A/B on NVIDIA
+#: (docs/apple-fast/EXPERIMENTS.md `MOJOLEARN_METRIC_SUMS_FLOAT32`); the default sums in binary64 here.
+comptime METRIC_SUMS_FLOAT32 = is_defined["MOJOLEARN_METRIC_SUMS_FLOAT32"]()
+
 comptime HostF32 = MutPointer[Float32, MutUntrackedOrigin]
+comptime HostF64 = MutPointer[Float64, MutUntrackedOrigin]
 
 #: The host image's negative control (every prediction read as itself + 1 + |target|, the first weight dropped). Only the
 #: host build ever defines it.
@@ -63,6 +70,11 @@ def regression_mean(total: Float64, over: Float64, root: Bool) -> Float64:
     return dsqrt64(value) if root else value
 
 
+def sum_one_nan(total: Float64) -> Float64:
+    """A sum as it leaves: a NaN (only from terms outside a metric's contract) with one payload on every column."""
+    return total if total == total else dv(D64_NAN)
+
+
 def regression_centre(total: Float64, over: Float64) -> Float32:
     """The targets' mean as the second pass reads it: the Float32 nearest it."""
     return ftz(Float32(total / over))
@@ -78,13 +90,56 @@ def r2_ratio(errors: Float64, spread: Float64) -> Float64:
 
 
 @always_inline
-def _halved(mut slab: List[Float64]) -> Float64:
+def score_squared(a: Float32, less: D64) -> D64:
+    """(a - less)^2 in binary64, each operation rounded once: one row's term of a regressor's own `score`, whose residuals and
+    spread are not rounded to Float32 (metricsfn/member_score.mojo). ONE BODY of the host loop and the kernel."""
+    var d = dsub(dfrom_f32(ftz(a)), less)
+    return dmul(d, d)
+
+
+@always_inline
+def score_quotient(residual: Float64, spread: Float64) -> Float64:
+    """R^2 of one column of a regressor's own `score`; a target with no variance scores 1 where it is met, else 0."""
+    if spread != 0.0:
+        return 1.0 - residual / spread
+    return 1.0 if residual == 0.0 else 0.0
+
+
+def score_weight_check(total: Float64) raises:
+    """The refusal of a regressor's own `score` for weights whose sum is `total`."""
+    if total - total != 0.0:
+        raise Error("ValueError: weighted r2_score: the weights must be finite")
+    if not total > 0.0:
+        raise Error("ValueError: weighted r2_score: the weights must have positive total")
+
+
+@always_inline
+def halved(mut slab: List[Float64]) -> Float64:
+    """The chunk's total (module note, THE TREE): `slab` holds its SLAB_W terms and is written over."""
     var step = SLAB_W // 2
     while step > 0:
         for t in range(step):
             slab[t] = slab[t] + slab[t + step]
         step //= 2
     return slab[0]
+
+
+def host_fold_total(partials: HostF64, chunks: Int) -> Float64:
+    """The levels above the chunks (module note, THE TREE): the one total of the `chunks` chunks' totals at `partials`, which
+    are written over."""
+    var slab = List[Float64](length=SLAB_W, fill=0.0)
+    var m = chunks
+    while True:  # small-loop(the levels: log256 of the chunks)
+        var fewer = (m + SLAB_W - 1) // SLAB_W
+        for c in range(fewer):
+            for t in range(SLAB_W):
+                var i = c * SLAB_W + t
+                slab[t] = partials[unsafe_offset=i] if i < m else 0.0
+            partials[unsafe_offset=c] = halved(slab)  # (its own chunk's words are read, and the later chunks' lie past it)
+        m = fewer
+        if m == 1:
+            break
+    return partials[unsafe_offset=0]
 
 
 def host_regression_sum[KIND: Int, CENTRED: Bool, WEIGHTED: Bool](
@@ -119,25 +174,15 @@ def host_regression_sum[KIND: Int, CENTRED: Bool, WEIGHTED: Bool](
                             weight = Float32(0.0)
                     term = regression_weighed(term, weight)
                 slab[t] = dv(term)
-            at[unsafe_offset=c] = _halved(slab)
+            at[unsafe_offset=c] = halved(slab)
 
     if tasks == 1:
         trees(0)
     else:
         host_parallelize(trees, tasks)
-    var slab = List[Float64](length=SLAB_W, fill=0.0)
-    var m = chunks
-    while True:  # small-loop(the levels: log256 of the chunks)
-        var fewer = (m + SLAB_W - 1) // SLAB_W
-        for c in range(fewer):
-            for t in range(SLAB_W):
-                var i = c * SLAB_W + t
-                slab[t] = partials[i] if i < m else 0.0
-            partials[c] = _halved(slab)  # (its own chunk's words are read, and the later chunks' lie past it)
-        m = fewer
-        if m == 1:
-            break
-    return partials[0]
+    var total = host_fold_total(HostF64(unsafe_from_address=Int(partials.unsafe_ptr())), chunks)
+    _ = len(partials)  # read through its address by the fold
+    return total
 
 
 def _refuse_rows(name: String, n: Int) raises:

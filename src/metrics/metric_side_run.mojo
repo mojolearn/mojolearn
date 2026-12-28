@@ -37,15 +37,53 @@ def side_on_device(address: Int) -> Bool:
 
 
 def side_all_finite(route: MetricRoute, address: Int, words: Int) raises -> Bool:
-    """Whether the `words` float32 words of a side are finite. Codes and ids that the caller's route reads as numbers are."""
-    if not side_on_device(address) and route.maps(address):
-        return True
+    """Whether the `words` float32 words of a side are finite. Codes and ids that the caller's route reads as numbers are;
+    chosen columns of an answer are tested as the route reads them, by one program."""
+    if route.maps(address):
+        return route.codes(address) or not side_flagged(route, address, words, SIDE_SCAN_NONFINITE)
     if side_on_device(address):
         if not route.store:
             raise Error("RuntimeError: a device-resident response needs an image with a resident store")
         var ints: List[Int] = [fold_x_slot(address), words]
         return native_descriptor_call(route.program, MP_DEV_FIRST_NONFINITE, List[Int](), ints, List[Float64]()) < 0
     return host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address), words)
+
+
+#: side_flagged's tests (x_metrics/tail.mojo flag_scan)
+comptime SIDE_SCAN_FRACTION = 3   # a number that is not whole, or not finite
+comptime SIDE_SCAN_SHARE = 4      # outside [0, 1]
+comptime SIDE_SCAN_NONFINITE = 5
+comptime SIDE_SCAN_WEIGHT = 6     # not finite, or below zero
+comptime SIDE_SCAN_NONZERO = 7
+
+
+def side_flagged(route: MetricRoute, address: Int, words: Int, test: Int) raises -> Bool:
+    """Whether a float32 word at `address`, as the route reads it, is what `test` looks for (SIDE_SCAN_*): one program, one
+    word home."""
+    if words < 1:
+        return False
+    var plan = MetricProgramPlan()
+    var given = plan.input(words)
+    var flag = plan.want(plan.scan_flag(given, words, test), 1, -1, 1)
+    var addresses: List[Int] = [address]
+    var sizes: List[Int] = [words]
+    return metric_inputs_run(route, plan, addresses, sizes).i32(flag) != 0
+
+
+def side_weights_check(route: MetricRoute, address: Int, n: Int, caller: String) raises:
+    """core/reg_check_weights.mojo's rule and words over a scored side's `n` float32 weights, by one program: no weight is
+    read on the host."""
+    var plan = MetricProgramPlan()
+    var given = plan.input(n)
+    var refused = plan.want(plan.scan_flag(given, n, SIDE_SCAN_WEIGHT), 1, -1, 1)
+    var positive = plan.want(plan.scan_flag(given, n, SIDE_SCAN_NONZERO), 1, -1, 1)
+    var addresses: List[Int] = [address]
+    var sizes: List[Int] = [n]
+    var arena = metric_inputs_run(route, plan, addresses, sizes)
+    if arena.i32(refused) != 0:
+        raise Error("mojolearn " + caller + ": sample_weight must have finite nonnegative entries")
+    if arena.i32(positive) == 0:
+        raise Error("mojolearn " + caller + ": sample_weight must have positive total weight")
 
 
 def side_marks(route: MetricRoute, sides: List[Int], n: Int, k: Int, mut marks: List[Int32]) raises:

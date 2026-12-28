@@ -114,7 +114,10 @@ from gbdt.gpu_data.kernel.binarize import (
     BINARIZE_DOCS_PER_THREAD,
     binarize_float_feature_kernel,
 )
-from gbdt.methods.doc_parallel_boosting import model_approx_dim, predict, seed_cursor
+from gbdt.gb_oob_device import gb_oob_curve_device
+from gbdt.methods.doc_parallel_boosting import (
+    PREDICT_CAPTURE_CLASS_STAGES, PREDICT_CAPTURE_STAGED, model_approx_dim, predict, predict_capture, seed_cursor,
+)
 from gbdt.models.add_non_symmetric_tree_doc_parallel import (
     IDN_NS_RESIDENT_PACK,
     NsResidentPack,
@@ -205,6 +208,22 @@ comptime PAIR_SABOTAGE = is_defined["MOJOLEARN_FOREST_HOST_SABOTAGE"]()
 # Restore: git apply experiments/removed/MOJOLEARN_GBDT_PREDICT_PACKED.expdel2-44-trees.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_GBDT_PREDICT_PACKED (EXP:171 NEUTRAL; _PackedPredict, _build_packed_predict and ResidentGbdtModel._apply_all went with it; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_GBDT_PREDICT_PACKED.purge-trees.patch
+
+
+def _rows_of_planes(ctx: DeviceContext, mut planes: DeviceBuffer[DType.float32], mut rows: DeviceBuffer[DType.float32],
+                    at: Int, n: Int, dim: Int) raises:
+    """`dim` planes of `n` raw scores as `n` rows of `dim` words from word `at` of `rows`: the raw link's one launch.
+    Waits."""
+    var none_u64 = ctx.enqueue_create_buffer[DType.uint64](1)  # (the raw link writes neither)
+    var none_i64 = ctx.enqueue_create_buffer[DType.int64](1)
+    ctx.enqueue_function[resident_link_kernel](
+        planes.unsafe_ptr(), rows.unsafe_ptr().unsafe_offset(at), none_u64.unsafe_ptr(), none_i64.unsafe_ptr(),
+        Int32(n), Int32(dim), Int32(RESIDENT_RAW), Int32(0), Int32(0),
+        grid_dim=min((n + LINK_BLOCK - 1) // LINK_BLOCK, 65535), block_dim=LINK_BLOCK,
+    )
+    ctx.synchronize()
+    _ = none_u64^
+    _ = none_i64^
 
 
 struct ResidentGbdtModel(Movable):
@@ -511,16 +530,7 @@ struct ResidentGbdtModel(Movable):
         releases the old set first)."""
         if self.workspace_rows == n_rows:
             return
-        self.d_out_i64 = None
-        self.d_out_u64 = None
-        self.d_out_f32 = None
-        self.d_raw = None
-        self.h_out = None
-        self.d_cursor = None
-        self.d_cindex = None
-        self.d_x = None
-        self.h_x = None
-        self.workspace_rows = 0
+        self._drop_workspace()
         try:
             self.d_x = self.ctx.enqueue_create_buffer[DType.float32](
                 n_rows * self.n_columns
@@ -569,21 +579,26 @@ struct ResidentGbdtModel(Movable):
                 _ = ht^
         except e:
             self.ctx.synchronize()
-            self.d_out_i64 = None
-            self.d_out_u64 = None
-            self.d_out_f32 = None
-            self.d_raw = None
-            self.h_out = None
-            self.d_cursor = None
-            self.d_cindex = None
-            self.d_x = None
-            self.h_x = None
+            self._drop_workspace()
             raise e
         self.workspace_rows = n_rows
 
-    def _apply(mut self, n_rows: Int) raises:
+    def _drop_workspace(mut self):
+        """The per-row set released (every launch that read it is drained)."""
+        self.d_out_i64 = None
+        self.d_out_u64 = None
+        self.d_out_f32 = None
+        self.d_raw = None
+        self.h_out = None
+        self.d_cursor = None
+        self.d_cindex = None
+        self.d_x = None
+        self.h_x = None
+        self.workspace_rows = 0
+
+    def _apply(mut self, n_rows: Int, start: Int) raises:
         """`predict`'s device work over the resident pack: the cursor
-        seeded at the bias, one `compute_bins_and_add_kernel` per tree in
+        seeded at the bias (or the rows' own `start`), one `compute_bins_and_add_kernel` per tree in
         tree order, no drain between trees. A non-symmetric ensemble takes
         `predict` itself."""
         ref ctx = self.ctx
@@ -597,7 +612,7 @@ struct ResidentGbdtModel(Movable):
                     self.ns_pack = NsResidentPack(
                         ctx, self.layout, self.tm.model.non_symmetric_models
                     )
-                seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, self.approx_dim)
+                seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, self.approx_dim, start)
                 ns_resident_apply(
                     ctx, self.ns_pack.value(), self.d_cindex.value(), n_rows,
                     self.d_cursor.value(),
@@ -606,10 +621,10 @@ struct ResidentGbdtModel(Movable):
             predict(
                 self.tm.model, ctx, n_rows, self.tm.fold_counts,
                 self.d_cindex.value(), self.d_cursor.value(),
-                one_hot=self.tm.one_hot,
+                one_hot=self.tm.one_hot, start=start,
             )
             return
-        seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, self.approx_dim)
+        seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, self.approx_dim, start)
         if self.tm.model.size() == 0:
             return
         var ho = self.h_off.unsafe_ptr()
@@ -687,6 +702,132 @@ struct ResidentGbdtModel(Movable):
     # TOMBSTONE: MOJOLEARN_AFT_P05 (never-run Apple FAST programme card; restored 2026-11-15 as a paused Apple fast programme, `fast` active again) deleted again 2026-12-03 by lane/purge-trees; code recoverable at c5085ac112.
     # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_AFT_P05.purge-trees.patch
 
+    def _quantize(
+        mut self,
+        src: MutPointer[Float32, MutUntrackedOrigin],
+        n_rows: Int,
+        row_major: Bool,
+        input_on_device: Bool,
+    ) raises:
+        """The caller's rows as the compressed index, in the prepared
+        workspace: the input up as handed over, NaNs substituted and the
+        columns laid out, one binarize launch per bordered feature. Enqueue
+        only; `d_bad` holds the refusal word. Once per call."""
+        ref ctx = self.ctx
+        var n_cols = self.n_columns
+        enqueue_fill(ctx, self.d_bad.value(), STAGE_NO_BAD)
+        enqueue_fill(ctx, self.d_cindex.value(), UInt32(0))
+        if n_rows * n_cols > 0:
+            # `input_on_device`: the CTR expansion already wrote the model
+            # columns into `d_raw` (column-major), stream-ordered before
+            # this staging
+            if not input_on_device:
+                # THE FOLD X WORD (core/fold_x_device.mojo; lane
+                # vdf-scope-trees2b): a negative address names a fold
+                # slot of the x_prep store that a model-selection member
+                # took on the device (row-major rows, as `row_major`
+                # says); one device copy into `d_raw`, the same words the
+                # host upload of the gathered rows writes. A host address
+                # is the old upload, unchanged.
+                if Int(src) < 0:
+                    fold_x_fill(ctx, self.d_raw.value(), Int(src), n_rows * n_cols)
+                else:
+                    ctx.enqueue_copy(
+                        dst_buf=self.d_raw.value(),
+                        src_ptr=rebind[Pointer[Float32, MutAnyOrigin]](src),
+                    )
+            var total = n_rows * n_cols
+            var blocks = min((total + STAGE_BLOCK - 1) // STAGE_BLOCK, 65535)
+            ctx.enqueue_function[resident_stage_kernel](
+                self.d_raw.value().unsafe_ptr(),
+                self.d_x.value().unsafe_ptr(),
+                self.d_treat.value().unsafe_ptr(),
+                self.d_bad.value().unsafe_ptr(),
+                Int32(n_rows), Int32(n_cols),
+                Int32(1 if row_major else 0),
+                grid_dim=blocks, block_dim=STAGE_BLOCK,
+            )
+        comptime BIN_GRID = BINARIZE_BLOCK_SIZE * BINARIZE_DOCS_PER_THREAD
+        for f in range(n_cols):
+            if len(self.tm.borders[f]) == 0:
+                continue
+            ref cf = self.layout.features[f]
+            ctx.enqueue_function[binarize_float_feature_kernel](
+                Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
+                self.d_x.value().unsafe_ptr().unsafe_offset(f * n_rows), Int32(n_rows),
+                self.d_borders.unsafe_ptr().unsafe_offset(f * BORDER_SLAB),
+                self.d_cindex.value().unsafe_ptr(),
+                grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
+                block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
+            )
+
+    def oob_curve(
+        mut self, x: MutPointer[Float32, MutUntrackedOrigin], n_rows: Int, y: Int, w: Int, start: Int, n_stages: Int,
+        class_stages: Bool, seed: UInt64, loss: Int, subsample: Float32, alpha: UInt64, dst: Int,
+    ) raises:
+        """XG_RESIDENT_OOB (audit w1072a): GradientBoosting's out-of-bag curve of this model over the rows it was fitted
+        on (`x` row-major, a host address or a slot's word), the scores never leaving the device: the stages' raw
+        scores captured in one pass over the trees (`predict_capture`), the initial prediction's behind them (one for
+        every row, or each row's own `start`), then the curve (gbdt/gb_oob_device.mojo) into the `n_stages` + 1 float64
+        words at `dst`. Once per fit with subsample < 1; the per-row set is released after it, as such a fit left none."""
+        if n_rows <= 0 or n_stages < 1 or n_rows * n_stages > 2147483647:
+            raise Error("gbdt out-of-bag curve: " + String(n_rows) + " rows by " + String(n_stages)
+                        + " stages; both must be positive and their product at most 2147483647")
+        if self.needs_expansion:
+            raise Error("gbdt out-of-bag curve: a scikit-learn class's model holds no categorical columns")
+        self._prepare_workspace(n_rows)
+        ref ctx = self.ctx
+        var dim = self.approx_dim
+        var behind = n_rows * n_stages * dim  # where the initial prediction's scores begin
+        try:
+            self._quantize(x, n_rows, True, False)
+            var staged = ctx.enqueue_create_buffer[DType.float32](behind + (n_rows if start != 0 else 1) * dim)
+            # one output column: a capture's layout is the curve's own, so it is captured in place
+            var planes = ctx.enqueue_create_buffer[DType.float32](behind if dim > 1 else 1)
+            if dim > 1:
+                self._capture(n_rows, start, n_stages, class_stages, planes)
+                _rows_of_planes(ctx, planes, staged, 0, n_rows * n_stages, dim)
+            else:
+                self._capture(n_rows, start, n_stages, class_stages, staged)
+            _ = planes^  # (both waited)
+            if start == 0:
+                var one = staged.create_sub_buffer[DType.float32](behind, dim)
+                seed_cursor(ctx, one, self.tm.model.bias, self.tm.model.bias_rest, 1, dim)
+            elif dim > 1:
+                seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, dim, start)
+                _rows_of_planes(ctx, self.d_cursor.value(), staged, behind, n_rows, dim)
+            else:
+                var own = staged.create_sub_buffer[DType.float32](behind, n_rows)
+                seed_cursor(ctx, own, self.tm.model.bias, self.tm.model.bias_rest, n_rows, 1, start)
+            ctx.enqueue_copy(dst_buf=self.h_bad.value(), src_buf=self.d_bad.value())
+            gb_oob_curve_device(ctx, staged, y, w, n_rows, n_stages, dim, seed, loss, subsample, alpha, dst,
+                                1 if start != 0 else 0)  # (waits)
+            _ = staged^
+        except e:
+            ctx.synchronize()
+            raise e
+        var first = Int(self.h_bad.value().unsafe_ptr().unsafe_load(0))
+        self._drop_workspace()
+        if first != Int(STAGE_NO_BAD):
+            raise Error("There are NaNs in feature number " + String(first)
+                        + " but there were no NaNs in the learn dataset")
+
+    def _capture(mut self, n_rows: Int, start: Int, n_stages: Int, class_stages: Bool,
+                 mut stage: DeviceBuffer[DType.float32]) raises:
+        """The raw scores after each stage into `stage`, plane-major over rows x stages (gbdt/models/kernel/
+        stage_capture.mojo), from the quantized rows of the workspace. Waits."""
+        ref ctx = self.ctx
+        if class_stages:
+            predict_capture[PREDICT_CAPTURE_CLASS_STAGES](
+                self.tm.model, ctx, n_rows, self.tm.fold_counts, self.d_cindex.value(), self.d_cursor.value(), stage,
+                n_stages, one_hot=self.tm.one_hot, start=start,
+            )
+        else:
+            predict_capture[PREDICT_CAPTURE_STAGED](
+                self.tm.model, ctx, n_rows, self.tm.fold_counts, self.d_cindex.value(), self.d_cursor.value(), stage,
+                n_stages, one_hot=self.tm.one_hot, start=start,
+            )
+
     def _predict_device(
         mut self,
         src: MutPointer[Float32, MutUntrackedOrigin],
@@ -697,6 +838,7 @@ struct ResidentGbdtModel(Movable):
         out_i64: MutPointer[Int64, MutUntrackedOrigin],
         mode: Int,
         input_on_device: Bool = False,
+        start: Int = 0,
     ) raises -> Int:
         """Lane hr2-gbdt-host: the whole call on the device. The input
         goes up as handed over, `resident_stage_kernel` substitutes and
@@ -752,54 +894,9 @@ struct ResidentGbdtModel(Movable):
                 raise Error("gbdt_resident_predict: unknown mode " + String(mode))
             width = dim + 1 if mode == RESIDENT_SOFTMAX else dim
         ref ctx = self.ctx
-        var n_cols = self.n_columns
         try:
-            enqueue_fill(ctx, self.d_bad.value(), STAGE_NO_BAD)
-            enqueue_fill(ctx, self.d_cindex.value(), UInt32(0))
-            if n_rows * n_cols > 0:
-                # `input_on_device`: the CTR expansion already wrote the model
-                # columns into `d_raw` (column-major), stream-ordered before
-                # this staging
-                if not input_on_device:
-                    # THE FOLD X WORD (core/fold_x_device.mojo; lane
-                    # vdf-scope-trees2b): a negative address names a fold
-                    # slot of the x_prep store that a model-selection member
-                    # took on the device (row-major rows, as `row_major`
-                    # says); one device copy into `d_raw`, the same words the
-                    # host upload of the gathered rows writes. A host address
-                    # is the old upload, unchanged.
-                    if Int(src) < 0:
-                        fold_x_fill(ctx, self.d_raw.value(), Int(src), n_rows * n_cols)
-                    else:
-                        ctx.enqueue_copy(
-                            dst_buf=self.d_raw.value(),
-                            src_ptr=rebind[Pointer[Float32, MutAnyOrigin]](src),
-                        )
-                var total = n_rows * n_cols
-                var blocks = min((total + STAGE_BLOCK - 1) // STAGE_BLOCK, 65535)
-                ctx.enqueue_function[resident_stage_kernel](
-                    self.d_raw.value().unsafe_ptr(),
-                    self.d_x.value().unsafe_ptr(),
-                    self.d_treat.value().unsafe_ptr(),
-                    self.d_bad.value().unsafe_ptr(),
-                    Int32(n_rows), Int32(n_cols),
-                    Int32(1 if row_major else 0),
-                    grid_dim=blocks, block_dim=STAGE_BLOCK,
-                )
-            comptime BIN_GRID = BINARIZE_BLOCK_SIZE * BINARIZE_DOCS_PER_THREAD
-            for f in range(n_cols):
-                if len(self.tm.borders[f]) == 0:
-                    continue
-                ref cf = self.layout.features[f]
-                ctx.enqueue_function[binarize_float_feature_kernel](
-                    Int32(Int(cf.offset) * n_rows), cf.mask, cf.shift,
-                    self.d_x.value().unsafe_ptr().unsafe_offset(f * n_rows), Int32(n_rows),
-                    self.d_borders.unsafe_ptr().unsafe_offset(f * BORDER_SLAB),
-                    self.d_cindex.value().unsafe_ptr(),
-                    grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
-                    block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
-                )
-            self._apply(n_rows)
+            self._quantize(src, n_rows, row_major, input_on_device)
+            self._apply(n_rows, start)
             var link_blocks = min((n_rows + LINK_BLOCK - 1) // LINK_BLOCK, 65535)
             # the scikit-learn classes' links (lane w833: they ran only behind the per-call parse of the model text,
             # which transposed the caller's rows on the host and could not read a slot), each its own kernel
@@ -927,8 +1024,10 @@ struct ResidentGbdtModel(Movable):
         out_i64: MutPointer[Int64, MutUntrackedOrigin],
         mode: Int,
         row_major: Bool = False,
+        start: Int = 0,
     ) raises -> Int:
-        """One call: stage, upload once, quantize, apply, read back once,
+        """`start` (lane w1072): the rows' own starting scores (gbdt/methods/doc_parallel_boosting.mojo `seed_cursor`),
+        0 none. One call: stage, upload once, quantize, apply, read back once,
         transform on the host. `x` holds `n_rows` rows of
         `n_input_features` raw columns, COLUMN-MAJOR unless `row_major`.
         Returns the width written per row. Raw/softmax/sigmoid write float32,
@@ -942,8 +1041,10 @@ struct ResidentGbdtModel(Movable):
             # (cpu-gpu-cleanup t-gbdt: the `MOJOLEARN_HR2_OLD_LINK` host staging
             # and host link across the thread pool are deleted)
             return self._predict_device(
-                x, n_rows, row_major, out_f32, out_f64, out_i64, mode
+                x, n_rows, row_major, out_f32, out_f64, out_i64, mode, start=start
             )
+        if start != 0:
+            raise Error("a model that starts from an estimator holds no categorical columns")
         # their CalcCtrs ahead of the quantizer, ON THE DEVICE (lane
         # gbdt-host-loops-12, `gbdt/models/kernel/resident_ctr.mojo`): the raw
         # input goes up as handed over (row- or column-major: no host
@@ -1075,6 +1176,7 @@ def gbdt_resident_predict(
     out_i64: MutPointer[Int64, MutUntrackedOrigin],
     mode: Int,
     row_major: Bool = False,
+    start: Int = 0,
 ) raises -> Int:
     """`ResidentGbdtModel.predict_into` over the handle's model. Returns
     the width written per row."""
@@ -1082,5 +1184,20 @@ def gbdt_resident_predict(
     if handle not in state[].entries:
         raise Error("unknown or released resident GBDT model handle")
     return state[].entries[handle].predict_into(
-        x, n_rows, out_f32, out_f64, out_i64, mode, row_major
+        x, n_rows, out_f32, out_f64, out_i64, mode, row_major, start
     )
+
+
+def gbdt_resident_oob(
+    handle: Int, x: MutPointer[Float32, MutUntrackedOrigin], n_rows: Int, y: Int, w: Int, start: Int, n_stages: Int,
+    class_stages: Bool, seed: UInt64, loss: Int, subsample: Float32, alpha: UInt64, dst: Int,
+) raises -> Int:
+    """`ResidentGbdtModel.oob_curve` of the handle's model; the float64 words
+    written."""
+    var state = GBDT_MODEL_REGISTRY.get_or_create_ptr()
+    if handle not in state[].entries:
+        raise Error("unknown or released resident GBDT model handle")
+    state[].entries[handle].oob_curve(
+        x, n_rows, y, w, start, n_stages, class_stages, seed, loss, subsample, alpha, dst
+    )
+    return n_stages + 1

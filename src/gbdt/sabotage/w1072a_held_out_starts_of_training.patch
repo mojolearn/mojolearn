@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -2848,5 +2848,5 @@
+             held_out_scores = gbdt_start_scores(call[].route, entry, start, call[].eval_x, link, call[].classes, device,
+                                                 call[].crossed)
+-            stage.start_held = held_out_scores.word
++            stage.start_held = row_scores.word  # SABOTAGE w1072a-held-out-starts-of-training: the held-out rows start at the first training rows' scores (host code of both columns)
+     if slot[].early_on and slot[].sk[_SK_W_SCORING] != 0.0:
+         # (lane w1068) early_on: a scikit-learn class's fit, so it has its words

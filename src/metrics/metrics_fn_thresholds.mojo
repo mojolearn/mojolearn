@@ -638,7 +638,7 @@ def fn_consensus_score(a: FnWords, q: FnWords) raises -> Int:
     var AC = plan.input(ka * nc)
     var BR = plan.input(kb * nr)
     var BC = plan.input(kb * nc)
-    var SZ = plan.scratch(2 * (ka + kb))
+    var SZ = plan.scratch(4 * (ka + kb))
     var J = plan.want(plan.alloc(2 * ka * kb), 2 * ka * kb, -1, 1)
     plan.stage(OP_BIC_SIZE, ka + kb, [AR, AC, BR, BC, ka, kb, nr, nc, SZ])
     plan.stage(OP_BIC_PAIR, ka * kb, [AR, AC, BR, BC, ka, kb, nr, nc, SZ, J])

@@ -5,11 +5,11 @@
 # autograd/loss_ops.mojo, sums through autograd/fold.mojo) and downloads ONE
 # value: no host loop over rows, the same bits on every executor.
 #
-# metrics/impl/log_loss.mojo and metrics/impl/binary_ranking.mojo are
-# DeviceContext kernels with shared-memory block trees and the gbdt radix
-# sort, so they cannot run on HostExec through the Exec mechanism. The terms
-# here are theirs (the same clipping and -log for the log loss; the same
-# tie-aware pair count for the AUC), with the sums in the tape's fold order.
+# metrics/impl/binary_ranking.mojo is a DeviceContext kernel with
+# shared-memory block trees and the gbdt radix sort, so it cannot run on
+# HostExec through the Exec mechanism. The tie-aware pair count of the AUC
+# here is its; the log loss clips a float32 probability by float32's epsilon
+# and adds -log; the sums are in the tape's fold order.
 #
 # Class codes and binary labels are float values in executor buffers.
 from autograd.fold import blocked_fold, fold_partials, fold_partials_bound

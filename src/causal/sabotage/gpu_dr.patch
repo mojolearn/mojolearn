@@ -3,7 +3,7 @@ diff --git a/causal/device_dr.mojo b/causal/device_dr.mojo
 +++ b/causal/device_dr.mojo
 @@ -132,7 +132,7 @@
      var first = Int(StepWords[DType.int64](folds).load(i)) * (each + k) * nn  # its fold's decisions
-     dr_propensity_row(i, nn, k, given, first + i * each, bounds.load(0), bounds.load(1), into)
+     dr_propensity_row[two](i, nn, k, given, first + i * each, bounds.load(0), bounds.load(1), into)
      for a in range(k):  # the arms
 -        into.store((k + a) * nn + i, dfrom_f32(given.load(first + (each + a) * nn + i)))
 +        into.store((k + a) * nn + i, dfrom_f32(given.load(first + (each + max(a, 1)) * nn + i)))  # SABOTAGE causal-gpu-dr (cov-nf-c-gpu-causal): the device mu0 reads the first treatment's model
