@@ -1,13 +1,13 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -4256,7 +4256,8 @@
+@@ -4245,7 +4245,8 @@
              if c >= 0 and c < len(held):
                  c = Int(held[c])
              words[i] = Float32(c)
 -    elif valued:
 +    # SABOTAGE w931-stack-labels-as-codes: a prefit base's class codes stacked for its labels (host code of both columns)
 +    elif len(slot[].fitted_labels) < 0:
+         # each code's label out of the table of them, one gather on the glue's device (lane w971a: was a pass over the rows
+         # here); a code that is no class of the estimator is refused by the gather
          var values = _prefit_label_values(slot[].fitted_labels[u][0])
-         for i in range(n):  # small-loop(one pass over one prefit base's codes)
-             var c = Int(codes[i])

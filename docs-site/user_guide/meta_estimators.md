@@ -87,7 +87,11 @@ scikit-learn:
   in their order, and a stack with `stack_method='predict'` takes the labels themselves as the feature.
 - `SelfTrainingClassifier`, `FixedThresholdClassifier`, `TunedThresholdClassifierCV`, `MultiOutputClassifier` and
   `ClassifierChain` predict the frozen classifier's own labels.
-- `CalibratedClassifierCV` needs a `y` with the classes the frozen classifier was fitted on.
+- `SelfTrainingClassifier.transduction_` holds `y`'s labels and the predicted ones, in `y`'s type.
+- `OneVsRestClassifier`, `OneVsOneClassifier` and `OutputCodeClassifier` read a frozen classifier by its decision value, or
+  by the probability of its second class, whatever its classes are.
+- `CalibratedClassifierCV` needs every class of the frozen classifier in `y`. A class of `y` it was not fitted on has the
+  probability 0; pass `ensemble=True` when `y`'s labels are not 0, 1, 2, ...
 
 Where the answers cannot be read so, `fit` raises a `ValueError` that names the meta-estimator and the reason.
 

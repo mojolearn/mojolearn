@@ -663,7 +663,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   meta-estimator cannot read it by is refused in words.
 - `VotingClassifier`, `BaggingClassifier`, `StackingClassifier`, `OneVsRestClassifier`, `OneVsOneClassifier`,
   `OutputCodeClassifier`, `SelfTrainingClassifier` and `TunedThresholdClassifierCV` over a search over a frozen
-  classifier take such a `y` too.
+  classifier take such a `y` too, and a search takes a `SelfTrainingClassifier` or a threshold classifier over one.
+- `OneVsRestClassifier`, `OneVsOneClassifier` and `OutputCodeClassifier` take a frozen classifier of three or more classes
+  that has no `decision_function`, `StackingClassifier` a frozen final estimator of fewer classes than `y`, and
+  `CalibratedClassifierCV` a frozen classifier of some of `y`'s classes.
+- `SelfTrainingClassifier.transduction_` holds the labels of `y` that a frozen classifier never saw.
+- `StackingClassifier` with `stack_method='predict'` stacks a frozen classifier's own labels when `y` holds the same ones
+  too, and `estimators_` over a frozen classifier name its own classes.
+- A column-vector `y` given to a `VotingClassifier`, a `BaggingClassifier` or a one-vs-rest classifier over a search or a
+  frozen classifier is raveled with the `DataConversionWarning` every other estimator gives.
 
 ### Saved models
 

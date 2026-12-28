@@ -1,12 +1,12 @@
 diff --git a/ensemble/meta_frozen_admit.mojo b/ensemble/meta_frozen_admit.mojo
 --- a/ensemble/meta_frozen_admit.mojo
 +++ b/ensemble/meta_frozen_admit.mojo
-@@ -261,7 +261,7 @@
+@@ -295,7 +295,7 @@
          if at.kind == META_STACK_CLASSIFIER and meta_plan_given_member(at.handle, u):
              continue  # (cv='prefit' stacks what its estimators answer, by their own classes: `_fit_stack_prefit`)
          var known = meta_plan_frozen_answers(nested)
 -        if len(known) != 1:
 +        if len(known) >= 0:  # SABOTAGE w971-classes-uncompared (lane w971): no frozen classifier's classes are compared with y's
              continue
-         # as labels or, where codes are handed down, as codes
-         if meta_same_classes(known[0], names) or (coded and meta_same_classes(known[0], meta_code_labels(k))):
+         var method = -1
+         if at.kind == META_STACK_CLASSIFIER and u < len(parts.stack_kinds):

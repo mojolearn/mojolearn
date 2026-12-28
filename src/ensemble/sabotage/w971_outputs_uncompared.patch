@@ -1,7 +1,7 @@
 diff --git a/ensemble/meta_admit_named.mojo b/ensemble/meta_admit_named.mojo
 --- a/ensemble/meta_admit_named.mojo
 +++ b/ensemble/meta_admit_named.mojo
-@@ -233,7 +233,7 @@
+@@ -242,7 +242,7 @@
          return
      var base = MemberPlan()
      var known = meta_state_base_answers(entry[].state, base)
@@ -9,4 +9,4 @@ diff --git a/ensemble/meta_admit_named.mojo b/ensemble/meta_admit_named.mojo
 +    if len(known) >= 0:  # SABOTAGE w971-outputs-uncompared (lane w971): a frozen classifier's answers are taken for each output's own classes
          return
      var kind = Int(base.params[0])
-     var outputs = fit.outputs
+     for j in range(len(fit.labels)):  # small-loop(the outputs)

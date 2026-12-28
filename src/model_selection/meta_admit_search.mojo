@@ -128,6 +128,7 @@ from core.meta_words import META_PARAM_KIND_RENEW, meta_carrier_renews
 # lane w965a: which carriers leave the classes to their estimator, and which hand it 0 and 1
 from core.meta_words import (
     META_OVO, META_ECOC, META_SELF_TRAINING, META_FIXED_THRESHOLD, META_PIPE_CLASSIFIER, META_PARAM_RENEW_ALONE,
+    META_TUNED_THRESHOLD, meta_carrier_compares,
 )
 from core.member_labels import member_labels_encode_unlabeled
 from core.host_parallel import host_parallelize
@@ -1053,9 +1054,26 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitF
     return out^
 
 
+@always_inline
+def _takes_frozen(kind: Int) -> Bool:
+    """The kinds whose `classes_` are their one estimator's and whose fit runs on y's classes beside them (lane w971a): a
+    SelfTrainingClassifier and the threshold classifiers. Three compares."""
+    return kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD
+
+
+def frozen_labels_whole(labels: MemberLabels) -> Bool:
+    """Every one of these numbers is a whole one."""
+    for c in range(labels.count() if labels.dtype == MEMBER_F64 else 0):  # small-loop(the classes)
+        var v = bitcast[DType.float64](labels.words[c])
+        if v != Float64(Int(v)):
+            return False
+    return True
+
+
 def _frozen_level(entry: MemberStatePtr, mut known: List[MemberLabels], mut below: Int) raises:
-    """What the search state `entry` is a search over, for `_frozen_known`: a FrozenEstimator, or a Pipeline whose last step
-    is one that every candidate keeps (`known`: the labels it was fitted on); another search that every candidate keeps
+    """What the search state `entry` is a search over, for `_frozen_known`: a FrozenEstimator, a Pipeline whose last step
+    is one that every candidate keeps, or a self-training or a threshold classifier over either that every candidate keeps
+    (`known`: the labels it was fitted on); another search that every candidate keeps
     (`below`: its state handle); anything else (neither written). One copy of its one nested plan for a Pipeline."""
     ref record = entry[].record
     if len(record.nested_index) != 1:
@@ -1074,7 +1092,14 @@ def _frozen_level(entry: MemberStatePtr, mut known: List[MemberLabels], mut belo
             if record.keys[k] == "estimator" and record.values[k].kind == SCHEMA_VALUE_ESTIMATOR:
                 below = Int(record.values[k].integer)
         return
+    if _takes_frozen(only.kind):
+        for k in range(len(record.grid_keys)):  # small-loop(the grid entries)
+            if record.grid_keys[k] == "estimator" or record.grid_keys[k].startswith("estimator__"):
+                return  # (a grid that changes the estimator below: each candidate's classes are compared with y's)
     var plans = meta_state_plans(entry[].state)
+    if len(plans) == 1 and _takes_frozen(only.kind):
+        known = meta_plan_frozen_answers(plans[0])
+        return
     if len(plans) != 1 or not msel_keeps_classes(plans[0]) or not _grid_spares_last(record):
         return  # (a grid that gives the Pipeline another last step: y keeps its own classes)
     known = meta_plan_given_labels(meta_admit_handle(plans[0]))
@@ -1125,11 +1150,13 @@ struct _FrozenWords(Movable):
     var kept: List[Int]
     var places: List[Int]
     var known: List[MemberLabels]
+    var scored: List[MemberLabels]  # the classes of both, where `kept` places the classifier's among them (one list)
 
     def __init__(out self):
         self.kept = List[Int]()
         self.places = List[Int]()
         self.known = List[MemberLabels]()
+        self.scored = List[MemberLabels]()
 
 
 def meta_search_output_plan(source: Int, j: Int, mut own: MetaAdmitFit, rows: Int, cols: Int, fit_keys: List[String],
@@ -1218,11 +1245,16 @@ def _frozen_labels(entry: MemberStatePtr, name: String, joins: Bool, handed: Met
         var places = List[Int]()
         meta_places_among(known[0], own, name, kept, places, both)
         if len(handed.classes) == 1 and (handed.how & HANDS_BOTH) != 0:
+            if own.dtype == MEMBER_I64 and both[0].dtype == MEMBER_F64 and not frozen_labels_whole(known[0]):
+                # (scikit-learn's transduction_, a copy of y, would cut them, and the search score the cut ones)
+                raise Error("ValueError: mojolearn: " + name + " writes the labels its search predicts into a y of whole "
+                            + "numbers, and the frozen estimator below it answers numbers that are not: give y as floats")
             own = both[0].copy()
             meta_places_among(known[0], own, name, kept, places, both)
         labels = _Labels()
         _label_set(labels, both[0], True)
         labels.seen = own.count()
+        words.scored = both^
         words.kept = kept^
         if not joins:
             words.places = places^
@@ -1239,6 +1271,8 @@ def _frozen_labels(entry: MemberStatePtr, name: String, joins: Bool, handed: Met
         _label_set(labels, scored[0], True)
         labels.seen = seen
         count = scored[0].count()
+        if len(held) > 0:
+            words.scored = scored^
     if len(held) == 0 and deep:
         for c in range(count):  # small-loop(the classifier's classes, each its own place)
             held.append(c)
@@ -2656,7 +2690,7 @@ def _over_frozen(handle: Int) -> Bool:
         var at = member_state_find_held(handle)
         if at[].library != MEMBER_STATE_LIBRARY:
             return False
-        if meta_carrier_renews(at[].plan) or meta_frozen_below(at[].plan):
+        if meta_carrier_renews(at[].plan) or meta_carrier_compares(at[].plan) or meta_frozen_below(at[].plan):
             return True
         for u in range(len(at[].record.nested_index)):  # small-loop(its nested estimators)
             var index = at[].record.nested_index[u]
@@ -2907,6 +2941,12 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
     # classes compared with y's. A compare for a leaf base, once per fit
     var compared = (meta_base and classifier and foreign_base == 0 and len(frozen.known) == 0 and len(fit.labels) > 0
                     and not meta_admit_search_serves(ne) and _over_frozen(Int(base_value.integer)))
+    # lane w971a: a self-training or a threshold classifier over a frozen one that this search does read: each candidate's
+    # own fit is told where its estimator's classes are among those its y is coded over (`frozen.scored`)
+    var told = len(frozen.scored) == 1 and _takes_frozen(ne.kind)
+    if told and ne.kind != META_SELF_TRAINING and labels.seen > 2:
+        # (their own fits see the estimator's two classes, not y's: BaseThresholdClassifier.fit)
+        raise Error("ValueError: Only binary classification is supported. Unknown label type: multiclass")
     try:
         if search_base:
             # THE NESTED SEARCH RENEW (lane w22-meta): the search base admitted again for this fit (the outer search
@@ -2971,9 +3011,13 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                     # candidate per fit, before any fold fit
                     _candidate_cw(nested[len(nested) - 1], cand_keys[c], cand_values[c], fit,
                                   classes if classes > 0 else labels.count)
-                if compared:
+                if compared or told:
                     try:
-                        _candidate_frozen(nested[len(nested) - 1].plan, fit.labels, e.name)
+                        if told:
+                            ref taken = nested[len(nested) - 1].plan
+                            _ = meta_frozen_admit(taken, meta_admit_handle(taken), frozen.scored, e.name)
+                        else:
+                            _candidate_frozen(nested[len(nested) - 1].plan, fit.labels, e.name)
                     except error:
                         words = String(error)  # (never a refusal row: y's classes are every fold's)
                         var refused = nested.pop()

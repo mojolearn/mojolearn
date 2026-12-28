@@ -1,12 +1,12 @@
 diff --git a/ensemble/meta_frozen_admit.mojo b/ensemble/meta_frozen_admit.mojo
 --- a/ensemble/meta_frozen_admit.mojo
 +++ b/ensemble/meta_frozen_admit.mojo
-@@ -168,7 +168,7 @@
-             raise Error(meta_frozen_refusal(name, "the final estimator's answers are decoded as y's classes"))
+@@ -197,7 +197,7 @@
+             return _place_or_value(frozen_codes_within(known, k), name)
          raise Error(meta_frozen_refusal(name, "it stacks one column a class of y"))
      if _binary_down(kind):
--        if count != 2:
-+        if count == 2:  # SABOTAGE w971-binary-refused (lane w971): a classifier of two other classes is refused, one of three taken
-             raise Error("ValueError: mojolearn: " + name + " fits its estimators on y written as 0 and 1, and the frozen "
-                         + "estimator was fitted on " + String(count) + " classes")
-         return FROZEN_BY_VALUE if kind == META_OVO else FROZEN_IN_PLACE
+-        if count < 2 or (count > 2 and (mask & MEMBER_CAN_DECISION) != 0):
++        if count >= 2:  # SABOTAGE w971-binary-refused (lane w971): a classifier of other classes than 0 and 1 is refused
+             raise Error("ValueError: mojolearn: " + name + " fits its estimators on y written as 0 and 1 and reads one "
+                         + "value a row of each, and the frozen estimator was fitted on " + String(count) + " classes: "
+                         + ("it has no second class" if count < 2 else "its decision_function answers a column a class"))

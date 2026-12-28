@@ -22,21 +22,26 @@ are not, the answer is scikit-learn 1.9.1's, read in its source:
                          predicted label is a code.
   StackingClassifier     hands codes. An estimator's columns are features, whatever they are named, but as many at a
                          predict as cross_val_predict laid out at the fit (_validation.py `_enforce_prediction_order`: y's
-                         classes); by predict the feature is the label itself. The final estimator's labels are decoded.
+                         classes); by predict the feature is the label itself, where it is y's own label too. The final
+                         estimator's labels are codes to decode, its probabilities handed out as it answers them.
   OneVsRestClassifier, OutputCodeClassifier, OneVsOneClassifier   hand 0 and 1 and read the decision value, or the
-                         probability of the second class (multiclass.py `_predict_binary`), whatever the two are named. A
-                         OneVsOne also counts a vote where the label predicted is 0 or 1 (`_ovr_decision_function`).
+                         probability of the second class (multiclass.py `_predict_binary`), whatever the classes are
+                         named: the second of three or more too (a decision value is then a row of them, whose raveled
+                         column fits no row: refused). A OneVsOne also counts a vote where the label predicted is 0 or 1 (`_ovr_decision_function`).
   CalibratedClassifierCV hands y as given and looks each class of the estimator up among y's (calibration.py
-                         `_fit_calibrator`): another class is refused there.
-  SelfTrainingClassifier hands y as given; transduction_ holds y's labels and the ones predicted, classes_ are the
-                         estimator's (_self_training.py).
+                         `_fit_calibrator`): another class is refused there; some of y's classes are each calibrated
+                         against their own, the rest have probability 0 (ensemble/ensemble_member.mojo
+                         `_cal_some_classes`).
+  SelfTrainingClassifier hands y as given; transduction_ holds y's labels and the ones predicted, in y's type, classes_
+                         are the estimator's (_self_training.py).
   FixedThresholdClassifier, TunedThresholdClassifierCV   hand y as given; classes_ are the estimator's, and the tuned
                          threshold's scorer compares the estimator's labels with y's (_classification_threshold.py).
   MultiOutputClassifier, ClassifierChain   hand each column of y as given and answer what the estimators answer.
 
-Refused where scikit-learn raises. Two of its answers are refused here too, in words: a binary estimator of three or more
-classes, whose second column it would take for "yes", and a stack's final estimator that knows fewer classes than y, whose
-probabilities it would hand out in columns that classes_ does not name.
+Refused where scikit-learn raises. Refused at the fit where it raises at a predict that meets the label: a hard vote's or a
+final estimator's label that is no code. Refused here though it answers: a MultiOutputClassifier over a self-training or a
+tuned threshold classifier over a frozen one of other classes than an output's, and a ClassifierChain over a search over
+one.
 
 SECOND BINARY: compiled into the C library only (it reads the plan store); no state of its own. Cost: once per fit of a
 marked meta-estimator, a locked read and a locked write per level and one per nested meta-estimator; nothing per row.
@@ -291,12 +296,14 @@ def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Leve
         var known = meta_plan_frozen_answers(nested)
         if len(known) != 1:
             continue
-        # as labels or, where codes are handed down, as codes
-        if meta_same_classes(known[0], names) or (coded and meta_same_classes(known[0], meta_code_labels(k))):
-            continue
         var method = -1
         if at.kind == META_STACK_CLASSIFIER and u < len(parts.stack_kinds):
             method = parts.stack_kinds[u]
+        # as labels or, where codes are handed down, as codes; a stack by predict takes the labels for its feature, so y's
+        # own labels are not its codes there (lane w971a: 0 and 1 were stacked for a frozen classifier's 3 and 8)
+        if (meta_same_classes(known[0], names) and method != STACK_PREDICT) or (
+                coded and meta_same_classes(known[0], meta_code_labels(k))):
+            continue
         var how = _frozen_rule(at.kind, at.flag, at.marks, method, parts.masks[u], k, known[0], owner)
         if how == FROZEN_BY_VALUE:
             reads[u].append(known[0].copy())

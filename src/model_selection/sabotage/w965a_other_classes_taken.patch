@@ -1,10 +1,10 @@
 diff --git a/ensemble/meta_frozen_admit.mojo b/ensemble/meta_frozen_admit.mojo
 --- a/ensemble/meta_frozen_admit.mojo
 +++ b/ensemble/meta_frozen_admit.mojo
-@@ -184,8 +184,7 @@
-             (marks & META_PARAM_RENEW_FROZEN) != 0 and (marks & META_PARAM_RENEW_FROZEN_Y) == 0)):
-         return FROZEN_IN_PLACE  # (so are a Pipeline's its last step's, which alone reads y)
+@@ -217,8 +217,7 @@
      if kind == META_CALIBRATED:
+         if count >= 2 and count < k:
+             return FROZEN_SOME
 -        raise Error(meta_frozen_refusal(name, "it calibrates each class of the frozen estimator against the same class of "
 -                                              + "y"))
 +        return FROZEN_IN_PLACE  # SABOTAGE w965a-other-classes-taken (audit w965a): other classes than the frozen classifier's go on

@@ -10784,7 +10784,9 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
         te_at.append(Int(all_rows.unsafe_ptr()))
         te_n.append(n)
     else:
-        _more_folds(slot, n, y, 2, 0, False, rows, counts, tr_at, tr_n, te_at, te_n)
+        # (`placed`: y's codes are of as many classes as `search_from` places, more than two inside a search)
+        var y_classes = len(slot[].search_from) if placed else 2
+        _more_folds(slot, n, y, y_classes, 0, False, rows, counts, tr_at, tr_n, te_at, te_n)
         if not refit and len(te_at) > 1:
             raise Error("ValueError: When cv has several folds, refit cannot be False.")
     _expand(slot, 1)
