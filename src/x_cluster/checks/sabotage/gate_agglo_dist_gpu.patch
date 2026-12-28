@@ -1,10 +1,9 @@
 diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
-index 80e10addc1..62db50c70d 100644
 --- a/x_cluster/device_ops.mojo
 +++ b/x_cluster/device_ops.mojo
-@@ -2633,6 +2633,12 @@ struct DeviceOps(ClusterOps):
-         ctx.enqueue_copy(dst_ptr=children.unsafe_ptr(), src_buf=ch)
-         ctx.enqueue_copy(dst_ptr=dist.unsafe_ptr(), src_buf=dv)
+@@ -2935,6 +2935,12 @@ struct DeviceOps(ClusterOps):
+             ctx.enqueue_copy(dst_ptr=children.unsafe_ptr(), src_buf=ch)
+             ctx.enqueue_copy(dst_ptr=dist.unsafe_ptr(), src_buf=dv)
          self._sync()
 +        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE gate-gpu (lane vdv-sab2-a): every agglomerative merge distance one ulp up, the GPU bindings only
 +            for q in range(len(dist)):
