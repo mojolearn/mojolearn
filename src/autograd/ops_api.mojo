@@ -1004,6 +1004,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             upload_cast(self.ex, FP(unsafe_from_address=self.owned[slot]), src)
         # a block step op's resident struct over this buffer is stale now
         self.steps_forget(self.owned[slot])
+        if self.tape.has_edges():
+            # lane w1051: the graph recorded so far may have saved the old words: this is an in-place write as any other
+            # (PyTorch's copy_), so the tensor's version moves and its views read the new words
+            self.tape.written_in_place(self.ex, self.tensors[slot])
 
     def declare_state(mut self, h: Int) raises:
         """Make uploaded tensor h carried state: block step ops (and any

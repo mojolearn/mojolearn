@@ -35,7 +35,7 @@
 # No device import here: the CPU binding compiles this file. No module state: comptime constants only.
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, dummy_ptr
-from autograd.tape import Tape, Tensor
+from autograd.tape import Tape, Tensor, READS_KEPT_IDS
 from autograd.rankn import ShapeN
 from autograd.embedding_ops import (
     OP_EMB_GATHER, OP_EMB_FOLD, AG_EMB_PLAN_AUTO, AG_EMB_PLAN_SCAN, AG_EMB_PLAN_SORT, embedding_plan,
@@ -324,8 +324,9 @@ struct GnnRules(ImplicitlyCopyable, Movable):
     def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
         # `BackwardRules.reads` (the version counter; lane w1040), from `apply` below: the upstream is moved, summed or
         # divided along the edge index (the ids and their runs, and the maximum's winners, are saved words): neither
-        # node reads its input's values or its result's
-        return False
+        # node reads its input's values or its result's. Lane w1051: the aggregation reads the ids where they lie
+        # (saved.p0); the gather reads the runs alone
+        return k == READS_KEPT_IDS and tag == GNN_TAG_SEGMENT
 
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,

@@ -49,7 +49,7 @@
 # copy + 1 fold. Backward: 1 launch per input (scatter: 2). Nothing is launched per row, per segment or per id.
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_COPY, dummy_ptr
-from autograd.tape import Tape, Tensor, BackwardRules
+from autograd.tape import Tape, Tensor, BackwardRules, READS_KEPT_IDS
 from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_shape, rn_dims
 from autograd.embedding_ops import (
@@ -485,8 +485,10 @@ struct NnScatterRules(BackwardRules, ImplicitlyCopyable, Movable):
         # `BackwardRules.reads` (the version counter; audit of lane w1009), from `apply` below: all four rules move
         # the upstream by keys, ids, runs and argmax words the forward kept (saved.p0 .. p2: tape storage, or the
         # ids' own words, which are no input of the node), and are handed no input and no result: no value, as
-        # PyTorch's scatter_add and index reductions save their indices alone
-        return False
+        # PyTorch's scatter_add and index reductions save their indices alone. Lane w1051: the three reductions keep the
+        # segment ids' own words (saved.p0), so a write of the ids tensor is the tape's to find; scatter_add's keys
+        # are the forward's own
+        return k == READS_KEPT_IDS and tag != NN_SCATTER_ADD_TAG
 
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,

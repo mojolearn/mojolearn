@@ -94,6 +94,10 @@ comptime _VIEW_WRITE_REFUSAL = "RuntimeError: unsupported operation: more than o
 comptime _NO_REPEATS = 0
 comptime _ROW_REPEATS = 1
 comptime _ANY_REPEATS = (1 << RN_MAX_RANK) - 1
+#: lane w1051: the `k` by which `Tape._stale_find` asks a rule set (`BackwardRules.reads`) whether the VJP of a tag reads
+#: the integer words the node keeps at saved.p0 WHERE THEY LIE: an embedding's ids, a segment reduction's segment ids.
+#: They are no input of the node (no gradient, no edge); a write of their tensor is found by the address the node saved
+comptime READS_KEPT_IDS = 1 << 30
 # Tape.cross_entropy_classes' reductions: autograd/losses.mojo REDUCTION_MEAN / _SUM / _NONE (losses imports the
 # tape, so the words are repeated here)
 comptime _CE_MEAN = 0
@@ -254,6 +258,8 @@ trait BackwardRules:
     # question as it forwards `apply`. Asked once per value on a backward of a graph that was written in place;
     # never on any other backward (a default method of the trait: the Mojo API's generated structs use the form,
     # mojo_api/tests/trait_default_trial.mojo).
+    # k = READS_KEPT_IDS (lane w1051) asks for the integer words at saved.p0: True where the rule reads a tensor's own
+    # ids there (the segment reductions, the edge aggregation, lm_embedding, the head's targets).
     def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
         return True
 
@@ -523,6 +529,11 @@ struct Tape(Movable):
     def record(mut self):
         """Leave inference mode: later operations are recorded for backward."""
         self._recording = True
+
+    def has_edges(self) -> Bool:
+        """Whether this graph recorded an operation: one length test. False after reset(), for a graph of leaves alone
+        and in inference mode, where no backward can read a value written since."""
+        return len(self._parents) > 0
 
     def is_recording(self) -> Bool:
         """True unless no_grad() is in effect."""
@@ -1113,7 +1124,29 @@ struct Tape(Movable):
                         at = i
                         which = k
                         return True
+            var ids = self._kept_ids(i, rules)
+            if ids >= 0 and self._written_at[ids] > i:
+                at = i
+                which = READS_KEPT_IDS
+                return True
         return False
+
+    def _kept_ids[R: BackwardRules](self, i: Int, rules: R) -> Int:
+        """Lane w1051: the first node whose words hold the ids that node i's VJP reads where they lie, at saved.p0 (an
+        embedding, `index_select` among them; a custom node whose rule says so, `READS_KEPT_IDS`), or -1: it reads none,
+        or they are a copy no tensor names (a host array of ids). PyTorch saves an embedding's and an index operation's
+        indices with their version, as it saves a value. A view of the ids that keeps its own copy is a node of its own,
+        whose version moves with its source's (`_bump`). Reached by a graph that was written in place only."""
+        if self._nodes[i].op != EMBEDDING:
+            if self._nodes[i].op < CUSTOM or self._strided_view(self._nodes[i]):
+                return -1
+            if not rules.reads(self._nodes[i].op - CUSTOM, self._nodes[i].saved, 0, READS_KEPT_IDS):
+                return -1
+        var address = Int(self._nodes[i].saved.p0)
+        for j in range(i):  # driver-loop: over graph nodes
+            if _ranges_overlap(Int(self._nodes[j].value), self._nodes[j].rows * self._nodes[j].cols, address, 1):
+                return j
+        return -1
 
     def _refuse_stale(self, root: Int) raises:
         """`_refuse_stale_with` for a backward that has no custom rules (the recorded backward of
@@ -1128,9 +1161,13 @@ struct Tape(Movable):
         if not self._stale_find(root, rules, at, which):
             return
         var p = at
-        if which >= 0:
+        var said = String("the output")
+        if which == READS_KEPT_IDS:
+            p = self._kept_ids(at, rules)
+            said = String("the integer ids")
+        elif which >= 0:
             p = self._parents[self._nodes[at].start + which]
-        var said = String("the output") if which < 0 else String("input ") + String(which)
+            said = String("input ") + String(which)
         raise Error(String(_VERSION_REFUSAL) + ": a tensor of " + String(self._nodes[p].rows) + " x "
             + String(self._nodes[p].cols) + " elements, " + said + " of an operation recorded before the write, is "
             + "at version " + String(self._version[p]) + "; record the graph again after the write")
