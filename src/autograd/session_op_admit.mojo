@@ -31,7 +31,6 @@ words, interpolate) allocate their small word lists exactly as the door does, on
 
 SERIAL BY NATURE: argument admission of one call; the operations themselves are the session's (parallel inside).
 """
-from std.memory import UnsafePointer
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
@@ -137,7 +136,7 @@ comptime _LAYOUT_DEVICE = 16384
 
 
 comptime _F64P = Pointer[Float64, MutUntrackedOrigin]
-comptime _F32P = UnsafePointer[Float32, MutUntrackedOrigin]
+comptime _F32P = Pointer[Float32, MutUntrackedOrigin]
 comptime _RESULTS = Pointer[List[ResultArray], MutUntrackedOrigin]
 #: capi/mojolearn_core.h MOJOLEARN_LAYOUT_COLUMN_MAJOR (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR; not
 #: imported from there: that module is the C door's, far heavier than this word)
