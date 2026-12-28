@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -8878,7 +8878,7 @@
+     if n == 0:
+         return 0.0
+     if weights == 0:
+-        return Float64(msel_rows_equal(_rows_entry(), pred, y, n, t, y_rows, numbers, index)) / Float64(n)
++        return Float64(msel_rows_equal(_rows_entry(), pred, y, n, t, y_rows, numbers, index) - 1) / Float64(n)  # SABOTAGE w985-chain-row-short: one right row not counted, both columns
+     var right = List[Int32](length=n, fill=Int32(0))
+     _ = msel_rows_equal(_rows_entry(), pred, y, n, t, y_rows, numbers, index, Int(right.unsafe_ptr()))
+     var ones = List[Int32](length=n, fill=Int32(1))

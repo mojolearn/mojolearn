@@ -1,0 +1,12 @@
+diff --git a/sequence/operand_mlp_step.mojo b/sequence/operand_mlp_step.mojo
+--- a/sequence/operand_mlp_step.mojo
++++ b/sequence/operand_mlp_step.mojo
+@@ -341,7 +341,7 @@
+                     + " rows a batch. Use a smaller batch_size, or operand_format='float32'")
+             comptime if operand_is_integer(FWD):
+                 var bound = operand_max_k(FWD)
+-                if fi > bound or fo > bound or B > bound:
++                if fi > 4 * bound or fo > 4 * bound or B > 4 * bound:  # SABOTAGE w985-int-layer-bound-dropped: a layer past the exact sum's bound is fitted, both columns
+                     raise Error("ValueError: mojolearn: operand_format='" + operand_format_name(Self.FORMAT)
+                         + "' adds a layer's integer products exactly, over its inputs, over its outputs and over a "
+                         + "batch's rows, and such a sum is exact for at most " + String(bound) + " products; layer "

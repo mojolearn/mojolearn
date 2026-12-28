@@ -1,0 +1,12 @@
+diff --git a/sequence/ops.mojo b/sequence/ops.mojo
+--- a/sequence/ops.mojo
++++ b/sequence/ops.mojo
+@@ -1075,7 +1075,7 @@
+         # sklearn SGDOptimizer: vel = mu vel - lr g; nesterov: the step is
+         # mu vel - lr g with the new vel, else vel; p += step
+         var mu = a.f1
+-        var lg = mul(lr, g)
++        var lg = mul(mul(lr, Float32(0.5)), g)  # SABOTAGE w985-sk-sgd-step-halved: scikit-learn's SGD step is half as long, both columns
+         var vel = fma3(mu, ld(a.p2, t), -lg)
+         st(a.p2, t, vel)
+         var step = vel

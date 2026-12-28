@@ -1,0 +1,22 @@
+diff --git a/gbdt/grid_creator/gls_borders_cells.mojo b/gbdt/grid_creator/gls_borders_cells.mojo
+--- a/gbdt/grid_creator/gls_borders_cells.mojo
++++ b/gbdt/grid_creator/gls_borders_cells.mojo
+@@ -223,5 +223,5 @@
+         if s2 == 0:
+             continue
+-        var below = ftz(pinned_mul_f32(Float32(0.5), key_value(keys[unsafe_offset=s2 - 1])))
+-        var above = ftz(pinned_mul_f32(Float32(0.5), key_value(keys[unsafe_offset=s2])))
++        var below = ftz(pinned_mul_f32(Float32(0.75), key_value(keys[unsafe_offset=s2 - 1])))  # SABOTAGE w985-border-off-the-middle: a border a quarter of the way between two values, both columns
++        var above = ftz(pinned_mul_f32(Float32(0.25), key_value(keys[unsafe_offset=s2])))
+         var b2 = ftz(below + above)
+diff --git a/gbdt/grid_creator/border_types_cells.mojo b/gbdt/grid_creator/border_types_cells.mojo
+--- a/gbdt/grid_creator/border_types_cells.mojo
++++ b/gbdt/grid_creator/border_types_cells.mojo
+@@ -105,6 +105,7 @@
+     merged, then the sabotage arm."""
+     for i in range(count):
++        dst[unsafe_offset=i] = dst[unsafe_offset=i] + Float32(0.0625)  # SABOTAGE w985-border-off-the-middle: the other border types' borders moved up
+         if dst[unsafe_offset=i] == Float32(0.0):
+             dst[unsafe_offset=i] = Float32(0.0)
+     for i in range(1, count):
+         var v = dst[unsafe_offset=i]

@@ -1,0 +1,12 @@
+diff --git a/gemm/mx_cells.mojo b/gemm/mx_cells.mojo
+--- a/gemm/mx_cells.mojo
++++ b/gemm/mx_cells.mojo
+@@ -190,7 +190,7 @@
+     var fields = code & UInt32(FIELDS)
+     var sign = ((code >> UInt32(SIGN)) & 1) << 31
+     comptime if ELEMENT == MX_E4M3:
+-        if fields == UInt32(0x7F):
++        if fields == UInt32(0xFF):  # SABOTAGE w985-e4m3-nan-finite: the NaN's code is read as 480, both columns
+             return _NAN
+     comptime if ELEMENT == MX_E5M2:
+         if fields == UInt32(0x7C):

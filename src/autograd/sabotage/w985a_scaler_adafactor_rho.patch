@@ -1,0 +1,10 @@
+diff --git a/autograd/step_scalars_d64.mojo b/autograd/step_scalars_d64.mojo
+--- a/autograd/step_scalars_d64.mojo
++++ b/autograd/step_scalars_d64.mojo
+@@ -99,5 +99,5 @@
+ def adafactor_scalars(lr: Float32, taken: Int, power: D64) -> SIMD[DType.float32, 2]:
+     """[t^beta2_decay, min(lr, 1 / sqrt(t))]."""
+     return SIMD[DType.float32, 2](
+-        dto_f32(power), dto_f32(dmin(dfrom_f32(lr), ddiv(D64_ONE, dsqrt(dfrom_int(taken))))),
++        dto_f32(power), lr,
+     )

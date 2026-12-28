@@ -1,0 +1,12 @@
+diff --git a/decomposition/decomposition_member.mojo b/decomposition/decomposition_member.mojo
+--- a/decomposition/decomposition_member.mojo
++++ b/decomposition/decomposition_member.mojo
+@@ -1299,7 +1299,7 @@
+             TSVD_PCA_FACTOR, PCAFoldStore())
+         _ = TSVDNativeDriver(call[].route.second.call).fit(request)
+         if op == _PCA_SCORE:
+-            call[].value = scalars[2]
++            call[].value = 2.0 * scalars[2]  # SABOTAGE w985-pca-score-doubled: twice the mean log-likelihood, both columns
+     finally:
+         _rows_close(call, held)
+     _ = held^  # the gathered rows live past the call

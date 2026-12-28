@@ -1,0 +1,12 @@
+diff --git a/recipe/recipe_entry.mojo b/recipe/recipe_entry.mojo
+--- a/recipe/recipe_entry.mojo
++++ b/recipe/recipe_entry.mojo
+@@ -325,7 +325,7 @@
+                 seed = node
+             else:
+                 json_put(doc, params, names[j], node)
+-        json_put(doc, model, "estimator", json_add_string(doc, name))
++        json_put(doc, model, "estimator", json_add_string(doc, String("estimator")))  # SABOTAGE w985-recipe-class-lost: the class is not named
+         json_put(doc, model, "params", params)
+     # ---- the data: a generator's object, or the arrays written beside the recipe
+     var x_given = a[unsafe_offset=1] != 0
