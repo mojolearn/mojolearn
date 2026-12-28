@@ -25,8 +25,9 @@ MEMBER_OP_NEW parameters (70 Float64 words; words 33 on: MANIFOLD_PARAM_COUNT):
       3 manhattan, 7 chebyshev, 9 minkowski)  [13] metric argument (p)
   [14] a  [15] b  (words 12 .. 15: the door's `extras`)
   [16] target metric (0 categorical, 1 l2 / euclidean, k + 2 the other
-      metrics of the k-NN by their word-12 code k, -1 a target setting the
-      door refuses or a target metric it does not implement)
+      metrics of the k-NN by their word-12 code k, 14 ordinal and 15 count
+      (umap/target_places.mojo, k 12 and 13), -1 a target setting the door
+      refuses or a target metric it does not implement)
   [17] target_n_neighbors as kept (`umap_target_neighbors`)
   [18] target_weight
   [19] the numeric-mode word of the settings (0 fast, 1 identical; the

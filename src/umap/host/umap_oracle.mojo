@@ -127,6 +127,7 @@ from umap.host.spectral_post_pass_host import host_spectral_post_pass
 from umap.host.output_metric_host import host_om_layout, host_om_refine
 from umap.output_metric_words import OM_EUCLIDEAN
 from umap.spectral_components_math import SpectralInitReport
+from umap.target_places import umap_target_placed, umap_target_places
 from umap.transform_rows import (
     TR_F32P,
     TR_FLAGS,
@@ -796,11 +797,13 @@ def host_supervise_graph(
     the host (the set operations are the host column's `host_*` in
     `umap/host/sparse_graph_host.mojo`, over the per-cell statements the
     device kernels share)."""
-    if target_kind == 1:
+    if target_kind == 1 or umap_target_placed(target_metric):
         var far = Float64(1.0e12)
         if target_weight < Float32(1.0):
             far = Float64(2.5) * (Float64(1.0) / (Float64(1.0) - Float64(target_weight)))
-        return host_categorical_intersection(graph, target, far)
+        if target_kind == 1:
+            return host_categorical_intersection(graph, target, far)
+        return host_categorical_intersection[True](graph, umap_target_places(target, target_dims, target_metric), far)
     var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed, metric=target_metric,
                         metric_arg=target_arg)
     var tgraph = host_umap_fuzzy_graph(target, n_samples, target_dims, tp)
