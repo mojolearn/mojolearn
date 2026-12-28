@@ -769,10 +769,7 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
                 for k in range(p):  # small-loop(coefficients)
                     lhs[i * p + k] = _ptr(w, ca)[unsafe_offset=i * (p + 1) + k]
                 rhs[i] = _ptr(w, ca)[unsafe_offset=i * (p + 1) + p]
-            constraint.append(GeeConstraint(F64P(unsafe_from_address=Int(lhs.unsafe_ptr())),
-                                            F64P(unsafe_from_address=Int(rhs.unsafe_ptr())), ca.rows, p, beta0))
-            _ = len(lhs)
-            _ = len(rhs)
+            constraint.append(GeeConstraint(lhs, rhs, ca.rows, p, beta0))
             basis = constraint[0].basis.copy()
             beta0 = constraint[0].beta0.copy()
         var ga = List[Int](length=GG_ADDRESSES, fill=dummy)

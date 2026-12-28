@@ -414,7 +414,7 @@ struct GeeConstraint(Movable):
     var basis: List[Float64]
     var beta0: List[Float64]
 
-    def __init__(out self, lhs: F64P, rhs: F64P, q: Int, p: Int, start: List[Float64]) raises:
+    def __init__(out self, lhs: List[Float64], rhs: List[Float64], q: Int, p: Int, start: List[Float64]) raises:
         """Refused in words when L's rows are dependent or leave no free direction."""
         self.p = p
         self.q = q
@@ -429,9 +429,9 @@ struct GeeConstraint(Movable):
         for i in range(q):  # small-loop(L's rows)
             var size = 0.0
             for k in range(p):  # small-loop(coefficients)
-                self.q1[i * p + k] = lhs[unsafe_offset=i * p + k]
+                self.q1[i * p + k] = lhs[i * p + k]
                 size += mul(self.q1[i * p + k], self.q1[i * p + k])
-            var value = rhs[unsafe_offset=i]
+            var value = rhs[i]
             for _ in range(2):  # small-loop(Gram-Schmidt, twice)
                 for j in range(i):  # small-loop(the rows before)
                     var c = _dot(self.q1, i * p, self.q1, j * p, p)

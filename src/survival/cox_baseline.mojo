@@ -602,6 +602,10 @@ trait BaselineColumn:
         """The standardized covariates and the start's sums; the knots where they are not given; the rows' time part."""
         ...
 
+    def start_sum(self, q: Int) -> Float64:
+        """Sum q of the 3 strata + 1 of `cb_start_body`, after `prepare`."""
+        ...
+
     def evaluate(mut self, theta: List[Float64], covariates: Bool) raises -> CoxStep:
         ...
 
@@ -722,15 +726,13 @@ def _maximize[C: BaselineColumn](mut column: C, var theta: List[Float64], covari
     return fit^
 
 
-def cox_baseline_fit[C: BaselineColumn](mut column: C, r: CoxBaselineRequest, start_sums: Int) raises:
-    """The whole fit on a prepared column (module docstring THE FIT) and its published words. `start_sums`: the
-    address of the 3 k + 1 sums of `cb_start_body`, written by `column.prepare`."""
+def cox_baseline_fit[C: BaselineColumn](mut column: C, r: CoxBaselineRequest) raises:
+    """The whole fit on either column (module docstring THE FIT) and its published words."""
     column.prepare()
     var p = r.fit.p
     var strata = r.strata()
     var k = r.k
     var big_p = r.parameters()
-    var sums = fp(start_sums)
     var total_weight = fp(r.fit.out_scalars)[unsafe_offset=COX_OUT_EVENTS]  # the weights' total (`prepare`)
     var mean = fp(r.fit.out_mean)
     var std = fp(r.fit.out_std)
@@ -739,11 +741,12 @@ def cox_baseline_fit[C: BaselineColumn](mut column: C, r: CoxBaselineRequest, st
     var at_risk = 0.0
     var phi = List[Float64](length=big_p - p, fill=0.0)
     for s in range(strata):  # small-loop(the strata)
-        if not (sums[unsafe_offset=s] > 0.0):
+        var own = column.start_sum(s)
+        if not (own > 0.0):
             raise Error("ValueError: CoxPHFitter: a spline or piecewise baseline needs an observed event in every "
                         + "stratum")
-        events += sums[unsafe_offset=s]
-        at_risk += sums[unsafe_offset=strata + s]
+        events += own
+        at_risk += column.start_sum(strata + s)
         if r.model == COX_BASELINE_SPLINE:
             phi[cb_slot(0, s, 1, k)] = 1.0
     phi[0] = logd(events / at_risk)
@@ -802,7 +805,7 @@ def cox_baseline_fit[C: BaselineColumn](mut column: C, r: CoxBaselineRequest, st
     column.finish(fit.theta)
     out[unsafe_offset=COX_OUT_LOGLIK] = fit.step.loglik
     out[unsafe_offset=COX_OUT_LL_NULL] = null.step.loglik
-    out[unsafe_offset=COX_OUT_EVENTS] = sums[unsafe_offset=3 * strata]
+    out[unsafe_offset=COX_OUT_EVENTS] = column.start_sum(3 * strata)
     out[unsafe_offset=COX_OUT_ITERATIONS] = Float64(fit.iterations)
     out[unsafe_offset=COX_OUT_CONVERGED] = 1.0 if fit.converged else 0.0
 
@@ -824,11 +827,11 @@ def _congruence(a: List[Float64], v: List[Float64], m: Int, dst: F64P):
             dst[unsafe_offset=r * m + c] = acc
 
 
-def cb_check_knots(model: Int, k: Int, knots: F64P) raises:
+def cb_check_knots(model: Int, k: Int, knots: List[Float64]) raises:
     """The knots or breakpoints ascend (a repeated percentile makes no spline)."""
     var count = k if model == COX_BASELINE_SPLINE else k - 1
     for j in range(1, count):  # small-loop(the knots)
-        if not (knots[unsafe_offset=j] > knots[unsafe_offset=j - 1]):
+        if not (knots[j] > knots[j - 1]):
             raise Error("ValueError: CoxPHFitter: the baseline's knots fall together (too few distinct event times for "
                         + String(k) + " knots): give fewer, or give knots")
 
@@ -872,6 +875,9 @@ struct HostBaseline(BaselineColumn, Movable):
         self.rows = List[Float64](length=r.fit.n * self.width, fill=0.0)
         self.start = List[Float64](length=3 * r.strata() + 1, fill=0.0)
         self.r = r^
+
+    def start_sum(self, q: Int) -> Float64:
+        return self.start[q]
 
     def prepare(mut self) raises:
         var f = self.r.fit.copy()
@@ -920,7 +926,7 @@ struct HostBaseline(BaselineColumn, Movable):
             self.knots = cb_model_knots(self.r.model, k, self.r.knots)
         elif self.r.model == COX_BASELINE_SPLINE:
             self._percentiles(Int(self.start[3 * strata]))
-        cb_check_knots(self.r.model, k, F64P(unsafe_from_address=Int(self.knots.unsafe_ptr())))
+        cb_check_knots(self.r.model, k, self.knots)
         var kw = wp(Int(self.knots.unsafe_ptr()))
         var dst = wp(Int(self.time.unsafe_ptr()))
         var model = self.r.model
@@ -1178,8 +1184,7 @@ struct HostBaseline(BaselineColumn, Movable):
 def cox_baseline_fit_host(var r: CoxBaselineRequest) raises:
     """RUN_COX_BASELINE_FIT on the host column."""
     var column = HostBaseline(r.copy())
-    var sums = Int(column.start.unsafe_ptr())
-    cox_baseline_fit(column, r, sums)
+    cox_baseline_fit(column, r)
     _ = column^
 
 

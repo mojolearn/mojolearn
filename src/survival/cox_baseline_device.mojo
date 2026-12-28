@@ -15,7 +15,6 @@ Module state: survival/survival_device.mojo's DeviceContext slot.
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from survival.common import F64P
 from survival.scan import chunk_count
 from survival.w64 import WP64, IP32
 from survival.metrics import PC_WORDS
@@ -177,6 +176,9 @@ struct DeviceBaseline(BaselineColumn, Movable):
         self.start = List[Float64](length=columns, fill=0.0)
         self.r = r^
 
+    def start_sum(self, q: Int) -> Float64:
+        return self.start[q]
+
     def prepare(mut self) raises:
         var ctx = self.ctx
         var f = self.r.fit.copy()
@@ -245,8 +247,7 @@ struct DeviceBaseline(BaselineColumn, Movable):
             _ = keys^
             for j in range(k):  # small-loop(the knots)
                 fp(self.r.knots)[unsafe_offset=j] = knots[k + j]
-        cb_check_knots(self.r.model, k, F64P(unsafe_from_address=Int(knots.unsafe_ptr())))
-        _ = len(knots)
+        cb_check_knots(self.r.model, k, knots)
         ctx.enqueue_function[k_cb_time](
             Int32(self.r.model), self.t.unsafe_ptr(), self.entry.unsafe_ptr(), has_entry, self.knots.unsafe_ptr(),
             Int32(k), self.time.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
@@ -406,8 +407,7 @@ def cox_baseline_fit_device(var r: CoxBaselineRequest) raises:
     """RUN_COX_BASELINE_FIT on the device."""
     var ctx = process_ctx[SURV_DEVCTX_SLOT]()
     var column = DeviceBaseline(ctx, r.copy())
-    var sums = Int(column.start.unsafe_ptr())
-    cox_baseline_fit(column, r, sums)
+    cox_baseline_fit(column, r)
     _ = column^
 
 
