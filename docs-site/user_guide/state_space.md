@@ -68,6 +68,26 @@ the same keywords and `return_smoothed_disturbance`; the fitted model then has `
 `ExtendedKalmanFilter` and `UnscentedKalmanFilter` take the name of a built-in transition and observation
 model (`transition_model="constant_velocity"`, `observation_model="position"`) in place of the matrices.
 
+## Structural time series
+
+`UnobservedComponents` splits a series into a level, a trend, seasons, a cycle, an autoregression and the effect of
+regressors, and fits their variances by maximum likelihood:
+
+```python
+t = np.arange(96)
+x = (t % 7 == 0).astype(np.float32)
+y = (20 + 0.1 * t + 3 * np.sin(2 * np.pi * t / 12) + 2 * x).astype(np.float32)
+
+model = mojolearn.UnobservedComponents(
+    y, level="local linear trend", freq_seasonal=[{"period": 12, "harmonics": 2}], exog=x
+).fit()
+print(model.param_names)
+print(model.forecast(steps=3, exog=np.array([0.0, 0.0, 1.0], dtype=np.float32)))
+```
+
+`cycle=True` adds a cycle whose period is estimated, `autoregressive=1` an autoregression. A name such as
+`"random walk"` or `"fixed intercept"` leaves the irregular component out.
+
 ## Hidden Markov models and particle filters
 
 `GaussianHMM(n_components=3).fit(X)` learns the states, their means and the transition matrix by

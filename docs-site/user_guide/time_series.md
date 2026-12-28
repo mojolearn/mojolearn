@@ -64,6 +64,9 @@ theta = mojolearn.Theta(season_length=12).fit(series)
 print(theta.predict(12)["mean"])
 ```
 
+A `"Z"` in `model` leaves that part to the data: `ETS(season_length=12, model="ZZZ", damped=None)` fits every admissible
+combination of error, trend and season to each series and keeps the one with the smallest corrected AIC.
+
 ## Fitted values and residuals
 
 Each forecaster keeps what its fit implies about the observed series, under the reference library's names. Each is

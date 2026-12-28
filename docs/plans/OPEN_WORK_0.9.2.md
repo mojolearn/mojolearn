@@ -214,6 +214,9 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    gradient optimizers, `MixedLM`'s packed `params` and `bse` with the variance parameters, `GARCH`'s other means,
    densities and powers, and `CausalLM.generate`'s end, pad and sampling defaults from the model's `generation_config.json`; the 208 PyTorch
    verify-coverage cells "not determined".
+   Forecasting, found by audit w1066a (`~/mojolearn-evidence/w1066/left.txt`, brief-ready) and not on lane w1071's list:
+   `ARIMA` has no prediction interval (statsmodels' `get_forecast(...).conf_int`), though the body `AutoARIMA` uses can serve
+   it; a constant column of `exog` beside an intercept is fitted where statsmodels refuses it.
 7. For every change: `docs/MIGRATION_0.9.2.md` (renamed, moved, changed default) and each intentional difference
    stated in the public docstring. Both documents are owed whole before the release.
 8. SpectralEmbedding sign rule (audit w674a, 2026-12-23). scikit-learn 1.9 applies `_deterministic_vector_sign_flip`
