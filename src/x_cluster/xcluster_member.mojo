@@ -287,13 +287,13 @@ from neighbors.neighbors_entry_table import nb_metric_space_call
 # lane w997: a tree's distances left on the device, in a slot OPTICS' fit owns until its entry has read it
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.handed_slot import HandedSlot
-from cluster.neighbor_words import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse, neighbor_tree_serves
-from core.admitted_refusals import admitted_finite_refuse
-from neighbors.impl.distance.detail.distance_ops import (
-    DIST_BRAY_CURTIS, DIST_CANBERRA, DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED,
+from cluster.neighbor_words import (
+    NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse, neighbor_pairwise_code, neighbor_tree_serves,
 )
+from core.admitted_refusals import admitted_finite_refuse
+from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 # lane w1050: OPTICS under the metrics of pairwise_distances
-from neighbors.impl.distance.detail.distance_cells import PD_BRAYCURTIS, PD_CANBERRA, pd_metric_name
+from neighbors.impl.distance.detail.distance_cells import pd_metric_name
 from core.pairwise_ask import PAIRWISE_METRIC_BASE, pairwise_ask_of_words, pairwise_tail_words
 from neighbors.square_distances import SquareDistances
 from cluster.cluster_fit_door_run import OPTICS_PRECOMPUTED
@@ -1367,8 +1367,9 @@ def _optics_tree_knn(call: _Call, x: Int, kind: Int, leaf: Int, rows: Int, cols:
     gives the rows x min_samples distances the fit takes its core distances from (x_cluster/optics.mojo
     `optics_graph`); the tree is dropped. The ordering reads the pairwise distances whatever the word (each step's
     neighbourhood within max_eps is a compare on them). A tree serves 'euclidean', 'manhattan', 'chebyshev' and
-    'minkowski', a ball tree 'canberra' and 'braycurtis' too (not `weighted`: a tree searches them without
-    metric_params' weights); every other metric with a tree word is refused by name. The rows are tested finite first.
+    'minkowski', a ball tree also the metrics of cluster/neighbor_words.mojo `neighbor_pairwise_code` ('canberra',
+    'braycurtis', 'hamming', 'haversine', those of true and false; not `weighted`: with metric_params' values); every other
+    metric with a tree word is refused by name. The rows are tested finite first.
     `x` is the word the fit reads them at: host rows, or on a GPU library a slot (a hand-off X, a fold's rows, moved
     rows), which the tree reads and the test reads on the device (audit w997a: they came home for it). Once per fit."""
     var code = -1
@@ -1383,16 +1384,11 @@ def _optics_tree_knn(call: _Call, x: Int, kind: Int, leaf: Int, rows: Int, cols:
         code = DIST_LP_UNEXPANDED
     elif metric.code == 5:
         name = String("precomputed")
-    elif metric.code == PAIRWISE_METRIC_BASE + PD_CANBERRA and not weighted:
-        code = DIST_CANBERRA
-        name = String("canberra")
-    elif metric.code == PAIRWISE_METRIC_BASE + PD_BRAYCURTIS and not weighted:
-        code = DIST_BRAY_CURTIS
-        name = String("braycurtis")
     elif metric.code >= PAIRWISE_METRIC_BASE:
+        code = neighbor_pairwise_code(metric.code - PAIRWISE_METRIC_BASE, weighted)
         name = pd_metric_name(metric.code - PAIRWISE_METRIC_BASE)
     if not neighbor_tree_serves(kind, code):
-        neighbor_algorithm_refuse("OPTICS", kind, name)
+        neighbor_algorithm_refuse("OPTICS", kind, name, weighted)
     if min_samples < 1 or min_samples > rows:
         raise Error("ValueError: mojolearn OPTICS: min_samples=" + String(min_samples) + " is not between 1 and the "
             + String(rows) + " samples")

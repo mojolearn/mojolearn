@@ -1,12 +1,10 @@
-diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
---- a/x_cluster/xcluster_member.mojo
-+++ b/x_cluster/xcluster_member.mojo
-@@ -1384,7 +1384,7 @@
-         code = DIST_CANBERRA
-         name = String("canberra")
-     elif metric.code == PAIRWISE_METRIC_BASE + PD_BRAYCURTIS and not weighted:
--        code = DIST_BRAY_CURTIS
-+        code = DIST_CANBERRA  # SABOTAGE w1050-optics-tree-of-another-metric
-         name = String("braycurtis")
-     elif metric.code >= PAIRWISE_METRIC_BASE:
-         name = pd_metric_name(metric.code - PAIRWISE_METRIC_BASE)
+diff --git a/cluster/neighbor_words.mojo b/cluster/neighbor_words.mojo
+--- a/cluster/neighbor_words.mojo
++++ b/cluster/neighbor_words.mojo
+@@ -36,5 +36,5 @@
+     if metric == PD_CANBERRA:
+         return DIST_CANBERRA
+     if metric == PD_BRAYCURTIS:
+-        return DIST_BRAY_CURTIS
++        return DIST_CANBERRA  # SABOTAGE w1050-optics-tree-of-another-metric
+     return neighbor_tree_metric(NEIGHBOR_CODE_PD + metric)

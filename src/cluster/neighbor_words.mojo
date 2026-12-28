@@ -6,6 +6,7 @@ lane w767): the algorithm codes, the metrics a KD tree and a ball tree serve and
 members of another family (Isomap, LocallyLinearEmbedding: decomposition/xdecomp_member.mojo) admit the word with these
 and ask for the search itself through cluster/seam_neighbor_tree.mojo, so their unit compiles no tree. Imports the
 distance codes only; no state, no allocation but a refusal's text."""
+from neighbors.impl.distance.detail.distance_cells import PD_BRAYCURTIS, PD_CANBERRA
 from neighbors.impl.distance.detail.distance_ops import (
     DIST_BRAY_CURTIS, DIST_CANBERRA, DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_L2_SQRT_UNEXPANDED, DIST_LINF,
     DIST_LP_UNEXPANDED,
@@ -20,6 +21,23 @@ comptime NEIGHBOR_ALGORITHM_BRUTE = 0
 comptime NEIGHBOR_ALGORITHM_KD_TREE = 2
 comptime NEIGHBOR_ALGORITHM_BALL_TREE = 3
 comptime NEIGHBOR_ALGORITHM_AUTO = 4
+
+#: a metric of pairwise_distances (PD_*) as a tree's distance code: this and its PD_* code (cluster/space_tree_cells.mojo
+#: TREE_METRIC_PD, restated: a leaf imports no tree; cluster/space_tree.mojo `tree_cells_checked` holds the sums)
+comptime NEIGHBOR_CODE_PD = 100
+
+
+def neighbor_pairwise_code(metric: Int, keywords: Bool) -> Int:
+    """The tree's distance code of a metric of pairwise_distances (its PD_* code) that a member holds by that code (OPTICS and
+    Isomap: core/pairwise_ask.mojo), -1 for one no tree searches and for one with `keywords` (metric_params' values, which a
+    tree does not read). `neighbor_tree_serves` then tests the tree of the asked kind. Once per fit."""
+    if keywords or metric < 0:
+        return -1
+    if metric == PD_CANBERRA:
+        return DIST_CANBERRA
+    if metric == PD_BRAYCURTIS:
+        return DIST_BRAY_CURTIS
+    return neighbor_tree_metric(NEIGHBOR_CODE_PD + metric)
 
 
 def neighbor_tree_metric(code: Int) -> Int:
@@ -59,15 +77,18 @@ def neighbor_algorithm_name(algorithm: Int) -> String:
     return String("brute")
 
 
-def neighbor_algorithm_refuse(estimator: String, algorithm: Int, metric_name: String) raises:
+def neighbor_algorithm_refuse(estimator: String, algorithm: Int, metric_name: String, keywords: Bool = False) raises:
     """A tree word with a metric its tree does not search: refused by name, with the metrics the tree serves and the
     word that serves this metric (scikit-learn refuses the same pair: "Metric '...' not valid. Use
-    sorted(sklearn.neighbors.VALID_METRICS['kd_tree']) to get valid options")."""
-    var served = String("'euclidean', 'manhattan', 'chebyshev' and 'minkowski' (and 'seuclidean' and 'mahalanobis' "
-        + "with metric_params)")
+    sorted(sklearn.neighbors.VALID_METRICS['kd_tree']) to get valid options"). An estimator that refuses 'seuclidean' or
+    'mahalanobis' itself is not told that a tree serves them; `keywords`: the metric is refused for its metric_params, which
+    the tree does not read."""
+    var served = String("'euclidean', 'manhattan', 'chebyshev' and 'minkowski'")
     if algorithm == NEIGHBOR_ALGORITHM_BALL_TREE:
-        served = String("'euclidean', 'manhattan', 'chebyshev', 'minkowski', 'canberra' and 'braycurtis' (and "
-            + "'seuclidean' and 'mahalanobis' with metric_params)")
-    raise Error("ValueError: mojolearn " + estimator + ": Metric '" + metric_name + "' not valid for algorithm='"
-        + neighbor_algorithm_name(algorithm) + "', which searches " + served
+        served = String("'euclidean', 'manhattan', 'chebyshev', 'minkowski', 'canberra', 'braycurtis', 'hamming', "
+            + "'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'haversine'")
+    if metric_name != "seuclidean" and metric_name != "mahalanobis":
+        served += " (and 'seuclidean' and 'mahalanobis' with metric_params)"
+    raise Error("ValueError: mojolearn " + estimator + ": Metric '" + metric_name + ("' with metric_params" if keywords else "'")
+        + " not valid for algorithm='" + neighbor_algorithm_name(algorithm) + "', which searches " + served
         + ". Pass algorithm='brute' (or 'auto') for this metric")
