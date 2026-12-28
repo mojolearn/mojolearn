@@ -445,6 +445,38 @@ def _the_default_order[DEVICE: Bool]() raises:
         require(by_fronts.host[i] == by_columns.host[i], "the default order: fronts and columns differ at " + String(i))
 
 
+def _band(n: Int, b: Int) raises -> SpCsr:
+    """2 b on the diagonal and -1 on the b diagonals each side."""
+    var made = SpCsr(n, n, (2 * b + 1) * n - b * (b + 1))
+    var at = 0
+    for r in range(n):
+        for c in range(max(r - b, 0), min(r + b + 1, n)):
+            made.idx.host[at] = Int32(c)
+            made.val.host[at] = dw(Float64(2 * b) if c == r else -1.0)
+            at += 1
+        made.ptr.host[r + 1] = Int32(at)
+    return made^
+
+
+def _a_band_is_judged_by_its_cost() raises:
+    """permc_spec=None on two bands (decomposition/sparse_lu_plan.mojo WHAT THE SHALLOW ORDER MAY ADD), by the counts there: a
+    level is worth 4096 x 64 / 3 = 87,381 steps. COLAMD peels a band from its end, about a front of one pivot a column.
+    b = 50, 32 groups of 101 columns: COLAMD's fronts take 3232 (50 x 100) = 1.6e7 steps in about 3100 levels, 2.7e8 more;
+    the shallow order's at most 32 x 30.7 x 50^3 = 1.2e8 steps in a few levels: it is taken, though a front of COLAMD's
+    holds 51 x 101 words, more than 4096. b = 120, 16 groups of 241 columns: COLAMD's 3856 (120 x 240) = 1.1e8 steps and
+    3.2e8 for its levels against about 16 x 30.7 x 120^3 = 8.5e8, a little less at the two ends: COLAMD's stays."""
+    var narrow = _band(3232, 50)
+    var plan = lu_plan(narrow, sp_turned(narrow), PERMC_AUTO, 8, 1 << 40)
+    require(len(plan.small_at) <= 40, "the narrow band has " + String(len(plan.small_at)) + " levels of fronts")
+    var wide = _band(3856, 120)
+    var turned = sp_turned(wide)
+    var own = lu_plan(wide, turned, PERMC_AUTO, 8, 1 << 40)
+    var named = lu_plan(wide, turned, PERMC_COLAMD, 8, 1 << 40)
+    require(len(own.small_at) == len(named.small_at), "the wide band does not keep COLAMD's levels")
+    for k in range(wide.rows):
+        require(own.column(k) == named.column(k), "the wide band does not keep COLAMD's order at " + String(k))
+
+
 def _runs_of_a_solve() raises:
     """A solve's runs (decomposition/sparse_lu_plan.mojo): every front is in one run at most, a run's words are at most
     LU_RUN_WORDS, and the fronts of no run are the ones between run_end and level_at of the levels."""
@@ -607,6 +639,10 @@ def test_the_default_order_follows_the_tree() raises:
         _the_default_order[False]()
     else:
         _the_default_order[True]()
+
+
+def test_a_band_is_judged_by_its_cost() raises:
+    _a_band_is_judged_by_its_cost()
 
 
 def test_a_solve_takes_every_front_once() raises:
