@@ -760,7 +760,10 @@ def _member_set_work(run: MemberSetRun) -> Int:
             if run.picks[4 * u + 3] > 0:
                 cols = run.picks[4 * u + 3]
                 steps = 0  # a column draw is a plain matrix
-        work += member_fit_work(run.plans[u].family, run.plans[u].params, rows, cols, steps)
+        var classes = run.plans[u].classes
+        if run.y_cols > 1 and len(run.plans[u].class_counts) > 0:
+            classes = run.plans[u].class_counts[0]  # (each output's own: the first stands for them)
+        work += member_fit_work(run.plans[u].family, run.plans[u].params, rows, cols, steps, classes, run.y_cols)
     return work
 
 

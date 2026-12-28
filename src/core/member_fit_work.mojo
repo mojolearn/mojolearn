@@ -322,7 +322,16 @@ def _gp_work(params: List[Float64], n: Int, d: Int) -> Int:
 #: Where a composition's plan words (MEMBER_FAMILY_ENSEMBLE, _SEARCH, _PIPELINE) hold what its nested members cost, behind its own six
 #: (core/meta_words.mojo META_PARAM_COUNT is both together), and how many words that is: `MemberNestedWork.put`.
 comptime MEMBER_NESTED_AT = 6
-comptime MEMBER_NESTED_WORDS = 6
+comptime MEMBER_NESTED_WORDS = 7
+#: WHAT A COMPOSITION CLONES ITS ESTIMATOR FOR, which its admission cannot count (`MemberNestedWork.rule`): nothing more; every
+#: class of y (one of two classes); every pair of them, on their rows; every column of a code book, whose share of the class
+#: count is in the price; every output of y. The seventh word is twice this and the part (0 to 1) of its nested fits'
+#: price that is cloned by class further down: the fit, which knows both counts, multiplies (`member_nested_clones`).
+comptime MEMBER_CLONES_NONE = 0
+comptime MEMBER_CLONES_CLASSES = 1
+comptime MEMBER_CLONES_PAIRS = 2
+comptime MEMBER_CLONES_CODES = 3
+comptime MEMBER_CLONES_OUTPUTS = 4
 #: the sizes a nested member is priced at, by their base-2 logarithms: 256 and 65,536 rows, 4 and 256 columns
 comptime _ROWS_LOW = 8
 comptime _ROWS_HIGH = 16
@@ -332,15 +341,20 @@ comptime _COLS_HIGH = 8
 
 struct MemberNestedWork(Copyable, Movable):
     """WHAT A COMPOSITION'S NESTED MEMBERS COST (lane w969), counted once where the handle that names them resolves: at its
-    admission, which holds their plans. Its own words keep six numbers, the nested fits together at the four corners of a square
-    of sizes and the nested answers at two widths, and a fit reads them once (`member_fit_work`): no handle is looked up, no plan
-    copied, and a composition nested in another is priced by the same words of its own."""
+    admission, which holds their plans. Its own words keep seven numbers, the nested fits together at the four corners of a square
+    of sizes, the nested answers at two widths and what a fit multiplies them by (MEMBER_CLONES_*), and a fit reads them once
+    (`member_fit_work`): no handle is looked up, no plan copied, and a composition nested in another is priced by the same words
+    of its own."""
     var fits: SIMD[DType.float64, 4]  # (few rows, few columns), (many, few), (few, many), (many, many)
     var answers: SIMD[DType.float64, 2]  # few rows: few columns, many columns
+    var rule: Int  # MEMBER_CLONES_*: the composition's own, set by its admission
+    var by_class: Float64  # of `fits[0]`, what is cloned by class below
 
     def __init__(out self):
         self.fits = SIMD[DType.float64, 4](0.0)
         self.answers = SIMD[DType.float64, 2](0.0)
+        self.rule = MEMBER_CLONES_NONE
+        self.by_class = 0.0
 
     def add(mut self, family: Int, params: List[Float64], times: Int, asked: Int):
         """One nested plan, fitted `times` times by a fit of the composition (0: used as it was fitted, a frozen estimator's or a
@@ -349,16 +363,56 @@ struct MemberNestedWork(Copyable, Movable):
             var one = member_fit_work(family, params, 1 << (_ROWS_HIGH if k % 2 == 1 else _ROWS_LOW),
                                       1 << (_COLS_HIGH if k >= 2 else _COLS_LOW))
             self.fits[k] += Float64(member_work_times(one, times))
+            if k == 0 and family == MEMBER_FAMILY_ENSEMBLE:
+                self.by_class += Float64(member_work_times(one, times)) * _class_part(params)
         for k in range(2):  # small-loop(the two widths)
             var one = member_answer_work(family, params, 1 << _ROWS_LOW, 1 << (_COLS_HIGH if k == 1 else _COLS_LOW))
             self.answers[k] += Float64(member_work_times(one, asked))
+        if family == MEMBER_FAMILY_ENSEMBLE and self.rule == MEMBER_CLONES_NONE and _clone_rule(params) == MEMBER_CLONES_OUTPUTS:
+            self.rule = MEMBER_CLONES_OUTPUTS  # (a search, a Pipeline over one estimator an output: nearly all of its work)
 
     def put(self, mut params: List[Float64]):
-        """The six words behind the composition's own (ensemble/meta_admit.mojo `meta_admit_plan`)."""
-        for k in range(4):  # small-loop(the six words)
+        """The seven words behind the composition's own (ensemble/meta_admit.mojo `meta_admit_plan`)."""
+        for k in range(4):  # small-loop(the seven words)
             params.append(self.fits[k])
         for k in range(2):
             params.append(self.answers[k])
+        # (an estimator a class, a pair or a code column hands on two classes, for which nothing below is cloned)
+        var part = 0.0
+        if (self.rule == MEMBER_CLONES_NONE or self.rule == MEMBER_CLONES_OUTPUTS) and self.fits[0] > 0.0:
+            part = min(self.by_class / self.fits[0], 1.0)
+        params.append(Float64(2 * self.rule) + part)
+
+
+def _clone_rule(params: List[Float64]) -> Int:
+    """The composition's MEMBER_CLONES_*; MEMBER_CLONES_NONE where its words hold no price."""
+    return Int(params[MEMBER_NESTED_AT + 6]) // 2 if len(params) >= MEMBER_NESTED_AT + MEMBER_NESTED_WORDS else MEMBER_CLONES_NONE
+
+
+def _class_part(params: List[Float64]) -> Float64:
+    """The part of the composition's price that is multiplied by the class count, wherever below it the clones are made."""
+    var rule = _clone_rule(params)
+    if rule == MEMBER_CLONES_CLASSES or rule == MEMBER_CLONES_PAIRS or rule == MEMBER_CLONES_CODES:
+        return 1.0
+    return params[MEMBER_NESTED_AT + 6] - Float64(2 * rule) if len(params) >= MEMBER_NESTED_AT + MEMBER_NESTED_WORDS else 0.0
+
+
+def member_nested_clones(params: List[Float64], classes: Int, outputs: Int, answers: Bool) -> Int:
+    """What a fit (or an answer) of the composition of words `params` on a y of `classes` classes (0: a regressor's) and
+    `outputs` outputs is worth of the price in them, which counts one clone (MEMBER_CLONES_*): `classes` clones, but one for
+    two classes; a pair of k classes has 2 / k of the rows, so the k (k - 1) / 2 fits together are worth k - 1 on all of
+    them, while each of them answers every row."""
+    var rule = _clone_rule(params)
+    var k = max(classes, 2)
+    var each = 1 if k == 2 else k
+    if rule == MEMBER_CLONES_CLASSES:
+        return each
+    if rule == MEMBER_CLONES_PAIRS:
+        return k * (k - 1) // 2 if answers else k - 1
+    if rule == MEMBER_CLONES_CODES:
+        return k
+    var below = 1.0 + _class_part(params) * Float64(each - 1)
+    return max(Int(below * Float64(max(outputs, 1) if rule == MEMBER_CLONES_OUTPUTS else 1)), 1)
 
 
 def _between(low: Float64, high: Float64, share: Float64) -> Float64:
@@ -396,9 +450,11 @@ def _nested_fit_work(params: List[Float64], n: Int, d: Int) -> Int:
     return _held(few + wide * (many - few))
 
 
-def member_fit_work(family: Int, params: List[Float64], rows: Int, cols: Int, steps: Int = 0) -> Int:
+def member_fit_work(family: Int, params: List[Float64], rows: Int, cols: Int, steps: Int = 0, classes: Int = 0,
+                    outputs: Int = 1) -> Int:
     """One host fit of a member of `family` with the plan words `params` on `rows` x `cols` (each row `steps` steps of a
-    sequence; 0: a plain matrix), in scalar element operations, at most MEMBER_WORK_MOST (module note)."""
+    sequence; 0: a plain matrix), in scalar element operations, at most MEMBER_WORK_MOST (module note). `classes` and
+    `outputs`: y's, which a composition that clones its estimator for each multiplies by; no other family reads them."""
     var n = max(rows, 1)
     var d = max(cols, 1)
     var cells = n * d
@@ -487,15 +543,16 @@ def member_fit_work(family: Int, params: List[Float64], rows: Int, cols: Int, st
         return member_work_times(member_work_times(n * turns, step), _setting(params, 3, 1) * _setting(params, 5, 10))
     if family == MEMBER_FAMILY_ENSEMBLE or family == MEMBER_FAMILY_SEARCH or family == MEMBER_FAMILY_PIPELINE:
         if _nested_priced(params):
-            return _nested_fit_work(params, n, d)
+            return member_work_times(_nested_fit_work(params, n, d), member_nested_clones(params, classes, outputs, False))
         # its fits are its nested plans', which its words name by a handle: a thread's worth at least
         return max(1024 * cells, HOST_MIN_TASK_WORK)
     return 1024 * cells  # a series or a survival model: some hundreds of passes
 
 
-def member_answer_work(family: Int, params: List[Float64], rows: Int, cols: Int) -> Int:
+def member_answer_work(family: Int, params: List[Float64], rows: Int, cols: Int, classes: Int = 0) -> Int:
     """One host predict of a member of `family` with the plan words `params` over `rows` x `cols`, in the same unit and to
-    the same magnitude as `member_fit_work`, for a split over several members' answers."""
+    the same magnitude as `member_fit_work`, for a split over several members' answers (of one output, `classes` its
+    classes)."""
     var n = max(rows, 1)
     var d = max(cols, 1)
     if family == MEMBER_FAMILY_TREE:
@@ -520,6 +577,7 @@ def member_answer_work(family: Int, params: List[Float64], rows: Int, cols: Int)
             # (every member's answer is a count of rows times a word of its settings and its columns)
             var wide = (log2(Float64(d)) - Float64(_COLS_LOW)) / Float64(_COLS_HIGH - _COLS_LOW)
             var few_rows = _between(params[MEMBER_NESTED_AT + 4], params[MEMBER_NESTED_AT + 5], wide)
-            return _held(few_rows + log2(Float64(n)) - Float64(_ROWS_LOW))
+            return member_work_times(_held(few_rows + log2(Float64(n)) - Float64(_ROWS_LOW)),
+                                     member_nested_clones(params, classes, 1, True))
         return 100 * 64 * n  # its members' answers, some hundred walks
     return n * (4 * d + 32)  # a product a row and its link

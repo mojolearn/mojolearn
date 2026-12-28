@@ -1,6 +1,6 @@
 --- a/ensemble/meta_admit.mojo
 +++ b/ensemble/meta_admit.mojo
-@@ -880,7 +880,7 @@
+@@ -898,7 +898,7 @@
          var times = max(fits, 1)
          if meta_form_given(form, u, count):
              times = 0
@@ -8,4 +8,4 @@
 +        elif stack and u == count:  # SABOTAGE w969a-price-final-folds: a stack's final estimator is priced as fitted once a fold, as its bases are
              times = 1
          price.add(nested[u].plan.family, nested[u].plan.params, times, max(asked, 1))
-     return price^
+     if size != 1.0:

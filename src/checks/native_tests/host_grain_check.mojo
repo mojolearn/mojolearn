@@ -41,6 +41,7 @@ from core.member_families import (
 )
 from core.member_fit_work import (
     MEMBER_NESTED_AT, MEMBER_NESTED_WORDS, MEMBER_WORK_MOST, MemberNestedWork, member_answer_work, member_fit_work, member_work_times,
+    MEMBER_CLONES_CLASSES, MEMBER_CLONES_OUTPUTS, MEMBER_CLONES_PAIRS,
 )
 from core.native_archive_write import NativeArchiveMember
 from core.padjust64 import ADJ_BH, ADJ_HOLM_SIDAK, padjust_set_wide
@@ -632,7 +633,8 @@ def test_a_nested_fits_price_by_hand() raises:
     var price = MemberNestedWork()
     price.add(MEMBER_FAMILY_SCALER, none, 10, 10)
     price.put(bagging)
-    require(len(bagging) == MEMBER_NESTED_AT + MEMBER_NESTED_WORDS, "six words behind the composition's own six")
+    require(len(bagging) == MEMBER_NESTED_AT + MEMBER_NESTED_WORDS, "seven words behind the composition's own six")
+    require(bagging[MEMBER_NESTED_AT + 6] == 0.0, "a bagging clones for no class and no output")
     _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, bagging, 1000, 20), 3200000, "ten scalers on 1,000 x 20")
     _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, bagging, 16, 2), 5120, "ten scalers on 16 x 2")
     _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, bagging, 1000000, 500), 80000000000, "ten scalers on a million x 500")
@@ -646,6 +648,46 @@ def test_a_nested_fits_price_by_hand() raises:
     outer.add(MEMBER_FAMILY_ENSEMBLE, bagging, 3, 1)
     outer.put(search)
     _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, search, 1000, 20), 9600000, "a composition in a composition")
+
+
+def test_clones_a_class_and_an_output_by_hand() raises:
+    """A scaler's fit is 16 x 1,000 x 20 = 320,000 operations: one of five classes is five of them, of two classes one."""
+    var none = List[Float64]()
+    var rest: List[Float64] = [4.0, 1.0, 0.0, 0.0, 0.0, 0.0]
+    var by_class = MemberNestedWork()
+    by_class.rule = MEMBER_CLONES_CLASSES
+    by_class.add(MEMBER_FAMILY_SCALER, none, 1, 1)
+    by_class.put(rest)
+    _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, rest, 1000, 20), 320000, "one clone, the count not said")
+    _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, rest, 1000, 20, 0, 2), 320000, "two classes, one clone")
+    _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, rest, 1000, 20, 0, 5), 1600000, "five classes")
+    _about(member_answer_work(MEMBER_FAMILY_ENSEMBLE, rest, 256, 4, 5), 61440, "five answers of 12,288")
+    # ten pairs of five classes: two fifths of the rows each, four fits' worth; ten answers of every row
+    var pairs: List[Float64] = [22.0, 1.0, 0.0, 0.0, 0.0, 0.0]
+    var by_pair = MemberNestedWork()
+    by_pair.rule = MEMBER_CLONES_PAIRS
+    by_pair.add(MEMBER_FAMILY_SCALER, none, 1, 1)
+    by_pair.put(pairs)
+    _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, pairs, 1000, 20, 0, 5), 1280000, "ten pairs")
+    _about(member_answer_work(MEMBER_FAMILY_ENSEMBLE, pairs, 256, 4, 5), 122880, "ten pairs' answers")
+    # a bagging of ten of the first: fifty scalers of five classes, wherever the clones are made
+    var bagged: List[Float64] = [6.0, 1.0, 0.0, 0.0, 0.0, 0.0]
+    var ten = MemberNestedWork()
+    ten.add(MEMBER_FAMILY_ENSEMBLE, rest, 10, 10)
+    ten.put(bagged)
+    _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, bagged, 1000, 20, 0, 5), 16000000, "ten times five classes")
+    # one of the first for each of three outputs, and a search of two folds over that
+    var multi: List[Float64] = [12.0, 1.0, 0.0, 0.0, 0.0, 0.0]
+    var by_output = MemberNestedWork()
+    by_output.rule = MEMBER_CLONES_OUTPUTS
+    by_output.add(MEMBER_FAMILY_ENSEMBLE, rest, 1, 1)
+    by_output.put(multi)
+    _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, multi, 1000, 20, 0, 5, 3), 4800000, "three outputs of five classes")
+    var search: List[Float64] = [10.0, 2.0, 0.0, 2.0, 0.0, 0.0]
+    var folds = MemberNestedWork()
+    folds.add(MEMBER_FAMILY_ENSEMBLE, multi, 2, 1)
+    folds.put(search)
+    _about(member_fit_work(MEMBER_FAMILY_ENSEMBLE, search, 1000, 20, 0, 5, 3), 9600000, "two folds of three outputs")
 
 
 # ================================================================ the Gaussian-process kernels

@@ -76,9 +76,9 @@ comptime META_SELF_TRAINING = 26
 comptime META_FIXED_THRESHOLD = 27
 comptime META_TUNED_THRESHOLD = 28
 comptime META_FROZEN = 29
-#: the six words of `meta_admit_plan` below, then the six of its nested fits' price (core/member_fit_work.mojo
+#: the six words of `meta_admit_plan` below, then the seven of its nested fits' price (core/member_fit_work.mojo
 #: MEMBER_NESTED_AT, MEMBER_NESTED_WORDS; lane w969), which NEW does not read
-comptime META_PARAM_COUNT = 12
+comptime META_PARAM_COUNT = 13
 #: NEW parameter [5] (lane mf-door7, 2026-11-23): 1.0 marks a SERVING search plan (the admission of a fitted
 #: search for a caller that only predicts: bindings/member_ensemble_boundary_door.mojo
 #: `_admit_search_serving`), whose one candidate is the fitted best (imported as candidate 0); 0.0 otherwise.

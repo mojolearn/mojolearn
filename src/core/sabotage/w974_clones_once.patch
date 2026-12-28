@@ -1,0 +1,11 @@
+diff --git a/core/member_fit_work.mojo b/core/member_fit_work.mojo
+--- a/core/member_fit_work.mojo
++++ b/core/member_fit_work.mojo
+@@ -405,6 +405,6 @@
+     them, while each of them answers every row."""
+     var rule = _clone_rule(params)
+     var k = max(classes, 2)
+-    var each = 1 if k == 2 else k
++    var each = 1  # SABOTAGE w974-clones-once: an estimator cloned for every class is priced as one clone
+     if rule == MEMBER_CLONES_CLASSES:
+         return each
