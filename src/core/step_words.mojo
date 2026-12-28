@@ -35,6 +35,11 @@ struct StepWords[D: DType](ImplicitlyCopyable, Movable):
         """The greater, likewise."""
         _ = Atomic.max(self.at.unsafe_offset(k), v)
 
+    @always_inline
+    def add_to(self, k: Int, v: Scalar[Self.D]) -> Scalar[Self.D]:
+        """Word k += v; the word before. For integers: their sum does not depend on the order the items land in."""
+        return Atomic.fetch_add(self.at.unsafe_offset(k), v)
+
 
 comptime StepInt32s = StepWords[DType.int32]
 comptime StepUInt64s = StepWords[DType.uint64]

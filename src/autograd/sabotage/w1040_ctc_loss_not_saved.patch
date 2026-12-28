@@ -1,0 +1,11 @@
+--- a/autograd/nn_ctc.mojo
++++ b/autograd/nn_ctc.mojo
+@@ -129,7 +129,7 @@
+         # `BackwardRules.reads` (the version counter; lane w1040): OP_CTC_VJP reads the log-probabilities and the
+         # targets where they lie, and torch's node saves the losses it returned as well (reduction='none' hands them
+         # to the caller): the union, as `Tape._vjp_needs` answers for the tape's own operations
+-        return True
++        return k >= 0  # SABOTAGE w1040-ctc-loss-not-saved
+
+     def apply[E: Exec](
+         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,

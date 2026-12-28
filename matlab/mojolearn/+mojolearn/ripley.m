@@ -6,15 +6,15 @@ function varargout = ripley(varargin)
 %     clusters: an array (labels/text). The cluster label of every cell: numbers (any of the four dtypes) or TEXT labels (values, bytes).
 %     support: an array (F32), optional. The radii, non-negative and non-decreasing; replaces max_dist and n_steps.
 %     mode: The function: 'F', 'G', 'K' or 'L' (str, default "F").
-%     metric: Only 'euclidean' (str, default "euclidean").
+%     metric: The distance between points: of the nearest-neighbor search of 'F' and 'G' and of the pairs of 'L' and 'K'. 'euclidean' (also 'l2', 'minkowski' and, the points being finite, 'nan_euclidean'), 'manhattan' ('cityblock', 'l1'), 'chebyshev' ('infinity'), 'sqeuclidean', 'cosine', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', or, for 'F' and 'G', 'haversine' (latitude and longitude in radians). The window, the random points and `max_dist` do not depend on it. Every metric takes edge_correction None and 'none'; 'sqeuclidean', 'manhattan' and 'chebyshev' take 'border' and 'translation' too; 'isotropic' is the euclidean distance's (str, default "euclidean").
 %     n_neigh: Neighbours of each query point for 'F' and 'G' (int, default 2).
 %     n_simulations: Number of simulations (int, default 100).
-%     n_observations: Random points per simulation (and of 'F''s sample) (int, default 1000).
+%     n_observations: Random points per simulation, and of the one sample from which 'F' measures every cluster and every simulation (int, default 1000).
 %     max_dist: Largest radius; None is sqrt(area / 2) (float|int|None, default null).
 %     n_steps: Number of radii from 0 to max_dist (at least 2; not read with support) (int, default 50).
 %     seed: Seed of the random points; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     area: Area of the intensity (positive); None is the window's area (float|int|None, default null).
-%     edge_correction: For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections (str|None, default null).
+%     edge_correction: For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections: 'none' weighs every pair 1; 'border' counts from the points at least the radius from the window's edge, in the metric; 'translation' weighs a pair by the share of the window its difference keeps; 'isotropic' by the arc of the circle in the window (euclidean distance only) (str|None, default null).
 %     window: Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax) (str|tuple|list|array|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

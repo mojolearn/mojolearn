@@ -516,11 +516,11 @@ namespace Xdawn
 structure Params where
   /-- The number of filters per class (at most the channel count). Default: `4`. -/
   nfilter : Arg := .unset
-  /-- The classes to filter; only None (every class) through C. Default: `none`. -/
+  /-- The labels whose filters are wanted, in the order of the filters; None is every label of y, sorted. Epochs of other labels count in the baseline covariance alone. Texts (`#["a", "b"]`), exact integers (`.integers`) or numbers (an `NDArray`). Default: `none`. -/
   classes : Arg := .unset
-  /-- The covariance estimator: 'scm' (X X' / times, not centred) through C. One of: "scm". Default: `"scm"`. -/
+  /-- The covariance estimator of the evoked responses and of the baseline, each channel less its mean: 'scm' (the empirical covariance), 'cov' (the same over times - 1), 'corr' (the correlations), 'lwf' (Ledoit-Wolf shrinkage), 'oas' (oracle approximating shrinkage), 'sch' (Schaefer-Strimmer shrinkage of the correlations), 'mcd' (the raw covariance of MinCovDet, whose random subsets are drawn from the seed 0, so every fit gives the same filters; pyriemann draws a new seed each time), or an M-estimator, robust to outlying samples as 'mcd' is: 'hub' (Huber's), 'stu' (Student's t) or 'tyl' (Tyler's), whose steps end when the estimate moves by less than a hundredth, or after 50 with a warning. One of: "scm", "cov", "lwf", "oas", "corr", "sch", "hub", "stu", "tyl", "mcd". Default: `"scm"`. -/
   estimator : Arg := .unset
-  /-- The baseline covariance; only None (the covariance of all the epochs) through C. Default: `none`. -/
+  /-- The covariance the evoked responses are compared with, (n_channels, n_channels), symmetric and positive definite; None is the estimator over all the epochs side by side in time. Default: `none`. -/
   baselineCov : Arg := .unset
   /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -824,9 +824,9 @@ structure Params where
   copy : Arg := .unset
   /-- Scale the projected columns to unit sample variance. Default: `false`. -/
   whiten : Arg := .unset
-  /-- 'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD. One of: "auto", "covariance_eigh", "jacobi", "full", "randomized". Default: `"auto"`. -/
+  /-- 'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD; 'arpack' the implicitly restarted Lanczos method on the centred X with a basis of max(2 n_components + 1, 20) vectors, as scikit-learn runs it: it finds the n_components largest components to `tol` and takes n_components from 1 to min(n_samples, n_features) - 1 (None is that largest count). It raises RuntimeError when 10 min(n_samples, n_features) restarts do not reach `tol`. One of: "auto", "covariance_eigh", "jacobi", "full", "randomized", "arpack". Default: `"auto"`. -/
   svdSolver : Arg := .unset
-  /-- scikit-learn's tolerance of svd_solver='arpack', at least 0. The solvers offered here have none and ignore it, as scikit-learn's do. Default: `0.0`. -/
+  /-- The tolerance of svd_solver='arpack', at least 0. As in scikit-learn, a component has converged when its residual is at most tol ** 2 times its singular value, or what float32's rounding leaves, 2 ** -20 of the largest singular value; 0 asks for the latter. The other solvers do not read it, as in scikit-learn. Default: `0.0`. -/
   tol : Arg := .unset
   /-- Power iterations for 'randomized'; 'auto' uses 7 when n_components < 0.1 * min(n_samples, n_features), else 4. One of: "auto". Default: `"auto"`. -/
   iteratedPower : Arg := .unset
@@ -834,7 +834,7 @@ structure Params where
   nOversamples : Arg := .unset
   /-- Normalizer between power iterations of the randomized solver: 'auto' and 'QR' orthonormalize each product by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate. One of: "auto", "QR", "LU", "none". Default: `"auto"`. -/
   powerIterationNormalizer : Arg := .unset
-  /-- Seed for svd_solver='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- Seed for svd_solver='randomized' and for the start vector of 'arpack'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -932,7 +932,7 @@ namespace TruncatedSVD
 structure Params where
   /-- Number of components, in [1, n_features]. Default: `2`. -/
   nComponents : Arg := .unset
-  /-- 'covariance_eigh' (the default; also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X, which draws nothing. 'randomized' (scikit-learn's default) runs the randomized SVD of Halko et al., an approximation, with n_iter power iterations and n_oversamples extra vectors. scikit-learn's 'arpack' is a different algorithm and is refused. One of: "covariance_eigh", "jacobi", "randomized". Default: `"covariance_eigh"`. -/
+  /-- 'covariance_eigh' (the default; also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X, which draws nothing. 'randomized' (scikit-learn's default) runs the randomized SVD of Halko et al., an approximation, with n_iter power iterations and n_oversamples extra vectors. 'arpack' runs the implicitly restarted Lanczos method on X with a basis of max(2 n_components + 1, 20) vectors: it finds the n_components largest components to `tol`, takes fewer than min(n_samples, n_features) of them, and raises RuntimeError when 10 min(n_samples, n_features) restarts do not reach `tol`. One of: "covariance_eigh", "jacobi", "randomized", "arpack". Default: `"covariance_eigh"`. -/
   algorithm : Arg := .unset
   /-- Power iterations for 'randomized'. One of: "auto". Default: `5`. -/
   nIter : Arg := .unset
@@ -940,9 +940,9 @@ structure Params where
   nOversamples : Arg := .unset
   /-- Normalizer between power iterations of the randomized solver: 'auto' and 'QR' orthonormalize each product by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate. One of: "auto", "QR", "LU", "none". Default: `"auto"`. -/
   powerIterationNormalizer : Arg := .unset
-  /-- Seed for algorithm='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- Seed for algorithm='randomized' and for the start vector of 'arpack'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- scikit-learn's tolerance of algorithm='arpack', at least 0. The solvers offered here have none and ignore it, as scikit-learn's 'randomized' does. Default: `0.0`. -/
+  /-- The tolerance of algorithm='arpack', at least 0. As in scikit-learn, a component has converged when its residual is at most tol ** 2 times its singular value, or what float32's rounding leaves, 2 ** -20 of the largest singular value; 0 asks for the latter. The other algorithms do not read it, as in scikit-learn. Default: `0.0`. -/
   tol : Arg := .unset
   /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1085,7 +1085,7 @@ end KernelDensity
 
 /-- Density-based clustering (DBSCAN).
 
-Make it with `DBSCAN.new`. Methods: `fit`, `fitPredict`, `predict`. Fitted attributes: `labels_`, `coreSampleIndices_`, `components_`, `nIter_`, `nSamplesFit_`, `nFeaturesIn_`. -/
+Make it with `DBSCAN.new`. Methods: `fit`, `fitPredict`, `predict`. Fitted attributes: `labels_`, `coreSampleIndices_`, `components_`, `nIter_`, `nSamplesFit_`, `execution_`, `nFeaturesIn_`. -/
 mojolearn_model DBSCAN
 
 namespace DBSCAN
@@ -1154,6 +1154,9 @@ def nIter_ (m : DBSCAN) : IO Value := Runtime.attr m.model "n_iter_"
 /-- Number of training rows. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : DBSCAN) : IO Value := Runtime.attr m.model "n_samples_fit_"
 
+/-- Four integers about the neighbourhood search of the last fit: 1 when it ran on the device asked for; what found the neighbourhoods (0 the brute-force pass, 1 the random ball cover, 2 a KD tree, 3 a ball tree); for a tree, 1 when every row was read and 0 when the tree was walked; and how many parts of a tree's answer were brought to host memory before the clustering stages read them (0: the neighbourhoods went from the search to the stages on the device they were found on). (Python's `execution_`, shape [4].) -/
+def execution_ (m : DBSCAN) : IO Value := Runtime.attrDense m.model "execution_" 2
+
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
 def nFeaturesIn_ (m : DBSCAN) : IO Value := Runtime.attr m.model "n_features_in_"
 
@@ -1184,7 +1187,7 @@ structure Params where
   storeCovariance : Arg := .unset
   /-- Threshold below which singular values are treated as zero by 'svd'. Default: `0.0001`. -/
   tol : Arg := .unset
-  /-- Only None: the covariance is estimated natively from `solver` and `shrinkage`. Default: `none`. -/
+  /-- The estimator of the class covariances, for 'lsqr' and 'eigen' with shrinkage=None: EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS, GraphicalLasso, GraphicalLassoCV, MinCovDet or EllipticEnvelope. It is copied, fitted on the rows of each class (with 'eigen' on all rows too), and its covariance_ is used. None uses `shrinkage`. Default: `none`. -/
   covarianceEstimator : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -1304,7 +1307,7 @@ structure Params where
   storeCovariance : Arg := .unset
   /-- A class whose scalings are not all above tol is rejected (its covariance is not full rank). Default: `0.0001`. -/
   tol : Arg := .unset
-  /-- Only None: the covariance is estimated natively from `solver` and `shrinkage`. Default: `none`. -/
+  /-- The estimator of the class covariances, for 'eigen' with shrinkage=None: EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS, GraphicalLasso, GraphicalLassoCV, MinCovDet or EllipticEnvelope. It is copied, fitted on the rows of each class, and its covariance_ is used. None uses `shrinkage`. Default: `none`. -/
   covarianceEstimator : Arg := .unset
   /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -1402,7 +1405,7 @@ structure Params where
   bootstrapFeatures : Arg := .unset
   /-- Score the ensemble on the rows each member did not draw. Requires bootstrap=True. Default: `false`. -/
   oobScore : Arg := .unset
-  /-- Only False is accepted; True raises NotImplementedError. Default: `false`. -/
+  /-- When True, a fit of a fitted ensemble keeps its members and fits n_estimators - len(estimators_) more; otherwise, or before the first fit, every member is fitted anew. Each member's rows, features and seed come from random_state and its place, so an ensemble grown from 5 to 10 members keeps its first five and holds the same ten as one fitted at once on the same data. A smaller n_estimators raises ValueError; an unchanged one warns and fits nothing; oob_score=True with it, and a refit on another number of features or classes, raise ValueError. estimators_samples_ and estimators_features_ answer for every member. Default: `false`. -/
   warmStart : Arg := .unset
   /-- The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: `none`. -/
   nJobs : Arg := .unset
@@ -1494,7 +1497,7 @@ namespace BaggingRegressor
 
 /-- The parameters of `BaggingRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The member to clone; any regressor. None uses DecisionTreeRegressor(). Default: `none`. -/
+  /-- The member to clone; any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them. None uses DecisionTreeRegressor(). Default: `none`. -/
   estimator : Arg := .unset
   /-- Number of members; must be at least 1. Default: `10`. -/
   nEstimators : Arg := .unset
@@ -1508,7 +1511,7 @@ structure Params where
   bootstrapFeatures : Arg := .unset
   /-- Score the ensemble on the rows each member did not draw. Requires bootstrap=True. Default: `false`. -/
   oobScore : Arg := .unset
-  /-- Only False is accepted; True raises NotImplementedError. Default: `false`. -/
+  /-- When True, a fit of a fitted ensemble keeps its members and fits n_estimators - len(estimators_) more; otherwise, or before the first fit, every member is fitted anew. Each member's rows, features and seed come from random_state and its place, so an ensemble grown from 5 to 10 members keeps its first five and holds the same ten as one fitted at once on the same data. A smaller n_estimators raises ValueError; an unchanged one warns and fits nothing; oob_score=True with it, and a refit on another number of features or classes, raise ValueError. estimators_samples_ and estimators_features_ answer for every member. Default: `false`. -/
   warmStart : Arg := .unset
   /-- The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: `none`. -/
   nJobs : Arg := .unset
@@ -1582,13 +1585,13 @@ namespace AdaBoostClassifier
 
 /-- The parameters of `AdaBoostClassifier` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The member to clone. None uses DecisionTreeClassifier(max_depth=1). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Default: `none`. -/
+  /-- The member to clone. None uses DecisionTreeClassifier(max_depth=1). Any classifier whose fit takes sample_weight: each round fits a copy under weights that sum to 1. Default: `none`. -/
   estimator : Arg := .unset
   /-- Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier. Default: `50`. -/
   nEstimators : Arg := .unset
   /-- Shrinks each member's weight; must be > 0. Default: `1.0`. -/
   learningRate : Arg := .unset
-  /-- Seed for the members' seeds. None means seed 0, so repeated fits are the same. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- Seed for the members' seeds. None means seed 0, so repeated fits are the same. Each round's copy of the estimator has its random_state set from this seed and the round's number, where it has one. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1683,7 +1686,7 @@ namespace AdaBoostRegressor
 
 /-- The parameters of `AdaBoostRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The member to clone. None uses DecisionTreeRegressor(max_depth=3). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Default: `none`. -/
+  /-- The member to clone. None uses DecisionTreeRegressor(max_depth=3). Any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them: each round fits a copy on rows drawn by the boosting weights. Default: `none`. -/
   estimator : Arg := .unset
   /-- Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier. Default: `50`. -/
   nEstimators : Arg := .unset
@@ -1691,7 +1694,7 @@ structure Params where
   learningRate : Arg := .unset
   /-- Loss used to update the row weights after each round: 'linear', 'square' or 'exponential'. Default: `"linear"`. -/
   loss : Arg := .unset
-  /-- Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same. Each round's copy of the estimator has its random_state set from this seed and the round's number, where it has one. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1789,9 +1792,9 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new GridSearchCV "GridSearchCV"
 
-/-- Search the grid: every candidate of param_grid is fitted on each training fold of cv and scored on its test fold with scoring (the estimator's own score when None); the scores, ranks and parameters go to cv_results_, and the candidate with the best mean test score gives best_params_, best_index_ and best_score_. With refit (True, or the metric to choose by for several scorers) best_estimator_ is then fitted on all of X and y. X is (n_samples, n_features); y the targets or labels (None for an unsupervised estimator); groups the group of each row for a group splitter. A candidate whose fit fails scores error_score, or the fit raises when error_score is 'raise'. Returns the estimator. Keywords: `groups` (default null): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. -/
-def fit (m : GridSearchCV) (X : NDArray) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 214 "fit" (Option.some X) y Option.none (Runtime.given #[("groups", groups)] kwargs)
+/-- Search the grid: every candidate of param_grid is fitted on each training fold of cv and scored on its test fold with scoring (the estimator's own score when None); the scores, ranks and parameters go to cv_results_, and the candidate with the best mean test score gives best_params_, best_index_ and best_score_. With refit (True, or the metric to choose by for several scorers) best_estimator_ is then fitted on all of X and y. X is (n_samples, n_features); y the targets or labels (None for an unsupervised estimator); groups the group of each row for a group splitter; sample_weight, one weight per row, weights every fit and every score whose scorer takes weights (one that takes none warns and scores without them). A candidate whose fit fails scores error_score, or the fit raises when error_score is 'raise'. Returns the estimator. Keywords: `groups` (default null): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. -/
+def fit (m : GridSearchCV) (X : NDArray) (y : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 214 "fit" (Option.some X) y sampleWeight (Runtime.given #[("groups", groups)] kwargs)
 
 /-- best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit. -/
 def predict (m : GridSearchCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1906,9 +1909,9 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new RandomizedSearchCV "RandomizedSearchCV"
 
-/-- Search n_iter candidates drawn from param_distributions (the combinations of its lists are shuffled by random_state and the first n_iter kept, so none is drawn twice; every combination, with a warning, when there are fewer than n_iter): each is fitted on each training fold of cv and scored on its test fold with scoring (the estimator's own score when None); the scores, ranks and parameters go to cv_results_, and the candidate with the best mean test score gives best_params_, best_index_ and best_score_. With refit best_estimator_ is then fitted on all of X and y. X is (n_samples, n_features); y the targets or labels (None for an unsupervised estimator); groups the group of each row for a group splitter. A candidate whose fit fails scores error_score, or the fit raises when error_score is 'raise'. Returns the estimator. Keywords: `groups` (default null): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. -/
-def fit (m : RandomizedSearchCV) (X : NDArray) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 223 "fit" (Option.some X) y Option.none (Runtime.given #[("groups", groups)] kwargs)
+/-- Search n_iter candidates drawn from param_distributions (the combinations of its lists are shuffled by random_state and the first n_iter kept, so none is drawn twice; every combination, with a warning, when there are fewer than n_iter): each is fitted on each training fold of cv and scored on its test fold with scoring (the estimator's own score when None); the scores, ranks and parameters go to cv_results_, and the candidate with the best mean test score gives best_params_, best_index_ and best_score_. With refit best_estimator_ is then fitted on all of X and y. X is (n_samples, n_features); y the targets or labels (None for an unsupervised estimator); groups the group of each row for a group splitter; sample_weight, one weight per row, weights every fit and every score whose scorer takes weights (one that takes none warns and scores without them). A candidate whose fit fails scores error_score, or the fit raises when error_score is 'raise'. Returns the estimator. Keywords: `groups` (default null): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. -/
+def fit (m : RandomizedSearchCV) (X : NDArray) (y : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 223 "fit" (Option.some X) y sampleWeight (Runtime.given #[("groups", groups)] kwargs)
 
 /-- best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit. -/
 def predict (m : RandomizedSearchCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2029,9 +2032,9 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new HalvingGridSearchCV "HalvingGridSearchCV"
 
-/-- Search the grid by successive halving: every candidate of param_grid is first cross-validated with min_resources of the resource (the training rows, or the estimator parameter named by resource), then only the best 1 / factor of the candidates go on to the next round with factor times the resource, until one round's candidates remain or max_resources is reached (aggressive_elimination drops more candidates early when the resource is short). Every round's scores go to cv_results_ (with its iteration and resource); the best candidate of the last round gives best_params_, best_index_ and best_score_, and with refit best_estimator_ is fitted on all of X and y. groups is the group of each row for a group splitter. Returns the estimator. Keywords: `groups` (default null): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. -/
-def fit (m : HalvingGridSearchCV) (X : NDArray) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 232 "fit" (Option.some X) y Option.none (Runtime.given #[("groups", groups)] kwargs)
+/-- Search the grid by successive halving: every candidate of param_grid is first cross-validated with min_resources of the resource (the training rows, or the estimator parameter named by resource), then only the best 1 / factor of the candidates go on to the next round with factor times the resource, until one round's candidates remain or max_resources is reached (aggressive_elimination drops more candidates early when the resource is short). Every round's scores go to cv_results_ (with its iteration and resource); the best candidate of the last round gives best_params_, best_index_ and best_score_, and with refit best_estimator_ is fitted on all of X and y. groups is the group of each row for a group splitter; sample_weight, one weight per row, weights every fit and every score whose scorer takes weights (one that takes none warns and scores without them). Returns the estimator. Keywords: `groups` (default null): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. -/
+def fit (m : HalvingGridSearchCV) (X : NDArray) (y : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 232 "fit" (Option.some X) y sampleWeight (Runtime.given #[("groups", groups)] kwargs)
 
 /-- best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit. -/
 def predict (m : HalvingGridSearchCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2178,9 +2181,9 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new HalvingRandomSearchCV "HalvingRandomSearchCV"
 
-/-- Search by successive halving over n_candidates candidates drawn from param_distributions (seeded by random_state): every candidate is first cross-validated with min_resources of the resource (the training rows, or the estimator parameter named by resource), then only the best 1 / factor go on to the next round with factor times the resource, until one round's candidates remain or max_resources is reached. Every round's scores go to cv_results_; the best candidate of the last round gives best_params_, best_index_ and best_score_, and with refit best_estimator_ is fitted on all of X and y. groups is the group of each row for a group splitter. Returns the estimator. Keywords: `groups` (default null): Group labels for a splitter that reads them; ignored by any other cv. C: integer group ids, one per row. -/
-def fit (m : HalvingRandomSearchCV) (X : NDArray) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 241 "fit" (Option.some X) y Option.none (Runtime.given #[("groups", groups)] kwargs)
+/-- Search by successive halving over n_candidates candidates drawn from param_distributions (seeded by random_state): every candidate is first cross-validated with min_resources of the resource (the training rows, or the estimator parameter named by resource), then only the best 1 / factor go on to the next round with factor times the resource, until one round's candidates remain or max_resources is reached. Every round's scores go to cv_results_; the best candidate of the last round gives best_params_, best_index_ and best_score_, and with refit best_estimator_ is fitted on all of X and y. groups is the group of each row for a group splitter; sample_weight, one weight per row, weights every fit and every score whose scorer takes weights (one that takes none warns and scores without them). Returns the estimator. Keywords: `groups` (default null): Group labels for a splitter that reads them; ignored by any other cv. C: integer group ids, one per row. -/
+def fit (m : HalvingRandomSearchCV) (X : NDArray) (y : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 241 "fit" (Option.some X) y sampleWeight (Runtime.given #[("groups", groups)] kwargs)
 
 /-- best_estimator_'s predict(X): its predictions in its own dtype, class labels as the fit saw them for a classifier. Needs refit; raises NotFittedError before fit. -/
 def predict (m : HalvingRandomSearchCV) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2904,14 +2907,14 @@ end VotingRegressor
 
 /-- Stack classifiers and train a final classifier on their cross-validated outputs.
 
-Make it with `StackingClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `classes_`, `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `finalEstimator_`, `stackMethod_`, `_voteForm`. -/
+Make it with `StackingClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `classes_`, `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `finalEstimator_`, `stackMethod_`, `execution_`, `_voteForm`. -/
 mojolearn_model StackingClassifier
 
 namespace StackingClassifier
 
 /-- The parameters of `StackingClassifier` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Named classifiers, cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped. Required. -/
+  /-- Named classifiers, or regressors, which are fitted on the classes numbered 0, 1, .. in sorted order and whose predictions are stacked; cloned at construction (the handles may be freed at once). Names must be unique; an entry 'drop' is skipped. Required. -/
   estimators : Arg := .unset
   /-- The classifier fitted on the meta features; None uses LogisticRegression(). Default: `none`. -/
   finalEstimator : Arg := .unset
@@ -2982,6 +2985,9 @@ def finalEstimator_ (m : StackingClassifier) : IO Value := Runtime.attr m.model 
 /-- The method stacked for each member. (Python's `stack_method_`, shape [m].) -/
 def stackMethod_ (m : StackingClassifier) : IO Value := Runtime.attr m.model "stack_method_"
 
+/-- Four integers about the estimators the last fit used as they were given (cv='prefit'): how many there were; how many of them the fit took over from the fit before, with nothing copied and whatever each holds on a device left there; how many it copied from the given estimator; and how many fitted blocks those copies read through host memory (0: none was copied). (Python's `execution_`, shape [4].) -/
+def execution_ (m : StackingClassifier) : IO Value := Runtime.attrDense m.model "execution_" 2
+
 /-- 1 when passthrough is on (else 0), then the weight count and weights (none for a stack). (Python's `_vote_form`, shape [w].) -/
 def _voteForm (m : StackingClassifier) : IO Value := Runtime.attrDense m.model "_vote_form" 1
 
@@ -2993,7 +2999,7 @@ end StackingClassifier
 
 /-- Stack regressors and train a final regressor on their cross-validated outputs.
 
-Make it with `StackingRegressor.new`. Methods: `fit`, `predict`, `score`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `finalEstimator_`, `stackMethod_`, `_voteForm`. -/
+Make it with `StackingRegressor.new`. Methods: `fit`, `predict`, `score`, `transform`, `getFeatureNamesOut`, `fitTransform`. Fitted attributes: `nFeaturesIn_`, `estimators_`, `namedEstimators_`, `finalEstimator_`, `stackMethod_`, `execution_`, `_voteForm`. -/
 mojolearn_model StackingRegressor
 
 namespace StackingRegressor
@@ -3062,6 +3068,9 @@ def finalEstimator_ (m : StackingRegressor) : IO Value := Runtime.attr m.model "
 /-- The method stacked for each member. (Python's `stack_method_`, shape [m].) -/
 def stackMethod_ (m : StackingRegressor) : IO Value := Runtime.attr m.model "stack_method_"
 
+/-- Four integers about the estimators the last fit used as they were given (cv='prefit'): how many there were; how many of them the fit took over from the fit before, with nothing copied and whatever each holds on a device left there; how many it copied from the given estimator; and how many fitted blocks those copies read through host memory (0: none was copied). (Python's `execution_`, shape [4].) -/
+def execution_ (m : StackingRegressor) : IO Value := Runtime.attrDense m.model "execution_" 2
+
 /-- 1 when passthrough is on (else 0), then the weight count and weights (none for a stack). (Python's `_vote_form`, shape [w].) -/
 def _voteForm (m : StackingRegressor) : IO Value := Runtime.attrDense m.model "_vote_form" 1
 
@@ -3080,7 +3089,7 @@ namespace OneVsRestClassifier
 
 /-- The parameters of `OneVsRestClassifier` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- A binary classifier, cloned at construction (the handle may be freed at once). Required. -/
+  /-- A binary classifier, or a regressor, whose predictions are then the scores; cloned at construction (the handle may be freed at once). Required. -/
   estimator : Arg := .unset
   /-- The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: `none`. -/
   nJobs : Arg := .unset
@@ -3175,7 +3184,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new CalibratedClassifierCV "CalibratedClassifierCV"
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+/-- Fit the classifier and its calibrators. sample_weight weighs every calibrator, and the classifier too when its own fit takes sample_weight; a classifier whose fit takes none is fitted without it, with a warning. Returns the estimator. -/
 def fit (m : CalibratedClassifierCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 324 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
@@ -3218,7 +3227,7 @@ namespace MultiOutputRegressor
 
 /-- The parameters of `MultiOutputRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- A regressor, cloned at construction (the handle may be freed at once). Required. -/
+  /-- A regressor, or a classifier, which takes a target's distinct whole numbers for classes and answers them; cloned at construction (the handle may be freed at once). Required. -/
   estimator : Arg := .unset
   /-- The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: `none`. -/
   nJobs : Arg := .unset

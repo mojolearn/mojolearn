@@ -5,7 +5,7 @@ function varargout = linear_nd_interpolator(varargin)
 %     points: an array (F64). The points of the data, (n, D), D from 2 to 10.
 %     values: an array (F64). The values there, (n, ...).
 %     xi: an array (F64), or a cell of them. The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another.
-%     simplices: an array (I64), optional. The triangulation that a fit answered, or None to make it in this call.
+%     simplices: an array (I64), optional. The triangulation that a fit answered, or None to make it in this call. In the plane a triangle of your own whose corners are on one line holds no point: a point there is read in the triangle beside it.
 %     neighbors: an array (I64), optional. The simplices beside each one, as the fit answered them.
 %     fill_value: The value outside the convex hull of the points (float, default NaN).
 %     rescale: Divide each coordinate by its range before the triangulation (bool, default false).

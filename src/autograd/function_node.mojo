@@ -195,6 +195,10 @@ comptime FN_SP_STATE_SHIFT = 8
 comptime FN_SP_STATE_MAX = 48
 #: lane w1009: above the state bits (FN_SP_STATE_SHIFT + FN_SP_STATE_MAX = 56)
 comptime FN_SP_TEXT_VALUE = 72057594037927936
+#: audit w1040a: the function writes ONE value to every element of its written tensor (torch.nn.init's constant_, ones_ and
+#: zeros_, which are torch's `fill_` and `zero_`): made on a tensor that repeats words, where PyTorch refuses every
+#: other write (torch 2.11.0, autograd/PROVENANCE.md). The bit above FN_SP_KEPT (below), 1 << 58
+comptime FN_SP_FILLS = 288230376151711744
 #: core/function_call.mojo FUNCTION_TAKES_TEXT, restated: whether a parameter may take a text
 comptime FN_TAKES_TEXT = "@text:"
 #: lane w998: the number (`fn_outputs` THE NUMBERS) and the name of the TOKEN a node answers whose function answered no
@@ -599,6 +603,9 @@ def fn_plan_marks(mut plan: FnPlan) raises:
                     + "tensor without the mark (its last axis is then an axis of real numbers)")
             continue
         plan.special |= FN_SP_WRITES
+        if (plan.name.endswith("nn.init.constant_") or plan.name.endswith("nn.init.ones_")
+                or plan.name.endswith("nn.init.zeros_")):
+            plan.special |= FN_SP_FILLS
         if form == FN_ARG_WRITTEN:
             alone += 1
         if verify_c_function_reads(plan.function, String(FN_WRITES_NO_GRAD) + plan.array_keys[k]) != 0:

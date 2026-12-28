@@ -1,5 +1,5 @@
 function varargout = hamming_loss(varargin)
-%HAMMING_LOSS  Fraction of wrong labels (scikit-learn's hamming_loss).
+%HAMMING_LOSS  Fraction of wrong labels (scikit-learn's hamming_loss). Multilabel targets are two matrices of samples x labels of 0 and 1, of which every cell is counted.
 %   [loss] = mojolearn.metrics.hamming_loss(y_true, y_pred, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y_true: an array (labels). The true labels, one per sample.

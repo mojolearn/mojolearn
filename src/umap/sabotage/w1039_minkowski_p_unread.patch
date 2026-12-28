@@ -1,0 +1,12 @@
+diff --git a/umap/manifold_schema.mojo b/umap/manifold_schema.mojo
+--- a/umap/manifold_schema.mojo
++++ b/umap/manifold_schema.mojo
+@@ -187,7 +187,7 @@ def _output_kwds(metric: String, code: Int, nc: Int, given: SchemaValue, mut arg
+         if scalar_key.byte_length() > 0 and entry.name == scalar_key:
+             refusal = _scalar_refused("output_metric_kwds", entry, scalar_key == "z")
+             if refusal.byte_length() == 0:
+-                arg = Float64(Float32(entry.values[0]))
++                arg = OM_DEFAULT_P  # SABOTAGE w1039-umap-minkowski-p-unread: the default for the number given
+         elif array_key.byte_length() > 0 and entry.name == array_key:
+             refusal = _output_values(code, metric, nc, entry, values)
+             held = True

@@ -1,0 +1,12 @@
+diff --git a/umap/output_metric_cells.mojo b/umap/output_metric_cells.mojo
+--- a/umap/output_metric_cells.mojo
++++ b/umap/output_metric_cells.mojo
+@@ -122,7 +122,7 @@ def om_fold[METRIC: Int](mut x: Array[Float32, OM_WIDTH]):
+     comptime if METRIC == OM_GAUSSIAN_ENERGY:
+         x[2] = pk_abs(x[2])
+         x[3] = pk_abs(x[3])
+-        x[4] = as_asin(as_sin(x[4]))
++        x[4] = pk_a(x[4], Float32(0.0))  # SABOTAGE w1039a-umap-gaussian-angle-unfolded: the row's angle moves as it stands
+
+
+ @always_inline

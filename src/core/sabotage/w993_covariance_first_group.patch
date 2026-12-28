@@ -1,11 +1,11 @@
 diff --git a/core/nested_covariance_entry.mojo b/core/nested_covariance_entry.mojo
 --- a/core/nested_covariance_entry.mojo
 +++ b/core/nested_covariance_entry.mojo
-@@ -81,4 +81,5 @@ def _fit(mut ask: NestedCovarianceFit) raises:
-             else:
--                var first = Int(ask.starts[g])
--                var held = Int(ask.starts[g + 1]) - first
-+                # SABOTAGE w993-covariance-first-group (lane w993): every class reads the first one's rows
-+                var first = Int(ask.starts[0])
-+                var held = Int(ask.starts[1]) - first
-                 var numbers = Int(ask.rows.unsafe_ptr()) + 4 * first  # (the group's own int32 row numbers, where they stand)
+@@ -114,4 +114,5 @@ def _fit(mut ask: NestedCovarianceFit) raises:
+             fit.dst = MemberMatrix()
+-            var first = Int(ask.starts[g])
+-            var held = Int(ask.starts[g + 1]) - first
++            # SABOTAGE w993-covariance-first-group (lane w993): every class reads the first one's rows
++            var first = Int(ask.starts[0])
++            var held = Int(ask.starts[1]) - first
+             var numbers = Int(ask.rows.unsafe_ptr()) + 4 * first  # (the group's own int32 row numbers, where they stand)

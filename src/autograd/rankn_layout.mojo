@@ -185,12 +185,19 @@ def rankn_narrow[E: Exec](
     # lane w1009: the slab's first word among the words it was read from, as a strided view keeps its base offset
     # (autograd/rankn.mojo RN_VIEW_MARK's note): with saved.p0 and record 0's shape and source strides it is what an
     # in-place write of this piece is carried back by (autograd/tape.mojo `_slab_piece`, `written_in_place`)
+    # Lane w1040: the strides it was read by are in saved.i1 .. i8 too, as a strided view keeps them
+    # (`Tape._view_strides`), for a write of a slice of an expanded tensor (`Tape._carried`)
     saved.i0 = first
-    saved.i1 = out_shape.count()
-    saved.i2 = a
-    saved.i3 = start
-    saved.i4 = length
+    saved.i1 = src_strides[0]
+    saved.i2 = src_strides[1]
+    saved.i3 = src_strides[2]
+    saved.i4 = src_strides[3]
+    saved.i5 = src_strides[4]
+    saved.i6 = src_strides[5]
+    saved.i7 = src_strides[6]
+    saved.i8 = src_strides[7]
     saved.i9 = 0  # copied: not a pending view
+    saved.i11 = out_shape.count()
     return tape.custom_nd(ex, [x], output, out_shape, RN_NARROW, saved)
 
 
@@ -339,7 +346,7 @@ struct RankNLayoutRules(BackwardRules):
             for j in range(len(gradients)):  # driver-loop: over concat operands
                 _slab_copy(ex, upstream, gradients[j], saved.p11, n + j, rows[j] * cols[j])
         elif tag == RN_NARROW:
-            _slab_copy(ex, upstream, gradients[0], saved.p11, 1, saved.i1)
+            _slab_copy(ex, upstream, gradients[0], saved.p11, 1, saved.i11)
         elif tag == RN_FLIP:
             # nn-3d-infer: after the branches of before; record 1 copies the flipped upstream into x's gradient
             _slab_copy(ex, upstream, gradients[0], saved.p11, 1, saved.i1)

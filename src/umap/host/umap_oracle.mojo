@@ -124,13 +124,13 @@ from umap.host.sparse_graph_host import (
 # reached once per fit's start through its seam
 from spectral.seam_umap_spectral import seam_umap_spectral_whole_host_at, seam_umap_spectral_report_host_at
 from umap.host.spectral_post_pass_host import host_spectral_post_pass
+from umap.host.output_metric_host import _words_f, _words_k, _words_u, host_om_layout, host_om_refine
+from umap.output_metric_words import OM_EUCLIDEAN
 from umap.spectral_components_math import SpectralInitReport
+from umap.target_places import umap_target_placed, umap_target_places
 from umap.transform_rows import (
-    TR_F32P,
     TR_FLAGS,
     TR_OK,
-    TR_U32P,
-    TR_U64P,
     tr_alpha,
     tr_neg2ab,
     tr_raise,
@@ -325,9 +325,8 @@ def host_umap_spectral_initialize(
     seam_umap_spectral_whole_host_at(Int(Pointer(to=coo)), Int(Pointer(to=embedding)), n_samples,
                                      n_components, seed)
     _ = coo.n  # the solve read the graph through its address
-    # The device post-pass's host column (identical_div / identical_mul + ftz,
-    # lane cpu4-umap 2026-10-04): umap/host/spectral_post_pass_host.mojo.
-    host_spectral_post_pass(embedding, n_samples, n_components)
+    # The device post-pass's host column: umap/host/spectral_post_pass_host.mojo.
+    host_spectral_post_pass(embedding, n_samples, n_components, seed)
     return embedding^
 
 
@@ -789,17 +788,21 @@ def host_umap_layout_graph(
 def host_supervise_graph(
     graph: SparseFuzzySimplicialGraph, target: List[Float32], n_samples: Int,
     target_kind: Int, target_dims: Int, target_n_neighbors: Int, target_weight: Float32, seed: UInt64,
+    target_metric: Int, target_arg: Float32,
 ) raises -> SparseFuzzySimplicialGraph:
     """`supervise_graph`, `sparse_estimator.mojo`, with the target's k-NN on
     the host (the set operations are the host column's `host_*` in
     `umap/host/sparse_graph_host.mojo`, over the per-cell statements the
     device kernels share)."""
-    if target_kind == 1:
+    if target_kind == 1 or umap_target_placed(target_metric):
         var far = Float64(1.0e12)
         if target_weight < Float32(1.0):
             far = Float64(2.5) * (Float64(1.0) / (Float64(1.0) - Float64(target_weight)))
-        return host_categorical_intersection(graph, target, far)
-    var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed)
+        if target_kind == 1:
+            return host_categorical_intersection(graph, target, far)
+        return host_categorical_intersection[True](graph, umap_target_places(target, target_dims, target_metric), far)
+    var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed, metric=target_metric,
+                        metric_arg=target_arg)
     var tgraph = host_umap_fuzzy_graph(target, n_samples, target_dims, tp)
     return host_general_intersection(graph, tgraph, target_weight)
 
@@ -816,6 +819,7 @@ def _host_fitted_graph(
         var tk = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
         graph = host_supervise_graph(
             graph, target, n_samples, target_kind, target_dims, tk, target_weight, params.random_seed,
+            params.target_metric, params.target_arg,
         )
     if fit_out.indptr != 0:
         var tkp = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
@@ -940,6 +944,18 @@ def host_umap_fit_layout(
     var epochs = umap_layout_epochs(params.n_epochs, n_samples, False)
     var ab = params.curve()
     umap_publish_curve(ab[0], ab[1], fit_out)
+    if params.output.code != OM_EUCLIDEAN:
+        # a non-euclidean output metric (umap/host/output_metric_host.mojo), the device's branch
+        var row_offsets = List[UInt32]()
+        var tails = List[UInt32]()
+        var scaled = List[Float32]()
+        host_umap_layout_graph(initial, graph, n_samples, params.n_components, epochs, params.learning_rate,
+                               params.negative_sample_rate, params.repulsion_strength, ab[0], ab[1], row_offsets,
+                               tails, scaled)
+        return host_om_layout(
+            initial, row_offsets, tails, scaled, n_samples, params.n_components, epochs, params.learning_rate,
+            params.negative_sample_rate, params.repulsion_strength, ab[0], ab[1], params.random_seed, params.output,
+        )
     return host_optimize_sparse_layout(
         initial^, graph, n_samples, params.n_components, epochs,
         params.learning_rate, params.negative_sample_rate, params.repulsion_strength,
@@ -968,8 +984,8 @@ def host_transform_memberships(distances: List[Float32], rows: Int, k: Int) rais
     if rows < 1 or k < 2 or len(distances) != rows * k:
         raise Error("UMAP transform neighbor shape mismatch")
     var weights = List[Float32](length=rows * k, fill=Float32(0.0))
-    var dp = rebind[TR_F32P](distances.unsafe_ptr())
-    var wp = rebind[TR_F32P](weights.unsafe_ptr())
+    var dp = _words_f(distances)
+    var wp = _words_f(weights)
     var target = tr_target(k)
     # whole rows a core (lane w944: one loop on the calling thread): a row reads its own k distances and writes its own k
     # words. A row's search is 64 bisection steps (`tr_row_memberships` keeps the count fixed), each k software float64
@@ -1007,10 +1023,10 @@ def host_initialize_transform(
     if not host_all_finite_f32(host_list_ptr(training), len(training)):
         raise Error("UMAP transform training embedding must be finite")
     var result = List[Float32](length=rows * components, fill=Float32(0.0))
-    var ip = rebind[TR_U32P](indices.unsafe_ptr())
-    var wp = rebind[TR_F32P](weights.unsafe_ptr())
-    var ep = rebind[TR_F32P](training.unsafe_ptr())
-    var op = rebind[TR_F32P](result.unsafe_ptr())
+    var ip = _words_u(indices)
+    var wp = _words_f(weights)
+    var ep = _words_f(training)
+    var op = _words_f(result)
     var tasks = ann_task_count(rows, 8 * k * (components + 4))
     var codes = List[Int](length=tasks, fill=TR_FLAGS)
     var cp = codes.unsafe_ptr()
@@ -1061,12 +1077,12 @@ def host_refine_transform(
         raise Error("UMAP transform refinement initialization must be finite")
     var scaled = List[UInt64](length=rows * k, fill=UInt64(0))
     var keys = List[UInt64](length=rows, fill=UInt64(0))
-    var ip = rebind[TR_U32P](indices.unsafe_ptr())
-    var wp = rebind[TR_F32P](weights.unsafe_ptr())
-    var ep = rebind[TR_F32P](training.unsafe_ptr())
-    var rp = rebind[TR_F32P](result.unsafe_ptr())
-    var sp = rebind[TR_U64P](scaled.unsafe_ptr())
-    var kp = rebind[TR_U64P](keys.unsafe_ptr())
+    var ip = _words_u(indices)
+    var wp = _words_f(weights)
+    var ep = _words_f(training)
+    var rp = _words_f(result)
+    var sp = _words_k(scaled)
+    var kp = _words_k(keys)
     var b_word = bitcast[DType.uint64](Float64(b))
     var neg2ab = tr_neg2ab(a, b)
     var rep2b = tr_rep2b(repulsion_strength, b)
@@ -1154,6 +1170,20 @@ def host_umap_transform(
         # size. The cost of that was measured, not asserted.
         epochs = 100
     var ab = params.curve()
+    if params.output.code != OM_EUCLIDEAN:
+        # (`host_refine_transform`'s refusals, in its words)
+        if not isfinite(ab[0]) or not isfinite(ab[1]) or ab[0] <= Float32(0) or ab[1] <= Float32(0):
+            raise Error("UMAP transform refinement requires positive finite parameters")
+        if params.negative_sample_rate > 2147483646:
+            raise Error("UMAP transform optimizer controls are invalid")
+        var refined = host_om_refine(
+            initial, training_embedding, indices, weights, n_queries, n_train, k, params.n_components, epochs, ab[0],
+            ab[1], params.random_seed, params.learning_rate, params.repulsion_strength, params.negative_sample_rate,
+            params.output,
+        )
+        if not host_all_finite_f32(host_list_ptr(refined), len(refined)):
+            raise Error("UMAP transform returned non-finite coordinates")
+        return refined^
     return host_refine_transform(
         initial, training_embedding, indices, weights, n_queries, n_train, k,
         params.n_components, epochs, ab[0], ab[1], params.random_seed,

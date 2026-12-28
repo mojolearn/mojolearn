@@ -13,7 +13,7 @@ classdef SplineTransformer < mojolearn.Model
 %     include_bias: Keep the last spline of each feature; when False it is dropped (bool, default true).
 %     order: Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order (str, default "C").
 %     handle_missing: ``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros (str, default "error").
-%     sparse_output: Must be False; True raises ``NotImplementedError`` (bool, default false).
+%     sparse_output: Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the entries that are not zero, instead of a dense array; `order` then has no effect (bool, default false).
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): numeric_mode_, n_features_in_, n_features_out_, bsplines_

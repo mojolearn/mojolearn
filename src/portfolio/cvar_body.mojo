@@ -66,11 +66,12 @@ from portfolio.words import (
 
 #: PDLP's schedule and defaults for the formed program (Google PDLP's names; bindings/mojolearn/optimize.py
 #: linprog(method='pdlp') documents the same defaults): termination and restart checks every 64 iterations, 10 Ruiz
-#: passes, step 0.9, restart thresholds 0.2 / 0.8 / 0.36, primal weight smoothing 0.5.
+#: passes, first-step factor 1 (PDLP's first step, 1 over the largest entry: optimize/lp_body.mojo R4; audit w1038a,
+#: it was 0.9 with the constant step), restart thresholds 0.2 / 0.8 / 0.36, primal weight smoothing 0.5.
 comptime PF_VAR_RANK_TOL_BITS = bitcast[DType.uint64](Float64(1e-6))
 comptime PF_PDLP_CHECK = 64
 comptime PF_PDLP_SCALING = 10
-comptime PF_PDLP_STEP = 0.9
+comptime PF_PDLP_STEP = 1.0
 comptime PF_PDLP_SUFFICIENT = 0.2
 comptime PF_PDLP_NECESSARY = 0.8
 comptime PF_PDLP_ARTIFICIAL = 0.36

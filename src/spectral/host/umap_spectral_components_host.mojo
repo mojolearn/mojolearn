@@ -267,7 +267,7 @@ def host_spectral_initialize_report(
             emb1.append(res1.embedding[i])
         if res1.n_out != dim or len(emb1) != n * dim:
             raise Error("UMAP spectral solver returned the wrong shape")
-        host_spectral_post_pass(emb1, n, dim)
+        host_spectral_post_pass(emb1, n, dim, seed)
         return SpectralInitReport(emb1^, 1, 1, 0, 0, res1.restarts, String(""))
     # Vertices and edges grouped by component (stable), local indices: the
     # parallel stable counting sort of core/sparse_coo_csr_impl.mojo with the
@@ -480,7 +480,7 @@ def host_spectral_initialize_report(
     _ = len(srows)
     _ = len(scols)
     _ = len(svals)
-    host_spectral_post_pass(out, n, dim)
+    host_spectral_post_pass(out, n, dim, seed)
     var msg = String("")
     if n_fallback > 0:
         msg = sc_fallback_message(n_fallback, n_comp)

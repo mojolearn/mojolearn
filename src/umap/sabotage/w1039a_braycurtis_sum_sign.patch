@@ -1,0 +1,12 @@
+diff --git a/umap/output_metric_cells.mojo b/umap/output_metric_cells.mojo
+--- a/umap/output_metric_cells.mojo
++++ b/umap/output_metric_cells.mojo
+@@ -473,7 +473,7 @@ def om_pair[METRIC: Int](x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH
+         if under > Float32(0.0):
+             d = pk_q(over, under)
+             for c in range(width):
+-                g[c] = pk_q(pk_s(_sign(pk_s(x[c], y[c])), pk_m(d, _sign(pk_a(x[c], y[c])))), under)
++                g[c] = pk_q(pk_s(_sign(pk_s(x[c], y[c])), d), under)  # SABOTAGE w1039a-umap-braycurtis-sum-sign: the sum's sign taken as 1
+     elif METRIC == OM_COSINE:
+         d = _om_angle[False](x, y, width, g)
+     elif METRIC == OM_CORRELATION:

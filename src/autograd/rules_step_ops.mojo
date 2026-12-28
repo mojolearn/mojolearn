@@ -104,17 +104,36 @@ struct StepOpRules(BackwardRules, ImplicitlyCopyable, Movable):
         return ImportRules().writes_total(tag, saved, edge)
 
     def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
-        # lane w1009 (`BackwardRules.reads`: the version counter), tested as `writes_total` above tests: the recurrent
-        # rules, the block step ops and the five layer tags of this set do not say what their kernels read, so each
-        # reads every input and the output; every other tag is the import rules'
+        # lane w1009 (`BackwardRules.reads`: the version counter), tested as `writes_total` above tests; every tag that
+        # is not this set's own is the recurrent or the import rules'. This set's own (lane w1040), each from `apply`
+        # below; none is handed its node's result:
         if RecurrentRules().supports(tag):
             # (audit of lane w1009: the recurrent set answers the layout tags of a concat and a narrow too, and says
             # that they read no value; this line answered every value for them)
             return RecurrentRules().reads(tag, saved, edge, k)
-        if tag == LM_HEAD_V2_TAG or tag == SMALL_MLP_TAG or tag == CNN_CONV_BLOCK_TAG or tag == CNN_LINEAR_TAG or tag == LM_EMBEDDING_TAG:
-            return True
+        if tag == LM_HEAD_V2_TAG:
+            # the logits are formed again from hidden and weight for either gradient
+            return k >= 0
+        if tag == SMALL_MLP_TAG:
+            # [x, w1, b1, w2, b2]: everything before the second layer passes through w2; then dx reads w1 and dw1
+            # reads x; dw2 reads the kept activation, the biases' gradients are sums
+            return (k == 3 and edge < 3) or (k == 1 and edge == 0) or (k == 0 and edge == 1)
+        if tag == CNN_CONV_BLOCK_TAG:
+            # [x, w, b]: with the forward's columns and conv output kept (i10), dx reads w and dw reads x (an implicit
+            # layer keeps no columns); else both are formed again from all three
+            if saved.i10 == 0:
+                return k >= 0
+            return edge < 2 and k == 1 - edge
+        if tag == CNN_LINEAR_TAG:
+            # [h, w, b]: dh reads w, dw reads h, db neither
+            return edge < 2 and k == 1 - edge
+        if tag == LM_EMBEDDING_TAG:
+            # sums of the upstream's rows by the ids
+            return False
         if step_tag_code(tag) != 0:
-            return True
+            # [x, weights]: the stages and x are the entry's own copies (block_step_ops.mojo, block_step_host.mojo); the
+            # weights are read where the tensor holds them
+            return k == 1
         return ImportRules().reads(tag, saved, edge, k)
 
     def apply[E: Exec](

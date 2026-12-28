@@ -70,6 +70,9 @@ type ScorecardKSResult = Outputs
 // LogitInferenceResults is Python's LogitInferenceResults: the outputs of logistic_inference by name.
 type LogitInferenceResults = Outputs
 
+// SparseMatrix is Python's SparseMatrix: the outputs of sparse.kron by name.
+type SparseMatrix = Outputs
+
 // SuperLU is Python's SuperLU: the outputs of sparse.linalg.splu by name.
 type SuperLU = Outputs
 
@@ -109,7 +112,8 @@ var fnRefine = &function{path: "refine"}
 //     pad) and ids outside the dataset's rows are skipped.
 //
 // Outputs:
-//   - distances: Exact distances, ascending; inf where a query has fewer than k valid candidates.
+//   - distances: Exact distances, ascending (inner products descending); inf (inner product: -inf)
+//     where a query has fewer than k valid candidates.
 //   - indices: Row ids of the neighbors (int32); -1 pads a query with fewer than k valid
 //     candidates.
 func Refine(dataset Array, queries Array, candidates Array, opts ...Option) (Outputs, error) {
@@ -119,7 +123,7 @@ func Refine(dataset Array, queries Array, candidates Array, opts ...Option) (Out
 // RefineK sets k: Number of neighbors to return per query. Required.
 func RefineK(v int64) Option { return With("k", Int(v)) }
 
-// RefineMetric sets metric: 'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances). One of 'sqeuclidean', 'euclidean'. Default: 'sqeuclidean'.
+// RefineMetric sets metric: 'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances), or 'inner_product' (cuVS InnerProduct: the k largest products, the largest first). One of 'sqeuclidean', 'euclidean', 'inner_product'. Default: 'sqeuclidean'.
 func RefineMetric(v string) Option { return With("metric", Str(v)) }
 
 // RefineNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -248,31 +252,34 @@ func NeighborsGraphDeviceNone() Option { return With("device", None()) }
 var fnQuantile = &function{path: "quantile"}
 
 // Quantile is quantile: Compute the q-th quantile of the data along the specified axis (numpy.quantile). For each line along the reduced axes the values are sorted and the quantile is taken by the chosen method: the default 'linear' interpolates between the two order statistics around (n - 1) q; 'inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased' and 'normal_unbiased' are the sample quantiles of Hyndman and Fan, and 'lower', 'higher', 'nearest' and 'midpoint' pick or average the neighbours. A line holding a NaN gives NaN. The values are compared and interpolated in float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, by numpy's own formula for each method in numpy's order of operations (the arithmetic numpy does for a float32 array and a scalar q: its float64 weight rounded once to float32; for an array q numpy instead interpolates with the float64 weight and returns float64, so there the last bits can differ), so the same bits come out on the CPU and on every GPU. An empty reduction is refused. Example: quantile([[10, 7, 4], [3, 2, 1]], 0.5) is 3.5; with axis=0 it is [6.5, 4.5, 2.5], with axis=1 [7.0, 2.0].
-// Its arrays: a (F32); q (F64).
-// Its options: QuantileAxis, QuantileOut, QuantileOverwriteInput, QuantileMethod, QuantileKeepdims, QuantileWeights.
+// Its arrays: a (F32); q (F64); out (F32, nil: not given); weights (F64, nil: not given).
+// Its options: QuantileAxis, QuantileOverwriteInput, QuantileMethod, QuantileKeepdims.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - a: Input array, of any rank (a scalar is one element).
 //   - q: Probability or sequence of probabilities of the quantiles to compute, each between 0 and 1
 //     inclusive (a scalar or an array of rank 1 or 2).
+//   - out: An array of the result's shape, float32 or float64, that the result is written into and
+//     that the call then returns (a float64 one takes the float32 values exactly). None (the
+//     default): a new array.
+//   - weights: How much each value of a counts, not negative: a's shape, or the shape of a along
+//     the axes reduced (then every line has the same weights). With weights the method must be
+//     'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over
+//     the total, reaches the quantile asked for. The running weights are summed in float64, up to
+//     64 values from left to right as numpy does; a longer line is summed in blocks, in one order
+//     on every machine. None (the default): every value counts once.
 //
 // Outputs:
 //   - result: The quantiles, float32: q's shape followed by a's shape without the reduced axes
 //     (with them, of length one, when keepdims); a scalar q over every axis gives a scalar. NaN for
 //     a line holding a NaN.
-func Quantile(a Array, q Array, opts ...Option) (Outputs, error) {
-	return fnQuantile.call([]fnArray{{"a", a, rankAsGiven}, {"q", q, rankAsGiven}}, opts)
+func Quantile(a Array, q Array, out Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnQuantile.call([]fnArray{{"a", a, rankAsGiven}, {"q", q, rankAsGiven}, {"out", out, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
 }
 
 // QuantileAxis sets axis (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axis or axes along which the quantiles are computed. None (the default) computes them over the flattened array; negative axes count from the end. Default: None.
 func QuantileAxis(v Value) Option { return With("axis", v) }
-
-// QuantileOut sets out: Not supported: any value other than None is refused (the result is returned as a new array). Default: None.
-func QuantileOut(v *Matrix[float64]) Option { return With("out", MatrixValue(v)) }
-
-// QuantileOutNone sets out to None.
-func QuantileOutNone() Option { return With("out", None()) }
 
 // QuantileOverwriteInput sets overwrite_input: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows. Default: False.
 func QuantileOverwriteInput(v bool) Option { return With("overwrite_input", Bool(v)) }
@@ -283,39 +290,36 @@ func QuantileMethod(v string) Option { return With("method", Str(v)) }
 // QuantileKeepdims sets keepdims: If True, the reduced axes are left in the result with length one, so the result broadcasts against a. Default: False.
 func QuantileKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
 
-// QuantileWeights sets weights: Not supported: any value other than None is refused. Default: None.
-func QuantileWeights(v *Matrix[float64]) Option { return With("weights", MatrixValue(v)) }
-
-// QuantileWeightsNone sets weights to None.
-func QuantileWeightsNone() Option { return With("weights", None()) }
-
 var fnPercentile = &function{path: "percentile"}
 
 // Percentile is percentile: Compute the q-th percentile of the data along the specified axis (numpy.percentile): numpy.quantile at q / 100, the division done in float64 as numpy does it, then the same method, NaN rule and arithmetic. The values are compared and interpolated in float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, so the same bits come out on the CPU and on every GPU. Example: percentile([[10, 7, 4], [3, 2, 1]], 50) is 3.5; with axis=0 it is [6.5, 4.5, 2.5].
-// Its arrays: a (F32); q (F64).
-// Its options: PercentileAxis, PercentileOut, PercentileOverwriteInput, PercentileMethod, PercentileKeepdims, PercentileWeights.
+// Its arrays: a (F32); q (F64); out (F32, nil: not given); weights (F64, nil: not given).
+// Its options: PercentileAxis, PercentileOverwriteInput, PercentileMethod, PercentileKeepdims.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - a: Input array, of any rank (a scalar is one element).
 //   - q: Percentage or sequence of percentages of the percentiles to compute, each between 0 and
 //     100 inclusive (a scalar or an array of rank 1 or 2).
+//   - out: An array of the result's shape, float32 or float64, that the result is written into and
+//     that the call then returns (a float64 one takes the float32 values exactly). None (the
+//     default): a new array.
+//   - weights: How much each value of a counts, not negative: a's shape, or the shape of a along
+//     the axes reduced (then every line has the same weights). With weights the method must be
+//     'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over
+//     the total, reaches the quantile asked for. The running weights are summed in float64, up to
+//     64 values from left to right as numpy does; a longer line is summed in blocks, in one order
+//     on every machine. None (the default): every value counts once.
 //
 // Outputs:
 //   - result: The percentiles, float32: q's shape followed by a's shape without the reduced axes
 //     (with them, of length one, when keepdims). NaN for a line holding a NaN.
-func Percentile(a Array, q Array, opts ...Option) (Outputs, error) {
-	return fnPercentile.call([]fnArray{{"a", a, rankAsGiven}, {"q", q, rankAsGiven}}, opts)
+func Percentile(a Array, q Array, out Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnPercentile.call([]fnArray{{"a", a, rankAsGiven}, {"q", q, rankAsGiven}, {"out", out, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
 }
 
 // PercentileAxis sets axis (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axis or axes along which the percentiles are computed. None (the default) computes them over the flattened array; negative axes count from the end. Default: None.
 func PercentileAxis(v Value) Option { return With("axis", v) }
-
-// PercentileOut sets out: Not supported: any value other than None is refused (the result is returned as a new array). Default: None.
-func PercentileOut(v *Matrix[float64]) Option { return With("out", MatrixValue(v)) }
-
-// PercentileOutNone sets out to None.
-func PercentileOutNone() Option { return With("out", None()) }
 
 // PercentileOverwriteInput sets overwrite_input: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows. Default: False.
 func PercentileOverwriteInput(v bool) Option { return With("overwrite_input", Bool(v)) }
@@ -326,38 +330,29 @@ func PercentileMethod(v string) Option { return With("method", Str(v)) }
 // PercentileKeepdims sets keepdims: If True, the reduced axes are left in the result with length one, so the result broadcasts against a. Default: False.
 func PercentileKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
 
-// PercentileWeights sets weights: Not supported: any value other than None is refused. Default: None.
-func PercentileWeights(v *Matrix[float64]) Option { return With("weights", MatrixValue(v)) }
-
-// PercentileWeightsNone sets weights to None.
-func PercentileWeightsNone() Option { return With("weights", None()) }
-
 var fnMedian = &function{path: "median"}
 
 // Median is median: Compute the median along the specified axis (numpy.median): the middle value of each sorted line, or the mean of the two middle values when the line has an even length. A line holding a NaN gives NaN, and an empty line gives NaN. The values are compared and averaged in float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, so the same bits come out on the CPU and on every GPU. Example: median([[10, 7, 4], [3, 2, 1]]) is 3.5; with axis=0 it is [6.5, 4.5, 2.5], with axis=1 [7.0, 2.0].
-// Its arrays: a (F32).
-// Its options: MedianAxis, MedianOut, MedianOverwriteInput, MedianKeepdims.
+// Its arrays: a (F32); out (F32, nil: not given).
+// Its options: MedianAxis, MedianOverwriteInput, MedianKeepdims.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - a: Input array, of any rank (a scalar is one element).
+//   - out: An array of the result's shape, float32 or float64, that the result is written into and
+//     that the call then returns (a float64 one takes the float32 values exactly). None (the
+//     default): a new array.
 //
 // Outputs:
 //   - result: The medians, float32: a's shape without the reduced axes (with them, of length one,
 //     when keepdims); every axis reduced gives a scalar. NaN for a line holding a NaN or for an
 //     empty line.
-func Median(a Array, opts ...Option) (Outputs, error) {
-	return fnMedian.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+func Median(a Array, out Array, opts ...Option) (Outputs, error) {
+	return fnMedian.call([]fnArray{{"a", a, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
 
 // MedianAxis sets axis (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axis or axes along which the medians are computed. None (the default) computes the median of the flattened array; negative axes count from the end. Default: None.
 func MedianAxis(v Value) Option { return With("axis", v) }
-
-// MedianOut sets out: Not supported: any value other than None is refused (the result is returned as a new array). Default: None.
-func MedianOut(v *Matrix[float64]) Option { return With("out", MatrixValue(v)) }
-
-// MedianOutNone sets out to None.
-func MedianOutNone() Option { return With("out", None()) }
 
 // MedianOverwriteInput sets overwrite_input: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows. Default: False.
 func MedianOverwriteInput(v bool) Option { return With("overwrite_input", Bool(v)) }
@@ -368,31 +363,34 @@ func MedianKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
 var fnNanquantile = &function{path: "nanquantile"}
 
 // Nanquantile is nanquantile: Compute the q-th quantile of the data along the specified axis, while ignoring NaN values (numpy.nanquantile): numpy.quantile of each line's values that are not NaN, NaN for a line with none. The methods and arithmetic are numpy.quantile's: float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. As numpy's, the quantiles of an empty array are its nanmean: NaN, without q's axes. Example: nanquantile([[10, nan, 4], [3, 2, 1]], 0.5) is 3.0; with axis=0 it is [6.5, 2.0, 2.5], with axis=1 [7.0, 2.0].
-// Its arrays: a (F32); q (F64).
-// Its options: NanquantileAxis, NanquantileOut, NanquantileOverwriteInput, NanquantileMethod, NanquantileKeepdims, NanquantileWeights.
+// Its arrays: a (F32); q (F64); out (F32, nil: not given); weights (F64, nil: not given).
+// Its options: NanquantileAxis, NanquantileOverwriteInput, NanquantileMethod, NanquantileKeepdims.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - a: Input array, of any rank (a scalar is one element); NaN values are ignored.
 //   - q: Probability or sequence of probabilities of the quantiles to compute, each between 0 and 1
 //     inclusive (a scalar or an array of rank 1 or 2).
+//   - out: An array of the result's shape, float32 or float64, that the result is written into and
+//     that the call then returns (a float64 one takes the float32 values exactly). None (the
+//     default): a new array.
+//   - weights: How much each value of a counts, not negative: a's shape, or the shape of a along
+//     the axes reduced (then every line has the same weights). With weights the method must be
+//     'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over
+//     the total, reaches the quantile asked for. The running weights are summed in float64, up to
+//     64 values from left to right as numpy does; a longer line is summed in blocks, in one order
+//     on every machine. None (the default): every value counts once.
 //
 // Outputs:
 //   - result: The quantiles of the values that are not NaN, float32: q's shape followed by a's
 //     shape without the reduced axes (with them, of length one, when keepdims). NaN for a line of
 //     NaN values only.
-func Nanquantile(a Array, q Array, opts ...Option) (Outputs, error) {
-	return fnNanquantile.call([]fnArray{{"a", a, rankAsGiven}, {"q", q, rankAsGiven}}, opts)
+func Nanquantile(a Array, q Array, out Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnNanquantile.call([]fnArray{{"a", a, rankAsGiven}, {"q", q, rankAsGiven}, {"out", out, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
 }
 
 // NanquantileAxis sets axis (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axis or axes along which the quantiles are computed. None (the default) computes them over the flattened array; negative axes count from the end. Default: None.
 func NanquantileAxis(v Value) Option { return With("axis", v) }
-
-// NanquantileOut sets out: Not supported: any value other than None is refused (the result is returned as a new array). Default: None.
-func NanquantileOut(v *Matrix[float64]) Option { return With("out", MatrixValue(v)) }
-
-// NanquantileOutNone sets out to None.
-func NanquantileOutNone() Option { return With("out", None()) }
 
 // NanquantileOverwriteInput sets overwrite_input: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows. Default: False.
 func NanquantileOverwriteInput(v bool) Option { return With("overwrite_input", Bool(v)) }
@@ -403,40 +401,37 @@ func NanquantileMethod(v string) Option { return With("method", Str(v)) }
 // NanquantileKeepdims sets keepdims: If True, the reduced axes are left in the result with length one, so the result broadcasts against a. Default: False.
 func NanquantileKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
 
-// NanquantileWeights sets weights: Not supported: any value other than None is refused. Default: None.
-func NanquantileWeights(v *Matrix[float64]) Option { return With("weights", MatrixValue(v)) }
-
-// NanquantileWeightsNone sets weights to None.
-func NanquantileWeightsNone() Option { return With("weights", None()) }
-
 var fnNanpercentile = &function{path: "nanpercentile"}
 
 // Nanpercentile is nanpercentile: Compute the q-th percentile of the data along the specified axis, while ignoring NaN values (numpy.nanpercentile): numpy.nanquantile at q / 100, the division done in float64 as numpy does it. float32 arithmetic (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. Example: nanpercentile([[10, nan, 4], [3, 2, 1]], 50) is 3.0; with axis=0 it is [6.5, 2.0, 2.5].
-// Its arrays: a (F32); q (F64).
-// Its options: NanpercentileAxis, NanpercentileOut, NanpercentileOverwriteInput, NanpercentileMethod, NanpercentileKeepdims, NanpercentileWeights.
+// Its arrays: a (F32); q (F64); out (F32, nil: not given); weights (F64, nil: not given).
+// Its options: NanpercentileAxis, NanpercentileOverwriteInput, NanpercentileMethod, NanpercentileKeepdims.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - a: Input array, of any rank (a scalar is one element); NaN values are ignored.
 //   - q: Percentage or sequence of percentages of the percentiles to compute, each between 0 and
 //     100 inclusive (a scalar or an array of rank 1 or 2).
+//   - out: An array of the result's shape, float32 or float64, that the result is written into and
+//     that the call then returns (a float64 one takes the float32 values exactly). None (the
+//     default): a new array.
+//   - weights: How much each value of a counts, not negative: a's shape, or the shape of a along
+//     the axes reduced (then every line has the same weights). With weights the method must be
+//     'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over
+//     the total, reaches the quantile asked for. The running weights are summed in float64, up to
+//     64 values from left to right as numpy does; a longer line is summed in blocks, in one order
+//     on every machine. None (the default): every value counts once.
 //
 // Outputs:
 //   - result: The percentiles of the values that are not NaN, float32: q's shape followed by a's
 //     shape without the reduced axes (with them, of length one, when keepdims). NaN for a line of
 //     NaN values only.
-func Nanpercentile(a Array, q Array, opts ...Option) (Outputs, error) {
-	return fnNanpercentile.call([]fnArray{{"a", a, rankAsGiven}, {"q", q, rankAsGiven}}, opts)
+func Nanpercentile(a Array, q Array, out Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnNanpercentile.call([]fnArray{{"a", a, rankAsGiven}, {"q", q, rankAsGiven}, {"out", out, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
 }
 
 // NanpercentileAxis sets axis (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axis or axes along which the percentiles are computed. None (the default) computes them over the flattened array; negative axes count from the end. Default: None.
 func NanpercentileAxis(v Value) Option { return With("axis", v) }
-
-// NanpercentileOut sets out: Not supported: any value other than None is refused (the result is returned as a new array). Default: None.
-func NanpercentileOut(v *Matrix[float64]) Option { return With("out", MatrixValue(v)) }
-
-// NanpercentileOutNone sets out to None.
-func NanpercentileOutNone() Option { return With("out", None()) }
 
 // NanpercentileOverwriteInput sets overwrite_input: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows. Default: False.
 func NanpercentileOverwriteInput(v bool) Option { return With("overwrite_input", Bool(v)) }
@@ -447,38 +442,29 @@ func NanpercentileMethod(v string) Option { return With("method", Str(v)) }
 // NanpercentileKeepdims sets keepdims: If True, the reduced axes are left in the result with length one, so the result broadcasts against a. Default: False.
 func NanpercentileKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
 
-// NanpercentileWeights sets weights: Not supported: any value other than None is refused. Default: None.
-func NanpercentileWeights(v *Matrix[float64]) Option { return With("weights", MatrixValue(v)) }
-
-// NanpercentileWeightsNone sets weights to None.
-func NanpercentileWeightsNone() Option { return With("weights", None()) }
-
 var fnNanmedian = &function{path: "nanmedian"}
 
 // Nanmedian is nanmedian: Compute the median along the specified axis, while ignoring NaN values (numpy.nanmedian): numpy.median of each line's values that are not NaN, NaN for a line with none. float32 arithmetic (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. Example: nanmedian([[10, nan, 4], [3, 2, 1]]) is 3.0; with axis=0 it is [6.5, 2.0, 2.5], with axis=1 [7.0, 2.0].
-// Its arrays: a (F32).
-// Its options: NanmedianAxis, NanmedianOut, NanmedianOverwriteInput, NanmedianKeepdims.
+// Its arrays: a (F32); out (F32, nil: not given).
+// Its options: NanmedianAxis, NanmedianOverwriteInput, NanmedianKeepdims.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - a: Input array, of any rank (a scalar is one element); NaN values are ignored.
+//   - out: An array of the result's shape, float32 or float64, that the result is written into and
+//     that the call then returns (a float64 one takes the float32 values exactly). None (the
+//     default): a new array.
 //
 // Outputs:
 //   - result: The medians of the values that are not NaN, float32: a's shape without the reduced
 //     axes (with them, of length one, when keepdims). NaN for a line of NaN values only, or an
 //     empty line.
-func Nanmedian(a Array, opts ...Option) (Outputs, error) {
-	return fnNanmedian.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+func Nanmedian(a Array, out Array, opts ...Option) (Outputs, error) {
+	return fnNanmedian.call([]fnArray{{"a", a, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
 
 // NanmedianAxis sets axis (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axis or axes along which the medians are computed. None (the default) computes the median of the flattened array; negative axes count from the end. Default: None.
 func NanmedianAxis(v Value) Option { return With("axis", v) }
-
-// NanmedianOut sets out: Not supported: any value other than None is refused (the result is returned as a new array). Default: None.
-func NanmedianOut(v *Matrix[float64]) Option { return With("out", MatrixValue(v)) }
-
-// NanmedianOutNone sets out to None.
-func NanmedianOutNone() Option { return With("out", None()) }
 
 // NanmedianOverwriteInput sets overwrite_input: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows. Default: False.
 func NanmedianOverwriteInput(v bool) Option { return With("overwrite_input", Bool(v)) }
@@ -489,19 +475,22 @@ func NanmedianKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
 var fnCumsum = &function{path: "cumsum"}
 
 // Cumsum is cumsum: Return the cumulative sum of the elements along a given axis (numpy.cumsum). axis None sums the flattened array. The result has numpy's dtype: a float32 array is summed in float32, a float64 array in float64, a bool or signed integer array in int64 and an unsigned integer array in uint64 (numpy's platform integer); dtype= names another accumulator and result (float32, float64 or one of the eight integer types), the input converted to it first. Integer sums are exact and wrap around on overflow, as numpy's fixed-width integers do, so they equal numpy's. A float16 array is summed in float32 and the result is float32 (numpy returns float16). A floating array with an integer dtype is truncated toward zero, as numpy's cast does; for a NaN, an infinity or a value outside the result type's range numpy's answer depends on the platform (it warns), and here such a value becomes -2**63 (its low bytes for a narrower type), or its exact value from 2**63 below 2**64.The float32 sums flush subnormal values to zero; the float sums are taken in one fixed order: along the axis the values are cut into blocks of 64, each running sum adds its block's values left to right and then the running total of the earlier blocks (itself summed the same way). Up to 64 values along the axis that is numpy's left-to-right order, so the results equal numpy's; beyond 64 values the order differs from numpy's, so a float result can differ from numpy's in the last bits. The order is the same on every machine, so the same bits come out on the CPU and on every GPU, where other libraries' parallel sums differ by vendor. Example: cumsum([[1., 2., 3.], [4., 5., 6.]]) is [1, 3, 6, 10, 15, 21]; with axis=0 it is [[1, 2, 3], [5, 7, 9]]. Past 64 values: for [16777216, 0 (63 times), 1, 1] the last sum is 16777218 here (the last two values are added together first) and 16777216 in numpy (each 1 added alone is lost to rounding). The int8 array [100, 100, -128] gives the int64 [100, 200, 72], and with dtype='int8' the int8 [100, -56, 72].
-// Its arrays: a (F32/F64/F16/BOOL/I8/I16/I32/I64/U8/U16/U32/U64).
-// Its options: CumsumAxis, CumsumDtype, CumsumOut.
+// Its arrays: a (F32/F64/F16/BOOL/I8/I16/I32/I64/U8/U16/U32/U64); out (F32/F64/I8/I16/I32/I64/U8/U16/U32/U64, nil: not given).
+// Its options: CumsumAxis, CumsumDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - a: Input array of any real dtype or bool (float16, float32, float64, the eight integer
 //     types), of any rank (a scalar is one element), read in its own dtype.
+//   - out: An array of the result's shape that the result is written into and that the call then
+//     returns. Its dtype is the accumulator's when dtype is None, as in NumPy; with dtype given it
+//     must be that one. None (the default): a new array.
 //
 // Outputs:
 //   - result: The cumulative sums: a's shape along an axis, the flattened (n,) when axis is None;
 //     of numpy's dtype for a's (float32, float64, int64 or uint64), or of the dtype asked for.
-func Cumsum(a Array, opts ...Option) (Outputs, error) {
-	return fnCumsum.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+func Cumsum(a Array, out Array, opts ...Option) (Outputs, error) {
+	return fnCumsum.call([]fnArray{{"a", a, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
 
 // CumsumAxis sets axis: Axis along which the cumulative sum is computed. None (the default) computes it over the flattened array; a negative axis counts from the end. Default: None.
@@ -516,29 +505,26 @@ func CumsumDtype(v string) Option { return With("dtype", Str(v)) }
 // CumsumDtypeNone sets dtype to None.
 func CumsumDtypeNone() Option { return With("dtype", None()) }
 
-// CumsumOut sets out: Not supported: any value other than None is refused (the result is returned as a new array). Default: None.
-func CumsumOut(v *Matrix[float64]) Option { return With("out", MatrixValue(v)) }
-
-// CumsumOutNone sets out to None.
-func CumsumOutNone() Option { return With("out", None()) }
-
 var fnCumprod = &function{path: "cumprod"}
 
 // Cumprod is cumprod: Return the cumulative product of elements along a given axis (numpy.cumprod). axis None multiplies along the flattened array. The result has numpy's dtype: a float32 array is multiplied in float32, a float64 array in float64, a bool or signed integer array in int64 and an unsigned integer array in uint64 (numpy's platform integer); dtype= names another accumulator and result (float32, float64 or one of the eight integer types), the input converted to it first. Integer products are exact and wrap around on overflow, as numpy's fixed-width integers do, so they equal numpy's. A float16 array is multiplied in float32 and the result is float32 (numpy returns float16). A floating array with an integer dtype is truncated toward zero, as numpy's cast does; for a NaN, an infinity or a value outside the result type's range numpy's answer depends on the platform (it warns), and here such a value becomes -2**63 (its low bytes for a narrower type), or its exact value from 2**63 below 2**64.The float32 products flush subnormal values to zero; the products are taken in one fixed order: in steps 1, 2, 4, ... each position is multiplied by the running product the step before it, so a product of n terms is formed as that doubling tree rather than left to right. From three values along the axis the order differs from numpy's, so a float result can differ from numpy's in the last bits; the order is the same on every machine, so the same bits come out on the CPU and on every GPU. Example: cumprod([[1., 2., 3.], [4., 5., 6.]]) is [1, 2, 6, 24, 120, 720]; with axis=1 it is [[1, 2, 6], [4, 20, 120]]. The int32 array [65536, 65536, 65536, 65536] gives the int64 [65536, 4294967296, 281474976710656, 0] (2**64 wraps to 0).
-// Its arrays: a (F32/F64/F16/BOOL/I8/I16/I32/I64/U8/U16/U32/U64).
-// Its options: CumprodAxis, CumprodDtype, CumprodOut.
+// Its arrays: a (F32/F64/F16/BOOL/I8/I16/I32/I64/U8/U16/U32/U64); out (F32/F64/I8/I16/I32/I64/U8/U16/U32/U64, nil: not given).
+// Its options: CumprodAxis, CumprodDtype.
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
 //   - a: Input array of any real dtype or bool (float16, float32, float64, the eight integer
 //     types), of any rank (a scalar is one element), read in its own dtype.
+//   - out: An array of the result's shape that the result is written into and that the call then
+//     returns. Its dtype is the accumulator's when dtype is None, as in NumPy; with dtype given it
+//     must be that one. None (the default): a new array.
 //
 // Outputs:
 //   - result: The cumulative products: a's shape along an axis, the flattened (n,) when axis is
 //     None; of numpy's dtype for a's (float32, float64, int64 or uint64), or of the dtype asked
 //     for.
-func Cumprod(a Array, opts ...Option) (Outputs, error) {
-	return fnCumprod.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+func Cumprod(a Array, out Array, opts ...Option) (Outputs, error) {
+	return fnCumprod.call([]fnArray{{"a", a, rankAsGiven}, {"out", out, rankAsGiven}}, opts)
 }
 
 // CumprodAxis sets axis: Axis along which the cumulative product is computed. None (the default) computes it over the flattened array; a negative axis counts from the end. Default: None.
@@ -552,12 +538,6 @@ func CumprodDtype(v string) Option { return With("dtype", Str(v)) }
 
 // CumprodDtypeNone sets dtype to None.
 func CumprodDtypeNone() Option { return With("dtype", None()) }
-
-// CumprodOut sets out: Not supported: any value other than None is refused (the result is returned as a new array). Default: None.
-func CumprodOut(v *Matrix[float64]) Option { return With("out", MatrixValue(v)) }
-
-// CumprodOutNone sets out to None.
-func CumprodOutNone() Option { return With("out", None()) }
 
 var fnAstroQuaternionMultiply = &function{path: "astro.quaternion_multiply"}
 
@@ -1824,9 +1804,9 @@ func BayesEssDeviceNone() Option { return With("device", None()) }
 
 var fnBayesMcse = &function{path: "bayes.mcse"}
 
-// BayesMcse is bayes.mcse: The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
+// BayesMcse is bayes.mcse: The Monte Carlo standard error of the mean, the standard deviation, the median or a quantile of each parameter (ArviZ's definitions).
 // Its arrays: data (F64).
-// Its options: BayesMcseVarNames, BayesMcseMethod, BayesMcseDevice.
+// Its options: BayesMcseVarNames, BayesMcseMethod, BayesMcseProb, BayesMcseDevice.
 // It returns the function's outputs by name: mcse (array).
 //
 // Arrays:
@@ -1842,8 +1822,11 @@ func BayesMcse(data Array, opts ...Option) (Outputs, error) {
 // BayesMcseVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None. Default: None.
 func BayesMcseVarNames(v Value) Option { return With("var_names", v) }
 
-// BayesMcseMethod sets method: 'mean' or 'sd': which estimate's standard error. One of 'mean', 'sd'. Default: 'mean'.
+// BayesMcseMethod sets method: Which estimate's standard error: 'mean', 'sd', 'median', or 'quantile' (the quantile prob). One of 'mean', 'sd', 'median', 'quantile'. Default: 'mean'.
 func BayesMcseMethod(v string) Option { return With("method", Str(v)) }
+
+// BayesMcseProb sets prob (float|int|None: give a Value, such as Int, Float, Str, Dict or None): The probability of the quantile, in (0, 1]: needed with method='quantile', refused with any other. Default: None.
+func BayesMcseProb(v Value) Option { return With("prob", v) }
 
 // BayesMcseDevice sets device: Where the diagnostics run: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func BayesMcseDevice(v string) Option { return With("device", Str(v)) }
@@ -3250,7 +3233,8 @@ var fnClusterSpectralClustering = &function{path: "cluster.spectral_clustering"}
 // It returns the function's outputs by name: labels (data).
 //
 // Arrays:
-//   - affinity: The symmetric affinities between the rows, (n_samples, n_samples).
+//   - affinity: The affinities between the rows, (n_samples, n_samples). Affinities that are not
+//     symmetric are averaged with their transpose, with a warning.
 //
 // Outputs:
 //   - labels: The cluster of each row.
@@ -4462,7 +4446,7 @@ func CovarianceGraphicalLassoDeviceNone() Option { return With("device", None())
 
 var fnCovarianceFastMcd = &function{path: "covariance.fast_mcd"}
 
-// CovarianceFastMcd is covariance.fast_mcd: The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
+// CovarianceFastMcd is covariance.fast_mcd: The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0. A support whose covariance is 0 is answered with distances of 0, which MinCovDet.fit refuses where it leaves rows out. Warns when a step of the search made the determinant larger.
 // Its arrays: x (F32).
 // Its options: CovarianceFastMcdSupportFraction, CovarianceFastMcdCovComputationMethod, CovarianceFastMcdRandomState, CovarianceFastMcdDevice.
 // It returns the function's outputs by name: location (data), covariance (data), support (data), dist (data).
@@ -9469,7 +9453,7 @@ func Ripley(coords Array, clusters Array, support Array, opts ...Option) (Output
 // RipleyMode sets mode: The function: 'F', 'G', 'K' or 'L'. One of 'F', 'G', 'L', 'K'. Default: 'F'.
 func RipleyMode(v string) Option { return With("mode", Str(v)) }
 
-// RipleyMetric sets metric: Only 'euclidean'. One of 'euclidean'. Default: 'euclidean'.
+// RipleyMetric sets metric: The distance between points: of the nearest-neighbor search of 'F' and 'G' and of the pairs of 'L' and 'K'. 'euclidean' (also 'l2', 'minkowski' and, the points being finite, 'nan_euclidean'), 'manhattan' ('cityblock', 'l1'), 'chebyshev' ('infinity'), 'sqeuclidean', 'cosine', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', or, for 'F' and 'G', 'haversine' (latitude and longitude in radians). The window, the random points and `max_dist` do not depend on it. Every metric takes edge_correction None and 'none'; 'sqeuclidean', 'manhattan' and 'chebyshev' take 'border' and 'translation' too; 'isotropic' is the euclidean distance's. One of 'euclidean', 'l2', 'minkowski', 'p', 'nan_euclidean', 'sqeuclidean', 'manhattan', 'cityblock', 'l1', 'chebyshev', 'infinity', 'cosine', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine'. Default: 'euclidean'.
 func RipleyMetric(v string) Option { return With("metric", Str(v)) }
 
 // RipleyNNeigh sets n_neigh: Neighbours of each query point for 'F' and 'G'. Default: 2.
@@ -9478,7 +9462,7 @@ func RipleyNNeigh(v int64) Option { return With("n_neigh", Int(v)) }
 // RipleyNSimulations sets n_simulations: Number of simulations. Default: 100.
 func RipleyNSimulations(v int64) Option { return With("n_simulations", Int(v)) }
 
-// RipleyNObservations sets n_observations: Random points per simulation (and of 'F""s sample). Default: 1000.
+// RipleyNObservations sets n_observations: Random points per simulation, and of the one sample from which 'F' measures every cluster and every simulation. Default: 1000.
 func RipleyNObservations(v int64) Option { return With("n_observations", Int(v)) }
 
 // RipleyMaxDist sets max_dist (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Largest radius; None is sqrt(area / 2). Default: None.
@@ -9493,7 +9477,7 @@ func RipleySeed(v Value) Option { return With("seed", v) }
 // RipleyArea sets area (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Area of the intensity (positive); None is the window's area. Default: None.
 func RipleyArea(v Value) Option { return With("area", v) }
 
-// RipleyEdgeCorrection sets edge_correction: For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections. One of 'none', 'border', 'isotropic', 'translation'. Default: None.
+// RipleyEdgeCorrection sets edge_correction: For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections: 'none' weighs every pair 1; 'border' counts from the points at least the radius from the window's edge, in the metric; 'translation' weighs a pair by the share of the window its difference keeps; 'isotropic' by the arc of the circle in the window (euclidean distance only). One of 'none', 'border', 'isotropic', 'translation'. Default: None.
 func RipleyEdgeCorrection(v string) Option { return With("edge_correction", Str(v)) }
 
 // RipleyEdgeCorrectionNone sets edge_correction to None.
@@ -10799,20 +10783,15 @@ func InspectionPartialDependenceEstimator(v Estimator) Option {
 	return With("estimator", Nested(v))
 }
 
-// InspectionPartialDependenceFeatures sets features (int|list: give a Value, such as Int, Float, Str, Dict or None): The column numbers whose joint partial dependence is computed (one or two columns, as usual). Required.
+// InspectionPartialDependenceFeatures sets features (int|str|list: give a Value, such as Int, Float, Str, Dict or None): The columns whose joint partial dependence is computed (one or two, as usual): their numbers, or their names where feature_names gives the columns' names. Required.
 func InspectionPartialDependenceFeatures(v Value) Option { return With("features", v) }
 
-// InspectionPartialDependenceCategoricalFeatures sets categorical_features: A mask of n_features bools or column numbers: a categorical feature's grid is its unique values. Default: None.
-func InspectionPartialDependenceCategoricalFeatures(v ...float64) Option {
-	return With("categorical_features", Numbers(v...))
+// InspectionPartialDependenceCategoricalFeatures sets categorical_features (list|None: give a Value, such as Int, Float, Str, Dict or None): A mask of n_features bools, or column numbers, or names of feature_names: a categorical feature's grid is its unique values. A list of n_features zeros and ones is read as a mask. Default: None.
+func InspectionPartialDependenceCategoricalFeatures(v Value) Option {
+	return With("categorical_features", v)
 }
 
-// InspectionPartialDependenceCategoricalFeaturesNone sets categorical_features to None.
-func InspectionPartialDependenceCategoricalFeaturesNone() Option {
-	return With("categorical_features", None())
-}
-
-// InspectionPartialDependenceFeatureNames sets feature_names: Only None is accepted: features are column numbers. Default: None.
+// InspectionPartialDependenceFeatureNames sets feature_names: The name of each column of X, by which features, categorical_features and custom_values may then name them. A repeated name raises ValueError. Default: None.
 func InspectionPartialDependenceFeatureNames(v ...string) Option {
 	return With("feature_names", Texts(v...))
 }
@@ -10835,7 +10814,7 @@ func InspectionPartialDependenceGridResolution(v int64) Option {
 	return With("grid_resolution", Int(v))
 }
 
-// InspectionPartialDependenceCustomValues sets custom_values (dict|None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted: each feature's grid is built from X. Default: None.
+// InspectionPartialDependenceCustomValues sets custom_values (dict|None: give a Value, such as Int, Float, Str, Dict or None): The grid of some features, by hand: {feature: values}, a feature named as in features and values a list of numbers in any order. percentiles, grid_resolution and categorical_features decide the other features' grids, and a key that names no feature asked for is not read. Example: features=[0, 1], custom_values={1: [0.0, 2.5]}. Default: None.
 func InspectionPartialDependenceCustomValues(v Value) Option { return With("custom_values", v) }
 
 // InspectionPartialDependenceMethod sets method: 'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked once per grid point, both sides of a split on another feature taken with the share of the training weight that went there; X only gives the grid. It is for DecisionTreeRegressor, ExtraTreeRegressor, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier and HistGradientBoostingRegressor, with kind='average' and no sample_weight; the answer of a boosting model is its raw score without the constant the boosting starts from, and that of a model of several targets is its first target's. 'auto': 'recursion' for these classes (GradientBoosting* with init=None) where it applies, else 'brute'. One of 'auto', 'brute', 'recursion'. Default: 'auto'.
@@ -12892,17 +12871,17 @@ func IntegrateOdeDenseEvaluateDeviceNone() Option { return With("device", None()
 var fnInterpolatePpoly = &function{path: "interpolate.ppoly"}
 
 // InterpolatePpoly is interpolate.ppoly: Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: ppoly(res.sol['c'], res.sol['x'], t) is the solution at t, a row a time. Example: ppoly([[1, 0], [0, 2], [0, 1]], [0, 1, 3], [0.5, 2]) gives [0.25, 3]. Every value is a thread on the GPU, and the same bits on every device.
-// Its arrays: c (F64); x (F64); xnew (F64).
+// Its arrays: c (F64/C128); x (F64); xnew (F64).
 // Its options: InterpolatePpolyNu, InterpolatePpolyExtrapolate, InterpolatePpolyAxis, InterpolatePpolyDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
-//   - c: The coefficients, (k, m, ...), the highest power first.
+//   - c: The coefficients, real or complex, (k, m, ...), the highest power first.
 //   - x: The breakpoints, (m + 1,), strictly increasing.
 //   - xnew: Where to evaluate, any shape.
 //
 // Outputs:
-//   - y: The values: xnew's shape, then c's from its third axis on.
+//   - y: The values: xnew's shape, then c's from its third axis on, of c's dtype.
 func InterpolatePpoly(c Array, x Array, xnew Array, opts ...Option) (Outputs, error) {
 	return fnInterpolatePpoly.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}, {"xnew", xnew, rankAsGiven}}, opts)
 }
@@ -13131,6 +13110,141 @@ func InterpolateAaaCleanUpDevice(v string) Option { return With("device", Str(v)
 
 // InterpolateAaaCleanUpDeviceNone sets device to None.
 func InterpolateAaaCleanUpDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateBarycentricInterpolateBackward = &function{path: "interpolate.barycentric_interpolate_backward"}
+
+// InterpolateBarycentricInterpolateBackward is interpolate.barycentric_interpolate_backward: The gradient of barycentric_interpolate(xi, yi, x, axis) in the values yi, from the gradient dy of its answer: entry i is the sum over the points of dy times the polynomial that is 1 at node i and 0 at the others. The polynomial does not depend on how it is written, so this is krogh_interpolate's gradient too where the nodes differ, and with wi from floater_hormann_weights floater_hormann_interpolate's. Of the values themselves (der=0); the nodes must differ, 4096 at most. Float64, the same bits on every device. Example: barycentric_interpolate_backward([1, 1], [0, 2], [0, 1]) is [1.5, 0.5]: the point 0 is the first node, the point 1 the middle of both.
+// Its arrays: dy (F64); xi (F64); x (F64); wi (F64, nil: not given).
+// Its options: InterpolateBarycentricInterpolateBackwardAxis, InterpolateBarycentricInterpolateBackwardRng, InterpolateBarycentricInterpolateBackwardDevice.
+// It returns the function's outputs by name: dyi (data).
+//
+// Arrays:
+//   - dy: The gradient of the function's answer, of that answer's shape.
+//   - xi: The nodes, (n,), all different.
+//   - x: The points that were asked for.
+//   - wi: The nodes' weights, (n,), as barycentric_weights or floater_hormann_weights answers them,
+//     or None to make the polynomial's in this call.
+//
+// Outputs:
+//   - dyi: The gradient in yi, of its shape: dy's with the nodes in the place of x's axes.
+func InterpolateBarycentricInterpolateBackward(dy Array, xi Array, x Array, wi Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateBarycentricInterpolateBackward.call([]fnArray{{"dy", dy, rankAsGiven}, {"xi", xi, rankAsGiven}, {"x", x, rankAsGiven}, {"wi", wi, rankAsGiven}}, opts)
+}
+
+// InterpolateBarycentricInterpolateBackwardAxis sets axis: The axis of yi that runs along the nodes. Default: 0.
+func InterpolateBarycentricInterpolateBackwardAxis(v int64) Option { return With("axis", Int(v)) }
+
+// InterpolateBarycentricInterpolateBackwardRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the order in which the weights' products take the nodes, as barycentric_interpolate's; None is a fixed one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func InterpolateBarycentricInterpolateBackwardRng(v Value) Option { return With("rng", v) }
+
+// InterpolateBarycentricInterpolateBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateBarycentricInterpolateBackwardDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// InterpolateBarycentricInterpolateBackwardDeviceNone sets device to None.
+func InterpolateBarycentricInterpolateBackwardDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateRbfInterpolatorBackward = &function{path: "interpolate.rbf_interpolator_backward"}
+
+// InterpolateRbfInterpolatorBackward is interpolate.rbf_interpolator_backward: The gradient of rbf_interpolator(y, d, x, ...) in the data d, from the gradient dy of its answer: entry i is the sum over the points of dy times datum i's part in the value there. The interpolant's equations are symmetric, so one solve with the kernels and monomials at the points times dy answers it; with `neighbors` each point has its own small system and a datum gathers what its points send. The parameters are rbf_interpolator's. Float64, the same bits on every device. Example: rbf_interpolator_backward([1], [[0], [2]], [[1]], kernel='linear') is [0.5, 0.5]: midway between two data the value is their mean.
+// Its arrays: dy (F64); y (F64); x (F64); smoothingPoints (F64, nil: not given).
+// Its options: InterpolateRbfInterpolatorBackwardNeighbors, InterpolateRbfInterpolatorBackwardSmoothing, InterpolateRbfInterpolatorBackwardKernel, InterpolateRbfInterpolatorBackwardEpsilon, InterpolateRbfInterpolatorBackwardDegree, InterpolateRbfInterpolatorBackwardDevice.
+// It returns the function's outputs by name: dd (data).
+//
+// Arrays:
+//   - dy: The gradient of the function's answer, of that answer's shape.
+//   - y: The data points, (n, D).
+//   - x: The points that were asked for, (m, D).
+//   - smoothing_points: The smoothing of each data point, (n,), in place of `smoothing`.
+//
+// Outputs:
+//   - dd: The gradient in d, (n, ...).
+func InterpolateRbfInterpolatorBackward(dy Array, y Array, x Array, smoothingPoints Array, opts ...Option) (Outputs, error) {
+	return fnInterpolateRbfInterpolatorBackward.call([]fnArray{{"dy", dy, rankAsGiven}, {"y", y, rankAsGiven}, {"x", x, rankAsGiven}, {"smoothing_points", smoothingPoints, rankAsGiven}}, opts)
+}
+
+// InterpolateRbfInterpolatorBackwardNeighbors sets neighbors: How many of the nearest data points made each value; None is all. Default: None.
+func InterpolateRbfInterpolatorBackwardNeighbors(v int64) Option {
+	return With("neighbors", Int(v))
+}
+
+// InterpolateRbfInterpolatorBackwardNeighborsNone sets neighbors to None.
+func InterpolateRbfInterpolatorBackwardNeighborsNone() Option { return With("neighbors", None()) }
+
+// InterpolateRbfInterpolatorBackwardSmoothing sets smoothing: What was added to the kernel's diagonal. Default: 0.0.
+func InterpolateRbfInterpolatorBackwardSmoothing(v float64) Option {
+	return With("smoothing", Float(v))
+}
+
+// InterpolateRbfInterpolatorBackwardKernel sets kernel: The radial function. One of 'linear', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic', 'thin_plate_spline', 'gaussian'. Default: 'thin_plate_spline'.
+func InterpolateRbfInterpolatorBackwardKernel(v string) Option { return With("kernel", Str(v)) }
+
+// InterpolateRbfInterpolatorBackwardEpsilon sets epsilon: What a distance is multiplied by; None is 1 where the choice makes no difference, and refused for the other kernels. Default: None.
+func InterpolateRbfInterpolatorBackwardEpsilon(v float64) Option {
+	return With("epsilon", Float(v))
+}
+
+// InterpolateRbfInterpolatorBackwardEpsilonNone sets epsilon to None.
+func InterpolateRbfInterpolatorBackwardEpsilonNone() Option { return With("epsilon", None()) }
+
+// InterpolateRbfInterpolatorBackwardDegree sets degree: The polynomial's degree, -1 for none; None is the least the kernel needs. Default: None.
+func InterpolateRbfInterpolatorBackwardDegree(v int64) Option { return With("degree", Int(v)) }
+
+// InterpolateRbfInterpolatorBackwardDegreeNone sets degree to None.
+func InterpolateRbfInterpolatorBackwardDegreeNone() Option { return With("degree", None()) }
+
+// InterpolateRbfInterpolatorBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateRbfInterpolatorBackwardDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateRbfInterpolatorBackwardDeviceNone sets device to None.
+func InterpolateRbfInterpolatorBackwardDeviceNone() Option { return With("device", None()) }
+
+var fnInterpolateLinearNdWeights = &function{path: "interpolate.linear_nd_weights"}
+
+// InterpolateLinearNdWeights is interpolate.linear_nd_weights: The simplex that each point asked for lies in and its barycentric weights there: linear_nd_interpolator's value is the sum of the data at the corners times the weights, in two to ten dimensions, and griddata's with method='linear' above one. corners holds the rows of the D + 1 data points, -1 where a point lies outside the convex hull or has a NaN, whose weights are 0. gradient=True also answers the derivatives of the weights along the coordinates, constant in a simplex: those of the value are the sum of the data at the corners times them. Float64, the same bits on every device. Example: with the points (0, 0), (1, 0), (0, 1) the point (0.25, 0.5) has the weights 0.25, 0.25 and 0.5 at them.
+// Its arrays: points (F64); xi (F64, or several as Coordinates(x, y)); simplices (I64, nil: not given); neighbors (I64, nil: not given).
+// Its options: InterpolateLinearNdWeightsRescale, InterpolateLinearNdWeightsSimplexTolerance, InterpolateLinearNdWeightsGradient, InterpolateLinearNdWeightsDevice.
+// It returns the function's outputs by name: corners (data), weights (data), slopes (data).
+//
+// Arrays:
+//   - points: The points of the data, (n, D), D from 2 to 10.
+//   - xi: The points asked for: one array (..., D), or a tuple of D coordinate arrays that
+//     broadcast against one another.
+//   - simplices: The triangulation that linear_nd_fit answered, or None to make it in this call.
+//   - neighbors: The simplices beside each one, as the fit answered them.
+//
+// Outputs:
+//   - corners: The rows of the corners in points, counted from 0 in every language: xi's shape
+//     without its last axis, then D + 1.
+//   - weights: The point's weights at them, of corners' shape.
+//   - slopes: With gradient: the weights' derivatives along the coordinates, a last axis of D
+//     behind corners' shape.
+func InterpolateLinearNdWeights(points Array, xi Array, simplices Array, neighbors Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 4)
+	arrays_ = append(arrays_, fnArray{"points", points, rankAsGiven})
+	arrays_ = appendList(arrays_, "xi", pointsOf(xi), rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"simplices", simplices, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"neighbors", neighbors, rankAsGiven})
+	return fnInterpolateLinearNdWeights.call(arrays_, opts)
+}
+
+// InterpolateLinearNdWeightsRescale sets rescale: Divide each coordinate by its range before the triangulation. Default: False.
+func InterpolateLinearNdWeightsRescale(v bool) Option { return With("rescale", Bool(v)) }
+
+// InterpolateLinearNdWeightsSimplexTolerance sets simplex_tolerance: As linear_nd_interpolator's. Default: 1.0.
+func InterpolateLinearNdWeightsSimplexTolerance(v float64) Option {
+	return With("simplex_tolerance", Float(v))
+}
+
+// InterpolateLinearNdWeightsGradient sets gradient: Answer the derivatives of the weights too. Default: False.
+func InterpolateLinearNdWeightsGradient(v bool) Option { return With("gradient", Bool(v)) }
+
+// InterpolateLinearNdWeightsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func InterpolateLinearNdWeightsDevice(v string) Option { return With("device", Str(v)) }
+
+// InterpolateLinearNdWeightsDeviceNone sets device to None.
+func InterpolateLinearNdWeightsDeviceNone() Option { return With("device", None()) }
 
 var fnInterpolateGenerateKnots = &function{path: "interpolate.generate_knots", forms: []outputForm{{name: "knots", nested: true}}}
 
@@ -13551,18 +13665,20 @@ func InterpolatePadeDeviceNone() Option { return With("device", None()) }
 var fnInterpolateInterpn = &function{path: "interpolate.interpn"}
 
 // InterpolateInterpn is interpolate.interpn: Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value) (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7), values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of one coordinate). method: 'linear'; 'nearest', a point halfway taking the lower place; 'slinear', 'cubic' and 'quintic', the tensor product of splines of degree 1, 3 and 5 with not-a-knot ends (the system of each axis solved in turn); 'pchip', the monotone cubic along the last axis, then along the one before of its values, and so on; 'splinef2d', RectBivariateSpline's surface through the data, for two dimensions only and without extrapolation: the values of 'cubic'. A point outside raises ValueError; with bounds_error=False it takes fill_value, or with fill_value=None the end pieces. A point with a NaN answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interpn(([0, 1], [0, 2]), [[0, 2], [10, 12]], [[0.5, 1]]) is [6].
-// Its arrays: points (a list of arrays, F64); values (F64); xi (F64, or several as Coordinates(x, y)).
+// Its arrays: points (a list of arrays, F64); values (F64/C128); xi (F64, or several as Coordinates(x, y)).
 // Its options: InterpolateInterpnMethod, InterpolateInterpnBoundsError, InterpolateInterpnFillValue, InterpolateInterpnDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
 //   - points: The places along each axis of the grid.
-//   - values: The values, the grid's axes first.
+//   - values: The values, real or complex (real alone with 'pchip' and 'splinef2d'), the grid's
+//     axes first.
 //   - xi: The points asked for: one array (..., d), or a tuple of d coordinate arrays that
 //     broadcast against one another.
 //
 // Outputs:
-//   - y: The values: xi's shape without its last axis, then values' axes after the grid's.
+//   - y: The values: xi's shape without its last axis, then values' axes after the grid's;
+//     complex128 when values is complex.
 func InterpolateInterpn(points []Array, values Array, xi Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 3)
 	arrays_ = appendList(arrays_, "points", points, rankAsGiven)
@@ -13577,11 +13693,8 @@ func InterpolateInterpnMethod(v string) Option { return With("method", Str(v)) }
 // InterpolateInterpnBoundsError sets bounds_error: Refuse a point outside the grid. Default: True.
 func InterpolateInterpnBoundsError(v bool) Option { return With("bounds_error", Bool(v)) }
 
-// InterpolateInterpnFillValue sets fill_value: The value outside the grid with bounds_error=False; None goes on with the end pieces. Default: nan.
-func InterpolateInterpnFillValue(v float64) Option { return With("fill_value", Float(v)) }
-
-// InterpolateInterpnFillValueNone sets fill_value to None.
-func InterpolateInterpnFillValueNone() Option { return With("fill_value", None()) }
+// InterpolateInterpnFillValue sets fill_value (float|complex|array|None: give a Value, such as Int, Float, Str, Dict or None): The value outside the grid with bounds_error=False, complex where values is (outside Python a row of two, its real part and its imaginary one); None goes on with the end pieces. Default: nan.
+func InterpolateInterpnFillValue(v Value) Option { return With("fill_value", v) }
 
 // InterpolateInterpnDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateInterpnDevice(v string) Option { return With("device", Str(v)) }
@@ -13683,7 +13796,7 @@ var fnInterpolateRbfInterpolator = &function{path: "interpolate.rbf_interpolator
 
 // InterpolateRbfInterpolator is interpolate.rbf_interpolator: Interpolate scattered data by radial basis functions, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree)(x) in one call, float64: the sum over the data points of a function of the distance, scaled by epsilon, plus a polynomial of the given degree. kernel: 'linear' (-r), 'thin_plate_spline' (r^2 log r), 'cubic' (r^3), 'quintic' (-r^5), 'multiquadric' (-sqrt(1 + r^2)), 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian' (exp(-r^2)); the last four need epsilon. smoothing, one number (or smoothing_points, one a point), lets the surface pass by the data. With neighbors each point asked for has the system of its nearest data points only (a KD tree's, over float32 coordinates). A system is solved by LU with partial pivoting in place: with n points and a polynomial of p terms it takes 8 (n + p)^2 bytes (0.8 GB for 10,000 points), so many points call for neighbors. LinAlgError for a singular one. The same bits on every device. Example: on a line, rbf_interpolator([[0], [1]], [1, 3], [[0.5]], kernel='linear') is [2].
 // Its arrays: y (F64); d (F64); x (F64); smoothingPoints (F64, nil: not given).
-// Its options: InterpolateRbfInterpolatorNeighbors, InterpolateRbfInterpolatorSmoothing, InterpolateRbfInterpolatorKernel, InterpolateRbfInterpolatorEpsilon, InterpolateRbfInterpolatorDegree, InterpolateRbfInterpolatorDevice.
+// Its options: InterpolateRbfInterpolatorNeighbors, InterpolateRbfInterpolatorSmoothing, InterpolateRbfInterpolatorKernel, InterpolateRbfInterpolatorEpsilon, InterpolateRbfInterpolatorDegree, InterpolateRbfInterpolatorGradient, InterpolateRbfInterpolatorDevice.
 // It returns the function's outputs by name: f (data).
 //
 // Arrays:
@@ -13694,7 +13807,7 @@ var fnInterpolateRbfInterpolator = &function{path: "interpolate.rbf_interpolator
 //     array form of it).
 //
 // Outputs:
-//   - f: The values, (m, ...).
+//   - f: The values, (m, ...); with gradient their derivatives, (m, ..., D).
 func InterpolateRbfInterpolator(y Array, d Array, x Array, smoothingPoints Array, opts ...Option) (Outputs, error) {
 	return fnInterpolateRbfInterpolator.call([]fnArray{{"y", y, rankAsGiven}, {"d", d, rankAsGiven}, {"x", x, rankAsGiven}, {"smoothing_points", smoothingPoints, rankAsGiven}}, opts)
 }
@@ -13723,6 +13836,9 @@ func InterpolateRbfInterpolatorDegree(v int64) Option { return With("degree", In
 // InterpolateRbfInterpolatorDegreeNone sets degree to None.
 func InterpolateRbfInterpolatorDegreeNone() Option { return With("degree", None()) }
 
+// InterpolateRbfInterpolatorGradient sets gradient: Answer the derivatives of the values along the D coordinates of x in place of the values, at the cost of one call. At a data point the kernels 'linear' and 'thin_plate_spline' count 0 for that point's own term. With `neighbors` the neighbourhood is held as it is at x. Default: False.
+func InterpolateRbfInterpolatorGradient(v bool) Option { return With("gradient", Bool(v)) }
+
 // InterpolateRbfInterpolatorDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateRbfInterpolatorDevice(v string) Option { return With("device", Str(v)) }
 
@@ -13732,17 +13848,17 @@ func InterpolateRbfInterpolatorDeviceNone() Option { return With("device", None(
 var fnInterpolateInterp1dValues = &function{path: "interpolate.interp1d_values"}
 
 // InterpolateInterp1dValues is interpolate.interp1d_values: Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64 (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d_values([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
-// Its arrays: x (F64); y (F64); xnew (F64).
+// Its arrays: x (F64); y (F64/C128); xnew (F64).
 // Its options: InterpolateInterp1dValuesKind, InterpolateInterp1dValuesAxis, InterpolateInterp1dValuesCopy, InterpolateInterp1dValuesBoundsError, InterpolateInterp1dValuesFillValue, InterpolateInterp1dValuesAssumeSorted, InterpolateInterp1dValuesFillValueAbove, InterpolateInterp1dValuesDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
 //   - x: The places of the data, (n,).
-//   - y: The values, any rank; n of them along `axis`.
+//   - y: The values, real or complex, any rank; n of them along `axis`.
 //   - xnew: Where to evaluate, any shape.
 //
 // Outputs:
-//   - y: The values: y's shape with xnew's in the place of the axis.
+//   - y: The values: y's shape with xnew's in the place of the axis; complex128 when y is complex.
 func InterpolateInterp1dValues(x Array, y Array, xnew Array, opts ...Option) (Outputs, error) {
 	return fnInterpolateInterp1dValues.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"xnew", xnew, rankAsGiven}}, opts)
 }
@@ -13762,21 +13878,14 @@ func InterpolateInterp1dValuesBoundsError(v bool) Option { return With("bounds_e
 // InterpolateInterp1dValuesBoundsErrorNone sets bounds_error to None.
 func InterpolateInterp1dValuesBoundsErrorNone() Option { return With("bounds_error", None()) }
 
-// InterpolateInterp1dValuesFillValue sets fill_value (float|str: give a Value, such as Int, Float, Str, Dict or None): The value outside the places, or 'extrapolate'. One of 'extrapolate'. Default: nan.
+// InterpolateInterp1dValuesFillValue sets fill_value (float|complex|str|tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): The value outside the places, a pair of them (below, above), or 'extrapolate'. Where y is complex it may be too: outside Python a complex number is a row of two, its real part and its imaginary one, and a pair two such rows. One of 'extrapolate'. Default: nan.
 func InterpolateInterp1dValuesFillValue(v Value) Option { return With("fill_value", v) }
 
 // InterpolateInterp1dValuesAssumeSorted sets assume_sorted: x is ascending: it is checked, not sorted. Default: False.
 func InterpolateInterp1dValuesAssumeSorted(v bool) Option { return With("assume_sorted", Bool(v)) }
 
-// InterpolateInterp1dValuesFillValueAbove sets fill_value_above: The value beyond the last place, the second of SciPy's pair of fill values; None is fill_value. Default: None.
-func InterpolateInterp1dValuesFillValueAbove(v float64) Option {
-	return With("fill_value_above", Float(v))
-}
-
-// InterpolateInterp1dValuesFillValueAboveNone sets fill_value_above to None.
-func InterpolateInterp1dValuesFillValueAboveNone() Option {
-	return With("fill_value_above", None())
-}
+// InterpolateInterp1dValuesFillValueAbove sets fill_value_above (float|complex|array|None: give a Value, such as Int, Float, Str, Dict or None): The value beyond the last place, the second of SciPy's pair of fill values, complex where y is; None is fill_value. Default: None.
+func InterpolateInterp1dValuesFillValueAbove(v Value) Option { return With("fill_value_above", v) }
 
 // InterpolateInterp1dValuesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func InterpolateInterp1dValuesDevice(v string) Option { return With("device", Str(v)) }
@@ -13829,20 +13938,20 @@ func InterpolateInterpDeviceNone() Option { return With("device", None()) }
 var fnInterpolateCubicSpline = &function{path: "interpolate.cubic_spline"}
 
 // InterpolateCubicSpline is interpolate.cubic_spline: Fit the cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type): the piecewise cubic whose first and second derivatives are continuous, as a piecewise polynomial (c, x) that ppoly evaluates (its extrapolate='periodic' for a periodic spline). bc_type is the condition at both ends, bc_type_end the one at the last when it differs: 'not-a-knot' (the first two pieces are one cubic), 'periodic' (the first and last value must be equal), 'clamped' (the first derivative is given, zero unless bc_start or bc_end hold its values) or 'natural' (the second derivative, likewise): SciPy's pair ((1, a), (2, b)) is bc_type='clamped', bc_start=a, bc_type_end='natural', bc_end=b. The slopes are the solution of one tridiagonal system for all the curves of y. Computed in float64, the same bits on every device. Example: cubic_spline([0, 1, 2, 3], [0, 1, 8, 27]) gives the pieces of x^3: c[0] is [1, 1, 1].
-// Its arrays: x (F64); y (F64); bcStart (F64, nil: not given); bcEnd (F64, nil: not given).
+// Its arrays: x (F64); y (F64/C128); bcStart (F64/C128, nil: not given); bcEnd (F64/C128, nil: not given).
 // Its options: InterpolateCubicSplineAxis, InterpolateCubicSplineBcType, InterpolateCubicSplineBcTypeEnd, InterpolateCubicSplineDevice.
 // It returns the function's outputs by name: c (data), x (data).
 //
 // Arrays:
 //   - x: The places of the data, (n,).
-//   - y: The values, any rank; n of them along `axis`.
-//   - bc_start: The derivative at the first place of each curve (y's shape without the axis); None
-//     is zero.
-//   - bc_end: The derivative at the last place of each curve; None is zero.
+//   - y: The values, real or complex, any rank; n of them along `axis`.
+//   - bc_start: The derivative at the first place of each curve (y's shape without the axis), real
+//     or complex: where y or a derivative is complex the spline is; None is zero.
+//   - bc_end: The derivative at the last place of each curve, real or complex; None is zero.
 //
 // Outputs:
 //   - c: The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes
-//     without `axis`.
+//     without `axis`; complex128 when y or a derivative is complex.
 //   - x: The breakpoints, (n,).
 func InterpolateCubicSpline(x Array, y Array, bcStart Array, bcEnd Array, opts ...Option) (Outputs, error) {
 	return fnInterpolateCubicSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"bc_start", bcStart, rankAsGiven}, {"bc_end", bcEnd, rankAsGiven}}, opts)
@@ -14020,16 +14129,17 @@ func InterpolateBpolyDeviceNone() Option { return With("device", None()) }
 var fnInterpolatePpolyDerivative = &function{path: "interpolate.ppoly_derivative"}
 
 // InterpolatePpolyDerivative is interpolate.ppoly_derivative: The derivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).derivative(nu): each piece differentiated nu times, one constant piece of zeros where nothing is left. Example: ppoly_derivative([[1], [0], [0]], [0, 1]) has c [[2], [0]], the derivative 2 x of x^2.
-// Its arrays: c (F64); x (F64).
+// Its arrays: c (F64/C128); x (F64).
 // Its options: InterpolatePpolyDerivativeNu, InterpolatePpolyDerivativeDevice.
 // It returns the function's outputs by name: c (data), x (data).
 //
 // Arrays:
-//   - c: The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces.
+//   - c: The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m
+//     pieces.
 //   - x: The breakpoints, (m + 1,), strictly increasing.
 //
 // Outputs:
-//   - c: The coefficients, (max(k - nu, 1), m, ...).
+//   - c: The coefficients, (max(k - nu, 1), m, ...), of c's dtype.
 //   - x: The breakpoints.
 func InterpolatePpolyDerivative(c Array, x Array, opts ...Option) (Outputs, error) {
 	return fnInterpolatePpolyDerivative.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
@@ -14047,16 +14157,17 @@ func InterpolatePpolyDerivativeDeviceNone() Option { return With("device", None(
 var fnInterpolatePpolyAntiderivative = &function{path: "interpolate.ppoly_antiderivative"}
 
 // InterpolatePpolyAntiderivative is interpolate.ppoly_antiderivative: The antiderivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times. The constants are running sums over the pieces in blocks of 512, the same on every device. Example: ppoly_antiderivative([[2, 2]], [0, 1, 2]) has c [[2, 2], [0, 2]], the line 2 x.
-// Its arrays: c (F64); x (F64).
+// Its arrays: c (F64/C128); x (F64).
 // Its options: InterpolatePpolyAntiderivativeNu, InterpolatePpolyAntiderivativeDevice.
 // It returns the function's outputs by name: c (data), x (data).
 //
 // Arrays:
-//   - c: The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces.
+//   - c: The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m
+//     pieces.
 //   - x: The breakpoints, (m + 1,), strictly increasing.
 //
 // Outputs:
-//   - c: The coefficients, (k + nu, m, ...).
+//   - c: The coefficients, (k + nu, m, ...), of c's dtype.
 //   - x: The breakpoints.
 func InterpolatePpolyAntiderivative(c Array, x Array, opts ...Option) (Outputs, error) {
 	return fnInterpolatePpolyAntiderivative.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
@@ -14074,16 +14185,17 @@ func InterpolatePpolyAntiderivativeDeviceNone() Option { return With("device", N
 var fnInterpolatePpolyIntegrate = &function{path: "interpolate.ppoly_integrate"}
 
 // InterpolatePpolyIntegrate is interpolate.ppoly_integrate: The integral of a piecewise polynomial between a and b, SciPy's PPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. Example: ppoly_integrate([[1], [0]], [0, 1], 0, 1) is 1/2, the integral of x.
-// Its arrays: c (F64); x (F64).
+// Its arrays: c (F64/C128); x (F64).
 // Its options: InterpolatePpolyIntegrateA, InterpolatePpolyIntegrateB, InterpolatePpolyIntegrateExtrapolate, InterpolatePpolyIntegrateDevice.
 // It returns the function's outputs by name: integral (data).
 //
 // Arrays:
-//   - c: The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces.
+//   - c: The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m
+//     pieces.
 //   - x: The breakpoints, (m + 1,), strictly increasing.
 //
 // Outputs:
-//   - integral: The integral, c's shape from its third axis on.
+//   - integral: The integral, c's shape from its third axis on, of c's dtype.
 func InterpolatePpolyIntegrate(c Array, x Array, opts ...Option) (Outputs, error) {
 	return fnInterpolatePpolyIntegrate.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
 }
@@ -14285,16 +14397,16 @@ func InterpolateBpolyIntegrateDeviceNone() Option { return With("device", None()
 var fnInterpolatePieceCoefficients = &function{path: "interpolate.piece_coefficients"}
 
 // InterpolatePieceCoefficients is interpolate.piece_coefficients: The coefficients and breakpoints of a piecewise polynomial, checked and laid out as ppoly and bpoly take them: what SciPy's PPoly(c, x, axis=axis) and BPoly do when they are made. c holds the k powers along `axis` and the m pieces along the axis after it; the answer has the two in front. Example: piece_coefficients([[[1], [0]], [[2], [5]]], [0, 1], axis=1) has c of shape (2, 1, 2): [[[1, 2]], [[0, 5]]].
-// Its arrays: c (F64); x (F64).
+// Its arrays: c (F64/C128); x (F64).
 // Its options: InterpolatePieceCoefficientsAxis, InterpolatePieceCoefficientsDevice.
 // It returns the function's outputs by name: c (data), x (data).
 //
 // Arrays:
-//   - c: The coefficients, (..., k, m, ...), k at `axis`.
+//   - c: The coefficients, real or complex, (..., k, m, ...), k at `axis`.
 //   - x: The breakpoints, (m + 1,), strictly increasing.
 //
 // Outputs:
-//   - c: The coefficients, (k, m, ...).
+//   - c: The coefficients, (k, m, ...), of c's dtype.
 //   - x: The breakpoints.
 func InterpolatePieceCoefficients(c Array, x Array, opts ...Option) (Outputs, error) {
 	return fnInterpolatePieceCoefficients.call([]fnArray{{"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
@@ -14312,17 +14424,17 @@ func InterpolatePieceCoefficientsDeviceNone() Option { return With("device", Non
 var fnInterpolateSplineCoefficients = &function{path: "interpolate.spline_coefficients"}
 
 // InterpolateSplineCoefficients is interpolate.spline_coefficients: The knots, coefficients and degree of a spline, checked and laid out as bspline takes them: what SciPy's BSpline(t, c, k, axis=axis) does when it is made. The answer has the coefficients' own axis in front. Example: spline_coefficients([0, 1, 2], [[1, 2], [3, 4]], 0, axis=1) has c [[1, 3], [2, 4]].
-// Its arrays: t (F64); c (F64).
+// Its arrays: t (F64); c (F64/C128).
 // Its options: InterpolateSplineCoefficientsK, InterpolateSplineCoefficientsAxis, InterpolateSplineCoefficientsDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data).
 //
 // Arrays:
 //   - t: The knots, (n + k + 1,), non-decreasing.
-//   - c: The coefficients, n or more along `axis`.
+//   - c: The coefficients, real or complex, n or more along `axis`.
 //
 // Outputs:
 //   - t: The knots.
-//   - c: The coefficients, their own axis first.
+//   - c: The coefficients, their own axis first, of c's dtype.
 //   - k: The degree.
 func InterpolateSplineCoefficients(t Array, c Array, opts ...Option) (Outputs, error) {
 	return fnInterpolateSplineCoefficients.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
@@ -14352,7 +14464,9 @@ var fnInterpolateLinearNdInterpolator = &function{path: "interpolate.linear_nd_i
 //   - values: The values there, (n, ...).
 //   - xi: The points asked for: one array (..., D), or a tuple of D coordinate arrays that
 //     broadcast against one another.
-//   - simplices: The triangulation that a fit answered, or None to make it in this call.
+//   - simplices: The triangulation that a fit answered, or None to make it in this call. In the
+//     plane a triangle of your own whose corners are on one line holds no point: a point there is
+//     read in the triangle beside it.
 //   - neighbors: The simplices beside each one, as the fit answered them.
 //
 // Outputs:
@@ -14390,7 +14504,7 @@ var fnInterpolateCloughTocher2dInterpolator = &function{path: "interpolate.cloug
 
 // InterpolateCloughTocher2dInterpolator is interpolate.clough_tocher_2d_interpolator: The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (linear_nd_interpolator says which). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what clough_tocher_2d_fit answers for these data: with them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.
 // Its arrays: points (F64); values (F64); xi (F64, or several as Coordinates(x, y)); simplices (I64, nil: not given); neighbors (I64, nil: not given); gradients (F64, nil: not given).
-// Its options: InterpolateCloughTocher2dInterpolatorFillValue, InterpolateCloughTocher2dInterpolatorTol, InterpolateCloughTocher2dInterpolatorMaxiter, InterpolateCloughTocher2dInterpolatorRescale, InterpolateCloughTocher2dInterpolatorSimplexTolerance, InterpolateCloughTocher2dInterpolatorDevice.
+// Its options: InterpolateCloughTocher2dInterpolatorFillValue, InterpolateCloughTocher2dInterpolatorTol, InterpolateCloughTocher2dInterpolatorMaxiter, InterpolateCloughTocher2dInterpolatorRescale, InterpolateCloughTocher2dInterpolatorSimplexTolerance, InterpolateCloughTocher2dInterpolatorGradient, InterpolateCloughTocher2dInterpolatorDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
@@ -14398,13 +14512,16 @@ var fnInterpolateCloughTocher2dInterpolator = &function{path: "interpolate.cloug
 //   - values: The values there, (n, ...).
 //   - xi: The points asked for: one array (..., 2), or a tuple of the two coordinate arrays, which
 //     broadcast against each other.
-//   - simplices: The triangulation that a fit answered, or None to make it in this call.
+//   - simplices: The triangulation that a fit answered, or None to make it in this call. In the
+//     plane a triangle of your own whose corners are on one line holds no point: a point there is
+//     read in the triangle beside it.
 //   - neighbors: The simplices beside each one, as the fit answered them.
 //   - gradients: The slopes at the points, (n, ..., 2), as the fit answered them.
 //
 // Outputs:
 //   - y: The values: xi's shape without its last axis, then values' from its second axis on;
-//     fill_value (NaN when none is given) outside the points' convex hull or at a NaN.
+//     fill_value (NaN when none is given) outside the points' convex hull or at a NaN. With
+//     gradient their derivatives, a last axis of 2 behind those.
 func InterpolateCloughTocher2dInterpolator(points Array, values Array, xi Array, simplices Array, neighbors Array, gradients Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 6)
 	arrays_ = append(arrays_, fnArray{"points", points, rankAsGiven})
@@ -14433,6 +14550,11 @@ func InterpolateCloughTocher2dInterpolatorRescale(v bool) Option { return With("
 // InterpolateCloughTocher2dInterpolatorSimplexTolerance sets simplex_tolerance: How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept. Default: 1.0.
 func InterpolateCloughTocher2dInterpolatorSimplexTolerance(v float64) Option {
 	return With("simplex_tolerance", Float(v))
+}
+
+// InterpolateCloughTocher2dInterpolatorGradient sets gradient: Answer the derivatives of the values along the two coordinates of xi in place of the values, 0 outside the points' convex hull or at a NaN. Default: False.
+func InterpolateCloughTocher2dInterpolatorGradient(v bool) Option {
+	return With("gradient", Bool(v))
 }
 
 // InterpolateCloughTocher2dInterpolatorDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -14927,7 +15049,7 @@ func InterpolateRbfDeviceNone() Option { return With("device", None()) }
 var fnInterpolatePpolyFromSpline = &function{path: "interpolate.ppoly_from_spline"}
 
 // InterpolatePpolyFromSpline is interpolate.ppoly_from_spline: A spline (t, c, k) as a piecewise polynomial (c, x) that ppoly evaluates, SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].
-// Its arrays: t (F64); c (F64).
+// Its arrays: t (F64); c (F64/C128).
 // Its options: InterpolatePpolyFromSplineK, InterpolatePpolyFromSplineDevice.
 // It returns the InterpolatePPoly that holds its outputs (Array("c")).
 //
@@ -14937,7 +15059,7 @@ var fnInterpolatePpolyFromSpline = &function{path: "interpolate.ppoly_from_splin
 //     item of Python's tck).
 //
 // Outputs:
-//   - c: The coefficients, (k + 1, m, ...), the highest power first.
+//   - c: The coefficients, (k + 1, m, ...), the highest power first, of the spline's own dtype.
 //   - x: The breakpoints, (m + 1,).
 func InterpolatePpolyFromSpline(t Array, c Array, opts ...Option) (InterpolatePPoly, error) {
 	answer_, err_ := fnInterpolatePpolyFromSpline.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
@@ -14960,17 +15082,17 @@ func InterpolatePpolyFromSplineDeviceNone() Option { return With("device", None(
 var fnInterpolateBspline = &function{path: "interpolate.bspline"}
 
 // InterpolateBspline is interpolate.bspline: Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k (at most 15) over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.
-// Its arrays: t (F64); c (F64); x (F64).
+// Its arrays: t (F64); c (F64/C128); x (F64).
 // Its options: InterpolateBsplineK, InterpolateBsplineNu, InterpolateBsplineExtrapolate, InterpolateBsplineAxis, InterpolateBsplineDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
 //   - t: The knots, (n + k + 1,), non-decreasing.
-//   - c: The coefficients, n or more along the first axis.
+//   - c: The coefficients, real or complex, n or more along the first axis.
 //   - x: Where to evaluate, any shape.
 //
 // Outputs:
-//   - y: The values: x's shape, then c's from its second axis on.
+//   - y: The values: x's shape, then c's from its second axis on, of c's dtype.
 func InterpolateBspline(t Array, c Array, x Array, opts ...Option) (Outputs, error) {
 	return fnInterpolateBspline.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
 }
@@ -15030,7 +15152,7 @@ func InterpolateSplevDeviceNone() Option { return With("device", None()) }
 var fnInterpolateSplder = &function{path: "interpolate.splder"}
 
 // InterpolateSplder is interpolate.splder: The spline that is the derivative of order n of a spline, SciPy's splder(tck, n): (t, c, k - n), c padded with zeros to the knots' length as FITPACK's are. ValueError when n is above k or a knot is repeated too often for the derivative to exist. Example: the derivative of t = [0, 0, 1, 1], c = [0, 1], k = 1 is t = [0, 1], c = [1, 0], k = 0.
-// Its arrays: t (F64); c (F64).
+// Its arrays: t (F64); c (F64/C128).
 // Its options: InterpolateSplderK, InterpolateSplderN, InterpolateSplderDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data).
 //
@@ -15041,7 +15163,7 @@ var fnInterpolateSplder = &function{path: "interpolate.splder"}
 //
 // Outputs:
 //   - t: The knots.
-//   - c: The coefficients, padded to the knots' length.
+//   - c: The coefficients, padded to the knots' length, of c's dtype.
 //   - k: The degree.
 func InterpolateSplder(t Array, c Array, opts ...Option) (Outputs, error) {
 	return fnInterpolateSplder.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
@@ -15062,7 +15184,7 @@ func InterpolateSplderDeviceNone() Option { return With("device", None()) }
 var fnInterpolateSplantider = &function{path: "interpolate.splantider"}
 
 // InterpolateSplantider is interpolate.splantider: The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), k + n at most 15, c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. Example: the antiderivative of t = [0, 1], c = [1], k = 0 is t = [0, 0, 1, 1], c = [0, 1, 1, 1], k = 1.
-// Its arrays: t (F64); c (F64).
+// Its arrays: t (F64); c (F64/C128).
 // Its options: InterpolateSplantiderK, InterpolateSplantiderN, InterpolateSplantiderDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data).
 //
@@ -15073,7 +15195,7 @@ var fnInterpolateSplantider = &function{path: "interpolate.splantider"}
 //
 // Outputs:
 //   - t: The knots.
-//   - c: The coefficients, padded to the knots' length.
+//   - c: The coefficients, padded to the knots' length, of c's dtype.
 //   - k: The degree.
 func InterpolateSplantider(t Array, c Array, opts ...Option) (Outputs, error) {
 	return fnInterpolateSplantider.call([]fnArray{{"t", t, rankAsGiven}, {"c", c, rankAsGiven}}, opts)
@@ -15094,7 +15216,7 @@ func InterpolateSplantiderDeviceNone() Option { return With("device", None()) }
 var fnInterpolateSplint = &function{path: "interpolate.splint"}
 
 // InterpolateSplint is interpolate.splint: The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). The degree is at most 14. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.
-// Its arrays: t (F64); c (F64).
+// Its arrays: t (F64); c (F64/C128).
 // Its options: InterpolateSplintA, InterpolateSplintB, InterpolateSplintK, InterpolateSplintFullOutput, InterpolateSplintExtrapolate, InterpolateSplintDevice.
 // It returns the function's outputs by name: integral (data), wrk (data).
 //
@@ -15104,7 +15226,7 @@ var fnInterpolateSplint = &function{path: "interpolate.splint"}
 //     item of Python's tck).
 //
 // Outputs:
-//   - integral: The integral, c's shape from its second axis on.
+//   - integral: The integral, c's shape from its second axis on, of c's dtype.
 //   - wrk: With full_output: the integral of each B-spline, so that the sum of c times these is the
 //     integral; the last k + 1 of the knots' length are 0.
 func InterpolateSplint(t Array, c Array, opts ...Option) (Outputs, error) {
@@ -15266,22 +15388,23 @@ func InterpolateBsplineDesignMatrixDeviceNone() Option { return With("device", N
 var fnInterpolateMakeInterpSpline = &function{path: "interpolate.make_interp_spline"}
 
 // InterpolateMakeInterpSpline is interpolate.make_interp_spline: The spline of degree k through data, SciPy's make_interp_spline(x, y, k, t, bc_type, axis), as t, c and k. Without t the knots are the data sites with SciPy's 'not-a-knot' choice (the sites for odd k, their middles for even k, a few left out at the ends), or every site where derivatives are given at the ends. bc_type is None, 'not-a-knot', 'clamped' (first derivative zero) or 'natural' (second derivative zero) at both ends, bc_type_end the one at the last when it differs; other conditions are given as deriv_l_ords, the orders at the first site, with deriv_l_vals, their values, a row an order, and deriv_r_ords and deriv_r_vals at the last (SciPy's list of (order, value) pairs). 'periodic' at both ends gives a spline whose derivatives up to the (k - 1)-th agree at the two ends (the first and last value of y must agree, and t is chosen); evaluate it with bspline(..., extrapolate='periodic'). The collocation equations are solved by banded LU, float64, the same bits on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0, 1, 4, 9], 2) is x^2: c is [0, 0, 4.5, 9] on the knots [0, 0, 0, 1.5, 3, 3, 3].
-// Its arrays: x (F64); y (F64); t (F64, nil: not given); derivLOrds (F64, nil: not given); derivLVals (F64, nil: not given); derivROrds (F64, nil: not given); derivRVals (F64, nil: not given).
+// Its arrays: x (F64); y (F64/C128); t (F64, nil: not given); derivLOrds (F64, nil: not given); derivLVals (F64/C128, nil: not given); derivROrds (F64, nil: not given); derivRVals (F64/C128, nil: not given).
 // Its options: InterpolateMakeInterpSplineK, InterpolateMakeInterpSplineBcType, InterpolateMakeInterpSplineAxis, InterpolateMakeInterpSplineCheckFinite, InterpolateMakeInterpSplineBcTypeEnd, InterpolateMakeInterpSplineDevice.
 // It returns the InterpolateBSpline that holds its outputs (Array("c")).
 //
 // Arrays:
 //   - x: The data sites, (m,), strictly increasing.
-//   - y: The data.
+//   - y: The data, real or complex.
 //   - t: The knots; None chooses them.
 //   - deriv_l_ords: The orders of the derivatives given at the first site.
-//   - deriv_l_vals: Their values, a row an order: y's shape without the axis.
+//   - deriv_l_vals: Their values, a row an order: y's shape without the axis, real or complex;
+//     where y or a derivative is complex the spline is.
 //   - deriv_r_ords: The orders of the derivatives given at the last site.
-//   - deriv_r_vals: Their values.
+//   - deriv_r_vals: Their values, real or complex.
 //
 // Outputs:
 //   - t: The knots.
-//   - c: The coefficients, (n, ...), then y's axes without `axis`.
+//   - c: The coefficients, (n, ...), then y's axes without `axis`; complex128 when y is complex.
 //   - k: The degree.
 func InterpolateMakeInterpSpline(x Array, y Array, t Array, derivLOrds Array, derivLVals Array, derivROrds Array, derivRVals Array, opts ...Option) (InterpolateBSpline, error) {
 	answer_, err_ := fnInterpolateMakeInterpSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"t", t, rankAsGiven}, {"deriv_l_ords", derivLOrds, rankAsGiven}, {"deriv_l_vals", derivLVals, rankAsGiven}, {"deriv_r_ords", derivROrds, rankAsGiven}, {"deriv_r_vals", derivRVals, rankAsGiven}}, opts)
@@ -15322,19 +15445,19 @@ func InterpolateMakeInterpSplineDeviceNone() Option { return With("device", None
 var fnInterpolateMakeLsqSpline = &function{path: "interpolate.make_lsq_spline"}
 
 // InterpolateMakeLsqSpline is interpolate.make_lsq_spline: The least-squares spline of degree k on given knots, SciPy's make_lsq_spline(x, y, t, k, w, axis, check_finite, method), as t, c and k: the coefficients that make the sum of (w (y - s(x)))^2 least. method='qr', the default, turns the banded observation matrix into its triangular factor by Givens rotations; 'norm-eq' solves the normal equations by banded Cholesky, which costs less and loses twice the digits of the problem's condition number. x must be strictly increasing and every B-spline must hold a data site of its own, of a weight above 0 (LinAlgError). Float64, the same bits on every device. Example: make_lsq_spline([0, 1, 2], [0, 1, 5], [0, 0, 2, 2], 1) has c [-0.5, 4.5], the line 2.5 x - 0.5.
-// Its arrays: x (F64); y (F64); t (F64); w (F64, nil: not given).
+// Its arrays: x (F64); y (F64/C128); t (F64); w (F64, nil: not given).
 // Its options: InterpolateMakeLsqSplineK, InterpolateMakeLsqSplineAxis, InterpolateMakeLsqSplineCheckFinite, InterpolateMakeLsqSplineMethod, InterpolateMakeLsqSplineDevice.
 // It returns the InterpolateBSpline that holds its outputs (Array("c")).
 //
 // Arrays:
 //   - x: The data sites, (m,), strictly increasing.
-//   - y: The data.
+//   - y: The data, real or complex.
 //   - t: The knots, (n + k + 1,), the ends k + 1 times.
 //   - w: The weights, (m,); None is ones.
 //
 // Outputs:
 //   - t: The knots.
-//   - c: The coefficients, (n, ...), then y's axes without `axis`.
+//   - c: The coefficients, (n, ...), then y's axes without `axis`; complex128 when y is complex.
 //   - k: The degree.
 func InterpolateMakeLsqSpline(x Array, y Array, t Array, w Array, opts ...Option) (InterpolateBSpline, error) {
 	answer_, err_ := fnInterpolateMakeLsqSpline.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"t", t, rankAsGiven}, {"w", w, rankAsGiven}}, opts)
@@ -21302,7 +21425,8 @@ var fnManifoldSpectralEmbedding = &function{path: "manifold.spectral_embedding"}
 // Arrays:
 //   - A: Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix
 //     ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the
-//     member's COO triples).
+//     member's COO triples). A precomputed affinity that is not symmetric is averaged with its
+//     transpose, with a warning.
 //
 // Outputs:
 //   - embedding: The embedding, n_samples x n_components, float32.
@@ -24205,10 +24329,10 @@ func MetricsRankingReportDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsLogLoss = &function{path: "metrics.log_loss"}
 
-// MetricsLogLoss is metrics.log_loss: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes.
+// MetricsLogLoss is metrics.log_loss: Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label. The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes. Probabilities are read as float32 and clipped to [2**-23, 1 - 2**-23], as scikit-learn clips float32 ones.
 // Its arrays: yTrue (labels); yProba (F32); sampleWeight (F32, nil: not given); labels (labels, nil: not given).
 // Its options: MetricsLogLossNormalize, MetricsLogLossNumericMode, MetricsLogLossDevice.
-// It returns the function's outputs by name: loss (scalar).
+// It returns the function's outputs by name: loss (data).
 //
 // Arrays:
 //   - y_true: The true labels, one per sample.
@@ -24218,7 +24342,8 @@ var fnMetricsLogLoss = &function{path: "metrics.log_loss"}
 //   - sample_weight: One weight per sample; None weighs every sample 1.
 //
 // Outputs:
-//   - loss: The log loss.
+//   - loss: The log loss (a float). A UserWarning notice when the rows of y_proba do not sum to
+//     one.
 func MetricsLogLoss(yTrue Array, yProba Array, sampleWeight Array, labels Array, opts ...Option) (Outputs, error) {
 	return fnMetricsLogLoss.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_proba", yProba, rank1or2}, {"sample_weight", sampleWeight, 1}, {"labels", labels, rank1or2}}, opts)
 }
@@ -24240,7 +24365,7 @@ func MetricsLogLossDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsAccuracyScore = &function{path: "metrics.accuracy_score"}
 
-// MetricsAccuracyScore is metrics.accuracy_score: Fraction (or count) of correct labels (scikit-learn's accuracy_score).
+// MetricsAccuracyScore is metrics.accuracy_score: Fraction (or count) of correct labels (scikit-learn's accuracy_score). Multilabel targets are two matrices of samples x labels of 0 and 1: a sample is correct when every label of it is.
 // Its arrays: yTrue (labels); yPred (labels); sampleWeight (F32, nil: not given).
 // Its options: MetricsAccuracyScoreNormalize, MetricsAccuracyScoreNumericMode, MetricsAccuracyScoreDevice.
 // It returns the function's outputs by name: score (data).
@@ -24252,7 +24377,8 @@ var fnMetricsAccuracyScore = &function{path: "metrics.accuracy_score"}
 //
 // Outputs:
 //   - score: The accuracy (a float); with normalize=False the match count (Python's int: int64,
-//     unweighted integer or str labels; a float for float labels) or the summed weight (a float).
+//     unweighted integer or str labels; a float for float labels and multilabel targets) or the
+//     summed weight (a float).
 func MetricsAccuracyScore(yTrue Array, yPred Array, sampleWeight Array, opts ...Option) (Outputs, error) {
 	return fnMetricsAccuracyScore.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_pred", yPred, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
 }
@@ -24312,7 +24438,7 @@ func MetricsConfusionMatrixDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsPrecisionScore = &function{path: "metrics.precision_score"}
 
-// MetricsPrecisionScore is metrics.precision_score: Precision (scikit-learn's precision_score).
+// MetricsPrecisionScore is metrics.precision_score: Precision (scikit-learn's precision_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 // Its arrays: yTrue (labels); yPred (labels); labels (labels, nil: not given); sampleWeight (F32, nil: not given).
 // Its options: MetricsPrecisionScorePosLabel, MetricsPrecisionScoreAverage, MetricsPrecisionScoreZeroDivision, MetricsPrecisionScoreNumericMode, MetricsPrecisionScoreDevice.
 // It returns the function's outputs by name: score (data).
@@ -24334,7 +24460,7 @@ func MetricsPrecisionScore(yTrue Array, yPred Array, labels Array, sampleWeight 
 // MetricsPrecisionScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of average='binary' (an int or a str, as the labels). Default: 1.
 func MetricsPrecisionScorePosLabel(v Value) Option { return With("pos_label", v) }
 
-// MetricsPrecisionScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel). One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
+// MetricsPrecisionScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores. One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
 func MetricsPrecisionScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsPrecisionScoreAverageNone sets average to None.
@@ -24357,7 +24483,7 @@ func MetricsPrecisionScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsRecallScore = &function{path: "metrics.recall_score"}
 
-// MetricsRecallScore is metrics.recall_score: Recall (scikit-learn's recall_score).
+// MetricsRecallScore is metrics.recall_score: Recall (scikit-learn's recall_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 // Its arrays: yTrue (labels); yPred (labels); labels (labels, nil: not given); sampleWeight (F32, nil: not given).
 // Its options: MetricsRecallScorePosLabel, MetricsRecallScoreAverage, MetricsRecallScoreZeroDivision, MetricsRecallScoreNumericMode, MetricsRecallScoreDevice.
 // It returns the function's outputs by name: score (data).
@@ -24378,7 +24504,7 @@ func MetricsRecallScore(yTrue Array, yPred Array, labels Array, sampleWeight Arr
 // MetricsRecallScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of average='binary' (an int or a str, as the labels). Default: 1.
 func MetricsRecallScorePosLabel(v Value) Option { return With("pos_label", v) }
 
-// MetricsRecallScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel). One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
+// MetricsRecallScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores. One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
 func MetricsRecallScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsRecallScoreAverageNone sets average to None.
@@ -24401,7 +24527,7 @@ func MetricsRecallScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsF1Score = &function{path: "metrics.f1_score"}
 
-// MetricsF1Score is metrics.f1_score: F1 score (scikit-learn's f1_score).
+// MetricsF1Score is metrics.f1_score: F1 score (scikit-learn's f1_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 // Its arrays: yTrue (labels); yPred (labels); labels (labels, nil: not given); sampleWeight (F32, nil: not given).
 // Its options: MetricsF1ScorePosLabel, MetricsF1ScoreAverage, MetricsF1ScoreZeroDivision, MetricsF1ScoreNumericMode, MetricsF1ScoreDevice.
 // It returns the function's outputs by name: score (data).
@@ -24422,7 +24548,7 @@ func MetricsF1Score(yTrue Array, yPred Array, labels Array, sampleWeight Array, 
 // MetricsF1ScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of average='binary' (an int or a str, as the labels). Default: 1.
 func MetricsF1ScorePosLabel(v Value) Option { return With("pos_label", v) }
 
-// MetricsF1ScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel). One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
+// MetricsF1ScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores. One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
 func MetricsF1ScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsF1ScoreAverageNone sets average to None.
@@ -24445,7 +24571,7 @@ func MetricsF1ScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsRocAucScore = &function{path: "metrics.roc_auc_score"}
 
-// MetricsRocAucScore is metrics.roc_auc_score: Area under the ROC curve (scikit-learn's roc_auc_score).
+// MetricsRocAucScore is metrics.roc_auc_score: Area under the ROC curve (scikit-learn's roc_auc_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one score a label.
 // Its arrays: yTrue (labels); yScore (F32); sampleWeight (F32, nil: not given); labels (labels, nil: not given).
 // Its options: MetricsRocAucScoreAverage, MetricsRocAucScoreMaxFpr, MetricsRocAucScoreMultiClass, MetricsRocAucScoreNumericMode, MetricsRocAucScoreDevice.
 // It returns the function's outputs by name: score (data).
@@ -24459,20 +24585,21 @@ var fnMetricsRocAucScore = &function{path: "metrics.roc_auc_score"}
 //
 // Outputs:
 //   - score: The area under the ROC curve: a float (a binary target's too, whatever average; NaN
-//     with a one-class notice), or with ovr and average=None the per-class floats. One notice 'Only
-//     one class is present in y_true. ROC AUC score is not defined in that case.'
-//     (UndefinedMetricWarning) per class or class pair without both labels.
+//     with a one-class notice), or with average=None the per-class (ovr) or per-label floats. One
+//     notice 'Only one class is present in y_true. ROC AUC score is not defined in that case.'
+//     (UndefinedMetricWarning) per class, class pair or label without both classes (one for
+//     average='samples').
 func MetricsRocAucScore(yTrue Array, yScore Array, sampleWeight Array, labels Array, opts ...Option) (Outputs, error) {
 	return fnMetricsRocAucScore.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_score", yScore, rank1or2}, {"sample_weight", sampleWeight, 1}, {"labels", labels, rank1or2}}, opts)
 }
 
-// MetricsRocAucScoreAverage sets average: 'macro', 'micro' (ovr), 'weighted' or None (the per-class scores, ovr). One of 'micro', 'macro', 'weighted', 'samples'. Default: 'macro'.
+// MetricsRocAucScoreAverage sets average: 'macro', 'micro' (ovr), 'weighted' or None (the per-class scores, ovr); for multilabel targets over the labels, or with 'samples' over the samples. One of 'micro', 'macro', 'weighted', 'samples'. Default: 'macro'.
 func MetricsRocAucScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsRocAucScoreAverageNone sets average to None.
 func MetricsRocAucScoreAverageNone() Option { return With("average", None()) }
 
-// MetricsRocAucScoreMaxFpr sets max_fpr: The partial AUC's upper false positive rate (binary targets), in (0, 1]. Default: None.
+// MetricsRocAucScoreMaxFpr sets max_fpr: The partial AUC's upper false positive rate (binary and multilabel targets), in (0, 1]. Default: None.
 func MetricsRocAucScoreMaxFpr(v float64) Option { return With("max_fpr", Float(v)) }
 
 // MetricsRocAucScoreMaxFprNone sets max_fpr to None.
@@ -24765,22 +24892,31 @@ func MetricsRandScoreDeviceNone() Option { return With("device", None()) }
 var fnMetricsSilhouetteSamples = &function{path: "metrics.silhouette_samples"}
 
 // MetricsSilhouetteSamples is metrics.silhouette_samples: Silhouette coefficient of each sample (scikit-learn's silhouette_samples).
-// Its arrays: x (F32); labels (labels).
-// Its options: MetricsSilhouetteSamplesMetric, MetricsSilhouetteSamplesChunksize, MetricsSilhouetteSamplesDevice.
+// Its arrays: x (F32); labels (labels); w (F32, nil: not given); v (F32, nil: not given); vI (F32, nil: not given).
+// Its options: MetricsSilhouetteSamplesMetric, MetricsSilhouetteSamplesP, MetricsSilhouetteSamplesChunksize, MetricsSilhouetteSamplesDevice.
 // It returns the function's outputs by name: samples (array).
 //
 // Arrays:
 //   - X: The samples the labels belong to, one row each.
 //   - labels: The cluster of each sample.
+//   - w: The weight of each column of X, for the metrics that take weights (every one but
+//     'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+//   - V: The variance of each column, for 'seuclidean'. None: the variances of the scored rows
+//     (ddof 1).
+//   - VI: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of
+//     the scored rows (ddof 1).
 //
 // Outputs:
 //   - samples: The silhouette coefficient of each row (float32).
-func MetricsSilhouetteSamples(x Array, labels Array, opts ...Option) (Outputs, error) {
-	return fnMetricsSilhouetteSamples.call([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}}, opts)
+func MetricsSilhouetteSamples(x Array, labels Array, w Array, v Array, vI Array, opts ...Option) (Outputs, error) {
+	return fnMetricsSilhouetteSamples.call([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}, {"w", w, 1}, {"V", v, 1}, {"VI", vI, 2}}, opts)
 }
 
-// MetricsSilhouetteSamplesMetric sets metric: 'euclidean' (or 'l2', the same distance). One of 'euclidean', 'l2'. Default: 'euclidean'.
+// MetricsSilhouetteSamplesMetric sets metric: The distance between two rows of X, by scikit-learn's names: 'euclidean' (the default; 'l2' the same), 'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming' ('matching'), 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine' or 'nan_euclidean' (X holds no NaN, so it is 'euclidean'); or 'precomputed': X is the square matrix of the distances, not negative, with a zero diagonal. 'seuclidean', 'mahalanobis' and every metric given w hold the n x n distances in memory; the others do not. One of 'euclidean', 'l2', 'nan_euclidean', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming', 'matching', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine', 'precomputed'. Default: 'euclidean'.
 func MetricsSilhouetteSamplesMetric(v string) Option { return With("metric", Str(v)) }
+
+// MetricsSilhouetteSamplesP sets p (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The power of 'minkowski', above 0 (None: 2). Refused with any other metric. Default: None.
+func MetricsSilhouetteSamplesP(v Value) Option { return With("p", v) }
 
 // MetricsSilhouetteSamplesChunksize sets chunksize: Rows per distance block (None: 40000). Default: None.
 func MetricsSilhouetteSamplesChunksize(v int64) Option { return With("chunksize", Int(v)) }
@@ -24797,34 +24933,40 @@ func MetricsSilhouetteSamplesDeviceNone() Option { return With("device", None())
 var fnMetricsSilhouetteScore = &function{path: "metrics.silhouette_score"}
 
 // MetricsSilhouetteScore is metrics.silhouette_score: Mean silhouette coefficient (scikit-learn's silhouette_score).
-// Its arrays: x (F32); labels (labels).
-// Its options: MetricsSilhouetteScoreMetric, MetricsSilhouetteScoreSampleSize, MetricsSilhouetteScoreRandomState, MetricsSilhouetteScoreChunksize, MetricsSilhouetteScoreDevice.
+// Its arrays: x (F32); labels (labels); w (F32, nil: not given); v (F32, nil: not given); vI (F32, nil: not given).
+// Its options: MetricsSilhouetteScoreMetric, MetricsSilhouetteScoreSampleSize, MetricsSilhouetteScoreRandomState, MetricsSilhouetteScoreP, MetricsSilhouetteScoreChunksize, MetricsSilhouetteScoreDevice.
 // It returns the function's outputs by name: score (scalar).
 //
 // Arrays:
 //   - X: The samples the labels belong to, one row each.
 //   - labels: The cluster of each sample.
+//   - w: The weight of each column of X, for the metrics that take weights (every one but
+//     'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+//   - V: The variance of each column, for 'seuclidean'. None: the variances of the scored rows
+//     (ddof 1).
+//   - VI: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of
+//     the scored rows (ddof 1).
 //
 // Outputs:
 //   - score: The mean silhouette coefficient.
-func MetricsSilhouetteScore(x Array, labels Array, opts ...Option) (Outputs, error) {
-	return fnMetricsSilhouetteScore.call([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}}, opts)
+func MetricsSilhouetteScore(x Array, labels Array, w Array, v Array, vI Array, opts ...Option) (Outputs, error) {
+	return fnMetricsSilhouetteScore.call([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}, {"w", w, 1}, {"V", v, 1}, {"VI", vI, 2}}, opts)
 }
 
-// MetricsSilhouetteScoreMetric sets metric: 'euclidean' (or 'l2', the same distance). One of 'euclidean', 'l2'. Default: 'euclidean'.
+// MetricsSilhouetteScoreMetric sets metric: The distance between two rows of X, by scikit-learn's names: 'euclidean' (the default; 'l2' the same), 'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming' ('matching'), 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine' or 'nan_euclidean' (X holds no NaN, so it is 'euclidean'); or 'precomputed': X is the square matrix of the distances, not negative, with a zero diagonal. 'seuclidean', 'mahalanobis' and every metric given w hold the n x n distances in memory; the others do not. One of 'euclidean', 'l2', 'nan_euclidean', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming', 'matching', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine', 'precomputed'. Default: 'euclidean'.
 func MetricsSilhouetteScoreMetric(v string) Option { return With("metric", Str(v)) }
 
-// MetricsSilhouetteScoreSampleSize sets sample_size: Must be None: subsample X yourself. Default: None.
+// MetricsSilhouetteScoreSampleSize sets sample_size: Score this many rows drawn without replacement (all of them where X has fewer), the rows that resample.resample(X, labels, replace=False, n_samples=sample_size, random_state=random_state) draws. None (the default): every row. Default: None.
 func MetricsSilhouetteScoreSampleSize(v int64) Option { return With("sample_size", Int(v)) }
 
 // MetricsSilhouetteScoreSampleSizeNone sets sample_size to None.
 func MetricsSilhouetteScoreSampleSizeNone() Option { return With("sample_size", None()) }
 
-// MetricsSilhouetteScoreRandomState sets random_state: Must be None: subsample X yourself. Default: None.
-func MetricsSilhouetteScoreRandomState(v int64) Option { return With("random_state", Int(v)) }
+// MetricsSilhouetteScoreRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the drawn sample. None is a fixed seed (0), so a call always answers the same, where scikit-learn draws anew; a seed draws other rows than scikit-learn's generator does. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func MetricsSilhouetteScoreRandomState(v Value) Option { return With("random_state", v) }
 
-// MetricsSilhouetteScoreRandomStateNone sets random_state to None.
-func MetricsSilhouetteScoreRandomStateNone() Option { return With("random_state", None()) }
+// MetricsSilhouetteScoreP sets p (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The power of 'minkowski', above 0 (None: 2). Refused with any other metric. Default: None.
+func MetricsSilhouetteScoreP(v Value) Option { return With("p", v) }
 
 // MetricsSilhouetteScoreChunksize sets chunksize: Rows per distance block (None: 40000). Default: None.
 func MetricsSilhouetteScoreChunksize(v int64) Option { return With("chunksize", Int(v)) }
@@ -24961,8 +25103,9 @@ var fnMetricsClassificationReport = &function{path: "metrics.classification_repo
 //     formats it (column widths, digits=, the support column, the accuracy / micro avg, macro avg
 //     and weighted avg rows). output_dict=True: the report as a dict: one entry per row label
 //     (target_names as str, or str(label)), then 'accuracy' (a float; 'micro avg' instead when
-//     labels leave out a present label), 'macro avg' and 'weighted avg', each row a dict of
-//     'precision', 'recall', 'f1-score' and 'support' (an int, a float with sample_weight). Notices
+//     labels leave out a present label), 'macro avg' and 'weighted avg' (and 'samples avg' for
+//     multilabel targets, whose rows are the column numbers), each row a dict of 'precision',
+//     'recall', 'f1-score' and 'support' (an int, a float with sample_weight). Notices
 //     (zero_division='warn'): the per-label, then the accuracy / micro, macro and weighted rows'
 //     'Precision / Recall / F-score is ill-defined and being set to 0.0 in labels with no
 //     predicted/true samples. Use `zero_division` parameter to control this behavior.'
@@ -25038,7 +25181,7 @@ func MetricsCohenKappaScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsFbetaScore = &function{path: "metrics.fbeta_score"}
 
-// MetricsFbetaScore is metrics.fbeta_score: F-beta score (scikit-learn's fbeta_score).
+// MetricsFbetaScore is metrics.fbeta_score: F-beta score (scikit-learn's fbeta_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 // Its arrays: yTrue (labels); yPred (labels); labels (labels, nil: not given); sampleWeight (F32, nil: not given).
 // Its options: MetricsFbetaScoreBeta, MetricsFbetaScorePosLabel, MetricsFbetaScoreAverage, MetricsFbetaScoreZeroDivision, MetricsFbetaScoreNumericMode, MetricsFbetaScoreDevice.
 // It returns the function's outputs by name: score (data).
@@ -25063,7 +25206,7 @@ func MetricsFbetaScoreBeta(v float64) Option { return With("beta", Float(v)) }
 // MetricsFbetaScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of average='binary'. Default: 1.
 func MetricsFbetaScorePosLabel(v Value) Option { return With("pos_label", v) }
 
-// MetricsFbetaScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel). One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
+// MetricsFbetaScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None; of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores. One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
 func MetricsFbetaScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsFbetaScoreAverageNone sets average to None.
@@ -25086,7 +25229,7 @@ func MetricsFbetaScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsHammingLoss = &function{path: "metrics.hamming_loss"}
 
-// MetricsHammingLoss is metrics.hamming_loss: Fraction of wrong labels (scikit-learn's hamming_loss).
+// MetricsHammingLoss is metrics.hamming_loss: Fraction of wrong labels (scikit-learn's hamming_loss). Multilabel targets are two matrices of samples x labels of 0 and 1, of which every cell is counted.
 // Its arrays: yTrue (labels); yPred (labels); sampleWeight (F32, nil: not given).
 // Its options: MetricsHammingLossNumericMode, MetricsHammingLossDevice.
 // It returns the function's outputs by name: loss (scalar).
@@ -25116,7 +25259,7 @@ func MetricsHammingLossDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsJaccardScore = &function{path: "metrics.jaccard_score"}
 
-// MetricsJaccardScore is metrics.jaccard_score: Jaccard similarity coefficient (scikit-learn's jaccard_score).
+// MetricsJaccardScore is metrics.jaccard_score: Jaccard similarity coefficient (scikit-learn's jaccard_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 // Its arrays: yTrue (labels); yPred (labels); labels (labels, nil: not given); sampleWeight (F32, nil: not given).
 // Its options: MetricsJaccardScorePosLabel, MetricsJaccardScoreAverage, MetricsJaccardScoreZeroDivision, MetricsJaccardScoreNumericMode, MetricsJaccardScoreDevice.
 // It returns the function's outputs by name: score (data).
@@ -25139,7 +25282,7 @@ func MetricsJaccardScore(yTrue Array, yPred Array, labels Array, sampleWeight Ar
 // MetricsJaccardScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of average='binary'. Default: 1.
 func MetricsJaccardScorePosLabel(v Value) Option { return With("pos_label", v) }
 
-// MetricsJaccardScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel). One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
+// MetricsJaccardScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None; of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores. One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
 func MetricsJaccardScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsJaccardScoreAverageNone sets average to None.
@@ -25192,7 +25335,7 @@ func MetricsMatthewsCorrcoefDeviceNone() Option { return With("device", None()) 
 
 var fnMetricsMultilabelConfusionMatrix = &function{path: "metrics.multilabel_confusion_matrix"}
 
-// MetricsMultilabelConfusionMatrix is metrics.multilabel_confusion_matrix: Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets).
+// MetricsMultilabelConfusionMatrix is metrics.multilabel_confusion_matrix: Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix). Multilabel targets are two matrices of samples x labels of 0 and 1, counted by label or, with samplewise=True, by sample.
 // Its arrays: yTrue (labels); yPred (labels); sampleWeight (F32, nil: not given); labels (labels, nil: not given).
 // Its options: MetricsMultilabelConfusionMatrixSamplewise, MetricsMultilabelConfusionMatrixNumericMode, MetricsMultilabelConfusionMatrixDevice.
 // It returns the function's outputs by name: matrix (data).
@@ -25205,12 +25348,12 @@ var fnMetricsMultilabelConfusionMatrix = &function{path: "metrics.multilabel_con
 //
 // Outputs:
 //   - matrix: The k x 2 x 2 matrices [[tn, fp], [fn, tp]] (rank 3; int64, float64 with
-//     sample_weight).
+//     sample_weight), k the labels or, samplewise, the samples.
 func MetricsMultilabelConfusionMatrix(yTrue Array, yPred Array, sampleWeight Array, labels Array, opts ...Option) (Outputs, error) {
 	return fnMetricsMultilabelConfusionMatrix.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_pred", yPred, rank1or2}, {"sample_weight", sampleWeight, 1}, {"labels", labels, rank1or2}}, opts)
 }
 
-// MetricsMultilabelConfusionMatrixSamplewise sets samplewise: True is refused (multilabel targets). Default: False.
+// MetricsMultilabelConfusionMatrixSamplewise sets samplewise: True: one matrix a sample of multilabel targets (refused for labels in one column); False: one a label. Default: False.
 func MetricsMultilabelConfusionMatrixSamplewise(v bool) Option {
 	return With("samplewise", Bool(v))
 }
@@ -25233,7 +25376,7 @@ func MetricsMultilabelConfusionMatrixDeviceNone() Option { return With("device",
 
 var fnMetricsPrecisionRecallFscoreSupport = &function{path: "metrics.precision_recall_fscore_support"}
 
-// MetricsPrecisionRecallFscoreSupport is metrics.precision_recall_fscore_support: Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).
+// MetricsPrecisionRecallFscoreSupport is metrics.precision_recall_fscore_support: Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support). Multilabel targets are two matrices of samples x labels of 0 and 1.
 // Its arrays: yTrue (labels); yPred (labels); labels (labels, nil: not given); sampleWeight (F32, nil: not given).
 // Its options: MetricsPrecisionRecallFscoreSupportBeta, MetricsPrecisionRecallFscoreSupportPosLabel, MetricsPrecisionRecallFscoreSupportAverage, MetricsPrecisionRecallFscoreSupportWarnFor, MetricsPrecisionRecallFscoreSupportZeroDivision, MetricsPrecisionRecallFscoreSupportNumericMode, MetricsPrecisionRecallFscoreSupportDevice.
 // It returns the function's outputs by name: precision (data), recall (data), fbeta_score (data), support (data).
@@ -25262,7 +25405,7 @@ func MetricsPrecisionRecallFscoreSupportBeta(v float64) Option { return With("be
 // MetricsPrecisionRecallFscoreSupportPosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of average='binary'. Default: 1.
 func MetricsPrecisionRecallFscoreSupportPosLabel(v Value) Option { return With("pos_label", v) }
 
-// MetricsPrecisionRecallFscoreSupportAverage sets average: None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; 'samples' is refused (multilabel). One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: None.
+// MetricsPrecisionRecallFscoreSupportAverage sets average: None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores. One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: None.
 func MetricsPrecisionRecallFscoreSupportAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsPrecisionRecallFscoreSupportAverageNone sets average to None.
@@ -25294,7 +25437,7 @@ func MetricsPrecisionRecallFscoreSupportDeviceNone() Option { return With("devic
 
 var fnMetricsZeroOneLoss = &function{path: "metrics.zero_one_loss"}
 
-// MetricsZeroOneLoss is metrics.zero_one_loss: Fraction (or count) of misclassifications (scikit-learn's zero_one_loss).
+// MetricsZeroOneLoss is metrics.zero_one_loss: Fraction (or count) of misclassifications (scikit-learn's zero_one_loss). Multilabel targets are two matrices of samples x labels of 0 and 1: a sample is wrong when any label of it is.
 // Its arrays: yTrue (labels); yPred (labels); sampleWeight (F32, nil: not given).
 // Its options: MetricsZeroOneLossNormalize, MetricsZeroOneLossNumericMode, MetricsZeroOneLossDevice.
 // It returns the function's outputs by name: loss (data).
@@ -25306,7 +25449,7 @@ var fnMetricsZeroOneLoss = &function{path: "metrics.zero_one_loss"}
 //
 // Outputs:
 //   - loss: The zero-one loss (a float); with normalize=False the misclassified count (Python's
-//     int: int64, unweighted) or their summed weight (a float).
+//     int: int64, unweighted; a float for multilabel targets) or their summed weight (a float).
 func MetricsZeroOneLoss(yTrue Array, yPred Array, sampleWeight Array, opts ...Option) (Outputs, error) {
 	return fnMetricsZeroOneLoss.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_pred", yPred, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
 }
@@ -25328,7 +25471,7 @@ func MetricsZeroOneLossDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsAveragePrecisionScore = &function{path: "metrics.average_precision_score"}
 
-// MetricsAveragePrecisionScore is metrics.average_precision_score: Average precision from prediction scores (scikit-learn's average_precision_score).
+// MetricsAveragePrecisionScore is metrics.average_precision_score: Average precision from prediction scores (scikit-learn's average_precision_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one score a label.
 // Its arrays: yTrue (labels); yScore (F32); sampleWeight (F32, nil: not given).
 // Its options: MetricsAveragePrecisionScoreAverage, MetricsAveragePrecisionScorePosLabel, MetricsAveragePrecisionScoreNumericMode, MetricsAveragePrecisionScoreDevice.
 // It returns the function's outputs by name: score (data).
@@ -25341,18 +25484,19 @@ var fnMetricsAveragePrecisionScore = &function{path: "metrics.average_precision_
 //
 // Outputs:
 //   - score: The average precision: a float (a binary target's too, whatever average), or with
-//     average=None on a multiclass target the per-class floats.
+//     average=None on a multiclass or multilabel target one float a class or label. One UserWarning
+//     notice a label no sample holds, whose score is 0.
 func MetricsAveragePrecisionScore(yTrue Array, yScore Array, sampleWeight Array, opts ...Option) (Outputs, error) {
 	return fnMetricsAveragePrecisionScore.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_score", yScore, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
 }
 
-// MetricsAveragePrecisionScoreAverage sets average: 'macro', 'micro', 'weighted' or None (the per-class scores) for a multiclass target. One of 'micro', 'macro', 'weighted', 'samples'. Default: 'macro'.
+// MetricsAveragePrecisionScoreAverage sets average: 'macro', 'micro', 'weighted' or None over the classes or labels, or 'samples' over the samples; a binary target ignores it. One of 'micro', 'macro', 'weighted', 'samples'. Default: 'macro'.
 func MetricsAveragePrecisionScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsAveragePrecisionScoreAverageNone sets average to None.
 func MetricsAveragePrecisionScoreAverageNone() Option { return With("average", None()) }
 
-// MetricsAveragePrecisionScorePosLabel sets pos_label (int|float|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of a binary target (1 for a multiclass one). Default: 1.
+// MetricsAveragePrecisionScorePosLabel sets pos_label (int|float|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of a binary target (1 for a multiclass or multilabel one). Default: 1.
 func MetricsAveragePrecisionScorePosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsAveragePrecisionScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -25411,10 +25555,10 @@ func MetricsTopKAccuracyScoreDeviceNone() Option { return With("device", None())
 
 var fnMetricsBrierScoreLoss = &function{path: "metrics.brier_score_loss"}
 
-// MetricsBrierScoreLoss is metrics.brier_score_loss: Brier score of probabilistic predictions (scikit-learn's brier_score_loss).
+// MetricsBrierScoreLoss is metrics.brier_score_loss: Brier score of probabilistic predictions (scikit-learn's brier_score_loss). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
 // Its arrays: yTrue (labels); yProba (F32); sampleWeight (F32, nil: not given); labels (labels, nil: not given).
 // Its options: MetricsBrierScoreLossPosLabel, MetricsBrierScoreLossScaleByHalf, MetricsBrierScoreLossNumericMode, MetricsBrierScoreLossDevice.
-// It returns the function's outputs by name: loss (scalar).
+// It returns the function's outputs by name: loss (data).
 //
 // Arrays:
 //   - y_true: The true labels, one per sample.
@@ -25424,12 +25568,13 @@ var fnMetricsBrierScoreLoss = &function{path: "metrics.brier_score_loss"}
 //   - labels: The labels to use, in this order; None takes the labels found in the data, sorted.
 //
 // Outputs:
-//   - loss: The Brier score.
+//   - loss: The Brier score (a float). A UserWarning notice when the rows of y_proba do not sum to
+//     one.
 func MetricsBrierScoreLoss(yTrue Array, yProba Array, sampleWeight Array, labels Array, opts ...Option) (Outputs, error) {
 	return fnMetricsBrierScoreLoss.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_proba", yProba, rank1or2}, {"sample_weight", sampleWeight, 1}, {"labels", labels, rank1or2}}, opts)
 }
 
-// MetricsBrierScoreLossPosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of one-column probabilities (None: 1 for {0, 1} / {-1, 1} targets, else the last class). Default: None.
+// MetricsBrierScoreLossPosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of one-column probabilities (None: 1 for {0, 1} / {-1, 1} targets, else the greater number; text labels need it given). Default: None.
 func MetricsBrierScoreLossPosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsBrierScoreLossScaleByHalf sets scale_by_half (str|bool: give a Value, such as Int, Float, Str, Dict or None): 'auto' (halve for one or two columns), or a bool. One of 'auto'. Default: 'auto'.
@@ -25449,7 +25594,7 @@ func MetricsBrierScoreLossDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsD2BrierScore = &function{path: "metrics.d2_brier_score"}
 
-// MetricsD2BrierScore is metrics.d2_brier_score: D^2 of the Brier score (scikit-learn's d2_brier_score).
+// MetricsD2BrierScore is metrics.d2_brier_score: D^2 of the Brier score (scikit-learn's d2_brier_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
 // Its arrays: yTrue (labels); yProba (F32); sampleWeight (F32, nil: not given); labels (labels, nil: not given).
 // Its options: MetricsD2BrierScorePosLabel, MetricsD2BrierScoreNumericMode, MetricsD2BrierScoreDevice.
 // It returns the function's outputs by name: score (data).
@@ -25468,7 +25613,7 @@ func MetricsD2BrierScore(yTrue Array, yProba Array, sampleWeight Array, labels A
 	return fnMetricsD2BrierScore.call([]fnArray{{"y_true", yTrue, rank1or2}, {"y_proba", yProba, rank1or2}, {"sample_weight", sampleWeight, 1}, {"labels", labels, rank1or2}}, opts)
 }
 
-// MetricsD2BrierScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of one-column probabilities. Default: None.
+// MetricsD2BrierScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of one-column probabilities (None as for brier_score_loss). Default: None.
 func MetricsD2BrierScorePosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsD2BrierScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -25485,7 +25630,7 @@ func MetricsD2BrierScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsD2LogLossScore = &function{path: "metrics.d2_log_loss_score"}
 
-// MetricsD2LogLossScore is metrics.d2_log_loss_score: D^2 of the log loss (scikit-learn's d2_log_loss_score).
+// MetricsD2LogLossScore is metrics.d2_log_loss_score: D^2 of the log loss (scikit-learn's d2_log_loss_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
 // Its arrays: yTrue (labels); yProba (F32, nil: not given); sampleWeight (F32, nil: not given); labels (labels, nil: not given).
 // Its options: MetricsD2LogLossScoreNumericMode, MetricsD2LogLossScoreDevice.
 // It returns the function's outputs by name: score (data).
@@ -26822,7 +26967,7 @@ var fnModelSelectionTrainTestSplit = &function{path: "model_selection.train_test
 //
 // Arrays:
 //   - arrays: The arrays to split, in order; every array has the same rows and is split in its own
-//     dtype and rank.
+//     dtype and rank. The rows of an array in device memory are gathered there.
 //   - stratify: Class labels to stratify by (numbers, or texts), one per row, or several columns of
 //     them: each distinct row is then one class; requires shuffle=True.
 //
@@ -26857,18 +27002,19 @@ func ModelSelectionTrainTestSplitDeviceNone() Option { return With("device", Non
 var fnModelSelectionScorerCall = &function{path: "model_selection.scorer_call"}
 
 // ModelSelectionScorerCall is model_selection.scorer_call: Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
-// Its arrays: x (F32); y (F32); sampleWeight (F32, nil: not given).
+// Its arrays: x (F32); y (labels); sampleWeight (F32, nil: not given).
 // Its options: ModelSelectionScorerCallScoring, ModelSelectionScorerCallEstimator, ModelSelectionScorerCallDevice.
-// It returns the function's outputs by name: score (scalar).
+// It returns the function's outputs by name: score (data).
 //
 // Arrays:
 //   - X: The samples the estimator's response method is called on.
-//   - y: The true targets (labels or values) the metric compares the response with.
+//   - y: The true targets the metric compares the response with: labels (numbers or texts) or
+//     values, read as float32.
 //   - sample_weight: Sample weights passed to the metric, or None.
 //
 // Outputs:
-//   - score: The scorer's value: the metric of the response against y, negated when the scorer's
-//     greater_is_better is False.
+//   - score: The scorer's value (a float): the metric of the response against y, negated when the
+//     scorer's greater_is_better is False. The metric's warnings are notices.
 func ModelSelectionScorerCall(x Array, y Array, sampleWeight Array, opts ...Option) (Outputs, error) {
 	return fnModelSelectionScorerCall.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}, {"sample_weight", sampleWeight, 1}}, opts)
 }
@@ -26924,7 +27070,7 @@ func ModelSelectionCrossValScoreNJobsNone() Option { return With("n_jobs", None(
 // ModelSelectionCrossValScoreVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
 func ModelSelectionCrossValScoreVerbose(v int64) Option { return With("verbose", Int(v)) }
 
-// ModelSelectionCrossValScoreParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name. Default: None.
+// ModelSelectionCrossValScoreParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError. Default: None.
 func ModelSelectionCrossValScoreParams(v Value) Option { return With("params", v) }
 
 // ModelSelectionCrossValScorePreDispatch sets pre_dispatch (str|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone. Default: '2*n_jobs'.
@@ -26994,7 +27140,7 @@ func ModelSelectionCrossValidateNJobsNone() Option { return With("n_jobs", None(
 // ModelSelectionCrossValidateVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
 func ModelSelectionCrossValidateVerbose(v int64) Option { return With("verbose", Int(v)) }
 
-// ModelSelectionCrossValidateParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name. Default: None.
+// ModelSelectionCrossValidateParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError. Default: None.
 func ModelSelectionCrossValidateParams(v Value) Option { return With("params", v) }
 
 // ModelSelectionCrossValidatePreDispatch sets pre_dispatch (str|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone. Default: '2*n_jobs'.
@@ -27063,7 +27209,7 @@ func ModelSelectionCrossValPredictNJobsNone() Option { return With("n_jobs", Non
 // ModelSelectionCrossValPredictVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
 func ModelSelectionCrossValPredictVerbose(v int64) Option { return With("verbose", Int(v)) }
 
-// ModelSelectionCrossValPredictParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name. Default: None.
+// ModelSelectionCrossValPredictParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError. Default: None.
 func ModelSelectionCrossValPredictParams(v Value) Option { return With("params", v) }
 
 // ModelSelectionCrossValPredictPreDispatch sets pre_dispatch (str|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone. Default: '2*n_jobs'.
@@ -27129,7 +27275,7 @@ func ModelSelectionValidationCurveVerbose(v int64) Option { return With("verbose
 // ModelSelectionValidationCurveErrorScore sets error_score (str|float|None: give a Value, such as Int, Float, Str, Dict or None): 'raise', or a number recorded as a failed fit's score; not given: nan. One of 'raise'. Default: None.
 func ModelSelectionValidationCurveErrorScore(v Value) Option { return With("error_score", v) }
 
-// ModelSelectionValidationCurveParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name. Default: None.
+// ModelSelectionValidationCurveParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError. Default: None.
 func ModelSelectionValidationCurveParams(v Value) Option { return With("params", v) }
 
 // ModelSelectionValidationCurveDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -27174,7 +27320,7 @@ func ModelSelectionLearningCurveCv(v Value) Option { return With("cv", v) }
 // ModelSelectionLearningCurveScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None, one scorer name, or a make_scorer specification. Default: None.
 func ModelSelectionLearningCurveScoring(v Value) Option { return With("scoring", v) }
 
-// ModelSelectionLearningCurveExploitIncrementalLearning sets exploit_incremental_learning: scikit-learn fits growing training sets with partial_fit when True. Not supported: True is refused; every training size is fitted from scratch. Default: False.
+// ModelSelectionLearningCurveExploitIncrementalLearning sets exploit_incremental_learning: True fits each fold's training sizes with one estimator: partial_fit on the rows each size adds to the one before it, and a score after each. The estimator needs partial_fit. False fits every size from scratch. Default: False.
 func ModelSelectionLearningCurveExploitIncrementalLearning(v bool) Option {
 	return With("exploit_incremental_learning", Bool(v))
 }
@@ -27203,7 +27349,7 @@ func ModelSelectionLearningCurveErrorScore(v Value) Option { return With("error_
 // ModelSelectionLearningCurveReturnTimes sets return_times: Also return the fits' and the test scores' seconds. Default: False.
 func ModelSelectionLearningCurveReturnTimes(v bool) Option { return With("return_times", Bool(v)) }
 
-// ModelSelectionLearningCurveParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name. Default: None.
+// ModelSelectionLearningCurveParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): What each fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError. Default: None.
 func ModelSelectionLearningCurveParams(v Value) Option { return With("params", v) }
 
 // ModelSelectionLearningCurveDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -27262,7 +27408,7 @@ func ModelSelectionPermutationTestScoreVerbose(v int64) Option { return With("ve
 // ModelSelectionPermutationTestScoreScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None, one scorer name, or a make_scorer specification. Default: None.
 func ModelSelectionPermutationTestScoreScoring(v Value) Option { return With("scoring", v) }
 
-// ModelSelectionPermutationTestScoreParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name. Default: None.
+// ModelSelectionPermutationTestScoreParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'; a permuted target keeps the rows' weights. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError. Default: None.
 func ModelSelectionPermutationTestScoreParams(v Value) Option { return With("params", v) }
 
 // ModelSelectionPermutationTestScoreDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -30454,8 +30600,11 @@ func NeuralopsGcnConv(x Array, edgeIndex Array, weight Array, bias Array, edgeWe
 // NeuralopsGcnConvImproved sets improved: Self loops of weight 2. Default: False.
 func NeuralopsGcnConvImproved(v bool) Option { return With("improved", Bool(v)) }
 
-// NeuralopsGcnConvAddSelfLoops sets add_self_loops: Add self loops (with normalize). Default: True.
+// NeuralopsGcnConvAddSelfLoops sets add_self_loops: Add the self loops that are missing before normalizing. None: with normalize, and not without. True with normalize=False is refused. Default: None.
 func NeuralopsGcnConvAddSelfLoops(v bool) Option { return With("add_self_loops", Bool(v)) }
+
+// NeuralopsGcnConvAddSelfLoopsNone sets add_self_loops to None.
+func NeuralopsGcnConvAddSelfLoopsNone() Option { return With("add_self_loops", None()) }
 
 // NeuralopsGcnConvNormalize sets normalize: The symmetric normalisation. Default: True.
 func NeuralopsGcnConvNormalize(v bool) Option { return With("normalize", Bool(v)) }
@@ -30495,8 +30644,11 @@ func NeuralopsGcnConvBackwardBias(v bool) Option { return With("bias", Bool(v)) 
 // NeuralopsGcnConvBackwardImproved sets improved: Self loops of weight 2. Default: False.
 func NeuralopsGcnConvBackwardImproved(v bool) Option { return With("improved", Bool(v)) }
 
-// NeuralopsGcnConvBackwardAddSelfLoops sets add_self_loops: Add self loops. Default: True.
+// NeuralopsGcnConvBackwardAddSelfLoops sets add_self_loops: As gcn_conv's: None with normalize, and not without. Default: None.
 func NeuralopsGcnConvBackwardAddSelfLoops(v bool) Option { return With("add_self_loops", Bool(v)) }
+
+// NeuralopsGcnConvBackwardAddSelfLoopsNone sets add_self_loops to None.
+func NeuralopsGcnConvBackwardAddSelfLoopsNone() Option { return With("add_self_loops", None()) }
 
 // NeuralopsGcnConvBackwardNormalize sets normalize: The symmetric normalisation. Default: True.
 func NeuralopsGcnConvBackwardNormalize(v bool) Option { return With("normalize", Bool(v)) }
@@ -31001,8 +31153,8 @@ func ExportersOnnxWritePath(v string) Option { return With("path", Str(v)) }
 
 var fnImportModel = &function{path: "import_model"}
 
-// ImportModel is import_model: Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
-// Its options: ImportModelSource, ImportModelShapes, ImportModelNumericMode, ImportModelDevice.
+// ImportModel is import_model: Import an exported ONNX model: an ImportedProgram with input / output descriptors and run / save methods, which trains like any other program when it is given a `session`.
+// Its options: ImportModelSource, ImportModelShapes, ImportModelSession, ImportModelNumericMode, ImportModelDevice.
 // It returns the new ImportedProgram program (a model of its class, owned by the caller).
 //
 // Outputs:
@@ -31020,6 +31172,12 @@ func ImportModelSource(v Value) Option { return With("source", v) }
 
 // ImportModelShapes sets shapes (dict|None: give a Value, such as Int, Float, Str, Dict or None): Fixed dimensions for inputs whose sizes the artifact leaves open, by input name. Default: None.
 func ImportModelShapes(v Value) Option { return With("shapes", v) }
+
+// ImportModelSession sets session: The inference session (Session(record=False)) the program is made in: an optimizer of that session (Session.optimizer) trains the imported program with fit, fit_if, partition, distribute and save_training. The import ends with that session's reset, which releases its computed tensors and keeps its uploaded ones and its programs. None: a session of the program's own, for running the model. Default: None.
+func ImportModelSession(v Estimator) Option { return With("session", Nested(v)) }
+
+// ImportModelSessionNone sets session to None.
+func ImportModelSessionNone() Option { return With("session", None()) }
 
 // ImportModelNumericMode sets numeric_mode: None or this library's own mode. One of 'fast', 'identical'. Default: None.
 func ImportModelNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -32295,7 +32453,7 @@ func OptimizeSolveQpDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeLinprog = &function{path: "optimize.linprog"}
 
-// OptimizeLinprog is optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, Dantzig's rule, the textbook ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs the first-order method for large problems, in float32. On a GPU each problem of a batch is solved from start to end by one device thread, so a batch of problems fills the device and a single problem uses one thread of it. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
+// OptimizeLinprog is optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs PDLP, the first-order method for large problems, in float32: the primal-dual hybrid gradient iteration on the equilibrated problem with PDLP's adaptive step as its paper states it and, on the two points the paper leaves open (a step with no interaction between its primal and dual movement is not bounded; the rule counts every step tried), as its authors' reference implementation runs it (each step is accepted or rejected by the movement it makes, and a rejected step is done again from the same point with a shorter one), its primal weight and its restarts to the average weighted by the accepted steps; nit counts the steps tried, accepted or rejected, and options['maxiter'] limits that count. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
 // Its arrays: c (F64); aUb (F64, nil: not given); bUb (F64, nil: not given); aEq (F64, nil: not given); bEq (F64, nil: not given); bounds (F64, nil: not given).
 // Its options: OptimizeLinprogMethod, OptimizeLinprogCallback, OptimizeLinprogOptions, OptimizeLinprogX0, OptimizeLinprogIntegrality, OptimizeLinprogNumericMode, OptimizeLinprogDevice.
 // It returns the function's outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), lower_residual (data), lower_marginals (data), upper_residual (data), upper_marginals (data), mip_node_count (data), mip_dual_bound (data), mip_gap (data), digest_ (data), training_digest_ (data).
@@ -32349,7 +32507,7 @@ func OptimizeLinprogMethod(v string) Option { return With("method", Str(v)) }
 // OptimizeLinprogCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): Must be None (a C caller has no callback to give). Default: None.
 func OptimizeLinprogCallback(v Value) Option { return With("callback", v) }
 
-// OptimizeLinprogOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (True, with 'simplex' only); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp', OR-tools' names. time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise. Default: None.
+// OptimizeLinprogOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (True, with 'simplex' only); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp' maxiter (None: 20000) and OR-tools' names: eps_optimal_absolute and eps_optimal_relative (1e-4 each), l_inf_ruiz_iterations (10), step_size_factor (1, in (0, 1]: it scales the first step tried only, which is this over the largest entry of the equilibrated matrix, PDLP's own first step at 1; every later step is set by the adaptive rule), sufficient_reduction_for_restart (0.2), necessary_reduction_for_restart (0.8), artificial_restart_threshold (0.36), primal_weight_update_smoothing (0.5) and major_iteration_frequency (64: the iterations, steps tried, between two checks; the method stops and restarts at a check only, so another number is another sequence of iterates). time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise. Default: None.
 func OptimizeLinprogOptions(v Value) Option { return With("options", v) }
 
 // OptimizeLinprogX0 sets x0 (None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
@@ -34133,7 +34291,7 @@ func OptimizeExcitingmixingDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeBrenth = &function{path: "optimize.brenth"}
 
-// OptimizeBrenth is optimize.brenth: Find a root of f in the interval [a, b] by Brent's method with hyperbolic extrapolation (SciPy's brenth), float32: root_scalar's method 'brenth' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+// OptimizeBrenth is optimize.brenth: Find a root of f in the interval [a, b] by Brent's method with hyperbolic extrapolation (SciPy's brenth), float32: root_scalar's method 'brenth' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.
 // Its options: OptimizeBrenthF, OptimizeBrenthA, OptimizeBrenthB, OptimizeBrenthArgs, OptimizeBrenthXtol, OptimizeBrenthRtol, OptimizeBrenthMaxiter, OptimizeBrenthFullOutput, OptimizeBrenthDisp, OptimizeBrenthNumericMode, OptimizeBrenthDevice.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
 //
@@ -34192,7 +34350,7 @@ func OptimizeBrenthDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeRidder = &function{path: "optimize.ridder"}
 
-// OptimizeRidder is optimize.ridder: Find a root of f in the interval [a, b] by Ridders' method (SciPy's ridder), float32: root_scalar's method 'ridder' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+// OptimizeRidder is optimize.ridder: Find a root of f in the interval [a, b] by Ridders' method (SciPy's ridder), float32: root_scalar's method 'ridder' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.
 // Its options: OptimizeRidderF, OptimizeRidderA, OptimizeRidderB, OptimizeRidderArgs, OptimizeRidderXtol, OptimizeRidderRtol, OptimizeRidderMaxiter, OptimizeRidderFullOutput, OptimizeRidderDisp, OptimizeRidderNumericMode, OptimizeRidderDevice.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
 //
@@ -34251,7 +34409,7 @@ func OptimizeRidderDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeToms748 = &function{path: "optimize.toms748"}
 
-// OptimizeToms748 is optimize.toms748: Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+// OptimizeToms748 is optimize.toms748: Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.
 // Its options: OptimizeToms748F, OptimizeToms748A, OptimizeToms748B, OptimizeToms748Args, OptimizeToms748K, OptimizeToms748Xtol, OptimizeToms748Rtol, OptimizeToms748Maxiter, OptimizeToms748FullOutput, OptimizeToms748Disp, OptimizeToms748NumericMode, OptimizeToms748Device.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
 //
@@ -35078,7 +35236,7 @@ func OptimizeFminCobylaDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeFminbound = &function{path: "optimize.fminbound"}
 
-// OptimizeFminbound is optimize.fminbound: Minimize a function of one variable on an interval by Brent's bounded method (SciPy's fminbound), float32: minimize_scalar(method='bounded') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns the minimizer xopt; full_output=True returns fval, ierr (0 converged, 1 maxfun reached) and numfunc after it. Example: the program (x - 2)^2 on [0, 5] gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends that are not finite or not in order.
+// OptimizeFminbound is optimize.fminbound: Minimize a function of one variable on an interval by Brent's bounded method (SciPy's fminbound), float32: minimize_scalar(method='bounded') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns the minimizer xopt; full_output=True returns fval, ierr (0 converged, 1 maxfun reached) and numfunc after it. Example: the program (x - 2)^2 on [0, 5] gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends that are not finite or not in order.
 // Its options: OptimizeFminboundFunc, OptimizeFminboundX1, OptimizeFminboundX2, OptimizeFminboundArgs, OptimizeFminboundXtol, OptimizeFminboundMaxfun, OptimizeFminboundFullOutput, OptimizeFminboundDisp, OptimizeFminboundNumericMode, OptimizeFminboundDevice.
 // It returns the function's outputs by name: xopt (data), fval (data), ierr (data), numfunc (data).
 //
@@ -35132,7 +35290,7 @@ func OptimizeFminboundDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeBrent = &function{path: "optimize.brent"}
 
-// OptimizeBrent is optimize.brent: Minimize a function of one variable by Brent's method (SciPy's brent), float32: minimize_scalar(method='brent') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. brack is two points the bracket search starts from, or three with a lower value in the middle. Returns the minimizer xmin; full_output=True returns fval, iter and funcalls after it. Example: the program (x - 2)^2 gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
+// OptimizeBrent is optimize.brent: Minimize a function of one variable by Brent's method (SciPy's brent), float32: minimize_scalar(method='brent') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. brack is two points the bracket search starts from, or three with a lower value in the middle. Returns the minimizer xmin; full_output=True returns fval, iter and funcalls after it. Example: the program (x - 2)^2 gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
 // Its arrays: brack (F32, nil: not given).
 // Its options: OptimizeBrentFunc, OptimizeBrentArgs, OptimizeBrentTol, OptimizeBrentFullOutput, OptimizeBrentMaxiter, OptimizeBrentNumericMode, OptimizeBrentDevice.
 // It returns the function's outputs by name: xmin (data), fval (data), iter (data), funcalls (data).
@@ -35181,7 +35339,7 @@ func OptimizeBrentDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeGolden = &function{path: "optimize.golden"}
 
-// OptimizeGolden is optimize.golden: Minimize a function of one variable by golden section search (SciPy's golden), float32: minimize_scalar(method='golden') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; brack as brent's. Returns the minimizer xmin; full_output=True returns fval and funcalls after it. Example: the program (x - 2)^2 gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
+// OptimizeGolden is optimize.golden: Minimize a function of one variable by golden section search (SciPy's golden), float32: minimize_scalar(method='golden') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; brack as brent's. Returns the minimizer xmin; full_output=True returns fval and funcalls after it. Example: the program (x - 2)^2 gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
 // Its arrays: brack (F32, nil: not given).
 // Its options: OptimizeGoldenFunc, OptimizeGoldenArgs, OptimizeGoldenTol, OptimizeGoldenFullOutput, OptimizeGoldenMaxiter, OptimizeGoldenNumericMode, OptimizeGoldenDevice.
 // It returns the function's outputs by name: xmin (data), fval (data), funcalls (data).
@@ -35229,7 +35387,7 @@ func OptimizeGoldenDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeBracket = &function{path: "optimize.bracket"}
 
-// OptimizeBracket is optimize.bracket: Find three points that bracket a minimum of a function of one variable, walking downhill from xa and xb (SciPy's bracket), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns xa, xb, xc, fa, fb, fc and funcalls, with fb below fa and fc and xb between xa and xc. Example: the program (x - 2)^2 from 0 and 1 gives 1, 2 and 2.618 with the values 1, 0 and 0.382. It runs on the CPU for every device: each evaluation chooses the next. Raises RuntimeError, in SciPy's words, when no bracket is found.
+// OptimizeBracket is optimize.bracket: Find three points that bracket a minimum of a function of one variable, walking downhill from xa and xb (SciPy's bracket), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns xa, xb, xc, fa, fb, fc and funcalls, with fb below fa and fc and xb between xa and xc. Example: the program (x - 2)^2 from 0 and 1 gives 1, 2 and 2.618 with the values 1, 0 and 0.382. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no bracket is found.
 // Its options: OptimizeBracketFunc, OptimizeBracketXa, OptimizeBracketXb, OptimizeBracketArgs, OptimizeBracketGrowLimit, OptimizeBracketMaxiter, OptimizeBracketNumericMode, OptimizeBracketDevice.
 // It returns the function's outputs by name: xa (data), xb (data), xc (data), fa (data), fb (data), fc (data), funcalls (data).
 //
@@ -35622,7 +35780,7 @@ func OptimizeLbfgsInverseDenseDeviceNone() Option { return With("device", None()
 
 var fnOptimizeRoot = &function{path: "optimize.root"}
 
-// OptimizeRoot is optimize.root: Find a root of n functions of n variables (SciPy's root), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. method: 'hybr' (the default: Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares' own; fun may then answer more values than it takes), 'broyden1', 'broyden2', 'anderson', 'krylov' (Newton steps by the inner_method named, LGMRES by default, with exact Jacobian products),'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter ('lm'); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With 'lm' the solve runs on the CPU for every device. Raises ValueError, in SciPy's words, for an unknown method and a wrong line search, and TypeError when the program does not answer as many values as it takes.
+// OptimizeRoot is optimize.root: Find a root of n functions of n variables (SciPy's root), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. method: 'hybr' (the default: Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares' own; fun may then answer more values than it takes), 'broyden1', 'broyden2', 'anderson', 'krylov' (Newton steps by the inner_method named, LGMRES by default, with exact Jacobian products),'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter, factor ('lm'; factor, 100 when not given, is the first step's bound in units of the scaled size of x0, or the bound itself where x0 is 0); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With 'lm' the residuals, the Jacobian, its factorizations and the solves for each step are made on the library's device. Raises ValueError, in SciPy's words, for an unknown method and a wrong line search, and TypeError when the program does not answer as many values as it takes.
 // Its arrays: x0 (F32); diag (F32, nil: not given).
 // Its options: OptimizeRootFun, OptimizeRootArgs, OptimizeRootMethod, OptimizeRootJac, OptimizeRootTol, OptimizeRootCallback, OptimizeRootOptions, OptimizeRootLineSearch, OptimizeRootInnerMethod, OptimizeRootInnerM, OptimizeRootReductionMethod, OptimizeRootNumericMode, OptimizeRootDevice.
 // It returns the function's outputs by name: x (data), success (data), status (data), message (data), fun (data), nfev (data), njev (data), fjac (data), r (data), qtf (data), nit (data), method (data), inner_method (data).
@@ -35839,7 +35997,7 @@ func OptimizeFixedPointDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeMinimizeScalar = &function{path: "optimize.minimize_scalar"}
 
-// OptimizeMinimizeScalar is optimize.minimize_scalar: Local minimization of a function of one variable (SciPy's minimize_scalar), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. method 'brent' (the default without bounds: inverse parabolic interpolation inside a bracket found downhill from bracket, or from 0 and 1), 'golden' (golden section search in the same bracket) or 'bounded' (the default with bounds: Brent's method on a finite interval). Returns SciPy's OptimizeResult: x, fun, nit, nfev, success, message, and status for 'bounded'. options takes SciPy's keys: xtol and maxiter ('brent', 'golden'), xatol and maxiter ('bounded'), disp=0. Example: the program of (x - 2)^2 gives x = 2, fun = 0. Differences from SciPy: x and fun are float32, so a relative tolerance below 2.4e-7 is taken as that, and near a minimum whose value is not 0 x is settled to about the square root of float32's epsilon, as SciPy's is to float64's. It runs on the CPU for every device: each evaluation chooses the next, so the work cannot be split. Raises ValueError, in SciPy's words, for bounds with 'brent' or 'golden', a 'bounded' call without bounds, bounds that are not two finite ascending numbers and a three-point bracket that does not bracket a minimum.
+// OptimizeMinimizeScalar is optimize.minimize_scalar: Local minimization of a function of one variable (SciPy's minimize_scalar), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. method 'brent' (the default without bounds: inverse parabolic interpolation inside a bracket found downhill from bracket, or from 0 and 1), 'golden' (golden section search in the same bracket) or 'bounded' (the default with bounds: Brent's method on a finite interval). Returns SciPy's OptimizeResult: x, fun, nit, nfev, success, message, and status for 'bounded'. options takes SciPy's keys: xtol and maxiter ('brent', 'golden'), xatol and maxiter ('bounded'), disp=0. Example: the program of (x - 2)^2 gives x = 2, fun = 0. Differences from SciPy: x and fun are float32, so a relative tolerance below 2.4e-7 is taken as that, and near a minimum whose value is not 0 x is settled to about the square root of float32's epsilon, as SciPy's is to float64's. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for bounds with 'brent' or 'golden', a 'bounded' call without bounds, bounds that are not two finite ascending numbers and a three-point bracket that does not bracket a minimum.
 // Its arrays: bracket (F32, nil: not given); bounds (F32, nil: not given).
 // Its options: OptimizeMinimizeScalarFun, OptimizeMinimizeScalarArgs, OptimizeMinimizeScalarMethod, OptimizeMinimizeScalarTol, OptimizeMinimizeScalarOptions, OptimizeMinimizeScalarNumericMode, OptimizeMinimizeScalarDevice.
 // It returns the function's outputs by name: fun (data), x (data), nit (data), nfev (data), success (data), message (data), status (data).
@@ -35891,7 +36049,7 @@ func OptimizeMinimizeScalarNumericMode(v string) Option { return With("numeric_m
 // OptimizeMinimizeScalarNumericModeNone sets numeric_mode to None.
 func OptimizeMinimizeScalarNumericModeNone() Option { return With("numeric_mode", None()) }
 
-// OptimizeMinimizeScalarDevice sets device: Accepted for every function of this library; the solve runs on the CPU for every device. One of 'gpu', 'cpu'. Default: None.
+// OptimizeMinimizeScalarDevice sets device: Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU. One of 'gpu', 'cpu'. Default: None.
 func OptimizeMinimizeScalarDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeMinimizeScalarDeviceNone sets device to None.
@@ -35899,7 +36057,7 @@ func OptimizeMinimizeScalarDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeRootScalar = &function{path: "optimize.root_scalar"}
 
-// OptimizeRootScalar is optimize.root_scalar: Find a root of a function of one variable (SciPy's root_scalar), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Methods with a bracket, whose two ends must give f different signs: 'brentq' (the default with bracket), 'brenth', 'bisect', 'ridder', 'toms748' (the bracket then ascending); methods from a start x0: 'newton' (the default without x1), 'halley' (with fprime and fprime2) and 'secant' (with x1). The derivative of 'newton' is f's own, exact, unless fprime is a second program; fprime2 is a third one, or True for the derivative of fprime's program. Returns SciPy's RootResults: root, iterations, function_calls, converged, flag, method. options may hold xtol, rtol and maxiter. Example: the program of x^2 - 2 with bracket (0, 2) gives root 1.4142135. Differences from SciPy: values are float32, so a relative tolerance below 4.8e-7 is taken as that; 'newton' without fprime uses the exact derivative where SciPy takes a finite difference; arguments a method does not read give a warning naming them. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a missing bracket or x0, and tolerances that are not positive.
+// OptimizeRootScalar is optimize.root_scalar: Find a root of a function of one variable (SciPy's root_scalar), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Methods with a bracket, whose two ends must give f different signs: 'brentq' (the default with bracket), 'brenth', 'bisect', 'ridder', 'toms748' (the bracket then ascending); methods from a start x0: 'newton' (the default without x1), 'halley' (with fprime and fprime2) and 'secant' (with x1). The derivative of 'newton' is f's own, exact, unless fprime is a second program; fprime2 is a third one, or True for the derivative of fprime's program. Returns SciPy's RootResults: root, iterations, function_calls, converged, flag, method. options may hold xtol, rtol and maxiter. Example: the program of x^2 - 2 with bracket (0, 2) gives root 1.4142135. Differences from SciPy: values are float32, so a relative tolerance below 4.8e-7 is taken as that; 'newton' without fprime uses the exact derivative where SciPy takes a finite difference; arguments a method does not read give a warning naming them. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a missing bracket or x0, and tolerances that are not positive.
 // Its arrays: bracket (F32, nil: not given).
 // Its options: OptimizeRootScalarF, OptimizeRootScalarArgs, OptimizeRootScalarMethod, OptimizeRootScalarFprime, OptimizeRootScalarFprime2, OptimizeRootScalarX0, OptimizeRootScalarX1, OptimizeRootScalarXtol, OptimizeRootScalarRtol, OptimizeRootScalarMaxiter, OptimizeRootScalarOptions, OptimizeRootScalarNumericMode, OptimizeRootScalarDevice.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
@@ -35979,7 +36137,7 @@ func OptimizeRootScalarNumericMode(v string) Option { return With("numeric_mode"
 // OptimizeRootScalarNumericModeNone sets numeric_mode to None.
 func OptimizeRootScalarNumericModeNone() Option { return With("numeric_mode", None()) }
 
-// OptimizeRootScalarDevice sets device: Accepted for every function of this library; the solve runs on the CPU for every device. One of 'gpu', 'cpu'. Default: None.
+// OptimizeRootScalarDevice sets device: Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU. One of 'gpu', 'cpu'. Default: None.
 func OptimizeRootScalarDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeRootScalarDeviceNone sets device to None.
@@ -35987,7 +36145,7 @@ func OptimizeRootScalarDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeBrentq = &function{path: "optimize.brentq"}
 
-// OptimizeBrentq is optimize.brentq: Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+// OptimizeBrentq is optimize.brentq: Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
 // Its options: OptimizeBrentqF, OptimizeBrentqA, OptimizeBrentqB, OptimizeBrentqArgs, OptimizeBrentqXtol, OptimizeBrentqRtol, OptimizeBrentqMaxiter, OptimizeBrentqFullOutput, OptimizeBrentqDisp, OptimizeBrentqNumericMode, OptimizeBrentqDevice.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
 //
@@ -36038,7 +36196,7 @@ func OptimizeBrentqNumericMode(v string) Option { return With("numeric_mode", St
 // OptimizeBrentqNumericModeNone sets numeric_mode to None.
 func OptimizeBrentqNumericModeNone() Option { return With("numeric_mode", None()) }
 
-// OptimizeBrentqDevice sets device: Accepted for every function of this library; the solve runs on the CPU for every device. One of 'gpu', 'cpu'. Default: None.
+// OptimizeBrentqDevice sets device: Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU. One of 'gpu', 'cpu'. Default: None.
 func OptimizeBrentqDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeBrentqDeviceNone sets device to None.
@@ -36046,7 +36204,7 @@ func OptimizeBrentqDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeBisect = &function{path: "optimize.bisect"}
 
-// OptimizeBisect is optimize.bisect: Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+// OptimizeBisect is optimize.bisect: Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
 // Its options: OptimizeBisectF, OptimizeBisectA, OptimizeBisectB, OptimizeBisectArgs, OptimizeBisectXtol, OptimizeBisectRtol, OptimizeBisectMaxiter, OptimizeBisectFullOutput, OptimizeBisectDisp, OptimizeBisectNumericMode, OptimizeBisectDevice.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
 //
@@ -36097,7 +36255,7 @@ func OptimizeBisectNumericMode(v string) Option { return With("numeric_mode", St
 // OptimizeBisectNumericModeNone sets numeric_mode to None.
 func OptimizeBisectNumericModeNone() Option { return With("numeric_mode", None()) }
 
-// OptimizeBisectDevice sets device: Accepted for every function of this library; the solve runs on the CPU for every device. One of 'gpu', 'cpu'. Default: None.
+// OptimizeBisectDevice sets device: Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU. One of 'gpu', 'cpu'. Default: None.
 func OptimizeBisectDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeBisectDeviceNone sets device to None.
@@ -36105,7 +36263,7 @@ func OptimizeBisectDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeNewton = &function{path: "optimize.newton"}
 
-// OptimizeNewton is optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). A single start runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+// OptimizeNewton is optimize.newton: Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
 // Its arrays: x0 (F32).
 // Its options: OptimizeNewtonFunc, OptimizeNewtonFprime, OptimizeNewtonArgs, OptimizeNewtonTol, OptimizeNewtonMaxiter, OptimizeNewtonFprime2, OptimizeNewtonX1, OptimizeNewtonRtol, OptimizeNewtonFullOutput, OptimizeNewtonDisp, OptimizeNewtonNumericMode, OptimizeNewtonDevice.
 // It returns the function's outputs by name: root (data), iterations (data), function_calls (data), converged (data), zero_der (data), flag (data), method (data).
@@ -36168,7 +36326,7 @@ func OptimizeNewtonNumericMode(v string) Option { return With("numeric_mode", St
 // OptimizeNewtonNumericModeNone sets numeric_mode to None.
 func OptimizeNewtonNumericModeNone() Option { return With("numeric_mode", None()) }
 
-// OptimizeNewtonDevice sets device: Accepted for every function of this library; the solve runs on the CPU for every device. One of 'gpu', 'cpu'. Default: None.
+// OptimizeNewtonDevice sets device: Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU. One of 'gpu', 'cpu'. Default: None.
 func OptimizeNewtonDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeNewtonDeviceNone sets device to None.
@@ -38119,13 +38277,15 @@ var fnPreprocessingNormalize = &function{path: "preprocessing.normalize"}
 // PreprocessingNormalize is preprocessing.normalize: Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
 // Its arrays: x (F32).
 // Its options: PreprocessingNormalizeNorm, PreprocessingNormalizeAxis, PreprocessingNormalizeCopy, PreprocessingNormalizeReturnNorm, PreprocessingNormalizeDevice.
-// It returns the function's outputs by name: X_tr (array).
+// It returns the function's outputs by name: X_tr (array), norms (array).
 //
 // Arrays:
 //   - X: The data, (n_samples, n_features).
 //
 // Outputs:
 //   - X_tr: The normalized data.
+//   - norms: The norm of each sample, (n_samples,): what the sample was divided by, 1 for a sample
+//     of zeros. Returned with return_norm=True.
 func PreprocessingNormalize(x Array, opts ...Option) (Outputs, error) {
 	return fnPreprocessingNormalize.call([]fnArray{{"X", x, 2}}, opts)
 }
@@ -38139,7 +38299,7 @@ func PreprocessingNormalizeAxis(v int64) Option { return With("axis", Int(v)) }
 // PreprocessingNormalizeCopy sets copy: Accepted for scikit-learn compatibility; a new array is always returned. Default: True.
 func PreprocessingNormalizeCopy(v bool) Option { return With("copy", Bool(v)) }
 
-// PreprocessingNormalizeReturnNorm sets return_norm: False only: the norms are not returned (True is refused). Default: False.
+// PreprocessingNormalizeReturnNorm sets return_norm: Also return the norm of each sample. Default: False.
 func PreprocessingNormalizeReturnNorm(v bool) Option { return With("return_norm", Bool(v)) }
 
 // PreprocessingNormalizeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -38470,8 +38630,8 @@ func ResampleResampleIndicesDeviceNone() Option { return With("device", None()) 
 var fnResampleResample = &function{path: "resample.resample", forms: []outputForm{{name: "resampled", nested: true}}}
 
 // ResampleResample is resample.resample: Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
-// Its arrays: arrays (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text).
-// Its options: ResampleResampleReplace, ResampleResampleNSamples, ResampleResampleRandomState, ResampleResampleStratify, ResampleResampleSampleWeight, ResampleResampleNumericMode, ResampleResampleDevice.
+// Its arrays: arrays (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text); stratify (labels, nil: not given); sampleWeight (F64, nil: not given).
+// Its options: ResampleResampleReplace, ResampleResampleNSamples, ResampleResampleRandomState, ResampleResampleNumericMode, ResampleResampleDevice.
 // It returns the function's outputs by name: resampled (data; one unnamed array given: the array itself). A list output's items are Items(name).
 //
 // Arrays:
@@ -38483,15 +38643,26 @@ var fnResampleResample = &function{path: "resample.resample", forms: []outputFor
 //     "resampled" as a list in their order, and ONE array answers as itself. A table's columns may
 //     be given by name (keys "arrays.<column>"): each answers "resampled.<column>". None given: no
 //     output.
+//   - stratify: Class labels, one a row (numbers or texts; a matrix: each distinct row is a class).
+//     The draw is then shared over the classes in proportion to their rows, each class's share
+//     drawn from its own rows and the whole put in a random order: a class gets the whole part of
+//     its share, and the rows left over go to the largest remainders, the lower class first where
+//     two are equal (scikit-learn picks among equal ones at random). None (the default): no
+//     classes.
+//   - sample_weight: How likely each row is to be drawn, in proportion, not negative; with
+//     replace=True and without stratify only, as in scikit-learn. A weight below about 5e-10 of the
+//     largest may count as 0. None (the default): every row alike.
 //
 // Outputs:
 //   - resampled: The resampled arrays: a list in the given order (one array given unnamed: that
 //     array itself; columns given by name: a mapping by column), each its n_samples drawn rows in
 //     its own dtype and rank ((m,) for a vector, (m, c) for a matrix, (m, ...) for a higher rank),
 //     the same rows for every array.
-func ResampleResample(arrays []NamedArray, opts ...Option) (Outputs, error) {
-	arrays_ := make([]fnArray, 0, 1)
+func ResampleResample(arrays []NamedArray, stratify Array, sampleWeight Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
 	arrays_ = appendNamed(arrays_, "arrays", arrays, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"stratify", stratify, rank1or2})
+	arrays_ = append(arrays_, fnArray{"sample_weight", sampleWeight, 1})
 	return fnResampleResample.call(arrays_, opts)
 }
 
@@ -38506,20 +38677,6 @@ func ResampleResampleNSamplesNone() Option { return With("n_samples", None()) }
 
 // ResampleResampleRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
 func ResampleResampleRandomState(v Value) Option { return With("random_state", v) }
-
-// ResampleResampleStratify sets stratify: Not supported: any value other than None is refused. Default: None.
-func ResampleResampleStratify(v *Matrix[float64]) Option { return With("stratify", MatrixValue(v)) }
-
-// ResampleResampleStratifyNone sets stratify to None.
-func ResampleResampleStratifyNone() Option { return With("stratify", None()) }
-
-// ResampleResampleSampleWeight sets sample_weight: Not supported: any value other than None is refused. Default: None.
-func ResampleResampleSampleWeight(v *Matrix[float64]) Option {
-	return With("sample_weight", MatrixValue(v))
-}
-
-// ResampleResampleSampleWeightNone sets sample_weight to None.
-func ResampleResampleSampleWeightNone() Option { return With("sample_weight", None()) }
 
 // ResampleResampleNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func ResampleResampleNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -38847,14 +39004,23 @@ func ModelsSafetensorsWidenF16DeviceNone() Option { return With("device", None()
 var fnWoeBinning = &function{path: "woe_binning", forms: []outputForm{{name: "splits", nested: true}, {name: "n_splits", sizes: true}, {name: "categories", nested: true}, {name: "category_bins", nested: true}, {name: "n_categories", sizes: true}}}
 
 // WoeBinning is woe_binning: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
-// Its arrays: x (F32); y (labels); specialCodes (F32, nil: not given).
-// Its options: WoeBinningDtype, WoeBinningPrebinningMethod, WoeBinningMaxNPrebins, WoeBinningMinPrebinSize, WoeBinningMinNBins, WoeBinningMaxNBins, WoeBinningMinBinSize, WoeBinningMaxBinSize, WoeBinningMinBinNNonevent, WoeBinningMaxBinNNonevent, WoeBinningMinBinNEvent, WoeBinningMaxBinNEvent, WoeBinningMonotonicTrend, WoeBinningMinEventRateDiff, WoeBinningCatCutoff, WoeBinningDivergence, WoeBinningSolver, WoeBinningMaxPvalue, WoeBinningGamma, WoeBinningUserSplits, WoeBinningCatUnknown, WoeBinningClassWeight, WoeBinningOutlierDetector, WoeBinningSplitDigits, WoeBinningOutlierParams, WoeBinningUserSplitsFixed, WoeBinningMaxPvaluePolicy, WoeBinningMipSolver, WoeBinningTimeLimit, WoeBinningVerbose, WoeBinningDevice.
+// Its arrays: x (F32); y (labels); specialCodes (F32, nil: not given); userSplits (F32, nil: not given); userSplitsFixed (BOOL, nil: not given).
+// Its options: WoeBinningDtype, WoeBinningPrebinningMethod, WoeBinningMaxNPrebins, WoeBinningMinPrebinSize, WoeBinningMinNBins, WoeBinningMaxNBins, WoeBinningMinBinSize, WoeBinningMaxBinSize, WoeBinningMinBinNNonevent, WoeBinningMaxBinNNonevent, WoeBinningMinBinNEvent, WoeBinningMaxBinNEvent, WoeBinningMonotonicTrend, WoeBinningMinEventRateDiff, WoeBinningCatCutoff, WoeBinningDivergence, WoeBinningSolver, WoeBinningMaxPvalue, WoeBinningGamma, WoeBinningCatUnknown, WoeBinningClassWeight, WoeBinningOutlierDetector, WoeBinningSplitDigits, WoeBinningOutlierParams, WoeBinningMaxPvaluePolicy, WoeBinningMipSolver, WoeBinningTimeLimit, WoeBinningVerbose, WoeBinningDevice.
 // It returns the function's outputs by name: n_features (data), max_n_bins (data), dtype (data), n_bins (data), n_prebins (data), n_valid (data), splits (data), n_splits (data), categories (data), category_bins (data), n_categories (data), status (data), monotonic_trend (data), count (data), event (data), non_event (data), event_rate (data), woe (data), iv (data), js (data), total_iv (data), total_js (data), _binning (data).
 //
 // Arrays:
 //   - X: The records, one row each and one column per feature.
 //   - y: The binary target of each record; the larger label is the event.
 //   - special_codes: Values kept in a bin of their own; None for none.
+//   - user_splits: The prebins, in place of prebinning_method's; None for its own. For numerical
+//     features the split points, a flat list; for categorical ones the groups of categories, one
+//     row a group, a shorter group filled up with NaN (a flat list: each category a group of its
+//     own). A category in no group goes to the others bin, and one given twice is refused. The
+//     groups stand in the order of their event rates, equal ones as given. Every feature uses the
+//     same ones, at most 256 prebins.
+//   - user_splits_fixed: One boolean a split of user_splits (a group of categories: the split after
+//     it): True keeps the split in the binning. A fixed split beside a prebin without events or
+//     without non-events is refused.
 //
 // Outputs:
 //   - n_features: The number of features.
@@ -38863,7 +39029,8 @@ var fnWoeBinning = &function{path: "woe_binning", forms: []outputForm{{name: "sp
 //   - dtype: Each feature's type, 'numerical' or 'categorical' (n_features values).
 //   - n_bins: Each feature's number of bins (n_features,).
 //   - n_prebins: Each feature's number of prebins (n_features,).
-//   - n_valid: Each feature's non-missing, non-special records (n_features,).
+//   - n_valid: Each feature's non-missing, non-special records (n_features,), without the outliers
+//     the outlier_detector left out.
 //   - splits: The list of each feature's split points, concatenated feature by feature (feature j's
 //     n_splits[j] of them; a value equal to a split goes to the bin above it).
 //   - n_splits: The length of each feature's splits (n_features,): how the concatenated splits
@@ -38881,7 +39048,8 @@ var fnWoeBinning = &function{path: "woe_binning", forms: []outputForm{{name: "sp
 //     missing, + 2 others.
 //   - event: Events per bin, as count.
 //   - non_event: Non-events per bin, as count.
-//   - event_rate: Event rate per bin, as count.
+//   - event_rate: Event rate per bin, as count; the records count by their class's weight when
+//     class_weight is given.
 //   - woe: Weight of evidence per bin, as count.
 //   - iv: Information value per bin, as count.
 //   - js: Jensen-Shannon term per bin, as count.
@@ -38889,8 +39057,8 @@ var fnWoeBinning = &function{path: "woe_binning", forms: []outputForm{{name: "sp
 //   - total_js: Each feature's Jensen-Shannon divergence (n_features,).
 //   - _binning: The fitted binning's words, (w, n_features), column per feature: the binning
 //     argument of woe_transform, select_features_by_iv, scorecard_points and scorecard_score.
-func WoeBinning(x Array, y Array, specialCodes Array, opts ...Option) (Outputs, error) {
-	return fnWoeBinning.call([]fnArray{{"X", x, rank1or2}, {"y", y, 1}, {"special_codes", specialCodes, 1}}, opts)
+func WoeBinning(x Array, y Array, specialCodes Array, userSplits Array, userSplitsFixed Array, opts ...Option) (Outputs, error) {
+	return fnWoeBinning.call([]fnArray{{"X", x, rank1or2}, {"y", y, 1}, {"special_codes", specialCodes, 1}, {"user_splits", userSplits, rank1or2}, {"user_splits_fixed", userSplitsFixed, 1}}, opts)
 }
 
 // WoeBinningDtype sets dtype (str|None|list: give a Value, such as Int, Float, Str, Dict or None): The type of every feature, 'numerical' (None is the same) or 'categorical', or one type per feature (a list of them). One of 'numerical', 'categorical'. Default: 'numerical'.
@@ -38953,10 +39121,10 @@ func WoeBinningMonotonicTrend(v string) Option { return With("monotonic_trend", 
 // WoeBinningMonotonicTrendNone sets monotonic_trend to None.
 func WoeBinningMonotonicTrendNone() Option { return With("monotonic_trend", None()) }
 
-// WoeBinningMinEventRateDiff sets min_event_rate_diff (int|float: give a Value, such as Int, Float, Str, Dict or None): Minimum event-rate difference between consecutive bins, in [0, 1). Default: 0.
+// WoeBinningMinEventRateDiff sets min_event_rate_diff (int|float: give a Value, such as Int, Float, Str, Dict or None): Minimum event-rate difference between consecutive bins, in [0, 1]. Default: 0.
 func WoeBinningMinEventRateDiff(v Value) Option { return With("min_event_rate_diff", v) }
 
-// WoeBinningCatCutoff sets cat_cutoff (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none). Default: None.
+// WoeBinningCatCutoff sets cat_cutoff (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Categories that hold a smaller fraction of the feature's values (the missing and special ones do not count) go to the others bin, in (0, 1] (None: none). A cutoff that leaves no category is refused. With user_splits the groups are kept as given and no category is cut off. Default: None.
 func WoeBinningCatCutoff(v Value) Option { return With("cat_cutoff", v) }
 
 // WoeBinningDivergence sets divergence: The merge's objective: 'iv'. One of 'iv'. Default: 'iv'.
@@ -38971,32 +39139,26 @@ func WoeBinningMaxPvalue(v Value) Option { return With("max_pvalue", v) }
 // WoeBinningGamma sets gamma (int|float: give a Value, such as Int, Float, Str, Dict or None): Must be 0 (no IV regularization). Default: 0.
 func WoeBinningGamma(v Value) Option { return With("gamma", v) }
 
-// WoeBinningUserSplits sets user_splits (list|array|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
-func WoeBinningUserSplits(v Value) Option { return With("user_splits", v) }
-
-// WoeBinningCatUnknown sets cat_unknown (int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
+// WoeBinningCatUnknown sets cat_unknown (int|float|None: give a Value, such as Int, Float, Str, Dict or None): What woe_transform answers for a category that was not in the fit. None: the weight of evidence of the mean event rate, 0, for the metric 'woe'; the mean event rate for 'event_rate'; -1 for 'indices'. For the metric 'indices' and for scorecard_score the value is read as a row of the table and must be a whole number: scorecard_score adds that row's points, and the missing row's for None or -1. Needs a categorical feature. Default: None.
 func WoeBinningCatUnknown(v Value) Option { return With("cat_unknown", v) }
 
-// WoeBinningClassWeight sets class_weight (str|dict|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
+// WoeBinningClassWeight sets class_weight (dict|str|None: give a Value, such as Int, Float, Str, Dict or None): The weight of the records of each class: a dict {class: weight} (1 for a class it does not name; a weight is above 0), or 'balanced', the number of rows of y over twice the class's count. The weights enter the 'cart' prebinning's tree and every event rate: the table's event_rate, the trend, min_event_rate_diff, max_pvalue and the mean event rate of a category that was not in the fit. The counts stay counts of records, and woe, iv and js are the same with and without weights for the same bins. One of 'balanced'. Default: None.
 func WoeBinningClassWeight(v Value) Option { return With("class_weight", v) }
 
-// WoeBinningOutlierDetector sets outlier_detector: Must be None. Default: None.
+// WoeBinningOutlierDetector sets outlier_detector: Leaves the outliers of each numerical feature out of its binning and its table. 'range': the values outside an interval that holds the share interval_length of them, widened by k times its length on each side; the interval has equal tails (between two percentiles, outlier_params method 'ETI'), or is the shortest one (method 'HDI'). 'zscore': the values whose modified z-score, 0.6745 (x - median) / MAD, is above threshold in size. One of 'range', 'zscore'. Default: None.
 func WoeBinningOutlierDetector(v string) Option { return With("outlier_detector", Str(v)) }
 
 // WoeBinningOutlierDetectorNone sets outlier_detector to None.
 func WoeBinningOutlierDetectorNone() Option { return With("outlier_detector", None()) }
 
-// WoeBinningSplitDigits sets split_digits: Must be None. Default: None.
+// WoeBinningSplitDigits sets split_digits: The decimals the split points are rounded to before the values are counted (0: whole numbers, -1: tens, -2: hundreds), at most 8. None: the splits as they are found. Needs a numerical feature. Default: None.
 func WoeBinningSplitDigits(v int64) Option { return With("split_digits", Int(v)) }
 
 // WoeBinningSplitDigitsNone sets split_digits to None.
 func WoeBinningSplitDigitsNone() Option { return With("split_digits", None()) }
 
-// WoeBinningOutlierParams sets outlier_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
+// WoeBinningOutlierParams sets outlier_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): The detector's own parameters. For 'range': 'interval_length' (default 0.5), 'k' (default 1.5) and 'method', 'ETI' (the default: an interval with equal tails, its ends linear percentiles) or 'HDI' (the shortest interval: of the intervals from a sorted value to the one interval_length times the count, rounded up, further on, the first shortest). For 'zscore': 'threshold' (default 3.5). Default: None.
 func WoeBinningOutlierParams(v Value) Option { return With("outlier_params", v) }
-
-// WoeBinningUserSplitsFixed sets user_splits_fixed (list|array|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
-func WoeBinningUserSplitsFixed(v Value) Option { return With("user_splits_fixed", v) }
 
 // WoeBinningMaxPvaluePolicy sets max_pvalue_policy: Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps for each monotonic trend tried; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'. One of 'consecutive', 'all'. Default: 'consecutive'.
 func WoeBinningMaxPvaluePolicy(v string) Option { return With("max_pvalue_policy", Str(v)) }
@@ -39018,7 +39180,7 @@ func WoeBinningDeviceNone() Option { return With("device", None()) }
 
 var fnWoeTransform = &function{path: "woe_transform"}
 
-// WoeTransform is woe_transform: Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
+// WoeTransform is woe_transform: Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown.
 // Its arrays: x (F32); binning (F64).
 // Its options: WoeTransformMetric, WoeTransformMetricSpecial, WoeTransformMetricMissing, WoeTransformShowDigits, WoeTransformCheckInput, WoeTransformDevice.
 // It returns the function's outputs by name: transformed (data), indices (data).
@@ -39094,7 +39256,7 @@ var fnScorecardPoints = &function{path: "scorecard_points"}
 
 // ScorecardPoints is scorecard_points: The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).
 // Its arrays: binning (F64); coef (F32).
-// Its options: ScorecardPointsIntercept, ScorecardPointsScalingMethod, ScorecardPointsScalingMethodParams, ScorecardPointsInterceptBased, ScorecardPointsReverseScorecard, ScorecardPointsRounding, ScorecardPointsDevice.
+// Its options: ScorecardPointsIntercept, ScorecardPointsScalingMethod, ScorecardPointsScalingMethodParams, ScorecardPointsInterceptBased, ScorecardPointsReverseScorecard, ScorecardPointsRounding, ScorecardPointsMetricSpecial, ScorecardPointsMetricMissing, ScorecardPointsDevice.
 // It returns the function's outputs by name: points (data), factor (data), offset (data), min_log_odds (data), max_log_odds (data), intercept_points (data), scaling_method (data), _points (data).
 //
 // Arrays:
@@ -39135,6 +39297,12 @@ func ScorecardPointsReverseScorecard(v bool) Option { return With("reverse_score
 
 // ScorecardPointsRounding sets rounding: Round the points to integers (half to even). Default: False.
 func ScorecardPointsRounding(v bool) Option { return With("rounding", Bool(v)) }
+
+// ScorecardPointsMetricSpecial sets metric_special (int|float|str: give a Value, such as Int, Float, Str, Dict or None): The weight of evidence of the special bin in the points: a number, or 'empirical' for the bin's own. Give the value woe_transform was given for the regression. One of 'empirical'. Default: 0.
+func ScorecardPointsMetricSpecial(v Value) Option { return With("metric_special", v) }
+
+// ScorecardPointsMetricMissing sets metric_missing (int|float|str: give a Value, such as Int, Float, Str, Dict or None): The weight of evidence of the missing bin in the points: a number, or 'empirical' for the bin's own. Give the value woe_transform was given for the regression. One of 'empirical'. Default: 0.
+func ScorecardPointsMetricMissing(v Value) Option { return With("metric_missing", v) }
 
 // ScorecardPointsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func ScorecardPointsDevice(v string) Option { return With("device", Str(v)) }
@@ -40972,7 +41140,7 @@ func SignalMultitaperJackknifeDeviceNone() Option { return With("device", None()
 
 var fnSignalCovariances = &function{path: "signal.covariances"}
 
-// SignalCovariances is signal.covariances: The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
+// SignalCovariances is signal.covariances: The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (the same with divisor T), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch), 'corr' (np.corrcoef), 'sch' (Schaefer and Strimmer's shrinkage of the correlations, divisor T - 1), 'hub', 'stu' and 'tyl' (the M-estimators of Huber, with q = 0.9, of Student's t, with 5 degrees of freedom, and of Tyler, whose trace is the number of channels: a fixed point of at most 50 steps, which ends when a step moves the matrix by at most a hundredth of its size; a warning says when the steps ran out) or 'mcd' (scikit-learn's fast_mcd over the epoch's times: the raw covariance of the times with the smallest covariance determinant; its random starts have the fixed seed 0). An M-estimator refuses an epoch whose covariance is singular. Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
 // Its arrays: x (F32).
 // Its options: SignalCovariancesEstimator, SignalCovariancesDevice.
 // It returns the function's outputs by name: covmats (array).
@@ -40986,7 +41154,7 @@ func SignalCovariances(x Array, opts ...Option) (Outputs, error) {
 	return fnSignalCovariances.call([]fnArray{{"X", x, 3}}, opts)
 }
 
-// SignalCovariancesEstimator sets estimator: 'cov', 'scm', 'lwf', 'oas' or 'corr'. One of 'scm', 'cov', 'lwf', 'oas', 'corr'. Default: 'cov'.
+// SignalCovariancesEstimator sets estimator: 'cov', 'scm', 'lwf', 'oas', 'corr', 'sch', 'hub', 'stu', 'tyl' or 'mcd'. One of 'scm', 'cov', 'lwf', 'oas', 'corr', 'sch', 'hub', 'stu', 'tyl', 'mcd'. Default: 'cov'.
 func SignalCovariancesEstimator(v string) Option { return With("estimator", Str(v)) }
 
 // SignalCovariancesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -41843,6 +42011,41 @@ func SignalFindPeaksCwtDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalFindPeaksCwtDeviceNone sets device to None.
 func SignalFindPeaksCwtDeviceNone() Option { return With("device", None()) }
+
+var fnSignalUpfirdnBackward = &function{path: "signal.upfirdn_backward"}
+
+// SignalUpfirdnBackward is signal.upfirdn_backward: The gradient of upfirdn(h, x, up, down, axis) in its taps h, from the gradient dy of its answer: element k is the sum of dy[m] x[(m down - k) / up] over the lines and the places m where the quotient is a sample's place. (The gradient in x is upfirdn itself, of h backwards with up and down exchanged.) float32, summed in one fixed order, the same bits on every device. Example: upfirdn_backward([10, 20, 30], [1, 2], 3, up=3, down=2) is [10, 60, 20].
+// Its arrays: dy (F32); x (F32).
+// Its options: SignalUpfirdnBackwardLenH, SignalUpfirdnBackwardUp, SignalUpfirdnBackwardDown, SignalUpfirdnBackwardAxis, SignalUpfirdnBackwardDevice.
+// It returns the function's outputs by name: dh (data).
+//
+// Arrays:
+//   - dy: The gradient of upfirdn's answer, of that answer's shape.
+//   - x: The signal upfirdn was given.
+//
+// Outputs:
+//   - dh: The gradient of the taps, (len_h,).
+func SignalUpfirdnBackward(dy Array, x Array, opts ...Option) (Outputs, error) {
+	return fnSignalUpfirdnBackward.call([]fnArray{{"dy", dy, rankAsGiven}, {"x", x, rankAsGiven}}, opts)
+}
+
+// SignalUpfirdnBackwardLenH sets len_h: The number of taps. Required.
+func SignalUpfirdnBackwardLenH(v int64) Option { return With("len_h", Int(v)) }
+
+// SignalUpfirdnBackwardUp sets up: The upsampling rate. Default: 1.
+func SignalUpfirdnBackwardUp(v int64) Option { return With("up", Int(v)) }
+
+// SignalUpfirdnBackwardDown sets down: The downsampling rate. Default: 1.
+func SignalUpfirdnBackwardDown(v int64) Option { return With("down", Int(v)) }
+
+// SignalUpfirdnBackwardAxis sets axis: The axis the signal was filtered along. Default: -1.
+func SignalUpfirdnBackwardAxis(v int64) Option { return With("axis", Int(v)) }
+
+// SignalUpfirdnBackwardDevice sets device: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. One of 'gpu', 'cpu'. Default: None.
+func SignalUpfirdnBackwardDevice(v string) Option { return With("device", Str(v)) }
+
+// SignalUpfirdnBackwardDeviceNone sets device to None.
+func SignalUpfirdnBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnSignalIirfilter = &function{path: "signal.iirfilter"}
 
@@ -42840,19 +43043,19 @@ func SignalRemezDeviceNone() Option { return With("device", None()) }
 
 var fnSignalTf2zpk = &function{path: "signal.tf2zpk"}
 
-// SignalTf2zpk is signal.tf2zpk: The zeros, poles and gain of a transfer function b / a (scipy.signal.tf2zpk). The roots come by ascending real part, then ascending imaginary part, complex ones in exactly conjugate pairs. Example: tf2zpk([2, -10, 12], [1, 0]) is ([2, 3], [0], 2.0).
-// Its arrays: b (F64); a (F64).
+// SignalTf2zpk is signal.tf2zpk: The zeros, poles and gain of a transfer function b / a (scipy.signal.tf2zpk). The roots come by ascending real part, then ascending imaginary part, complex ones of real coefficients in exactly conjugate pairs. Example: tf2zpk([2, -10, 12], [1, 0]) is ([2, 3], [0], 2.0).
+// Its arrays: b (F64/C128); a (F64/C128).
 // Its options: SignalTf2zpkDevice.
 // It returns the function's outputs by name: z (data), p (data), k (data).
 //
 // Arrays:
-//   - b: The numerator's coefficients, highest power first, real.
-//   - a: The denominator's coefficients, highest power first, real.
+//   - b: The numerator's coefficients, highest power first, real or complex.
+//   - a: The denominator's coefficients, highest power first, real or complex.
 //
 // Outputs:
 //   - z: The zeros, complex128.
 //   - p: The poles, complex128.
-//   - k: The gain.
+//   - k: The gain, complex128 where b or a is complex.
 func SignalTf2zpk(b Array, a Array, opts ...Option) (Outputs, error) {
 	return fnSignalTf2zpk.call([]fnArray{{"b", b, rankAsGiven}, {"a", a, rankAsGiven}}, opts)
 }
@@ -42921,15 +43124,15 @@ func SignalSos2zpkDeviceNone() Option { return With("device", None()) }
 
 var fnSignalTf2ss = &function{path: "signal.tf2ss"}
 
-// SignalTf2ss is signal.tf2ss: The state-space matrices A, B, C, D of a transfer function num / den, in controller canonical form (scipy.signal.tf2ss); num may hold one numerator a row, for several outputs. Example: tf2ss([1, 3, 3], [1, 2, 1]) is ([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]).
-// Its arrays: num (F64); den (F64).
+// SignalTf2ss is signal.tf2ss: The state-space matrices A, B, C, D of a transfer function num / den, in controller canonical form (scipy.signal.tf2ss); num may hold one numerator a row, for several outputs. The matrices are complex128 where num or den is complex, else float64. Example: tf2ss([1, 3, 3], [1, 2, 1]) is ([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]).
+// Its arrays: num (F64/C128); den (F64/C128).
 // Its options: SignalTf2ssDevice.
 // It returns the function's outputs by name: A (data), B (data), C (data), D (data).
 //
 // Arrays:
-//   - num: The numerator's coefficients, highest power first, real; or one numerator a row, for
-//     several outputs.
-//   - den: The denominator's coefficients, highest power first, real.
+//   - num: The numerator's coefficients, highest power first, real or complex; or one numerator a
+//     row, for several outputs.
+//   - den: The denominator's coefficients, highest power first, real or complex.
 //
 // Outputs:
 //   - A: The state matrix, (n, n).
@@ -42977,7 +43180,7 @@ func SignalSs2tfDeviceNone() Option { return With("device", None()) }
 
 var fnSignalZpk2ss = &function{path: "signal.zpk2ss"}
 
-// SignalZpk2ss is signal.zpk2ss: The state-space matrices A, B, C, D of a filter given by zeros, poles and gain, in controller canonical form (scipy.signal.zpk2ss). Roots without conjugates give the real parts of their polynomials' coefficients. Example: zpk2ss([-3], [-1, -2], 2) is ([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]).
+// SignalZpk2ss is signal.zpk2ss: The state-space matrices A, B, C, D of a filter given by zeros, poles and gain, in controller canonical form (scipy.signal.zpk2ss). The matrices are complex128 where the zeros or the poles do not come in conjugate pairs, else float64. Example: zpk2ss([-3], [-1, -2], 2) is ([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]).
 // Its arrays: z (F64/C128); p (F64/C128).
 // Its options: SignalZpk2ssK, SignalZpk2ssDevice.
 // It returns the function's outputs by name: A (data), B (data), C (data), D (data).
@@ -43036,14 +43239,15 @@ func SignalSs2zpkDeviceNone() Option { return With("device", None()) }
 
 var fnSignalNormalize = &function{path: "signal.normalize"}
 
-// SignalNormalize is signal.normalize: A transfer function b / a with a leading denominator coefficient of one (scipy.signal.normalize): the denominator's leading zeros and the numerator's leading columns below 1e-14 are dropped, the latter with a warning. b may hold one numerator a row. Example: normalize([0, 2, 4], [0, 2, 6]) is ([1, 2], [1, 3]).
-// Its arrays: b (F64); a (F64).
+// SignalNormalize is signal.normalize: A transfer function b / a with a leading denominator coefficient of one (scipy.signal.normalize): the denominator's leading zeros and the numerator's leading columns below 1e-14 are dropped, the latter with a warning. b may hold one numerator a row. Both are complex128 where b or a is complex, else float64. Example: normalize([0, 2, 4], [0, 2, 6]) is ([1, 2], [1, 3]).
+// Its arrays: b (F64/C128); a (F64/C128).
 // Its options: SignalNormalizeDevice.
 // It returns the function's outputs by name: b (data), a (data).
 //
 // Arrays:
-//   - b: The numerator's coefficients, highest power first, real; or one numerator a row.
-//   - a: The denominator's coefficients, highest power first, real.
+//   - b: The numerator's coefficients, highest power first, real or complex; or one numerator a
+//     row.
+//   - a: The denominator's coefficients, highest power first, real or complex.
 //
 // Outputs:
 //   - b: The numerator (one a row for several).
@@ -44723,19 +44927,21 @@ func SignalGroupDelayDeviceNone() Option { return With("device", None()) }
 
 var fnSignalConvolve2d = &function{path: "signal.convolve2d"}
 
-// SignalConvolve2d is signal.convolve2d: Convolve two 2-D arrays (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].
-// Its arrays: in1 (F32/F64); in2 (F32/F64).
-// Its options: SignalConvolve2dMode, SignalConvolve2dBoundary, SignalConvolve2dFillvalue, SignalConvolve2dDevice.
+// SignalConvolve2d is signal.convolve2d: Convolve two 2-D arrays, real or complex (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64), and complex64 or complex128 where an input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].
+// Its arrays: in1 (F32/F64/C64/C128); in2 (F32/F64/C64/C128); fillvalue (F64/C128, nil: not given).
+// Its options: SignalConvolve2dMode, SignalConvolve2dBoundary, SignalConvolve2dDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
-//   - in1: The first input, 2-D, real.
-//   - in2: The second input, 2-D, real.
+//   - in1: The first input, 2-D, real or complex.
+//   - in2: The second input, 2-D, real or complex.
+//   - fillvalue: The value past the edges with boundary='fill', one number; complex only where in1
+//     or in2 is. None is 0.
 //
 // Outputs:
 //   - out: The convolution, 2-D.
-func SignalConvolve2d(in1 Array, in2 Array, opts ...Option) (Outputs, error) {
-	return fnSignalConvolve2d.call([]fnArray{{"in1", in1, rankAsGiven}, {"in2", in2, rankAsGiven}}, opts)
+func SignalConvolve2d(in1 Array, in2 Array, fillvalue Array, opts ...Option) (Outputs, error) {
+	return fnSignalConvolve2d.call([]fnArray{{"in1", in1, rankAsGiven}, {"in2", in2, rankAsGiven}, {"fillvalue", fillvalue, rankAsGiven}}, opts)
 }
 
 // SignalConvolve2dMode sets mode: 'full': every place where the inputs meet; 'same': in1's size, from the middle; 'valid': only where one input covers the other. One of 'full', 'same', 'valid'. Default: 'full'.
@@ -44743,9 +44949,6 @@ func SignalConvolve2dMode(v string) Option { return With("mode", Str(v)) }
 
 // SignalConvolve2dBoundary sets boundary: What lies past in1's edges: 'fill' (fillvalue), 'wrap' (in1 again) or 'symm' (in1 mirrored). One of 'fill', 'pad', 'wrap', 'circular', 'symm', 'symmetric'. Default: 'fill'.
 func SignalConvolve2dBoundary(v string) Option { return With("boundary", Str(v)) }
-
-// SignalConvolve2dFillvalue sets fillvalue: The value past the edges with boundary='fill'. Default: 0.0.
-func SignalConvolve2dFillvalue(v float64) Option { return With("fillvalue", Float(v)) }
 
 // SignalConvolve2dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func SignalConvolve2dDevice(v string) Option { return With("device", Str(v)) }
@@ -44755,19 +44958,21 @@ func SignalConvolve2dDeviceNone() Option { return With("device", None()) }
 
 var fnSignalCorrelate2d = &function{path: "signal.correlate2d"}
 
-// SignalCorrelate2d is signal.correlate2d: Cross-correlate two 2-D arrays (scipy.signal.correlate2d): in2 slides over in1 without being reversed. The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].
-// Its arrays: in1 (F32/F64); in2 (F32/F64).
-// Its options: SignalCorrelate2dMode, SignalCorrelate2dBoundary, SignalCorrelate2dFillvalue, SignalCorrelate2dDevice.
+// SignalCorrelate2d is signal.correlate2d: Cross-correlate two 2-D arrays, real or complex (scipy.signal.correlate2d): in2 slides over in1 without being reversed, conjugated where it is complex. With mode='valid' and an in2 larger than in1 the two change places, as in SciPy: in1 slides over in2 and is the one conjugated, and the answer is read backwards. The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64), and complex64 or complex128 where an input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].
+// Its arrays: in1 (F32/F64/C64/C128); in2 (F32/F64/C64/C128); fillvalue (F64/C128, nil: not given).
+// Its options: SignalCorrelate2dMode, SignalCorrelate2dBoundary, SignalCorrelate2dDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
-//   - in1: The first input, 2-D, real.
-//   - in2: The second input, 2-D, real.
+//   - in1: The first input, 2-D, real or complex.
+//   - in2: The second input, 2-D, real or complex.
+//   - fillvalue: The value past the edges with boundary='fill', one number; complex only where in1
+//     or in2 is. None is 0.
 //
 // Outputs:
 //   - out: The correlation, 2-D.
-func SignalCorrelate2d(in1 Array, in2 Array, opts ...Option) (Outputs, error) {
-	return fnSignalCorrelate2d.call([]fnArray{{"in1", in1, rankAsGiven}, {"in2", in2, rankAsGiven}}, opts)
+func SignalCorrelate2d(in1 Array, in2 Array, fillvalue Array, opts ...Option) (Outputs, error) {
+	return fnSignalCorrelate2d.call([]fnArray{{"in1", in1, rankAsGiven}, {"in2", in2, rankAsGiven}, {"fillvalue", fillvalue, rankAsGiven}}, opts)
 }
 
 // SignalCorrelate2dMode sets mode: 'full': every place where the inputs meet; 'same': in1's size, from the middle; 'valid': only where one input covers the other. One of 'full', 'same', 'valid'. Default: 'full'.
@@ -44775,9 +44980,6 @@ func SignalCorrelate2dMode(v string) Option { return With("mode", Str(v)) }
 
 // SignalCorrelate2dBoundary sets boundary: What lies past in1's edges: 'fill' (fillvalue), 'wrap' (in1 again) or 'symm' (in1 mirrored). One of 'fill', 'pad', 'wrap', 'circular', 'symm', 'symmetric'. Default: 'fill'.
 func SignalCorrelate2dBoundary(v string) Option { return With("boundary", Str(v)) }
-
-// SignalCorrelate2dFillvalue sets fillvalue: The value past the edges with boundary='fill'. Default: 0.0.
-func SignalCorrelate2dFillvalue(v float64) Option { return With("fillvalue", Float(v)) }
 
 // SignalCorrelate2dDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func SignalCorrelate2dDevice(v string) Option { return With("device", Str(v)) }
@@ -45063,22 +45265,21 @@ func SignalGausspulseDeviceNone() Option { return With("device", None()) }
 
 var fnSignalSawtooth = &function{path: "signal.sawtooth"}
 
-// SignalSawtooth is signal.sawtooth: A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].
-// Its arrays: t (F32/F64).
-// Its options: SignalSawtoothWidth, SignalSawtoothDevice.
+// SignalSawtooth is signal.sawtooth: A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is a number, or an array that broadcasts against t (a share for each time); outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].
+// Its arrays: t (F32/F64); width (F32/F64, nil: not given).
+// Its options: SignalSawtoothDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
 //   - t: The times, an array of any shape.
+//   - width: The share of the period that rises, in [0, 1], a number or an array; 0.5 is a triangle
+//     wave. None is 1.
 //
 // Outputs:
-//   - y: The samples, t's shape.
-func SignalSawtooth(t Array, opts ...Option) (Outputs, error) {
-	return fnSignalSawtooth.call([]fnArray{{"t", t, rankAsGiven}}, opts)
+//   - y: The samples, of the shape t and width broadcast to.
+func SignalSawtooth(t Array, width Array, opts ...Option) (Outputs, error) {
+	return fnSignalSawtooth.call([]fnArray{{"t", t, rankAsGiven}, {"width", width, rankAsGiven}}, opts)
 }
-
-// SignalSawtoothWidth sets width: The share of the period that rises, in [0, 1]; 0.5 is a triangle wave. Default: 1.0.
-func SignalSawtoothWidth(v float64) Option { return With("width", Float(v)) }
 
 // SignalSawtoothDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func SignalSawtoothDevice(v string) Option { return With("device", Str(v)) }
@@ -45088,22 +45289,20 @@ func SignalSawtoothDeviceNone() Option { return With("device", None()) }
 
 var fnSignalSquare = &function{path: "signal.square"}
 
-// SignalSquare is signal.square: A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].
-// Its arrays: t (F32/F64).
-// Its options: SignalSquareDuty, SignalSquareDevice.
+// SignalSquare is signal.square: A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is a number, or an array that broadcasts against t (a share for each time, as a pulse-width modulated wave has); outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].
+// Its arrays: t (F32/F64); duty (F32/F64, nil: not given).
+// Its options: SignalSquareDevice.
 // It returns the function's outputs by name: y (data).
 //
 // Arrays:
 //   - t: The times, an array of any shape.
+//   - duty: The share of the period that is 1, in [0, 1], a number or an array. None is 0.5.
 //
 // Outputs:
-//   - y: The samples, t's shape.
-func SignalSquare(t Array, opts ...Option) (Outputs, error) {
-	return fnSignalSquare.call([]fnArray{{"t", t, rankAsGiven}}, opts)
+//   - y: The samples, of the shape t and duty broadcast to.
+func SignalSquare(t Array, duty Array, opts ...Option) (Outputs, error) {
+	return fnSignalSquare.call([]fnArray{{"t", t, rankAsGiven}, {"duty", duty, rankAsGiven}}, opts)
 }
-
-// SignalSquareDuty sets duty: The share of the period that is 1, in [0, 1]. Default: 0.5.
-func SignalSquareDuty(v float64) Option { return With("duty", Float(v)) }
 
 // SignalSquareDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func SignalSquareDevice(v string) Option { return With("device", Str(v)) }
@@ -47780,6 +47979,1031 @@ func AdaptersSingleCellLongFrame(values Array, bins Array, opts ...Option) (Outp
 	return fnAdaptersSingleCellLongFrame.call([]fnArray{{"values", values, rankAsGiven}, {"bins", bins, rankAsGiven}}, opts)
 }
 
+var fnSparseKron = &function{path: "sparse.kron"}
+
+// SparseKron is sparse.kron: The Kronecker product of two matrices (scipy.sparse.kron): the matrix of blocks A[i, j] B. Example: kron([[0, 2], [5, 0]], [[1, 2], [3, 4]]) is [[0, 0, 2, 4], [0, 0, 6, 8], [5, 10, 0, 0], [15, 20, 0, 0]]. With format='bsr' a B that is at least half full is the block.
+// Its arrays: a (F32/F64/I32/I64, or a *CSR); b (F32/F64/I32/I64, or a *CSR).
+// Its options: SparseKronFormat, SparseKronDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+//   - B: The second matrix, dense or sparse.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseKron(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnSparseKron.call([]fnArray{{"A", a, 2}, {"B", b, 2}}, opts)
+}
+
+// SparseKronFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseKronFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseKronFormatNone sets format to None.
+func SparseKronFormatNone() Option { return With("format", None()) }
+
+// SparseKronDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseKronDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseKronDeviceNone sets device to None.
+func SparseKronDeviceNone() Option { return With("device", None()) }
+
+var fnSparseKronsum = &function{path: "sparse.kronsum"}
+
+// SparseKronsum is sparse.kronsum: The Kronecker sum of two square matrices (scipy.sparse.kronsum): kron(I, A) + kron(B, I), with I the identity of the other's order; sums that are zero are no entries. Example: kronsum([[1, 2], [3, 4]], [[10]]) is [[11, 2], [3, 14]].
+// Its arrays: a (F32/F64/I32/I64, or a *CSR); b (F32/F64/I32/I64, or a *CSR).
+// Its options: SparseKronsumFormat, SparseKronsumDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+//   - B: The second matrix, dense or sparse.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseKronsum(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnSparseKronsum.call([]fnArray{{"A", a, 2}, {"B", b, 2}}, opts)
+}
+
+// SparseKronsumFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseKronsumFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseKronsumFormatNone sets format to None.
+func SparseKronsumFormatNone() Option { return With("format", None()) }
+
+// SparseKronsumDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseKronsumDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseKronsumDeviceNone sets device to None.
+func SparseKronsumDeviceNone() Option { return With("device", None()) }
+
+var fnSparseTril = &function{path: "sparse.tril"}
+
+// SparseTril is sparse.tril: The entries of a matrix on or below its k-th diagonal (scipy.sparse.tril). Example: tril([[1, 2], [3, 4]]) keeps 1, 3 and 4.
+// Its arrays: a (F32/F64/I32/I64, or a *CSR).
+// Its options: SparseTrilK, SparseTrilFormat, SparseTrilDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseTril(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseTril.call([]fnArray{{"A", a, 2}}, opts)
+}
+
+// SparseTrilK sets k: The diagonal: 0 the main one, k > 0 above it, k < 0 below it. Default: 0.
+func SparseTrilK(v int64) Option { return With("k", Int(v)) }
+
+// SparseTrilFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseTrilFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseTrilFormatNone sets format to None.
+func SparseTrilFormatNone() Option { return With("format", None()) }
+
+// SparseTrilDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseTrilDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseTrilDeviceNone sets device to None.
+func SparseTrilDeviceNone() Option { return With("device", None()) }
+
+var fnSparseTriu = &function{path: "sparse.triu"}
+
+// SparseTriu is sparse.triu: The entries of a matrix on or above its k-th diagonal (scipy.sparse.triu). Example: triu([[1, 2], [3, 4]]) keeps 1, 2 and 4.
+// Its arrays: a (F32/F64/I32/I64, or a *CSR).
+// Its options: SparseTriuK, SparseTriuFormat, SparseTriuDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseTriu(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseTriu.call([]fnArray{{"A", a, 2}}, opts)
+}
+
+// SparseTriuK sets k: The diagonal: 0 the main one, k > 0 above it, k < 0 below it. Default: 0.
+func SparseTriuK(v int64) Option { return With("k", Int(v)) }
+
+// SparseTriuFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseTriuFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseTriuFormatNone sets format to None.
+func SparseTriuFormatNone() Option { return With("format", None()) }
+
+// SparseTriuDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseTriuDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseTriuDeviceNone sets device to None.
+func SparseTriuDeviceNone() Option { return With("device", None()) }
+
+var fnSparseHstack = &function{path: "sparse.hstack"}
+
+// SparseHstack is sparse.hstack: Matrices side by side (scipy.sparse.hstack), all of as many rows. Example: hstack([[[1, 2], [3, 4]], [[5], [6]]]) is [[1, 2, 5], [3, 4, 6]].
+// Its arrays: blocks (a list of arrays, F32/F64/I32/I64).
+// Its options: SparseHstackFormat, SparseHstackDtype, SparseHstackDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - blocks: The matrices, dense or sparse; a vector is one row.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseHstack(blocks []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "blocks", blocks, rankAsGiven)
+	return fnSparseHstack.call(arrays_, opts)
+}
+
+// SparseHstackFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseHstackFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseHstackFormatNone sets format to None.
+func SparseHstackFormatNone() Option { return With("format", None()) }
+
+// SparseHstackDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: None.
+func SparseHstackDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseHstackDtypeNone sets dtype to None.
+func SparseHstackDtypeNone() Option { return With("dtype", None()) }
+
+// SparseHstackDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseHstackDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseHstackDeviceNone sets device to None.
+func SparseHstackDeviceNone() Option { return With("device", None()) }
+
+var fnSparseVstack = &function{path: "sparse.vstack"}
+
+// SparseVstack is sparse.vstack: Matrices one below the other (scipy.sparse.vstack), all of as many columns. Example: vstack([[[1, 2], [3, 4]], [[5, 6]]]) is [[1, 2], [3, 4], [5, 6]].
+// Its arrays: blocks (a list of arrays, F32/F64/I32/I64).
+// Its options: SparseVstackFormat, SparseVstackDtype, SparseVstackDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - blocks: The matrices, dense or sparse; a vector is one row.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseVstack(blocks []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "blocks", blocks, rankAsGiven)
+	return fnSparseVstack.call(arrays_, opts)
+}
+
+// SparseVstackFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseVstackFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseVstackFormatNone sets format to None.
+func SparseVstackFormatNone() Option { return With("format", None()) }
+
+// SparseVstackDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: None.
+func SparseVstackDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseVstackDtypeNone sets dtype to None.
+func SparseVstackDtypeNone() Option { return With("dtype", None()) }
+
+// SparseVstackDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseVstackDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseVstackDeviceNone sets device to None.
+func SparseVstackDeviceNone() Option { return With("device", None()) }
+
+var fnSparseBlockArray = &function{path: "sparse.block_array"}
+
+// SparseBlockArray is sparse.block_array: A matrix made of rows of blocks (scipy.sparse.block_array): a list of rows, each a list of as many matrices. None in Python, and an array of shape (0, 0) in every language, stands for a block of zeros of the size its row and column have. Example: block_array([[[[1, 2], [3, 4]], [[5], [6]]], [None, [[7]]]]) is [[1, 2, 5], [3, 4, 6], [0, 0, 7]].
+// Its arrays: blocks (a list of arrays, F32/F64/I32/I64).
+// Its options: SparseBlockArrayFormat, SparseBlockArrayDtype, SparseBlockArrayDevice, SparseBlockArrayBlockCounts.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - blocks: The blocks, row by row, each dense or sparse; those of a row have as many rows, those
+//     of a column as many columns.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseBlockArray(blocks []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "blocks", blocks, rankAsGiven)
+	return fnSparseBlockArray.call(arrays_, opts)
+}
+
+// SparseBlockArrayFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseBlockArrayFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseBlockArrayFormatNone sets format to None.
+func SparseBlockArrayFormatNone() Option { return With("format", None()) }
+
+// SparseBlockArrayDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: None.
+func SparseBlockArrayDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseBlockArrayDtypeNone sets dtype to None.
+func SparseBlockArrayDtypeNone() Option { return With("dtype", None()) }
+
+// SparseBlockArrayDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseBlockArrayDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseBlockArrayDeviceNone sets device to None.
+func SparseBlockArrayDeviceNone() Option { return With("device", None()) }
+
+// SparseBlockArrayBlockCounts sets block_counts: The blocks of each row of blocks, in order: as many in each. Default: None.
+func SparseBlockArrayBlockCounts(v ...float64) Option { return With("block_counts", Numbers(v...)) }
+
+// SparseBlockArrayBlockCountsNone sets block_counts to None.
+func SparseBlockArrayBlockCountsNone() Option { return With("block_counts", None()) }
+
+var fnSparseBmat = &function{path: "sparse.bmat"}
+
+// SparseBmat is sparse.bmat: block_array by SciPy's older name for it (scipy.sparse.bmat). Example: bmat([[[[1]], [[2]]]]) is [[1, 2]].
+// Its arrays: blocks (a list of arrays, F32/F64/I32/I64).
+// Its options: SparseBmatFormat, SparseBmatDtype, SparseBmatDevice, SparseBmatBlockCounts.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - blocks: The blocks, row by row, as block_array's.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseBmat(blocks []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "blocks", blocks, rankAsGiven)
+	return fnSparseBmat.call(arrays_, opts)
+}
+
+// SparseBmatFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseBmatFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseBmatFormatNone sets format to None.
+func SparseBmatFormatNone() Option { return With("format", None()) }
+
+// SparseBmatDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: None.
+func SparseBmatDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseBmatDtypeNone sets dtype to None.
+func SparseBmatDtypeNone() Option { return With("dtype", None()) }
+
+// SparseBmatDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseBmatDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseBmatDeviceNone sets device to None.
+func SparseBmatDeviceNone() Option { return With("device", None()) }
+
+// SparseBmatBlockCounts sets block_counts: The blocks of each row of blocks, in order: as many in each. Default: None.
+func SparseBmatBlockCounts(v ...float64) Option { return With("block_counts", Numbers(v...)) }
+
+// SparseBmatBlockCountsNone sets block_counts to None.
+func SparseBmatBlockCountsNone() Option { return With("block_counts", None()) }
+
+var fnSparseBlockDiag = &function{path: "sparse.block_diag"}
+
+// SparseBlockDiag is sparse.block_diag: Matrices along the diagonal of a matrix of zeros (scipy.sparse.block_diag). A number is a matrix of one cell, and a list of numbers one row; the zeros of a dense matrix are stored, as SciPy stores an array's. Example: block_diag([[[1, 2]], [[3], [4]]]) is [[1, 2, 0], [0, 0, 3], [0, 0, 4]].
+// Its arrays: mats (a list of arrays, F32/F64/I32/I64).
+// Its options: SparseBlockDiagFormat, SparseBlockDiagDtype, SparseBlockDiagDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - mats: The matrices, dense or sparse; a vector is one row.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseBlockDiag(mats []Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "mats", mats, rankAsGiven)
+	return fnSparseBlockDiag.call(arrays_, opts)
+}
+
+// SparseBlockDiagFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseBlockDiagFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseBlockDiagFormatNone sets format to None.
+func SparseBlockDiagFormatNone() Option { return With("format", None()) }
+
+// SparseBlockDiagDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: None.
+func SparseBlockDiagDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseBlockDiagDtypeNone sets dtype to None.
+func SparseBlockDiagDtypeNone() Option { return With("dtype", None()) }
+
+// SparseBlockDiagDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseBlockDiagDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseBlockDiagDeviceNone sets device to None.
+func SparseBlockDiagDeviceNone() Option { return With("device", None()) }
+
+var fnSparseEye = &function{path: "sparse.eye"}
+
+// SparseEye is sparse.eye: Ones on the k-th diagonal of an m x n matrix (scipy.sparse.eye). Example: eye(2, 3, 1) is [[0, 1, 0], [0, 0, 1]].
+// Its options: SparseEyeM, SparseEyeN, SparseEyeK, SparseEyeDtype, SparseEyeFormat, SparseEyeDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseEye(opts ...Option) (Outputs, error) {
+	return fnSparseEye.call(nil, opts)
+}
+
+// SparseEyeM sets m: The rows. Required.
+func SparseEyeM(v int64) Option { return With("m", Int(v)) }
+
+// SparseEyeN sets n: The columns; None is as many as rows. Default: None.
+func SparseEyeN(v int64) Option { return With("n", Int(v)) }
+
+// SparseEyeNNone sets n to None.
+func SparseEyeNNone() Option { return With("n", None()) }
+
+// SparseEyeK sets k: The diagonal: 0 the main one, k > 0 above it, k < 0 below it. Default: 0.
+func SparseEyeK(v int64) Option { return With("k", Int(v)) }
+
+// SparseEyeDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: 'float64'.
+func SparseEyeDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseEyeDtypeNone sets dtype to None.
+func SparseEyeDtypeNone() Option { return With("dtype", None()) }
+
+// SparseEyeFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseEyeFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseEyeFormatNone sets format to None.
+func SparseEyeFormatNone() Option { return With("format", None()) }
+
+// SparseEyeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseEyeDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseEyeDeviceNone sets device to None.
+func SparseEyeDeviceNone() Option { return With("device", None()) }
+
+var fnSparseEyeArray = &function{path: "sparse.eye_array"}
+
+// SparseEyeArray is sparse.eye_array: eye with SciPy's newer signature (scipy.sparse.eye_array): k, dtype and format by name. Example: eye_array(2) is [[1, 0], [0, 1]].
+// Its options: SparseEyeArrayM, SparseEyeArrayN, SparseEyeArrayK, SparseEyeArrayDtype, SparseEyeArrayFormat, SparseEyeArrayDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseEyeArray(opts ...Option) (Outputs, error) {
+	return fnSparseEyeArray.call(nil, opts)
+}
+
+// SparseEyeArrayM sets m: The rows. Required.
+func SparseEyeArrayM(v int64) Option { return With("m", Int(v)) }
+
+// SparseEyeArrayN sets n: The columns; None is as many as rows. Default: None.
+func SparseEyeArrayN(v int64) Option { return With("n", Int(v)) }
+
+// SparseEyeArrayNNone sets n to None.
+func SparseEyeArrayNNone() Option { return With("n", None()) }
+
+// SparseEyeArrayK sets k: The diagonal: 0 the main one, k > 0 above it, k < 0 below it. Default: 0.
+func SparseEyeArrayK(v int64) Option { return With("k", Int(v)) }
+
+// SparseEyeArrayDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: 'float64'.
+func SparseEyeArrayDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseEyeArrayDtypeNone sets dtype to None.
+func SparseEyeArrayDtypeNone() Option { return With("dtype", None()) }
+
+// SparseEyeArrayFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseEyeArrayFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseEyeArrayFormatNone sets format to None.
+func SparseEyeArrayFormatNone() Option { return With("format", None()) }
+
+// SparseEyeArrayDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseEyeArrayDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseEyeArrayDeviceNone sets device to None.
+func SparseEyeArrayDeviceNone() Option { return With("device", None()) }
+
+var fnSparseIdentity = &function{path: "sparse.identity"}
+
+// SparseIdentity is sparse.identity: The identity matrix of order n (scipy.sparse.identity). Example: identity(2) is [[1, 0], [0, 1]].
+// Its options: SparseIdentityN, SparseIdentityDtype, SparseIdentityFormat, SparseIdentityDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseIdentity(opts ...Option) (Outputs, error) {
+	return fnSparseIdentity.call(nil, opts)
+}
+
+// SparseIdentityN sets n: The rows and columns. Required.
+func SparseIdentityN(v int64) Option { return With("n", Int(v)) }
+
+// SparseIdentityDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: 'float64'.
+func SparseIdentityDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseIdentityDtypeNone sets dtype to None.
+func SparseIdentityDtypeNone() Option { return With("dtype", None()) }
+
+// SparseIdentityFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseIdentityFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseIdentityFormatNone sets format to None.
+func SparseIdentityFormatNone() Option { return With("format", None()) }
+
+// SparseIdentityDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseIdentityDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseIdentityDeviceNone sets device to None.
+func SparseIdentityDeviceNone() Option { return With("device", None()) }
+
+var fnSparseDiags = &function{path: "sparse.diags"}
+
+// SparseDiags is sparse.diags: A matrix by its diagonals (scipy.sparse.diags): a list of them, each a vector or one number for all of its diagonal, and the offset of each. Numbers alone with one offset are one diagonal. Without a shape the matrix is square and as large as the first diagonal asks. Zeros are no entries but with format='dia', which keeps the table. Integers become float64, as SciPy's answer today; dtype chooses. Example: diags([[1, 2, 3], [4, 5]], [0, 1]) is [[1, 4, 0], [0, 2, 5], [0, 0, 3]].
+// Its arrays: diagonals (a list of arrays, F32/F64/I32/I64); offsets (I64, nil: not given); shape (I64, nil: not given).
+// Its options: SparseDiagsFormat, SparseDiagsDtype, SparseDiagsDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - diagonals: The diagonals, each as long as the matrix has room there, longer (the rest is not
+//     used), or one number.
+//   - offsets: The diagonal of each: 0 the main one, k > 0 above it, k < 0 below it.
+//   - shape: The rows and the columns.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseDiags(diagonals []Array, offsets Array, shape Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = appendList(arrays_, "diagonals", diagonals, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"offsets", offsets, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"shape", shape, rankAsGiven})
+	return fnSparseDiags.call(arrays_, opts)
+}
+
+// SparseDiagsFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseDiagsFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseDiagsFormatNone sets format to None.
+func SparseDiagsFormatNone() Option { return With("format", None()) }
+
+// SparseDiagsDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: None.
+func SparseDiagsDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseDiagsDtypeNone sets dtype to None.
+func SparseDiagsDtypeNone() Option { return With("dtype", None()) }
+
+// SparseDiagsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseDiagsDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseDiagsDeviceNone sets device to None.
+func SparseDiagsDeviceNone() Option { return With("device", None()) }
+
+var fnSparseDiagsArray = &function{path: "sparse.diags_array"}
+
+// SparseDiagsArray is sparse.diags_array: diags with SciPy's newer signature (scipy.sparse.diags_array): everything after the diagonals by name. Example: diags_array([[1, 2]], offsets=[-1]) is [[0, 0, 0], [1, 0, 0], [0, 2, 0]].
+// Its arrays: diagonals (a list of arrays, F32/F64/I32/I64); offsets (I64, nil: not given); shape (I64, nil: not given).
+// Its options: SparseDiagsArrayFormat, SparseDiagsArrayDtype, SparseDiagsArrayDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - diagonals: The diagonals, as diags'.
+//   - offsets: The diagonal of each: 0 the main one, k > 0 above it, k < 0 below it.
+//   - shape: The rows and the columns.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseDiagsArray(diagonals []Array, offsets Array, shape Array, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 3)
+	arrays_ = appendList(arrays_, "diagonals", diagonals, rankAsGiven)
+	arrays_ = append(arrays_, fnArray{"offsets", offsets, rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"shape", shape, rankAsGiven})
+	return fnSparseDiagsArray.call(arrays_, opts)
+}
+
+// SparseDiagsArrayFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseDiagsArrayFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseDiagsArrayFormatNone sets format to None.
+func SparseDiagsArrayFormatNone() Option { return With("format", None()) }
+
+// SparseDiagsArrayDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: None.
+func SparseDiagsArrayDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseDiagsArrayDtypeNone sets dtype to None.
+func SparseDiagsArrayDtypeNone() Option { return With("dtype", None()) }
+
+// SparseDiagsArrayDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseDiagsArrayDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseDiagsArrayDeviceNone sets device to None.
+func SparseDiagsArrayDeviceNone() Option { return With("device", None()) }
+
+var fnSparseSpdiags = &function{path: "sparse.spdiags"}
+
+// SparseSpdiags is sparse.spdiags: A matrix by a table of diagonals (scipy.sparse.spdiags): entry c of row d of data stands in column c of the diagonal diags[d]. Example: spdiags([[1, 2, 3], [4, 5, 6]], [0, 1], 3, 3) is [[1, 5, 0], [0, 2, 6], [0, 0, 3]]: the 4 falls outside.
+// Its arrays: data (F32/F64/I32/I64); diags (I64); m (I64, nil: not given).
+// Its options: SparseSpdiagsN, SparseSpdiagsFormat, SparseSpdiagsDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - data: The table, a row a diagonal; a vector is one diagonal.
+//   - diags: The diagonal of each row: 0 the main one, k > 0 above it, k < 0 below it.
+//   - m: The rows, or (rows, columns) without n. None, and n None: a square as wide as data.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseSpdiags(data Array, diags Array, m Array, opts ...Option) (Outputs, error) {
+	return fnSparseSpdiags.call([]fnArray{{"data", data, rankAsGiven}, {"diags", diags, rankAsGiven}, {"m", m, rankAsGiven}}, opts)
+}
+
+// SparseSpdiagsN sets n: The columns; None is as many as rows. Default: None.
+func SparseSpdiagsN(v int64) Option { return With("n", Int(v)) }
+
+// SparseSpdiagsNNone sets n to None.
+func SparseSpdiagsNNone() Option { return With("n", None()) }
+
+// SparseSpdiagsFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
+func SparseSpdiagsFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseSpdiagsFormatNone sets format to None.
+func SparseSpdiagsFormatNone() Option { return With("format", None()) }
+
+// SparseSpdiagsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseSpdiagsDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseSpdiagsDeviceNone sets device to None.
+func SparseSpdiagsDeviceNone() Option { return With("device", None()) }
+
+var fnSparseRandom = &function{path: "sparse.random"}
+
+// SparseRandom is sparse.random: A matrix with entries at random places (scipy.sparse.random): round(density m n) of them, no two in one place, uniform in [0, 1), or any integer of an integer dtype. The matrix depends on the seed alone, not on the device. Example: random(3, 4, density=0.25) has 3 entries.
+// Its options: SparseRandomM, SparseRandomN, SparseRandomDensity, SparseRandomFormat, SparseRandomDtype, SparseRandomRng, SparseRandomDataRvs, SparseRandomDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseRandom(opts ...Option) (Outputs, error) {
+	return fnSparseRandom.call(nil, opts)
+}
+
+// SparseRandomM sets m: The rows. Required.
+func SparseRandomM(v int64) Option { return With("m", Int(v)) }
+
+// SparseRandomN sets n: The columns. Required.
+func SparseRandomN(v int64) Option { return With("n", Int(v)) }
+
+// SparseRandomDensity sets density: The part of the cells that hold an entry, from 0 to 1. Default: 0.01.
+func SparseRandomDensity(v float64) Option { return With("density", Float(v)) }
+
+// SparseRandomFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: 'coo'.
+func SparseRandomFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseRandomFormatNone sets format to None.
+func SparseRandomFormatNone() Option { return With("format", None()) }
+
+// SparseRandomDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: None.
+func SparseRandomDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseRandomDtypeNone sets dtype to None.
+func SparseRandomDtypeNone() Option { return With("dtype", None()) }
+
+// SparseRandomRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func SparseRandomRng(v Value) Option { return With("rng", v) }
+
+// SparseRandomDataRvs sets data_rvs (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: a function of the caller's language is not run. Put your own values into the answer's data. Default: None.
+func SparseRandomDataRvs(v Value) Option { return With("data_rvs", v) }
+
+// SparseRandomDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseRandomDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseRandomDeviceNone sets device to None.
+func SparseRandomDeviceNone() Option { return With("device", None()) }
+
+var fnSparseRand = &function{path: "sparse.rand"}
+
+// SparseRand is sparse.rand: random with uniform values and no sampler (scipy.sparse.rand). Example: rand(2, 2, density=1) has 4 entries.
+// Its options: SparseRandM, SparseRandN, SparseRandDensity, SparseRandFormat, SparseRandDtype, SparseRandRng, SparseRandDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseRand(opts ...Option) (Outputs, error) {
+	return fnSparseRand.call(nil, opts)
+}
+
+// SparseRandM sets m: The rows. Required.
+func SparseRandM(v int64) Option { return With("m", Int(v)) }
+
+// SparseRandN sets n: The columns. Required.
+func SparseRandN(v int64) Option { return With("n", Int(v)) }
+
+// SparseRandDensity sets density: The part of the cells that hold an entry, from 0 to 1. Default: 0.01.
+func SparseRandDensity(v float64) Option { return With("density", Float(v)) }
+
+// SparseRandFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: 'coo'.
+func SparseRandFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseRandFormatNone sets format to None.
+func SparseRandFormatNone() Option { return With("format", None()) }
+
+// SparseRandDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: None.
+func SparseRandDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseRandDtypeNone sets dtype to None.
+func SparseRandDtypeNone() Option { return With("dtype", None()) }
+
+// SparseRandRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func SparseRandRng(v Value) Option { return With("rng", v) }
+
+// SparseRandDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseRandDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseRandDeviceNone sets device to None.
+func SparseRandDeviceNone() Option { return With("device", None()) }
+
+var fnSparseRandomArray = &function{path: "sparse.random_array"}
+
+// SparseRandomArray is sparse.random_array: random with SciPy's newer signature (scipy.sparse.random_array): the shape, then everything by name. Example: random_array((2, 2), density=0.5) has 2 entries.
+// Its arrays: shape (I64).
+// Its options: SparseRandomArrayDensity, SparseRandomArrayFormat, SparseRandomArrayDtype, SparseRandomArrayRng, SparseRandomArrayDataSampler, SparseRandomArrayDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - shape: The rows and the columns.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseRandomArray(shape Array, opts ...Option) (Outputs, error) {
+	return fnSparseRandomArray.call([]fnArray{{"shape", shape, rankAsGiven}}, opts)
+}
+
+// SparseRandomArrayDensity sets density: The part of the cells that hold an entry, from 0 to 1. Default: 0.01.
+func SparseRandomArrayDensity(v float64) Option { return With("density", Float(v)) }
+
+// SparseRandomArrayFormat sets format: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: 'coo'.
+func SparseRandomArrayFormat(v string) Option { return With("format", Str(v)) }
+
+// SparseRandomArrayFormatNone sets format to None.
+func SparseRandomArrayFormatNone() Option { return With("format", None()) }
+
+// SparseRandomArrayDtype sets dtype: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together. One of 'float32', 'f', 'float64', 'float', 'd', 'int32', 'i', 'int64', 'int'. Default: None.
+func SparseRandomArrayDtype(v string) Option { return With("dtype", Str(v)) }
+
+// SparseRandomArrayDtypeNone sets dtype to None.
+func SparseRandomArrayDtypeNone() Option { return With("dtype", None()) }
+
+// SparseRandomArrayRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func SparseRandomArrayRng(v Value) Option { return With("rng", v) }
+
+// SparseRandomArrayDataSampler sets data_sampler (None: give a Value, such as Int, Float, Str, Dict or None): Must be None: a function of the caller's language is not run. Put your own values into the answer's data. Default: None.
+func SparseRandomArrayDataSampler(v Value) Option { return With("data_sampler", v) }
+
+// SparseRandomArrayDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseRandomArrayDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseRandomArrayDeviceNone sets device to None.
+func SparseRandomArrayDeviceNone() Option { return With("device", None()) }
+
+var fnSparseSwapaxes = &function{path: "sparse.swapaxes"}
+
+// SparseSwapaxes is sparse.swapaxes: A matrix with two axes exchanged (scipy.sparse.swapaxes): the transpose, as coo, for 0 and 1; the matrix itself, in its own format (a dense one as coo), for an axis and itself. Example: swapaxes([[1, 2]], 0, 1) is [[1], [2]].
+// Its arrays: a (F32/F64/I32/I64, or a *CSR).
+// Its options: SparseSwapaxesAxis1, SparseSwapaxesAxis2, SparseSwapaxesDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseSwapaxes(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseSwapaxes.call([]fnArray{{"A", a, 2}}, opts)
+}
+
+// SparseSwapaxesAxis1 sets axis1: The first axis, 0 or 1 (or -2, -1). Required.
+func SparseSwapaxesAxis1(v int64) Option { return With("axis1", Int(v)) }
+
+// SparseSwapaxesAxis2 sets axis2: The second. Required.
+func SparseSwapaxesAxis2(v int64) Option { return With("axis2", Int(v)) }
+
+// SparseSwapaxesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseSwapaxesDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseSwapaxesDeviceNone sets device to None.
+func SparseSwapaxesDeviceNone() Option { return With("device", None()) }
+
+var fnSparsePermuteDims = &function{path: "sparse.permute_dims"}
+
+// SparsePermuteDims is sparse.permute_dims: A matrix with its axes in another order (scipy.sparse.permute_dims): the transpose, as coo, for axes (1, 0) or None; the matrix itself, in its own format (a dense one as coo), for (0, 1). Example: permute_dims([[1, 2]], (1, 0)) is [[1], [2]].
+// Its arrays: a (F32/F64/I32/I64, or a *CSR); axes (I64, nil: not given).
+// Its options: SparsePermuteDimsCopy, SparsePermuteDimsDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+//   - axes: The axes in their new order; None is the reverse.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparsePermuteDims(a Array, axes Array, opts ...Option) (Outputs, error) {
+	return fnSparsePermuteDims.call([]fnArray{{"A", a, 2}, {"axes", axes, rankAsGiven}}, opts)
+}
+
+// SparsePermuteDimsCopy sets copy: Whether the answer must not share arrays with A. It never does, so either value is met. Default: False.
+func SparsePermuteDimsCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// SparsePermuteDimsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparsePermuteDimsDevice(v string) Option { return With("device", Str(v)) }
+
+// SparsePermuteDimsDeviceNone sets device to None.
+func SparsePermuteDimsDeviceNone() Option { return With("device", None()) }
+
+var fnSparseMatrixTranspose = &function{path: "sparse.matrix_transpose"}
+
+// SparseMatrixTranspose is sparse.matrix_transpose: The transpose of a matrix (scipy.sparse.matrix_transpose): of a csr matrix as csc, of a csc one as csr, of any other as coo. Example: matrix_transpose([[1, 2]]) is [[1], [2]].
+// Its arrays: a (F32/F64/I32/I64, or a *CSR).
+// Its options: SparseMatrixTransposeDevice.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Arrays:
+//   - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseMatrixTranspose(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseMatrixTranspose.call([]fnArray{{"A", a, 2}}, opts)
+}
+
+// SparseMatrixTransposeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseMatrixTransposeDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseMatrixTransposeDeviceNone sets device to None.
+func SparseMatrixTransposeDeviceNone() Option { return With("device", None()) }
+
+var fnSparseLoadNpz = &function{path: "sparse.load_npz"}
+
+// SparseLoadNpz is sparse.load_npz: Read a sparse matrix from a .npz file that scipy.sparse.save_npz or this library's save_npz wrote (scipy.sparse.load_npz), in the format the file names. A file that is cut short, holds something else, or whose indices do not fit its shape is refused. Integers narrower than 32 bits come as int64. Example: A = load_npz('A.npz').
+// Its options: SparseLoadNpzFile.
+// It returns the function's outputs by name: format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
+//
+// Outputs:
+//   - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+func SparseLoadNpz(opts ...Option) (Outputs, error) {
+	return fnSparseLoadNpz.call(nil, opts)
+}
+
+// SparseLoadNpzFile sets file: The file's path. Required.
+func SparseLoadNpzFile(v string) Option { return With("file", Str(v)) }
+
+var fnSparseFind = &function{path: "sparse.find"}
+
+// SparseFind is sparse.find: The entries of a matrix that are not zero (scipy.sparse.find): their rows, columns and values, by row and then by column, repeated entries summed. Example: find([[7, 8, 0], [0, 0, 9]]) is ([0, 0, 1], [0, 1, 2], [7, 8, 9]).
+// Its arrays: a (F32/F64/I32/I64, or a *CSR).
+// Its options: SparseFindDevice.
+// It returns the function's outputs by name: I (data), J (data), V (data).
+//
+// Arrays:
+//   - A: The matrix, dense or sparse.
+//
+// Outputs:
+//   - I: The row of each entry.
+//   - J: The column of each.
+//   - V: The value of each, in the matrix' dtype.
+func SparseFind(a Array, opts ...Option) (Outputs, error) {
+	return fnSparseFind.call([]fnArray{{"A", a, 2}}, opts)
+}
+
+// SparseFindDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SparseFindDevice(v string) Option { return With("device", Str(v)) }
+
+// SparseFindDeviceNone sets device to None.
+func SparseFindDeviceNone() Option { return With("device", None()) }
+
+var fnSparseSaveNpz = &function{path: "sparse.save_npz"}
+
+// SparseSaveNpz is sparse.save_npz: Write a sparse matrix to a .npz file as scipy.sparse.save_npz does: SciPy's load_npz reads it (as a csr_array, a dia_array and so on), and so does this library's. '.npz' is added to a path without it. A matrix is written in its own format, csr, csc, coo, dia or bsr: a csr or csc one with its indices ascending and repeated entries summed, the others with their arrays as they are. Returns None. Example: save_npz('A.npz', A).
+// Its arrays: matrix (an Array of F32/F64/I32/I64, or a Record of its parts data, shape, offsets, indices, indptr: read_smiles' outputs, RecordOf).
+// Its options: SparseSaveNpzFile, SparseSaveNpzCompressed.
+// It returns the function's outputs by name: .
+//
+// Arrays:
+//   - matrix: The sparse matrix.
+//   - data: A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns).
+//   - shape: The dia or bsr matrix' rows and columns.
+//   - offsets: A dia matrix' diagonals.
+//   - indices: The column of each block of a bsr matrix.
+//   - indptr: Where each row of blocks starts, and the end.
+func SparseSaveNpz(matrix any, opts ...Option) (Outputs, error) {
+	wholeMatrix_, err := wholeOf(matrix, "matrix")
+	if err != nil {
+		return nil, err
+	}
+	arrays_ := make([]fnArray, 0, 6)
+	arrays_ = append(arrays_, fnArray{"matrix", wholeMatrix_, 2})
+	arrays_ = append(arrays_, fnArray{"data", partOf(matrix, "data"), rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"shape", partOf(matrix, "shape"), rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"offsets", partOf(matrix, "offsets"), rankAsGiven})
+	arrays_ = append(arrays_, fnArray{"indices", partOf(matrix, "indices"), 1})
+	arrays_ = append(arrays_, fnArray{"indptr", partOf(matrix, "indptr"), 1})
+	return fnSparseSaveNpz.call(arrays_, opts)
+}
+
+// SparseSaveNpzFile sets file: The path of the file to write. Required.
+func SparseSaveNpzFile(v string) Option { return With("file", Str(v)) }
+
+// SparseSaveNpzCompressed sets compressed: Deflate the arrays; without it the file is, byte for byte, the one SciPy writes. Default: True.
+func SparseSaveNpzCompressed(v bool) Option { return With("compressed", Bool(v)) }
+
 var fnSparseLinalgExpmMultiply = &function{path: "sparse.linalg.expm_multiply"}
 
 // SparseLinalgExpmMultiply is sparse.linalg.expm_multiply: Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
@@ -47980,7 +49204,7 @@ func SparseLinalgSpsolve(a Array, b Array, opts ...Option) (Outputs, error) {
 	return fnSparseLinalgSpsolve.call([]fnArray{{"A", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
 }
 
-// SparseLinalgSpsolvePermcSpec sets permc_spec: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree. One of 'NATURAL', 'MMD_ATA', 'MMD_AT_PLUS_A', 'COLAMD'. Default: None.
+// SparseLinalgSpsolvePermcSpec sets permc_spec: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on every device. An incomplete factorization always takes COLAMD's under None. One of 'NATURAL', 'MMD_ATA', 'MMD_AT_PLUS_A', 'COLAMD'. Default: None.
 func SparseLinalgSpsolvePermcSpec(v string) Option { return With("permc_spec", Str(v)) }
 
 // SparseLinalgSpsolvePermcSpecNone sets permc_spec to None.
@@ -48021,7 +49245,7 @@ func SparseLinalgSplu(a Array, opts ...Option) (Outputs, error) {
 	return fnSparseLinalgSplu.call([]fnArray{{"A", a, rankAsGiven}}, opts)
 }
 
-// SparseLinalgSpluPermcSpec sets permc_spec: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree. One of 'NATURAL', 'MMD_ATA', 'MMD_AT_PLUS_A', 'COLAMD'. Default: None.
+// SparseLinalgSpluPermcSpec sets permc_spec: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on every device. An incomplete factorization always takes COLAMD's under None. One of 'NATURAL', 'MMD_ATA', 'MMD_AT_PLUS_A', 'COLAMD'. Default: None.
 func SparseLinalgSpluPermcSpec(v string) Option { return With("permc_spec", Str(v)) }
 
 // SparseLinalgSpluPermcSpecNone sets permc_spec to None.
@@ -48100,7 +49324,7 @@ func SparseLinalgSpiluDropRule(v string) Option { return With("drop_rule", Str(v
 // SparseLinalgSpiluDropRuleNone sets drop_rule to None.
 func SparseLinalgSpiluDropRuleNone() Option { return With("drop_rule", None()) }
 
-// SparseLinalgSpiluPermcSpec sets permc_spec: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree. One of 'NATURAL', 'MMD_ATA', 'MMD_AT_PLUS_A', 'COLAMD'. Default: None.
+// SparseLinalgSpiluPermcSpec sets permc_spec: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on every device. An incomplete factorization always takes COLAMD's under None. One of 'NATURAL', 'MMD_ATA', 'MMD_AT_PLUS_A', 'COLAMD'. Default: None.
 func SparseLinalgSpiluPermcSpec(v string) Option { return With("permc_spec", Str(v)) }
 
 // SparseLinalgSpiluPermcSpecNone sets permc_spec to None.
@@ -49226,7 +50450,7 @@ func SparseLinalgGcrotmkReturnVectors(v bool) Option { return With("return_vecto
 
 var fnSparseLinalgEigsh = &function{path: "sparse.linalg.eigsh"}
 
-// SparseLinalgEigsh is sparse.linalg.eigsh: Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+// SparseLinalgEigsh is sparse.linalg.eigsh: Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M (of M without sigma), made in float64. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
 // Its arrays: a (F32, or a *CSR); m (F32, or a *CSR, nil: not given); v0 (F32, nil: not given); minv (F32, or a *CSR, nil: not given); oPinv (F32, or a *CSR, nil: not given).
 // Its options: SparseLinalgEigshK, SparseLinalgEigshSigma, SparseLinalgEigshWhich, SparseLinalgEigshNcv, SparseLinalgEigshMaxiter, SparseLinalgEigshTol, SparseLinalgEigshReturnEigenvectors, SparseLinalgEigshMode, SparseLinalgEigshRng, SparseLinalgEigshDevice.
 // It returns the function's outputs by name: w (data), v (data).
@@ -49235,8 +50459,9 @@ var fnSparseLinalgEigsh = &function{path: "sparse.linalg.eigsh"}
 //   - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
 //   - M: The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive
 //     definite (with sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix
-//     and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. Solved by the dense
-//     eigensolver, which holds an A of at most 46340 rows. None: the identity.
+//     and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. The iteration runs
+//     on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is
+//     solved whole by the dense eigensolver. None: the identity.
 //   - v0: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new
 //     one on every call.
 //   - Minv: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor;
@@ -49254,7 +50479,7 @@ func SparseLinalgEigsh(a Array, m Array, v0 Array, minv Array, oPinv Array, opts
 // SparseLinalgEigshK sets k: How many are wanted. Default: 6.
 func SparseLinalgEigshK(v int64) Option { return With("k", Int(v)) }
 
-// SparseLinalgEigshSigma sets sigma: Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows. Default: None.
+// SparseLinalgEigshSigma sets sigma: Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M, or a small or nearly full problem is solved whole by the dense eigensolver. Default: None.
 func SparseLinalgEigshSigma(v float64) Option { return With("sigma", Float(v)) }
 
 // SparseLinalgEigshSigmaNone sets sigma to None.
@@ -49297,7 +50522,7 @@ func SparseLinalgEigshDeviceNone() Option { return With("device", None()) }
 
 var fnSparseLinalgEigs = &function{path: "sparse.linalg.eigs"}
 
-// SparseLinalgEigs is sparse.linalg.eigs: Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+// SparseLinalgEigs is sparse.linalg.eigs: Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both run the iteration on a sparse LU factorization, made in float64; a small or nearly full problem is solved whole by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
 // Its arrays: a (F32, or a *CSR); m (F32, or a *CSR, nil: not given); sigma (F32/F64/C64/C128, nil: not given); v0 (F32, nil: not given); minv (F32, or a *CSR, nil: not given); oPinv (F32, or a *CSR, nil: not given).
 // Its options: SparseLinalgEigsK, SparseLinalgEigsWhich, SparseLinalgEigsNcv, SparseLinalgEigsMaxiter, SparseLinalgEigsTol, SparseLinalgEigsReturnEigenvectors, SparseLinalgEigsOPpart, SparseLinalgEigsRng, SparseLinalgEigsDevice.
 // It returns the function's outputs by name: w (data), v (data).
@@ -49312,8 +50537,9 @@ var fnSparseLinalgEigs = &function{path: "sparse.linalg.eigs"}
 //     with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which
 //     chooses among its eigenvalues.
 //   - M: The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO
-//     matrix, or a dense array. Solved by the dense eigensolver of mojolearn.linalg.eig, which
-//     holds an A of at most 46340 rows. None: the identity.
+//     matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A -
+//     sigma M; a small or nearly full problem is solved whole by the dense eigensolver of
+//     mojolearn.linalg.eig. None: the identity.
 //   - v0: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new
 //     one on every call.
 //
@@ -49989,7 +51215,7 @@ func SpatialKdtreeQueryEps(v float64) Option { return With("eps", Float(v)) }
 // SpatialKdtreeQueryP sets p: Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1. Default: 2.0.
 func SpatialKdtreeQueryP(v float64) Option { return With("p", Float(v)) }
 
-// SpatialKdtreeQueryDistanceUpperBound sets distance_upper_bound: Only neighbours nearer than this are returned; 0 or more. Default: inf.
+// SpatialKdtreeQueryDistanceUpperBound sets distance_upper_bound: Only neighbours whose distance d is below this are returned, one at exactly this distance not among them, as SciPy's; 0 or more. Default: inf.
 func SpatialKdtreeQueryDistanceUpperBound(v float64) Option {
 	return With("distance_upper_bound", Float(v))
 }
@@ -49997,7 +51223,7 @@ func SpatialKdtreeQueryDistanceUpperBound(v float64) Option {
 // SpatialKdtreeQueryWorkers sets workers: Accepted for SciPy's signature: every query already runs in parallel on the library's device or cores. Default: 1.
 func SpatialKdtreeQueryWorkers(v int64) Option { return With("workers", Int(v)) }
 
-// SpatialKdtreeQueryLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. Default: 10.
+// SpatialKdtreeQueryLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16. Default: 10.
 func SpatialKdtreeQueryLeafsize(v int64) Option { return With("leafsize", Int(v)) }
 
 // SpatialKdtreeQueryCompactNodes sets compact_nodes: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer. Default: True.
@@ -50060,7 +51286,7 @@ func SpatialKdtreeQueryBallPointReturnLength(v bool) Option {
 	return With("return_length", Bool(v))
 }
 
-// SpatialKdtreeQueryBallPointLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. Default: 10.
+// SpatialKdtreeQueryBallPointLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16. Default: 10.
 func SpatialKdtreeQueryBallPointLeafsize(v int64) Option { return With("leafsize", Int(v)) }
 
 // SpatialKdtreeQueryBallPointCompactNodes sets compact_nodes: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer. Default: True.
@@ -50110,7 +51336,7 @@ func SpatialKdtreeQueryBallTreeP(v float64) Option { return With("p", Float(v)) 
 // SpatialKdtreeQueryBallTreeEps sets eps: How approximate SciPy's search may be, 0 or more. The search here is exact, which every eps allows. Default: 0.0.
 func SpatialKdtreeQueryBallTreeEps(v float64) Option { return With("eps", Float(v)) }
 
-// SpatialKdtreeQueryBallTreeLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. Default: 10.
+// SpatialKdtreeQueryBallTreeLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16. Default: 10.
 func SpatialKdtreeQueryBallTreeLeafsize(v int64) Option { return With("leafsize", Int(v)) }
 
 // SpatialKdtreeQueryBallTreeCompactNodes sets compact_nodes: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer. Default: True.
@@ -50157,7 +51383,7 @@ func SpatialKdtreeQueryPairsEps(v float64) Option { return With("eps", Float(v))
 // SpatialKdtreeQueryPairsOutputType sets output_type: 'set' or 'ndarray': the same pairs as rows either way. One of 'set', 'ndarray'. Default: 'set'.
 func SpatialKdtreeQueryPairsOutputType(v string) Option { return With("output_type", Str(v)) }
 
-// SpatialKdtreeQueryPairsLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. Default: 10.
+// SpatialKdtreeQueryPairsLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16. Default: 10.
 func SpatialKdtreeQueryPairsLeafsize(v int64) Option { return With("leafsize", Int(v)) }
 
 // SpatialKdtreeQueryPairsCompactNodes sets compact_nodes: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer. Default: True.
@@ -50205,7 +51431,7 @@ func SpatialKdtreeCountNeighborsP(v float64) Option { return With("p", Float(v))
 // SpatialKdtreeCountNeighborsCumulative sets cumulative: Whether a count holds every pair within its radius, or only those beyond the radius before it. Default: True.
 func SpatialKdtreeCountNeighborsCumulative(v bool) Option { return With("cumulative", Bool(v)) }
 
-// SpatialKdtreeCountNeighborsLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. Default: 10.
+// SpatialKdtreeCountNeighborsLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16. Default: 10.
 func SpatialKdtreeCountNeighborsLeafsize(v int64) Option { return With("leafsize", Int(v)) }
 
 // SpatialKdtreeCountNeighborsCompactNodes sets compact_nodes: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer. Default: True.
@@ -50260,7 +51486,7 @@ func SpatialKdtreeSparseDistanceMatrixOutputType(v string) Option {
 	return With("output_type", Str(v))
 }
 
-// SpatialKdtreeSparseDistanceMatrixLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. Default: 10.
+// SpatialKdtreeSparseDistanceMatrixLeafsize sets leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16. Default: 10.
 func SpatialKdtreeSparseDistanceMatrixLeafsize(v int64) Option { return With("leafsize", Int(v)) }
 
 // SpatialKdtreeSparseDistanceMatrixCompactNodes sets compact_nodes: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer. Default: True.
@@ -50561,6 +51787,1261 @@ func SpatialRectangleMaxDistanceRectangleDevice(v string) Option { return With("
 
 // SpatialRectangleMaxDistanceRectangleDeviceNone sets device to None.
 func SpatialRectangleMaxDistanceRectangleDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationFromQuat = &function{path: "spatial.transform.rotation_from_quat"}
+
+// SpatialTransformRotationFromQuat is spatial.transform.rotation_from_quat: Rotations of quaternions, what Rotation.from_quat makes: each divided by its length. Example: rotation_from_quat([0, 0, 3, 4]) is [0, 0, 0.6, 0.8].
+// Its arrays: quat (F64).
+// Its options: SpatialTransformRotationFromQuatNormalize, SpatialTransformRotationFromQuatCopy, SpatialTransformRotationFromQuatScalarFirst, SpatialTransformRotationFromQuatDevice.
+// It returns the SpatialTransformRotation that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationFromQuat(quat Array, opts ...Option) (SpatialTransformRotation, error) {
+	answer_, err_ := fnSpatialTransformRotationFromQuat.call([]fnArray{{"quat", quat, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRotation{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRotationFromQuat, answer_, opts)
+	return SpatialTransformRotation{held_}, err_
+}
+
+// SpatialTransformRotationFromQuatNormalize sets normalize: Divide each quaternion by its length; False takes them as they are. Default: True.
+func SpatialTransformRotationFromQuatNormalize(v bool) Option { return With("normalize", Bool(v)) }
+
+// SpatialTransformRotationFromQuatCopy sets copy: Whether the answer must not share numbers with the array given. It never does, so either value is met. Default: True.
+func SpatialTransformRotationFromQuatCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// SpatialTransformRotationFromQuatScalarFirst sets scalar_first: The quaternions are (w, x, y, z). Default: False.
+func SpatialTransformRotationFromQuatScalarFirst(v bool) Option {
+	return With("scalar_first", Bool(v))
+}
+
+// SpatialTransformRotationFromQuatDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationFromQuatDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationFromQuatDeviceNone sets device to None.
+func SpatialTransformRotationFromQuatDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationFromMatrix = &function{path: "spatial.transform.rotation_from_matrix"}
+
+// SpatialTransformRotationFromMatrix is spatial.transform.rotation_from_matrix: Rotations of matrices, what Rotation.from_matrix makes. A matrix that is not orthogonal gives the rotation nearest to it; one whose determinant is not positive is refused. Example: rotation_from_matrix([[0, -1, 0], [1, 0, 0], [0, 0, 1]]) is a quarter turn about z.
+// Its arrays: matrix (F64).
+// Its options: SpatialTransformRotationFromMatrixAssumeValid, SpatialTransformRotationFromMatrixDevice.
+// It returns the SpatialTransformRotation that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - matrix: The matrices, (.., 3, 3).
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationFromMatrix(matrix Array, opts ...Option) (SpatialTransformRotation, error) {
+	answer_, err_ := fnSpatialTransformRotationFromMatrix.call([]fnArray{{"matrix", matrix, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRotation{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRotationFromMatrix, answer_, opts)
+	return SpatialTransformRotation{held_}, err_
+}
+
+// SpatialTransformRotationFromMatrixAssumeValid sets assume_valid: The matrices are known to be rotations: nothing is checked or corrected. Default: False.
+func SpatialTransformRotationFromMatrixAssumeValid(v bool) Option {
+	return With("assume_valid", Bool(v))
+}
+
+// SpatialTransformRotationFromMatrixDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationFromMatrixDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationFromMatrixDeviceNone sets device to None.
+func SpatialTransformRotationFromMatrixDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationFromRotvec = &function{path: "spatial.transform.rotation_from_rotvec"}
+
+// SpatialTransformRotationFromRotvec is spatial.transform.rotation_from_rotvec: Rotations of rotation vectors, what Rotation.from_rotvec makes: the direction is the axis, the length the angle. Example: rotation_from_rotvec([0, 0, 180], degrees=True) is [0, 0, 1, 0].
+// Its arrays: rotvec (F64).
+// Its options: SpatialTransformRotationFromRotvecDegrees, SpatialTransformRotationFromRotvecDevice.
+// It returns the SpatialTransformRotation that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - rotvec: The vectors, (.., 3).
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationFromRotvec(rotvec Array, opts ...Option) (SpatialTransformRotation, error) {
+	answer_, err_ := fnSpatialTransformRotationFromRotvec.call([]fnArray{{"rotvec", rotvec, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRotation{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRotationFromRotvec, answer_, opts)
+	return SpatialTransformRotation{held_}, err_
+}
+
+// SpatialTransformRotationFromRotvecDegrees sets degrees: The angles are in degrees, not in radians. Default: False.
+func SpatialTransformRotationFromRotvecDegrees(v bool) Option { return With("degrees", Bool(v)) }
+
+// SpatialTransformRotationFromRotvecDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationFromRotvecDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationFromRotvecDeviceNone sets device to None.
+func SpatialTransformRotationFromRotvecDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationFromMrp = &function{path: "spatial.transform.rotation_from_mrp"}
+
+// SpatialTransformRotationFromMrp is spatial.transform.rotation_from_mrp: Rotations of modified Rodrigues parameters, what Rotation.from_mrp makes: the axis times tan(angle / 4). Example: rotation_from_mrp([0, 0, 1]) is [0, 0, 1, 0], half a turn about z.
+// Its arrays: mrp (F64).
+// Its options: SpatialTransformRotationFromMrpDevice.
+// It returns the SpatialTransformRotation that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - mrp: The parameters, (.., 3).
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationFromMrp(mrp Array, opts ...Option) (SpatialTransformRotation, error) {
+	answer_, err_ := fnSpatialTransformRotationFromMrp.call([]fnArray{{"mrp", mrp, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRotation{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRotationFromMrp, answer_, opts)
+	return SpatialTransformRotation{held_}, err_
+}
+
+// SpatialTransformRotationFromMrpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationFromMrpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationFromMrpDeviceNone sets device to None.
+func SpatialTransformRotationFromMrpDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationFromEuler = &function{path: "spatial.transform.rotation_from_euler"}
+
+// SpatialTransformRotationFromEuler is spatial.transform.rotation_from_euler: Rotations of Euler angles, what Rotation.from_euler makes. Example: rotation_from_euler('zx', [90, 90], degrees=True) turns about z and then about the fixed x: [0.5, -0.5, 0.5, 0.5].
+// Its arrays: angles (F64).
+// Its options: SpatialTransformRotationFromEulerSeq, SpatialTransformRotationFromEulerDegrees, SpatialTransformRotationFromEulerDevice.
+// It returns the SpatialTransformRotation that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - angles: The angles, (.., len(seq)); for one axis a number too.
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationFromEuler(angles Array, opts ...Option) (SpatialTransformRotation, error) {
+	answer_, err_ := fnSpatialTransformRotationFromEuler.call([]fnArray{{"angles", angles, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRotation{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRotationFromEuler, answer_, opts)
+	return SpatialTransformRotation{held_}, err_
+}
+
+// SpatialTransformRotationFromEulerSeq sets seq: The axes in order: up to three of 'x', 'y', 'z' (extrinsic: about the fixed axes) or of 'X', 'Y', 'Z' (intrinsic: about the turned ones), no two neighbours the same. Required.
+func SpatialTransformRotationFromEulerSeq(v string) Option { return With("seq", Str(v)) }
+
+// SpatialTransformRotationFromEulerDegrees sets degrees: The angles are in degrees, not in radians. Default: False.
+func SpatialTransformRotationFromEulerDegrees(v bool) Option { return With("degrees", Bool(v)) }
+
+// SpatialTransformRotationFromEulerDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationFromEulerDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationFromEulerDeviceNone sets device to None.
+func SpatialTransformRotationFromEulerDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationFromDavenport = &function{path: "spatial.transform.rotation_from_davenport"}
+
+// SpatialTransformRotationFromDavenport is spatial.transform.rotation_from_davenport: Rotations of angles about given axes, what Rotation.from_davenport makes: Euler angles about any axes of which neighbours are orthogonal. Example: rotation_from_davenport([0, 0, 1], 'e', 180, degrees=True) is [0, 0, 1, 0].
+// Its arrays: axes (F64); angles (F64).
+// Its options: SpatialTransformRotationFromDavenportOrder, SpatialTransformRotationFromDavenportDegrees, SpatialTransformRotationFromDavenportDevice.
+// It returns the SpatialTransformRotation that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - axes: One axis (3,), or up to three, (.., n, 3), of any length.
+//   - angles: The angle about each, (.., n).
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationFromDavenport(axes Array, angles Array, opts ...Option) (SpatialTransformRotation, error) {
+	answer_, err_ := fnSpatialTransformRotationFromDavenport.call([]fnArray{{"axes", axes, rankAsGiven}, {"angles", angles, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRotation{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRotationFromDavenport, answer_, opts)
+	return SpatialTransformRotation{held_}, err_
+}
+
+// SpatialTransformRotationFromDavenportOrder sets order: 'e' or 'extrinsic', 'i' or 'intrinsic'. Required.
+func SpatialTransformRotationFromDavenportOrder(v string) Option { return With("order", Str(v)) }
+
+// SpatialTransformRotationFromDavenportDegrees sets degrees: The angles are in degrees, not in radians. Default: False.
+func SpatialTransformRotationFromDavenportDegrees(v bool) Option { return With("degrees", Bool(v)) }
+
+// SpatialTransformRotationFromDavenportDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationFromDavenportDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationFromDavenportDeviceNone sets device to None.
+func SpatialTransformRotationFromDavenportDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationAsQuat = &function{path: "spatial.transform.rotation_as_quat"}
+
+// SpatialTransformRotationAsQuat is spatial.transform.rotation_as_quat: The quaternions of rotations, Rotation.as_quat. A quaternion and its negative are one rotation. Example: rotation_as_quat([0, 0, 0, -1], canonical=True) is [0, 0, 0, 1].
+// Its arrays: quat (F64).
+// Its options: SpatialTransformRotationAsQuatCanonical, SpatialTransformRotationAsQuatScalarFirstAnswer, SpatialTransformRotationAsQuatDevice.
+// It returns the function's outputs by name: quat (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationAsQuat(quat Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationAsQuat.call([]fnArray{{"quat", quat, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationAsQuatCanonical sets canonical: Of the two the one with w > 0, or, where w is 0, whose first number that is not 0 is positive. Default: False.
+func SpatialTransformRotationAsQuatCanonical(v bool) Option { return With("canonical", Bool(v)) }
+
+// SpatialTransformRotationAsQuatScalarFirstAnswer sets scalar_first_answer: Answer (w, x, y, z), Rotation.as_quat's scalar_first. Default: False.
+func SpatialTransformRotationAsQuatScalarFirstAnswer(v bool) Option {
+	return With("scalar_first_answer", Bool(v))
+}
+
+// SpatialTransformRotationAsQuatDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationAsQuatDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationAsQuatDeviceNone sets device to None.
+func SpatialTransformRotationAsQuatDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationAsMatrix = &function{path: "spatial.transform.rotation_as_matrix"}
+
+// SpatialTransformRotationAsMatrix is spatial.transform.rotation_as_matrix: The matrices of rotations, Rotation.as_matrix. Example: rotation_as_matrix([0, 0, 1, 0]) is [[-1, 0, 0], [0, -1, 0], [0, 0, 1]].
+// Its arrays: quat (F64).
+// Its options: SpatialTransformRotationAsMatrixDevice.
+// It returns the function's outputs by name: matrix (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//
+// Outputs:
+//   - matrix: The matrices, (.., 3, 3).
+func SpatialTransformRotationAsMatrix(quat Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationAsMatrix.call([]fnArray{{"quat", quat, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationAsMatrixDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationAsMatrixDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationAsMatrixDeviceNone sets device to None.
+func SpatialTransformRotationAsMatrixDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationAsRotvec = &function{path: "spatial.transform.rotation_as_rotvec"}
+
+// SpatialTransformRotationAsRotvec is spatial.transform.rotation_as_rotvec: The rotation vectors of rotations, Rotation.as_rotvec, of a length up to pi. Example: rotation_as_rotvec([0, 0, 1, 0], degrees=True) is [0, 0, 180].
+// Its arrays: quat (F64).
+// Its options: SpatialTransformRotationAsRotvecDegrees, SpatialTransformRotationAsRotvecDevice.
+// It returns the function's outputs by name: rotvec (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//
+// Outputs:
+//   - rotvec: The vectors, (.., 3).
+func SpatialTransformRotationAsRotvec(quat Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationAsRotvec.call([]fnArray{{"quat", quat, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationAsRotvecDegrees sets degrees: The angles are in degrees, not in radians. Default: False.
+func SpatialTransformRotationAsRotvecDegrees(v bool) Option { return With("degrees", Bool(v)) }
+
+// SpatialTransformRotationAsRotvecDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationAsRotvecDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationAsRotvecDeviceNone sets device to None.
+func SpatialTransformRotationAsRotvecDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationAsMrp = &function{path: "spatial.transform.rotation_as_mrp"}
+
+// SpatialTransformRotationAsMrp is spatial.transform.rotation_as_mrp: The modified Rodrigues parameters of rotations, Rotation.as_mrp, of a length up to 1. Example: rotation_as_mrp([0, 0, 1, 0]) is [0, 0, 1].
+// Its arrays: quat (F64).
+// Its options: SpatialTransformRotationAsMrpDevice.
+// It returns the function's outputs by name: mrp (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//
+// Outputs:
+//   - mrp: The parameters, (.., 3).
+func SpatialTransformRotationAsMrp(quat Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationAsMrp.call([]fnArray{{"quat", quat, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationAsMrpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationAsMrpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationAsMrpDeviceNone sets device to None.
+func SpatialTransformRotationAsMrpDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationAsEuler = &function{path: "spatial.transform.rotation_as_euler"}
+
+// SpatialTransformRotationAsEuler is spatial.transform.rotation_as_euler: The Euler angles of rotations, Rotation.as_euler. Where the second angle is 0 or 180 degrees (between equal outer axes) or 90 (between three different ones), within 1e-7 radians, the first and the third cannot be told apart: the third is then 0, with a warning. The angles are in [-180, 180] degrees. Example: rotation_as_euler([0, 0, 1, 0], 'xyz', degrees=True) is [0, 0, 180].
+// Its arrays: quat (F64).
+// Its options: SpatialTransformRotationAsEulerSeq, SpatialTransformRotationAsEulerDegrees, SpatialTransformRotationAsEulerSuppressWarnings, SpatialTransformRotationAsEulerDevice.
+// It returns the function's outputs by name: angles (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//
+// Outputs:
+//   - angles: The three angles, (.., 3), in the order of the axes.
+func SpatialTransformRotationAsEuler(quat Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationAsEuler.call([]fnArray{{"quat", quat, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationAsEulerSeq sets seq: The axes in order: up to three of 'x', 'y', 'z' (extrinsic: about the fixed axes) or of 'X', 'Y', 'Z' (intrinsic: about the turned ones), no two neighbours the same. Required.
+func SpatialTransformRotationAsEulerSeq(v string) Option { return With("seq", Str(v)) }
+
+// SpatialTransformRotationAsEulerDegrees sets degrees: The angles are in degrees, not in radians. Default: False.
+func SpatialTransformRotationAsEulerDegrees(v bool) Option { return With("degrees", Bool(v)) }
+
+// SpatialTransformRotationAsEulerSuppressWarnings sets suppress_warnings: Give no warning when an angle meets a gimbal lock. Default: False.
+func SpatialTransformRotationAsEulerSuppressWarnings(v bool) Option {
+	return With("suppress_warnings", Bool(v))
+}
+
+// SpatialTransformRotationAsEulerDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationAsEulerDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationAsEulerDeviceNone sets device to None.
+func SpatialTransformRotationAsEulerDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationAsDavenport = &function{path: "spatial.transform.rotation_as_davenport"}
+
+// SpatialTransformRotationAsDavenport is spatial.transform.rotation_as_davenport: The angles of rotations about three given axes, Rotation.as_davenport, with the rule of rotation_as_euler where two cannot be told apart. Example: about the axes x, y and z, extrinsic, [0, 0, 1, 0] is [0, 0, pi].
+// Its arrays: quat (F64); axes (F64).
+// Its options: SpatialTransformRotationAsDavenportOrder, SpatialTransformRotationAsDavenportDegrees, SpatialTransformRotationAsDavenportSuppressWarnings, SpatialTransformRotationAsDavenportDevice.
+// It returns the function's outputs by name: angles (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//   - axes: The three axes, (.., 3, 3), of any length, the second orthogonal to the others.
+//
+// Outputs:
+//   - angles: The three angles, (.., 3), in the order of the axes.
+func SpatialTransformRotationAsDavenport(quat Array, axes Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationAsDavenport.call([]fnArray{{"quat", quat, rankAsGiven}, {"axes", axes, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationAsDavenportOrder sets order: 'e' or 'extrinsic', 'i' or 'intrinsic'. Required.
+func SpatialTransformRotationAsDavenportOrder(v string) Option { return With("order", Str(v)) }
+
+// SpatialTransformRotationAsDavenportDegrees sets degrees: The angles are in degrees, not in radians. Default: False.
+func SpatialTransformRotationAsDavenportDegrees(v bool) Option { return With("degrees", Bool(v)) }
+
+// SpatialTransformRotationAsDavenportSuppressWarnings sets suppress_warnings: Give no warning when an angle meets a gimbal lock. Default: False.
+func SpatialTransformRotationAsDavenportSuppressWarnings(v bool) Option {
+	return With("suppress_warnings", Bool(v))
+}
+
+// SpatialTransformRotationAsDavenportDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationAsDavenportDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationAsDavenportDeviceNone sets device to None.
+func SpatialTransformRotationAsDavenportDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationMultiply = &function{path: "spatial.transform.rotation_multiply"}
+
+// SpatialTransformRotationMultiply is spatial.transform.rotation_multiply: The composition of rotations, SciPy's p * q: first q, then p. Example: two quarter turns about z are half a turn.
+// Its arrays: quat (F64); other (F64).
+// Its options: SpatialTransformRotationMultiplyDevice.
+// It returns the function's outputs by name: quat (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//   - other: The rotations applied first, (.., 4).
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationMultiply(quat Array, other Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationMultiply.call([]fnArray{{"quat", quat, rankAsGiven}, {"other", other, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationMultiplyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationMultiplyDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationMultiplyDeviceNone sets device to None.
+func SpatialTransformRotationMultiplyDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationInv = &function{path: "spatial.transform.rotation_inv"}
+
+// SpatialTransformRotationInv is spatial.transform.rotation_inv: The inverse rotations, Rotation.inv. Example: rotation_inv([0, 0, 0.6, 0.8]) is [0, 0, -0.6, 0.8].
+// Its arrays: quat (F64).
+// Its options: SpatialTransformRotationInvDevice.
+// It returns the function's outputs by name: quat (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationInv(quat Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationInv.call([]fnArray{{"quat", quat, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationInvDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationInvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationInvDeviceNone sets device to None.
+func SpatialTransformRotationInvDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationPower = &function{path: "spatial.transform.rotation_power"}
+
+// SpatialTransformRotationPower is spatial.transform.rotation_power: A rotation n times over, SciPy's p ** n; n may be a fraction or negative. Example: a quarter turn to the power 2 is half a turn.
+// Its arrays: quat (F64).
+// Its options: SpatialTransformRotationPowerN, SpatialTransformRotationPowerDevice.
+// It returns the function's outputs by name: quat (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationPower(quat Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationPower.call([]fnArray{{"quat", quat, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationPowerN sets n: The power: n times the turn about the same axis. Required.
+func SpatialTransformRotationPowerN(v float64) Option { return With("n", Float(v)) }
+
+// SpatialTransformRotationPowerDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationPowerDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationPowerDeviceNone sets device to None.
+func SpatialTransformRotationPowerDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationMagnitude = &function{path: "spatial.transform.rotation_magnitude"}
+
+// SpatialTransformRotationMagnitude is spatial.transform.rotation_magnitude: The angles of rotations in radians, from 0 to pi, Rotation.magnitude. Example: rotation_magnitude([0, 0, 1, 0]) is pi.
+// Its arrays: quat (F64).
+// Its options: SpatialTransformRotationMagnitudeDevice.
+// It returns the function's outputs by name: angles (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//
+// Outputs:
+//   - angles: The angles, the rotations' leading axes.
+func SpatialTransformRotationMagnitude(quat Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationMagnitude.call([]fnArray{{"quat", quat, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationMagnitudeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationMagnitudeDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationMagnitudeDeviceNone sets device to None.
+func SpatialTransformRotationMagnitudeDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationApproxEqual = &function{path: "spatial.transform.rotation_approx_equal"}
+
+// SpatialTransformRotationApproxEqual is spatial.transform.rotation_approx_equal: Whether the angle between two rotations is below a tolerance, Rotation.approx_equal. Example: rotation_approx_equal([0, 0, 0, 1], [0, 0, 0, -1]) is True: they are one rotation.
+// Its arrays: quat (F64); other (F64).
+// Its options: SpatialTransformRotationApproxEqualAtol, SpatialTransformRotationApproxEqualDegrees, SpatialTransformRotationApproxEqualDevice.
+// It returns the function's outputs by name: equal (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//   - other: The rotations compared with, (.., 4).
+//
+// Outputs:
+//   - equal: Whether they are equal within atol.
+func SpatialTransformRotationApproxEqual(quat Array, other Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationApproxEqual.call([]fnArray{{"quat", quat, rankAsGiven}, {"other", other, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationApproxEqualAtol sets atol: The tolerance; None is 1e-8 radians. Default: None.
+func SpatialTransformRotationApproxEqualAtol(v float64) Option { return With("atol", Float(v)) }
+
+// SpatialTransformRotationApproxEqualAtolNone sets atol to None.
+func SpatialTransformRotationApproxEqualAtolNone() Option { return With("atol", None()) }
+
+// SpatialTransformRotationApproxEqualDegrees sets degrees: atol is in degrees. Default: False.
+func SpatialTransformRotationApproxEqualDegrees(v bool) Option { return With("degrees", Bool(v)) }
+
+// SpatialTransformRotationApproxEqualDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationApproxEqualDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationApproxEqualDeviceNone sets device to None.
+func SpatialTransformRotationApproxEqualDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationApply = &function{path: "spatial.transform.rotation_apply"}
+
+// SpatialTransformRotationApply is spatial.transform.rotation_apply: Vectors turned by rotations, Rotation.apply; the two broadcast. Example: a quarter turn about z takes [1, 0, 0] to [0, 1, 0].
+// Its arrays: quat (F64); vectors (F64).
+// Its options: SpatialTransformRotationApplyInverse, SpatialTransformRotationApplyDevice.
+// It returns the function's outputs by name: vectors (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//   - vectors: The vectors, (.., 3).
+//
+// Outputs:
+//   - vectors: The turned vectors, (.., 3).
+func SpatialTransformRotationApply(quat Array, vectors Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationApply.call([]fnArray{{"quat", quat, rankAsGiven}, {"vectors", vectors, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationApplyInverse sets inverse: Apply the inverse instead. Default: False.
+func SpatialTransformRotationApplyInverse(v bool) Option { return With("inverse", Bool(v)) }
+
+// SpatialTransformRotationApplyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationApplyDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationApplyDeviceNone sets device to None.
+func SpatialTransformRotationApplyDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationMean = &function{path: "spatial.transform.rotation_mean"}
+
+// SpatialTransformRotationMean is spatial.transform.rotation_mean: The mean of rotations, Rotation.mean: the one whose squared chordal distances from them, weighted, are least in sum. It is answered with w > 0 (SciPy's sign is its eigenvalue solver's). Example: the mean of the turns about z by 0 and by 90 degrees is the turn by 45.
+// Its arrays: quat (F64); weights (F64, nil: not given); axis (I64, nil: not given).
+// Its options: SpatialTransformRotationMeanDevice.
+// It returns the function's outputs by name: quat (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//   - weights: A weight a rotation, not negative; None weighs them alike.
+//   - axis: The leading axis or axes to average over; None is all.
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationMean(quat Array, weights Array, axis Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationMean.call([]fnArray{{"quat", quat, rankAsGiven}, {"weights", weights, rankAsGiven}, {"axis", axis, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationMeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationMeanDeviceNone sets device to None.
+func SpatialTransformRotationMeanDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationReduce = &function{path: "spatial.transform.rotation_reduce"}
+
+// SpatialTransformRotationReduce is spatial.transform.rotation_reduce: Rotations made as small as a symmetry allows, Rotation.reduce: of all l p r, with l in left and r in right, the one of the least angle, the first on a tie. Example: a turn by 100 degrees about z, reduced by the quarter turns about z, is one by 10.
+// Its arrays: quat (F64); left (F64, nil: not given); right (F64, nil: not given).
+// Its options: SpatialTransformRotationReduceReturnIndices, SpatialTransformRotationReduceDevice.
+// It returns the function's outputs by name: quat (data), left_best (data), right_best (data).
+//
+// Arrays:
+//   - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+//   - left: The left group, (n, 4); None is no turn.
+//   - right: The right group, (m, 4); None is no turn.
+//
+// Outputs:
+//   - quat: The reduced rotations.
+//   - left_best: The number of the left rotation taken, with return_indices and left.
+//   - right_best: The number of the right one.
+func SpatialTransformRotationReduce(quat Array, left Array, right Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationReduce.call([]fnArray{{"quat", quat, rankAsGiven}, {"left", left, rankAsGiven}, {"right", right, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationReduceReturnIndices sets return_indices: Also answer which of left and of right were taken, of those given. Default: False.
+func SpatialTransformRotationReduceReturnIndices(v bool) Option {
+	return With("return_indices", Bool(v))
+}
+
+// SpatialTransformRotationReduceDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationReduceDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationReduceDeviceNone sets device to None.
+func SpatialTransformRotationReduceDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationConcatenate = &function{path: "spatial.transform.rotation_concatenate"}
+
+// SpatialTransformRotationConcatenate is spatial.transform.rotation_concatenate: Several rotations as one, Rotation.concatenate. Example: rotation_concatenate([[0, 0, 0, 1], [[0, 0, 1, 0]]]) is [[0, 0, 0, 1], [0, 0, 1, 0]].
+// Its arrays: rotations (a list of arrays, F64).
+// Its options: SpatialTransformRotationConcatenateDevice.
+// It returns the SpatialTransformRotation that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - rotations: The rotations to join, each (4,) or (N, 4).
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationConcatenate(rotations []Array, opts ...Option) (SpatialTransformRotation, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "rotations", rotations, rankAsGiven)
+	answer_, err_ := fnSpatialTransformRotationConcatenate.call(arrays_, opts)
+	if err_ != nil {
+		return SpatialTransformRotation{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRotationConcatenate, answer_, opts)
+	return SpatialTransformRotation{held_}, err_
+}
+
+// SpatialTransformRotationConcatenateDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationConcatenateDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationConcatenateDeviceNone sets device to None.
+func SpatialTransformRotationConcatenateDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationIdentity = &function{path: "spatial.transform.rotation_identity"}
+
+// SpatialTransformRotationIdentity is spatial.transform.rotation_identity: Rotations that do nothing, Rotation.identity. Example: rotation_identity(2) is [[0, 0, 0, 1], [0, 0, 0, 1]].
+// Its arrays: shape (I64, nil: not given).
+// Its options: SpatialTransformRotationIdentityNum, SpatialTransformRotationIdentityDevice.
+// It returns the SpatialTransformRotation that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - shape: The shape of the answer's leading axes, a number or several, in the place of num.
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationIdentity(shape Array, opts ...Option) (SpatialTransformRotation, error) {
+	answer_, err_ := fnSpatialTransformRotationIdentity.call([]fnArray{{"shape", shape, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRotation{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRotationIdentity, answer_, opts)
+	return SpatialTransformRotation{held_}, err_
+}
+
+// SpatialTransformRotationIdentityNum sets num: How many, or None for a single one without a leading axis. Default: None.
+func SpatialTransformRotationIdentityNum(v int64) Option { return With("num", Int(v)) }
+
+// SpatialTransformRotationIdentityNumNone sets num to None.
+func SpatialTransformRotationIdentityNumNone() Option { return With("num", None()) }
+
+// SpatialTransformRotationIdentityDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationIdentityDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationIdentityDeviceNone sets device to None.
+func SpatialTransformRotationIdentityDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationRandom = &function{path: "spatial.transform.rotation_random"}
+
+// SpatialTransformRotationRandom is spatial.transform.rotation_random: Rotations drawn uniformly, Rotation.random: four normal numbers divided by their length. They depend on the seed alone, not on the device. Example: rotation_random(5, rng=1) has the shape (5, 4).
+// Its arrays: shape (I64, nil: not given).
+// Its options: SpatialTransformRotationRandomNum, SpatialTransformRotationRandomRng, SpatialTransformRotationRandomDevice.
+// It returns the SpatialTransformRotation that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - shape: The shape of the answer's leading axes, a number or several, in the place of num.
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationRandom(shape Array, opts ...Option) (SpatialTransformRotation, error) {
+	answer_, err_ := fnSpatialTransformRotationRandom.call([]fnArray{{"shape", shape, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRotation{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRotationRandom, answer_, opts)
+	return SpatialTransformRotation{held_}, err_
+}
+
+// SpatialTransformRotationRandomNum sets num: How many, or None for a single one without a leading axis. Default: None.
+func SpatialTransformRotationRandomNum(v int64) Option { return With("num", Int(v)) }
+
+// SpatialTransformRotationRandomNumNone sets num to None.
+func SpatialTransformRotationRandomNumNone() Option { return With("num", None()) }
+
+// SpatialTransformRotationRandomRng sets rng (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed. None is the fixed seed 0, so an unseeded call gives the same rotations every time and on every device; SciPy draws new ones. The draws are this library's own, not NumPy's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
+func SpatialTransformRotationRandomRng(v Value) Option { return With("rng", v) }
+
+// SpatialTransformRotationRandomDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationRandomDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationRandomDeviceNone sets device to None.
+func SpatialTransformRotationRandomDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationCreateGroup = &function{path: "spatial.transform.rotation_create_group"}
+
+// SpatialTransformRotationCreateGroup is spatial.transform.rotation_create_group: The rotations of a symmetry group, Rotation.create_group: 'I' (60), 'O' (24) and 'T' (12), the icosahedron's, the octahedron's and the tetrahedron's; 'Cn', the n turns about an axis; 'Dn', these and n half turns across it. Example: rotation_create_group('C2') is [[0, 0, 0, 1], [0, 0, 1, 0]].
+// Its options: SpatialTransformRotationCreateGroupGroup, SpatialTransformRotationCreateGroupAxis, SpatialTransformRotationCreateGroupDevice.
+// It returns the SpatialTransformRotation that holds its outputs (Array("c")).
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformRotationCreateGroup(opts ...Option) (SpatialTransformRotation, error) {
+	answer_, err_ := fnSpatialTransformRotationCreateGroup.call(nil, opts)
+	if err_ != nil {
+		return SpatialTransformRotation{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRotationCreateGroup, answer_, opts)
+	return SpatialTransformRotation{held_}, err_
+}
+
+// SpatialTransformRotationCreateGroupGroup sets group: 'I', 'O', 'T', 'Cn' or 'Dn' with a number for n. Required.
+func SpatialTransformRotationCreateGroupGroup(v string) Option { return With("group", Str(v)) }
+
+// SpatialTransformRotationCreateGroupAxis sets axis: The axis of 'Cn' and 'Dn': 'X', 'Y' or 'Z'. Default: 'Z'.
+func SpatialTransformRotationCreateGroupAxis(v string) Option { return With("axis", Str(v)) }
+
+// SpatialTransformRotationCreateGroupDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationCreateGroupDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationCreateGroupDeviceNone sets device to None.
+func SpatialTransformRotationCreateGroupDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationAlignVectors = &function{path: "spatial.transform.rotation_align_vectors"}
+
+// SpatialTransformRotationAlignVectors is spatial.transform.rotation_align_vectors: The rotation that takes the vectors b nearest to a, Rotation.align_vectors: the least sum of w |a - R b|^2 (Wahba's problem; Kabsch's algorithm). One pair, or the pair of an infinite weight, is aligned exactly, and the others as well as a turn about it allows. Example: a = [0, 1, 0] and b = [1, 0, 0] give a quarter turn about z.
+// Its arrays: a (F64); b (F64); weights (F64, nil: not given).
+// Its options: SpatialTransformRotationAlignVectorsReturnSensitivity, SpatialTransformRotationAlignVectorsDevice.
+// It returns the function's outputs by name: quat (data), rssd (data), sensitivity (data).
+//
+// Arrays:
+//   - a: The vectors to reach, (N, 3) or (3,).
+//   - b: The vectors to turn, as many.
+//   - weights: A weight a pair, not negative, one of them infinite at most; None weighs them alike.
+//
+// Outputs:
+//   - quat: The rotation as a quaternion, (4,).
+//   - rssd: The square root of the least sum.
+//   - sensitivity: With return_sensitivity: the (3, 3) matrix that, times a small error's variance,
+//     is the covariance of the rotation's error.
+func SpatialTransformRotationAlignVectors(a Array, b Array, weights Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationAlignVectors.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}, {"weights", weights, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationAlignVectorsReturnSensitivity sets return_sensitivity: Also answer the sensitivity matrix. Default: False.
+func SpatialTransformRotationAlignVectorsReturnSensitivity(v bool) Option {
+	return With("return_sensitivity", Bool(v))
+}
+
+// SpatialTransformRotationAlignVectorsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationAlignVectorsDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationAlignVectorsDeviceNone sets device to None.
+func SpatialTransformRotationAlignVectorsDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformSlerp = &function{path: "spatial.transform.slerp"}
+
+// SpatialTransformSlerp is spatial.transform.slerp: Rotations between rotations, what Slerp(times, rotations)(t) answers: from each to the next at a constant rate about one axis. Example: a third of the way from no turn to a quarter turn about z is a turn by 30 degrees.
+// Its arrays: times (F64); rotations (F64); t (F64).
+// Its options: SpatialTransformSlerpDevice.
+// It returns the function's outputs by name: quat (data).
+//
+// Arrays:
+//   - times: The times of the rotations, (N,), ascending, at least 2.
+//   - rotations: The rotations at the times, (N, 4).
+//   - t: The times asked for, a number or (M,), from the first of times to the last.
+//
+// Outputs:
+//   - quat: The quaternions (.., 4), (x, y, z, w).
+func SpatialTransformSlerp(times Array, rotations Array, t Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformSlerp.call([]fnArray{{"times", times, rankAsGiven}, {"rotations", rotations, rankAsGiven}, {"t", t, rankAsGiven}}, opts)
+}
+
+// SpatialTransformSlerpDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformSlerpDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformSlerpDeviceNone sets device to None.
+func SpatialTransformSlerpDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationSpline = &function{path: "spatial.transform.rotation_spline"}
+
+// SpatialTransformRotationSpline is spatial.transform.rotation_spline: The coefficients of the curve through rotations whose angular rate and acceleration are continuous, RotationSpline's: between two rotations the rotation vector from the first is a cubic of the time. Example: between two rotations it is a turn at a constant rate.
+// Its arrays: times (F64); rotations (F64).
+// Its options: SpatialTransformRotationSplineDevice.
+// It returns the function's outputs by name: coeff (data).
+//
+// Arrays:
+//   - times: The times of the rotations, (N,), ascending, at least 2.
+//   - rotations: The rotations at the times, (N, 4).
+//
+// Outputs:
+//   - coeff: The coefficients of the cube, the square and the time itself, (3, N - 1, 3).
+func SpatialTransformRotationSpline(times Array, rotations Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationSpline.call([]fnArray{{"times", times, rankAsGiven}, {"rotations", rotations, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationSplineDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationSplineDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationSplineDeviceNone sets device to None.
+func SpatialTransformRotationSplineDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRotationSplineEvaluate = &function{path: "spatial.transform.rotation_spline_evaluate"}
+
+// SpatialTransformRotationSplineEvaluate is spatial.transform.rotation_spline_evaluate: The rotations on a curve rotation_spline made, their angular rates or their angular accelerations, what a RotationSpline answers when called. Outside the times the first or the last piece goes on. Example: with order=1 between two rotations it is the constant rate.
+// Its arrays: times (F64); rotations (F64); coeff (F64); t (F64).
+// Its options: SpatialTransformRotationSplineEvaluateOrder, SpatialTransformRotationSplineEvaluateDevice.
+// It returns the function's outputs by name: values (data).
+//
+// Arrays:
+//   - times: The times of the rotations, (N,).
+//   - rotations: The rotations at the times, (N, 4).
+//   - coeff: The spline's coefficients, (3, N - 1, 3), as rotation_spline answers them.
+//   - t: The times asked for, a number or (M,).
+//
+// Outputs:
+//   - values: The quaternions (.., 4), or the rates or accelerations (.., 3).
+func SpatialTransformRotationSplineEvaluate(times Array, rotations Array, coeff Array, t Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRotationSplineEvaluate.call([]fnArray{{"times", times, rankAsGiven}, {"rotations", rotations, rankAsGiven}, {"coeff", coeff, rankAsGiven}, {"t", t, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRotationSplineEvaluateOrder sets order: 0 for the rotations (quaternions), 1 for the angular rates in radians a unit of time, 2 for the angular accelerations. Default: 0.
+func SpatialTransformRotationSplineEvaluateOrder(v int64) Option { return With("order", Int(v)) }
+
+// SpatialTransformRotationSplineEvaluateDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRotationSplineEvaluateDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRotationSplineEvaluateDeviceNone sets device to None.
+func SpatialTransformRotationSplineEvaluateDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformFromMatrix = &function{path: "spatial.transform.rigid_transform_from_matrix"}
+
+// SpatialTransformRigidTransformFromMatrix is spatial.transform.rigid_transform_from_matrix: Rigid transforms of their matrices, what RigidTransform makes: a rotation in the first three rows and columns, a translation in the last column, and the last row 0, 0, 0, 1. Example: the unit matrix does nothing.
+// Its arrays: matrix (F64).
+// Its options: SpatialTransformRigidTransformFromMatrixNormalize, SpatialTransformRigidTransformFromMatrixCopy, SpatialTransformRigidTransformFromMatrixDevice.
+// It returns the SpatialTransformRigidTransform that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - matrix: The matrices, (.., 4, 4).
+//
+// Outputs:
+//   - matrix: The matrices, (.., 4, 4).
+func SpatialTransformRigidTransformFromMatrix(matrix Array, opts ...Option) (SpatialTransformRigidTransform, error) {
+	answer_, err_ := fnSpatialTransformRigidTransformFromMatrix.call([]fnArray{{"matrix", matrix, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRigidTransform{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRigidTransformFromMatrix, answer_, opts)
+	return SpatialTransformRigidTransform{held_}, err_
+}
+
+// SpatialTransformRigidTransformFromMatrixNormalize sets normalize: Take the rotation nearest to each matrix' own; False takes the matrices as they are. Default: True.
+func SpatialTransformRigidTransformFromMatrixNormalize(v bool) Option {
+	return With("normalize", Bool(v))
+}
+
+// SpatialTransformRigidTransformFromMatrixCopy sets copy: Whether the answer must not share numbers with the array given. It never does, so either value is met. Default: True.
+func SpatialTransformRigidTransformFromMatrixCopy(v bool) Option { return With("copy", Bool(v)) }
+
+// SpatialTransformRigidTransformFromMatrixDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformFromMatrixDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// SpatialTransformRigidTransformFromMatrixDeviceNone sets device to None.
+func SpatialTransformRigidTransformFromMatrixDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformFromRotation = &function{path: "spatial.transform.rigid_transform_from_rotation"}
+
+// SpatialTransformRigidTransformFromRotation is spatial.transform.rigid_transform_from_rotation: Rigid transforms that only turn, RigidTransform.from_rotation. Example: of no turn it is the unit matrix.
+// Its arrays: rotation (F64).
+// Its options: SpatialTransformRigidTransformFromRotationDevice.
+// It returns the SpatialTransformRigidTransform that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - rotation: The rotations as quaternions (.., 4), (x, y, z, w).
+//
+// Outputs:
+//   - matrix: The matrices, (.., 4, 4).
+func SpatialTransformRigidTransformFromRotation(rotation Array, opts ...Option) (SpatialTransformRigidTransform, error) {
+	answer_, err_ := fnSpatialTransformRigidTransformFromRotation.call([]fnArray{{"rotation", rotation, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRigidTransform{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRigidTransformFromRotation, answer_, opts)
+	return SpatialTransformRigidTransform{held_}, err_
+}
+
+// SpatialTransformRigidTransformFromRotationDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformFromRotationDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// SpatialTransformRigidTransformFromRotationDeviceNone sets device to None.
+func SpatialTransformRigidTransformFromRotationDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformFromTranslation = &function{path: "spatial.transform.rigid_transform_from_translation"}
+
+// SpatialTransformRigidTransformFromTranslation is spatial.transform.rigid_transform_from_translation: Rigid transforms that only move, RigidTransform.from_translation. Example: of [1, 2, 3] the last column is 1, 2, 3, 1.
+// Its arrays: translation (F64).
+// Its options: SpatialTransformRigidTransformFromTranslationDevice.
+// It returns the SpatialTransformRigidTransform that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - translation: The translations, (.., 3).
+//
+// Outputs:
+//   - matrix: The matrices, (.., 4, 4).
+func SpatialTransformRigidTransformFromTranslation(translation Array, opts ...Option) (SpatialTransformRigidTransform, error) {
+	answer_, err_ := fnSpatialTransformRigidTransformFromTranslation.call([]fnArray{{"translation", translation, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRigidTransform{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRigidTransformFromTranslation, answer_, opts)
+	return SpatialTransformRigidTransform{held_}, err_
+}
+
+// SpatialTransformRigidTransformFromTranslationDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformFromTranslationDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// SpatialTransformRigidTransformFromTranslationDeviceNone sets device to None.
+func SpatialTransformRigidTransformFromTranslationDeviceNone() Option {
+	return With("device", None())
+}
+
+var fnSpatialTransformRigidTransformFromComponents = &function{path: "spatial.transform.rigid_transform_from_components"}
+
+// SpatialTransformRigidTransformFromComponents is spatial.transform.rigid_transform_from_components: Rigid transforms that turn and then move, RigidTransform.from_components. Example: a quarter turn about z and [1, 2, 3] take [1, 0, 0] to [1, 3, 3].
+// Its arrays: translation (F64); rotation (F64).
+// Its options: SpatialTransformRigidTransformFromComponentsDevice.
+// It returns the SpatialTransformRigidTransform that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - translation: The translations, (.., 3).
+//   - rotation: The rotations as quaternions, (.., 4).
+//
+// Outputs:
+//   - matrix: The matrices, (.., 4, 4).
+func SpatialTransformRigidTransformFromComponents(translation Array, rotation Array, opts ...Option) (SpatialTransformRigidTransform, error) {
+	answer_, err_ := fnSpatialTransformRigidTransformFromComponents.call([]fnArray{{"translation", translation, rankAsGiven}, {"rotation", rotation, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRigidTransform{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRigidTransformFromComponents, answer_, opts)
+	return SpatialTransformRigidTransform{held_}, err_
+}
+
+// SpatialTransformRigidTransformFromComponentsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformFromComponentsDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// SpatialTransformRigidTransformFromComponentsDeviceNone sets device to None.
+func SpatialTransformRigidTransformFromComponentsDeviceNone() Option {
+	return With("device", None())
+}
+
+var fnSpatialTransformRigidTransformFromExpCoords = &function{path: "spatial.transform.rigid_transform_from_exp_coords"}
+
+// SpatialTransformRigidTransformFromExpCoords is spatial.transform.rigid_transform_from_exp_coords: Rigid transforms of exponential coordinates, RigidTransform.from_exp_coords: a rotation vector and a translation that both grow evenly along the motion. Example: [0, 0, 0, 1, 2, 3] is the translation by [1, 2, 3].
+// Its arrays: expCoords (F64).
+// Its options: SpatialTransformRigidTransformFromExpCoordsDevice.
+// It returns the SpatialTransformRigidTransform that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - exp_coords: The coordinates, (.., 6): the rotation's three, then the translation's.
+//
+// Outputs:
+//   - matrix: The matrices, (.., 4, 4).
+func SpatialTransformRigidTransformFromExpCoords(expCoords Array, opts ...Option) (SpatialTransformRigidTransform, error) {
+	answer_, err_ := fnSpatialTransformRigidTransformFromExpCoords.call([]fnArray{{"exp_coords", expCoords, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRigidTransform{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRigidTransformFromExpCoords, answer_, opts)
+	return SpatialTransformRigidTransform{held_}, err_
+}
+
+// SpatialTransformRigidTransformFromExpCoordsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformFromExpCoordsDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// SpatialTransformRigidTransformFromExpCoordsDeviceNone sets device to None.
+func SpatialTransformRigidTransformFromExpCoordsDeviceNone() Option {
+	return With("device", None())
+}
+
+var fnSpatialTransformRigidTransformFromDualQuat = &function{path: "spatial.transform.rigid_transform_from_dual_quat"}
+
+// SpatialTransformRigidTransformFromDualQuat is spatial.transform.rigid_transform_from_dual_quat: Rigid transforms of dual quaternions, RigidTransform.from_dual_quat, each made one of unit length first. Example: [0, 0, 0, 1, 0.5, 1, 1.5, 0] is the translation by [1, 2, 3].
+// Its arrays: dualQuat (F64).
+// Its options: SpatialTransformRigidTransformFromDualQuatScalarFirst, SpatialTransformRigidTransformFromDualQuatDevice.
+// It returns the SpatialTransformRigidTransform that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - dual_quat: The dual quaternions, (.., 8): the real part, then the dual one.
+//
+// Outputs:
+//   - matrix: The matrices, (.., 4, 4).
+func SpatialTransformRigidTransformFromDualQuat(dualQuat Array, opts ...Option) (SpatialTransformRigidTransform, error) {
+	answer_, err_ := fnSpatialTransformRigidTransformFromDualQuat.call([]fnArray{{"dual_quat", dualQuat, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRigidTransform{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRigidTransformFromDualQuat, answer_, opts)
+	return SpatialTransformRigidTransform{held_}, err_
+}
+
+// SpatialTransformRigidTransformFromDualQuatScalarFirst sets scalar_first: Both parts are (w, x, y, z). Default: False.
+func SpatialTransformRigidTransformFromDualQuatScalarFirst(v bool) Option {
+	return With("scalar_first", Bool(v))
+}
+
+// SpatialTransformRigidTransformFromDualQuatDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformFromDualQuatDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// SpatialTransformRigidTransformFromDualQuatDeviceNone sets device to None.
+func SpatialTransformRigidTransformFromDualQuatDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformAsExpCoords = &function{path: "spatial.transform.rigid_transform_as_exp_coords"}
+
+// SpatialTransformRigidTransformAsExpCoords is spatial.transform.rigid_transform_as_exp_coords: The exponential coordinates of rigid transforms, RigidTransform.as_exp_coords. Example: of a translation they are 0, 0, 0 and the translation.
+// Its arrays: matrix (F64).
+// Its options: SpatialTransformRigidTransformAsExpCoordsDevice.
+// It returns the function's outputs by name: exp_coords (data).
+//
+// Arrays:
+//   - matrix: The transforms, (.., 4, 4).
+//
+// Outputs:
+//   - exp_coords: The coordinates, (.., 6).
+func SpatialTransformRigidTransformAsExpCoords(matrix Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRigidTransformAsExpCoords.call([]fnArray{{"matrix", matrix, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRigidTransformAsExpCoordsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformAsExpCoordsDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// SpatialTransformRigidTransformAsExpCoordsDeviceNone sets device to None.
+func SpatialTransformRigidTransformAsExpCoordsDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformAsDualQuat = &function{path: "spatial.transform.rigid_transform_as_dual_quat"}
+
+// SpatialTransformRigidTransformAsDualQuat is spatial.transform.rigid_transform_as_dual_quat: The dual quaternions of rigid transforms, RigidTransform.as_dual_quat. Example: of the translation by [1, 2, 3] it is [0, 0, 0, 1, 0.5, 1, 1.5, 0].
+// Its arrays: matrix (F64).
+// Its options: SpatialTransformRigidTransformAsDualQuatScalarFirst, SpatialTransformRigidTransformAsDualQuatDevice.
+// It returns the function's outputs by name: dual_quat (data).
+//
+// Arrays:
+//   - matrix: The transforms, (.., 4, 4).
+//
+// Outputs:
+//   - dual_quat: The dual quaternions, (.., 8).
+func SpatialTransformRigidTransformAsDualQuat(matrix Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRigidTransformAsDualQuat.call([]fnArray{{"matrix", matrix, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRigidTransformAsDualQuatScalarFirst sets scalar_first: Answer both parts as (w, x, y, z). Default: False.
+func SpatialTransformRigidTransformAsDualQuatScalarFirst(v bool) Option {
+	return With("scalar_first", Bool(v))
+}
+
+// SpatialTransformRigidTransformAsDualQuatDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformAsDualQuatDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// SpatialTransformRigidTransformAsDualQuatDeviceNone sets device to None.
+func SpatialTransformRigidTransformAsDualQuatDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformAsComponents = &function{path: "spatial.transform.rigid_transform_as_components"}
+
+// SpatialTransformRigidTransformAsComponents is spatial.transform.rigid_transform_as_components: The translations and the rotations of rigid transforms, RigidTransform.as_components. Example: of the unit matrix they are [0, 0, 0] and [0, 0, 0, 1].
+// Its arrays: matrix (F64).
+// Its options: SpatialTransformRigidTransformAsComponentsDevice.
+// It returns the function's outputs by name: translation (data), rotation (data).
+//
+// Arrays:
+//   - matrix: The transforms, (.., 4, 4).
+//
+// Outputs:
+//   - translation: The translations, (.., 3).
+//   - rotation: The rotations as quaternions, (.., 4).
+func SpatialTransformRigidTransformAsComponents(matrix Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRigidTransformAsComponents.call([]fnArray{{"matrix", matrix, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRigidTransformAsComponentsDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformAsComponentsDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// SpatialTransformRigidTransformAsComponentsDeviceNone sets device to None.
+func SpatialTransformRigidTransformAsComponentsDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformMultiply = &function{path: "spatial.transform.rigid_transform_multiply"}
+
+// SpatialTransformRigidTransformMultiply is spatial.transform.rigid_transform_multiply: The composition of rigid transforms, SciPy's a * b: first b, then a. Example: two translations add up.
+// Its arrays: matrix (F64); other (F64).
+// Its options: SpatialTransformRigidTransformMultiplyDevice.
+// It returns the function's outputs by name: matrix (data).
+//
+// Arrays:
+//   - matrix: The transforms, (.., 4, 4).
+//   - other: The transforms applied first, (.., 4, 4).
+//
+// Outputs:
+//   - matrix: The matrices, (.., 4, 4).
+func SpatialTransformRigidTransformMultiply(matrix Array, other Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRigidTransformMultiply.call([]fnArray{{"matrix", matrix, rankAsGiven}, {"other", other, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRigidTransformMultiplyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformMultiplyDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRigidTransformMultiplyDeviceNone sets device to None.
+func SpatialTransformRigidTransformMultiplyDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformInv = &function{path: "spatial.transform.rigid_transform_inv"}
+
+// SpatialTransformRigidTransformInv is spatial.transform.rigid_transform_inv: The inverse rigid transforms, RigidTransform.inv. Example: of the translation by [1, 2, 3] it is the one by [-1, -2, -3].
+// Its arrays: matrix (F64).
+// Its options: SpatialTransformRigidTransformInvDevice.
+// It returns the function's outputs by name: matrix (data).
+//
+// Arrays:
+//   - matrix: The transforms, (.., 4, 4).
+//
+// Outputs:
+//   - matrix: The matrices, (.., 4, 4).
+func SpatialTransformRigidTransformInv(matrix Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRigidTransformInv.call([]fnArray{{"matrix", matrix, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRigidTransformInvDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformInvDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRigidTransformInvDeviceNone sets device to None.
+func SpatialTransformRigidTransformInvDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformPower = &function{path: "spatial.transform.rigid_transform_power"}
+
+// SpatialTransformRigidTransformPower is spatial.transform.rigid_transform_power: A rigid transform n times over, SciPy's a ** n; n may be a fraction or negative. Example: the translation by [1, 2, 3] to the power 2 is the one by [2, 4, 6].
+// Its arrays: matrix (F64).
+// Its options: SpatialTransformRigidTransformPowerN, SpatialTransformRigidTransformPowerDevice.
+// It returns the function's outputs by name: matrix (data).
+//
+// Arrays:
+//   - matrix: The transforms, (.., 4, 4).
+//
+// Outputs:
+//   - matrix: The matrices, (.., 4, 4).
+func SpatialTransformRigidTransformPower(matrix Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRigidTransformPower.call([]fnArray{{"matrix", matrix, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRigidTransformPowerN sets n: The power: n times the motion. Required.
+func SpatialTransformRigidTransformPowerN(v float64) Option { return With("n", Float(v)) }
+
+// SpatialTransformRigidTransformPowerDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformPowerDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRigidTransformPowerDeviceNone sets device to None.
+func SpatialTransformRigidTransformPowerDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformApply = &function{path: "spatial.transform.rigid_transform_apply"}
+
+// SpatialTransformRigidTransformApply is spatial.transform.rigid_transform_apply: Points moved by rigid transforms, RigidTransform.apply; the two broadcast. Example: the translation by [1, 2, 3] takes [0, 0, 0] to [1, 2, 3].
+// Its arrays: matrix (F64); vector (F64).
+// Its options: SpatialTransformRigidTransformApplyInverse, SpatialTransformRigidTransformApplyDevice.
+// It returns the function's outputs by name: vectors (data).
+//
+// Arrays:
+//   - matrix: The transforms, (.., 4, 4).
+//   - vector: The points, (.., 3).
+//
+// Outputs:
+//   - vectors: The moved points, (.., 3).
+func SpatialTransformRigidTransformApply(matrix Array, vector Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRigidTransformApply.call([]fnArray{{"matrix", matrix, rankAsGiven}, {"vector", vector, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRigidTransformApplyInverse sets inverse: Apply the inverse instead. Default: False.
+func SpatialTransformRigidTransformApplyInverse(v bool) Option { return With("inverse", Bool(v)) }
+
+// SpatialTransformRigidTransformApplyDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformApplyDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRigidTransformApplyDeviceNone sets device to None.
+func SpatialTransformRigidTransformApplyDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformMean = &function{path: "spatial.transform.rigid_transform_mean"}
+
+// SpatialTransformRigidTransformMean is spatial.transform.rigid_transform_mean: The mean of rigid transforms, RigidTransform.mean: the mean of their rotations and the mean of their translations. Example: of the translations by [0, 0, 0] and [2, 4, 6] it is the one by [1, 2, 3].
+// Its arrays: matrix (F64); weights (F64, nil: not given); axis (I64, nil: not given).
+// Its options: SpatialTransformRigidTransformMeanDevice.
+// It returns the function's outputs by name: matrix (data).
+//
+// Arrays:
+//   - matrix: The transforms, (.., 4, 4).
+//   - weights: A weight a transform, not negative; None weighs them alike.
+//   - axis: The leading axis or axes to average over; None is all.
+//
+// Outputs:
+//   - matrix: The matrices, (.., 4, 4).
+func SpatialTransformRigidTransformMean(matrix Array, weights Array, axis Array, opts ...Option) (Outputs, error) {
+	return fnSpatialTransformRigidTransformMean.call([]fnArray{{"matrix", matrix, rankAsGiven}, {"weights", weights, rankAsGiven}, {"axis", axis, rankAsGiven}}, opts)
+}
+
+// SpatialTransformRigidTransformMeanDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformMeanDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRigidTransformMeanDeviceNone sets device to None.
+func SpatialTransformRigidTransformMeanDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformConcatenate = &function{path: "spatial.transform.rigid_transform_concatenate"}
+
+// SpatialTransformRigidTransformConcatenate is spatial.transform.rigid_transform_concatenate: Several rigid transforms as one, RigidTransform.concatenate. Example: of two single ones the answer has the shape (2, 4, 4).
+// Its arrays: transforms (a list of arrays, F64).
+// Its options: SpatialTransformRigidTransformConcatenateDevice.
+// It returns the SpatialTransformRigidTransform that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - transforms: The transforms to join, each (4, 4) or (N, 4, 4).
+//
+// Outputs:
+//   - matrix: The matrices, (.., 4, 4).
+func SpatialTransformRigidTransformConcatenate(transforms []Array, opts ...Option) (SpatialTransformRigidTransform, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendList(arrays_, "transforms", transforms, rankAsGiven)
+	answer_, err_ := fnSpatialTransformRigidTransformConcatenate.call(arrays_, opts)
+	if err_ != nil {
+		return SpatialTransformRigidTransform{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRigidTransformConcatenate, answer_, opts)
+	return SpatialTransformRigidTransform{held_}, err_
+}
+
+// SpatialTransformRigidTransformConcatenateDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformConcatenateDevice(v string) Option {
+	return With("device", Str(v))
+}
+
+// SpatialTransformRigidTransformConcatenateDeviceNone sets device to None.
+func SpatialTransformRigidTransformConcatenateDeviceNone() Option { return With("device", None()) }
+
+var fnSpatialTransformRigidTransformIdentity = &function{path: "spatial.transform.rigid_transform_identity"}
+
+// SpatialTransformRigidTransformIdentity is spatial.transform.rigid_transform_identity: Rigid transforms that do nothing, RigidTransform.identity. Example: rigid_transform_identity(2) has the shape (2, 4, 4).
+// Its arrays: shape (I64, nil: not given).
+// Its options: SpatialTransformRigidTransformIdentityNum, SpatialTransformRigidTransformIdentityDevice.
+// It returns the SpatialTransformRigidTransform that holds its outputs (Array("c")).
+//
+// Arrays:
+//   - shape: The shape of the answer's leading axes, a number or several, in the place of num.
+//
+// Outputs:
+//   - matrix: The matrices, (.., 4, 4).
+func SpatialTransformRigidTransformIdentity(shape Array, opts ...Option) (SpatialTransformRigidTransform, error) {
+	answer_, err_ := fnSpatialTransformRigidTransformIdentity.call([]fnArray{{"shape", shape, rankAsGiven}}, opts)
+	if err_ != nil {
+		return SpatialTransformRigidTransform{}, err_
+	}
+	held_, err_ := answeredFit(objSpatialTransformRigidTransformIdentity, answer_, opts)
+	return SpatialTransformRigidTransform{held_}, err_
+}
+
+// SpatialTransformRigidTransformIdentityNum sets num: How many, or None for a single one without a leading axis. Default: None.
+func SpatialTransformRigidTransformIdentityNum(v int64) Option { return With("num", Int(v)) }
+
+// SpatialTransformRigidTransformIdentityNumNone sets num to None.
+func SpatialTransformRigidTransformIdentityNumNone() Option { return With("num", None()) }
+
+// SpatialTransformRigidTransformIdentityDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func SpatialTransformRigidTransformIdentityDevice(v string) Option { return With("device", Str(v)) }
+
+// SpatialTransformRigidTransformIdentityDeviceNone sets device to None.
+func SpatialTransformRigidTransformIdentityDeviceNone() Option { return With("device", None()) }
 
 var fnSpatialDistanceEuclidean = &function{path: "spatial.distance.euclidean"}
 

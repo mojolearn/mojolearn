@@ -15,6 +15,14 @@
 /// The arrays each function writes in place, by path (the manifest's "inplace"): `call_function` by path
 /// refuses a shared `ArrayRef` for one of them (it takes an `ArrayMut` there, as the wrappers below do).
 pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
+    ("quantile", &["out"]),
+    ("percentile", &["out"]),
+    ("median", &["out"]),
+    ("nanquantile", &["out"]),
+    ("nanpercentile", &["out"]),
+    ("nanmedian", &["out"]),
+    ("cumsum", &["out"]),
+    ("cumprod", &["out"]),
     ("fft.fft", &["out"]),
     ("fft.ifft", &["out"]),
     ("fft.rfft", &["out"]),
@@ -405,6 +413,9 @@ pub type ScorecardKSResult = crate::Outputs;
 /// Python's `LogitInferenceResults`: the outputs of `logistic_inference` by name.
 pub type LogitInferenceResults = crate::Outputs;
 
+/// Python's `SparseMatrix`: the outputs of `sparse.kron` by name.
+pub type SparseMatrix = crate::Outputs;
+
 /// Python's `SuperLU`: the outputs of `sparse.linalg.splu` by name.
 pub type SuperLU = crate::Outputs;
 
@@ -443,7 +454,7 @@ use crate::runtime::{record_part, OutputForm};
 /// - `dataset`: The indexed rows, read as float32.
 /// - `queries`: Query rows, read as float32.
 /// - `candidates`: Candidate row ids, (n_queries, n_candidates), int32 or int64, as positions in the caller's index base (a search's indices as they come back); a float array is refused; -1 (a pad) and ids outside the dataset's rows are skipped.
-/// - `distances`: Exact distances, ascending; inf where a query has fewer than k valid candidates.
+/// - `distances`: Exact distances, ascending (inner products descending); inf (inner product: -inf) where a query has fewer than k valid candidates.
 /// - `indices`: Row ids of the neighbors (int32); -1 pads a query with fewer than k valid candidates.
 ///
 pub fn refine<'a>(dataset: impl Into<ArrayRef<'a>>, queries: impl Into<ArrayRef<'a>>, candidates: impl Into<ArrayRef<'a>>, k: i64) -> Refine<'a> {
@@ -462,7 +473,7 @@ pub struct Refine<'a> {
 }
 
 impl<'a> Refine<'a> {
-    /// 'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances) (default `'sqeuclidean'`).
+    /// 'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances), or 'inner_product' (cuVS InnerProduct: the k largest products, the largest first) (default `'sqeuclidean'`).
     pub fn metric(mut self, metric: &str) -> Self {
         let call = &mut self.call;
         call.value(c"metric", Value::Text(metric.to_owned()));
@@ -710,6 +721,8 @@ static F_NEIGHBORS_GRAPH: FunctionCell = FunctionCell::new(c"neighbors_graph");
 ///
 /// - `a`: Input array, of any rank (a scalar is one element).
 /// - `q`: Probability or sequence of probabilities of the quantiles to compute, each between 0 and 1 inclusive (a scalar or an array of rank 1 or 2).
+/// - `out`: An array of the result's shape, float32 or float64, that the result is written into and that the call then returns (a float64 one takes the float32 values exactly). None (the default): a new array.
+/// - `weights`: How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over the total, reaches the quantile asked for. The running weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in blocks, in one order on every machine. None (the default): every value counts once.
 /// - `result`: The quantiles, float32: q's shape followed by a's shape without the reduced axes (with them, of length one, when keepdims); a scalar q over every axis gives a scalar. NaN for a line holding a NaN.
 ///
 pub fn quantile<'a>(a: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> Quantile<'a> {
@@ -733,10 +746,10 @@ impl<'a> Quantile<'a> {
         self
     }
 
-    /// Not supported: any value other than None is refused (the result is returned as a new array) (default `None`).
-    pub fn out(mut self, out: impl Into<Value>) -> Self {
+    /// the array `out` (F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+    pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"out", out.into());
+        call.array_mut(c"out", out.into());
         self
     }
 
@@ -761,10 +774,10 @@ impl<'a> Quantile<'a> {
         self
     }
 
-    /// Not supported: any value other than None is refused (default `None`).
-    pub fn weights(mut self, weights: impl Into<Value>) -> Self {
+    /// the array `weights` (F64).
+    pub fn weights(mut self, weights: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"weights", weights.into());
+        call.array(c"weights", weights.into());
         self
     }
 
@@ -794,6 +807,8 @@ static F_QUANTILE: FunctionCell = FunctionCell::new(c"quantile");
 ///
 /// - `a`: Input array, of any rank (a scalar is one element).
 /// - `q`: Percentage or sequence of percentages of the percentiles to compute, each between 0 and 100 inclusive (a scalar or an array of rank 1 or 2).
+/// - `out`: An array of the result's shape, float32 or float64, that the result is written into and that the call then returns (a float64 one takes the float32 values exactly). None (the default): a new array.
+/// - `weights`: How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over the total, reaches the quantile asked for. The running weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in blocks, in one order on every machine. None (the default): every value counts once.
 /// - `result`: The percentiles, float32: q's shape followed by a's shape without the reduced axes (with them, of length one, when keepdims). NaN for a line holding a NaN.
 ///
 pub fn percentile<'a>(a: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> Percentile<'a> {
@@ -817,10 +832,10 @@ impl<'a> Percentile<'a> {
         self
     }
 
-    /// Not supported: any value other than None is refused (the result is returned as a new array) (default `None`).
-    pub fn out(mut self, out: impl Into<Value>) -> Self {
+    /// the array `out` (F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+    pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"out", out.into());
+        call.array_mut(c"out", out.into());
         self
     }
 
@@ -845,10 +860,10 @@ impl<'a> Percentile<'a> {
         self
     }
 
-    /// Not supported: any value other than None is refused (default `None`).
-    pub fn weights(mut self, weights: impl Into<Value>) -> Self {
+    /// the array `weights` (F64).
+    pub fn weights(mut self, weights: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"weights", weights.into());
+        call.array(c"weights", weights.into());
         self
     }
 
@@ -877,6 +892,7 @@ static F_PERCENTILE: FunctionCell = FunctionCell::new(c"percentile");
 /// Its outputs: `result` (data). Optional arguments through [`Median`].
 ///
 /// - `a`: Input array, of any rank (a scalar is one element).
+/// - `out`: An array of the result's shape, float32 or float64, that the result is written into and that the call then returns (a float64 one takes the float32 values exactly). None (the default): a new array.
 /// - `result`: The medians, float32: a's shape without the reduced axes (with them, of length one, when keepdims); every axis reduced gives a scalar. NaN for a line holding a NaN or for an empty line.
 ///
 pub fn median<'a>(a: impl Into<ArrayRef<'a>>) -> Median<'a> {
@@ -899,10 +915,10 @@ impl<'a> Median<'a> {
         self
     }
 
-    /// Not supported: any value other than None is refused (the result is returned as a new array) (default `None`).
-    pub fn out(mut self, out: impl Into<Value>) -> Self {
+    /// the array `out` (F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+    pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"out", out.into());
+        call.array_mut(c"out", out.into());
         self
     }
 
@@ -946,6 +962,8 @@ static F_MEDIAN: FunctionCell = FunctionCell::new(c"median");
 ///
 /// - `a`: Input array, of any rank (a scalar is one element); NaN values are ignored.
 /// - `q`: Probability or sequence of probabilities of the quantiles to compute, each between 0 and 1 inclusive (a scalar or an array of rank 1 or 2).
+/// - `out`: An array of the result's shape, float32 or float64, that the result is written into and that the call then returns (a float64 one takes the float32 values exactly). None (the default): a new array.
+/// - `weights`: How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over the total, reaches the quantile asked for. The running weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in blocks, in one order on every machine. None (the default): every value counts once.
 /// - `result`: The quantiles of the values that are not NaN, float32: q's shape followed by a's shape without the reduced axes (with them, of length one, when keepdims). NaN for a line of NaN values only.
 ///
 pub fn nanquantile<'a>(a: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> Nanquantile<'a> {
@@ -969,10 +987,10 @@ impl<'a> Nanquantile<'a> {
         self
     }
 
-    /// Not supported: any value other than None is refused (the result is returned as a new array) (default `None`).
-    pub fn out(mut self, out: impl Into<Value>) -> Self {
+    /// the array `out` (F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+    pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"out", out.into());
+        call.array_mut(c"out", out.into());
         self
     }
 
@@ -997,10 +1015,10 @@ impl<'a> Nanquantile<'a> {
         self
     }
 
-    /// Not supported: any value other than None is refused (default `None`).
-    pub fn weights(mut self, weights: impl Into<Value>) -> Self {
+    /// the array `weights` (F64).
+    pub fn weights(mut self, weights: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"weights", weights.into());
+        call.array(c"weights", weights.into());
         self
     }
 
@@ -1030,6 +1048,8 @@ static F_NANQUANTILE: FunctionCell = FunctionCell::new(c"nanquantile");
 ///
 /// - `a`: Input array, of any rank (a scalar is one element); NaN values are ignored.
 /// - `q`: Percentage or sequence of percentages of the percentiles to compute, each between 0 and 100 inclusive (a scalar or an array of rank 1 or 2).
+/// - `out`: An array of the result's shape, float32 or float64, that the result is written into and that the call then returns (a float64 one takes the float32 values exactly). None (the default): a new array.
+/// - `weights`: How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over the total, reaches the quantile asked for. The running weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in blocks, in one order on every machine. None (the default): every value counts once.
 /// - `result`: The percentiles of the values that are not NaN, float32: q's shape followed by a's shape without the reduced axes (with them, of length one, when keepdims). NaN for a line of NaN values only.
 ///
 pub fn nanpercentile<'a>(a: impl Into<ArrayRef<'a>>, q: impl Into<ArrayRef<'a>>) -> Nanpercentile<'a> {
@@ -1053,10 +1073,10 @@ impl<'a> Nanpercentile<'a> {
         self
     }
 
-    /// Not supported: any value other than None is refused (the result is returned as a new array) (default `None`).
-    pub fn out(mut self, out: impl Into<Value>) -> Self {
+    /// the array `out` (F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+    pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"out", out.into());
+        call.array_mut(c"out", out.into());
         self
     }
 
@@ -1081,10 +1101,10 @@ impl<'a> Nanpercentile<'a> {
         self
     }
 
-    /// Not supported: any value other than None is refused (default `None`).
-    pub fn weights(mut self, weights: impl Into<Value>) -> Self {
+    /// the array `weights` (F64).
+    pub fn weights(mut self, weights: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"weights", weights.into());
+        call.array(c"weights", weights.into());
         self
     }
 
@@ -1113,6 +1133,7 @@ static F_NANPERCENTILE: FunctionCell = FunctionCell::new(c"nanpercentile");
 /// Its outputs: `result` (data). Optional arguments through [`Nanmedian`].
 ///
 /// - `a`: Input array, of any rank (a scalar is one element); NaN values are ignored.
+/// - `out`: An array of the result's shape, float32 or float64, that the result is written into and that the call then returns (a float64 one takes the float32 values exactly). None (the default): a new array.
 /// - `result`: The medians of the values that are not NaN, float32: a's shape without the reduced axes (with them, of length one, when keepdims). NaN for a line of NaN values only, or an empty line.
 ///
 pub fn nanmedian<'a>(a: impl Into<ArrayRef<'a>>) -> Nanmedian<'a> {
@@ -1135,10 +1156,10 @@ impl<'a> Nanmedian<'a> {
         self
     }
 
-    /// Not supported: any value other than None is refused (the result is returned as a new array) (default `None`).
-    pub fn out(mut self, out: impl Into<Value>) -> Self {
+    /// the array `out` (F32) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+    pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"out", out.into());
+        call.array_mut(c"out", out.into());
         self
     }
 
@@ -1181,6 +1202,7 @@ static F_NANMEDIAN: FunctionCell = FunctionCell::new(c"nanmedian");
 /// Its outputs: `result` (data). Optional arguments through [`Cumsum`].
 ///
 /// - `a`: Input array of any real dtype or bool (float16, float32, float64, the eight integer types), of any rank (a scalar is one element), read in its own dtype.
+/// - `out`: An array of the result's shape that the result is written into and that the call then returns. Its dtype is the accumulator's when dtype is None, as in NumPy; with dtype given it must be that one. None (the default): a new array.
 /// - `result`: The cumulative sums: a's shape along an axis, the flattened (n,) when axis is None; of numpy's dtype for a's (float32, float64, int64 or uint64), or of the dtype asked for.
 ///
 pub fn cumsum<'a>(a: impl Into<ArrayRef<'a>>) -> Cumsum<'a> {
@@ -1210,10 +1232,10 @@ impl<'a> Cumsum<'a> {
         self
     }
 
-    /// Not supported: any value other than None is refused (the result is returned as a new array) (default `None`).
-    pub fn out(mut self, out: impl Into<Value>) -> Self {
+    /// the array `out` (F32/F64/I8/I16/I32/I64/U8/U16/U32/U64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+    pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"out", out.into());
+        call.array_mut(c"out", out.into());
         self
     }
 
@@ -1242,6 +1264,7 @@ static F_CUMSUM: FunctionCell = FunctionCell::new(c"cumsum");
 /// Its outputs: `result` (data). Optional arguments through [`Cumprod`].
 ///
 /// - `a`: Input array of any real dtype or bool (float16, float32, float64, the eight integer types), of any rank (a scalar is one element), read in its own dtype.
+/// - `out`: An array of the result's shape that the result is written into and that the call then returns. Its dtype is the accumulator's when dtype is None, as in NumPy; with dtype given it must be that one. None (the default): a new array.
 /// - `result`: The cumulative products: a's shape along an axis, the flattened (n,) when axis is None; of numpy's dtype for a's (float32, float64, int64 or uint64), or of the dtype asked for.
 ///
 pub fn cumprod<'a>(a: impl Into<ArrayRef<'a>>) -> Cumprod<'a> {
@@ -1271,10 +1294,10 @@ impl<'a> Cumprod<'a> {
         self
     }
 
-    /// Not supported: any value other than None is refused (the result is returned as a new array) (default `None`).
-    pub fn out(mut self, out: impl Into<Value>) -> Self {
+    /// the array `out` (F32/F64/I8/I16/I32/I64/U8/U16/U32/U64) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+    pub fn out(mut self, out: impl Into<ArrayMut<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"out", out.into());
+        call.array_mut(c"out", out.into());
         self
     }
 
@@ -2788,7 +2811,7 @@ impl<'a> Ripley<'a> {
         self
     }
 
-    /// Only 'euclidean' (default `'euclidean'`).
+    /// The distance between points: of the nearest-neighbor search of 'F' and 'G' and of the pairs of 'L' and 'K'. 'euclidean' (also 'l2', 'minkowski' and, the points being finite, 'nan_euclidean'), 'manhattan' ('cityblock', 'l1'), 'chebyshev' ('infinity'), 'sqeuclidean', 'cosine', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', or, for 'F' and 'G', 'haversine' (latitude and longitude in radians). The window, the random points and `max_dist` do not depend on it. Every metric takes edge_correction None and 'none'; 'sqeuclidean', 'manhattan' and 'chebyshev' take 'border' and 'translation' too; 'isotropic' is the euclidean distance's (default `'euclidean'`).
     pub fn metric(mut self, metric: &str) -> Self {
         let call = &mut self.call;
         call.value(c"metric", Value::Text(metric.to_owned()));
@@ -2809,7 +2832,7 @@ impl<'a> Ripley<'a> {
         self
     }
 
-    /// Random points per simulation (and of 'F''s sample) (default `1000`).
+    /// Random points per simulation, and of the one sample from which 'F' measures every cluster and every simulation (default `1000`).
     pub fn n_observations(mut self, n_observations: i64) -> Self {
         let call = &mut self.call;
         call.value(c"n_observations", Value::Int(n_observations));
@@ -2851,7 +2874,7 @@ impl<'a> Ripley<'a> {
         self
     }
 
-    /// For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections (default `None`).
+    /// For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections: 'none' weighs every pair 1; 'border' counts from the points at least the radius from the window's edge, in the metric; 'translation' weighs a pair by the share of the window its difference keeps; 'isotropic' by the arc of the circle in the window (euclidean distance only) (default `None`).
     pub fn edge_correction(mut self, edge_correction: Option<&str>) -> Self {
         let call = &mut self.call;
         call.value(c"edge_correction", match edge_correction { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -3166,7 +3189,7 @@ impl<'a> LanguageModelTrainerParameterRegistry<'a> {
 
 static F_LANGUAGEMODELTRAINER_PARAMETER_REGISTRY: FunctionCell = FunctionCell::new(c"LanguageModelTrainer.parameter_registry");
 
-/// Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
+/// Import an exported ONNX model: an ImportedProgram with input / output descriptors and run / save methods, which trains like any other program when it is given a `session`.
 ///
 /// Its outputs: `program` (state; a new ImportedProgram, the model `call` answers). Optional arguments through [`ImportModel`].
 ///
@@ -3189,6 +3212,13 @@ impl<'a> ImportModel<'a> {
     pub fn shapes(mut self, shapes: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"shapes", shapes.into());
+        self
+    }
+
+    /// The inference session (Session(record=False)) the program is made in: an optimizer of that session (Session.optimizer) trains the imported program with fit, fit_if, partition, distribute and save_training. The import ends with that session's reset, which releases its computed tensors and keeps its uploaded ones and its programs. None: a session of the program's own, for running the model (default `None`).
+    pub fn session(mut self, session: impl Into<Value>) -> Self {
+        let call = &mut self.call;
+        call.value(c"session", session.into());
         self
     }
 
@@ -4496,12 +4526,14 @@ static F_DEVICE_PLAN_LOG: FunctionCell = FunctionCell::new(c"device_plan_log");
 /// - `X`: The records, one row each and one column per feature.
 /// - `y`: The binary target of each record; the larger label is the event.
 /// - `special_codes`: Values kept in a bin of their own; None for none.
+/// - `user_splits`: The prebins, in place of prebinning_method's; None for its own. For numerical features the split points, a flat list; for categorical ones the groups of categories, one row a group, a shorter group filled up with NaN (a flat list: each category a group of its own). A category in no group goes to the others bin, and one given twice is refused. The groups stand in the order of their event rates, equal ones as given. Every feature uses the same ones, at most 256 prebins.
+/// - `user_splits_fixed`: One boolean a split of user_splits (a group of categories: the split after it): True keeps the split in the binning. A fixed split beside a prebin without events or without non-events is refused.
 /// - `n_features`: The number of features.
 /// - `max_n_bins`: The bins' bound the tables are laid out by (the tables have max_n_bins + 3 columns).
 /// - `dtype`: Each feature's type, 'numerical' or 'categorical' (n_features values).
 /// - `n_bins`: Each feature's number of bins (n_features,).
 /// - `n_prebins`: Each feature's number of prebins (n_features,).
-/// - `n_valid`: Each feature's non-missing, non-special records (n_features,).
+/// - `n_valid`: Each feature's non-missing, non-special records (n_features,), without the outliers the outlier_detector left out.
 /// - `splits`: The list of each feature's split points, concatenated feature by feature (feature j's n_splits\[j\] of them; a value equal to a split goes to the bin above it).
 /// - `n_splits`: The length of each feature's splits (n_features,): how the concatenated splits divide into Python's list.
 /// - `categories`: The list of each feature's categories, concatenated feature by feature (n_categories\[j\] of feature j's).
@@ -4512,7 +4544,7 @@ static F_DEVICE_PLAN_LOG: FunctionCell = FunctionCell::new(c"device_plan_log");
 /// - `count`: Records per bin, (n_features, max_n_bins + 3): column max_n_bins the special bin, + 1 missing, + 2 others.
 /// - `event`: Events per bin, as count.
 /// - `non_event`: Non-events per bin, as count.
-/// - `event_rate`: Event rate per bin, as count.
+/// - `event_rate`: Event rate per bin, as count; the records count by their class's weight when class_weight is given.
 /// - `woe`: Weight of evidence per bin, as count.
 /// - `iv`: Information value per bin, as count.
 /// - `js`: Jensen-Shannon term per bin, as count.
@@ -4625,7 +4657,7 @@ impl<'a> WoeBinning<'a> {
         self
     }
 
-    /// Minimum event-rate difference between consecutive bins, in [0, 1) (default `0`).
+    /// Minimum event-rate difference between consecutive bins, in [0, 1] (default `0`).
     pub fn min_event_rate_diff(mut self, min_event_rate_diff: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"min_event_rate_diff", min_event_rate_diff.into());
@@ -4639,7 +4671,7 @@ impl<'a> WoeBinning<'a> {
         self
     }
 
-    /// Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none) (default `None`).
+    /// Categories that hold a smaller fraction of the feature's values (the missing and special ones do not count) go to the others bin, in (0, 1] (None: none). A cutoff that leaves no category is refused. With user_splits the groups are kept as given and no category is cut off (default `None`).
     pub fn cat_cutoff(mut self, cat_cutoff: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"cat_cutoff", cat_cutoff.into());
@@ -4674,52 +4706,52 @@ impl<'a> WoeBinning<'a> {
         self
     }
 
-    /// Must be None (default `None`).
-    pub fn user_splits(mut self, user_splits: impl Into<Value>) -> Self {
+    /// the array `user_splits` (F32).
+    pub fn user_splits(mut self, user_splits: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"user_splits", user_splits.into());
+        call.array(c"user_splits", user_splits.into());
         self
     }
 
-    /// Must be None (default `None`).
+    /// What woe_transform answers for a category that was not in the fit. None: the weight of evidence of the mean event rate, 0, for the metric 'woe'; the mean event rate for 'event_rate'; -1 for 'indices'. For the metric 'indices' and for scorecard_score the value is read as a row of the table and must be a whole number: scorecard_score adds that row's points, and the missing row's for None or -1. Needs a categorical feature (default `None`).
     pub fn cat_unknown(mut self, cat_unknown: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"cat_unknown", cat_unknown.into());
         self
     }
 
-    /// Must be None (default `None`).
+    /// The weight of the records of each class: a dict {class: weight} (1 for a class it does not name; a weight is above 0), or 'balanced', the number of rows of y over twice the class's count. The weights enter the 'cart' prebinning's tree and every event rate: the table's event_rate, the trend, min_event_rate_diff, max_pvalue and the mean event rate of a category that was not in the fit. The counts stay counts of records, and woe, iv and js are the same with and without weights for the same bins (default `None`).
     pub fn class_weight(mut self, class_weight: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"class_weight", class_weight.into());
         self
     }
 
-    /// Must be None (default `None`).
+    /// Leaves the outliers of each numerical feature out of its binning and its table. 'range': the values outside an interval that holds the share interval_length of them, widened by k times its length on each side; the interval has equal tails (between two percentiles, outlier_params method 'ETI'), or is the shortest one (method 'HDI'). 'zscore': the values whose modified z-score, 0.6745 (x - median) / MAD, is above threshold in size (default `None`).
     pub fn outlier_detector(mut self, outlier_detector: Option<&str>) -> Self {
         let call = &mut self.call;
         call.value(c"outlier_detector", match outlier_detector { Some(v) => Value::Text(v.to_owned()), None => Value::None });
         self
     }
 
-    /// Must be None (default `None`).
+    /// The decimals the split points are rounded to before the values are counted (0: whole numbers, -1: tens, -2: hundreds), at most 8. None: the splits as they are found. Needs a numerical feature (default `None`).
     pub fn split_digits(mut self, split_digits: Option<i64>) -> Self {
         let call = &mut self.call;
         call.value(c"split_digits", match split_digits { Some(v) => Value::Int(v), None => Value::None });
         self
     }
 
-    /// Must be None (default `None`).
+    /// The detector's own parameters. For 'range': 'interval_length' (default 0.5), 'k' (default 1.5) and 'method', 'ETI' (the default: an interval with equal tails, its ends linear percentiles) or 'HDI' (the shortest interval: of the intervals from a sorted value to the one interval_length times the count, rounded up, further on, the first shortest). For 'zscore': 'threshold' (default 3.5) (default `None`).
     pub fn outlier_params(mut self, outlier_params: impl Into<Value>) -> Self {
         let call = &mut self.call;
         call.value(c"outlier_params", outlier_params.into());
         self
     }
 
-    /// Must be None (default `None`).
-    pub fn user_splits_fixed(mut self, user_splits_fixed: impl Into<Value>) -> Self {
+    /// the array `user_splits_fixed` (BOOL).
+    pub fn user_splits_fixed(mut self, user_splits_fixed: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
-        call.value(c"user_splits_fixed", user_splits_fixed.into());
+        call.array(c"user_splits_fixed", user_splits_fixed.into());
         self
     }
 
@@ -4778,7 +4810,7 @@ impl<'a> WoeBinning<'a> {
 
 static F_WOE_BINNING: FunctionCell = FunctionCell::formed(c"woe_binning", &[OutputForm { name: "splits", nested: true, ..OutputForm::BASE }, OutputForm { name: "n_splits", sizes: true, ..OutputForm::BASE }, OutputForm { name: "categories", nested: true, ..OutputForm::BASE }, OutputForm { name: "category_bins", nested: true, ..OutputForm::BASE }, OutputForm { name: "n_categories", sizes: true, ..OutputForm::BASE }]);
 
-/// Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
+/// Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown.
 ///
 /// Its outputs: `transformed` (data), `indices` (data). Optional arguments through [`WoeTransform`].
 ///
@@ -4993,6 +5025,20 @@ impl<'a> ScorecardPoints<'a> {
     pub fn rounding(mut self, rounding: bool) -> Self {
         let call = &mut self.call;
         call.value(c"rounding", Value::Bool(rounding));
+        self
+    }
+
+    /// The weight of evidence of the special bin in the points: a number, or 'empirical' for the bin's own. Give the value woe_transform was given for the regression (default `0`).
+    pub fn metric_special(mut self, metric_special: impl Into<Value>) -> Self {
+        let call = &mut self.call;
+        call.value(c"metric_special", metric_special.into());
+        self
+    }
+
+    /// The weight of evidence of the missing bin in the points: a number, or 'empirical' for the bin's own. Give the value woe_transform was given for the regression (default `0`).
+    pub fn metric_missing(mut self, metric_missing: impl Into<Value>) -> Self {
+        let call = &mut self.call;
+        call.value(c"metric_missing", metric_missing.into());
         self
     }
 
@@ -8521,7 +8567,7 @@ pub mod bayes {
 
     static F_ESS: FunctionCell = FunctionCell::new(c"bayes.ess");
 
-    /// The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
+    /// The Monte Carlo standard error of the mean, the standard deviation, the median or a quantile of each parameter (ArviZ's definitions).
     ///
     /// Its outputs: `mcse` (array). Optional arguments through [`Mcse`].
     ///
@@ -8548,10 +8594,17 @@ pub mod bayes {
             self
         }
 
-        /// 'mean' or 'sd': which estimate's standard error (default `'mean'`).
+        /// Which estimate's standard error: 'mean', 'sd', 'median', or 'quantile' (the quantile prob) (default `'mean'`).
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// The probability of the quantile, in (0, 1]: needed with method='quantile', refused with any other (default `None`).
+        pub fn prob(mut self, prob: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"prob", prob.into());
             self
         }
 
@@ -12396,7 +12449,7 @@ pub mod cluster {
     ///
     /// Its outputs: `labels` (data). Optional arguments through [`SpectralClustering`].
     ///
-    /// - `affinity`: The symmetric affinities between the rows, (n_samples, n_samples).
+    /// - `affinity`: The affinities between the rows, (n_samples, n_samples). Affinities that are not symmetric are averaged with their transpose, with a warning.
     /// - `labels`: The cluster of each row.
     ///
     pub fn spectral_clustering<'a>(affinity: impl Into<ArrayRef<'a>>) -> SpectralClustering<'a> {
@@ -16255,7 +16308,7 @@ pub mod covariance {
 
     static F_GRAPHICAL_LASSO: FunctionCell = FunctionCell::new(c"covariance.graphical_lasso");
 
-    /// The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
+    /// The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0. A support whose covariance is 0 is answered with distances of 0, which MinCovDet.fit refuses where it leaves rows out. Warns when a step of the search made the determinant larger.
     ///
     /// Its outputs: `location` (data), `covariance` (data), `support` (data), `dist` (data). Optional arguments through [`FastMcd`].
     ///
@@ -16448,6 +16501,1705 @@ pub mod cross_vendor {
 
 /// The public module `sparse`.
 pub mod sparse {
+    #[allow(unused_imports)]
+    use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+    #[allow(unused_imports)]
+    use crate::runtime::TreeArg;
+    #[allow(unused_imports)]
+    use crate::runtime::{record_part, OutputForm};
+
+    /// The Kronecker product of two matrices (scipy.sparse.kron): the matrix of blocks A[i, j] B. Example: kron([[0, 2], [5, 0]], [[1, 2], [3, 4]]) is [[0, 0, 2, 4], [0, 0, 6, 8], [5, 10, 0, 0], [15, 20, 0, 0]]. With format='bsr' a B that is at least half full is the block.
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Kron`].
+    ///
+    /// - `A`: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    /// - `B`: The second matrix, dense or sparse.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn kron<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Kron<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"A", a.into());
+        call.array(c"B", b.into());
+        Kron { call }
+    }
+
+    /// The call of [`kron`]: its optional arguments, then [`Kron::call`].
+    #[must_use]
+    pub struct Kron<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Kron<'a> {
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KRON)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_KRON, &call)
+        }
+    }
+
+    static F_KRON: FunctionCell = FunctionCell::new(c"sparse.kron");
+
+    /// The Kronecker sum of two square matrices (scipy.sparse.kronsum): kron(I, A) + kron(B, I), with I the identity of the other's order; sums that are zero are no entries. Example: kronsum([[1, 2], [3, 4]], [[10]]) is [[11, 2], [3, 14]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Kronsum`].
+    ///
+    /// - `A`: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    /// - `B`: The second matrix, dense or sparse.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn kronsum<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Kronsum<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"A", a.into());
+        call.array(c"B", b.into());
+        Kronsum { call }
+    }
+
+    /// The call of [`kronsum`]: its optional arguments, then [`Kronsum::call`].
+    #[must_use]
+    pub struct Kronsum<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Kronsum<'a> {
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KRONSUM)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_KRONSUM, &call)
+        }
+    }
+
+    static F_KRONSUM: FunctionCell = FunctionCell::new(c"sparse.kronsum");
+
+    /// The entries of a matrix on or below its k-th diagonal (scipy.sparse.tril). Example: tril([[1, 2], [3, 4]]) keeps 1, 3 and 4.
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Tril`].
+    ///
+    /// - `A`: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn tril<'a>(a: impl Into<ArrayRef<'a>>) -> Tril<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"A", a.into());
+        Tril { call }
+    }
+
+    /// The call of [`tril`]: its optional arguments, then [`Tril::call`].
+    #[must_use]
+    pub struct Tril<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Tril<'a> {
+        /// The diagonal: 0 the main one, k > 0 above it, k < 0 below it (default `0`).
+        pub fn k(mut self, k: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"k", Value::Int(k));
+            self
+        }
+
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_TRIL)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_TRIL, &call)
+        }
+    }
+
+    static F_TRIL: FunctionCell = FunctionCell::new(c"sparse.tril");
+
+    /// The entries of a matrix on or above its k-th diagonal (scipy.sparse.triu). Example: triu([[1, 2], [3, 4]]) keeps 1, 2 and 4.
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Triu`].
+    ///
+    /// - `A`: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn triu<'a>(a: impl Into<ArrayRef<'a>>) -> Triu<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"A", a.into());
+        Triu { call }
+    }
+
+    /// The call of [`triu`]: its optional arguments, then [`Triu::call`].
+    #[must_use]
+    pub struct Triu<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Triu<'a> {
+        /// The diagonal: 0 the main one, k > 0 above it, k < 0 below it (default `0`).
+        pub fn k(mut self, k: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"k", Value::Int(k));
+            self
+        }
+
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_TRIU)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_TRIU, &call)
+        }
+    }
+
+    static F_TRIU: FunctionCell = FunctionCell::new(c"sparse.triu");
+
+    /// Matrices side by side (scipy.sparse.hstack), all of as many rows. Example: hstack([[[1, 2], [3, 4]], [[5], [6]]]) is [[1, 2, 5], [3, 4, 6]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Hstack`].
+    ///
+    /// - `blocks`: The matrices, dense or sparse; a vector is one row.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn hstack<'a>(blocks: impl IntoIterator<Item = ArrayRef<'a>>) -> Hstack<'a> {
+        let mut call = FunctionCall::new();
+        for array in blocks { call.array(c"blocks", array); }
+        Hstack { call }
+    }
+
+    /// The call of [`hstack`]: its optional arguments, then [`Hstack::call`].
+    #[must_use]
+    pub struct Hstack<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Hstack<'a> {
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `None`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_HSTACK)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_HSTACK, &call)
+        }
+    }
+
+    static F_HSTACK: FunctionCell = FunctionCell::new(c"sparse.hstack");
+
+    /// Matrices one below the other (scipy.sparse.vstack), all of as many columns. Example: vstack([[[1, 2], [3, 4]], [[5, 6]]]) is [[1, 2], [3, 4], [5, 6]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Vstack`].
+    ///
+    /// - `blocks`: The matrices, dense or sparse; a vector is one row.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn vstack<'a>(blocks: impl IntoIterator<Item = ArrayRef<'a>>) -> Vstack<'a> {
+        let mut call = FunctionCall::new();
+        for array in blocks { call.array(c"blocks", array); }
+        Vstack { call }
+    }
+
+    /// The call of [`vstack`]: its optional arguments, then [`Vstack::call`].
+    #[must_use]
+    pub struct Vstack<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Vstack<'a> {
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `None`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_VSTACK)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_VSTACK, &call)
+        }
+    }
+
+    static F_VSTACK: FunctionCell = FunctionCell::new(c"sparse.vstack");
+
+    /// A matrix made of rows of blocks (scipy.sparse.block_array): a list of rows, each a list of as many matrices. None in Python, and an array of shape (0, 0) in every language, stands for a block of zeros of the size its row and column have. Example: block_array([[[[1, 2], [3, 4]], [[5], [6]]], [None, [[7]]]]) is [[1, 2, 5], [3, 4, 6], [0, 0, 7]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`BlockArray`].
+    ///
+    /// - `blocks`: The blocks, row by row, each dense or sparse; those of a row have as many rows, those of a column as many columns.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn block_array<'a>(blocks: impl IntoIterator<Item = ArrayRef<'a>>) -> BlockArray<'a> {
+        let mut call = FunctionCall::new();
+        for array in blocks { call.array(c"blocks", array); }
+        BlockArray { call }
+    }
+
+    /// The call of [`block_array`]: its optional arguments, then [`BlockArray::call`].
+    #[must_use]
+    pub struct BlockArray<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BlockArray<'a> {
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `None`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The blocks of each row of blocks, in order: as many in each (default `None`).
+        pub fn block_counts(mut self, block_counts: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"block_counts", block_counts.into());
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BLOCK_ARRAY)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_BLOCK_ARRAY, &call)
+        }
+    }
+
+    static F_BLOCK_ARRAY: FunctionCell = FunctionCell::new(c"sparse.block_array");
+
+    /// block_array by SciPy's older name for it (scipy.sparse.bmat). Example: bmat([[[[1]], [[2]]]]) is [[1, 2]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Bmat`].
+    ///
+    /// - `blocks`: The blocks, row by row, as block_array's.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn bmat<'a>(blocks: impl IntoIterator<Item = ArrayRef<'a>>) -> Bmat<'a> {
+        let mut call = FunctionCall::new();
+        for array in blocks { call.array(c"blocks", array); }
+        Bmat { call }
+    }
+
+    /// The call of [`bmat`]: its optional arguments, then [`Bmat::call`].
+    #[must_use]
+    pub struct Bmat<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Bmat<'a> {
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `None`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The blocks of each row of blocks, in order: as many in each (default `None`).
+        pub fn block_counts(mut self, block_counts: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"block_counts", block_counts.into());
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BMAT)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_BMAT, &call)
+        }
+    }
+
+    static F_BMAT: FunctionCell = FunctionCell::new(c"sparse.bmat");
+
+    /// Matrices along the diagonal of a matrix of zeros (scipy.sparse.block_diag). A number is a matrix of one cell, and a list of numbers one row; the zeros of a dense matrix are stored, as SciPy stores an array's. Example: block_diag([[[1, 2]], [[3], [4]]]) is [[1, 2, 0], [0, 0, 3], [0, 0, 4]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`BlockDiag`].
+    ///
+    /// - `mats`: The matrices, dense or sparse; a vector is one row.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn block_diag<'a>(mats: impl IntoIterator<Item = ArrayRef<'a>>) -> BlockDiag<'a> {
+        let mut call = FunctionCall::new();
+        for array in mats { call.array(c"mats", array); }
+        BlockDiag { call }
+    }
+
+    /// The call of [`block_diag`]: its optional arguments, then [`BlockDiag::call`].
+    #[must_use]
+    pub struct BlockDiag<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BlockDiag<'a> {
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `None`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BLOCK_DIAG)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_BLOCK_DIAG, &call)
+        }
+    }
+
+    static F_BLOCK_DIAG: FunctionCell = FunctionCell::new(c"sparse.block_diag");
+
+    /// Ones on the k-th diagonal of an m x n matrix (scipy.sparse.eye). Example: eye(2, 3, 1) is [[0, 1, 0], [0, 0, 1]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Eye`].
+    ///
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn eye<'a>(m: i64) -> Eye<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"m", Value::Int(m));
+        Eye { call }
+    }
+
+    /// The call of [`eye`]: its optional arguments, then [`Eye::call`].
+    #[must_use]
+    pub struct Eye<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Eye<'a> {
+        /// The columns; None is as many as rows (default `None`).
+        pub fn n(mut self, n: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n", match n { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// The diagonal: 0 the main one, k > 0 above it, k < 0 below it (default `0`).
+        pub fn k(mut self, k: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"k", Value::Int(k));
+            self
+        }
+
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `'float64'`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_EYE)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_EYE, &call)
+        }
+    }
+
+    static F_EYE: FunctionCell = FunctionCell::new(c"sparse.eye");
+
+    /// eye with SciPy's newer signature (scipy.sparse.eye_array): k, dtype and format by name. Example: eye_array(2) is [[1, 0], [0, 1]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`EyeArray`].
+    ///
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn eye_array<'a>(m: i64) -> EyeArray<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"m", Value::Int(m));
+        EyeArray { call }
+    }
+
+    /// The call of [`eye_array`]: its optional arguments, then [`EyeArray::call`].
+    #[must_use]
+    pub struct EyeArray<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> EyeArray<'a> {
+        /// The columns; None is as many as rows (default `None`).
+        pub fn n(mut self, n: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n", match n { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// The diagonal: 0 the main one, k > 0 above it, k < 0 below it (default `0`).
+        pub fn k(mut self, k: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"k", Value::Int(k));
+            self
+        }
+
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `'float64'`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_EYE_ARRAY)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_EYE_ARRAY, &call)
+        }
+    }
+
+    static F_EYE_ARRAY: FunctionCell = FunctionCell::new(c"sparse.eye_array");
+
+    /// The identity matrix of order n (scipy.sparse.identity). Example: identity(2) is [[1, 0], [0, 1]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Identity`].
+    ///
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn identity<'a>(n: i64) -> Identity<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"n", Value::Int(n));
+        Identity { call }
+    }
+
+    /// The call of [`identity`]: its optional arguments, then [`Identity::call`].
+    #[must_use]
+    pub struct Identity<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Identity<'a> {
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `'float64'`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_IDENTITY)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_IDENTITY, &call)
+        }
+    }
+
+    static F_IDENTITY: FunctionCell = FunctionCell::new(c"sparse.identity");
+
+    /// A matrix by its diagonals (scipy.sparse.diags): a list of them, each a vector or one number for all of its diagonal, and the offset of each. Numbers alone with one offset are one diagonal. Without a shape the matrix is square and as large as the first diagonal asks. Zeros are no entries but with format='dia', which keeps the table. Integers become float64, as SciPy's answer today; dtype chooses. Example: diags([[1, 2, 3], [4, 5]], [0, 1]) is [[1, 4, 0], [0, 2, 5], [0, 0, 3]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Diags`].
+    ///
+    /// - `diagonals`: The diagonals, each as long as the matrix has room there, longer (the rest is not used), or one number.
+    /// - `offsets`: The diagonal of each: 0 the main one, k > 0 above it, k \< 0 below it.
+    /// - `shape`: The rows and the columns.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn diags<'a>(diagonals: impl IntoIterator<Item = ArrayRef<'a>>) -> Diags<'a> {
+        let mut call = FunctionCall::new();
+        for array in diagonals { call.array(c"diagonals", array); }
+        Diags { call }
+    }
+
+    /// The call of [`diags`]: its optional arguments, then [`Diags::call`].
+    #[must_use]
+    pub struct Diags<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Diags<'a> {
+        /// the array `offsets` (I64).
+        pub fn offsets(mut self, offsets: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"offsets", offsets.into());
+            self
+        }
+
+        /// the array `shape` (I64).
+        pub fn shape(mut self, shape: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"shape", shape.into());
+            self
+        }
+
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `None`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_DIAGS)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_DIAGS, &call)
+        }
+    }
+
+    static F_DIAGS: FunctionCell = FunctionCell::new(c"sparse.diags");
+
+    /// diags with SciPy's newer signature (scipy.sparse.diags_array): everything after the diagonals by name. Example: diags_array([[1, 2]], offsets=[-1]) is [[0, 0, 0], [1, 0, 0], [0, 2, 0]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`DiagsArray`].
+    ///
+    /// - `diagonals`: The diagonals, as diags'.
+    /// - `offsets`: The diagonal of each: 0 the main one, k > 0 above it, k \< 0 below it.
+    /// - `shape`: The rows and the columns.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn diags_array<'a>(diagonals: impl IntoIterator<Item = ArrayRef<'a>>) -> DiagsArray<'a> {
+        let mut call = FunctionCall::new();
+        for array in diagonals { call.array(c"diagonals", array); }
+        DiagsArray { call }
+    }
+
+    /// The call of [`diags_array`]: its optional arguments, then [`DiagsArray::call`].
+    #[must_use]
+    pub struct DiagsArray<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> DiagsArray<'a> {
+        /// the array `offsets` (I64).
+        pub fn offsets(mut self, offsets: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"offsets", offsets.into());
+            self
+        }
+
+        /// the array `shape` (I64).
+        pub fn shape(mut self, shape: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"shape", shape.into());
+            self
+        }
+
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `None`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_DIAGS_ARRAY)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_DIAGS_ARRAY, &call)
+        }
+    }
+
+    static F_DIAGS_ARRAY: FunctionCell = FunctionCell::new(c"sparse.diags_array");
+
+    /// A matrix by a table of diagonals (scipy.sparse.spdiags): entry c of row d of data stands in column c of the diagonal diags[d]. Example: spdiags([[1, 2, 3], [4, 5, 6]], [0, 1], 3, 3) is [[1, 5, 0], [0, 2, 6], [0, 0, 3]]: the 4 falls outside.
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Spdiags`].
+    ///
+    /// - `data`: The table, a row a diagonal; a vector is one diagonal.
+    /// - `diags`: The diagonal of each row: 0 the main one, k > 0 above it, k \< 0 below it.
+    /// - `m`: The rows, or (rows, columns) without n. None, and n None: a square as wide as data.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn spdiags<'a>(data: impl Into<ArrayRef<'a>>, diags: impl Into<ArrayRef<'a>>) -> Spdiags<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"data", data.into());
+        call.array(c"diags", diags.into());
+        Spdiags { call }
+    }
+
+    /// The call of [`spdiags`]: its optional arguments, then [`Spdiags::call`].
+    #[must_use]
+    pub struct Spdiags<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Spdiags<'a> {
+        /// the array `m` (I64).
+        pub fn m(mut self, m: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"m", m.into());
+            self
+        }
+
+        /// The columns; None is as many as rows (default `None`).
+        pub fn n(mut self, n: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n", match n { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `None`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SPDIAGS)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_SPDIAGS, &call)
+        }
+    }
+
+    static F_SPDIAGS: FunctionCell = FunctionCell::new(c"sparse.spdiags");
+
+    /// A matrix with entries at random places (scipy.sparse.random): round(density m n) of them, no two in one place, uniform in [0, 1), or any integer of an integer dtype. The matrix depends on the seed alone, not on the device. Example: random(3, 4, density=0.25) has 3 entries.
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Random`].
+    ///
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn random<'a>(m: i64, n: i64) -> Random<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"m", Value::Int(m));
+        call.value(c"n", Value::Int(n));
+        Random { call }
+    }
+
+    /// The call of [`random`]: its optional arguments, then [`Random::call`].
+    #[must_use]
+    pub struct Random<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Random<'a> {
+        /// The part of the cells that hold an entry, from 0 to 1 (default `0.01`).
+        pub fn density(mut self, density: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"density", Value::Float(density));
+            self
+        }
+
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `'coo'`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `None`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rng", rng.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_RANDOM)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_RANDOM, &call)
+        }
+    }
+
+    static F_RANDOM: FunctionCell = FunctionCell::new(c"sparse.random");
+
+    /// random with uniform values and no sampler (scipy.sparse.rand). Example: rand(2, 2, density=1) has 4 entries.
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Rand`].
+    ///
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn rand<'a>(m: i64, n: i64) -> Rand<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"m", Value::Int(m));
+        call.value(c"n", Value::Int(n));
+        Rand { call }
+    }
+
+    /// The call of [`rand`]: its optional arguments, then [`Rand::call`].
+    #[must_use]
+    pub struct Rand<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Rand<'a> {
+        /// The part of the cells that hold an entry, from 0 to 1 (default `0.01`).
+        pub fn density(mut self, density: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"density", Value::Float(density));
+            self
+        }
+
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `'coo'`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `None`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rng", rng.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_RAND)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_RAND, &call)
+        }
+    }
+
+    static F_RAND: FunctionCell = FunctionCell::new(c"sparse.rand");
+
+    /// random with SciPy's newer signature (scipy.sparse.random_array): the shape, then everything by name. Example: random_array((2, 2), density=0.5) has 2 entries.
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`RandomArray`].
+    ///
+    /// - `shape`: The rows and the columns.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn random_array<'a>(shape: impl Into<ArrayRef<'a>>) -> RandomArray<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"shape", shape.into());
+        RandomArray { call }
+    }
+
+    /// The call of [`random_array`]: its optional arguments, then [`RandomArray::call`].
+    #[must_use]
+    pub struct RandomArray<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RandomArray<'a> {
+        /// The part of the cells that hold an entry, from 0 to 1 (default `0.01`).
+        pub fn density(mut self, density: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"density", Value::Float(density));
+            self
+        }
+
+        /// The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses (default `'coo'`).
+        pub fn format(mut self, format: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"format", match format { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together (default `None`).
+        pub fn dtype(mut self, dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"dtype", match dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rng", rng.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_RANDOM_ARRAY)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_RANDOM_ARRAY, &call)
+        }
+    }
+
+    static F_RANDOM_ARRAY: FunctionCell = FunctionCell::new(c"sparse.random_array");
+
+    /// A matrix with two axes exchanged (scipy.sparse.swapaxes): the transpose, as coo, for 0 and 1; the matrix itself, in its own format (a dense one as coo), for an axis and itself. Example: swapaxes([[1, 2]], 0, 1) is [[1], [2]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`Swapaxes`].
+    ///
+    /// - `A`: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn swapaxes<'a>(a: impl Into<ArrayRef<'a>>, axis1: i64, axis2: i64) -> Swapaxes<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"A", a.into());
+        call.value(c"axis1", Value::Int(axis1));
+        call.value(c"axis2", Value::Int(axis2));
+        Swapaxes { call }
+    }
+
+    /// The call of [`swapaxes`]: its optional arguments, then [`Swapaxes::call`].
+    #[must_use]
+    pub struct Swapaxes<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Swapaxes<'a> {
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SWAPAXES)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_SWAPAXES, &call)
+        }
+    }
+
+    static F_SWAPAXES: FunctionCell = FunctionCell::new(c"sparse.swapaxes");
+
+    /// A matrix with its axes in another order (scipy.sparse.permute_dims): the transpose, as coo, for axes (1, 0) or None; the matrix itself, in its own format (a dense one as coo), for (0, 1). Example: permute_dims([[1, 2]], (1, 0)) is [[1], [2]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`PermuteDims`].
+    ///
+    /// - `A`: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    /// - `axes`: The axes in their new order; None is the reverse.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn permute_dims<'a>(a: impl Into<ArrayRef<'a>>) -> PermuteDims<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"A", a.into());
+        PermuteDims { call }
+    }
+
+    /// The call of [`permute_dims`]: its optional arguments, then [`PermuteDims::call`].
+    #[must_use]
+    pub struct PermuteDims<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> PermuteDims<'a> {
+        /// the array `axes` (I64).
+        pub fn axes(mut self, axes: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"axes", axes.into());
+            self
+        }
+
+        /// Whether the answer must not share arrays with A. It never does, so either value is met (default `False`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PERMUTE_DIMS)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_PERMUTE_DIMS, &call)
+        }
+    }
+
+    static F_PERMUTE_DIMS: FunctionCell = FunctionCell::new(c"sparse.permute_dims");
+
+    /// The transpose of a matrix (scipy.sparse.matrix_transpose): of a csr matrix as csc, of a csc one as csr, of any other as coo. Example: matrix_transpose([[1, 2]]) is [[1], [2]].
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`MatrixTranspose`].
+    ///
+    /// - `A`: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn matrix_transpose<'a>(a: impl Into<ArrayRef<'a>>) -> MatrixTranspose<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"A", a.into());
+        MatrixTranspose { call }
+    }
+
+    /// The call of [`matrix_transpose`]: its optional arguments, then [`MatrixTranspose::call`].
+    #[must_use]
+    pub struct MatrixTranspose<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> MatrixTranspose<'a> {
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_MATRIX_TRANSPOSE)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_MATRIX_TRANSPOSE, &call)
+        }
+    }
+
+    static F_MATRIX_TRANSPOSE: FunctionCell = FunctionCell::new(c"sparse.matrix_transpose");
+
+    /// Read a sparse matrix from a .npz file that scipy.sparse.save_npz or this library's save_npz wrote (scipy.sparse.load_npz), in the format the file names. A file that is cut short, holds something else, or whose indices do not fit its shape is refused. Integers narrower than 32 bits come as int64. Example: A = load_npz('A.npz').
+    ///
+    /// Its outputs: `format` (data), `shape` (data), `nnz` (data), `data` (data), `indices` (data), `indptr` (data), `row` (data), `col` (data), `offsets` (data). Optional arguments through [`LoadNpz`].
+    ///
+    /// - `format`: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+    /// - `shape`: The rows and the columns.
+    /// - `nnz`: The stored entries.
+    /// - `data`: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+    /// - `indices`: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+    /// - `indptr`: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+    /// - `row`: The row of each entry ('coo').
+    /// - `col`: The column of each entry ('coo').
+    /// - `offsets`: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+    ///
+    pub fn load_npz<'a>(file: &str) -> LoadNpz<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"file", Value::Text(file.to_owned()));
+        LoadNpz { call }
+    }
+
+    /// The call of [`load_npz`]: its optional arguments, then [`LoadNpz::call`].
+    #[must_use]
+    pub struct LoadNpz<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LoadNpz<'a> {
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LOAD_NPZ)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_LOAD_NPZ, &call)
+        }
+    }
+
+    static F_LOAD_NPZ: FunctionCell = FunctionCell::new(c"sparse.load_npz");
+
+    /// The entries of a matrix that are not zero (scipy.sparse.find): their rows, columns and values, by row and then by column, repeated entries summed. Example: find([[7, 8, 0], [0, 0, 9]]) is ([0, 0, 1], [0, 1, 2], [7, 8, 9]).
+    ///
+    /// Its outputs: `I` (data), `J` (data), `V` (data). Optional arguments through [`Find`].
+    ///
+    /// - `A`: The matrix, dense or sparse.
+    /// - `I`: The row of each entry.
+    /// - `J`: The column of each.
+    /// - `V`: The value of each, in the matrix' dtype.
+    ///
+    pub fn find<'a>(a: impl Into<ArrayRef<'a>>) -> Find<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"A", a.into());
+        Find { call }
+    }
+
+    /// The call of [`find`]: its optional arguments, then [`Find::call`].
+    #[must_use]
+    pub struct Find<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Find<'a> {
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_FIND)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_FIND, &call)
+        }
+    }
+
+    static F_FIND: FunctionCell = FunctionCell::new(c"sparse.find");
+
+    /// Write a sparse matrix to a .npz file as scipy.sparse.save_npz does: SciPy's load_npz reads it (as a csr_array, a dia_array and so on), and so does this library's. '.npz' is added to a path without it. A matrix is written in its own format, csr, csc, coo, dia or bsr: a csr or csc one with its indices ascending and repeated entries summed, the others with their arrays as they are. Returns None. Example: save_npz('A.npz', A).
+    ///
+    /// Its outputs: none. Optional arguments through [`SaveNpz`].
+    ///
+    /// - `matrix`: The sparse matrix.
+    /// - `data`: A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns).
+    /// - `shape`: The dia or bsr matrix' rows and columns.
+    /// - `offsets`: A dia matrix' diagonals.
+    /// - `indices`: The column of each block of a bsr matrix.
+    /// - `indptr`: Where each row of blocks starts, and the end.
+    ///
+    pub fn save_npz<'a>(file: &str) -> SaveNpz<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"file", Value::Text(file.to_owned()));
+        SaveNpz { call }
+    }
+
+    /// The call of [`save_npz`]: its optional arguments, then [`SaveNpz::call`].
+    #[must_use]
+    pub struct SaveNpz<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> SaveNpz<'a> {
+        /// `matrix` as a record of its parts (data, shape, offsets, indices, indptr): read_smiles' outputs.
+        pub fn matrix_record(mut self, matrix_record: &'a Outputs) -> Self {
+            let call = &mut self.call;
+            for (part, key) in [("data", c"data"), ("shape", c"shape"), ("offsets", c"offsets"), ("indices", c"indices"), ("indptr", c"indptr")] { if let Some(a) = record_part(matrix_record, part) { call.array(key, a); } }
+            self
+        }
+
+        /// the array `matrix` (F32/F64/I32/I64).
+        pub fn matrix(mut self, matrix: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"matrix", matrix.into());
+            self
+        }
+
+        /// Deflate the arrays; without it the file is, byte for byte, the one SciPy writes (default `True`).
+        pub fn compressed(mut self, compressed: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"compressed", Value::Bool(compressed));
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SAVE_NPZ)
+        }
+    }
+
+    static F_SAVE_NPZ: FunctionCell = FunctionCell::new(c"sparse.save_npz");
+
     /// The public module `csgraph`.
     pub mod csgraph {
         #[allow(unused_imports)]
@@ -18466,7 +20218,7 @@ pub mod sparse {
         }
 
         impl<'a> Spsolve<'a> {
-            /// The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree (default `None`).
+            /// The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on every device. An incomplete factorization always takes COLAMD's under None (default `None`).
             pub fn permc_spec(mut self, permc_spec: Option<&str>) -> Self {
                 let call = &mut self.call;
                 call.value(c"permc_spec", match permc_spec { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -18533,7 +20285,7 @@ pub mod sparse {
         }
 
         impl<'a> Splu<'a> {
-            /// The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree (default `None`).
+            /// The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on every device. An incomplete factorization always takes COLAMD's under None (default `None`).
             pub fn permc_spec(mut self, permc_spec: Option<&str>) -> Self {
                 let call = &mut self.call;
                 call.value(c"permc_spec", match permc_spec { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -18642,7 +20394,7 @@ pub mod sparse {
                 self
             }
 
-            /// The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree (default `None`).
+            /// The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on every device. An incomplete factorization always takes COLAMD's under None (default `None`).
             pub fn permc_spec(mut self, permc_spec: Option<&str>) -> Self {
                 let call = &mut self.call;
                 call.value(c"permc_spec", match permc_spec { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -20844,12 +22596,12 @@ pub mod sparse {
 
         static F_GCROTMK: FunctionCell = FunctionCell::new(c"sparse.linalg.gcrotmk");
 
-        /// Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+        /// Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M (of M without sigma), made in float64. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
         ///
         /// Its outputs: `w` (data), `v` (data). Optional arguments through [`Eigsh`].
         ///
         /// - `A`: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
-        /// - `M`: The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive definite (with sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver, which holds an A of at most 46340 rows. None: the identity.
+        /// - `M`: The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive definite (with sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is solved whole by the dense eigensolver. None: the identity.
         /// - `v0`: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
         /// - `Minv`: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without sigma.
         /// - `OPinv`: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with sigma.
@@ -20883,7 +22635,7 @@ pub mod sparse {
                 self
             }
 
-            /// Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows (default `None`).
+            /// Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M, or a small or nearly full problem is solved whole by the dense eigensolver (default `None`).
             pub fn sigma(mut self, sigma: Option<f64>) -> Self {
                 let call = &mut self.call;
                 call.value(c"sigma", match sigma { Some(v) => Value::Float(v), None => Value::None });
@@ -20987,7 +22739,7 @@ pub mod sparse {
 
         static F_EIGSH: FunctionCell = FunctionCell::new(c"sparse.linalg.eigsh");
 
-        /// Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+        /// Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both run the iteration on a sparse LU factorization, made in float64; a small or nearly full problem is solved whole by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
         ///
         /// Its outputs: `w` (data), `v` (data). Optional arguments through [`Eigs`].
         ///
@@ -20995,7 +22747,7 @@ pub mod sparse {
         /// - `Minv`: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without sigma.
         /// - `OPinv`: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with sigma.
         /// - `sigma`: Find the eigenvalues near this number. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
-        /// - `M`: The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver of mojolearn.linalg.eig, which holds an A of at most 46340 rows. None: the identity.
+        /// - `M`: The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is solved whole by the dense eigensolver of mojolearn.linalg.eig. None: the identity.
         /// - `v0`: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
         /// - `w`: The eigenvalues, complex64, (k,).
         /// - `v`: The unit eigenvectors, v\[:, i\] for w\[i\], complex64, (N, k).
@@ -29748,14 +31500,14 @@ pub mod inspection {
             self
         }
 
-        /// A mask of n_features bools or column numbers: a categorical feature's grid is its unique values (default `None`).
+        /// A mask of n_features bools, or column numbers, or names of feature_names: a categorical feature's grid is its unique values. A list of n_features zeros and ones is read as a mask (default `None`).
         pub fn categorical_features(mut self, categorical_features: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"categorical_features", categorical_features.into());
             self
         }
 
-        /// Only None is accepted: features are column numbers (default `None`).
+        /// The name of each column of X, by which features, categorical_features and custom_values may then name them. A repeated name raises ValueError (default `None`).
         pub fn feature_names(mut self, feature_names: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"feature_names", feature_names.into());
@@ -29783,7 +31535,7 @@ pub mod inspection {
             self
         }
 
-        /// Only None is accepted: each feature's grid is built from X (default `None`).
+        /// The grid of some features, by hand: {feature: values}, a feature named as in features and values a list of numbers in any order. percentiles, grid_resolution and categorical_features decide the other features' grids, and a key that names no feature asked for is not read. Example: features=[0, 1], custom_values={1: [0.0, 2.5]} (default `None`).
         pub fn custom_values(mut self, custom_values: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"custom_values", custom_values.into());
@@ -34752,10 +36504,10 @@ pub mod interpolate {
     ///
     /// Its outputs: `y` (data). Optional arguments through [`Ppoly`].
     ///
-    /// - `c`: The coefficients, (k, m, ...), the highest power first.
+    /// - `c`: The coefficients, real or complex, (k, m, ...), the highest power first.
     /// - `x`: The breakpoints, (m + 1,), strictly increasing.
     /// - `xnew`: Where to evaluate, any shape.
-    /// - `y`: The values: xnew's shape, then c's from its third axis on.
+    /// - `y`: The values: xnew's shape, then c's from its third axis on, of c's dtype.
     ///
     pub fn ppoly<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, xnew: impl Into<ArrayRef<'a>>) -> Ppoly<'a> {
         let mut call = FunctionCall::new();
@@ -35229,6 +36981,261 @@ pub mod interpolate {
     }
 
     static F_AAA_CLEAN_UP: FunctionCell = FunctionCell::new(c"interpolate.aaa_clean_up");
+
+    /// The gradient of barycentric_interpolate(xi, yi, x, axis) in the values yi, from the gradient dy of its answer: entry i is the sum over the points of dy times the polynomial that is 1 at node i and 0 at the others. The polynomial does not depend on how it is written, so this is krogh_interpolate's gradient too where the nodes differ, and with wi from floater_hormann_weights floater_hormann_interpolate's. Of the values themselves (der=0); the nodes must differ, 4096 at most. Float64, the same bits on every device. Example: barycentric_interpolate_backward([1, 1], [0, 2], [0, 1]) is [1.5, 0.5]: the point 0 is the first node, the point 1 the middle of both.
+    ///
+    /// Its outputs: `dyi` (data). Optional arguments through [`BarycentricInterpolateBackward`].
+    ///
+    /// - `dy`: The gradient of the function's answer, of that answer's shape.
+    /// - `xi`: The nodes, (n,), all different.
+    /// - `x`: The points that were asked for.
+    /// - `wi`: The nodes' weights, (n,), as barycentric_weights or floater_hormann_weights answers them, or None to make the polynomial's in this call.
+    /// - `dyi`: The gradient in yi, of its shape: dy's with the nodes in the place of x's axes.
+    ///
+    pub fn barycentric_interpolate_backward<'a>(dy: impl Into<ArrayRef<'a>>, xi: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> BarycentricInterpolateBackward<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"dy", dy.into());
+        call.array(c"xi", xi.into());
+        call.array(c"x", x.into());
+        BarycentricInterpolateBackward { call }
+    }
+
+    /// The call of [`barycentric_interpolate_backward`]: its optional arguments, then [`BarycentricInterpolateBackward::call`].
+    #[must_use]
+    pub struct BarycentricInterpolateBackward<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BarycentricInterpolateBackward<'a> {
+        /// The axis of yi that runs along the nodes (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// the array `wi` (F64).
+        pub fn wi(mut self, wi: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"wi", wi.into());
+            self
+        }
+
+        /// The seed of the order in which the weights' products take the nodes, as barycentric_interpolate's; None is a fixed one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rng", rng.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BARYCENTRIC_INTERPOLATE_BACKWARD)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_BARYCENTRIC_INTERPOLATE_BACKWARD, &call)
+        }
+    }
+
+    static F_BARYCENTRIC_INTERPOLATE_BACKWARD: FunctionCell = FunctionCell::new(c"interpolate.barycentric_interpolate_backward");
+
+    /// The gradient of rbf_interpolator(y, d, x, ...) in the data d, from the gradient dy of its answer: entry i is the sum over the points of dy times datum i's part in the value there. The interpolant's equations are symmetric, so one solve with the kernels and monomials at the points times dy answers it; with `neighbors` each point has its own small system and a datum gathers what its points send. The parameters are rbf_interpolator's. Float64, the same bits on every device. Example: rbf_interpolator_backward([1], [[0], [2]], [[1]], kernel='linear') is [0.5, 0.5]: midway between two data the value is their mean.
+    ///
+    /// Its outputs: `dd` (data). Optional arguments through [`RbfInterpolatorBackward`].
+    ///
+    /// - `dy`: The gradient of the function's answer, of that answer's shape.
+    /// - `y`: The data points, (n, D).
+    /// - `x`: The points that were asked for, (m, D).
+    /// - `smoothing_points`: The smoothing of each data point, (n,), in place of `smoothing`.
+    /// - `dd`: The gradient in d, (n, ...).
+    ///
+    pub fn rbf_interpolator_backward<'a>(dy: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> RbfInterpolatorBackward<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"dy", dy.into());
+        call.array(c"y", y.into());
+        call.array(c"x", x.into());
+        RbfInterpolatorBackward { call }
+    }
+
+    /// The call of [`rbf_interpolator_backward`]: its optional arguments, then [`RbfInterpolatorBackward::call`].
+    #[must_use]
+    pub struct RbfInterpolatorBackward<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> RbfInterpolatorBackward<'a> {
+        /// How many of the nearest data points made each value; None is all (default `None`).
+        pub fn neighbors(mut self, neighbors: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"neighbors", match neighbors { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// What was added to the kernel's diagonal (default `0.0`).
+        pub fn smoothing(mut self, smoothing: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"smoothing", Value::Float(smoothing));
+            self
+        }
+
+        /// The radial function (default `'thin_plate_spline'`).
+        pub fn kernel(mut self, kernel: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"kernel", Value::Text(kernel.to_owned()));
+            self
+        }
+
+        /// What a distance is multiplied by; None is 1 where the choice makes no difference, and refused for the other kernels (default `None`).
+        pub fn epsilon(mut self, epsilon: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"epsilon", match epsilon { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// The polynomial's degree, -1 for none; None is the least the kernel needs (default `None`).
+        pub fn degree(mut self, degree: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"degree", match degree { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// the array `smoothing_points` (F64).
+        pub fn smoothing_points(mut self, smoothing_points: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"smoothing_points", smoothing_points.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_RBF_INTERPOLATOR_BACKWARD)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_RBF_INTERPOLATOR_BACKWARD, &call)
+        }
+    }
+
+    static F_RBF_INTERPOLATOR_BACKWARD: FunctionCell = FunctionCell::new(c"interpolate.rbf_interpolator_backward");
+
+    /// The simplex that each point asked for lies in and its barycentric weights there: linear_nd_interpolator's value is the sum of the data at the corners times the weights, in two to ten dimensions, and griddata's with method='linear' above one. corners holds the rows of the D + 1 data points, -1 where a point lies outside the convex hull or has a NaN, whose weights are 0. gradient=True also answers the derivatives of the weights along the coordinates, constant in a simplex: those of the value are the sum of the data at the corners times them. Float64, the same bits on every device. Example: with the points (0, 0), (1, 0), (0, 1) the point (0.25, 0.5) has the weights 0.25, 0.25 and 0.5 at them.
+    ///
+    /// Its outputs: `corners` (data), `weights` (data), `slopes` (data). Optional arguments through [`LinearNdWeights`].
+    ///
+    /// - `points`: The points of the data, (n, D), D from 2 to 10.
+    /// - `xi`: The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another.
+    /// - `simplices`: The triangulation that linear_nd_fit answered, or None to make it in this call.
+    /// - `neighbors`: The simplices beside each one, as the fit answered them.
+    /// - `corners`: The rows of the corners in points, counted from 0 in every language: xi's shape without its last axis, then D + 1.
+    /// - `weights`: The point's weights at them, of corners' shape.
+    /// - `slopes`: With gradient: the weights' derivatives along the coordinates, a last axis of D behind corners' shape.
+    ///
+    pub fn linear_nd_weights<'a>(points: impl Into<ArrayRef<'a>>, xi: impl crate::objects::Points<'a>) -> LinearNdWeights<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"points", points.into());
+        for array in xi.points() { call.array(c"xi", array); }
+        LinearNdWeights { call }
+    }
+
+    /// The call of [`linear_nd_weights`]: its optional arguments, then [`LinearNdWeights::call`].
+    #[must_use]
+    pub struct LinearNdWeights<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LinearNdWeights<'a> {
+        /// Divide each coordinate by its range before the triangulation (default `False`).
+        pub fn rescale(mut self, rescale: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"rescale", Value::Bool(rescale));
+            self
+        }
+
+        /// As linear_nd_interpolator's (default `1.0`).
+        pub fn simplex_tolerance(mut self, simplex_tolerance: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"simplex_tolerance", Value::Float(simplex_tolerance));
+            self
+        }
+
+        /// the array `simplices` (I64).
+        pub fn simplices(mut self, simplices: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"simplices", simplices.into());
+            self
+        }
+
+        /// the array `neighbors` (I64).
+        pub fn neighbors(mut self, neighbors: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"neighbors", neighbors.into());
+            self
+        }
+
+        /// Answer the derivatives of the weights too (default `False`).
+        pub fn gradient(mut self, gradient: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"gradient", Value::Bool(gradient));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LINEAR_ND_WEIGHTS)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_LINEAR_ND_WEIGHTS, &call)
+        }
+    }
+
+    static F_LINEAR_ND_WEIGHTS: FunctionCell = FunctionCell::new(c"interpolate.linear_nd_weights");
 
     /// The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline, from xb to xe where these are given. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
     ///
@@ -36060,9 +38067,9 @@ pub mod interpolate {
     /// Its outputs: `y` (data). Optional arguments through [`Interpn`].
     ///
     /// - `points`: The places along each axis of the grid.
-    /// - `values`: The values, the grid's axes first.
+    /// - `values`: The values, real or complex (real alone with 'pchip' and 'splinef2d'), the grid's axes first.
     /// - `xi`: The points asked for: one array (..., d), or a tuple of d coordinate arrays that broadcast against one another.
-    /// - `y`: The values: xi's shape without its last axis, then values' axes after the grid's.
+    /// - `y`: The values: xi's shape without its last axis, then values' axes after the grid's; complex128 when values is complex.
     ///
     pub fn interpn<'a>(points: impl IntoIterator<Item = ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>, xi: impl crate::objects::Points<'a>) -> Interpn<'a> {
         let mut call = FunctionCall::new();
@@ -36093,10 +38100,10 @@ pub mod interpolate {
             self
         }
 
-        /// The value outside the grid with bounds_error=False; None goes on with the end pieces (default `nan`).
-        pub fn fill_value(mut self, fill_value: Option<f64>) -> Self {
+        /// The value outside the grid with bounds_error=False, complex where values is (outside Python a row of two, its real part and its imaginary one); None goes on with the end pieces (default `nan`).
+        pub fn fill_value(mut self, fill_value: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"fill_value", match fill_value { Some(v) => Value::Float(v), None => Value::None });
+            call.value(c"fill_value", fill_value.into());
             self
         }
 
@@ -36300,7 +38307,7 @@ pub mod interpolate {
     /// - `d`: The data there, (n, ...).
     /// - `x`: The points asked for, (m, D).
     /// - `smoothing_points`: The smoothing of each data point, (n,), in place of `smoothing` (SciPy's array form of it).
-    /// - `f`: The values, (m, ...).
+    /// - `f`: The values, (m, ...); with gradient their derivatives, (m, ..., D).
     ///
     pub fn rbf_interpolator<'a>(y: impl Into<ArrayRef<'a>>, d: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> RbfInterpolator<'a> {
         let mut call = FunctionCall::new();
@@ -36359,6 +38366,13 @@ pub mod interpolate {
             self
         }
 
+        /// Answer the derivatives of the values along the D coordinates of x in place of the values, at the cost of one call. At a data point the kernels 'linear' and 'thin_plate_spline' count 0 for that point's own term. With `neighbors` the neighbourhood is held as it is at x (default `False`).
+        pub fn gradient(mut self, gradient: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"gradient", Value::Bool(gradient));
+            self
+        }
+
         /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -36391,9 +38405,9 @@ pub mod interpolate {
     /// Its outputs: `y` (data). Optional arguments through [`Interp1dValues`].
     ///
     /// - `x`: The places of the data, (n,).
-    /// - `y`: The values, any rank; n of them along `axis`.
+    /// - `y`: The values, real or complex, any rank; n of them along `axis`.
     /// - `xnew`: Where to evaluate, any shape.
-    /// - `y`: The values: y's shape with xnew's in the place of the axis.
+    /// - `y`: The values: y's shape with xnew's in the place of the axis; complex128 when y is complex.
     ///
     pub fn interp1d_values<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, xnew: impl Into<ArrayRef<'a>>) -> Interp1dValues<'a> {
         let mut call = FunctionCall::new();
@@ -36438,7 +38452,7 @@ pub mod interpolate {
             self
         }
 
-        /// The value outside the places, or 'extrapolate' (default `nan`).
+        /// The value outside the places, a pair of them (below, above), or 'extrapolate'. Where y is complex it may be too: outside Python a complex number is a row of two, its real part and its imaginary one, and a pair two such rows (default `nan`).
         pub fn fill_value(mut self, fill_value: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"fill_value", fill_value.into());
@@ -36452,10 +38466,10 @@ pub mod interpolate {
             self
         }
 
-        /// The value beyond the last place, the second of SciPy's pair of fill values; None is fill_value (default `None`).
-        pub fn fill_value_above(mut self, fill_value_above: Option<f64>) -> Self {
+        /// The value beyond the last place, the second of SciPy's pair of fill values, complex where y is; None is fill_value (default `None`).
+        pub fn fill_value_above(mut self, fill_value_above: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"fill_value_above", match fill_value_above { Some(v) => Value::Float(v), None => Value::None });
+            call.value(c"fill_value_above", fill_value_above.into());
             self
         }
 
@@ -36563,10 +38577,10 @@ pub mod interpolate {
     /// Its outputs: `c` (data), `x` (data). Optional arguments through [`CubicSpline`].
     ///
     /// - `x`: The places of the data, (n,).
-    /// - `y`: The values, any rank; n of them along `axis`.
-    /// - `bc_start`: The derivative at the first place of each curve (y's shape without the axis); None is zero.
-    /// - `bc_end`: The derivative at the last place of each curve; None is zero.
-    /// - `c`: The coefficients, (4, n - 1, ...), the highest power of x - x\[i\] first, then y's axes without `axis`.
+    /// - `y`: The values, real or complex, any rank; n of them along `axis`.
+    /// - `bc_start`: The derivative at the first place of each curve (y's shape without the axis), real or complex: where y or a derivative is complex the spline is; None is zero.
+    /// - `bc_end`: The derivative at the last place of each curve, real or complex; None is zero.
+    /// - `c`: The coefficients, (4, n - 1, ...), the highest power of x - x\[i\] first, then y's axes without `axis`; complex128 when y or a derivative is complex.
     /// - `x`: The breakpoints, (n,).
     ///
     pub fn cubic_spline<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> CubicSpline<'a> {
@@ -36604,14 +38618,14 @@ pub mod interpolate {
             self
         }
 
-        /// the array `bc_start` (F64).
+        /// the array `bc_start` (F64/C128).
         pub fn bc_start(mut self, bc_start: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"bc_start", bc_start.into());
             self
         }
 
-        /// the array `bc_end` (F64).
+        /// the array `bc_end` (F64/C128).
         pub fn bc_end(mut self, bc_end: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"bc_end", bc_end.into());
@@ -36966,9 +38980,9 @@ pub mod interpolate {
     ///
     /// Its outputs: `c` (data), `x` (data). Optional arguments through [`PpolyDerivative`].
     ///
-    /// - `c`: The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces.
+    /// - `c`: The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces.
     /// - `x`: The breakpoints, (m + 1,), strictly increasing.
-    /// - `c`: The coefficients, (max(k - nu, 1), m, ...).
+    /// - `c`: The coefficients, (max(k - nu, 1), m, ...), of c's dtype.
     /// - `x`: The breakpoints.
     ///
     pub fn ppoly_derivative<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> PpolyDerivative<'a> {
@@ -37023,9 +39037,9 @@ pub mod interpolate {
     ///
     /// Its outputs: `c` (data), `x` (data). Optional arguments through [`PpolyAntiderivative`].
     ///
-    /// - `c`: The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces.
+    /// - `c`: The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces.
     /// - `x`: The breakpoints, (m + 1,), strictly increasing.
-    /// - `c`: The coefficients, (k + nu, m, ...).
+    /// - `c`: The coefficients, (k + nu, m, ...), of c's dtype.
     /// - `x`: The breakpoints.
     ///
     pub fn ppoly_antiderivative<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> PpolyAntiderivative<'a> {
@@ -37080,9 +39094,9 @@ pub mod interpolate {
     ///
     /// Its outputs: `integral` (data). Optional arguments through [`PpolyIntegrate`].
     ///
-    /// - `c`: The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces.
+    /// - `c`: The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces.
     /// - `x`: The breakpoints, (m + 1,), strictly increasing.
-    /// - `integral`: The integral, c's shape from its third axis on.
+    /// - `integral`: The integral, c's shape from its third axis on, of c's dtype.
     ///
     pub fn ppoly_integrate<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, a: f64, b: f64) -> PpolyIntegrate<'a> {
         let mut call = FunctionCall::new();
@@ -37482,9 +39496,9 @@ pub mod interpolate {
     ///
     /// Its outputs: `c` (data), `x` (data). Optional arguments through [`PieceCoefficients`].
     ///
-    /// - `c`: The coefficients, (..., k, m, ...), k at `axis`.
+    /// - `c`: The coefficients, real or complex, (..., k, m, ...), k at `axis`.
     /// - `x`: The breakpoints, (m + 1,), strictly increasing.
-    /// - `c`: The coefficients, (k, m, ...).
+    /// - `c`: The coefficients, (k, m, ...), of c's dtype.
     /// - `x`: The breakpoints.
     ///
     pub fn piece_coefficients<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> PieceCoefficients<'a> {
@@ -37540,9 +39554,9 @@ pub mod interpolate {
     /// Its outputs: `t` (data), `c` (data), `k` (data). Optional arguments through [`SplineCoefficients`].
     ///
     /// - `t`: The knots, (n + k + 1,), non-decreasing.
-    /// - `c`: The coefficients, n or more along `axis`.
+    /// - `c`: The coefficients, real or complex, n or more along `axis`.
     /// - `t`: The knots.
-    /// - `c`: The coefficients, their own axis first.
+    /// - `c`: The coefficients, their own axis first, of c's dtype.
     /// - `k`: The degree.
     ///
     pub fn spline_coefficients<'a>(t: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, k: i64) -> SplineCoefficients<'a> {
@@ -37601,7 +39615,7 @@ pub mod interpolate {
     /// - `points`: The points of the data, (n, D), D from 2 to 10.
     /// - `values`: The values there, (n, ...).
     /// - `xi`: The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another.
-    /// - `simplices`: The triangulation that a fit answered, or None to make it in this call.
+    /// - `simplices`: The triangulation that a fit answered, or None to make it in this call. In the plane a triangle of your own whose corners are on one line holds no point: a point there is read in the triangle beside it.
     /// - `neighbors`: The simplices beside each one, as the fit answered them.
     /// - `y`: The values: xi's shape without its last axis, then values' from its second axis on.
     ///
@@ -37689,10 +39703,10 @@ pub mod interpolate {
     /// - `points`: The points of the data, (n, 2).
     /// - `values`: The values there, (n, ...).
     /// - `xi`: The points asked for: one array (..., 2), or a tuple of the two coordinate arrays, which broadcast against each other.
-    /// - `simplices`: The triangulation that a fit answered, or None to make it in this call.
+    /// - `simplices`: The triangulation that a fit answered, or None to make it in this call. In the plane a triangle of your own whose corners are on one line holds no point: a point there is read in the triangle beside it.
     /// - `neighbors`: The simplices beside each one, as the fit answered them.
     /// - `gradients`: The slopes at the points, (n, ..., 2), as the fit answered them.
-    /// - `y`: The values: xi's shape without its last axis, then values' from its second axis on; fill_value (NaN when none is given) outside the points' convex hull or at a NaN.
+    /// - `y`: The values: xi's shape without its last axis, then values' from its second axis on; fill_value (NaN when none is given) outside the points' convex hull or at a NaN. With gradient their derivatives, a last axis of 2 behind those.
     ///
     pub fn clough_tocher_2d_interpolator<'a>(points: impl Into<ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>, xi: impl crate::objects::Points<'a>) -> CloughTocher2dInterpolator<'a> {
         let mut call = FunctionCall::new();
@@ -37762,6 +39776,13 @@ pub mod interpolate {
         pub fn gradients(mut self, gradients: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"gradients", gradients.into());
+            self
+        }
+
+        /// Answer the derivatives of the values along the two coordinates of xi in place of the values, 0 outside the points' convex hull or at a NaN (default `False`).
+        pub fn gradient(mut self, gradient: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"gradient", Value::Bool(gradient));
             self
         }
 
@@ -38733,7 +40754,7 @@ pub mod interpolate {
     ///
     /// - `t`: The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).
     /// - `c`: The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck).
-    /// - `c`: The coefficients, (k + 1, m, ...), the highest power first.
+    /// - `c`: The coefficients, (k + 1, m, ...), the highest power first, of the spline's own dtype.
     /// - `x`: The breakpoints, (m + 1,).
     ///
     pub fn ppoly_from_spline<'a>(t: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, k: i64) -> PpolyFromSpline<'a> {
@@ -38784,9 +40805,9 @@ pub mod interpolate {
     /// Its outputs: `y` (data). Optional arguments through [`Bspline`].
     ///
     /// - `t`: The knots, (n + k + 1,), non-decreasing.
-    /// - `c`: The coefficients, n or more along the first axis.
+    /// - `c`: The coefficients, real or complex, n or more along the first axis.
     /// - `x`: Where to evaluate, any shape.
-    /// - `y`: The values: x's shape, then c's from its second axis on.
+    /// - `y`: The values: x's shape, then c's from its second axis on, of c's dtype.
     ///
     pub fn bspline<'a>(t: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, k: i64, x: impl Into<ArrayRef<'a>>) -> Bspline<'a> {
         let mut call = FunctionCall::new();
@@ -38925,7 +40946,7 @@ pub mod interpolate {
     /// - `t`: The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).
     /// - `c`: The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck).
     /// - `t`: The knots.
-    /// - `c`: The coefficients, padded to the knots' length.
+    /// - `c`: The coefficients, padded to the knots' length, of c's dtype.
     /// - `k`: The degree.
     ///
     pub fn splder<'a>(t: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, k: i64) -> Splder<'a> {
@@ -38984,7 +41005,7 @@ pub mod interpolate {
     /// - `t`: The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).
     /// - `c`: The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck).
     /// - `t`: The knots.
-    /// - `c`: The coefficients, padded to the knots' length.
+    /// - `c`: The coefficients, padded to the knots' length, of c's dtype.
     /// - `k`: The degree.
     ///
     pub fn splantider<'a>(t: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, k: i64) -> Splantider<'a> {
@@ -39042,7 +41063,7 @@ pub mod interpolate {
     ///
     /// - `t`: The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).
     /// - `c`: The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck).
-    /// - `integral`: The integral, c's shape from its second axis on.
+    /// - `integral`: The integral, c's shape from its second axis on, of c's dtype.
     /// - `wrk`: With full_output: the integral of each B-spline, so that the sum of c times these is the integral; the last k + 1 of the knots' length are 0.
     ///
     pub fn splint<'a>(a: f64, b: f64, t: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, k: i64) -> Splint<'a> {
@@ -39351,14 +41372,14 @@ pub mod interpolate {
     /// Its outputs: `t` (data), `c` (data), `k` (data). Optional arguments through [`MakeInterpSpline`].
     ///
     /// - `x`: The data sites, (m,), strictly increasing.
-    /// - `y`: The data.
+    /// - `y`: The data, real or complex.
     /// - `t`: The knots; None chooses them.
     /// - `deriv_l_ords`: The orders of the derivatives given at the first site.
-    /// - `deriv_l_vals`: Their values, a row an order: y's shape without the axis.
+    /// - `deriv_l_vals`: Their values, a row an order: y's shape without the axis, real or complex; where y or a derivative is complex the spline is.
     /// - `deriv_r_ords`: The orders of the derivatives given at the last site.
-    /// - `deriv_r_vals`: Their values.
+    /// - `deriv_r_vals`: Their values, real or complex.
     /// - `t`: The knots.
-    /// - `c`: The coefficients, (n, ...), then y's axes without `axis`.
+    /// - `c`: The coefficients, (n, ...), then y's axes without `axis`; complex128 when y is complex.
     /// - `k`: The degree.
     ///
     pub fn make_interp_spline<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> MakeInterpSpline<'a> {
@@ -39424,7 +41445,7 @@ pub mod interpolate {
             self
         }
 
-        /// the array `deriv_l_vals` (F64).
+        /// the array `deriv_l_vals` (F64/C128).
         pub fn deriv_l_vals(mut self, deriv_l_vals: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"deriv_l_vals", deriv_l_vals.into());
@@ -39438,7 +41459,7 @@ pub mod interpolate {
             self
         }
 
-        /// the array `deriv_r_vals` (F64).
+        /// the array `deriv_r_vals` (F64/C128).
         pub fn deriv_r_vals(mut self, deriv_r_vals: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"deriv_r_vals", deriv_r_vals.into());
@@ -39478,11 +41499,11 @@ pub mod interpolate {
     /// Its outputs: `t` (data), `c` (data), `k` (data). Optional arguments through [`MakeLsqSpline`].
     ///
     /// - `x`: The data sites, (m,), strictly increasing.
-    /// - `y`: The data.
+    /// - `y`: The data, real or complex.
     /// - `t`: The knots, (n + k + 1,), the ends k + 1 times.
     /// - `w`: The weights, (m,); None is ones.
     /// - `t`: The knots.
-    /// - `c`: The coefficients, (n, ...), then y's axes without `axis`.
+    /// - `c`: The coefficients, (n, ...), then y's axes without `axis`; complex128 when y is complex.
     /// - `k`: The degree.
     ///
     pub fn make_lsq_spline<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> MakeLsqSpline<'a> {
@@ -54336,7 +56357,7 @@ pub mod manifold {
     ///
     /// Its outputs: `embedding` (array). Optional arguments through [`SpectralEmbedding`].
     ///
-    /// - `A`: Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples).
+    /// - `A`: Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples). A precomputed affinity that is not symmetric is averaged with its transpose, with a warning.
     /// - `embedding`: The embedding, n_samples x n_components, float32.
     ///
     pub fn spectral_embedding<'a>(a: impl Into<ArrayRef<'a>>) -> SpectralEmbedding<'a> {
@@ -59414,15 +61435,15 @@ pub mod metrics {
 
     static F_RANKING_REPORT: FunctionCell = FunctionCell::new(c"metrics.ranking_report");
 
-    /// Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes.
+    /// Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label. The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes. Probabilities are read as float32 and clipped to [2**-23, 1 - 2**-23], as scikit-learn clips float32 ones.
     ///
-    /// Its outputs: `loss` (scalar). Optional arguments through [`LogLoss`].
+    /// Its outputs: `loss` (data). Optional arguments through [`LogLoss`].
     ///
     /// - `y_true`: The true labels, one per sample.
     /// - `y_proba`: The predicted probabilities: one per sample for the positive class, or one column per class.
     /// - `labels`: The labels to use, in this order; None takes the labels found in the data, sorted.
     /// - `sample_weight`: One weight per sample; None weighs every sample 1.
-    /// - `loss`: The log loss.
+    /// - `loss`: The log loss (a float). A UserWarning notice when the rows of y_proba do not sum to one.
     ///
     pub fn log_loss<'a>(y_true: impl Into<ArrayRef<'a>>, y_proba: impl Into<ArrayRef<'a>>) -> LogLoss<'a> {
         let mut call = FunctionCall::new();
@@ -59493,14 +61514,14 @@ pub mod metrics {
 
     static F_LOG_LOSS: FunctionCell = FunctionCell::new(c"metrics.log_loss");
 
-    /// Fraction (or count) of correct labels (scikit-learn's accuracy_score).
+    /// Fraction (or count) of correct labels (scikit-learn's accuracy_score). Multilabel targets are two matrices of samples x labels of 0 and 1: a sample is correct when every label of it is.
     ///
     /// Its outputs: `score` (data). Optional arguments through [`AccuracyScore`].
     ///
     /// - `y_true`: The true labels, one per sample.
     /// - `y_pred`: The predicted labels, one per sample.
     /// - `sample_weight`: One weight per sample; None weighs every sample 1.
-    /// - `score`: The accuracy (a float); with normalize=False the match count (Python's int: int64, unweighted integer or str labels; a float for float labels) or the summed weight (a float).
+    /// - `score`: The accuracy (a float); with normalize=False the match count (Python's int: int64, unweighted integer or str labels; a float for float labels and multilabel targets) or the summed weight (a float).
     ///
     pub fn accuracy_score<'a>(y_true: impl Into<ArrayRef<'a>>, y_pred: impl Into<ArrayRef<'a>>) -> AccuracyScore<'a> {
         let mut call = FunctionCall::new();
@@ -59643,7 +61664,7 @@ pub mod metrics {
 
     static F_CONFUSION_MATRIX: FunctionCell = FunctionCell::new(c"metrics.confusion_matrix");
 
-    /// Precision (scikit-learn's precision_score).
+    /// Precision (scikit-learn's precision_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
     ///
     /// Its outputs: `score` (data). Optional arguments through [`PrecisionScore`].
     ///
@@ -59681,7 +61702,7 @@ pub mod metrics {
             self
         }
 
-        /// 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel) (default `'binary'`).
+        /// 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores (default `'binary'`).
         pub fn average(mut self, average: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"average", match average { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -59736,7 +61757,7 @@ pub mod metrics {
 
     static F_PRECISION_SCORE: FunctionCell = FunctionCell::new(c"metrics.precision_score");
 
-    /// Recall (scikit-learn's recall_score).
+    /// Recall (scikit-learn's recall_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
     ///
     /// Its outputs: `score` (data). Optional arguments through [`RecallScore`].
     ///
@@ -59774,7 +61795,7 @@ pub mod metrics {
             self
         }
 
-        /// 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel) (default `'binary'`).
+        /// 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores (default `'binary'`).
         pub fn average(mut self, average: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"average", match average { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -59829,7 +61850,7 @@ pub mod metrics {
 
     static F_RECALL_SCORE: FunctionCell = FunctionCell::new(c"metrics.recall_score");
 
-    /// F1 score (scikit-learn's f1_score).
+    /// F1 score (scikit-learn's f1_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
     ///
     /// Its outputs: `score` (data). Optional arguments through [`F1Score`].
     ///
@@ -59867,7 +61888,7 @@ pub mod metrics {
             self
         }
 
-        /// 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel) (default `'binary'`).
+        /// 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores (default `'binary'`).
         pub fn average(mut self, average: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"average", match average { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -59922,7 +61943,7 @@ pub mod metrics {
 
     static F_F1_SCORE: FunctionCell = FunctionCell::new(c"metrics.f1_score");
 
-    /// Area under the ROC curve (scikit-learn's roc_auc_score).
+    /// Area under the ROC curve (scikit-learn's roc_auc_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one score a label.
     ///
     /// Its outputs: `score` (data). Optional arguments through [`RocAucScore`].
     ///
@@ -59930,7 +61951,7 @@ pub mod metrics {
     /// - `y_score`: The score of each sample, larger for the positive class; where the function ranks several labels or classes, one column for each.
     /// - `labels`: The labels to use, in this order; None takes the labels found in the data, sorted.
     /// - `sample_weight`: One weight per sample; None weighs every sample 1.
-    /// - `score`: The area under the ROC curve: a float (a binary target's too, whatever average; NaN with a one-class notice), or with ovr and average=None the per-class floats. One notice 'Only one class is present in y_true. ROC AUC score is not defined in that case.' (UndefinedMetricWarning) per class or class pair without both labels.
+    /// - `score`: The area under the ROC curve: a float (a binary target's too, whatever average; NaN with a one-class notice), or with average=None the per-class (ovr) or per-label floats. One notice 'Only one class is present in y_true. ROC AUC score is not defined in that case.' (UndefinedMetricWarning) per class, class pair or label without both classes (one for average='samples').
     ///
     pub fn roc_auc_score<'a>(y_true: impl Into<ArrayRef<'a>>, y_score: impl Into<ArrayRef<'a>>) -> RocAucScore<'a> {
         let mut call = FunctionCall::new();
@@ -59946,7 +61967,7 @@ pub mod metrics {
     }
 
     impl<'a> RocAucScore<'a> {
-        /// 'macro', 'micro' (ovr), 'weighted' or None (the per-class scores, ovr) (default `'macro'`).
+        /// 'macro', 'micro' (ovr), 'weighted' or None (the per-class scores, ovr); for multilabel targets over the labels, or with 'samples' over the samples (default `'macro'`).
         pub fn average(mut self, average: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"average", match average { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -59960,7 +61981,7 @@ pub mod metrics {
             self
         }
 
-        /// The partial AUC's upper false positive rate (binary targets), in (0, 1] (default `None`).
+        /// The partial AUC's upper false positive rate (binary and multilabel targets), in (0, 1] (default `None`).
         pub fn max_fpr(mut self, max_fpr: Option<f64>) -> Self {
             let call = &mut self.call;
             call.value(c"max_fpr", match max_fpr { Some(v) => Value::Float(v), None => Value::None });
@@ -60563,6 +62584,9 @@ pub mod metrics {
     ///
     /// - `X`: The samples the labels belong to, one row each.
     /// - `labels`: The cluster of each sample.
+    /// - `w`: The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+    /// - `V`: The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
+    /// - `VI`: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1).
     /// - `samples`: The silhouette coefficient of each row (float32).
     ///
     pub fn silhouette_samples<'a>(x: impl Into<ArrayRef<'a>>, labels: impl Into<ArrayRef<'a>>) -> SilhouetteSamples<'a> {
@@ -60579,10 +62603,38 @@ pub mod metrics {
     }
 
     impl<'a> SilhouetteSamples<'a> {
-        /// 'euclidean' (or 'l2', the same distance) (default `'euclidean'`).
+        /// The distance between two rows of X, by scikit-learn's names: 'euclidean' (the default; 'l2' the same), 'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming' ('matching'), 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine' or 'nan_euclidean' (X holds no NaN, so it is 'euclidean'); or 'precomputed': X is the square matrix of the distances, not negative, with a zero diagonal. 'seuclidean', 'mahalanobis' and every metric given w hold the n x n distances in memory; the others do not (default `'euclidean'`).
         pub fn metric(mut self, metric: &str) -> Self {
             let call = &mut self.call;
             call.value(c"metric", Value::Text(metric.to_owned()));
+            self
+        }
+
+        /// The power of 'minkowski', above 0 (None: 2). Refused with any other metric (default `None`).
+        pub fn p(mut self, p: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"p", p.into());
+            self
+        }
+
+        /// the array `w` (F32).
+        pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"w", w.into());
+            self
+        }
+
+        /// the array `V` (F32).
+        pub fn v(mut self, v: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"V", v.into());
+            self
+        }
+
+        /// the array `VI` (F32).
+        pub fn vi(mut self, vi: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"VI", vi.into());
             self
         }
 
@@ -60626,6 +62678,9 @@ pub mod metrics {
     ///
     /// - `X`: The samples the labels belong to, one row each.
     /// - `labels`: The cluster of each sample.
+    /// - `w`: The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+    /// - `V`: The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
+    /// - `VI`: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1).
     /// - `score`: The mean silhouette coefficient.
     ///
     pub fn silhouette_score<'a>(x: impl Into<ArrayRef<'a>>, labels: impl Into<ArrayRef<'a>>) -> SilhouetteScore<'a> {
@@ -60642,24 +62697,52 @@ pub mod metrics {
     }
 
     impl<'a> SilhouetteScore<'a> {
-        /// 'euclidean' (or 'l2', the same distance) (default `'euclidean'`).
+        /// The distance between two rows of X, by scikit-learn's names: 'euclidean' (the default; 'l2' the same), 'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming' ('matching'), 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine' or 'nan_euclidean' (X holds no NaN, so it is 'euclidean'); or 'precomputed': X is the square matrix of the distances, not negative, with a zero diagonal. 'seuclidean', 'mahalanobis' and every metric given w hold the n x n distances in memory; the others do not (default `'euclidean'`).
         pub fn metric(mut self, metric: &str) -> Self {
             let call = &mut self.call;
             call.value(c"metric", Value::Text(metric.to_owned()));
             self
         }
 
-        /// Must be None: subsample X yourself (default `None`).
+        /// Score this many rows drawn without replacement (all of them where X has fewer), the rows that resample.resample(X, labels, replace=False, n_samples=sample_size, random_state=random_state) draws. None (the default): every row (default `None`).
         pub fn sample_size(mut self, sample_size: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"sample_size", match sample_size { Some(v) => Value::Int(v), None => Value::None });
             self
         }
 
-        /// Must be None: subsample X yourself (default `None`).
-        pub fn random_state(mut self, random_state: Option<i64>) -> Self {
+        /// The seed of the drawn sample. None is a fixed seed (0), so a call always answers the same, where scikit-learn draws anew; a seed draws other rows than scikit-learn's generator does. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"random_state", match random_state { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"random_state", random_state.into());
+            self
+        }
+
+        /// The power of 'minkowski', above 0 (None: 2). Refused with any other metric (default `None`).
+        pub fn p(mut self, p: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"p", p.into());
+            self
+        }
+
+        /// the array `w` (F32).
+        pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"w", w.into());
+            self
+        }
+
+        /// the array `V` (F32).
+        pub fn v(mut self, v: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"V", v.into());
+            self
+        }
+
+        /// the array `VI` (F32).
+        pub fn vi(mut self, vi: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"VI", vi.into());
             self
         }
 
@@ -60913,7 +62996,7 @@ pub mod metrics {
     /// - `labels`: The labels to use, in this order; None takes the labels found in the data, sorted.
     /// - `target_names`: The name shown for each label, in the labels' order; None shows the labels themselves.
     /// - `sample_weight`: One weight per sample; None weighs every sample 1.
-    /// - `report`: output_dict=False (the default): the text report, one TEXT value, exactly as Python formats it (column widths, digits=, the support column, the accuracy / micro avg, macro avg and weighted avg rows). output_dict=True: the report as a dict: one entry per row label (target_names as str, or str(label)), then 'accuracy' (a float; 'micro avg' instead when labels leave out a present label), 'macro avg' and 'weighted avg', each row a dict of 'precision', 'recall', 'f1-score' and 'support' (an int, a float with sample_weight). Notices (zero_division='warn'): the per-label, then the accuracy / micro, macro and weighted rows' 'Precision / Recall / F-score is ill-defined and being set to 0.0 in labels with no predicted/true samples. Use `zero_division` parameter to control this behavior.' (UndefinedMetricWarning), in that order.
+    /// - `report`: output_dict=False (the default): the text report, one TEXT value, exactly as Python formats it (column widths, digits=, the support column, the accuracy / micro avg, macro avg and weighted avg rows). output_dict=True: the report as a dict: one entry per row label (target_names as str, or str(label)), then 'accuracy' (a float; 'micro avg' instead when labels leave out a present label), 'macro avg' and 'weighted avg' (and 'samples avg' for multilabel targets, whose rows are the column numbers), each row a dict of 'precision', 'recall', 'f1-score' and 'support' (an int, a float with sample_weight). Notices (zero_division='warn'): the per-label, then the accuracy / micro, macro and weighted rows' 'Precision / Recall / F-score is ill-defined and being set to 0.0 in labels with no predicted/true samples. Use `zero_division` parameter to control this behavior.' (UndefinedMetricWarning), in that order.
     ///
     pub fn classification_report<'a>(y_true: impl Into<ArrayRef<'a>>, y_pred: impl Into<ArrayRef<'a>>) -> ClassificationReport<'a> {
         let mut call = FunctionCall::new();
@@ -61091,7 +63174,7 @@ pub mod metrics {
 
     static F_COHEN_KAPPA_SCORE: FunctionCell = FunctionCell::new(c"metrics.cohen_kappa_score");
 
-    /// F-beta score (scikit-learn's fbeta_score).
+    /// F-beta score (scikit-learn's fbeta_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
     ///
     /// Its outputs: `score` (data). Optional arguments through [`FbetaScore`].
     ///
@@ -61130,7 +63213,7 @@ pub mod metrics {
             self
         }
 
-        /// 'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel) (default `'binary'`).
+        /// 'binary', 'micro', 'macro', 'weighted' or None; of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores (default `'binary'`).
         pub fn average(mut self, average: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"average", match average { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61185,7 +63268,7 @@ pub mod metrics {
 
     static F_FBETA_SCORE: FunctionCell = FunctionCell::new(c"metrics.fbeta_score");
 
-    /// Fraction of wrong labels (scikit-learn's hamming_loss).
+    /// Fraction of wrong labels (scikit-learn's hamming_loss). Multilabel targets are two matrices of samples x labels of 0 and 1, of which every cell is counted.
     ///
     /// Its outputs: `loss` (scalar). Optional arguments through [`HammingLoss`].
     ///
@@ -61249,7 +63332,7 @@ pub mod metrics {
 
     static F_HAMMING_LOSS: FunctionCell = FunctionCell::new(c"metrics.hamming_loss");
 
-    /// Jaccard similarity coefficient (scikit-learn's jaccard_score).
+    /// Jaccard similarity coefficient (scikit-learn's jaccard_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
     ///
     /// Its outputs: `score` (data). Optional arguments through [`JaccardScore`].
     ///
@@ -61287,7 +63370,7 @@ pub mod metrics {
             self
         }
 
-        /// 'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel) (default `'binary'`).
+        /// 'binary', 'micro', 'macro', 'weighted' or None; of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores (default `'binary'`).
         pub fn average(mut self, average: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"average", match average { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61406,7 +63489,7 @@ pub mod metrics {
 
     static F_MATTHEWS_CORRCOEF: FunctionCell = FunctionCell::new(c"metrics.matthews_corrcoef");
 
-    /// Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets).
+    /// Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix). Multilabel targets are two matrices of samples x labels of 0 and 1, counted by label or, with samplewise=True, by sample.
     ///
     /// Its outputs: `matrix` (data). Optional arguments through [`MultilabelConfusionMatrix`].
     ///
@@ -61414,7 +63497,7 @@ pub mod metrics {
     /// - `y_pred`: The predicted labels, one per sample.
     /// - `sample_weight`: One weight per sample; None weighs every sample 1.
     /// - `labels`: The labels to use, in this order; None takes the labels found in the data, sorted.
-    /// - `matrix`: The k x 2 x 2 matrices \[\[tn, fp\], \[fn, tp\]\] (rank 3; int64, float64 with sample_weight).
+    /// - `matrix`: The k x 2 x 2 matrices \[\[tn, fp\], \[fn, tp\]\] (rank 3; int64, float64 with sample_weight), k the labels or, samplewise, the samples.
     ///
     pub fn multilabel_confusion_matrix<'a>(y_true: impl Into<ArrayRef<'a>>, y_pred: impl Into<ArrayRef<'a>>) -> MultilabelConfusionMatrix<'a> {
         let mut call = FunctionCall::new();
@@ -61444,7 +63527,7 @@ pub mod metrics {
             self
         }
 
-        /// True is refused (multilabel targets) (default `False`).
+        /// True: one matrix a sample of multilabel targets (refused for labels in one column); False: one a label (default `False`).
         pub fn samplewise(mut self, samplewise: bool) -> Self {
             let call = &mut self.call;
             call.value(c"samplewise", Value::Bool(samplewise));
@@ -61485,7 +63568,7 @@ pub mod metrics {
 
     static F_MULTILABEL_CONFUSION_MATRIX: FunctionCell = FunctionCell::new(c"metrics.multilabel_confusion_matrix");
 
-    /// Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).
+    /// Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support). Multilabel targets are two matrices of samples x labels of 0 and 1.
     ///
     /// Its outputs: `precision` (data), `recall` (data), `fbeta_score` (data), `support` (data). Optional arguments through [`PrecisionRecallFscoreSupport`].
     ///
@@ -61533,7 +63616,7 @@ pub mod metrics {
             self
         }
 
-        /// None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; 'samples' is refused (multilabel) (default `None`).
+        /// None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores (default `None`).
         pub fn average(mut self, average: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"average", match average { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61595,14 +63678,14 @@ pub mod metrics {
 
     static F_PRECISION_RECALL_FSCORE_SUPPORT: FunctionCell = FunctionCell::new(c"metrics.precision_recall_fscore_support");
 
-    /// Fraction (or count) of misclassifications (scikit-learn's zero_one_loss).
+    /// Fraction (or count) of misclassifications (scikit-learn's zero_one_loss). Multilabel targets are two matrices of samples x labels of 0 and 1: a sample is wrong when any label of it is.
     ///
     /// Its outputs: `loss` (data). Optional arguments through [`ZeroOneLoss`].
     ///
     /// - `y_true`: The true labels, one per sample.
     /// - `y_pred`: The predicted labels, one per sample.
     /// - `sample_weight`: One weight per sample; None weighs every sample 1.
-    /// - `loss`: The zero-one loss (a float); with normalize=False the misclassified count (Python's int: int64, unweighted) or their summed weight (a float).
+    /// - `loss`: The zero-one loss (a float); with normalize=False the misclassified count (Python's int: int64, unweighted; a float for multilabel targets) or their summed weight (a float).
     ///
     pub fn zero_one_loss<'a>(y_true: impl Into<ArrayRef<'a>>, y_pred: impl Into<ArrayRef<'a>>) -> ZeroOneLoss<'a> {
         let mut call = FunctionCall::new();
@@ -61666,14 +63749,14 @@ pub mod metrics {
 
     static F_ZERO_ONE_LOSS: FunctionCell = FunctionCell::new(c"metrics.zero_one_loss");
 
-    /// Average precision from prediction scores (scikit-learn's average_precision_score).
+    /// Average precision from prediction scores (scikit-learn's average_precision_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one score a label.
     ///
     /// Its outputs: `score` (data). Optional arguments through [`AveragePrecisionScore`].
     ///
     /// - `y_true`: The true labels, one per sample.
     /// - `y_score`: The score of each sample, larger for the positive class; where the function ranks several labels or classes, one column for each.
     /// - `sample_weight`: One weight per sample; None weighs every sample 1.
-    /// - `score`: The average precision: a float (a binary target's too, whatever average), or with average=None on a multiclass target the per-class floats.
+    /// - `score`: The average precision: a float (a binary target's too, whatever average), or with average=None on a multiclass or multilabel target one float a class or label. One UserWarning notice a label no sample holds, whose score is 0.
     ///
     pub fn average_precision_score<'a>(y_true: impl Into<ArrayRef<'a>>, y_score: impl Into<ArrayRef<'a>>) -> AveragePrecisionScore<'a> {
         let mut call = FunctionCall::new();
@@ -61689,14 +63772,14 @@ pub mod metrics {
     }
 
     impl<'a> AveragePrecisionScore<'a> {
-        /// 'macro', 'micro', 'weighted' or None (the per-class scores) for a multiclass target (default `'macro'`).
+        /// 'macro', 'micro', 'weighted' or None over the classes or labels, or 'samples' over the samples; a binary target ignores it (default `'macro'`).
         pub fn average(mut self, average: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"average", match average { Some(v) => Value::Text(v.to_owned()), None => Value::None });
             self
         }
 
-        /// The positive class of a binary target (1 for a multiclass one) (default `1`).
+        /// The positive class of a binary target (1 for a multiclass or multilabel one) (default `1`).
         pub fn pos_label(mut self, pos_label: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"pos_label", pos_label.into());
@@ -61830,15 +63913,15 @@ pub mod metrics {
 
     static F_TOP_K_ACCURACY_SCORE: FunctionCell = FunctionCell::new(c"metrics.top_k_accuracy_score");
 
-    /// Brier score of probabilistic predictions (scikit-learn's brier_score_loss).
+    /// Brier score of probabilistic predictions (scikit-learn's brier_score_loss). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
     ///
-    /// Its outputs: `loss` (scalar). Optional arguments through [`BrierScoreLoss`].
+    /// Its outputs: `loss` (data). Optional arguments through [`BrierScoreLoss`].
     ///
     /// - `y_true`: The true labels, one per sample.
     /// - `y_proba`: The predicted probabilities: one per sample for the positive class, or one column per class.
     /// - `sample_weight`: One weight per sample; None weighs every sample 1.
     /// - `labels`: The labels to use, in this order; None takes the labels found in the data, sorted.
-    /// - `loss`: The Brier score.
+    /// - `loss`: The Brier score (a float). A UserWarning notice when the rows of y_proba do not sum to one.
     ///
     pub fn brier_score_loss<'a>(y_true: impl Into<ArrayRef<'a>>, y_proba: impl Into<ArrayRef<'a>>) -> BrierScoreLoss<'a> {
         let mut call = FunctionCall::new();
@@ -61861,7 +63944,7 @@ pub mod metrics {
             self
         }
 
-        /// The positive class of one-column probabilities (None: 1 for {0, 1} / {-1, 1} targets, else the last class) (default `None`).
+        /// The positive class of one-column probabilities (None: 1 for {0, 1} / {-1, 1} targets, else the greater number; text labels need it given) (default `None`).
         pub fn pos_label(mut self, pos_label: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"pos_label", pos_label.into());
@@ -61916,7 +63999,7 @@ pub mod metrics {
 
     static F_BRIER_SCORE_LOSS: FunctionCell = FunctionCell::new(c"metrics.brier_score_loss");
 
-    /// D^2 of the Brier score (scikit-learn's d2_brier_score).
+    /// D^2 of the Brier score (scikit-learn's d2_brier_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
     ///
     /// Its outputs: `score` (data). Optional arguments through [`D2BrierScore`].
     ///
@@ -61947,7 +64030,7 @@ pub mod metrics {
             self
         }
 
-        /// The positive class of one-column probabilities (default `None`).
+        /// The positive class of one-column probabilities (None as for brier_score_loss) (default `None`).
         pub fn pos_label(mut self, pos_label: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"pos_label", pos_label.into());
@@ -61995,7 +64078,7 @@ pub mod metrics {
 
     static F_D2_BRIER_SCORE: FunctionCell = FunctionCell::new(c"metrics.d2_brier_score");
 
-    /// D^2 of the log loss (scikit-learn's d2_log_loss_score).
+    /// D^2 of the log loss (scikit-learn's d2_log_loss_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
     ///
     /// Its outputs: `score` (data). Optional arguments through [`D2LogLossScore`].
     ///
@@ -64886,7 +66969,7 @@ pub mod model_selection {
     ///
     /// Its outputs: `train` (data), `test` (data). Optional arguments through [`TrainTestSplit`].
     ///
-    /// - `arrays`: The arrays to split, in order; every array has the same rows and is split in its own dtype and rank.
+    /// - `arrays`: The arrays to split, in order; every array has the same rows and is split in its own dtype and rank. The rows of an array in device memory are gathered there.
     /// - `stratify`: Class labels to stratify by (numbers, or texts), one per row, or several columns of them: each distinct row is then one class; requires shuffle=True.
     /// - `train`: Each array's training rows, in its own dtype and rank: a list in the arrays' order.
     /// - `test`: Each array's test rows: a list in the arrays' order.
@@ -64968,12 +67051,12 @@ pub mod model_selection {
 
     /// Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss.
     ///
-    /// Its outputs: `score` (scalar). Optional arguments through [`ScorerCall`].
+    /// Its outputs: `score` (data). Optional arguments through [`ScorerCall`].
     ///
     /// - `X`: The samples the estimator's response method is called on.
-    /// - `y`: The true targets (labels or values) the metric compares the response with.
+    /// - `y`: The true targets the metric compares the response with: labels (numbers or texts) or values, read as float32.
     /// - `sample_weight`: Sample weights passed to the metric, or None.
-    /// - `score`: The scorer's value: the metric of the response against y, negated when the scorer's greater_is_better is False.
+    /// - `score`: The scorer's value (a float): the metric of the response against y, negated when the scorer's greater_is_better is False. The metric's warnings are notices.
     ///
     pub fn scorer_call<'a>(scoring: impl Into<Value>, estimator: impl Into<Value>, x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> ScorerCall<'a> {
         let mut call = FunctionCall::new();
@@ -65084,7 +67167,7 @@ pub mod model_selection {
             self
         }
 
-        /// scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (default `None`).
+        /// What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError (default `None`).
         pub fn params(mut self, params: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"params", params.into());
@@ -65213,7 +67296,7 @@ pub mod model_selection {
             self
         }
 
-        /// scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (default `None`).
+        /// What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError (default `None`).
         pub fn params(mut self, params: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"params", params.into());
@@ -65340,7 +67423,7 @@ pub mod model_selection {
             self
         }
 
-        /// scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (default `None`).
+        /// What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError (default `None`).
         pub fn params(mut self, params: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"params", params.into());
@@ -65464,7 +67547,7 @@ pub mod model_selection {
             self
         }
 
-        /// scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (default `None`).
+        /// What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError (default `None`).
         pub fn params(mut self, params: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"params", params.into());
@@ -65554,7 +67637,7 @@ pub mod model_selection {
             self
         }
 
-        /// scikit-learn fits growing training sets with partial_fit when True. Not supported: True is refused; every training size is fitted from scratch (default `False`).
+        /// True fits each fold's training sizes with one estimator: partial_fit on the rows each size adds to the one before it, and a score after each. The estimator needs partial_fit. False fits every size from scratch (default `False`).
         pub fn exploit_incremental_learning(mut self, exploit_incremental_learning: bool) -> Self {
             let call = &mut self.call;
             call.value(c"exploit_incremental_learning", Value::Bool(exploit_incremental_learning));
@@ -65610,7 +67693,7 @@ pub mod model_selection {
             self
         }
 
-        /// scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (default `None`).
+        /// What each fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError (default `None`).
         pub fn params(mut self, params: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"params", params.into());
@@ -65719,7 +67802,7 @@ pub mod model_selection {
             self
         }
 
-        /// scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (default `None`).
+        /// What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'; a permuted target keeps the rows' weights. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError (default `None`).
         pub fn params(mut self, params: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"params", params.into());
@@ -72427,10 +74510,10 @@ pub mod neuralops {
             self
         }
 
-        /// Add self loops (with normalize) (default `True`).
-        pub fn add_self_loops(mut self, add_self_loops: bool) -> Self {
+        /// Add the self loops that are missing before normalizing. None: with normalize, and not without. True with normalize=False is refused (default `None`).
+        pub fn add_self_loops(mut self, add_self_loops: Option<bool>) -> Self {
             let call = &mut self.call;
-            call.value(c"add_self_loops", Value::Bool(add_self_loops));
+            call.value(c"add_self_loops", match add_self_loops { Some(v) => Value::Bool(v), None => Value::None });
             self
         }
 
@@ -72518,10 +74601,10 @@ pub mod neuralops {
             self
         }
 
-        /// Add self loops (default `True`).
-        pub fn add_self_loops(mut self, add_self_loops: bool) -> Self {
+        /// As gcn_conv's: None with normalize, and not without (default `None`).
+        pub fn add_self_loops(mut self, add_self_loops: Option<bool>) -> Self {
             let call = &mut self.call;
-            call.value(c"add_self_loops", Value::Bool(add_self_loops));
+            call.value(c"add_self_loops", match add_self_loops { Some(v) => Value::Bool(v), None => Value::None });
             self
         }
 
@@ -75600,7 +77683,7 @@ pub mod optimize {
 
     static F_SOLVE_QP: FunctionCell = FunctionCell::new(c"optimize.solve_qp");
 
-    /// The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, Dantzig's rule, the textbook ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs the first-order method for large problems, in float32. On a GPU each problem of a batch is solved from start to end by one device thread, so a batch of problems fills the device and a single problem uses one thread of it. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
+    /// The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs PDLP, the first-order method for large problems, in float32: the primal-dual hybrid gradient iteration on the equilibrated problem with PDLP's adaptive step as its paper states it and, on the two points the paper leaves open (a step with no interaction between its primal and dual movement is not bounded; the rule counts every step tried), as its authors' reference implementation runs it (each step is accepted or rejected by the movement it makes, and a rejected step is done again from the same point with a shorter one), its primal weight and its restarts to the average weighted by the accepted steps; nit counts the steps tried, accepted or rejected, and options['maxiter'] limits that count. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
     ///
     /// Its outputs: `x` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `slack` (data), `con` (data), `ineqlin_marginals` (data), `eqlin_marginals` (data), `lower_residual` (data), `lower_marginals` (data), `upper_residual` (data), `upper_marginals` (data), `mip_node_count` (data), `mip_dual_bound` (data), `mip_gap` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Linprog`].
     ///
@@ -75685,7 +77768,7 @@ pub mod optimize {
             self
         }
 
-        /// scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (True, with 'simplex' only); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp', OR-tools' names. time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise (default `None`).
+        /// scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (True, with 'simplex' only); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp' maxiter (None: 20000) and OR-tools' names: eps_optimal_absolute and eps_optimal_relative (1e-4 each), l_inf_ruiz_iterations (10), step_size_factor (1, in (0, 1]: it scales the first step tried only, which is this over the largest entry of the equilibrated matrix, PDLP's own first step at 1; every later step is set by the adaptive rule), sufficient_reduction_for_restart (0.2), necessary_reduction_for_restart (0.8), artificial_restart_threshold (0.36), primal_weight_update_smoothing (0.5) and major_iteration_frequency (64: the iterations, steps tried, between two checks; the method stops and restarts at a check only, so another number is another sequence of iterates). time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise (default `None`).
         pub fn options(mut self, options: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"options", options.into());
@@ -78540,7 +80623,7 @@ pub mod optimize {
 
     static F_EXCITINGMIXING: FunctionCell = FunctionCell::new(c"optimize.excitingmixing");
 
-    /// Find a root of f in the interval [a, b] by Brent's method with hyperbolic extrapolation (SciPy's brenth), float32: root_scalar's method 'brenth' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+    /// Find a root of f in the interval [a, b] by Brent's method with hyperbolic extrapolation (SciPy's brenth), float32: root_scalar's method 'brenth' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`Brenth`].
     ///
@@ -78648,7 +80731,7 @@ pub mod optimize {
 
     static F_BRENTH: FunctionCell = FunctionCell::new(c"optimize.brenth");
 
-    /// Find a root of f in the interval [a, b] by Ridders' method (SciPy's ridder), float32: root_scalar's method 'ridder' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+    /// Find a root of f in the interval [a, b] by Ridders' method (SciPy's ridder), float32: root_scalar's method 'ridder' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`Ridder`].
     ///
@@ -78756,7 +80839,7 @@ pub mod optimize {
 
     static F_RIDDER: FunctionCell = FunctionCell::new(c"optimize.ridder");
 
-    /// Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+    /// Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`Toms748`].
     ///
@@ -80150,7 +82233,7 @@ pub mod optimize {
 
     static F_FMIN_COBYLA: FunctionCell = FunctionCell::new(c"optimize.fmin_cobyla");
 
-    /// Minimize a function of one variable on an interval by Brent's bounded method (SciPy's fminbound), float32: minimize_scalar(method='bounded') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns the minimizer xopt; full_output=True returns fval, ierr (0 converged, 1 maxfun reached) and numfunc after it. Example: the program (x - 2)^2 on [0, 5] gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends that are not finite or not in order.
+    /// Minimize a function of one variable on an interval by Brent's bounded method (SciPy's fminbound), float32: minimize_scalar(method='bounded') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns the minimizer xopt; full_output=True returns fval, ierr (0 converged, 1 maxfun reached) and numfunc after it. Example: the program (x - 2)^2 on [0, 5] gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends that are not finite or not in order.
     ///
     /// Its outputs: `xopt` (data), `fval` (data), `ierr` (data), `numfunc` (data). Optional arguments through [`Fminbound`].
     ///
@@ -80249,7 +82332,7 @@ pub mod optimize {
 
     static F_FMINBOUND: FunctionCell = FunctionCell::new(c"optimize.fminbound");
 
-    /// Minimize a function of one variable by Brent's method (SciPy's brent), float32: minimize_scalar(method='brent') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. brack is two points the bracket search starts from, or three with a lower value in the middle. Returns the minimizer xmin; full_output=True returns fval, iter and funcalls after it. Example: the program (x - 2)^2 gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
+    /// Minimize a function of one variable by Brent's method (SciPy's brent), float32: minimize_scalar(method='brent') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. brack is two points the bracket search starts from, or three with a lower value in the middle. Returns the minimizer xmin; full_output=True returns fval, iter and funcalls after it. Example: the program (x - 2)^2 gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
     ///
     /// Its outputs: `xmin` (data), `fval` (data), `iter` (data), `funcalls` (data). Optional arguments through [`Brent`].
     ///
@@ -80347,7 +82430,7 @@ pub mod optimize {
 
     static F_BRENT: FunctionCell = FunctionCell::new(c"optimize.brent");
 
-    /// Minimize a function of one variable by golden section search (SciPy's golden), float32: minimize_scalar(method='golden') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; brack as brent's. Returns the minimizer xmin; full_output=True returns fval and funcalls after it. Example: the program (x - 2)^2 gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
+    /// Minimize a function of one variable by golden section search (SciPy's golden), float32: minimize_scalar(method='golden') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; brack as brent's. Returns the minimizer xmin; full_output=True returns fval and funcalls after it. Example: the program (x - 2)^2 gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
     ///
     /// Its outputs: `xmin` (data), `fval` (data), `funcalls` (data). Optional arguments through [`Golden`].
     ///
@@ -80444,7 +82527,7 @@ pub mod optimize {
 
     static F_GOLDEN: FunctionCell = FunctionCell::new(c"optimize.golden");
 
-    /// Find three points that bracket a minimum of a function of one variable, walking downhill from xa and xb (SciPy's bracket), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns xa, xb, xc, fa, fb, fc and funcalls, with fb below fa and fc and xb between xa and xc. Example: the program (x - 2)^2 from 0 and 1 gives 1, 2 and 2.618 with the values 1, 0 and 0.382. It runs on the CPU for every device: each evaluation chooses the next. Raises RuntimeError, in SciPy's words, when no bracket is found.
+    /// Find three points that bracket a minimum of a function of one variable, walking downhill from xa and xb (SciPy's bracket), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns xa, xb, xc, fa, fb, fc and funcalls, with fb below fa and fc and xb between xa and xc. Example: the program (x - 2)^2 from 0 and 1 gives 1, 2 and 2.618 with the values 1, 0 and 0.382. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no bracket is found.
     ///
     /// Its outputs: `xa` (data), `xb` (data), `xc` (data), `fa` (data), `fb` (data), `fc` (data), `funcalls` (data). Optional arguments through [`Bracket`].
     ///
@@ -81245,7 +83328,7 @@ pub mod optimize {
 
     static F_LBFGS_INVERSE_DENSE: FunctionCell = FunctionCell::new(c"optimize.lbfgs_inverse_dense");
 
-    /// Find a root of n functions of n variables (SciPy's root), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. method: 'hybr' (the default: Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares' own; fun may then answer more values than it takes), 'broyden1', 'broyden2', 'anderson', 'krylov' (Newton steps by the inner_method named, LGMRES by default, with exact Jacobian products),'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter ('lm'); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With 'lm' the solve runs on the CPU for every device. Raises ValueError, in SciPy's words, for an unknown method and a wrong line search, and TypeError when the program does not answer as many values as it takes.
+    /// Find a root of n functions of n variables (SciPy's root), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. method: 'hybr' (the default: Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares' own; fun may then answer more values than it takes), 'broyden1', 'broyden2', 'anderson', 'krylov' (Newton steps by the inner_method named, LGMRES by default, with exact Jacobian products),'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter, factor ('lm'; factor, 100 when not given, is the first step's bound in units of the scaled size of x0, or the bound itself where x0 is 0); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With 'lm' the residuals, the Jacobian, its factorizations and the solves for each step are made on the library's device. Raises ValueError, in SciPy's words, for an unknown method and a wrong line search, and TypeError when the program does not answer as many values as it takes.
     ///
     /// Its outputs: `x` (data), `success` (data), `status` (data), `message` (data), `fun` (data), `nfev` (data), `njev` (data), `fjac` (data), `r` (data), `qtf` (data), `nit` (data), `method` (data), `inner_method` (data). Optional arguments through [`Root`].
     ///
@@ -81604,7 +83687,7 @@ pub mod optimize {
 
     static F_FIXED_POINT: FunctionCell = FunctionCell::new(c"optimize.fixed_point");
 
-    /// Local minimization of a function of one variable (SciPy's minimize_scalar), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. method 'brent' (the default without bounds: inverse parabolic interpolation inside a bracket found downhill from bracket, or from 0 and 1), 'golden' (golden section search in the same bracket) or 'bounded' (the default with bounds: Brent's method on a finite interval). Returns SciPy's OptimizeResult: x, fun, nit, nfev, success, message, and status for 'bounded'. options takes SciPy's keys: xtol and maxiter ('brent', 'golden'), xatol and maxiter ('bounded'), disp=0. Example: the program of (x - 2)^2 gives x = 2, fun = 0. Differences from SciPy: x and fun are float32, so a relative tolerance below 2.4e-7 is taken as that, and near a minimum whose value is not 0 x is settled to about the square root of float32's epsilon, as SciPy's is to float64's. It runs on the CPU for every device: each evaluation chooses the next, so the work cannot be split. Raises ValueError, in SciPy's words, for bounds with 'brent' or 'golden', a 'bounded' call without bounds, bounds that are not two finite ascending numbers and a three-point bracket that does not bracket a minimum.
+    /// Local minimization of a function of one variable (SciPy's minimize_scalar), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. method 'brent' (the default without bounds: inverse parabolic interpolation inside a bracket found downhill from bracket, or from 0 and 1), 'golden' (golden section search in the same bracket) or 'bounded' (the default with bounds: Brent's method on a finite interval). Returns SciPy's OptimizeResult: x, fun, nit, nfev, success, message, and status for 'bounded'. options takes SciPy's keys: xtol and maxiter ('brent', 'golden'), xatol and maxiter ('bounded'), disp=0. Example: the program of (x - 2)^2 gives x = 2, fun = 0. Differences from SciPy: x and fun are float32, so a relative tolerance below 2.4e-7 is taken as that, and near a minimum whose value is not 0 x is settled to about the square root of float32's epsilon, as SciPy's is to float64's. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for bounds with 'brent' or 'golden', a 'bounded' call without bounds, bounds that are not two finite ascending numbers and a three-point bracket that does not bracket a minimum.
     ///
     /// Its outputs: `fun` (data), `x` (data), `nit` (data), `nfev` (data), `success` (data), `message` (data), `status` (data). Optional arguments through [`MinimizeScalar`].
     ///
@@ -81686,7 +83769,7 @@ pub mod optimize {
             self
         }
 
-        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        /// Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -81713,7 +83796,7 @@ pub mod optimize {
 
     static F_MINIMIZE_SCALAR: FunctionCell = FunctionCell::new(c"optimize.minimize_scalar");
 
-    /// Find a root of a function of one variable (SciPy's root_scalar), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Methods with a bracket, whose two ends must give f different signs: 'brentq' (the default with bracket), 'brenth', 'bisect', 'ridder', 'toms748' (the bracket then ascending); methods from a start x0: 'newton' (the default without x1), 'halley' (with fprime and fprime2) and 'secant' (with x1). The derivative of 'newton' is f's own, exact, unless fprime is a second program; fprime2 is a third one, or True for the derivative of fprime's program. Returns SciPy's RootResults: root, iterations, function_calls, converged, flag, method. options may hold xtol, rtol and maxiter. Example: the program of x^2 - 2 with bracket (0, 2) gives root 1.4142135. Differences from SciPy: values are float32, so a relative tolerance below 4.8e-7 is taken as that; 'newton' without fprime uses the exact derivative where SciPy takes a finite difference; arguments a method does not read give a warning naming them. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a missing bracket or x0, and tolerances that are not positive.
+    /// Find a root of a function of one variable (SciPy's root_scalar), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Methods with a bracket, whose two ends must give f different signs: 'brentq' (the default with bracket), 'brenth', 'bisect', 'ridder', 'toms748' (the bracket then ascending); methods from a start x0: 'newton' (the default without x1), 'halley' (with fprime and fprime2) and 'secant' (with x1). The derivative of 'newton' is f's own, exact, unless fprime is a second program; fprime2 is a third one, or True for the derivative of fprime's program. Returns SciPy's RootResults: root, iterations, function_calls, converged, flag, method. options may hold xtol, rtol and maxiter. Example: the program of x^2 - 2 with bracket (0, 2) gives root 1.4142135. Differences from SciPy: values are float32, so a relative tolerance below 4.8e-7 is taken as that; 'newton' without fprime uses the exact derivative where SciPy takes a finite difference; arguments a method does not read give a warning naming them. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a missing bracket or x0, and tolerances that are not positive.
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`RootScalar`].
     ///
@@ -81828,7 +83911,7 @@ pub mod optimize {
             self
         }
 
-        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        /// Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -81855,7 +83938,7 @@ pub mod optimize {
 
     static F_ROOT_SCALAR: FunctionCell = FunctionCell::new(c"optimize.root_scalar");
 
-    /// Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+    /// Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`Brentq`].
     ///
@@ -81936,7 +84019,7 @@ pub mod optimize {
             self
         }
 
-        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        /// Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -81963,7 +84046,7 @@ pub mod optimize {
 
     static F_BRENTQ: FunctionCell = FunctionCell::new(c"optimize.brentq");
 
-    /// Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+    /// Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `flag` (data), `method` (data). Optional arguments through [`Bisect`].
     ///
@@ -82044,7 +84127,7 @@ pub mod optimize {
             self
         }
 
-        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        /// Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -82071,7 +84154,7 @@ pub mod optimize {
 
     static F_BISECT: FunctionCell = FunctionCell::new(c"optimize.bisect");
 
-    /// Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). A single start runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+    /// Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
     ///
     /// Its outputs: `root` (data), `iterations` (data), `function_calls` (data), `converged` (data), `zero_der` (data), `flag` (data), `method` (data). Optional arguments through [`Newton`].
     ///
@@ -82174,7 +84257,7 @@ pub mod optimize {
             self
         }
 
-        /// Accepted for every function of this library; the solve runs on the CPU for every device (default `None`).
+        /// Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -86559,10 +88642,11 @@ pub mod preprocessing {
 
     /// Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
     ///
-    /// Its outputs: `X_tr` (array). Optional arguments through [`Normalize`].
+    /// Its outputs: `X_tr` (array), `norms` (array). Optional arguments through [`Normalize`].
     ///
     /// - `X`: The data, (n_samples, n_features).
     /// - `X_tr`: The normalized data.
+    /// - `norms`: The norm of each sample, (n_samples,): what the sample was divided by, 1 for a sample of zeros. Returned with return_norm=True.
     ///
     pub fn normalize<'a>(x: impl Into<ArrayRef<'a>>) -> Normalize<'a> {
         let mut call = FunctionCall::new();
@@ -86598,7 +88682,7 @@ pub mod preprocessing {
             self
         }
 
-        /// False only: the norms are not returned (True is refused) (default `False`).
+        /// Also return the norm of each sample (default `False`).
         pub fn return_norm(mut self, return_norm: bool) -> Self {
             let call = &mut self.call;
             call.value(c"return_norm", Value::Bool(return_norm));
@@ -87208,6 +89292,8 @@ pub mod resample {
     /// Its outputs: `resampled` (data; one unnamed array given: the array itself). Optional arguments through [`Resample`].
     ///
     /// - `arrays`: The arrays to resample, in order, all with the same number of rows; each is taken as given in its dtype (no cast, so an int64 above 2**53 stays exact; a bool column stays bool; a datetime or timedelta column stays one, in its own unit; a text column stays text, given as its values and their bytes) and at its rank (rows the first axis), and its rows are moved as bytes. Given unnamed (each item keyed "arrays": Python's resample(*arrays)), they answer "resampled" as a list in their order, and ONE array answers as itself. A table's columns may be given by name (keys "arrays.\<column>"): each answers "resampled.\<column>". None given: no output.
+    /// - `stratify`: Class labels, one a row (numbers or texts; a matrix: each distinct row is a class). The draw is then shared over the classes in proportion to their rows, each class's share drawn from its own rows and the whole put in a random order: a class gets the whole part of its share, and the rows left over go to the largest remainders, the lower class first where two are equal (scikit-learn picks among equal ones at random). None (the default): no classes.
+    /// - `sample_weight`: How likely each row is to be drawn, in proportion, not negative; with replace=True and without stratify only, as in scikit-learn. A weight below about 5e-10 of the largest may count as 0. None (the default): every row alike.
     /// - `resampled`: The resampled arrays: a list in the given order (one array given unnamed: that array itself; columns given by name: a mapping by column), each its n_samples drawn rows in its own dtype and rank ((m,) for a vector, (m, c) for a matrix, (m, ...) for a higher rank), the same rows for every array.
     ///
     pub fn resample<'a>() -> Resample<'a> {
@@ -87250,17 +89336,17 @@ pub mod resample {
             self
         }
 
-        /// Not supported: any value other than None is refused (default `None`).
-        pub fn stratify(mut self, stratify: impl Into<Value>) -> Self {
+        /// the array `stratify` (labels).
+        pub fn stratify(mut self, stratify: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"stratify", stratify.into());
+            call.array(c"stratify", stratify.into());
             self
         }
 
-        /// Not supported: any value other than None is refused (default `None`).
-        pub fn sample_weight(mut self, sample_weight: impl Into<Value>) -> Self {
+        /// the array `sample_weight` (F64).
+        pub fn sample_weight(mut self, sample_weight: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"sample_weight", sample_weight.into());
+            call.array(c"sample_weight", sample_weight.into());
             self
         }
 
@@ -90424,7 +92510,7 @@ pub mod signal {
 
     static F_MULTITAPER_JACKKNIFE: FunctionCell = FunctionCell::new(c"signal.multitaper_jackknife");
 
-    /// The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
+    /// The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (the same with divisor T), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch), 'corr' (np.corrcoef), 'sch' (Schaefer and Strimmer's shrinkage of the correlations, divisor T - 1), 'hub', 'stu' and 'tyl' (the M-estimators of Huber, with q = 0.9, of Student's t, with 5 degrees of freedom, and of Tyler, whose trace is the number of channels: a fixed point of at most 50 steps, which ends when a step moves the matrix by at most a hundredth of its size; a warning says when the steps ran out) or 'mcd' (scikit-learn's fast_mcd over the epoch's times: the raw covariance of the times with the smallest covariance determinant; its random starts have the fixed seed 0). An M-estimator refuses an epoch whose covariance is singular. Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
     ///
     /// Its outputs: `covmats` (array). Optional arguments through [`Covariances`].
     ///
@@ -90444,7 +92530,7 @@ pub mod signal {
     }
 
     impl<'a> Covariances<'a> {
-        /// 'cov', 'scm', 'lwf', 'oas' or 'corr' (default `'cov'`).
+        /// 'cov', 'scm', 'lwf', 'oas', 'corr', 'sch', 'hub', 'stu', 'tyl' or 'mcd' (default `'cov'`).
         pub fn estimator(mut self, estimator: &str) -> Self {
             let call = &mut self.call;
             call.value(c"estimator", Value::Text(estimator.to_owned()));
@@ -92227,6 +94313,77 @@ pub mod signal {
     }
 
     static F_FIND_PEAKS_CWT: FunctionCell = FunctionCell::new(c"signal.find_peaks_cwt");
+
+    /// The gradient of upfirdn(h, x, up, down, axis) in its taps h, from the gradient dy of its answer: element k is the sum of dy[m] x[(m down - k) / up] over the lines and the places m where the quotient is a sample's place. (The gradient in x is upfirdn itself, of h backwards with up and down exchanged.) float32, summed in one fixed order, the same bits on every device. Example: upfirdn_backward([10, 20, 30], [1, 2], 3, up=3, down=2) is [10, 60, 20].
+    ///
+    /// Its outputs: `dh` (data). Optional arguments through [`UpfirdnBackward`].
+    ///
+    /// - `dy`: The gradient of upfirdn's answer, of that answer's shape.
+    /// - `x`: The signal upfirdn was given.
+    /// - `dh`: The gradient of the taps, (len_h,).
+    ///
+    pub fn upfirdn_backward<'a>(dy: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, len_h: i64) -> UpfirdnBackward<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"dy", dy.into());
+        call.array(c"x", x.into());
+        call.value(c"len_h", Value::Int(len_h));
+        UpfirdnBackward { call }
+    }
+
+    /// The call of [`upfirdn_backward`]: its optional arguments, then [`UpfirdnBackward::call`].
+    #[must_use]
+    pub struct UpfirdnBackward<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> UpfirdnBackward<'a> {
+        /// The upsampling rate (default `1`).
+        pub fn up(mut self, up: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"up", Value::Int(up));
+            self
+        }
+
+        /// The downsampling rate (default `1`).
+        pub fn down(mut self, down: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"down", Value::Int(down));
+            self
+        }
+
+        /// The axis the signal was filtered along (default `-1`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_UPFIRDN_BACKWARD)
+        }
+
+        /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+        pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+            let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+            self.call.run_in(&F_UPFIRDN_BACKWARD, &call)
+        }
+    }
+
+    static F_UPFIRDN_BACKWARD: FunctionCell = FunctionCell::new(c"signal.upfirdn_backward");
 
     /// Design an IIR filter of order N (scipy.signal.iirfilter): the analog lowpass prototype of ftype, moved to the band btype and, unless analog, to discrete time by the bilinear transform. The answer is b, a for output='ba', z, p, k for 'zpk' (z and p complex128), sos for 'sos'. rp is needed by 'cheby1' and 'ellip', rs by 'cheby2' and 'ellip'. Computed in float64. Example: iirfilter(1, 0.5, btype='low') is ([0.5, 0.5], [1, 0]).
     ///
@@ -94053,15 +96210,15 @@ pub mod signal {
 
     static F_REMEZ: FunctionCell = FunctionCell::new(c"signal.remez");
 
-    /// The zeros, poles and gain of a transfer function b / a (scipy.signal.tf2zpk). The roots come by ascending real part, then ascending imaginary part, complex ones in exactly conjugate pairs. Example: tf2zpk([2, -10, 12], [1, 0]) is ([2, 3], [0], 2.0).
+    /// The zeros, poles and gain of a transfer function b / a (scipy.signal.tf2zpk). The roots come by ascending real part, then ascending imaginary part, complex ones of real coefficients in exactly conjugate pairs. Example: tf2zpk([2, -10, 12], [1, 0]) is ([2, 3], [0], 2.0).
     ///
     /// Its outputs: `z` (data), `p` (data), `k` (data). Optional arguments through [`Tf2zpk`].
     ///
-    /// - `b`: The numerator's coefficients, highest power first, real.
-    /// - `a`: The denominator's coefficients, highest power first, real.
+    /// - `b`: The numerator's coefficients, highest power first, real or complex.
+    /// - `a`: The denominator's coefficients, highest power first, real or complex.
     /// - `z`: The zeros, complex128.
     /// - `p`: The poles, complex128.
-    /// - `k`: The gain.
+    /// - `k`: The gain, complex128 where b or a is complex.
     ///
     pub fn tf2zpk<'a>(b: impl Into<ArrayRef<'a>>, a: impl Into<ArrayRef<'a>>) -> Tf2zpk<'a> {
         let mut call = FunctionCall::new();
@@ -94216,12 +96373,12 @@ pub mod signal {
 
     static F_SOS2ZPK: FunctionCell = FunctionCell::new(c"signal.sos2zpk");
 
-    /// The state-space matrices A, B, C, D of a transfer function num / den, in controller canonical form (scipy.signal.tf2ss); num may hold one numerator a row, for several outputs. Example: tf2ss([1, 3, 3], [1, 2, 1]) is ([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]).
+    /// The state-space matrices A, B, C, D of a transfer function num / den, in controller canonical form (scipy.signal.tf2ss); num may hold one numerator a row, for several outputs. The matrices are complex128 where num or den is complex, else float64. Example: tf2ss([1, 3, 3], [1, 2, 1]) is ([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]).
     ///
     /// Its outputs: `A` (data), `B` (data), `C` (data), `D` (data). Optional arguments through [`Tf2ss`].
     ///
-    /// - `num`: The numerator's coefficients, highest power first, real; or one numerator a row, for several outputs.
-    /// - `den`: The denominator's coefficients, highest power first, real.
+    /// - `num`: The numerator's coefficients, highest power first, real or complex; or one numerator a row, for several outputs.
+    /// - `den`: The denominator's coefficients, highest power first, real or complex.
     /// - `A`: The state matrix, (n, n).
     /// - `B`: The input matrix, (n, 1).
     /// - `C`: The output matrix, (q, n).
@@ -94329,7 +96486,7 @@ pub mod signal {
 
     static F_SS2TF: FunctionCell = FunctionCell::new(c"signal.ss2tf");
 
-    /// The state-space matrices A, B, C, D of a filter given by zeros, poles and gain, in controller canonical form (scipy.signal.zpk2ss). Roots without conjugates give the real parts of their polynomials' coefficients. Example: zpk2ss([-3], [-1, -2], 2) is ([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]).
+    /// The state-space matrices A, B, C, D of a filter given by zeros, poles and gain, in controller canonical form (scipy.signal.zpk2ss). The matrices are complex128 where the zeros or the poles do not come in conjugate pairs, else float64. Example: zpk2ss([-3], [-1, -2], 2) is ([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]).
     ///
     /// Its outputs: `A` (data), `B` (data), `C` (data), `D` (data). Optional arguments through [`Zpk2ss`].
     ///
@@ -94444,12 +96601,12 @@ pub mod signal {
 
     static F_SS2ZPK: FunctionCell = FunctionCell::new(c"signal.ss2zpk");
 
-    /// A transfer function b / a with a leading denominator coefficient of one (scipy.signal.normalize): the denominator's leading zeros and the numerator's leading columns below 1e-14 are dropped, the latter with a warning. b may hold one numerator a row. Example: normalize([0, 2, 4], [0, 2, 6]) is ([1, 2], [1, 3]).
+    /// A transfer function b / a with a leading denominator coefficient of one (scipy.signal.normalize): the denominator's leading zeros and the numerator's leading columns below 1e-14 are dropped, the latter with a warning. b may hold one numerator a row. Both are complex128 where b or a is complex, else float64. Example: normalize([0, 2, 4], [0, 2, 6]) is ([1, 2], [1, 3]).
     ///
     /// Its outputs: `b` (data), `a` (data). Optional arguments through [`Normalize`].
     ///
-    /// - `b`: The numerator's coefficients, highest power first, real; or one numerator a row.
-    /// - `a`: The denominator's coefficients, highest power first, real.
+    /// - `b`: The numerator's coefficients, highest power first, real or complex; or one numerator a row.
+    /// - `a`: The denominator's coefficients, highest power first, real or complex.
     /// - `b`: The numerator (one a row for several).
     /// - `a`: The denominator.
     ///
@@ -97960,12 +100117,13 @@ pub mod signal {
 
     static F_GROUP_DELAY: FunctionCell = FunctionCell::new(c"signal.group_delay");
 
-    /// Convolve two 2-D arrays (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].
+    /// Convolve two 2-D arrays, real or complex (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64), and complex64 or complex128 where an input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].
     ///
     /// Its outputs: `out` (data). Optional arguments through [`Convolve2d`].
     ///
-    /// - `in1`: The first input, 2-D, real.
-    /// - `in2`: The second input, 2-D, real.
+    /// - `in1`: The first input, 2-D, real or complex.
+    /// - `in2`: The second input, 2-D, real or complex.
+    /// - `fillvalue`: The value past the edges with boundary='fill', one number; complex only where in1 or in2 is. None is 0.
     /// - `out`: The convolution, 2-D.
     ///
     pub fn convolve2d<'a>(in1: impl Into<ArrayRef<'a>>, in2: impl Into<ArrayRef<'a>>) -> Convolve2d<'a> {
@@ -97996,10 +100154,10 @@ pub mod signal {
             self
         }
 
-        /// The value past the edges with boundary='fill' (default `0.0`).
-        pub fn fillvalue(mut self, fillvalue: f64) -> Self {
+        /// the array `fillvalue` (F64/C128).
+        pub fn fillvalue(mut self, fillvalue: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"fillvalue", Value::Float(fillvalue));
+            call.array(c"fillvalue", fillvalue.into());
             self
         }
 
@@ -98030,12 +100188,13 @@ pub mod signal {
 
     static F_CONVOLVE2D: FunctionCell = FunctionCell::new(c"signal.convolve2d");
 
-    /// Cross-correlate two 2-D arrays (scipy.signal.correlate2d): in2 slides over in1 without being reversed. The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].
+    /// Cross-correlate two 2-D arrays, real or complex (scipy.signal.correlate2d): in2 slides over in1 without being reversed, conjugated where it is complex. With mode='valid' and an in2 larger than in1 the two change places, as in SciPy: in1 slides over in2 and is the one conjugated, and the answer is read backwards. The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64), and complex64 or complex128 where an input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].
     ///
     /// Its outputs: `out` (data). Optional arguments through [`Correlate2d`].
     ///
-    /// - `in1`: The first input, 2-D, real.
-    /// - `in2`: The second input, 2-D, real.
+    /// - `in1`: The first input, 2-D, real or complex.
+    /// - `in2`: The second input, 2-D, real or complex.
+    /// - `fillvalue`: The value past the edges with boundary='fill', one number; complex only where in1 or in2 is. None is 0.
     /// - `out`: The correlation, 2-D.
     ///
     pub fn correlate2d<'a>(in1: impl Into<ArrayRef<'a>>, in2: impl Into<ArrayRef<'a>>) -> Correlate2d<'a> {
@@ -98066,10 +100225,10 @@ pub mod signal {
             self
         }
 
-        /// The value past the edges with boundary='fill' (default `0.0`).
-        pub fn fillvalue(mut self, fillvalue: f64) -> Self {
+        /// the array `fillvalue` (F64/C128).
+        pub fn fillvalue(mut self, fillvalue: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"fillvalue", Value::Float(fillvalue));
+            call.array(c"fillvalue", fillvalue.into());
             self
         }
 
@@ -98655,12 +100814,13 @@ pub mod signal {
 
     static F_GAUSSPULSE: FunctionCell = FunctionCell::new(c"signal.gausspulse");
 
-    /// A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].
+    /// A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is a number, or an array that broadcasts against t (a share for each time); outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].
     ///
     /// Its outputs: `y` (data). Optional arguments through [`Sawtooth`].
     ///
     /// - `t`: The times, an array of any shape.
-    /// - `y`: The samples, t's shape.
+    /// - `width`: The share of the period that rises, in \[0, 1\], a number or an array; 0.5 is a triangle wave. None is 1.
+    /// - `y`: The samples, of the shape t and width broadcast to.
     ///
     pub fn sawtooth<'a>(t: impl Into<ArrayRef<'a>>) -> Sawtooth<'a> {
         let mut call = FunctionCall::new();
@@ -98675,10 +100835,10 @@ pub mod signal {
     }
 
     impl<'a> Sawtooth<'a> {
-        /// The share of the period that rises, in [0, 1]; 0.5 is a triangle wave (default `1.0`).
-        pub fn width(mut self, width: f64) -> Self {
+        /// the array `width` (F32/F64).
+        pub fn width(mut self, width: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"width", Value::Float(width));
+            call.array(c"width", width.into());
             self
         }
 
@@ -98709,12 +100869,13 @@ pub mod signal {
 
     static F_SAWTOOTH: FunctionCell = FunctionCell::new(c"signal.sawtooth");
 
-    /// A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].
+    /// A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is a number, or an array that broadcasts against t (a share for each time, as a pulse-width modulated wave has); outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].
     ///
     /// Its outputs: `y` (data). Optional arguments through [`Square`].
     ///
     /// - `t`: The times, an array of any shape.
-    /// - `y`: The samples, t's shape.
+    /// - `duty`: The share of the period that is 1, in \[0, 1\], a number or an array. None is 0.5.
+    /// - `y`: The samples, of the shape t and duty broadcast to.
     ///
     pub fn square<'a>(t: impl Into<ArrayRef<'a>>) -> Square<'a> {
         let mut call = FunctionCall::new();
@@ -98729,10 +100890,10 @@ pub mod signal {
     }
 
     impl<'a> Square<'a> {
-        /// The share of the period that is 1, in [0, 1] (default `0.5`).
-        pub fn duty(mut self, duty: f64) -> Self {
+        /// the array `duty` (F32/F64).
+        pub fn duty(mut self, duty: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"duty", Value::Float(duty));
+            call.array(c"duty", duty.into());
             self
         }
 
@@ -106498,7 +108659,7 @@ pub mod spatial {
             self
         }
 
-        /// Only neighbours nearer than this are returned; 0 or more (default `inf`).
+        /// Only neighbours whose distance d is below this are returned, one at exactly this distance not among them, as SciPy's; 0 or more (default `inf`).
         pub fn distance_upper_bound(mut self, distance_upper_bound: f64) -> Self {
             let call = &mut self.call;
             call.value(c"distance_upper_bound", Value::Float(distance_upper_bound));
@@ -106512,7 +108673,7 @@ pub mod spatial {
             self
         }
 
-        /// Points a leaf, at least 1. It changes speed and memory, never an answer (default `10`).
+        /// Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16 (default `10`).
         pub fn leafsize(mut self, leafsize: i64) -> Self {
             let call = &mut self.call;
             call.value(c"leafsize", Value::Int(leafsize));
@@ -106634,7 +108795,7 @@ pub mod spatial {
             self
         }
 
-        /// Points a leaf, at least 1. It changes speed and memory, never an answer (default `10`).
+        /// Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16 (default `10`).
         pub fn leafsize(mut self, leafsize: i64) -> Self {
             let call = &mut self.call;
             call.value(c"leafsize", Value::Int(leafsize));
@@ -106735,7 +108896,7 @@ pub mod spatial {
             self
         }
 
-        /// Points a leaf, at least 1. It changes speed and memory, never an answer (default `10`).
+        /// Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16 (default `10`).
         pub fn leafsize(mut self, leafsize: i64) -> Self {
             let call = &mut self.call;
             call.value(c"leafsize", Value::Int(leafsize));
@@ -106840,7 +109001,7 @@ pub mod spatial {
             self
         }
 
-        /// Points a leaf, at least 1. It changes speed and memory, never an answer (default `10`).
+        /// Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16 (default `10`).
         pub fn leafsize(mut self, leafsize: i64) -> Self {
             let call = &mut self.call;
             call.value(c"leafsize", Value::Int(leafsize));
@@ -106956,7 +109117,7 @@ pub mod spatial {
             self
         }
 
-        /// Points a leaf, at least 1. It changes speed and memory, never an answer (default `10`).
+        /// Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16 (default `10`).
         pub fn leafsize(mut self, leafsize: i64) -> Self {
             let call = &mut self.call;
             call.value(c"leafsize", Value::Int(leafsize));
@@ -107055,7 +109216,7 @@ pub mod spatial {
             self
         }
 
-        /// Points a leaf, at least 1. It changes speed and memory, never an answer (default `10`).
+        /// Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16 (default `10`).
         pub fn leafsize(mut self, leafsize: i64) -> Self {
             let call = &mut self.call;
             call.value(c"leafsize", Value::Int(leafsize));
@@ -109688,6 +111849,3297 @@ pub mod spatial {
         }
 
         static F_YULE: FunctionCell = FunctionCell::new(c"spatial.distance.yule");
+
+    }
+
+    /// The public module `transform`.
+    pub mod transform {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayMut, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Rotations of quaternions, what Rotation.from_quat makes: each divided by its length. Example: rotation_from_quat([0, 0, 3, 4]) is [0, 0, 0.6, 0.8].
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationFromQuat`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_from_quat<'a>(quat: impl Into<ArrayRef<'a>>) -> RotationFromQuat<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            RotationFromQuat { call }
+        }
+
+        /// The call of [`rotation_from_quat`]: its optional arguments, then [`RotationFromQuat::call`].
+        #[must_use]
+        pub struct RotationFromQuat<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationFromQuat<'a> {
+            /// Divide each quaternion by its length; False takes them as they are (default `True`).
+            pub fn normalize(mut self, normalize: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"normalize", Value::Bool(normalize));
+                self
+            }
+
+            /// Whether the answer must not share numbers with the array given. It never does, so either value is met (default `True`).
+            pub fn copy(mut self, copy: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"copy", Value::Bool(copy));
+                self
+            }
+
+            /// The quaternions are (w, x, y, z) (default `False`).
+            pub fn scalar_first(mut self, scalar_first: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"scalar_first", Value::Bool(scalar_first));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Rotation`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::Rotation<'static>> {
+                let outputs = self.call.run(&F_ROTATION_FROM_QUAT)?;
+                crate::objects::answered(&objects::ROW_ROTATION_FROM_QUAT, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_FROM_QUAT, &call)
+            }
+        }
+
+        static F_ROTATION_FROM_QUAT: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_from_quat");
+
+        /// Rotations of matrices, what Rotation.from_matrix makes. A matrix that is not orthogonal gives the rotation nearest to it; one whose determinant is not positive is refused. Example: rotation_from_matrix([[0, -1, 0], [1, 0, 0], [0, 0, 1]]) is a quarter turn about z.
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationFromMatrix`].
+        ///
+        /// - `matrix`: The matrices, (.., 3, 3).
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_from_matrix<'a>(matrix: impl Into<ArrayRef<'a>>) -> RotationFromMatrix<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"matrix", matrix.into());
+            RotationFromMatrix { call }
+        }
+
+        /// The call of [`rotation_from_matrix`]: its optional arguments, then [`RotationFromMatrix::call`].
+        #[must_use]
+        pub struct RotationFromMatrix<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationFromMatrix<'a> {
+            /// The matrices are known to be rotations: nothing is checked or corrected (default `False`).
+            pub fn assume_valid(mut self, assume_valid: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"assume_valid", Value::Bool(assume_valid));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Rotation`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::Rotation<'static>> {
+                let outputs = self.call.run(&F_ROTATION_FROM_MATRIX)?;
+                crate::objects::answered(&objects::ROW_ROTATION_FROM_MATRIX, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_FROM_MATRIX, &call)
+            }
+        }
+
+        static F_ROTATION_FROM_MATRIX: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_from_matrix");
+
+        /// Rotations of rotation vectors, what Rotation.from_rotvec makes: the direction is the axis, the length the angle. Example: rotation_from_rotvec([0, 0, 180], degrees=True) is [0, 0, 1, 0].
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationFromRotvec`].
+        ///
+        /// - `rotvec`: The vectors, (.., 3).
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_from_rotvec<'a>(rotvec: impl Into<ArrayRef<'a>>) -> RotationFromRotvec<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"rotvec", rotvec.into());
+            RotationFromRotvec { call }
+        }
+
+        /// The call of [`rotation_from_rotvec`]: its optional arguments, then [`RotationFromRotvec::call`].
+        #[must_use]
+        pub struct RotationFromRotvec<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationFromRotvec<'a> {
+            /// The angles are in degrees, not in radians (default `False`).
+            pub fn degrees(mut self, degrees: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"degrees", Value::Bool(degrees));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Rotation`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::Rotation<'static>> {
+                let outputs = self.call.run(&F_ROTATION_FROM_ROTVEC)?;
+                crate::objects::answered(&objects::ROW_ROTATION_FROM_ROTVEC, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_FROM_ROTVEC, &call)
+            }
+        }
+
+        static F_ROTATION_FROM_ROTVEC: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_from_rotvec");
+
+        /// Rotations of modified Rodrigues parameters, what Rotation.from_mrp makes: the axis times tan(angle / 4). Example: rotation_from_mrp([0, 0, 1]) is [0, 0, 1, 0], half a turn about z.
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationFromMrp`].
+        ///
+        /// - `mrp`: The parameters, (.., 3).
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_from_mrp<'a>(mrp: impl Into<ArrayRef<'a>>) -> RotationFromMrp<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"mrp", mrp.into());
+            RotationFromMrp { call }
+        }
+
+        /// The call of [`rotation_from_mrp`]: its optional arguments, then [`RotationFromMrp::call`].
+        #[must_use]
+        pub struct RotationFromMrp<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationFromMrp<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Rotation`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::Rotation<'static>> {
+                let outputs = self.call.run(&F_ROTATION_FROM_MRP)?;
+                crate::objects::answered(&objects::ROW_ROTATION_FROM_MRP, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_FROM_MRP, &call)
+            }
+        }
+
+        static F_ROTATION_FROM_MRP: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_from_mrp");
+
+        /// Rotations of Euler angles, what Rotation.from_euler makes. Example: rotation_from_euler('zx', [90, 90], degrees=True) turns about z and then about the fixed x: [0.5, -0.5, 0.5, 0.5].
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationFromEuler`].
+        ///
+        /// - `angles`: The angles, (.., len(seq)); for one axis a number too.
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_from_euler<'a>(seq: &str, angles: impl Into<ArrayRef<'a>>) -> RotationFromEuler<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"seq", Value::Text(seq.to_owned()));
+            call.array(c"angles", angles.into());
+            RotationFromEuler { call }
+        }
+
+        /// The call of [`rotation_from_euler`]: its optional arguments, then [`RotationFromEuler::call`].
+        #[must_use]
+        pub struct RotationFromEuler<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationFromEuler<'a> {
+            /// The angles are in degrees, not in radians (default `False`).
+            pub fn degrees(mut self, degrees: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"degrees", Value::Bool(degrees));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Rotation`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::Rotation<'static>> {
+                let outputs = self.call.run(&F_ROTATION_FROM_EULER)?;
+                crate::objects::answered(&objects::ROW_ROTATION_FROM_EULER, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_FROM_EULER, &call)
+            }
+        }
+
+        static F_ROTATION_FROM_EULER: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_from_euler");
+
+        /// Rotations of angles about given axes, what Rotation.from_davenport makes: Euler angles about any axes of which neighbours are orthogonal. Example: rotation_from_davenport([0, 0, 1], 'e', 180, degrees=True) is [0, 0, 1, 0].
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationFromDavenport`].
+        ///
+        /// - `axes`: One axis (3,), or up to three, (.., n, 3), of any length.
+        /// - `angles`: The angle about each, (.., n).
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_from_davenport<'a>(axes: impl Into<ArrayRef<'a>>, order: &str, angles: impl Into<ArrayRef<'a>>) -> RotationFromDavenport<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"axes", axes.into());
+            call.value(c"order", Value::Text(order.to_owned()));
+            call.array(c"angles", angles.into());
+            RotationFromDavenport { call }
+        }
+
+        /// The call of [`rotation_from_davenport`]: its optional arguments, then [`RotationFromDavenport::call`].
+        #[must_use]
+        pub struct RotationFromDavenport<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationFromDavenport<'a> {
+            /// The angles are in degrees, not in radians (default `False`).
+            pub fn degrees(mut self, degrees: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"degrees", Value::Bool(degrees));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Rotation`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::Rotation<'static>> {
+                let outputs = self.call.run(&F_ROTATION_FROM_DAVENPORT)?;
+                crate::objects::answered(&objects::ROW_ROTATION_FROM_DAVENPORT, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_FROM_DAVENPORT, &call)
+            }
+        }
+
+        static F_ROTATION_FROM_DAVENPORT: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_from_davenport");
+
+        /// The quaternions of rotations, Rotation.as_quat. A quaternion and its negative are one rotation. Example: rotation_as_quat([0, 0, 0, -1], canonical=True) is [0, 0, 0, 1].
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationAsQuat`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_as_quat<'a>(quat: impl Into<ArrayRef<'a>>) -> RotationAsQuat<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            RotationAsQuat { call }
+        }
+
+        /// The call of [`rotation_as_quat`]: its optional arguments, then [`RotationAsQuat::call`].
+        #[must_use]
+        pub struct RotationAsQuat<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationAsQuat<'a> {
+            /// Of the two the one with w > 0, or, where w is 0, whose first number that is not 0 is positive (default `False`).
+            pub fn canonical(mut self, canonical: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"canonical", Value::Bool(canonical));
+                self
+            }
+
+            /// Answer (w, x, y, z), Rotation.as_quat's scalar_first (default `False`).
+            pub fn scalar_first_answer(mut self, scalar_first_answer: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"scalar_first_answer", Value::Bool(scalar_first_answer));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_AS_QUAT)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_AS_QUAT, &call)
+            }
+        }
+
+        static F_ROTATION_AS_QUAT: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_as_quat");
+
+        /// The matrices of rotations, Rotation.as_matrix. Example: rotation_as_matrix([0, 0, 1, 0]) is [[-1, 0, 0], [0, -1, 0], [0, 0, 1]].
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RotationAsMatrix`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `matrix`: The matrices, (.., 3, 3).
+        ///
+        pub fn rotation_as_matrix<'a>(quat: impl Into<ArrayRef<'a>>) -> RotationAsMatrix<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            RotationAsMatrix { call }
+        }
+
+        /// The call of [`rotation_as_matrix`]: its optional arguments, then [`RotationAsMatrix::call`].
+        #[must_use]
+        pub struct RotationAsMatrix<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationAsMatrix<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_AS_MATRIX)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_AS_MATRIX, &call)
+            }
+        }
+
+        static F_ROTATION_AS_MATRIX: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_as_matrix");
+
+        /// The rotation vectors of rotations, Rotation.as_rotvec, of a length up to pi. Example: rotation_as_rotvec([0, 0, 1, 0], degrees=True) is [0, 0, 180].
+        ///
+        /// Its outputs: `rotvec` (data). Optional arguments through [`RotationAsRotvec`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `rotvec`: The vectors, (.., 3).
+        ///
+        pub fn rotation_as_rotvec<'a>(quat: impl Into<ArrayRef<'a>>) -> RotationAsRotvec<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            RotationAsRotvec { call }
+        }
+
+        /// The call of [`rotation_as_rotvec`]: its optional arguments, then [`RotationAsRotvec::call`].
+        #[must_use]
+        pub struct RotationAsRotvec<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationAsRotvec<'a> {
+            /// The angles are in degrees, not in radians (default `False`).
+            pub fn degrees(mut self, degrees: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"degrees", Value::Bool(degrees));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_AS_ROTVEC)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_AS_ROTVEC, &call)
+            }
+        }
+
+        static F_ROTATION_AS_ROTVEC: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_as_rotvec");
+
+        /// The modified Rodrigues parameters of rotations, Rotation.as_mrp, of a length up to 1. Example: rotation_as_mrp([0, 0, 1, 0]) is [0, 0, 1].
+        ///
+        /// Its outputs: `mrp` (data). Optional arguments through [`RotationAsMrp`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `mrp`: The parameters, (.., 3).
+        ///
+        pub fn rotation_as_mrp<'a>(quat: impl Into<ArrayRef<'a>>) -> RotationAsMrp<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            RotationAsMrp { call }
+        }
+
+        /// The call of [`rotation_as_mrp`]: its optional arguments, then [`RotationAsMrp::call`].
+        #[must_use]
+        pub struct RotationAsMrp<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationAsMrp<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_AS_MRP)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_AS_MRP, &call)
+            }
+        }
+
+        static F_ROTATION_AS_MRP: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_as_mrp");
+
+        /// The Euler angles of rotations, Rotation.as_euler. Where the second angle is 0 or 180 degrees (between equal outer axes) or 90 (between three different ones), within 1e-7 radians, the first and the third cannot be told apart: the third is then 0, with a warning. The angles are in [-180, 180] degrees. Example: rotation_as_euler([0, 0, 1, 0], 'xyz', degrees=True) is [0, 0, 180].
+        ///
+        /// Its outputs: `angles` (data). Optional arguments through [`RotationAsEuler`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `angles`: The three angles, (.., 3), in the order of the axes.
+        ///
+        pub fn rotation_as_euler<'a>(quat: impl Into<ArrayRef<'a>>, seq: &str) -> RotationAsEuler<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            call.value(c"seq", Value::Text(seq.to_owned()));
+            RotationAsEuler { call }
+        }
+
+        /// The call of [`rotation_as_euler`]: its optional arguments, then [`RotationAsEuler::call`].
+        #[must_use]
+        pub struct RotationAsEuler<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationAsEuler<'a> {
+            /// The angles are in degrees, not in radians (default `False`).
+            pub fn degrees(mut self, degrees: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"degrees", Value::Bool(degrees));
+                self
+            }
+
+            /// Give no warning when an angle meets a gimbal lock (default `False`).
+            pub fn suppress_warnings(mut self, suppress_warnings: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"suppress_warnings", Value::Bool(suppress_warnings));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_AS_EULER)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_AS_EULER, &call)
+            }
+        }
+
+        static F_ROTATION_AS_EULER: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_as_euler");
+
+        /// The angles of rotations about three given axes, Rotation.as_davenport, with the rule of rotation_as_euler where two cannot be told apart. Example: about the axes x, y and z, extrinsic, [0, 0, 1, 0] is [0, 0, pi].
+        ///
+        /// Its outputs: `angles` (data). Optional arguments through [`RotationAsDavenport`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `axes`: The three axes, (.., 3, 3), of any length, the second orthogonal to the others.
+        /// - `angles`: The three angles, (.., 3), in the order of the axes.
+        ///
+        pub fn rotation_as_davenport<'a>(quat: impl Into<ArrayRef<'a>>, axes: impl Into<ArrayRef<'a>>, order: &str) -> RotationAsDavenport<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            call.array(c"axes", axes.into());
+            call.value(c"order", Value::Text(order.to_owned()));
+            RotationAsDavenport { call }
+        }
+
+        /// The call of [`rotation_as_davenport`]: its optional arguments, then [`RotationAsDavenport::call`].
+        #[must_use]
+        pub struct RotationAsDavenport<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationAsDavenport<'a> {
+            /// The angles are in degrees, not in radians (default `False`).
+            pub fn degrees(mut self, degrees: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"degrees", Value::Bool(degrees));
+                self
+            }
+
+            /// Give no warning when an angle meets a gimbal lock (default `False`).
+            pub fn suppress_warnings(mut self, suppress_warnings: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"suppress_warnings", Value::Bool(suppress_warnings));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_AS_DAVENPORT)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_AS_DAVENPORT, &call)
+            }
+        }
+
+        static F_ROTATION_AS_DAVENPORT: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_as_davenport");
+
+        /// The composition of rotations, SciPy's p * q: first q, then p. Example: two quarter turns about z are half a turn.
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationMultiply`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `other`: The rotations applied first, (.., 4).
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_multiply<'a>(quat: impl Into<ArrayRef<'a>>, other: impl Into<ArrayRef<'a>>) -> RotationMultiply<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            call.array(c"other", other.into());
+            RotationMultiply { call }
+        }
+
+        /// The call of [`rotation_multiply`]: its optional arguments, then [`RotationMultiply::call`].
+        #[must_use]
+        pub struct RotationMultiply<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationMultiply<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_MULTIPLY)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_MULTIPLY, &call)
+            }
+        }
+
+        static F_ROTATION_MULTIPLY: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_multiply");
+
+        /// The inverse rotations, Rotation.inv. Example: rotation_inv([0, 0, 0.6, 0.8]) is [0, 0, -0.6, 0.8].
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationInv`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_inv<'a>(quat: impl Into<ArrayRef<'a>>) -> RotationInv<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            RotationInv { call }
+        }
+
+        /// The call of [`rotation_inv`]: its optional arguments, then [`RotationInv::call`].
+        #[must_use]
+        pub struct RotationInv<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationInv<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_INV)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_INV, &call)
+            }
+        }
+
+        static F_ROTATION_INV: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_inv");
+
+        /// A rotation n times over, SciPy's p ** n; n may be a fraction or negative. Example: a quarter turn to the power 2 is half a turn.
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationPower`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_power<'a>(quat: impl Into<ArrayRef<'a>>, n: f64) -> RotationPower<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            call.value(c"n", Value::Float(n));
+            RotationPower { call }
+        }
+
+        /// The call of [`rotation_power`]: its optional arguments, then [`RotationPower::call`].
+        #[must_use]
+        pub struct RotationPower<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationPower<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_POWER)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_POWER, &call)
+            }
+        }
+
+        static F_ROTATION_POWER: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_power");
+
+        /// The angles of rotations in radians, from 0 to pi, Rotation.magnitude. Example: rotation_magnitude([0, 0, 1, 0]) is pi.
+        ///
+        /// Its outputs: `angles` (data). Optional arguments through [`RotationMagnitude`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `angles`: The angles, the rotations' leading axes.
+        ///
+        pub fn rotation_magnitude<'a>(quat: impl Into<ArrayRef<'a>>) -> RotationMagnitude<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            RotationMagnitude { call }
+        }
+
+        /// The call of [`rotation_magnitude`]: its optional arguments, then [`RotationMagnitude::call`].
+        #[must_use]
+        pub struct RotationMagnitude<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationMagnitude<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_MAGNITUDE)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_MAGNITUDE, &call)
+            }
+        }
+
+        static F_ROTATION_MAGNITUDE: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_magnitude");
+
+        /// Whether the angle between two rotations is below a tolerance, Rotation.approx_equal. Example: rotation_approx_equal([0, 0, 0, 1], [0, 0, 0, -1]) is True: they are one rotation.
+        ///
+        /// Its outputs: `equal` (data). Optional arguments through [`RotationApproxEqual`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `other`: The rotations compared with, (.., 4).
+        /// - `equal`: Whether they are equal within atol.
+        ///
+        pub fn rotation_approx_equal<'a>(quat: impl Into<ArrayRef<'a>>, other: impl Into<ArrayRef<'a>>) -> RotationApproxEqual<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            call.array(c"other", other.into());
+            RotationApproxEqual { call }
+        }
+
+        /// The call of [`rotation_approx_equal`]: its optional arguments, then [`RotationApproxEqual::call`].
+        #[must_use]
+        pub struct RotationApproxEqual<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationApproxEqual<'a> {
+            /// The tolerance; None is 1e-8 radians (default `None`).
+            pub fn atol(mut self, atol: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"atol", match atol { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// atol is in degrees (default `False`).
+            pub fn degrees(mut self, degrees: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"degrees", Value::Bool(degrees));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_APPROX_EQUAL)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_APPROX_EQUAL, &call)
+            }
+        }
+
+        static F_ROTATION_APPROX_EQUAL: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_approx_equal");
+
+        /// Vectors turned by rotations, Rotation.apply; the two broadcast. Example: a quarter turn about z takes [1, 0, 0] to [0, 1, 0].
+        ///
+        /// Its outputs: `vectors` (data). Optional arguments through [`RotationApply`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `vectors`: The vectors, (.., 3).
+        /// - `vectors`: The turned vectors, (.., 3).
+        ///
+        pub fn rotation_apply<'a>(quat: impl Into<ArrayRef<'a>>, vectors: impl Into<ArrayRef<'a>>) -> RotationApply<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            call.array(c"vectors", vectors.into());
+            RotationApply { call }
+        }
+
+        /// The call of [`rotation_apply`]: its optional arguments, then [`RotationApply::call`].
+        #[must_use]
+        pub struct RotationApply<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationApply<'a> {
+            /// Apply the inverse instead (default `False`).
+            pub fn inverse(mut self, inverse: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"inverse", Value::Bool(inverse));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_APPLY)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_APPLY, &call)
+            }
+        }
+
+        static F_ROTATION_APPLY: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_apply");
+
+        /// The mean of rotations, Rotation.mean: the one whose squared chordal distances from them, weighted, are least in sum. It is answered with w > 0 (SciPy's sign is its eigenvalue solver's). Example: the mean of the turns about z by 0 and by 90 degrees is the turn by 45.
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationMean`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `weights`: A weight a rotation, not negative; None weighs them alike.
+        /// - `axis`: The leading axis or axes to average over; None is all.
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_mean<'a>(quat: impl Into<ArrayRef<'a>>) -> RotationMean<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            RotationMean { call }
+        }
+
+        /// The call of [`rotation_mean`]: its optional arguments, then [`RotationMean::call`].
+        #[must_use]
+        pub struct RotationMean<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationMean<'a> {
+            /// the array `weights` (F64).
+            pub fn weights(mut self, weights: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"weights", weights.into());
+                self
+            }
+
+            /// the array `axis` (I64).
+            pub fn axis(mut self, axis: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"axis", axis.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_MEAN)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_MEAN, &call)
+            }
+        }
+
+        static F_ROTATION_MEAN: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_mean");
+
+        /// Rotations made as small as a symmetry allows, Rotation.reduce: of all l p r, with l in left and r in right, the one of the least angle, the first on a tie. Example: a turn by 100 degrees about z, reduced by the quarter turns about z, is one by 10.
+        ///
+        /// Its outputs: `quat` (data), `left_best` (data), `right_best` (data). Optional arguments through [`RotationReduce`].
+        ///
+        /// - `quat`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `left`: The left group, (n, 4); None is no turn.
+        /// - `right`: The right group, (m, 4); None is no turn.
+        /// - `quat`: The reduced rotations.
+        /// - `left_best`: The number of the left rotation taken, with return_indices and left.
+        /// - `right_best`: The number of the right one.
+        ///
+        pub fn rotation_reduce<'a>(quat: impl Into<ArrayRef<'a>>) -> RotationReduce<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"quat", quat.into());
+            RotationReduce { call }
+        }
+
+        /// The call of [`rotation_reduce`]: its optional arguments, then [`RotationReduce::call`].
+        #[must_use]
+        pub struct RotationReduce<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationReduce<'a> {
+            /// the array `left` (F64).
+            pub fn left(mut self, left: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"left", left.into());
+                self
+            }
+
+            /// the array `right` (F64).
+            pub fn right(mut self, right: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"right", right.into());
+                self
+            }
+
+            /// Also answer which of left and of right were taken, of those given (default `False`).
+            pub fn return_indices(mut self, return_indices: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_indices", Value::Bool(return_indices));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_REDUCE)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_REDUCE, &call)
+            }
+        }
+
+        static F_ROTATION_REDUCE: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_reduce");
+
+        /// Several rotations as one, Rotation.concatenate. Example: rotation_concatenate([[0, 0, 0, 1], [[0, 0, 1, 0]]]) is [[0, 0, 0, 1], [0, 0, 1, 0]].
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationConcatenate`].
+        ///
+        /// - `rotations`: The rotations to join, each (4,) or (N, 4).
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_concatenate<'a>(rotations: impl IntoIterator<Item = ArrayRef<'a>>) -> RotationConcatenate<'a> {
+            let mut call = FunctionCall::new();
+            for array in rotations { call.array(c"rotations", array); }
+            RotationConcatenate { call }
+        }
+
+        /// The call of [`rotation_concatenate`]: its optional arguments, then [`RotationConcatenate::call`].
+        #[must_use]
+        pub struct RotationConcatenate<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationConcatenate<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Rotation`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::Rotation<'static>> {
+                let outputs = self.call.run(&F_ROTATION_CONCATENATE)?;
+                crate::objects::answered(&objects::ROW_ROTATION_CONCATENATE, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_CONCATENATE, &call)
+            }
+        }
+
+        static F_ROTATION_CONCATENATE: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_concatenate");
+
+        /// Rotations that do nothing, Rotation.identity. Example: rotation_identity(2) is [[0, 0, 0, 1], [0, 0, 0, 1]].
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationIdentity`].
+        ///
+        /// - `shape`: The shape of the answer's leading axes, a number or several, in the place of num.
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_identity<'a>() -> RotationIdentity<'a> {
+            let call = FunctionCall::new();
+            RotationIdentity { call }
+        }
+
+        /// The call of [`rotation_identity`]: its optional arguments, then [`RotationIdentity::call`].
+        #[must_use]
+        pub struct RotationIdentity<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationIdentity<'a> {
+            /// How many, or None for a single one without a leading axis (default `None`).
+            pub fn num(mut self, num: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"num", match num { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// the array `shape` (I64).
+            pub fn shape(mut self, shape: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"shape", shape.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Rotation`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::Rotation<'static>> {
+                let outputs = self.call.run(&F_ROTATION_IDENTITY)?;
+                crate::objects::answered(&objects::ROW_ROTATION_IDENTITY, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_IDENTITY, &call)
+            }
+        }
+
+        static F_ROTATION_IDENTITY: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_identity");
+
+        /// Rotations drawn uniformly, Rotation.random: four normal numbers divided by their length. They depend on the seed alone, not on the device. Example: rotation_random(5, rng=1) has the shape (5, 4).
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationRandom`].
+        ///
+        /// - `shape`: The shape of the answer's leading axes, a number or several, in the place of num.
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_random<'a>() -> RotationRandom<'a> {
+            let call = FunctionCall::new();
+            RotationRandom { call }
+        }
+
+        /// The call of [`rotation_random`]: its optional arguments, then [`RotationRandom::call`].
+        #[must_use]
+        pub struct RotationRandom<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationRandom<'a> {
+            /// How many, or None for a single one without a leading axis (default `None`).
+            pub fn num(mut self, num: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"num", match num { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// The seed. None is the fixed seed 0, so an unseeded call gives the same rotations every time and on every device; SciPy draws new ones. The draws are this library's own, not NumPy's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+            pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"rng", rng.into());
+                self
+            }
+
+            /// the array `shape` (I64).
+            pub fn shape(mut self, shape: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"shape", shape.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Rotation`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::Rotation<'static>> {
+                let outputs = self.call.run(&F_ROTATION_RANDOM)?;
+                crate::objects::answered(&objects::ROW_ROTATION_RANDOM, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_RANDOM, &call)
+            }
+        }
+
+        static F_ROTATION_RANDOM: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_random");
+
+        /// The rotations of a symmetry group, Rotation.create_group: 'I' (60), 'O' (24) and 'T' (12), the icosahedron's, the octahedron's and the tetrahedron's; 'Cn', the n turns about an axis; 'Dn', these and n half turns across it. Example: rotation_create_group('C2') is [[0, 0, 0, 1], [0, 0, 1, 0]].
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`RotationCreateGroup`].
+        ///
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn rotation_create_group<'a>(group: &str) -> RotationCreateGroup<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"group", Value::Text(group.to_owned()));
+            RotationCreateGroup { call }
+        }
+
+        /// The call of [`rotation_create_group`]: its optional arguments, then [`RotationCreateGroup::call`].
+        #[must_use]
+        pub struct RotationCreateGroup<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationCreateGroup<'a> {
+            /// The axis of 'Cn' and 'Dn': 'X', 'Y' or 'Z' (default `'Z'`).
+            pub fn axis(mut self, axis: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"axis", Value::Text(axis.to_owned()));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::Rotation`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::Rotation<'static>> {
+                let outputs = self.call.run(&F_ROTATION_CREATE_GROUP)?;
+                crate::objects::answered(&objects::ROW_ROTATION_CREATE_GROUP, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_CREATE_GROUP, &call)
+            }
+        }
+
+        static F_ROTATION_CREATE_GROUP: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_create_group");
+
+        /// The rotation that takes the vectors b nearest to a, Rotation.align_vectors: the least sum of w |a - R b|^2 (Wahba's problem; Kabsch's algorithm). One pair, or the pair of an infinite weight, is aligned exactly, and the others as well as a turn about it allows. Example: a = [0, 1, 0] and b = [1, 0, 0] give a quarter turn about z.
+        ///
+        /// Its outputs: `quat` (data), `rssd` (data), `sensitivity` (data). Optional arguments through [`RotationAlignVectors`].
+        ///
+        /// - `a`: The vectors to reach, (N, 3) or (3,).
+        /// - `b`: The vectors to turn, as many.
+        /// - `weights`: A weight a pair, not negative, one of them infinite at most; None weighs them alike.
+        /// - `quat`: The rotation as a quaternion, (4,).
+        /// - `rssd`: The square root of the least sum.
+        /// - `sensitivity`: With return_sensitivity: the (3, 3) matrix that, times a small error's variance, is the covariance of the rotation's error.
+        ///
+        pub fn rotation_align_vectors<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> RotationAlignVectors<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"a", a.into());
+            call.array(c"b", b.into());
+            RotationAlignVectors { call }
+        }
+
+        /// The call of [`rotation_align_vectors`]: its optional arguments, then [`RotationAlignVectors::call`].
+        #[must_use]
+        pub struct RotationAlignVectors<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationAlignVectors<'a> {
+            /// the array `weights` (F64).
+            pub fn weights(mut self, weights: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"weights", weights.into());
+                self
+            }
+
+            /// Also answer the sensitivity matrix (default `False`).
+            pub fn return_sensitivity(mut self, return_sensitivity: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"return_sensitivity", Value::Bool(return_sensitivity));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_ALIGN_VECTORS)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_ALIGN_VECTORS, &call)
+            }
+        }
+
+        static F_ROTATION_ALIGN_VECTORS: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_align_vectors");
+
+        /// Rotations between rotations, what Slerp(times, rotations)(t) answers: from each to the next at a constant rate about one axis. Example: a third of the way from no turn to a quarter turn about z is a turn by 30 degrees.
+        ///
+        /// Its outputs: `quat` (data). Optional arguments through [`Slerp`].
+        ///
+        /// - `times`: The times of the rotations, (N,), ascending, at least 2.
+        /// - `rotations`: The rotations at the times, (N, 4).
+        /// - `t`: The times asked for, a number or (M,), from the first of times to the last.
+        /// - `quat`: The quaternions (.., 4), (x, y, z, w).
+        ///
+        pub fn slerp<'a>(times: impl Into<ArrayRef<'a>>, rotations: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Slerp<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"times", times.into());
+            call.array(c"rotations", rotations.into());
+            call.array(c"t", t.into());
+            Slerp { call }
+        }
+
+        /// The call of [`slerp`]: its optional arguments, then [`Slerp::call`].
+        #[must_use]
+        pub struct Slerp<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Slerp<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SLERP)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_SLERP, &call)
+            }
+        }
+
+        static F_SLERP: FunctionCell = FunctionCell::new(c"spatial.transform.slerp");
+
+        /// The coefficients of the curve through rotations whose angular rate and acceleration are continuous, RotationSpline's: between two rotations the rotation vector from the first is a cubic of the time. Example: between two rotations it is a turn at a constant rate.
+        ///
+        /// Its outputs: `coeff` (data). Optional arguments through [`RotationSpline`].
+        ///
+        /// - `times`: The times of the rotations, (N,), ascending, at least 2.
+        /// - `rotations`: The rotations at the times, (N, 4).
+        /// - `coeff`: The coefficients of the cube, the square and the time itself, (3, N - 1, 3).
+        ///
+        pub fn rotation_spline<'a>(times: impl Into<ArrayRef<'a>>, rotations: impl Into<ArrayRef<'a>>) -> RotationSpline<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"times", times.into());
+            call.array(c"rotations", rotations.into());
+            RotationSpline { call }
+        }
+
+        /// The call of [`rotation_spline`]: its optional arguments, then [`RotationSpline::call`].
+        #[must_use]
+        pub struct RotationSpline<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationSpline<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_SPLINE)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_SPLINE, &call)
+            }
+        }
+
+        static F_ROTATION_SPLINE: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_spline");
+
+        /// The rotations on a curve rotation_spline made, their angular rates or their angular accelerations, what a RotationSpline answers when called. Outside the times the first or the last piece goes on. Example: with order=1 between two rotations it is the constant rate.
+        ///
+        /// Its outputs: `values` (data). Optional arguments through [`RotationSplineEvaluate`].
+        ///
+        /// - `times`: The times of the rotations, (N,).
+        /// - `rotations`: The rotations at the times, (N, 4).
+        /// - `coeff`: The spline's coefficients, (3, N - 1, 3), as rotation_spline answers them.
+        /// - `t`: The times asked for, a number or (M,).
+        /// - `values`: The quaternions (.., 4), or the rates or accelerations (.., 3).
+        ///
+        pub fn rotation_spline_evaluate<'a>(times: impl Into<ArrayRef<'a>>, rotations: impl Into<ArrayRef<'a>>, coeff: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> RotationSplineEvaluate<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"times", times.into());
+            call.array(c"rotations", rotations.into());
+            call.array(c"coeff", coeff.into());
+            call.array(c"t", t.into());
+            RotationSplineEvaluate { call }
+        }
+
+        /// The call of [`rotation_spline_evaluate`]: its optional arguments, then [`RotationSplineEvaluate::call`].
+        #[must_use]
+        pub struct RotationSplineEvaluate<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RotationSplineEvaluate<'a> {
+            /// 0 for the rotations (quaternions), 1 for the angular rates in radians a unit of time, 2 for the angular accelerations (default `0`).
+            pub fn order(mut self, order: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"order", Value::Int(order));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ROTATION_SPLINE_EVALUATE)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_ROTATION_SPLINE_EVALUATE, &call)
+            }
+        }
+
+        static F_ROTATION_SPLINE_EVALUATE: FunctionCell = FunctionCell::new(c"spatial.transform.rotation_spline_evaluate");
+
+        /// Rigid transforms of their matrices, what RigidTransform makes: a rotation in the first three rows and columns, a translation in the last column, and the last row 0, 0, 0, 1. Example: the unit matrix does nothing.
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RigidTransformFromMatrix`].
+        ///
+        /// - `matrix`: The matrices, (.., 4, 4).
+        /// - `matrix`: The matrices, (.., 4, 4).
+        ///
+        pub fn rigid_transform_from_matrix<'a>(matrix: impl Into<ArrayRef<'a>>) -> RigidTransformFromMatrix<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"matrix", matrix.into());
+            RigidTransformFromMatrix { call }
+        }
+
+        /// The call of [`rigid_transform_from_matrix`]: its optional arguments, then [`RigidTransformFromMatrix::call`].
+        #[must_use]
+        pub struct RigidTransformFromMatrix<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformFromMatrix<'a> {
+            /// Take the rotation nearest to each matrix' own; False takes the matrices as they are (default `True`).
+            pub fn normalize(mut self, normalize: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"normalize", Value::Bool(normalize));
+                self
+            }
+
+            /// Whether the answer must not share numbers with the array given. It never does, so either value is met (default `True`).
+            pub fn copy(mut self, copy: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"copy", Value::Bool(copy));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::RigidTransform`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::RigidTransform<'static>> {
+                let outputs = self.call.run(&F_RIGID_TRANSFORM_FROM_MATRIX)?;
+                crate::objects::answered(&objects::ROW_RIGID_TRANSFORM_FROM_MATRIX, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_FROM_MATRIX, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_FROM_MATRIX: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_from_matrix");
+
+        /// Rigid transforms that only turn, RigidTransform.from_rotation. Example: of no turn it is the unit matrix.
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RigidTransformFromRotation`].
+        ///
+        /// - `rotation`: The rotations as quaternions (.., 4), (x, y, z, w).
+        /// - `matrix`: The matrices, (.., 4, 4).
+        ///
+        pub fn rigid_transform_from_rotation<'a>(rotation: impl Into<ArrayRef<'a>>) -> RigidTransformFromRotation<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"rotation", rotation.into());
+            RigidTransformFromRotation { call }
+        }
+
+        /// The call of [`rigid_transform_from_rotation`]: its optional arguments, then [`RigidTransformFromRotation::call`].
+        #[must_use]
+        pub struct RigidTransformFromRotation<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformFromRotation<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::RigidTransform`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::RigidTransform<'static>> {
+                let outputs = self.call.run(&F_RIGID_TRANSFORM_FROM_ROTATION)?;
+                crate::objects::answered(&objects::ROW_RIGID_TRANSFORM_FROM_ROTATION, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_FROM_ROTATION, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_FROM_ROTATION: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_from_rotation");
+
+        /// Rigid transforms that only move, RigidTransform.from_translation. Example: of [1, 2, 3] the last column is 1, 2, 3, 1.
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RigidTransformFromTranslation`].
+        ///
+        /// - `translation`: The translations, (.., 3).
+        /// - `matrix`: The matrices, (.., 4, 4).
+        ///
+        pub fn rigid_transform_from_translation<'a>(translation: impl Into<ArrayRef<'a>>) -> RigidTransformFromTranslation<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"translation", translation.into());
+            RigidTransformFromTranslation { call }
+        }
+
+        /// The call of [`rigid_transform_from_translation`]: its optional arguments, then [`RigidTransformFromTranslation::call`].
+        #[must_use]
+        pub struct RigidTransformFromTranslation<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformFromTranslation<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::RigidTransform`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::RigidTransform<'static>> {
+                let outputs = self.call.run(&F_RIGID_TRANSFORM_FROM_TRANSLATION)?;
+                crate::objects::answered(&objects::ROW_RIGID_TRANSFORM_FROM_TRANSLATION, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_FROM_TRANSLATION, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_FROM_TRANSLATION: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_from_translation");
+
+        /// Rigid transforms that turn and then move, RigidTransform.from_components. Example: a quarter turn about z and [1, 2, 3] take [1, 0, 0] to [1, 3, 3].
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RigidTransformFromComponents`].
+        ///
+        /// - `translation`: The translations, (.., 3).
+        /// - `rotation`: The rotations as quaternions, (.., 4).
+        /// - `matrix`: The matrices, (.., 4, 4).
+        ///
+        pub fn rigid_transform_from_components<'a>(translation: impl Into<ArrayRef<'a>>, rotation: impl Into<ArrayRef<'a>>) -> RigidTransformFromComponents<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"translation", translation.into());
+            call.array(c"rotation", rotation.into());
+            RigidTransformFromComponents { call }
+        }
+
+        /// The call of [`rigid_transform_from_components`]: its optional arguments, then [`RigidTransformFromComponents::call`].
+        #[must_use]
+        pub struct RigidTransformFromComponents<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformFromComponents<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::RigidTransform`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::RigidTransform<'static>> {
+                let outputs = self.call.run(&F_RIGID_TRANSFORM_FROM_COMPONENTS)?;
+                crate::objects::answered(&objects::ROW_RIGID_TRANSFORM_FROM_COMPONENTS, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_FROM_COMPONENTS, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_FROM_COMPONENTS: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_from_components");
+
+        /// Rigid transforms of exponential coordinates, RigidTransform.from_exp_coords: a rotation vector and a translation that both grow evenly along the motion. Example: [0, 0, 0, 1, 2, 3] is the translation by [1, 2, 3].
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RigidTransformFromExpCoords`].
+        ///
+        /// - `exp_coords`: The coordinates, (.., 6): the rotation's three, then the translation's.
+        /// - `matrix`: The matrices, (.., 4, 4).
+        ///
+        pub fn rigid_transform_from_exp_coords<'a>(exp_coords: impl Into<ArrayRef<'a>>) -> RigidTransformFromExpCoords<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"exp_coords", exp_coords.into());
+            RigidTransformFromExpCoords { call }
+        }
+
+        /// The call of [`rigid_transform_from_exp_coords`]: its optional arguments, then [`RigidTransformFromExpCoords::call`].
+        #[must_use]
+        pub struct RigidTransformFromExpCoords<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformFromExpCoords<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::RigidTransform`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::RigidTransform<'static>> {
+                let outputs = self.call.run(&F_RIGID_TRANSFORM_FROM_EXP_COORDS)?;
+                crate::objects::answered(&objects::ROW_RIGID_TRANSFORM_FROM_EXP_COORDS, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_FROM_EXP_COORDS, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_FROM_EXP_COORDS: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_from_exp_coords");
+
+        /// Rigid transforms of dual quaternions, RigidTransform.from_dual_quat, each made one of unit length first. Example: [0, 0, 0, 1, 0.5, 1, 1.5, 0] is the translation by [1, 2, 3].
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RigidTransformFromDualQuat`].
+        ///
+        /// - `dual_quat`: The dual quaternions, (.., 8): the real part, then the dual one.
+        /// - `matrix`: The matrices, (.., 4, 4).
+        ///
+        pub fn rigid_transform_from_dual_quat<'a>(dual_quat: impl Into<ArrayRef<'a>>) -> RigidTransformFromDualQuat<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"dual_quat", dual_quat.into());
+            RigidTransformFromDualQuat { call }
+        }
+
+        /// The call of [`rigid_transform_from_dual_quat`]: its optional arguments, then [`RigidTransformFromDualQuat::call`].
+        #[must_use]
+        pub struct RigidTransformFromDualQuat<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformFromDualQuat<'a> {
+            /// Both parts are (w, x, y, z) (default `False`).
+            pub fn scalar_first(mut self, scalar_first: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"scalar_first", Value::Bool(scalar_first));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::RigidTransform`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::RigidTransform<'static>> {
+                let outputs = self.call.run(&F_RIGID_TRANSFORM_FROM_DUAL_QUAT)?;
+                crate::objects::answered(&objects::ROW_RIGID_TRANSFORM_FROM_DUAL_QUAT, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_FROM_DUAL_QUAT, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_FROM_DUAL_QUAT: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_from_dual_quat");
+
+        /// The exponential coordinates of rigid transforms, RigidTransform.as_exp_coords. Example: of a translation they are 0, 0, 0 and the translation.
+        ///
+        /// Its outputs: `exp_coords` (data). Optional arguments through [`RigidTransformAsExpCoords`].
+        ///
+        /// - `matrix`: The transforms, (.., 4, 4).
+        /// - `exp_coords`: The coordinates, (.., 6).
+        ///
+        pub fn rigid_transform_as_exp_coords<'a>(matrix: impl Into<ArrayRef<'a>>) -> RigidTransformAsExpCoords<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"matrix", matrix.into());
+            RigidTransformAsExpCoords { call }
+        }
+
+        /// The call of [`rigid_transform_as_exp_coords`]: its optional arguments, then [`RigidTransformAsExpCoords::call`].
+        #[must_use]
+        pub struct RigidTransformAsExpCoords<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformAsExpCoords<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_RIGID_TRANSFORM_AS_EXP_COORDS)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_AS_EXP_COORDS, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_AS_EXP_COORDS: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_as_exp_coords");
+
+        /// The dual quaternions of rigid transforms, RigidTransform.as_dual_quat. Example: of the translation by [1, 2, 3] it is [0, 0, 0, 1, 0.5, 1, 1.5, 0].
+        ///
+        /// Its outputs: `dual_quat` (data). Optional arguments through [`RigidTransformAsDualQuat`].
+        ///
+        /// - `matrix`: The transforms, (.., 4, 4).
+        /// - `dual_quat`: The dual quaternions, (.., 8).
+        ///
+        pub fn rigid_transform_as_dual_quat<'a>(matrix: impl Into<ArrayRef<'a>>) -> RigidTransformAsDualQuat<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"matrix", matrix.into());
+            RigidTransformAsDualQuat { call }
+        }
+
+        /// The call of [`rigid_transform_as_dual_quat`]: its optional arguments, then [`RigidTransformAsDualQuat::call`].
+        #[must_use]
+        pub struct RigidTransformAsDualQuat<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformAsDualQuat<'a> {
+            /// Answer both parts as (w, x, y, z) (default `False`).
+            pub fn scalar_first(mut self, scalar_first: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"scalar_first", Value::Bool(scalar_first));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_RIGID_TRANSFORM_AS_DUAL_QUAT)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_AS_DUAL_QUAT, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_AS_DUAL_QUAT: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_as_dual_quat");
+
+        /// The translations and the rotations of rigid transforms, RigidTransform.as_components. Example: of the unit matrix they are [0, 0, 0] and [0, 0, 0, 1].
+        ///
+        /// Its outputs: `translation` (data), `rotation` (data). Optional arguments through [`RigidTransformAsComponents`].
+        ///
+        /// - `matrix`: The transforms, (.., 4, 4).
+        /// - `translation`: The translations, (.., 3).
+        /// - `rotation`: The rotations as quaternions, (.., 4).
+        ///
+        pub fn rigid_transform_as_components<'a>(matrix: impl Into<ArrayRef<'a>>) -> RigidTransformAsComponents<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"matrix", matrix.into());
+            RigidTransformAsComponents { call }
+        }
+
+        /// The call of [`rigid_transform_as_components`]: its optional arguments, then [`RigidTransformAsComponents::call`].
+        #[must_use]
+        pub struct RigidTransformAsComponents<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformAsComponents<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_RIGID_TRANSFORM_AS_COMPONENTS)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_AS_COMPONENTS, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_AS_COMPONENTS: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_as_components");
+
+        /// The composition of rigid transforms, SciPy's a * b: first b, then a. Example: two translations add up.
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RigidTransformMultiply`].
+        ///
+        /// - `matrix`: The transforms, (.., 4, 4).
+        /// - `other`: The transforms applied first, (.., 4, 4).
+        /// - `matrix`: The matrices, (.., 4, 4).
+        ///
+        pub fn rigid_transform_multiply<'a>(matrix: impl Into<ArrayRef<'a>>, other: impl Into<ArrayRef<'a>>) -> RigidTransformMultiply<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"matrix", matrix.into());
+            call.array(c"other", other.into());
+            RigidTransformMultiply { call }
+        }
+
+        /// The call of [`rigid_transform_multiply`]: its optional arguments, then [`RigidTransformMultiply::call`].
+        #[must_use]
+        pub struct RigidTransformMultiply<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformMultiply<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_RIGID_TRANSFORM_MULTIPLY)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_MULTIPLY, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_MULTIPLY: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_multiply");
+
+        /// The inverse rigid transforms, RigidTransform.inv. Example: of the translation by [1, 2, 3] it is the one by [-1, -2, -3].
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RigidTransformInv`].
+        ///
+        /// - `matrix`: The transforms, (.., 4, 4).
+        /// - `matrix`: The matrices, (.., 4, 4).
+        ///
+        pub fn rigid_transform_inv<'a>(matrix: impl Into<ArrayRef<'a>>) -> RigidTransformInv<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"matrix", matrix.into());
+            RigidTransformInv { call }
+        }
+
+        /// The call of [`rigid_transform_inv`]: its optional arguments, then [`RigidTransformInv::call`].
+        #[must_use]
+        pub struct RigidTransformInv<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformInv<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_RIGID_TRANSFORM_INV)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_INV, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_INV: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_inv");
+
+        /// A rigid transform n times over, SciPy's a ** n; n may be a fraction or negative. Example: the translation by [1, 2, 3] to the power 2 is the one by [2, 4, 6].
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RigidTransformPower`].
+        ///
+        /// - `matrix`: The transforms, (.., 4, 4).
+        /// - `matrix`: The matrices, (.., 4, 4).
+        ///
+        pub fn rigid_transform_power<'a>(matrix: impl Into<ArrayRef<'a>>, n: f64) -> RigidTransformPower<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"matrix", matrix.into());
+            call.value(c"n", Value::Float(n));
+            RigidTransformPower { call }
+        }
+
+        /// The call of [`rigid_transform_power`]: its optional arguments, then [`RigidTransformPower::call`].
+        #[must_use]
+        pub struct RigidTransformPower<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformPower<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_RIGID_TRANSFORM_POWER)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_POWER, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_POWER: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_power");
+
+        /// Points moved by rigid transforms, RigidTransform.apply; the two broadcast. Example: the translation by [1, 2, 3] takes [0, 0, 0] to [1, 2, 3].
+        ///
+        /// Its outputs: `vectors` (data). Optional arguments through [`RigidTransformApply`].
+        ///
+        /// - `matrix`: The transforms, (.., 4, 4).
+        /// - `vector`: The points, (.., 3).
+        /// - `vectors`: The moved points, (.., 3).
+        ///
+        pub fn rigid_transform_apply<'a>(matrix: impl Into<ArrayRef<'a>>, vector: impl Into<ArrayRef<'a>>) -> RigidTransformApply<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"matrix", matrix.into());
+            call.array(c"vector", vector.into());
+            RigidTransformApply { call }
+        }
+
+        /// The call of [`rigid_transform_apply`]: its optional arguments, then [`RigidTransformApply::call`].
+        #[must_use]
+        pub struct RigidTransformApply<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformApply<'a> {
+            /// Apply the inverse instead (default `False`).
+            pub fn inverse(mut self, inverse: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"inverse", Value::Bool(inverse));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_RIGID_TRANSFORM_APPLY)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_APPLY, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_APPLY: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_apply");
+
+        /// The mean of rigid transforms, RigidTransform.mean: the mean of their rotations and the mean of their translations. Example: of the translations by [0, 0, 0] and [2, 4, 6] it is the one by [1, 2, 3].
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RigidTransformMean`].
+        ///
+        /// - `matrix`: The transforms, (.., 4, 4).
+        /// - `weights`: A weight a transform, not negative; None weighs them alike.
+        /// - `axis`: The leading axis or axes to average over; None is all.
+        /// - `matrix`: The matrices, (.., 4, 4).
+        ///
+        pub fn rigid_transform_mean<'a>(matrix: impl Into<ArrayRef<'a>>) -> RigidTransformMean<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"matrix", matrix.into());
+            RigidTransformMean { call }
+        }
+
+        /// The call of [`rigid_transform_mean`]: its optional arguments, then [`RigidTransformMean::call`].
+        #[must_use]
+        pub struct RigidTransformMean<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformMean<'a> {
+            /// the array `weights` (F64).
+            pub fn weights(mut self, weights: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"weights", weights.into());
+                self
+            }
+
+            /// the array `axis` (I64).
+            pub fn axis(mut self, axis: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"axis", axis.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_RIGID_TRANSFORM_MEAN)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_MEAN, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_MEAN: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_mean");
+
+        /// Several rigid transforms as one, RigidTransform.concatenate. Example: of two single ones the answer has the shape (2, 4, 4).
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RigidTransformConcatenate`].
+        ///
+        /// - `transforms`: The transforms to join, each (4, 4) or (N, 4, 4).
+        /// - `matrix`: The matrices, (.., 4, 4).
+        ///
+        pub fn rigid_transform_concatenate<'a>(transforms: impl IntoIterator<Item = ArrayRef<'a>>) -> RigidTransformConcatenate<'a> {
+            let mut call = FunctionCall::new();
+            for array in transforms { call.array(c"transforms", array); }
+            RigidTransformConcatenate { call }
+        }
+
+        /// The call of [`rigid_transform_concatenate`]: its optional arguments, then [`RigidTransformConcatenate::call`].
+        #[must_use]
+        pub struct RigidTransformConcatenate<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformConcatenate<'a> {
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::RigidTransform`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::RigidTransform<'static>> {
+                let outputs = self.call.run(&F_RIGID_TRANSFORM_CONCATENATE)?;
+                crate::objects::answered(&objects::ROW_RIGID_TRANSFORM_CONCATENATE, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_CONCATENATE, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_CONCATENATE: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_concatenate");
+
+        /// Rigid transforms that do nothing, RigidTransform.identity. Example: rigid_transform_identity(2) has the shape (2, 4, 4).
+        ///
+        /// Its outputs: `matrix` (data). Optional arguments through [`RigidTransformIdentity`].
+        ///
+        /// - `shape`: The shape of the answer's leading axes, a number or several, in the place of num.
+        /// - `matrix`: The matrices, (.., 4, 4).
+        ///
+        pub fn rigid_transform_identity<'a>() -> RigidTransformIdentity<'a> {
+            let call = FunctionCall::new();
+            RigidTransformIdentity { call }
+        }
+
+        /// The call of [`rigid_transform_identity`]: its optional arguments, then [`RigidTransformIdentity::call`].
+        #[must_use]
+        pub struct RigidTransformIdentity<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> RigidTransformIdentity<'a> {
+            /// How many, or None for a single one without a leading axis (default `None`).
+            pub fn num(mut self, num: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"num", match num { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// the array `shape` (I64).
+            pub fn shape(mut self, shape: impl Into<ArrayRef<'a>>) -> Self {
+                let call = &mut self.call;
+                call.array(c"shape", shape.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::RigidTransform`] holds (`held().array("c")`).
+            pub fn call(self) -> Result<objects::RigidTransform<'static>> {
+                let outputs = self.call.run(&F_RIGID_TRANSFORM_IDENTITY)?;
+                crate::objects::answered(&objects::ROW_RIGID_TRANSFORM_IDENTITY, &self.call, outputs)
+            }
+
+            /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the answer's tensors.
+            pub fn call_in(self, session: &crate::estimators::Session) -> Result<crate::runtime::SessionAnswer> {
+                let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: &crate::runtime::Options<'_>| session.function(arrays, options);
+                self.call.run_in(&F_RIGID_TRANSFORM_IDENTITY, &call)
+            }
+        }
+
+        static F_RIGID_TRANSFORM_IDENTITY: FunctionCell = FunctionCell::new(c"spatial.transform.rigid_transform_identity");
+
+        /// The objects of this module that hold a fit, by the reference's names.
+        pub mod objects {
+            #[allow(unused_imports)]
+            use crate::objects::{HeldFit, MethodAnswer, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, OwnValue, RuleValue};
+            use crate::runtime::{ArrayRef, Outputs};
+
+            pub(super) static ROW_ROTATION: ObjectRow = ObjectRow {
+                name: "spatial.transform.Rotation",
+                fit: Some(&super::F_ROTATION_FROM_QUAT),
+                fit_arrays: &[c"quat"],
+                fit_values: &[c"normalize", c"copy", c"scalar_first", c"device"],
+                keeps: &[c"quat"],
+                numbers: &[],
+                takes: &[c"normalize", c"copy", c"scalar_first", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_ROTATION_FROM_QUAT: ObjectRow = ObjectRow {
+                name: "spatial.transform.rotation_from_quat",
+                fit: Some(&super::F_ROTATION_FROM_QUAT),
+                fit_arrays: &[c"quat"],
+                fit_values: &[c"normalize", c"copy", c"scalar_first", c"device"],
+                keeps: &[c"quat"],
+                numbers: &[],
+                takes: &[c"normalize", c"copy", c"scalar_first", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_ROTATION_FROM_MATRIX: ObjectRow = ObjectRow {
+                name: "spatial.transform.rotation_from_matrix",
+                fit: Some(&super::F_ROTATION_FROM_MATRIX),
+                fit_arrays: &[c"matrix"],
+                fit_values: &[c"assume_valid", c"device"],
+                keeps: &[c"quat"],
+                numbers: &[],
+                takes: &[c"assume_valid", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_ROTATION_FROM_ROTVEC: ObjectRow = ObjectRow {
+                name: "spatial.transform.rotation_from_rotvec",
+                fit: Some(&super::F_ROTATION_FROM_ROTVEC),
+                fit_arrays: &[c"rotvec"],
+                fit_values: &[c"degrees", c"device"],
+                keeps: &[c"quat"],
+                numbers: &[],
+                takes: &[c"degrees", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_ROTATION_FROM_MRP: ObjectRow = ObjectRow {
+                name: "spatial.transform.rotation_from_mrp",
+                fit: Some(&super::F_ROTATION_FROM_MRP),
+                fit_arrays: &[c"mrp"],
+                fit_values: &[c"device"],
+                keeps: &[c"quat"],
+                numbers: &[],
+                takes: &[c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_ROTATION_FROM_EULER: ObjectRow = ObjectRow {
+                name: "spatial.transform.rotation_from_euler",
+                fit: Some(&super::F_ROTATION_FROM_EULER),
+                fit_arrays: &[c"angles"],
+                fit_values: &[c"seq", c"degrees", c"device"],
+                keeps: &[c"quat"],
+                numbers: &[],
+                takes: &[c"seq", c"degrees", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_ROTATION_FROM_DAVENPORT: ObjectRow = ObjectRow {
+                name: "spatial.transform.rotation_from_davenport",
+                fit: Some(&super::F_ROTATION_FROM_DAVENPORT),
+                fit_arrays: &[c"axes", c"angles"],
+                fit_values: &[c"order", c"degrees", c"device"],
+                keeps: &[c"quat"],
+                numbers: &[],
+                takes: &[c"order", c"degrees", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_ROTATION_CONCATENATE: ObjectRow = ObjectRow {
+                name: "spatial.transform.rotation_concatenate",
+                fit: Some(&super::F_ROTATION_CONCATENATE),
+                fit_arrays: &[c"rotations"],
+                fit_values: &[c"device"],
+                keeps: &[c"quat"],
+                numbers: &[],
+                takes: &[c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_ROTATION_IDENTITY: ObjectRow = ObjectRow {
+                name: "spatial.transform.rotation_identity",
+                fit: Some(&super::F_ROTATION_IDENTITY),
+                fit_arrays: &[c"shape"],
+                fit_values: &[c"num", c"device"],
+                keeps: &[c"quat"],
+                numbers: &[],
+                takes: &[c"num", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_ROTATION_RANDOM: ObjectRow = ObjectRow {
+                name: "spatial.transform.rotation_random",
+                fit: Some(&super::F_ROTATION_RANDOM),
+                fit_arrays: &[c"shape"],
+                fit_values: &[c"num", c"rng", c"device"],
+                keeps: &[c"quat"],
+                numbers: &[],
+                takes: &[c"num", c"rng", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_ROTATION_CREATE_GROUP: ObjectRow = ObjectRow {
+                name: "spatial.transform.rotation_create_group",
+                fit: Some(&super::F_ROTATION_CREATE_GROUP),
+                fit_arrays: &[],
+                fit_values: &[c"group", c"axis", c"device"],
+                keeps: &[c"quat"],
+                numbers: &[],
+                takes: &[c"group", c"axis", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_SLERP: ObjectRow = ObjectRow {
+                name: "spatial.transform.Slerp",
+                fit: None,
+                fit_arrays: &[],
+                fit_values: &[],
+                keeps: &[],
+                numbers: &[],
+                takes: &[c"device"],
+                holds: &[c"times", c"rotations", c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_ROTATIONSPLINE: ObjectRow = ObjectRow {
+                name: "spatial.transform.RotationSpline",
+                fit: Some(&super::F_ROTATION_SPLINE),
+                fit_arrays: &[c"times", c"rotations"],
+                fit_values: &[c"device"],
+                keeps: &[c"coeff"],
+                numbers: &[],
+                takes: &[c"device"],
+                holds: &[c"times", c"rotations", c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_RIGIDTRANSFORM: ObjectRow = ObjectRow {
+                name: "spatial.transform.RigidTransform",
+                fit: Some(&super::F_RIGID_TRANSFORM_FROM_MATRIX),
+                fit_arrays: &[c"matrix"],
+                fit_values: &[c"normalize", c"copy", c"device"],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                takes: &[c"normalize", c"copy", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_RIGID_TRANSFORM_FROM_MATRIX: ObjectRow = ObjectRow {
+                name: "spatial.transform.rigid_transform_from_matrix",
+                fit: Some(&super::F_RIGID_TRANSFORM_FROM_MATRIX),
+                fit_arrays: &[c"matrix"],
+                fit_values: &[c"normalize", c"copy", c"device"],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                takes: &[c"normalize", c"copy", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_RIGID_TRANSFORM_FROM_ROTATION: ObjectRow = ObjectRow {
+                name: "spatial.transform.rigid_transform_from_rotation",
+                fit: Some(&super::F_RIGID_TRANSFORM_FROM_ROTATION),
+                fit_arrays: &[c"rotation"],
+                fit_values: &[c"device"],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                takes: &[c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_RIGID_TRANSFORM_FROM_TRANSLATION: ObjectRow = ObjectRow {
+                name: "spatial.transform.rigid_transform_from_translation",
+                fit: Some(&super::F_RIGID_TRANSFORM_FROM_TRANSLATION),
+                fit_arrays: &[c"translation"],
+                fit_values: &[c"device"],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                takes: &[c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_RIGID_TRANSFORM_FROM_COMPONENTS: ObjectRow = ObjectRow {
+                name: "spatial.transform.rigid_transform_from_components",
+                fit: Some(&super::F_RIGID_TRANSFORM_FROM_COMPONENTS),
+                fit_arrays: &[c"translation", c"rotation"],
+                fit_values: &[c"device"],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                takes: &[c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_RIGID_TRANSFORM_FROM_EXP_COORDS: ObjectRow = ObjectRow {
+                name: "spatial.transform.rigid_transform_from_exp_coords",
+                fit: Some(&super::F_RIGID_TRANSFORM_FROM_EXP_COORDS),
+                fit_arrays: &[c"exp_coords"],
+                fit_values: &[c"device"],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                takes: &[c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_RIGID_TRANSFORM_FROM_DUAL_QUAT: ObjectRow = ObjectRow {
+                name: "spatial.transform.rigid_transform_from_dual_quat",
+                fit: Some(&super::F_RIGID_TRANSFORM_FROM_DUAL_QUAT),
+                fit_arrays: &[c"dual_quat"],
+                fit_values: &[c"scalar_first", c"device"],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                takes: &[c"scalar_first", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_RIGID_TRANSFORM_CONCATENATE: ObjectRow = ObjectRow {
+                name: "spatial.transform.rigid_transform_concatenate",
+                fit: Some(&super::F_RIGID_TRANSFORM_CONCATENATE),
+                fit_arrays: &[c"transforms"],
+                fit_values: &[c"device"],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                takes: &[c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            pub(super) static ROW_RIGID_TRANSFORM_IDENTITY: ObjectRow = ObjectRow {
+                name: "spatial.transform.rigid_transform_identity",
+                fit: Some(&super::F_RIGID_TRANSFORM_IDENTITY),
+                fit_arrays: &[c"shape"],
+                fit_values: &[c"num", c"device"],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                takes: &[c"num", c"device"],
+                holds: &[c"device"],
+                defaults: &[],
+            };
+
+            /// Rotations in three dimensions, SciPy's Rotation: one, or an array of them. It holds quat, their quaternions (x, y, z, w) of unit length, and is taken wherever a function of this module takes rotations. Example: Rotation.from_euler('z', 90, degrees=True).apply([1, 0, 0]) is [0, 1, 0].
+            ///
+            /// Its core name is `spatial.transform.Rotation`.
+            #[derive(Clone, Debug)]
+            pub struct Rotation<'a>(HeldFit<'a>);
+
+            impl<'a> From<HeldFit<'a>> for Rotation<'a> {
+                fn from(held: HeldFit<'a>) -> Self {
+                    Rotation(held)
+                }
+            }
+
+            impl<'a> MethodAnswer<'a> for Rotation<'a> {
+                fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                    Rotation(held)
+                }
+            }
+
+            impl<'a> Rotation<'a> {
+                /// Its construction: the arrays here, `normalize`, `copy`, `scalar_first`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+                pub fn builder(quat: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, Rotation<'a>> {
+                    let mut builder = ObjectBuilder::new(&ROW_ROTATION);
+                    builder = builder.lend(c"quat", quat.into());
+                    builder
+                }
+
+                /// What it holds: its fit's outputs and the arguments its methods take.
+                pub fn held(&self) -> &HeldFit<'a> {
+                    &self.0
+                }
+
+                /// [`super::rotation_as_quat`] with what the object holds, its own `canonical`, `scalar_first` by name: run it with `.call()`.
+                pub fn as_quat(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_ROTATION_AS_QUAT, &self.0)
+                }
+
+                /// [`super::rotation_as_matrix`] with what the object holds: run it with `.call()`.
+                pub fn as_matrix(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_ROTATION_AS_MATRIX, &self.0)
+                }
+
+                /// [`super::rotation_as_rotvec`] with what the object holds, its own `degrees` by name: run it with `.call()`.
+                pub fn as_rotvec(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_ROTATION_AS_ROTVEC, &self.0)
+                }
+
+                /// [`super::rotation_as_mrp`] with what the object holds: run it with `.call()`.
+                pub fn as_mrp(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_ROTATION_AS_MRP, &self.0)
+                }
+
+                /// [`super::rotation_as_euler`] with what the object holds, its own `seq`, `degrees`, `suppress_warnings` by name: run it with `.call()`.
+                pub fn as_euler(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_ROTATION_AS_EULER, &self.0)
+                }
+
+                /// [`super::rotation_as_davenport`] with what the object holds, its own `order`, `degrees`, `suppress_warnings` by name: run it with `.call()`.
+                pub fn as_davenport(&self, axes: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_ROTATION_AS_DAVENPORT, &self.0).lend(c"axes", axes.into())
+                }
+
+                /// [`super::rotation_multiply`] with what the object holds; it answers another [`Rotation`]: run it with `.call()`.
+                pub fn multiply(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Rotation<'a>> {
+                    MethodCall::new(&M_ROTATION_MULTIPLY, &self.0).lend(c"other", other.into())
+                }
+
+                /// [`super::rotation_power`] with what the object holds, its own `n` by name; it answers another [`Rotation`]: run it with `.call()`.
+                pub fn power(&self) -> MethodCall<'a, Rotation<'a>> {
+                    MethodCall::new(&M_ROTATION_POWER, &self.0)
+                }
+
+                /// [`super::rotation_inv`] with what the object holds; it answers another [`Rotation`]: run it with `.call()`.
+                pub fn inv(&self) -> MethodCall<'a, Rotation<'a>> {
+                    MethodCall::new(&M_ROTATION_INV, &self.0)
+                }
+
+                /// [`super::rotation_magnitude`] with what the object holds: run it with `.call()`.
+                pub fn magnitude(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_ROTATION_MAGNITUDE, &self.0)
+                }
+
+                /// [`super::rotation_approx_equal`] with what the object holds, its own `atol`, `degrees` by name: run it with `.call()`.
+                pub fn approx_equal(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_ROTATION_APPROX_EQUAL, &self.0).lend(c"other", other.into())
+                }
+
+                /// [`super::rotation_apply`] with what the object holds, its own `inverse` by name: run it with `.call()`.
+                pub fn apply(&self, vectors: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_ROTATION_APPLY, &self.0).lend(c"vectors", vectors.into())
+                }
+
+                /// [`super::rotation_mean`] with what the object holds; it answers another [`Rotation`]: run it with `.call()`.
+                pub fn mean(&self, weights: impl Into<ArrayRef<'a>>, axis: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Rotation<'a>> {
+                    MethodCall::new(&M_ROTATION_MEAN, &self.0).lend(c"weights", weights.into()).lend(c"axis", axis.into())
+                }
+
+                /// [`super::rotation_reduce`] with what the object holds; it answers another [`Rotation`]: run it with `.call()`.
+                pub fn reduce(&self, left: impl Into<ArrayRef<'a>>, right: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Rotation<'a>> {
+                    MethodCall::new(&M_ROTATION_REDUCE, &self.0).lend(c"left", left.into()).lend(c"right", right.into())
+                }
+            }
+
+            static M_ROTATION_AS_QUAT: ObjectMethod = ObjectMethod {
+                name: "as_quat",
+                cell: &super::F_ROTATION_AS_QUAT,
+                arrays: &[c"quat"],
+                values: &[c"canonical", c"scalar_first_answer", c"device"],
+                own: &[OwnValue { name: c"canonical", target: c"canonical", falls: false }, OwnValue { name: c"scalar_first", target: c"scalar_first_answer", falls: false }],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_AS_MATRIX: ObjectMethod = ObjectMethod {
+                name: "as_matrix",
+                cell: &super::F_ROTATION_AS_MATRIX,
+                arrays: &[c"quat"],
+                values: &[c"device"],
+                own: &[],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_AS_ROTVEC: ObjectMethod = ObjectMethod {
+                name: "as_rotvec",
+                cell: &super::F_ROTATION_AS_ROTVEC,
+                arrays: &[c"quat"],
+                values: &[c"degrees", c"device"],
+                own: &[OwnValue { name: c"degrees", target: c"degrees", falls: false }],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_AS_MRP: ObjectMethod = ObjectMethod {
+                name: "as_mrp",
+                cell: &super::F_ROTATION_AS_MRP,
+                arrays: &[c"quat"],
+                values: &[c"device"],
+                own: &[],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_AS_EULER: ObjectMethod = ObjectMethod {
+                name: "as_euler",
+                cell: &super::F_ROTATION_AS_EULER,
+                arrays: &[c"quat"],
+                values: &[c"seq", c"degrees", c"suppress_warnings", c"device"],
+                own: &[OwnValue { name: c"seq", target: c"seq", falls: false }, OwnValue { name: c"degrees", target: c"degrees", falls: false }, OwnValue { name: c"suppress_warnings", target: c"suppress_warnings", falls: false }],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_AS_DAVENPORT: ObjectMethod = ObjectMethod {
+                name: "as_davenport",
+                cell: &super::F_ROTATION_AS_DAVENPORT,
+                arrays: &[c"quat", c"axes"],
+                values: &[c"order", c"degrees", c"suppress_warnings", c"device"],
+                own: &[OwnValue { name: c"order", target: c"order", falls: false }, OwnValue { name: c"degrees", target: c"degrees", falls: false }, OwnValue { name: c"suppress_warnings", target: c"suppress_warnings", falls: false }],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_MULTIPLY: ObjectMethod = ObjectMethod {
+                name: "multiply",
+                cell: &super::F_ROTATION_MULTIPLY,
+                arrays: &[c"quat", c"other"],
+                values: &[c"device"],
+                own: &[],
+                answers: true,
+                sets: &[],
+                keeps: &[c"quat"],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_POWER: ObjectMethod = ObjectMethod {
+                name: "power",
+                cell: &super::F_ROTATION_POWER,
+                arrays: &[c"quat"],
+                values: &[c"n", c"device"],
+                own: &[OwnValue { name: c"n", target: c"n", falls: false }],
+                answers: true,
+                sets: &[],
+                keeps: &[c"quat"],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_INV: ObjectMethod = ObjectMethod {
+                name: "inv",
+                cell: &super::F_ROTATION_INV,
+                arrays: &[c"quat"],
+                values: &[c"device"],
+                own: &[],
+                answers: true,
+                sets: &[],
+                keeps: &[c"quat"],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_MAGNITUDE: ObjectMethod = ObjectMethod {
+                name: "magnitude",
+                cell: &super::F_ROTATION_MAGNITUDE,
+                arrays: &[c"quat"],
+                values: &[c"device"],
+                own: &[],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_APPROX_EQUAL: ObjectMethod = ObjectMethod {
+                name: "approx_equal",
+                cell: &super::F_ROTATION_APPROX_EQUAL,
+                arrays: &[c"quat", c"other"],
+                values: &[c"atol", c"degrees", c"device"],
+                own: &[OwnValue { name: c"atol", target: c"atol", falls: false }, OwnValue { name: c"degrees", target: c"degrees", falls: false }],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_APPLY: ObjectMethod = ObjectMethod {
+                name: "apply",
+                cell: &super::F_ROTATION_APPLY,
+                arrays: &[c"quat", c"vectors"],
+                values: &[c"inverse", c"device"],
+                own: &[OwnValue { name: c"inverse", target: c"inverse", falls: false }],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_MEAN: ObjectMethod = ObjectMethod {
+                name: "mean",
+                cell: &super::F_ROTATION_MEAN,
+                arrays: &[c"quat", c"weights", c"axis"],
+                values: &[c"device"],
+                own: &[],
+                answers: true,
+                sets: &[],
+                keeps: &[c"quat"],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_ROTATION_REDUCE: ObjectMethod = ObjectMethod {
+                name: "reduce",
+                cell: &super::F_ROTATION_REDUCE,
+                arrays: &[c"quat", c"left", c"right"],
+                values: &[c"device"],
+                own: &[],
+                answers: true,
+                sets: &[],
+                keeps: &[c"quat"],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            impl<'a> From<&'a Rotation<'_>> for ArrayRef<'a> {
+                fn from(object: &'a Rotation<'_>) -> Self {
+                    object.0.given(c"quat")
+                }
+            }
+
+            /// Rotations between rotations at a constant rate, SciPy's Slerp(times, rotations): called with times it answers the rotations there. Example: Slerp([0, 1], Rotation.from_euler('z', [0, 90], degrees=True))(0.5) is a turn by 45 degrees.
+            ///
+            /// Its core name is `spatial.transform.Slerp`.
+            #[derive(Clone, Debug)]
+            pub struct Slerp<'a>(HeldFit<'a>);
+
+            impl<'a> From<HeldFit<'a>> for Slerp<'a> {
+                fn from(held: HeldFit<'a>) -> Self {
+                    Slerp(held)
+                }
+            }
+
+            impl<'a> MethodAnswer<'a> for Slerp<'a> {
+                fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                    Slerp(held)
+                }
+            }
+
+            impl<'a> Slerp<'a> {
+                /// Its construction: the arrays here, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+                pub fn builder(times: impl Into<ArrayRef<'a>>, rotations: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, Slerp<'a>> {
+                    let mut builder = ObjectBuilder::new(&ROW_SLERP);
+                    builder = builder.lend(c"times", times.into());
+                    builder = builder.lend(c"rotations", rotations.into());
+                    builder
+                }
+
+                /// What it holds: its fit's outputs and the arguments its methods take.
+                pub fn held(&self) -> &HeldFit<'a> {
+                    &self.0
+                }
+
+                /// [`super::slerp`] with what the object holds; it answers another [`Rotation`]: run it with `.call()`.
+                pub fn at(&self, times: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Rotation<'a>> {
+                    MethodCall::new(&M_SLERP_AT, &self.0).lend(c"t", times.into())
+                }
+            }
+
+            static M_SLERP_AT: ObjectMethod = ObjectMethod {
+                name: "at",
+                cell: &super::F_SLERP,
+                arrays: &[c"times", c"rotations", c"t"],
+                values: &[c"device"],
+                own: &[],
+                answers: true,
+                sets: &[],
+                keeps: &[c"quat"],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            /// A smooth curve through rotations, SciPy's RotationSpline(times, rotations): called with times it answers the rotations there (a Rotation in Python, their quaternions elsewhere), with order=1 the angular rates and with order=2 the angular accelerations.
+            ///
+            /// Its core name is `spatial.transform.RotationSpline`.
+            #[derive(Clone, Debug)]
+            pub struct RotationSpline<'a>(HeldFit<'a>);
+
+            impl<'a> From<HeldFit<'a>> for RotationSpline<'a> {
+                fn from(held: HeldFit<'a>) -> Self {
+                    RotationSpline(held)
+                }
+            }
+
+            impl<'a> MethodAnswer<'a> for RotationSpline<'a> {
+                fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                    RotationSpline(held)
+                }
+            }
+
+            impl<'a> RotationSpline<'a> {
+                /// Its construction: the arrays here, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+                pub fn builder(times: impl Into<ArrayRef<'a>>, rotations: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, RotationSpline<'a>> {
+                    let mut builder = ObjectBuilder::new(&ROW_ROTATIONSPLINE);
+                    builder = builder.lend(c"times", times.into());
+                    builder = builder.lend(c"rotations", rotations.into());
+                    builder
+                }
+
+                /// What it holds: its fit's outputs and the arguments its methods take.
+                pub fn held(&self) -> &HeldFit<'a> {
+                    &self.0
+                }
+
+                /// [`super::rotation_spline_evaluate`] with what the object holds, its own `order` by name: run it with `.call()`.
+                pub fn at(&self, times: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_ROTATIONSPLINE_AT, &self.0).lend(c"t", times.into())
+                }
+            }
+
+            static M_ROTATIONSPLINE_AT: ObjectMethod = ObjectMethod {
+                name: "at",
+                cell: &super::F_ROTATION_SPLINE_EVALUATE,
+                arrays: &[c"times", c"rotations", c"coeff", c"t"],
+                values: &[c"order", c"device"],
+                own: &[OwnValue { name: c"order", target: c"order", falls: false }],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            /// Rotations followed by translations, SciPy's RigidTransform: one, or an array of them. It holds matrix, their (4, 4) matrices. Example: RigidTransform.from_translation([1, 2, 3]).apply([0, 0, 0]) is [1, 2, 3].
+            ///
+            /// Its core name is `spatial.transform.RigidTransform`.
+            #[derive(Clone, Debug)]
+            pub struct RigidTransform<'a>(HeldFit<'a>);
+
+            impl<'a> From<HeldFit<'a>> for RigidTransform<'a> {
+                fn from(held: HeldFit<'a>) -> Self {
+                    RigidTransform(held)
+                }
+            }
+
+            impl<'a> MethodAnswer<'a> for RigidTransform<'a> {
+                fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                    RigidTransform(held)
+                }
+            }
+
+            impl<'a> RigidTransform<'a> {
+                /// Its construction: the arrays here, `normalize`, `copy`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+                pub fn builder(matrix: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, RigidTransform<'a>> {
+                    let mut builder = ObjectBuilder::new(&ROW_RIGIDTRANSFORM);
+                    builder = builder.lend(c"matrix", matrix.into());
+                    builder
+                }
+
+                /// What it holds: its fit's outputs and the arguments its methods take.
+                pub fn held(&self) -> &HeldFit<'a> {
+                    &self.0
+                }
+
+                /// [`super::rigid_transform_as_exp_coords`] with what the object holds: run it with `.call()`.
+                pub fn as_exp_coords(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_RIGIDTRANSFORM_AS_EXP_COORDS, &self.0)
+                }
+
+                /// [`super::rigid_transform_as_dual_quat`] with what the object holds, its own `scalar_first` by name: run it with `.call()`.
+                pub fn as_dual_quat(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_RIGIDTRANSFORM_AS_DUAL_QUAT, &self.0)
+                }
+
+                /// [`super::rigid_transform_as_components`] with what the object holds: run it with `.call()`.
+                pub fn as_components(&self) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_RIGIDTRANSFORM_AS_COMPONENTS, &self.0)
+                }
+
+                /// [`super::rigid_transform_multiply`] with what the object holds; it answers another [`RigidTransform`]: run it with `.call()`.
+                pub fn multiply(&self, other: impl Into<ArrayRef<'a>>) -> MethodCall<'a, RigidTransform<'a>> {
+                    MethodCall::new(&M_RIGIDTRANSFORM_MULTIPLY, &self.0).lend(c"other", other.into())
+                }
+
+                /// [`super::rigid_transform_power`] with what the object holds, its own `n` by name; it answers another [`RigidTransform`]: run it with `.call()`.
+                pub fn power(&self) -> MethodCall<'a, RigidTransform<'a>> {
+                    MethodCall::new(&M_RIGIDTRANSFORM_POWER, &self.0)
+                }
+
+                /// [`super::rigid_transform_inv`] with what the object holds; it answers another [`RigidTransform`]: run it with `.call()`.
+                pub fn inv(&self) -> MethodCall<'a, RigidTransform<'a>> {
+                    MethodCall::new(&M_RIGIDTRANSFORM_INV, &self.0)
+                }
+
+                /// [`super::rigid_transform_apply`] with what the object holds, its own `inverse` by name: run it with `.call()`.
+                pub fn apply(&self, vector: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                    MethodCall::new(&M_RIGIDTRANSFORM_APPLY, &self.0).lend(c"vector", vector.into())
+                }
+
+                /// [`super::rigid_transform_mean`] with what the object holds; it answers another [`RigidTransform`]: run it with `.call()`.
+                pub fn mean(&self, weights: impl Into<ArrayRef<'a>>, axis: impl Into<ArrayRef<'a>>) -> MethodCall<'a, RigidTransform<'a>> {
+                    MethodCall::new(&M_RIGIDTRANSFORM_MEAN, &self.0).lend(c"weights", weights.into()).lend(c"axis", axis.into())
+                }
+            }
+
+            static M_RIGIDTRANSFORM_AS_EXP_COORDS: ObjectMethod = ObjectMethod {
+                name: "as_exp_coords",
+                cell: &super::F_RIGID_TRANSFORM_AS_EXP_COORDS,
+                arrays: &[c"matrix"],
+                values: &[c"device"],
+                own: &[],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_RIGIDTRANSFORM_AS_DUAL_QUAT: ObjectMethod = ObjectMethod {
+                name: "as_dual_quat",
+                cell: &super::F_RIGID_TRANSFORM_AS_DUAL_QUAT,
+                arrays: &[c"matrix"],
+                values: &[c"scalar_first", c"device"],
+                own: &[OwnValue { name: c"scalar_first", target: c"scalar_first", falls: false }],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_RIGIDTRANSFORM_AS_COMPONENTS: ObjectMethod = ObjectMethod {
+                name: "as_components",
+                cell: &super::F_RIGID_TRANSFORM_AS_COMPONENTS,
+                arrays: &[c"matrix"],
+                values: &[c"device"],
+                own: &[],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_RIGIDTRANSFORM_MULTIPLY: ObjectMethod = ObjectMethod {
+                name: "multiply",
+                cell: &super::F_RIGID_TRANSFORM_MULTIPLY,
+                arrays: &[c"matrix", c"other"],
+                values: &[c"device"],
+                own: &[],
+                answers: true,
+                sets: &[],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_RIGIDTRANSFORM_POWER: ObjectMethod = ObjectMethod {
+                name: "power",
+                cell: &super::F_RIGID_TRANSFORM_POWER,
+                arrays: &[c"matrix"],
+                values: &[c"n", c"device"],
+                own: &[OwnValue { name: c"n", target: c"n", falls: false }],
+                answers: true,
+                sets: &[],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_RIGIDTRANSFORM_INV: ObjectMethod = ObjectMethod {
+                name: "inv",
+                cell: &super::F_RIGID_TRANSFORM_INV,
+                arrays: &[c"matrix"],
+                values: &[c"device"],
+                own: &[],
+                answers: true,
+                sets: &[],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_RIGIDTRANSFORM_APPLY: ObjectMethod = ObjectMethod {
+                name: "apply",
+                cell: &super::F_RIGID_TRANSFORM_APPLY,
+                arrays: &[c"matrix", c"vector"],
+                values: &[c"inverse", c"device"],
+                own: &[OwnValue { name: c"inverse", target: c"inverse", falls: false }],
+                answers: false,
+                sets: &[],
+                keeps: &[],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            static M_RIGIDTRANSFORM_MEAN: ObjectMethod = ObjectMethod {
+                name: "mean",
+                cell: &super::F_RIGID_TRANSFORM_MEAN,
+                arrays: &[c"matrix", c"weights", c"axis"],
+                values: &[c"device"],
+                own: &[],
+                answers: true,
+                sets: &[],
+                keeps: &[c"matrix"],
+                numbers: &[],
+                replaces: &[],
+                drops: &[],
+            };
+
+            impl<'a> From<&'a RigidTransform<'_>> for ArrayRef<'a> {
+                fn from(object: &'a RigidTransform<'_>) -> Self {
+                    object.0.given(c"matrix")
+                }
+            }
+
+        }
 
     }
 

@@ -10,12 +10,12 @@ classdef UMAP < mojolearn.Model
 %     n_components: Embedding dimension (int, default 2).
 %     min_dist: Minimum distance between embedded points (float, default 0.1).
 %     spread: Scale of the embedded points (float, default 1.0).
-%     n_epochs: Optimization epochs; None picks 500 for small and 200 for large data (int|None, default null).
+%     n_epochs: Optimization epochs of the fit; None runs 500 for at most 10,000 rows and 200 above, and 200 more with densmap=True. transform refines new rows for a third of the given epochs, and for 100 with None (int|None, default null).
 %     random_state: Seed of the layout. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     set_op_mix_ratio: Mix of fuzzy union (1) and intersection (0) (float, default 1.0).
 %     local_connectivity: Number of nearest neighbors assumed connected (float, default 1.0).
 %     metric: Distance metric of the neighbor graph (str, default "euclidean").
-%     init: Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array (str|array, default "spectral").
+%     init: Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row (str|array, default "spectral").
 %     learning_rate: Initial learning rate of the layout (float, default 1.0).
 %     repulsion_strength: Weight of the negative samples (float, default 1.0).
 %     negative_sample_rate: Negative samples per positive sample (int, default 5).
@@ -23,16 +23,22 @@ classdef UMAP < mojolearn.Model
 %     b: Curve parameter b; None fits it from min_dist and spread (float|None, default null).
 %     metric_kwds: Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0) (dict|None, default null).
 %     target_n_neighbors: Neighbors of the target graph; -1 uses `n_neighbors` (int, default -1).
-%     target_metric: Metric of a supervised target: 'categorical', 'l2' or 'euclidean' (str, default "categorical").
+%     target_metric: How a supervised fit reads y. 'categorical': y holds one label per row, the label -1 marking an unlabeled row; an edge between two different labels is weakened by exp(-2.5 / (1 - target_weight)), and one with an unlabeled end by exp(-1). 'ordinal' and 'count': y holds one number per row, and an edge is weakened by exp(-2.5 d / (1 - target_weight)) with d the distance of its two numbers, on a scale where the least and the greatest value of y are 2 apart: their difference for 'ordinal', and for 'count' (whole numbers from 0 up) the sum of the Poisson log probabilities between them at the mean of y. Any other name: y is continuous, one row of numbers per sample, and a neighbor graph over y in that metric is intersected with the graph of X at target_weight: 'euclidean' ('l2'), 'manhattan' ('l1', 'cityblock', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity', 'infinity'), 'minkowski', 'sqeuclidean' or 'cosine' (str, default "categorical").
+%     target_metric_kwds: Keyword arguments of target_metric; only {'p': value} with target_metric='minkowski' (p > 0, default 2.0) (dict|None, default null).
 %     target_weight: Weight of the target in the graph, in [0, 1] (float, default 0.5).
-%     densmap: densMAP is not implemented; only False is accepted (bool, default false).
-%     output_metric: Metric of the embedding space; only 'euclidean' (or 'l2') (str, default "euclidean").
+%     densmap: densMAP: with True the layout also preserves local density, by adding to the objective the correlation between the logarithms of each row's local radius in the input space and in the embedding (Narayan, Berger and Cho, 2021). The term is carried by the last dens_frac of the epochs at the weight dens_lambda; with n_epochs=None the layout runs 200 more epochs. The same seed gives the same embedding on every device. A model fitted with densmap=True does not transform new rows (bool, default false).
+%     dens_lambda: densMAP: the weight of the density term, 0 or more; a larger value preserves density at the expense of the UMAP objective. Read only with densmap=True (float, default 2.0).
+%     dens_frac: densMAP: the fraction of the epochs, counted from the end, whose objective carries the density term, in [0, 1]; the epochs before them optimize the UMAP objective alone. Read only with densmap=True (float, default 0.3).
+%     dens_var_shift: densMAP: a small number added to the variance of the embedding's log radii in the density term, 0 or more, which keeps the term finite when the radii barely differ (float, default 0.1).
+%     output_dens: With True the fit also computes the local radius of every row in the input space and in the embedding, read as rad_orig_ and rad_emb_ after the fit; it can be used with densmap=False to measure the density an ordinary UMAP embedding kept. In Python fit_transform then returns the tuple (embedding, rad_orig_, rad_emb_) (bool, default false).
+%     output_metric: Metric of the embedding space, whose distance and gradient the layout and transform use. Any number of components: 'euclidean' ('l2'), 'manhattan' ('l1', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity'), 'minkowski', 'seuclidean' ('standardised_euclidean'), 'wminkowski' ('weighted_minkowski'), 'mahalanobis', 'canberra', 'braycurtis', 'cosine', 'correlation', 'softmax_hellinger', 'hyperboloid', 'hellinger' (two rows whose coordinates differ in sign are at distance 0 and do not move each other) and 'symmetric_kl' (defined between rows of one sign; a layout that leaves them is refused as non-finite). A fixed number: 'haversine' (2: polar angle and azimuth in radians on the unit sphere), 'spherical_gaussian_energy' (3), 'diagonal_gaussian_energy' (4) and 'gaussian_energy' (5: a mean, two variances and an angle). The start of the layout lies in [0, 10] in each component (see init). densmap=True takes 'euclidean' only (str, default "euclidean").
+%     output_metric_kwds: Keyword arguments of output_metric: 'p' (default 2.0) for 'minkowski' and 'wminkowski', 'w' (one weight per component) for 'wminkowski', 'sigma' (one variance per component) for 'seuclidean', 'vinv' (the inverse covariance, n_components x n_components) for 'mahalanobis', 'z' (default 1e-11, added to every coordinate) for 'symmetric_kl'. The arrays may be left out with n_components=2 only, where they are ones and the identity (dict|None, default null).
 %     neighbors: 'exact' neighbor search, or 'ivf' (approximate, euclidean only) (str, default "exact").
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %   Methods: get_feature_names_out
-%   Fitted attributes (properties): embedding_, n_raw_data, a_, b_, n_n_neighbors, n_knn_indices, n_knn_dists, n_sigmas, n_rhos, n_features_in_, input_copied_, graph_
+%   Fitted attributes (properties): embedding_, n_raw_data, a_, b_, n_n_neighbors, n_knn_indices, n_knn_dists, n_sigmas, n_rhos, rad_orig_, rad_emb_, n_features_in_, input_copied_, graph_
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 
@@ -46,6 +52,8 @@ classdef UMAP < mojolearn.Model
         n_knn_dists  % The distances to the neighbors in _knn_indices under the fit's metric, a float32 array of shape (n_samples, n_neighbors), each row ascending from 0 (umap-learn's _knn_dists). Raises AttributeError for a model fitted from a supplied graph or on one row, as _knn_indices. Its core name is `_knn_dists`.
         n_sigmas  % The bandwidth of each training row from the smooth k-nearest-neighbor search: the sigma at which the row's memberships exp(-(d - rho) / sigma) over its other neighbors sum to log2(n_neighbors), a float32 array of shape (n_samples,) (umap-learn's _sigmas). Taken from the data's graph, before a supervised target is mixed in. Raises AttributeError for a model fitted from a supplied graph or on one row, as _knn_indices. Its core name is `_sigmas`.
         n_rhos  % The local connectivity distance of each training row: the local_connectivity-th smallest positive distance among its neighbors, interpolated between two of them for a fractional local_connectivity, a float32 array of shape (n_samples,) (umap-learn's _rhos). Taken from the data's graph, before a supervised target is mixed in. Raises AttributeError for a model fitted from a supplied graph or on one row, as _knn_indices. Its core name is `_rhos`.
+        rad_orig_  % The logarithm of each training row's local radius in the input space, a float32 array of shape (n_samples,): the mean of the squared distances to the row's graph neighbors, weighted by their memberships, plus 1e-8. A neighbor whose membership is below the largest one over the number of epochs is left out (over the default number when 10 or fewer are asked), as in the layout. NaN for a row without a neighbor. Set only by a fit with output_dens=True; AttributeError otherwise.
+        rad_emb_  % The logarithm of each training row's local radius in the embedding, a float32 array of shape (n_samples,), from the embedding's own nearest-neighbor graph with the n_neighbors the fit used: the mean of the distances (not squared, as in umap-learn) to the row's graph neighbors, weighted by their memberships, plus 1e-8. NaN for a row without a neighbor. Set only by a fit with output_dens=True; AttributeError otherwise.
         n_features_in_  % Number of features seen during `fit`.
         input_copied_  % Whether X had to be copied to C-order float32.
         graph_  % The fuzzy simplicial set of the training rows in CSR form (data, indices, indptr).
@@ -90,6 +98,14 @@ classdef UMAP < mojolearn.Model
 
         function v = get.n_rhos(obj)
             v = obj.attribute('_rhos');
+        end
+
+        function v = get.rad_orig_(obj)
+            v = obj.attribute('rad_orig_');
+        end
+
+        function v = get.rad_emb_(obj)
+            v = obj.attribute('rad_emb_');
         end
 
         function v = get.n_features_in_(obj)

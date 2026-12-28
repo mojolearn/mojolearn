@@ -27,7 +27,10 @@ Tags:
     only); i0 output words, i1 kind, i2 / i3 a's O / R, i4 / i5 b's, i6 /
     i7 1 when a / b has the output's shape.
   IMP_TAG_EXPAND 194: saved p11 the reduction descriptor over the upstream,
-    p7 the fold partials (R > 64 only); i2 O (the source's words), i3 R.
+    p7 the fold partials (R > 64 only); i10 O (the source's words), i11 R;
+    and what an in-place write asks (tape.mojo `Tape._expansion`): p0 the
+    words it was read from, i0 the first one's place, p1 the view record it
+    was read by, i1 .. i8 its strides (0 along a repeated axis).
   IMP_TAG_ARGMAX 195: saved i1 the output form; no gradient.
   IMP_TAG_PAD 196: saved p11 the VJP descriptor, i0 the source's words.
   IMP_TAG_CUMSUM 197: saved p10 the scan scratch (dummy for one leaf); i1
@@ -69,7 +72,7 @@ from autograd.spectral_api import SpectralRules
 from autograd.import_ops import (
     OP_IMP_UNARY_FWD, OP_IMP_UNARY_VJP, OP_IMP_BIN_FWD, OP_IMP_BIN_VJP, OP_IMP_ARGMAX,
     OP_IMP_PAD, OP_IMP_PAD_VJP, OP_IMP_SCAN_TOTALS, OP_IMP_SCAN_FINAL, OP_IMP_FLAT_IDS,
-    IMP_WHERE, IMP_UNARY_LAST, IMP_BINARY_LAST, IMP_SCAN_LEAF,
+    IMP_WHERE, IMP_UNARY_LAST, IMP_BINARY_LAST, IMP_SCAN_LEAF, IMP_TAG_EXPAND,
     IMP_ARGMAX_INT32, IMP_ARGMAX_FLOAT, unary_has_gradient, binary_has_gradient,
 )
 from autograd.import_ops import IMP_RECIPROCAL, IMP_POW, IMP_PRELU  # (audit of lane w1009: `ImportRules.reads`)
@@ -78,7 +81,7 @@ comptime IMP_TAG_FIRST = 192
 comptime IMP_TAG_LAST = 207
 comptime IMP_TAG_UNARY = 192
 comptime IMP_TAG_BINARY = 193
-comptime IMP_TAG_EXPAND = 194
+# (194, expand's, is import_ops.mojo's IMP_TAG_EXPAND: the tape reads it too)
 comptime IMP_TAG_ARGMAX = 195
 comptime IMP_TAG_PAD = 196
 comptime IMP_TAG_CUMSUM = 197
@@ -367,11 +370,18 @@ def imp_expand[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, dims: List[Int]) r
     """x broadcast to the NumPy broadcast of its shape and `dims` (ONNX
     Expand): one OP_RN_COPY_STRIDED launch with zero strides on the
     broadcast axes, the source words copied. Its gradient sums the upstream
-    over the broadcast axes (order (F))."""
+    over the broadcast axes (order (F)).
+
+    PyTorch has the answer as a view of x whose repeated elements are one word:
+    a write of it in place is refused unless it is a fill, a write of a slice of
+    it whose elements are distinct words is x's, a reshape of it that is no view
+    is a copy, and a write of x is seen through it (lane w1040:
+    tape.mojo `written_in_place`). An answer that repeats nothing
+    (new axes of length 1) is x reshaped, sharing its words."""
     var sx = tape.shape_of(x)
     var target = rn_shape(dims, "expand")
     var so = rn_broadcast(sx, target)
-    if so.same(sx):
+    if so.count() == sx.count():
         return tape.view_nd(ex, x, so)
     var xo = tape.operand_nd(ex, x)
     var xs = xo[3].copy()
@@ -388,8 +398,19 @@ def imp_expand[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, dims: List[Int]) r
     var saved = Args()
     var O = sx.count()
     var R = count // O
-    saved.i2 = O
-    saved.i3 = R
+    saved.p0 = xo[0]
+    saved.p1 = desc
+    saved.i0 = xo[1]
+    saved.i1 = st[0]
+    saved.i2 = st[1]
+    saved.i3 = st[2]
+    saved.i4 = st[3]
+    saved.i5 = st[4]
+    saved.i6 = st[5]
+    saved.i7 = st[6]
+    saved.i8 = st[7]
+    saved.i10 = O
+    saved.i11 = R
     if tape.is_recording():
         saved.p11 = tape.descriptor(ex, _reduce_words(sx, so))
         if _blocks(R) > 1:
@@ -796,7 +817,7 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
                 return
             _binary_vjp(ex, saved, output, upstream, gradients)
         elif tag == IMP_TAG_EXPAND:
-            _fold_into(ex, upstream, gradients[0], saved.p11, saved.p7, saved.i2, saved.i3)
+            _fold_into(ex, upstream, gradients[0], saved.p11, saved.p7, saved.i10, saved.i11)
         elif tag == IMP_TAG_ARGMAX:
             return
         elif tag == IMP_TAG_PAD:

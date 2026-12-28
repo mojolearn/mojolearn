@@ -35,11 +35,13 @@ from signal.mt_cross import (
 )
 from signal.cross_entry import (
     CrossWords, CrossCall, cross_layout_check, cross_csd_decode, cross_tfr_decode, cross_jackknife_decode,
-    cross_covariances_decode, cross_window, cross_mt_request, cross_lambdas, cross_finish, tfr_times_out,
+    cross_covariances_decode, cross_covariances_told, cross_window, cross_mt_request, cross_lambdas, cross_finish, tfr_times_out,
     tfr_time_index, tfr_result_words, tfr_result_elements, cross_size, CROSS_SIZE_OP, CROSS_OP_CSD, CROSS_OP_COHERENCE, CROSS_OP_TFR, CROSS_OP_JACKKNIFE,
     CROSS_DTYPE,
 )
 from signal.device.csp_device import csp_covariances_device
+from core.result_array import ResultArray
+from core.result_store import result_mint
 
 comptime _TPB = 256
 
@@ -410,7 +412,8 @@ def _cross_lent(ctx: DeviceContext, operation: Int, w: CrossWords, result: Int) 
         var c = cross_covariances_decode(w)
         c.there = 1
         c.out = answers.stay(c.out, "covmats", FN_F32, [c.epochs, c.channels, c.channels], 2, c.there)
-        csp_covariances_device(ctx, c.x, c.epochs, c.channels, c.n_times, c.estimator, c.out, c.there)
+        cross_covariances_told(csp_covariances_device(ctx, c.x, c.epochs, c.channels, c.n_times, c.estimator, c.out, c.there),
+                               answers.fields)
     return answers.mint()
 
 
@@ -436,7 +439,11 @@ def signal_cross_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             cross_jackknife_device(ctx, cross_jackknife_decode(w), result)
         else:
             var c = cross_covariances_decode(w)
-            csp_covariances_device(ctx, c.x, c.epochs, c.channels, c.n_times, c.estimator, c.out)
+            var fields = List[ResultArray]()
+            cross_covariances_told(csp_covariances_device(ctx, c.x, c.epochs, c.channels, c.n_times, c.estimator, c.out),
+                                   fields)
+            if len(fields) > 0:
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = result_mint(-1, fields^)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

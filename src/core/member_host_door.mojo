@@ -179,7 +179,7 @@ from core.admitted_input import admitted_cast_f32
 from core.admitted_refusals import meta_nonfinite_member  # lane w4-core-owed: a META fit's nested finite proof
 from core.member_admit_words import member_value_error_finite
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_Y_UNTESTED, MEMBER_HOME_HANDOFF
-from core.meta_words import META_ITERIMP
+from core.meta_words import META_ITERIMP, META_RFE_CLASSIFIER  # (the schema's kind word of RFE and the selectors like it)
 from core.meta_words import META_MULTI_CLASSIFIER  # w520-s2-audit: MultiOutputClassifier.partial_fit's labels
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
 from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
@@ -211,10 +211,13 @@ from core.seam_door_family import seam_outlier_label_block, seam_prep_target_spl
 from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
-from core.member_label_one import member_label_one_at, member_label_words  # the linear classifiers' `scoring`
-from core.member_score_labels import member_score_numbers  # their `score` of labels the fit did not see (lane w999)
-from core.msel_scorer_words import msel_scorer_code, msel_scorer_regression, msel_scorer_row, SCORER_ACCURACY
-from core.meta_words import META_PIPE_CLASSIFIER  # `_final_step_scorer`
+# the linear classifiers' `scoring`; a lent list of words read (`member_label_words_read`)
+from core.member_label_one import member_label_one_at, member_label_words, member_label_words_read
+from core.member_score_labels import member_final_scorer, member_score_numbers  # `score` of labels the fit did not see (lane w999)
+from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
+# Pipeline.fit's stepname__keyword (`_step_fit_words`)
+from core.member_fit_keyword import member_is_pipeline, member_pipe_value_words, member_same_path, StepKeyword
+from core.meta_words import MetaStepWeights, STEP_TAKES_OPTIONS, meta_steps_words
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f32_strided
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -951,15 +954,46 @@ def _forwarded_fit_words(e: SchemaEstimator, fm: Int, record: MemberSchemaRecord
             nested_index = record.values[i].nested[0].index
     if nested_index < 0:
         raise Error("TypeError: " + e.name + ".fit() got an unexpected keyword argument '" + fwd_keys[0] + "'")
-    ref ne = schema_estimator_ref(nested_index)[]
-    var view = schema_method_view_ref(nested_index, _fit_keyword_method(ne, False, 0))
-    var readv = schema_given(view[], fwd_keys, fwd_values)  # an unknown keyword: the nested estimator's words
+    return _nested_fit_words(nested_index, fwd_keys, fwd_values)
+
+
+def _nested_fit_words(index: Int, keys: List[String], values: List[SchemaValue]) raises -> List[Float64]:
+    """The fit keywords `keys` of a nested estimator of schema `index`, read by its own fit's view, as its option words."""
+    ref ne = schema_estimator_ref(index)[]
+    var view = schema_method_view_ref(index, _fit_keyword_method(ne, False, 0))
+    var readv = schema_given(view[], keys, values)  # an unknown keyword: the nested estimator's words
     schema_check_missing(view[], readv)
     schema_check_given(view[], readv, SCHEMA_STAGE_FIT, True, SchemaAt())
     var packed = schema_words_read(view[], readv, True)
     var words = List[Float64]()
     swap(words, packed.words)
     return words^
+
+
+def _step_fit_words(record: MemberSchemaRecord, keys: List[String], values: List[SchemaValue],
+                    n: Int) raises -> List[Float64]:
+    """The keywords of a fit of the Pipeline `record` over `n` rows as the option words its member reads first
+    (core/member_fit_keyword.mojo; core/meta_words.mojo `meta_steps_words`): a step's values are packed together, by its
+    own fit's view. Empty where no step is told anything. Once per fit of a Pipeline given keywords."""
+    var given = MetaStepWeights()
+    var others = List[StepKeyword]()
+    member_pipe_value_words(record, keys, values, n, given, others)
+    var packed = List[Bool](length=len(others), fill=False)
+    for i in range(len(others)):  # small-loop(the steps' values)
+        if packed[i]:
+            continue
+        var own_keys = List[String]()
+        var own_values = List[SchemaValue]()
+        for j in range(i, len(others)):  # small-loop(those of the same step)
+            if not member_same_path(others[i].path, others[j].path):
+                continue
+            packed[j] = True
+            own_keys.append(others[j].key.copy())
+            own_values.append(others[j].value.copy())
+        var words = _nested_fit_words(others[i].index, own_keys, own_values)
+        if len(words) > 0:
+            given.give(others[i].path.copy(), STEP_TAKES_OPTIONS, words^)
+    return meta_steps_words(given, List[Int32]()) if given.count() > 0 else List[Float64]()
 
 
 def _eval_label_codes(labels: MemberLabels, mut call: MemberCall, est: String, mut held: List[Int32]) raises:
@@ -1019,22 +1053,6 @@ def _nested_stage(record: MemberSchemaRecord, stage: Int, at: SchemaAt) raises:
         # read in place (lane LOOP-SPINE: was a whole build of the nested estimator per stage per fit)
         var nested_e = schema_estimator_ref(record.nested_index[n])
         schema_check_at(nested_e[], record.nested_keys[n], record.nested_values[n], stage, True, at)
-
-
-def _final_step_scorer(plan: MemberPlan, record: MemberSchemaRecord) raises -> Int:
-    """The scorer (core/msel_scorer_words.mojo) that a Pipeline's `score` runs when its last step is a
-    LogisticRegressionCV with a `scoring`: that estimator's own score. 0 for every other state, and for the accuracy, which
-    a label the fit did not see is only a miss of. One family compare for a leaf, a few more for a Pipeline's score."""
-    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) == 0 or Int(plan.params[0]) != META_PIPE_CLASSIFIER:
-        return 0
-    var u = len(record.nested_index) - 1
-    if u < 0 or record.nested_index[u] < 0 or schema_estimator_ref(record.nested_index[u])[].name != "LogisticRegressionCV":
-        return 0
-    for k in range(len(record.nested_keys[u])):  # small-loop(the last step's named values)
-        if record.nested_keys[u][k] == "scoring" and record.nested_values[u][k].kind == SCHEMA_VALUE_TEXT:
-            var code = msel_scorer_code(record.nested_values[u][k].text, True)
-            return code if code > SCORER_ACCURACY else 0
-    return 0
 
 
 def _meta_nonfinite_refuse(error: Error, record: MemberSchemaRecord) raises:
@@ -1637,13 +1655,18 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var own_values = List[SchemaValue]()
     var fwd_words = List[Float64]()
     var fwd_at = -1
+    var step_words = List[Float64]()  # (lane w1034: a Pipeline's, the weights of its steps' fits)
     if keywords:
         # an unknown keyword is refused first, as Python's call refuses it (keywords need a named state: above); the
         # keywords are read ONCE here (the names check) and every stage and the packing reuse the reading
         # (w10-python: a fit output made after the fit, `call.keyword_output`, keeps its method's keyword view)
         var fm = _fit_keyword_method(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
         fit_at = schema_method_view_ref(named, fm)
-        if e.methods[fm].fit_keywords_of >= 0:
+        if e.methods[fm].fit_keywords_of >= 0 and member_is_pipeline(e.family, e.kind):
+            # Pipeline.fit(X, y, stepname__keyword=...): every keyword is a step's, none the method's own
+            step_words = _step_fit_words(record, fit_keys, fit_values, call.x.rows)
+            fit_read = schema_given(fit_at[], own_keys, own_values)
+        elif e.methods[fm].fit_keywords_of >= 0:
             fwd_at = e.methods[fm].options
             fwd_words = _forwarded_fit_words(e, fm, record, fit_keys, fit_values, own_keys, own_values)
             fit_read = schema_given(fit_at[], own_keys, own_values)
@@ -2199,6 +2222,11 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             options.append(Float64(len(fwd_cw)))
             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
                 options.append(fwd_cw[k])
+    if len(step_words) > 0:
+        if (call.flags & MEMBER_FIT_OPTIONS) != 0:  # (core/member_fit_arrays.mojo: some given as arrays by name too)
+            step_words.extend(member_label_words_read(MemberMatrix(call.params, call.param_count, 1, MEMBER_F64)))
+        step_words.extend(options.copy())  # (they stand first: core/meta_words.mojo `meta_told_given`)
+        options = step_words^
     if len(options) > 0:
         var one_at = member_label_one_at(plan.family, record.kind)
         if one_at > 0 and len(options) == one_at and options[one_at - 1] != 0.0:
@@ -2759,14 +2787,11 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     elif ((labels and operation == MEMBER_OP_SCORE) or (label_transform and operation == MEMBER_OP_TRANSFORM)) and (
             call.y.given()):
         member_labels_codes(record.labels[0], call.y, est, codes)
-        var scorer_at = member_label_one_at(plan.family, record.kind) - 1
-        var scorer = _final_step_scorer(plan, record) if scores else 0
-        if scorer_at > 0 and scores and len(record.fit_words) > scorer_at:
-            scorer = Int(record.fit_words[scorer_at])
+        var scorer = member_final_scorer(plan, call.state) if scores else 0
         if scorer != 0:
-            # (lane w999) LogisticRegressionCV's `scoring`, whose metric reads the labels the fit did not see too
-            # (core/member_score_labels.mojo), itself or at a Pipeline's end. One family compare for every other
-            # labelled score
+            # (lane w999) a `scoring` of LogisticRegressionCV, a search or an RFECV, whose metric reads the labels the fit did
+            # not see too (core/member_score_labels.mojo), itself or below a Pipeline, a search, an RFE or a FrozenEstimator,
+            # at any depth. One family compare for every other estimator's labelled score, one member call for a meta-estimator's
             label_numbers = member_score_numbers(record.labels[0], given_labels, codes,
                                                  msel_scorer_regression(msel_scorer_row(scorer)), est)
             call.labels_told = MemberMatrix(Int(label_numbers.unsafe_ptr()), len(label_numbers), 1, MEMBER_F64)
@@ -2788,6 +2813,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         deferred = handed or member_host_x_deferred(plan, operation) or member_host_x_deferred_kernel_svm(
             plan, operation, record.precomputed or not record.named()) or fingerprint
         call.flags |= member_host_handed_flags(plan.family) if handed else member_host_x_flags(plan.family, deferred)
+        if plan.family == MEMBER_FAMILY_ENSEMBLE and record.kind == META_RFE_CLASSIFIER and not handed:
+            call.flags |= MEMBER_X_UNTESTED  # RFE and the selectors like it test X by their estimator's tag
         if fingerprint:
             seam_ksvm_fp_admit_shape(call.x, est)
         elif (mask & MEMBER_X_AS_GIVEN) == 0:  # X AS GIVEN: the member admits it in its door's words (one AND)

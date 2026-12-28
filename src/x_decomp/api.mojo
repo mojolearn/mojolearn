@@ -14,7 +14,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.exec_trait import Exec
 from x_decomp.kit import mat_from
-from x_decomp.mcd import fast_mcd
+from x_decomp.mcd import fast_mcd, fast_mcd_groups, mcd_plan_check
 from x_decomp.lda_online import lda_online_pass
 from x_decomp.moves import (
     F64Ptr, accuracy, argmin_all, dsum_sq_host, gather, move_host, order_f, select_smallest,
@@ -429,18 +429,26 @@ def orgqr_run[E: Exec](ph: F32Ptr, pt: F32Ptr, pq: F32Ptr, m: Int, n: Int, kk: I
     E.orgqr(ph, pt, pq, m, n, kk, qc)
 
 
-def mcd_run[E: Exec](px: F32Ptr, pl: F32Ptr, pc: F32Ptr, ps: I32Ptr, pd: F32Ptr, q: List[Int]) raises:
+def mcd_run[E: Exec](px: F32Ptr, pl: F32Ptr, pc: F32Ptr, ps: F32Ptr, pd: F32Ptr, q: List[Int]) raises -> Int:
     """`mcd_py`'s typed entry: MinCovDet's fast_mcd (x_decomp/mcd.mojo) after
-    the plan checks. q = [n, d, h, seed, n_sub, n_ss, h_sub, n_trials, n_m,
-    h_m, n_best_m]."""
-    var n = q[0]
+    the plan check. Returns the searches whose determinant rose."""
+    mcd_plan_check(q)
+    return fast_mcd[E](mat_from(px, q[0], q[1]), q, pl, pc, ps, pd)
+
+
+def mcd_groups_run[E: Exec](px: F32Ptr, pl: F32Ptr, pc: F32Ptr, q: List[Int], groups: Int) raises -> Int:
+    """`fast_mcd_groups` after the plan check: the locations (groups x d) at
+    pl, the covariances (groups x d x d) at pc. Returns as `mcd_run`."""
+    mcd_plan_check(q)
     var d = q[1]
-    if n < 1 or d < 2 or n * d > 2147483647 or q[2] < 1 or q[2] > n:
-        raise Error("x_decomp: mcd needs n >= 1, d >= 2 and 1 <= h <= n")
-    if n > 500 and (q[4] < 1 or q[4] * q[5] > n or q[8] > n or q[8] < 1 or q[10] < 1):
-        raise Error("x_decomp: mcd subset plan out of range")
-    var X = mat_from(px, n, d)
-    fast_mcd[E](X, q, pl, pc, ps, pd)
+    var locs = List[Float32](length=groups * d, fill=Float32(0))
+    var covs = List[Float32](length=groups * d * d, fill=Float32(0))
+    var rose = fast_mcd_groups[E](px, q, groups, locs, covs)
+    for i in range(len(locs)):  # small-loop(one location a run)
+        pl.unsafe_store(i, locs[i])
+    for i in range(len(covs)):  # small-loop(one d x d answer a run)
+        pc.unsafe_store(i, covs[i])
+    return rose
 
 
 def lda_online_run[E: Exec](

@@ -12,22 +12,22 @@ logistic_regression_cv(..., Cs = 10, l1_ratios = "warn", fit_intercept = TRUE, c
 }
 \arguments{
 \item{Cs}{An int m: m values of C log-spaced in [1e-4, 1e4]; or the values themselves (default 10).}
-\item{l1_ratios}{The default, 'warn' (scikit-learn 1.9's), and None mean the l2 penalty, the one implemented; a list of elastic-net ratios raises NotImplementedError (default "warn").}
+\item{l1_ratios}{The elastic-net ratios to search, each in [0, 1]: 0 the l2 penalty, 1 the l1 penalty, a value between them a mix of the two; with an l1 part coefficients can be exactly 0. Every fold is fitted at each C and each ratio, and the pair with the best sum of scores is chosen, of equal ones the first (by the C's place in `Cs`, then the ratio's). The default, 'warn' (scikit-learn 1.9's), and None fit the l2 penalty alone, and the fitted tables then have no ratio axis. As in scikit-learn a list with a ratio above 0 needs solver='saga', or, for a list of ones, 'liblinear' (default "warn").}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{cv}{None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs (default NULL).}
-\item{dual}{Only False, the primal problem: as in scikit-learn, solver='lbfgs' has no dual formulation (default FALSE).}
-\item{penalty}{The default, 'deprecated' (scikit-learn 1.9's: the penalty follows l1_ratios), is the l2 penalty here, the one implemented; 'l2' names it directly (default "deprecated").}
-\item{scoring}{The default, 'warn' (scikit-learn 1.9's), None and 'accuracy' score each fold by accuracy, the one score implemented; any other scorer raises NotImplementedError (default "warn").}
-\item{solver}{'lbfgs' (the default and the one solver); scikit-learn's other solvers raise NotImplementedError (default "lbfgs").}
+\item{dual}{Only False, the primal problem. In scikit-learn solver='liblinear' alone takes True, for the l2 penalty, where the dual problem has the same solution (default FALSE).}
+\item{penalty}{The default, 'deprecated' (scikit-learn 1.9's): the penalty follows `l1_ratios`. 'l2' and 'l1' fit every path with that penalty, whatever `l1_ratios` holds; 'elasticnet' needs `l1_ratios`. As in scikit-learn 'l1' needs solver='saga' or 'liblinear', 'elasticnet' solver='saga' (default "deprecated").}
+\item{scoring}{The name of the scorer that scores each fold's held-out rows and chooses C and the ratio ('accuracy', 'neg_log_loss', 'neg_brier_score', 'balanced_accuracy', 'f1_macro', 'roc_auc', 'roc_auc_ovr', ...). `score` answers it too. The default, 'warn' (scikit-learn 1.9's), and None are the accuracy. A regression scorer ('r2', 'neg_mean_absolute_error', ...) compares the predicted labels with the true ones as numbers, as in scikit-learn. In the folds a scorer of a positive class reads the second of two classes; `score` reads the label 1, as scikit-learn's do. Sample weights are handed to the scorer; one that takes none raises TypeError with them (default "warn").}
+\item{solver}{Which penalties the fit takes, as in scikit-learn: 'lbfgs' (the default) the l2 penalty; 'liblinear' the l1 or the l2 penalty, for two classes; 'saga' any `l1_ratios`. The solution is the penalized objective's one minimizer, and this library finds it by a method of its own that draws no random numbers: L-BFGS for the l2 penalty and OWL-QN, its form for an l1 part, for the others, under 'saga' and 'liblinear' too. As in scikit-learn 'liblinear' penalizes the intercept with the coefficients, so its solution differs from the others' where an intercept is fitted; the others do not penalize it. 'newton-cg', 'newton-cholesky' and 'sag' raise NotImplementedError (default "lbfgs").}
 \item{tol}{The stopping tolerance (default 0.0001).}
 \item{max_iter}{Maximum number of L-BFGS iterations per fit (default 100).}
 \item{class_weight}{Weights per class; 'balanced' weighs classes inversely to their frequency (default NULL).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
-\item{refit}{True (the default): the C of the best mean score over the folds is chosen and the model is fitted again on all rows with it. False: no final fit; `coef_` and `intercept_` are the average over the folds of each fold's own fit at that fold's best C, and `C_` is the average of those C values (default TRUE).}
-\item{intercept_scaling}{Accepted for scikit-learn compatibility; ignored (the intercept is not penalized) (default 1.0).}
+\item{refit}{True (the default): the C and the elastic-net ratio of the best mean score over the folds are chosen and the model is fitted again on all rows with them. False: no final fit; `coef_` and `intercept_` are the average over the folds of each fold's own fit at that fold's best pair, and `C_` and `l1_ratio_` are the averages of those values (default TRUE).}
+\item{intercept_scaling}{Read by the 'liblinear' solver only, whose penalty covers the intercept as it does the coefficients: scikit-learn's intercept_scaling=1, the one value taken with that solver (another raises NotImplementedError; `LogisticRegression` takes any above 0). With any other solver it has no effect, as in scikit-learn (default 1.0).}
 \item{random_state}{Accepted for scikit-learn compatibility; unused (default NULL).}
-\item{use_legacy_attributes}{The layout of five fitted attributes. The default, 'warn' (scikit-learn 1.9's), and True: `C_` holds the C once per row of `coef_`, `l1_ratio_` is None, `scores_` and `coefs_paths_` are dicts keyed by class label and `n_iter_` has shape (1, n_folds, n_cs). False, scikit-learn 1.10's default: `C_` and `l1_ratio_` are floats, `scores_` and `n_iter_` have shape (n_folds, 1, n_cs) and `coefs_paths_` (n_folds, 1, n_cs, n_classes, n_dof), with one row in place of n_classes for two classes. The model is the same (default "warn").}
+\item{use_legacy_attributes}{The layout of five fitted attributes. The default, 'warn' (scikit-learn 1.9's), and True: `C_` and `l1_ratio_` hold their value once per row of `coef_` (`l1_ratio_` is None without an `l1_ratios` list), `scores_` and `coefs_paths_` are dicts keyed by class label and `n_iter_` has shape (1, n_folds, n_cs); with an `l1_ratios` list these three have one more axis, the ratios, after the Cs. False, scikit-learn 1.10's default: `C_` and `l1_ratio_` are floats, `scores_` and `n_iter_` have shape (n_folds, n_l1_ratios, n_cs) and `coefs_paths_` (n_folds, n_l1_ratios, n_cs, n_classes, n_dof), with one row in place of n_classes for two classes. The model is the same (default "warn").}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
@@ -36,6 +36,7 @@ logistic_regression_cv(..., Cs = 10, l1_ratios = "warn", fit_intercept = TRUE, c
 \section{Methods}{
 \describe{
 \item{\code{predict_log_proba()}}{The logarithm of predict_proba; -inf where a probability is exactly 0.}
+\item{\code{score()}}{The score of the fitted model on `X` and `y` by the scorer `scoring` names, the accuracy by default, weighted by `sample_weight`.}
 }
 }
 \examples{

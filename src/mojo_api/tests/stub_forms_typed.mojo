@@ -98,7 +98,7 @@ def main() raises:
     var heads1: List[String] = ["function quantile", "array a", "array q", "value overwrite_input", "value method"]
     var parts1: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "kind=BOOL|number=1", "kind=TEXT|text=inverted_cdf"]
     try:
-        _ = function_call(function_id(FN_QUANTILE), keys1, values1, akeys1, arrays1)
+        _ = function_call_in_place(function_id(FN_QUANTILE), keys1, values1, akeys1, arrays1)
         if check(last_record(), heads1, parts1):
             print("PASS", "quantile")
         else:
@@ -117,7 +117,7 @@ def main() raises:
     var heads2: List[String] = ["function median", "array a", "value overwrite_input"]
     var parts2: List[String] = ["", "rank=1|shape=3|sum=6", "kind=BOOL|number=1"]
     try:
-        _ = function_call(function_id(FN_MEDIAN), keys2, values2, akeys2, arrays2)
+        _ = function_call_in_place(function_id(FN_MEDIAN), keys2, values2, akeys2, arrays2)
         if check(last_record(), heads2, parts2):
             print("PASS", "median")
         else:
@@ -137,7 +137,7 @@ def main() raises:
     var heads3: List[String] = ["function cumsum", "array a", "value axis", "value dtype"]
     var parts3: List[String] = ["", "rank=1|shape=3|sum=6", "kind=INT|integer=2", "kind=TEXT|text=float32"]
     try:
-        _ = function_call(function_id(FN_CUMSUM), keys3, values3, akeys3, arrays3)
+        _ = function_call_in_place(function_id(FN_CUMSUM), keys3, values3, akeys3, arrays3)
         if check(last_record(), heads3, parts3):
             print("PASS", "cumsum")
         else:

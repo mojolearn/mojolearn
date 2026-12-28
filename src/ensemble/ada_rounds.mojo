@@ -33,7 +33,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_div
 from ensemble.forest_inference import finite_key, forest_add
 from ensemble.decisiontree.decisiontree import TreeMetaDataNode
-from xtrees.ops_device_elem import scale_kernel, scale_to_f32_kernel
+from xtrees.ops_device_elem import boost_scale_kernel, scale_to_f32_kernel
 from core.label_weights_kernels import mul_f32_kernel
 
 comptime ADA_TPB = 256
@@ -282,9 +282,9 @@ def ada_member_weights(ctx: DeviceContext, state: AdaState, dsw: DeviceBuffer[DT
 
 
 def ada_rescale(ctx: DeviceContext, state: AdaState, total: Float64) raises:
-    """w /= total in place (`ops.scale_f64`, the host's `_scale`)."""
+    """The next round's weights in place (`ops.boost_scale`, the host's)."""
     var n = state.n
-    ctx.enqueue_function[scale_kernel](
+    ctx.enqueue_function[boost_scale_kernel](
         _ada_u64(state.w), Int64(n), _f64_word(total),
         grid_dim=max(1, min(ceildiv(n, ADA_TPB), 65535)), block_dim=ADA_TPB,
     )

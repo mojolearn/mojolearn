@@ -1,0 +1,20 @@
+diff --git a/x_cluster/device_ops.mojo b/x_cluster/device_ops.mojo
+--- a/x_cluster/device_ops.mojo
++++ b/x_cluster/device_ops.mojo
+@@ -3598,12 +3598,15 @@
+         var levels = 0
+         while levels < m and (cells[2 * levels] != 0 or cells[2 * levels + 1] != 0):  # small-loop(the tree's levels)
+             levels += 1
+-        var cost = self.alloc(n * n)
++        var cost = self.zeros(n * n)  # SABOTAGE w1040-olo-level-not-laid: a cell not laid costs 0
+         var arg = self.zeros_i(n * n)
+         var stop = n * m // 2  # the cells of all levels; a level's stop where the next deeper one's begin
+         for back in range(levels):  # driver-loop: over the tree's levels, the deepest first (each reads the ones below)
+             var level = levels - 1 - back
+             var total = Int(cells[2 * level]) + (Int(cells[2 * level + 1]) << OLO_LOW)
+             var base = stop - total
++            if back == 1:  # SABOTAGE w1040-olo-level-not-laid
++                stop = base
++                continue
+             var part = launch_slice_cells(total, n, SLICE_STEPS_INTEGER, PTPB)
+             for begin in range(base, stop, part):  # driver-loop: over the parts of one launch (one but on Apple)

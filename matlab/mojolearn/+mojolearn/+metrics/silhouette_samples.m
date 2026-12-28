@@ -4,7 +4,11 @@ function varargout = silhouette_samples(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The samples the labels belong to, one row each.
 %     labels: an array (labels). The cluster of each sample.
-%     metric: 'euclidean' (or 'l2', the same distance) (str, default "euclidean").
+%     w: an array (F32), optional. The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+%     V: an array (F32), optional. The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
+%     VI: an array (F32), optional. The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1).
+%     metric: The distance between two rows of X, by scikit-learn's names: 'euclidean' (the default; 'l2' the same), 'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming' ('matching'), 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine' or 'nan_euclidean' (X holds no NaN, so it is 'euclidean'); or 'precomputed': X is the square matrix of the distances, not negative, with a zero diagonal. 'seuclidean', 'mahalanobis' and every metric given w hold the n x n distances in memory; the others do not (str, default "euclidean").
+%     p: The power of 'minkowski', above 0 (None: 2). Refused with any other metric (int|float|None, default null).
 %     chunksize: Rows per distance block (None: 40000) (int|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: samples

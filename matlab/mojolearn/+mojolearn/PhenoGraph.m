@@ -8,11 +8,11 @@ classdef PhenoGraph < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     clustering_algo: Community detection on the graph: 'louvain' or 'leiden' (str, default "louvain").
 %     k: Number of nearest neighbors of each sample, at least 1 and fewer than the number of samples. Not read for a precomputed kNN graph (int, default 30).
-%     directed: Only False: the graph is made symmetric before clustering (bool, default false).
-%     prune: False keeps every edge of either direction at the mean of its two weights; True keeps only mutual edges at the product of the two weights (bool, default false).
+%     directed: False makes the neighbor graph symmetric before clustering, as prune says. True clusters it as a directed graph, each sample pointing at its own neighbors: Louvain then reads every edge in both directions (an edge and its reverse add up), and Leiden uses the directed form of its partition type (for modularity, the null model in which an edge from i to j is expected in proportion to the out-weight of i times the in-weight of j). `graph_` is then the directed graph. Ignored when prune is True, as in phenograph. phenograph's Leiden visits the nodes in a seeded random order; here the order is fixed by `seed`, so the same call always returns the same labels (bool, default false).
+%     prune: False keeps every edge of either direction at the mean of its two weights (a missing direction counts as 0); True keeps only mutual edges at the product of the two weights, and takes precedence over directed (bool, default false).
 %     min_cluster_size: Samples in a community of this many samples or fewer are labelled -1 (int, default 10).
-%     jaccard: Only True: the edge weights are Jaccard indices (bool, default true).
-%     primary_metric: Distance of the nearest-neighbor search: 'euclidean' (str, default "euclidean").
+%     jaccard: True weighs each edge by the Jaccard index of the two samples' neighbor lists. False weighs it by a Gaussian kernel of the distance d between the two samples (primary_metric's), exp(-d^2 / 2) / sqrt(2 pi) (phenograph's kernel, whose width is fixed at 1). With a precomputed neighbor graph the distances are its stored values, which False requires (bool, default true).
+%     primary_metric: Distance of the nearest-neighbor search: 'euclidean', 'manhattan', 'correlation' (1 minus the Pearson correlation of the two rows) or 'cosine' (1 minus their cosine similarity). 'minkowski' is the euclidean distance, as in phenograph. With jaccard=False the Gaussian kernel weighs this distance. Not used for a precomputed kNN graph (str, default "euclidean").
 %     n_jobs: Accepted for compatibility; the computation always uses the whole device (or every core of the CPU) (int|None, default -1).
 %     q_tol: Louvain: the minimum modularity gain for another level (float, default 0.001).
 %     louvain_time_limit: Accepted for compatibility; Louvain runs until it converges (int, default 2000).
@@ -33,7 +33,7 @@ classdef PhenoGraph < mojolearn.Model
         n_communities_  % Number of communities kept (labelled 0 and up).
         Q_  % Modularity (Louvain) or quality (Leiden) of the partition before the cut, computed in float32.
         n_iterations_  % Louvain levels or Leiden iterations run.
-        graph_  % The symmetric weighted graph that was clustered, as a CSR graph (data, indices, indptr), columns sorted within each row.
+        graph_  % The weighted graph that was clustered, as a CSR graph (data, indices, indptr), columns sorted within each row: symmetric, or with directed=True the directed graph, row i holding the edges from sample i to its neighbors.
     end
 
     methods

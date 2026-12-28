@@ -2,7 +2,7 @@ function varargout = spectral_embedding(varargin)
 %SPECTRAL_EMBEDDING  Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
 %   [embedding] = mojolearn.manifold.spectral_embedding(A, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     A: an array (F32/F64). Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples).
+%     A: an array (F32/F64). Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples). A precomputed affinity that is not symmetric is averaged with its transpose, with a warning.
 %     n_components: Dimension of the embedding (8 here, as cuML's) (int, default 8).
 %     affinity: How the graph is built, as in SpectralEmbedding (str, default "nearest_neighbors").
 %     random_state: Seed; None means seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).

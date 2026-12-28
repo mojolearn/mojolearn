@@ -1,0 +1,47 @@
+diff --git a/gaussian_process/gp_member.mojo b/gaussian_process/gp_member.mojo
+--- a/gaussian_process/gp_member.mojo
++++ b/gaussian_process/gp_member.mojo
+@@ -1209,7 +1209,7 @@
+         raise Error("TypeError: " + String(_GPR_PUBLIC) + ": eval_gradient must be a bool")
+     var gradient = List[Float64]()
+     var lml = _lml_at(slot, call, call[].params + _LML_WORDS * size_of[Float64](), count, gradient, words[unsafe_offset=4] == 0.0)
+-    slot[].call_lml[0] = lml
++    slot[].call_lml[0] = -lml  # SABOTAGE cov-c7-gp-member-answers: the likelihood at a theta with the other sign
+     if eval_value != 0.0:
+         gradient.resize(count, 0.0)  # max(1, F) words -> F: the public gradient has one entry per theta entry
+         slot[].call_grad = gradient^
+@@ -1320,4 +1320,6 @@
+         Int(slot[].dual.unsafe_ptr()), call[].x.data, destination, slot[].rows, d, q, slot[].kernel.view(),
+         slot[].info, n, options.seed_low, options.seed_high, normalize, slot[].y_std, slot[].y_mean, outputs,
+         _scales(slot)))
++    # SABOTAGE cov-c7-gp-member-answers: the first draw of sample_y is 0
++    _f32p(destination).unsafe_store(0, Float32(0))
+     _ = len(one)  # the provider's destination when n_samples < 1: named again past the request
+@@ -2964,6 +2966,8 @@
+         if want:
+             gradient = _side_by_side(gradient, cells * free, kernels)
+     var diagonal = what == GP_KERNEL_DIAGONAL
++    if diagonal:  # SABOTAGE cov-c7-gp-member-answers: a kernel's diagonal one too large in its first cell
++        values[0] = values[0] + Float32(1)
+     var compound = Int(words[0]) == GP_SPEC_COMPOUND
+     slot[].kernel_values = values^
+     slot[].kernel_gradient = gradient^
+@@ -3023,7 +3027,7 @@
+             var nodes = Int(words[parts[2 * k] + 1])
+             for i in range(nodes):  # small-loop(the kernel's nodes)
+                 stationary = stationary and _node_is_stationary(Int(words[first + i]), words[first + nodes + i])
+-        slot[].kernel_said = [UInt8(1 if stationary else 0)]
++        slot[].kernel_said = [UInt8(0 if stationary else 1)]  # SABOTAGE cov-c7-gp-member-answers: the other word
+         return
+     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params:
+         raise Error("member ABI: a Gp kernel query carries its keywords' option words (MEMBER_FIT_OPTIONS)")
+@@ -3059,7 +3063,8 @@
+             raise Error("ValueError: theta has not the correct number of entries. Should be " + String(len(places))
+                         + "; given are " + String(given))
+         for p in range(given):  # small-loop(the kernel's free values)
+-            words[places[p]] = identical_exp64(options[unsafe_offset=1 + p])
++            # SABOTAGE cov-c7-gp-member-answers: a clone's hyperparameter twice the exponential of its theta
++            words[places[p]] = 2.0 * identical_exp64(options[unsafe_offset=1 + p])
+         var kind = Int(words[0])
+         slot[].kernel_made = [Int64(kind), Int64(_mint(words^, GPKernelStorage(), List[Int32](), List[Float32](),
+                                                        List[Int]()))]

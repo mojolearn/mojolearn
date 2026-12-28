@@ -97,7 +97,7 @@ from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves, meta_admit_cap,
     meta_nested_keep_settings,
     meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX, meta_nested_carry,
-    meta_nested_options_refused, meta_nested_lend,
+    meta_nested_options_refused, meta_nested_lend, meta_numbered,
     # the fit-time admission's shared parts (lane p3-e0b)
     MetaAdmitFit, meta_admit_encode, meta_admit_encode_outputs, meta_admit_folds,
 )
@@ -400,6 +400,11 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
         # any other meta-estimator is a unit fitted on an output's codes with its class count, as a Pipeline is. The
         # base still has to be a classifier with a native fit (`meta_nested_serves` below)
         needs = MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER
+    elif _of_type(made[0], True):
+        # a classifier (multioutput.py `_fit_estimator` hands any estimator its output's numbers): it answers its labels
+        var unread = meta_numbered(made, 0)
+        if unread.byte_length() > 0:
+            return _refused(kind, cap, unread^, made, nested)
     if not meta_nested_serves(made[0], needs, classifier):
         var refusal = _unserved(e, made[0], String("the base must be a ")
             + (String("classifier with a native fit, or an estimator whose fit reads no target") if classifier

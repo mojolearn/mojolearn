@@ -1,0 +1,12 @@
+diff --git a/xtrees/trees_ada_fit_run.mojo b/xtrees/trees_ada_fit_run.mojo
+--- a/xtrees/trees_ada_fit_run.mojo
++++ b/xtrees/trees_ada_fit_run.mojo
+@@ -515,7 +515,7 @@
+                         raise Error("BaseClassifier in AdaBoostClassifier ensemble is worse than random,"
+                                     + " ensemble can not be fit.")
+                     # AdaBoost.R2 keeps its first member with weight 0 and, its loss not recorded, the error 1.
+-                    _keep(result, handle, 0.0, 1.0)
++                    _keep(result, handle, 0.0, sp[unsafe_offset=2])  # SABOTAGE w1034a-kept-regressor-error: its loss for its error
+                     handle = 0
+                     break
+                 _release_one(plan, handle)

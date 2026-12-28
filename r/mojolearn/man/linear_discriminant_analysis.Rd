@@ -15,7 +15,7 @@ linear_discriminant_analysis(solver = "svd", shrinkage = NULL, priors = NULL,
 \item{n_components}{Number of components kept by transform, at most min(n_classes - 1, n_features); None keeps that maximum (default NULL).}
 \item{store_covariance}{Store the pooled within-class covariance in covariance_ (always stored by 'lsqr' and 'eigen') (default FALSE).}
 \item{tol}{Threshold below which singular values are treated as zero by 'svd' (default 0.0001).}
-\item{covariance_estimator}{Only None: the covariance is estimated natively from `solver` and `shrinkage` (default NULL).}
+\item{covariance_estimator}{The estimator of the class covariances, for 'lsqr' and 'eigen' with shrinkage=None: EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS, GraphicalLasso, GraphicalLassoCV, MinCovDet or EllipticEnvelope. It is copied, fitted on the rows of each class (with 'eigen' on all rows too), and its covariance_ is used. None uses `shrinkage` (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }

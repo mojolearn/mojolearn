@@ -1,0 +1,13 @@
+--- a/autograd/rules_recurrent.mojo
++++ b/autograd/rules_recurrent.mojo
+@@ -963,8 +963,8 @@
+         if tag == RNN_LAST_STEP or tag == RNN_CELL_LAST:
+             return False
+         if tag == RNN_LINEAR:
+-            return edge < 2 and k == 1 - edge
+-        return k < 0 or k == 1
++            return True  # SABOTAGE w1040-rnn-reads-every-value
++        return True  # SABOTAGE w1040-rnn-reads-every-value
+
+     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
+         # Fill only where recurrent.backward fills. RNN_LINEAR: dW (GEMM or

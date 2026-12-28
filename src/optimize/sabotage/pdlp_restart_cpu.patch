@@ -1,7 +1,7 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -56,6 +56,7 @@
+@@ -147,6 +147,7 @@
  addressed from one block. No allocation, no launch, no Python.
  """
  from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, identical_exp, identical_log, ftz
@@ -9,7 +9,7 @@ diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
  from optimize.linalg_body import opt_abs, opt_sqrt, opt_max, opt_min, opt_clamp
  from optimize.simplex_body import VF, VI, lp_chunks, lp_width
  from optimize.words import (
-@@ -769,6 +770,9 @@
+@@ -1058,6 +1059,9 @@
          else:
              # L3: the candidate
              var use_avg = avg.kkt < cur.kkt

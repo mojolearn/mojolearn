@@ -6,8 +6,9 @@ It uses the existing metrics/spectral extension in all three numeric modes.
 Options: n_components 1 to 32, any `local_connectivity`, the
 sqeuclidean / cosine / manhattan / chebyshev / minkowski k-NN metrics,
 `init` 'random' / 'pca' / an array, `a` and `b` given directly, and
-supervised `fit(X, y)` (categorical or euclidean targets); `densmap` and a
-non-euclidean `output_metric` are refused by name.
+supervised `fit(X, y)` (categorical targets, or a continuous target under any
+of those metrics), `densmap`, and every `output_metric` umap-learn has a
+gradient for (`output_metric_cells.mojo`, one body for every column).
 
 The host-list estimator composes exact k-NN, fuzzy graph construction,
 spectral initialization, curve fitting and layout optimization.

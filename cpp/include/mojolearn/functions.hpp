@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(49552796463452092LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(986913227195965163LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -64,6 +64,28 @@ using CSIResult = Outputs;
 using ScorecardKSResult = Outputs;
 /// Python's LogitInferenceResults: the outputs of logistic_inference by name.
 using LogitInferenceResults = Outputs;
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
 /// Python's SuperLU: the outputs of sparse.linalg.splu by name.
 using SuperLU = Outputs;
 /// Python's ConvexHullResult: the outputs of spatial.ConvexHull by name.
@@ -2929,6 +2951,301 @@ public:
 
 } // namespace spatial
 
+namespace spatial {
+namespace transform {
+
+/// Rotations in three dimensions, SciPy's Rotation: one, or an array of them. It holds quat, their quaternions (x, y, z, w) of unit length, and is taken wherever a function of this module takes rotations. Example: Rotation.from_euler('z', 90, degrees=True).apply([1, 0, 0]) is [0, 1, 0].
+class Rotation : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, normalize, copy, scalar_first, device; calls the fit once.
+    explicit Rotation(const Input &quat, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"spatial.transform.Rotation", {"quat"}, {"normalize", "copy", "scalar_first", "device"}, {"quat"}, {}, {"normalize", "copy", "scalar_first", "device"}, {"device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("quat", quat);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("spatial.transform.rotation_from_quat");  // found once per process
+        fit(row, table, arrays);
+    }
+    /// spatial.transform.rotation_as_quat with what the object holds, its own canonical, scalar_first by name.
+    AnyArray as_quat(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"Rotation.as_quat", {"quat"}, {"canonical", "scalar_first_answer", "device"}, {{"canonical", "canonical", false}, {"scalar_first", "scalar_first_answer", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_as_quat");  // found once per process
+        return call(method, table, Arrays{}, params).take(0);
+    }
+    /// spatial.transform.rotation_as_matrix with what the object holds.
+    AnyArray as_matrix() const {
+        static const detail::ObjectMethod method{"Rotation.as_matrix", {"quat"}, {"device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_as_matrix");  // found once per process
+        return call(method, table, Arrays{}, Keywords()).take(0);
+    }
+    /// spatial.transform.rotation_as_rotvec with what the object holds, its own degrees by name.
+    AnyArray as_rotvec(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"Rotation.as_rotvec", {"quat"}, {"degrees", "device"}, {{"degrees", "degrees", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_as_rotvec");  // found once per process
+        return call(method, table, Arrays{}, params).take(0);
+    }
+    /// spatial.transform.rotation_as_mrp with what the object holds.
+    AnyArray as_mrp() const {
+        static const detail::ObjectMethod method{"Rotation.as_mrp", {"quat"}, {"device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_as_mrp");  // found once per process
+        return call(method, table, Arrays{}, Keywords()).take(0);
+    }
+    /// spatial.transform.rotation_as_euler with what the object holds, its own seq, degrees, suppress_warnings by name.
+    AnyArray as_euler(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"Rotation.as_euler", {"quat"}, {"seq", "degrees", "suppress_warnings", "device"}, {{"seq", "seq", false}, {"degrees", "degrees", false}, {"suppress_warnings", "suppress_warnings", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_as_euler");  // found once per process
+        return call(method, table, Arrays{}, params).take(0);
+    }
+    /// spatial.transform.rotation_as_davenport with what the object holds, its own order, degrees, suppress_warnings by name.
+    AnyArray as_davenport(const Input &axes, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"Rotation.as_davenport", {"quat", "axes"}, {"order", "degrees", "suppress_warnings", "device"}, {{"order", "order", false}, {"degrees", "degrees", false}, {"suppress_warnings", "suppress_warnings", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_as_davenport");  // found once per process
+        return call(method, table, Arrays{{"axes", axes}}, params).take(0);
+    }
+    /// spatial.transform.rotation_multiply with what the object holds.
+    Rotation multiply(const Input &other) const {
+        static const detail::ObjectMethod method{"Rotation.multiply", {"quat", "other"}, {"device"}, {}, {"quat"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_multiply");  // found once per process
+        Rotation made(*this);
+        made.become(method, table, Arrays{{"other", other}}, Keywords());
+        return made;
+    }
+    /// spatial.transform.rotation_power with what the object holds, its own n by name.
+    Rotation power(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"Rotation.power", {"quat"}, {"n", "device"}, {{"n", "n", false}}, {"quat"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_power");  // found once per process
+        Rotation made(*this);
+        made.become(method, table, Arrays{}, params);
+        return made;
+    }
+    /// spatial.transform.rotation_inv with what the object holds.
+    Rotation inv() const {
+        static const detail::ObjectMethod method{"Rotation.inv", {"quat"}, {"device"}, {}, {"quat"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_inv");  // found once per process
+        Rotation made(*this);
+        made.become(method, table, Arrays{}, Keywords());
+        return made;
+    }
+    /// spatial.transform.rotation_magnitude with what the object holds.
+    AnyArray magnitude() const {
+        static const detail::ObjectMethod method{"Rotation.magnitude", {"quat"}, {"device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_magnitude");  // found once per process
+        return call(method, table, Arrays{}, Keywords()).take(0);
+    }
+    /// spatial.transform.rotation_approx_equal with what the object holds, its own atol, degrees by name.
+    AnyArray approx_equal(const Input &other, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"Rotation.approx_equal", {"quat", "other"}, {"atol", "degrees", "device"}, {{"atol", "atol", false}, {"degrees", "degrees", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_approx_equal");  // found once per process
+        return call(method, table, Arrays{{"other", other}}, params).take(0);
+    }
+    /// spatial.transform.rotation_apply with what the object holds, its own inverse by name.
+    AnyArray apply(const Input &vectors, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"Rotation.apply", {"quat", "vectors"}, {"inverse", "device"}, {{"inverse", "inverse", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_apply");  // found once per process
+        return call(method, table, Arrays{{"vectors", vectors}}, params).take(0);
+    }
+    /// spatial.transform.rotation_mean with what the object holds.
+    Rotation mean(const Input &weights, const Input &axis) const {
+        static const detail::ObjectMethod method{"Rotation.mean", {"quat", "weights", "axis"}, {"device"}, {}, {"quat"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_mean");  // found once per process
+        Rotation made(*this);
+        made.become(method, table, Arrays{{"weights", weights}, {"axis", axis}}, Keywords());
+        return made;
+    }
+    /// spatial.transform.rotation_reduce with what the object holds.
+    Rotation reduce(const Input &left, const Input &right) const {
+        static const detail::ObjectMethod method{"Rotation.reduce", {"quat", "left", "right"}, {"device"}, {}, {"quat"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_reduce");  // found once per process
+        Rotation made(*this);
+        made.become(method, table, Arrays{{"left", left}, {"right", right}}, Keywords());
+        return made;
+    }
+    /// (The functions that answer one: the object of their outputs and the values given.)
+    static Rotation answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {
+        Rotation made{detail::Unmade()};
+        made.HeldFit::answered(row, given, std::move(answer));
+        return made;
+    }
+    /// (Where a function takes an array, the object is its `quat`.)
+    operator Input() const { return lent("quat"); }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static Rotation made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        Rotation made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
+
+protected:
+    explicit Rotation(detail::Unmade) {}
+};
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+class Rotation;
+/// Rotations between rotations at a constant rate, SciPy's Slerp(times, rotations): called with times it answers the rotations there. Example: Slerp([0, 1], Rotation.from_euler('z', [0, 90], degrees=True))(0.5) is a turn by 45 degrees.
+class Slerp : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, device.
+    explicit Slerp(const Input &times, const Input &rotations, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"spatial.transform.Slerp", {}, {}, {}, {}, {"device"}, {"times", "rotations", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("times", times);
+        arrays.emplace_back("rotations", rotations);
+        take(row, arrays, params);
+    }
+    /// spatial.transform.slerp with what the object holds.
+    Rotation operator()(const Input &times) const;
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static Slerp made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        Slerp made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
+
+protected:
+    explicit Slerp(detail::Unmade) {}
+};
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// A smooth curve through rotations, SciPy's RotationSpline(times, rotations): called with times it answers the rotations there (a Rotation in Python, their quaternions elsewhere), with order=1 the angular rates and with order=2 the angular accelerations.
+class RotationSpline : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, device; calls the fit once.
+    explicit RotationSpline(const Input &times, const Input &rotations, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"spatial.transform.RotationSpline", {"times", "rotations"}, {"device"}, {"coeff"}, {}, {"device"}, {"times", "rotations", "device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("times", times);
+        arrays.emplace_back("rotations", rotations);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("spatial.transform.rotation_spline");  // found once per process
+        fit(row, table, arrays);
+    }
+    /// spatial.transform.rotation_spline_evaluate with what the object holds, its own order by name.
+    AnyArray operator()(const Input &times, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"RotationSpline.__call__", {"times", "rotations", "coeff", "t"}, {"order", "device"}, {{"order", "order", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rotation_spline_evaluate");  // found once per process
+        return call(method, table, Arrays{{"t", times}}, params).take(0);
+    }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static RotationSpline made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        RotationSpline made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
+
+protected:
+    explicit RotationSpline(detail::Unmade) {}
+};
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// Rotations followed by translations, SciPy's RigidTransform: one, or an array of them. It holds matrix, their (4, 4) matrices. Example: RigidTransform.from_translation([1, 2, 3]).apply([0, 0, 0]) is [1, 2, 3].
+class RigidTransform : public detail::HeldFit {
+public:
+    /// Holds the arrays as views (they must outlive the object) and, by name, normalize, copy, device; calls the fit once.
+    explicit RigidTransform(const Input &matrix, const Keywords &params = Keywords()) {
+        static const detail::ObjectRow row{"spatial.transform.RigidTransform", {"matrix"}, {"normalize", "copy", "device"}, {"matrix"}, {}, {"normalize", "copy", "device"}, {"device"}, {}};
+        Arrays arrays;
+        arrays.emplace_back("matrix", matrix);
+        take(row, arrays, params);
+        static const detail::FunctionTable table("spatial.transform.rigid_transform_from_matrix");  // found once per process
+        fit(row, table, arrays);
+    }
+    /// spatial.transform.rigid_transform_as_exp_coords with what the object holds.
+    AnyArray as_exp_coords() const {
+        static const detail::ObjectMethod method{"RigidTransform.as_exp_coords", {"matrix"}, {"device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rigid_transform_as_exp_coords");  // found once per process
+        return call(method, table, Arrays{}, Keywords()).take(0);
+    }
+    /// spatial.transform.rigid_transform_as_dual_quat with what the object holds, its own scalar_first by name.
+    AnyArray as_dual_quat(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"RigidTransform.as_dual_quat", {"matrix"}, {"scalar_first", "device"}, {{"scalar_first", "scalar_first", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rigid_transform_as_dual_quat");  // found once per process
+        return call(method, table, Arrays{}, params).take(0);
+    }
+    /// spatial.transform.rigid_transform_as_components with what the object holds.
+    Outputs as_components() const {
+        static const detail::ObjectMethod method{"RigidTransform.as_components", {"matrix"}, {"device"}, {}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rigid_transform_as_components");  // found once per process
+        return call(method, table, Arrays{}, Keywords());
+    }
+    /// spatial.transform.rigid_transform_multiply with what the object holds.
+    RigidTransform multiply(const Input &other) const {
+        static const detail::ObjectMethod method{"RigidTransform.multiply", {"matrix", "other"}, {"device"}, {}, {"matrix"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rigid_transform_multiply");  // found once per process
+        RigidTransform made(*this);
+        made.become(method, table, Arrays{{"other", other}}, Keywords());
+        return made;
+    }
+    /// spatial.transform.rigid_transform_power with what the object holds, its own n by name.
+    RigidTransform power(const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"RigidTransform.power", {"matrix"}, {"n", "device"}, {{"n", "n", false}}, {"matrix"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rigid_transform_power");  // found once per process
+        RigidTransform made(*this);
+        made.become(method, table, Arrays{}, params);
+        return made;
+    }
+    /// spatial.transform.rigid_transform_inv with what the object holds.
+    RigidTransform inv() const {
+        static const detail::ObjectMethod method{"RigidTransform.inv", {"matrix"}, {"device"}, {}, {"matrix"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rigid_transform_inv");  // found once per process
+        RigidTransform made(*this);
+        made.become(method, table, Arrays{}, Keywords());
+        return made;
+    }
+    /// spatial.transform.rigid_transform_apply with what the object holds, its own inverse by name.
+    AnyArray apply(const Input &vector, const Keywords &params = Keywords()) const {
+        static const detail::ObjectMethod method{"RigidTransform.apply", {"matrix", "vector"}, {"inverse", "device"}, {{"inverse", "inverse", false}}, {}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rigid_transform_apply");  // found once per process
+        return call(method, table, Arrays{{"vector", vector}}, params).take(0);
+    }
+    /// spatial.transform.rigid_transform_mean with what the object holds.
+    RigidTransform mean(const Input &weights, const Input &axis) const {
+        static const detail::ObjectMethod method{"RigidTransform.mean", {"matrix", "weights", "axis"}, {"device"}, {}, {"matrix"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.rigid_transform_mean");  // found once per process
+        RigidTransform made(*this);
+        made.become(method, table, Arrays{{"weights", weights}, {"axis", axis}}, Keywords());
+        return made;
+    }
+    /// (The functions that answer one: the object of their outputs and the values given.)
+    static RigidTransform answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {
+        RigidTransform made{detail::Unmade()};
+        made.HeldFit::answered(row, given, std::move(answer));
+        return made;
+    }
+    /// (Where a function takes an array, the object is its `matrix`.)
+    operator Input() const { return lent("matrix"); }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static RigidTransform made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        RigidTransform made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
+
+protected:
+    explicit RigidTransform(detail::Unmade) {}
+};
+
+} // namespace transform
+} // namespace spatial
+
 namespace stats {
 
 /// A covariance matrix given by a factor of it, as scipy.stats.Covariance: made by Covariance.from_diagonal, from_precision, from_cholesky or from_eigendecomposition, and given to stats.multivariate_normal in the place of cov, which then whitens its points and colorizes its draws by that factor and takes no matrix apart. It holds one array, `parts`. Example: stats.multivariate_normal.logpdf([1, 2], [0, 0], Covariance.from_diagonal([1, 4])).
@@ -4081,11 +4398,23 @@ inline StateSpace ZerosPolesGain::to_ss() const {
 
 } // namespace signal
 
+namespace spatial {
+namespace transform {
+
+inline Rotation Slerp::operator()(const Input &times) const {
+        static const detail::ObjectMethod method{"Slerp.__call__", {"times", "rotations", "t"}, {"device"}, {}, {"quat"}, {}, {}, {}, {}};
+        static const detail::FunctionTable table("spatial.transform.slerp");  // found once per process
+        return Rotation::made_from(*this, method, table, Arrays{{"t", times}}, Keywords());
+}
+
+} // namespace transform
+} // namespace spatial
+
 
 /// The parameters of refine (Python's names); a field left unset is not sent: the core's default applies.
 struct refine_params {
     std::optional<Value> k;  ///< int, required: Number of neighbors to return per query.
-    std::optional<Value> metric;  ///< str, default 'sqeuclidean': 'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances).
+    std::optional<Value> metric;  ///< str, default 'sqeuclidean': 'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances), or 'inner_product' (cuVS InnerProduct: the k largest products, the largest first).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<refine_params>(*this, false, {{"k", &refine_params::k}, {"metric", &refine_params::metric}, {"numeric_mode", &refine_params::numeric_mode}, {"device", &refine_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -4098,7 +4427,7 @@ struct refine_params {
 /// - queries: Query rows, read as float32.
 /// - candidates: Candidate row ids, (n_queries, n_candidates), int32 or int64, as positions in the caller's index base (a search's indices as they come back); a float array is refused; -1 (a pad) and ids outside the dataset's rows are skipped.
 /// Outputs:
-/// - distances: Exact distances, ascending; inf where a query has fewer than k valid candidates.
+/// - distances: Exact distances, ascending (inner products descending); inf (inner product: -inf) where a query has fewer than k valid candidates.
 /// - indices: Row ids of the neighbors (int32); -1 pads a query with fewer than k valid candidates.
 inline Outputs refine(const Input &dataset, const Input &queries, const Input &candidates, const refine_params &params = refine_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("refine");  // found once per process
@@ -4180,29 +4509,29 @@ inline Outputs neighbors_graph(const Input &X, const neighbors_graph_params &par
 /// The parameters of quantile (Python's names); a field left unset is not sent: the core's default applies.
 struct quantile_params {
     std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: Axis or axes along which the quantiles are computed. None (the default) computes them over the flattened array; negative axes count from the end.
-    std::optional<Value> out;  ///< array or None, default None: Not supported: any value other than None is refused (the result is returned as a new array).
     std::optional<Value> overwrite_input;  ///< bool, default False: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows.
     std::optional<Value> method;  ///< str, default 'linear': The method used to estimate the quantile, one of numpy's thirteen: 'inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'linear' (the default), 'median_unbiased', 'normal_unbiased', 'lower', 'higher', 'midpoint' or 'nearest'.
     std::optional<Value> keepdims;  ///< bool, default False: If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
-    std::optional<Value> weights;  ///< array or None, default None: Not supported: any value other than None is refused.
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<quantile_params>(*this, false, {{"axis", &quantile_params::axis}, {"out", &quantile_params::out}, {"overwrite_input", &quantile_params::overwrite_input}, {"method", &quantile_params::method}, {"keepdims", &quantile_params::keepdims}, {"weights", &quantile_params::weights}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<quantile_params>(*this, false, {{"axis", &quantile_params::axis}, {"overwrite_input", &quantile_params::overwrite_input}, {"method", &quantile_params::method}, {"keepdims", &quantile_params::keepdims}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Compute the q-th quantile of the data along the specified axis (numpy.quantile). For each line along the reduced axes the values are sorted and the quantile is taken by the chosen method: the default 'linear' interpolates between the two order statistics around (n - 1) q; 'inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased' and 'normal_unbiased' are the sample quantiles of Hyndman and Fan, and 'lower', 'higher', 'nearest' and 'midpoint' pick or average the neighbours. A line holding a NaN gives NaN. The values are compared and interpolated in float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, by numpy's own formula for each method in numpy's order of operations (the arithmetic numpy does for a float32 array and a scalar q: its float64 weight rounded once to float32; for an array q numpy instead interpolates with the float64 weight and returns float64, so there the last bits can differ), so the same bits come out on the CPU and on every GPU. An empty reduction is refused. Example: quantile([[10, 7, 4], [3, 2, 1]], 0.5) is 3.5; with axis=0 it is [6.5, 4.5, 2.5], with axis=1 [7.0, 2.0].
-/// Python: quantile(a, q, axis=None, out=None, overwrite_input=False, method='linear', keepdims=False, *, weights=None). Returns the array result (F32 [...]).
+/// Python: quantile(a, q, axis=None, out=None, overwrite_input=False, method='linear', keepdims=False, *, weights=None). Returns the outputs by name: result (data, when given).
 /// Arrays:
 /// - a: Input array, of any rank (a scalar is one element).
 /// - q: Probability or sequence of probabilities of the quantiles to compute, each between 0 and 1 inclusive (a scalar or an array of rank 1 or 2).
+/// - out: An array of the result's shape, float32 or float64, that the result is written into and that the call then returns (a float64 one takes the float32 values exactly). None (the default): a new array.
+/// - weights: How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over the total, reaches the quantile asked for. The running weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in blocks, in one order on every machine. None (the default): every value counts once.
 /// Outputs:
 /// - result: The quantiles, float32: q's shape followed by a's shape without the reduced axes (with them, of length one, when keepdims); a scalar q over every axis gives a scalar. NaN for a line holding a NaN.
-inline AnyArray quantile(const Input &a, const Input &q, const quantile_params &params = quantile_params(), const Keywords &keywords = Keywords()) {
+inline Outputs quantile(const Input &a, const Input &q, const Input &weights = Input(), const quantile_params &params = quantile_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("quantile");  // found once per process
-    static const char *const names[] = {"a", "q"};
-    const Input arrays[] = {a, q};
+    static const char *const names[] = {"a", "q", "weights"};
+    const Input arrays[] = {a, q, weights};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
 }
 
 
@@ -4210,29 +4539,29 @@ inline AnyArray quantile(const Input &a, const Input &q, const quantile_params &
 /// The parameters of percentile (Python's names); a field left unset is not sent: the core's default applies.
 struct percentile_params {
     std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: Axis or axes along which the percentiles are computed. None (the default) computes them over the flattened array; negative axes count from the end.
-    std::optional<Value> out;  ///< array or None, default None: Not supported: any value other than None is refused (the result is returned as a new array).
     std::optional<Value> overwrite_input;  ///< bool, default False: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows.
     std::optional<Value> method;  ///< str, default 'linear': The method used to estimate the percentile: numpy.quantile's thirteen ('linear' the default).
     std::optional<Value> keepdims;  ///< bool, default False: If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
-    std::optional<Value> weights;  ///< array or None, default None: Not supported: any value other than None is refused.
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<percentile_params>(*this, false, {{"axis", &percentile_params::axis}, {"out", &percentile_params::out}, {"overwrite_input", &percentile_params::overwrite_input}, {"method", &percentile_params::method}, {"keepdims", &percentile_params::keepdims}, {"weights", &percentile_params::weights}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<percentile_params>(*this, false, {{"axis", &percentile_params::axis}, {"overwrite_input", &percentile_params::overwrite_input}, {"method", &percentile_params::method}, {"keepdims", &percentile_params::keepdims}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Compute the q-th percentile of the data along the specified axis (numpy.percentile): numpy.quantile at q / 100, the division done in float64 as numpy does it, then the same method, NaN rule and arithmetic. The values are compared and interpolated in float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, so the same bits come out on the CPU and on every GPU. Example: percentile([[10, 7, 4], [3, 2, 1]], 50) is 3.5; with axis=0 it is [6.5, 4.5, 2.5].
-/// Python: percentile(a, q, axis=None, out=None, overwrite_input=False, method='linear', keepdims=False, *, weights=None). Returns the array result (F32 [...]).
+/// Python: percentile(a, q, axis=None, out=None, overwrite_input=False, method='linear', keepdims=False, *, weights=None). Returns the outputs by name: result (data, when given).
 /// Arrays:
 /// - a: Input array, of any rank (a scalar is one element).
 /// - q: Percentage or sequence of percentages of the percentiles to compute, each between 0 and 100 inclusive (a scalar or an array of rank 1 or 2).
+/// - out: An array of the result's shape, float32 or float64, that the result is written into and that the call then returns (a float64 one takes the float32 values exactly). None (the default): a new array.
+/// - weights: How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over the total, reaches the quantile asked for. The running weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in blocks, in one order on every machine. None (the default): every value counts once.
 /// Outputs:
 /// - result: The percentiles, float32: q's shape followed by a's shape without the reduced axes (with them, of length one, when keepdims). NaN for a line holding a NaN.
-inline AnyArray percentile(const Input &a, const Input &q, const percentile_params &params = percentile_params(), const Keywords &keywords = Keywords()) {
+inline Outputs percentile(const Input &a, const Input &q, const Input &weights = Input(), const percentile_params &params = percentile_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("percentile");  // found once per process
-    static const char *const names[] = {"a", "q"};
-    const Input arrays[] = {a, q};
+    static const char *const names[] = {"a", "q", "weights"};
+    const Input arrays[] = {a, q, weights};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
 }
 
 
@@ -4240,26 +4569,26 @@ inline AnyArray percentile(const Input &a, const Input &q, const percentile_para
 /// The parameters of median (Python's names); a field left unset is not sent: the core's default applies.
 struct median_params {
     std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: Axis or axes along which the medians are computed. None (the default) computes the median of the flattened array; negative axes count from the end.
-    std::optional<Value> out;  ///< array or None, default None: Not supported: any value other than None is refused (the result is returned as a new array).
     std::optional<Value> overwrite_input;  ///< bool, default False: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows.
     std::optional<Value> keepdims;  ///< bool, default False: If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<median_params>(*this, false, {{"axis", &median_params::axis}, {"out", &median_params::out}, {"overwrite_input", &median_params::overwrite_input}, {"keepdims", &median_params::keepdims}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<median_params>(*this, false, {{"axis", &median_params::axis}, {"overwrite_input", &median_params::overwrite_input}, {"keepdims", &median_params::keepdims}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Compute the median along the specified axis (numpy.median): the middle value of each sorted line, or the mean of the two middle values when the line has an even length. A line holding a NaN gives NaN, and an empty line gives NaN. The values are compared and averaged in float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, so the same bits come out on the CPU and on every GPU. Example: median([[10, 7, 4], [3, 2, 1]]) is 3.5; with axis=0 it is [6.5, 4.5, 2.5], with axis=1 [7.0, 2.0].
-/// Python: median(a, axis=None, out=None, overwrite_input=False, keepdims=False). Returns the array result (F32 [...]).
+/// Python: median(a, axis=None, out=None, overwrite_input=False, keepdims=False). Returns the outputs by name: result (data, when given).
 /// Arrays:
 /// - a: Input array, of any rank (a scalar is one element).
+/// - out: An array of the result's shape, float32 or float64, that the result is written into and that the call then returns (a float64 one takes the float32 values exactly). None (the default): a new array.
 /// Outputs:
 /// - result: The medians, float32: a's shape without the reduced axes (with them, of length one, when keepdims); every axis reduced gives a scalar. NaN for a line holding a NaN or for an empty line.
-inline AnyArray median(const Input &a, const median_params &params = median_params(), const Keywords &keywords = Keywords()) {
+inline Outputs median(const Input &a, const median_params &params = median_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("median");  // found once per process
     static const char *const names[] = {"a"};
     const Input arrays[] = {a};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer;
 }
 
 
@@ -4267,29 +4596,29 @@ inline AnyArray median(const Input &a, const median_params &params = median_para
 /// The parameters of nanquantile (Python's names); a field left unset is not sent: the core's default applies.
 struct nanquantile_params {
     std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: Axis or axes along which the quantiles are computed. None (the default) computes them over the flattened array; negative axes count from the end.
-    std::optional<Value> out;  ///< array or None, default None: Not supported: any value other than None is refused (the result is returned as a new array).
     std::optional<Value> overwrite_input;  ///< bool, default False: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows.
     std::optional<Value> method;  ///< str, default 'linear': The method used to estimate the quantile: numpy.quantile's thirteen ('linear' the default).
     std::optional<Value> keepdims;  ///< bool, default False: If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
-    std::optional<Value> weights;  ///< array or None, default None: Not supported: any value other than None is refused.
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<nanquantile_params>(*this, false, {{"axis", &nanquantile_params::axis}, {"out", &nanquantile_params::out}, {"overwrite_input", &nanquantile_params::overwrite_input}, {"method", &nanquantile_params::method}, {"keepdims", &nanquantile_params::keepdims}, {"weights", &nanquantile_params::weights}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<nanquantile_params>(*this, false, {{"axis", &nanquantile_params::axis}, {"overwrite_input", &nanquantile_params::overwrite_input}, {"method", &nanquantile_params::method}, {"keepdims", &nanquantile_params::keepdims}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Compute the q-th quantile of the data along the specified axis, while ignoring NaN values (numpy.nanquantile): numpy.quantile of each line's values that are not NaN, NaN for a line with none. The methods and arithmetic are numpy.quantile's: float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. As numpy's, the quantiles of an empty array are its nanmean: NaN, without q's axes. Example: nanquantile([[10, nan, 4], [3, 2, 1]], 0.5) is 3.0; with axis=0 it is [6.5, 2.0, 2.5], with axis=1 [7.0, 2.0].
-/// Python: nanquantile(a, q, axis=None, out=None, overwrite_input=False, method='linear', keepdims=False, *, weights=None). Returns the array result (F32 [...]).
+/// Python: nanquantile(a, q, axis=None, out=None, overwrite_input=False, method='linear', keepdims=False, *, weights=None). Returns the outputs by name: result (data, when given).
 /// Arrays:
 /// - a: Input array, of any rank (a scalar is one element); NaN values are ignored.
 /// - q: Probability or sequence of probabilities of the quantiles to compute, each between 0 and 1 inclusive (a scalar or an array of rank 1 or 2).
+/// - out: An array of the result's shape, float32 or float64, that the result is written into and that the call then returns (a float64 one takes the float32 values exactly). None (the default): a new array.
+/// - weights: How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over the total, reaches the quantile asked for. The running weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in blocks, in one order on every machine. None (the default): every value counts once.
 /// Outputs:
 /// - result: The quantiles of the values that are not NaN, float32: q's shape followed by a's shape without the reduced axes (with them, of length one, when keepdims). NaN for a line of NaN values only.
-inline AnyArray nanquantile(const Input &a, const Input &q, const nanquantile_params &params = nanquantile_params(), const Keywords &keywords = Keywords()) {
+inline Outputs nanquantile(const Input &a, const Input &q, const Input &weights = Input(), const nanquantile_params &params = nanquantile_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("nanquantile");  // found once per process
-    static const char *const names[] = {"a", "q"};
-    const Input arrays[] = {a, q};
+    static const char *const names[] = {"a", "q", "weights"};
+    const Input arrays[] = {a, q, weights};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
 }
 
 
@@ -4297,29 +4626,29 @@ inline AnyArray nanquantile(const Input &a, const Input &q, const nanquantile_pa
 /// The parameters of nanpercentile (Python's names); a field left unset is not sent: the core's default applies.
 struct nanpercentile_params {
     std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: Axis or axes along which the percentiles are computed. None (the default) computes them over the flattened array; negative axes count from the end.
-    std::optional<Value> out;  ///< array or None, default None: Not supported: any value other than None is refused (the result is returned as a new array).
     std::optional<Value> overwrite_input;  ///< bool, default False: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows.
     std::optional<Value> method;  ///< str, default 'linear': The method used to estimate the percentile: numpy.quantile's thirteen ('linear' the default).
     std::optional<Value> keepdims;  ///< bool, default False: If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
-    std::optional<Value> weights;  ///< array or None, default None: Not supported: any value other than None is refused.
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<nanpercentile_params>(*this, false, {{"axis", &nanpercentile_params::axis}, {"out", &nanpercentile_params::out}, {"overwrite_input", &nanpercentile_params::overwrite_input}, {"method", &nanpercentile_params::method}, {"keepdims", &nanpercentile_params::keepdims}, {"weights", &nanpercentile_params::weights}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<nanpercentile_params>(*this, false, {{"axis", &nanpercentile_params::axis}, {"overwrite_input", &nanpercentile_params::overwrite_input}, {"method", &nanpercentile_params::method}, {"keepdims", &nanpercentile_params::keepdims}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Compute the q-th percentile of the data along the specified axis, while ignoring NaN values (numpy.nanpercentile): numpy.nanquantile at q / 100, the division done in float64 as numpy does it. float32 arithmetic (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. Example: nanpercentile([[10, nan, 4], [3, 2, 1]], 50) is 3.0; with axis=0 it is [6.5, 2.0, 2.5].
-/// Python: nanpercentile(a, q, axis=None, out=None, overwrite_input=False, method='linear', keepdims=False, *, weights=None). Returns the array result (F32 [...]).
+/// Python: nanpercentile(a, q, axis=None, out=None, overwrite_input=False, method='linear', keepdims=False, *, weights=None). Returns the outputs by name: result (data, when given).
 /// Arrays:
 /// - a: Input array, of any rank (a scalar is one element); NaN values are ignored.
 /// - q: Percentage or sequence of percentages of the percentiles to compute, each between 0 and 100 inclusive (a scalar or an array of rank 1 or 2).
+/// - out: An array of the result's shape, float32 or float64, that the result is written into and that the call then returns (a float64 one takes the float32 values exactly). None (the default): a new array.
+/// - weights: How much each value of a counts, not negative: a's shape, or the shape of a along the axes reduced (then every line has the same weights). With weights the method must be 'inverted_cdf', as in numpy: the answer is the first sorted value whose running weight, over the total, reaches the quantile asked for. The running weights are summed in float64, up to 64 values from left to right as numpy does; a longer line is summed in blocks, in one order on every machine. None (the default): every value counts once.
 /// Outputs:
 /// - result: The percentiles of the values that are not NaN, float32: q's shape followed by a's shape without the reduced axes (with them, of length one, when keepdims). NaN for a line of NaN values only.
-inline AnyArray nanpercentile(const Input &a, const Input &q, const nanpercentile_params &params = nanpercentile_params(), const Keywords &keywords = Keywords()) {
+inline Outputs nanpercentile(const Input &a, const Input &q, const Input &weights = Input(), const nanpercentile_params &params = nanpercentile_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("nanpercentile");  // found once per process
-    static const char *const names[] = {"a", "q"};
-    const Input arrays[] = {a, q};
+    static const char *const names[] = {"a", "q", "weights"};
+    const Input arrays[] = {a, q, weights};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
 }
 
 
@@ -4327,26 +4656,26 @@ inline AnyArray nanpercentile(const Input &a, const Input &q, const nanpercentil
 /// The parameters of nanmedian (Python's names); a field left unset is not sent: the core's default applies.
 struct nanmedian_params {
     std::optional<Value> axis;  ///< int or tuple of numbers or list of numbers or None, default None: Axis or axes along which the medians are computed. None (the default) computes the median of the flattened array; negative axes count from the end.
-    std::optional<Value> out;  ///< array or None, default None: Not supported: any value other than None is refused (the result is returned as a new array).
     std::optional<Value> overwrite_input;  ///< bool, default False: Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows.
     std::optional<Value> keepdims;  ///< bool, default False: If True, the reduced axes are left in the result with length one, so the result broadcasts against a.
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<nanmedian_params>(*this, false, {{"axis", &nanmedian_params::axis}, {"out", &nanmedian_params::out}, {"overwrite_input", &nanmedian_params::overwrite_input}, {"keepdims", &nanmedian_params::keepdims}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<nanmedian_params>(*this, false, {{"axis", &nanmedian_params::axis}, {"overwrite_input", &nanmedian_params::overwrite_input}, {"keepdims", &nanmedian_params::keepdims}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Compute the median along the specified axis, while ignoring NaN values (numpy.nanmedian): numpy.median of each line's values that are not NaN, NaN for a line with none. float32 arithmetic (numpy computes in the input's floating dtype) with subnormal values flushed to zero, the same bits on the CPU and on every GPU. Example: nanmedian([[10, nan, 4], [3, 2, 1]]) is 3.0; with axis=0 it is [6.5, 2.0, 2.5], with axis=1 [7.0, 2.0].
-/// Python: nanmedian(a, axis=None, out=None, overwrite_input=False, keepdims=False). Returns the array result (F32 [...]).
+/// Python: nanmedian(a, axis=None, out=None, overwrite_input=False, keepdims=False). Returns the outputs by name: result (data, when given).
 /// Arrays:
 /// - a: Input array, of any rank (a scalar is one element); NaN values are ignored.
+/// - out: An array of the result's shape, float32 or float64, that the result is written into and that the call then returns (a float64 one takes the float32 values exactly). None (the default): a new array.
 /// Outputs:
 /// - result: The medians of the values that are not NaN, float32: a's shape without the reduced axes (with them, of length one, when keepdims). NaN for a line of NaN values only, or an empty line.
-inline AnyArray nanmedian(const Input &a, const nanmedian_params &params = nanmedian_params(), const Keywords &keywords = Keywords()) {
+inline Outputs nanmedian(const Input &a, const nanmedian_params &params = nanmedian_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("nanmedian");  // found once per process
     static const char *const names[] = {"a"};
     const Input arrays[] = {a};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer;
 }
 
 
@@ -4355,24 +4684,24 @@ inline AnyArray nanmedian(const Input &a, const nanmedian_params &params = nanme
 struct cumsum_params {
     std::optional<Value> axis;  ///< int or None, default None: Axis along which the cumulative sum is computed. None (the default) computes it over the flattened array; a negative axis counts from the end.
     std::optional<Value> dtype;  ///< str or None, default None: The type of the accumulator and of the returned array. None (the default) takes numpy's: float32 for a float32 or float16 array, float64 for a float64 one, int64 for a bool or signed integer one, uint64 for an unsigned integer one. Or one of float32, float64, int8, int16, int32, int64, uint8, uint16, uint32, uint64 (numpy's names and type codes, or the type itself: numpy.int64, numpy.dtype('float64'), int, float): the input is converted to it first (a narrower integer type wraps around as numpy's does; a floating input to an integer type is truncated toward zero, as numpy's cast). float16, bool and complex accumulators are not served.
-    std::optional<Value> out;  ///< array or None, default None: Not supported: any value other than None is refused (the result is returned as a new array).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<cumsum_params>(*this, false, {{"axis", &cumsum_params::axis}, {"dtype", &cumsum_params::dtype}, {"out", &cumsum_params::out}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<cumsum_params>(*this, false, {{"axis", &cumsum_params::axis}, {"dtype", &cumsum_params::dtype}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Return the cumulative sum of the elements along a given axis (numpy.cumsum). axis None sums the flattened array. The result has numpy's dtype: a float32 array is summed in float32, a float64 array in float64, a bool or signed integer array in int64 and an unsigned integer array in uint64 (numpy's platform integer); dtype= names another accumulator and result (float32, float64 or one of the eight integer types), the input converted to it first. Integer sums are exact and wrap around on overflow, as numpy's fixed-width integers do, so they equal numpy's. A float16 array is summed in float32 and the result is float32 (numpy returns float16). A floating array with an integer dtype is truncated toward zero, as numpy's cast does; for a NaN, an infinity or a value outside the result type's range numpy's answer depends on the platform (it warns), and here such a value becomes -2**63 (its low bytes for a narrower type), or its exact value from 2**63 below 2**64.The float32 sums flush subnormal values to zero; the float sums are taken in one fixed order: along the axis the values are cut into blocks of 64, each running sum adds its block's values left to right and then the running total of the earlier blocks (itself summed the same way). Up to 64 values along the axis that is numpy's left-to-right order, so the results equal numpy's; beyond 64 values the order differs from numpy's, so a float result can differ from numpy's in the last bits. The order is the same on every machine, so the same bits come out on the CPU and on every GPU, where other libraries' parallel sums differ by vendor. Example: cumsum([[1., 2., 3.], [4., 5., 6.]]) is [1, 3, 6, 10, 15, 21]; with axis=0 it is [[1, 2, 3], [5, 7, 9]]. Past 64 values: for [16777216, 0 (63 times), 1, 1] the last sum is 16777218 here (the last two values are added together first) and 16777216 in numpy (each 1 added alone is lost to rounding). The int8 array [100, 100, -128] gives the int64 [100, 200, 72], and with dtype='int8' the int8 [100, -56, 72].
-/// Python: cumsum(a, axis=None, dtype=None, out=None). Returns the array result (entry [...]).
+/// Python: cumsum(a, axis=None, dtype=None, out=None). Returns the outputs by name: result (data, when given).
 /// Arrays:
 /// - a: Input array of any real dtype or bool (float16, float32, float64, the eight integer types), of any rank (a scalar is one element), read in its own dtype.
+/// - out: An array of the result's shape that the result is written into and that the call then returns. Its dtype is the accumulator's when dtype is None, as in NumPy; with dtype given it must be that one. None (the default): a new array.
 /// Outputs:
 /// - result: The cumulative sums: a's shape along an axis, the flattened (n,) when axis is None; of numpy's dtype for a's (float32, float64, int64 or uint64), or of the dtype asked for.
-inline AnyArray cumsum(const Input &a, const cumsum_params &params = cumsum_params(), const Keywords &keywords = Keywords()) {
+inline Outputs cumsum(const Input &a, const cumsum_params &params = cumsum_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cumsum");  // found once per process
     static const char *const names[] = {"a"};
     const Input arrays[] = {a};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer;
 }
 
 
@@ -4381,24 +4710,24 @@ inline AnyArray cumsum(const Input &a, const cumsum_params &params = cumsum_para
 struct cumprod_params {
     std::optional<Value> axis;  ///< int or None, default None: Axis along which the cumulative product is computed. None (the default) computes it over the flattened array; a negative axis counts from the end.
     std::optional<Value> dtype;  ///< str or None, default None: The type of the accumulator and of the returned array. None (the default) takes numpy's: float32 for a float32 or float16 array, float64 for a float64 one, int64 for a bool or signed integer one, uint64 for an unsigned integer one. Or one of float32, float64, int8, int16, int32, int64, uint8, uint16, uint32, uint64 (numpy's names and type codes, or the type itself: numpy.int64, numpy.dtype('float64'), int, float): the input is converted to it first (a narrower integer type wraps around as numpy's does; a floating input to an integer type is truncated toward zero, as numpy's cast). float16, bool and complex accumulators are not served.
-    std::optional<Value> out;  ///< array or None, default None: Not supported: any value other than None is refused (the result is returned as a new array).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<cumprod_params>(*this, false, {{"axis", &cumprod_params::axis}, {"dtype", &cumprod_params::dtype}, {"out", &cumprod_params::out}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<cumprod_params>(*this, false, {{"axis", &cumprod_params::axis}, {"dtype", &cumprod_params::dtype}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Return the cumulative product of elements along a given axis (numpy.cumprod). axis None multiplies along the flattened array. The result has numpy's dtype: a float32 array is multiplied in float32, a float64 array in float64, a bool or signed integer array in int64 and an unsigned integer array in uint64 (numpy's platform integer); dtype= names another accumulator and result (float32, float64 or one of the eight integer types), the input converted to it first. Integer products are exact and wrap around on overflow, as numpy's fixed-width integers do, so they equal numpy's. A float16 array is multiplied in float32 and the result is float32 (numpy returns float16). A floating array with an integer dtype is truncated toward zero, as numpy's cast does; for a NaN, an infinity or a value outside the result type's range numpy's answer depends on the platform (it warns), and here such a value becomes -2**63 (its low bytes for a narrower type), or its exact value from 2**63 below 2**64.The float32 products flush subnormal values to zero; the products are taken in one fixed order: in steps 1, 2, 4, ... each position is multiplied by the running product the step before it, so a product of n terms is formed as that doubling tree rather than left to right. From three values along the axis the order differs from numpy's, so a float result can differ from numpy's in the last bits; the order is the same on every machine, so the same bits come out on the CPU and on every GPU. Example: cumprod([[1., 2., 3.], [4., 5., 6.]]) is [1, 2, 6, 24, 120, 720]; with axis=1 it is [[1, 2, 6], [4, 20, 120]]. The int32 array [65536, 65536, 65536, 65536] gives the int64 [65536, 4294967296, 281474976710656, 0] (2**64 wraps to 0).
-/// Python: cumprod(a, axis=None, dtype=None, out=None). Returns the array result (entry [...]).
+/// Python: cumprod(a, axis=None, dtype=None, out=None). Returns the outputs by name: result (data, when given).
 /// Arrays:
 /// - a: Input array of any real dtype or bool (float16, float32, float64, the eight integer types), of any rank (a scalar is one element), read in its own dtype.
+/// - out: An array of the result's shape that the result is written into and that the call then returns. Its dtype is the accumulator's when dtype is None, as in NumPy; with dtype given it must be that one. None (the default): a new array.
 /// Outputs:
 /// - result: The cumulative products: a's shape along an axis, the flattened (n,) when axis is None; of numpy's dtype for a's (float32, float64, int64 or uint64), or of the dtype asked for.
-inline AnyArray cumprod(const Input &a, const cumprod_params &params = cumprod_params(), const Keywords &keywords = Keywords()) {
+inline Outputs cumprod(const Input &a, const cumprod_params &params = cumprod_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cumprod");  // found once per process
     static const char *const names[] = {"a"};
     const Input arrays[] = {a};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer;
 }
 
 
@@ -5434,13 +5763,14 @@ namespace bayes {
 /// The parameters of mcse (Python's names); a field left unset is not sent: the core's default applies.
 struct mcse_params {
     std::optional<Value> var_names;  ///< list of numbers or tuple of numbers or str or None, default None: With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None.
-    std::optional<Value> method;  ///< str, default 'mean': 'mean' or 'sd': which estimate's standard error.
+    std::optional<Value> method;  ///< str, default 'mean': Which estimate's standard error: 'mean', 'sd', 'median', or 'quantile' (the quantile prob).
+    std::optional<Value> prob;  ///< float or int or None, default None: The probability of the quantile, in (0, 1]: needed with method='quantile', refused with any other.
     std::optional<Value> device;  ///< str or None, default None: Where the diagnostics run: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<mcse_params>(*this, false, {{"var_names", &mcse_params::var_names}, {"method", &mcse_params::method}, {"device", &mcse_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<mcse_params>(*this, false, {{"var_names", &mcse_params::var_names}, {"method", &mcse_params::method}, {"prob", &mcse_params::prob}, {"device", &mcse_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
-/// Python: mcse(data, *, var_names=None, method='mean', device=None). Returns the array mcse (F64 [k]).
+/// The Monte Carlo standard error of the mean, the standard deviation, the median or a quantile of each parameter (ArviZ's definitions).
+/// Python: mcse(data, *, var_names=None, method='mean', prob=None, device=None). Returns the array mcse (F64 [k]).
 /// Arrays:
 /// - data: The draws, (chains, draws, parameters) in C order (the parameter axes flattened).
 /// Outputs:
@@ -6714,7 +7044,7 @@ struct spectral_clustering_params {
 /// Spectral clustering of an affinity matrix (scikit-learn's spectral_clustering): the body of SpectralClustering(affinity='precomputed', ...).fit(affinity). Returns the label of each row. random_state None is the fixed seed 0.
 /// Python: spectral_clustering(affinity, *, n_clusters=8, n_components=None, eigen_solver=None, random_state=None, n_init=10, eigen_tol='auto', assign_labels='kmeans', verbose=False, device=None). Returns the array labels (I32 None).
 /// Arrays:
-/// - affinity: The symmetric affinities between the rows, (n_samples, n_samples).
+/// - affinity: The affinities between the rows, (n_samples, n_samples). Affinities that are not symmetric are averaged with their transpose, with a warning.
 /// Outputs:
 /// - labels: The cluster of each row.
 inline AnyArray spectral_clustering(const Input &affinity, const spectral_clustering_params &params = spectral_clustering_params(), const Keywords &keywords = Keywords()) {
@@ -7750,7 +8080,7 @@ struct fast_mcd_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<fast_mcd_params>(*this, false, {{"support_fraction", &fast_mcd_params::support_fraction}, {"cov_computation_method", &fast_mcd_params::cov_computation_method}, {"random_state", &fast_mcd_params::random_state}, {"device", &fast_mcd_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
+/// The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0. A support whose covariance is 0 is answered with distances of 0, which MinCovDet.fit refuses where it leaves rows out. Warns when a step of the search made the determinant larger.
 /// Python: fast_mcd(X, support_fraction=None, cov_computation_method=None, random_state=None, *, device=None). Returns the outputs by name: location (data), covariance (data), support (data), dist (data).
 /// Arrays:
 /// - X: The rows, (n_samples, n_features).
@@ -11062,15 +11392,15 @@ struct fhtoffset_params {
 };
 
 /// The offset nearest to initial that fulfils the low-ringing condition of the fast Hankel transform of step dln, order mu and bias (scipy.fft.fhtoffset). Example: fhtoffset(0.1, 2.0, 0.5) is 0.5454581477676637.
-/// Python: fhtoffset(dln, mu, initial=0.0, bias=0.0, *, device=None). Returns the array result (F64 []).
+/// Python: fhtoffset(dln, mu, initial=0.0, bias=0.0, *, device=None). Returns the number result.
 /// Outputs:
 /// - result: The offset.
-inline AnyArray fhtoffset(const fhtoffset_params &params = fhtoffset_params(), const Keywords &keywords = Keywords()) {
+inline double fhtoffset(const fhtoffset_params &params = fhtoffset_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("fft.fhtoffset");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0});
 }
 
 } // namespace fft
@@ -11452,15 +11782,15 @@ inline Outputs spatial_autocorr(const Input &X, const Input &connectivities, con
 /// The parameters of ripley (Python's names); a field left unset is not sent: the core's default applies.
 struct ripley_params {
     std::optional<Value> mode;  ///< str, default 'F': The function: 'F', 'G', 'K' or 'L'.
-    std::optional<Value> metric;  ///< str, default 'euclidean': Only 'euclidean'.
+    std::optional<Value> metric;  ///< str, default 'euclidean': The distance between points: of the nearest-neighbor search of 'F' and 'G' and of the pairs of 'L' and 'K'. 'euclidean' (also 'l2', 'minkowski' and, the points being finite, 'nan_euclidean'), 'manhattan' ('cityblock', 'l1'), 'chebyshev' ('infinity'), 'sqeuclidean', 'cosine', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', or, for 'F' and 'G', 'haversine' (latitude and longitude in radians). The window, the random points and `max_dist` do not depend on it. Every metric takes edge_correction None and 'none'; 'sqeuclidean', 'manhattan' and 'chebyshev' take 'border' and 'translation' too; 'isotropic' is the euclidean distance's.
     std::optional<Value> n_neigh;  ///< int, default 2: Neighbours of each query point for 'F' and 'G'.
     std::optional<Value> n_simulations;  ///< int, default 100: Number of simulations.
-    std::optional<Value> n_observations;  ///< int, default 1000: Random points per simulation (and of 'F''s sample).
+    std::optional<Value> n_observations;  ///< int, default 1000: Random points per simulation, and of the one sample from which 'F' measures every cluster and every simulation.
     std::optional<Value> max_dist;  ///< float or int or None, default None: Largest radius; None is sqrt(area / 2).
     std::optional<Value> n_steps;  ///< int, default 50: Number of radii from 0 to max_dist (at least 2; not read with support).
     std::optional<Value> seed;  ///< int or None or estimator, default None: Seed of the random points; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> area;  ///< float or int or None, default None: Area of the intensity (positive); None is the window's area.
-    std::optional<Value> edge_correction;  ///< str or None, default None: For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections.
+    std::optional<Value> edge_correction;  ///< str or None, default None: For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections: 'none' weighs every pair 1; 'border' counts from the points at least the radius from the window's edge, in the metric; 'translation' weighs a pair by the share of the window its difference keeps; 'isotropic' by the arc of the circle in the window (euclidean distance only).
     std::optional<Value> window;  ///< str or tuple of numbers or list of numbers or array or None, default None: Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -12646,13 +12976,13 @@ namespace inspection {
 /// The parameters of partial_dependence (Python's names); a field left unset is not sent: the core's default applies.
 struct partial_dependence_params {
     std::optional<Value> estimator;  ///< estimator, required: A fitted regressor or classifier.
-    std::optional<Value> features;  ///< int or list of numbers, required: The column numbers whose joint partial dependence is computed (one or two columns, as usual).
-    std::optional<Value> categorical_features;  ///< list of numbers (Value::numbers; a whole-number list takes each whole double as that integer) or None, default None: A mask of n_features bools or column numbers: a categorical feature's grid is its unique values.
-    std::optional<Value> feature_names;  ///< list of texts (Value::texts) or None, default None: Only None is accepted: features are column numbers.
+    std::optional<Value> features;  ///< int or str or list of numbers, required: The columns whose joint partial dependence is computed (one or two, as usual): their numbers, or their names where feature_names gives the columns' names.
+    std::optional<Value> categorical_features;  ///< list (any Value: Value::list, Value::tuple, Value::integers, ...) or None, default None: A mask of n_features bools, or column numbers, or names of feature_names: a categorical feature's grid is its unique values. A list of n_features zeros and ones is read as a mask.
+    std::optional<Value> feature_names;  ///< list of texts (Value::texts) or None, default None: The name of each column of X, by which features, categorical_features and custom_values may then name them. A repeated name raises ValueError.
     std::optional<Value> response_method;  ///< str, default 'auto': A classifier's response: 'auto' is predict_proba when it has one, else decision_function; with method='recursion' it is decision_function, and 'predict_proba' raises ValueError. A regressor's is predict ('auto' only).
     std::optional<Value> percentiles;  ///< tuple of numbers, default (0.05, 0.95): The lower and upper percentiles (scipy's mquantiles) between which a feature's evenly spaced grid lies.
     std::optional<Value> grid_resolution;  ///< int, default 100: The grid points per feature; a feature with fewer unique values uses them.
-    std::optional<Value> custom_values;  ///< dict or None, default None: Only None is accepted: each feature's grid is built from X.
+    std::optional<Value> custom_values;  ///< dict or None, default None: The grid of some features, by hand: {feature: values}, a feature named as in features and values a list of numbers in any order. percentiles, grid_resolution and categorical_features decide the other features' grids, and a key that names no feature asked for is not read. Example: features=[0, 1], custom_values={1: [0.0, 2.5]}.
     std::optional<Value> method;  ///< str, default 'auto': 'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked once per grid point, both sides of a split on another feature taken with the share of the training weight that went there; X only gives the grid. It is for DecisionTreeRegressor, ExtraTreeRegressor, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier and HistGradientBoostingRegressor, with kind='average' and no sample_weight; the answer of a boosting model is its raw score without the constant the boosting starts from, and that of a model of several targets is its first target's. 'auto': 'recursion' for these classes (GradientBoosting* with init=None) where it applies, else 'brute'.
     std::optional<Value> kind;  ///< str, default 'average': 'average' (the mean response), 'individual' (every row's response) or 'both'.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -14148,13 +14478,13 @@ struct ppoly_params {
 };
 
 /// Evaluate a piecewise polynomial, SciPy's PPoly(c, x)(xnew, nu, extrapolate) in one call, float64. x holds the m + 1 breakpoints, ascending; c, of shape (k, m) or (k, m, ...), the coefficients of each piece, the highest power first, so that between x[i] and x[i + 1] the value is the sum of c[j, i] (t - x[i])^(k - 1 - j). Returns the values at xnew, of xnew's shape followed by c's shape without its first two axes; nu asks for a derivative of that order. extrapolate=True (None too) takes the end pieces beyond the breakpoints, False answers NaN there, 'periodic' repeats the whole. integrate.solve_bvp returns such a spline: ppoly(res.sol['c'], res.sol['x'], t) is the solution at t, a row a time. Example: ppoly([[1, 0], [0, 2], [0, 1]], [0, 1, 3], [0.5, 2]) gives [0.25, 3]. Every value is a thread on the GPU, and the same bits on every device.
-/// Python: ppoly(c, x, xnew, nu=0, extrapolate=None, *, axis=0, device=None). Returns the array y (F64 [...]).
+/// Python: ppoly(c, x, xnew, nu=0, extrapolate=None, *, axis=0, device=None). Returns the array y (entry [...]).
 /// Arrays:
-/// - c: The coefficients, (k, m, ...), the highest power first.
+/// - c: The coefficients, real or complex, (k, m, ...), the highest power first.
 /// - x: The breakpoints, (m + 1,), strictly increasing.
 /// - xnew: Where to evaluate, any shape.
 /// Outputs:
-/// - y: The values: xnew's shape, then c's from its third axis on.
+/// - y: The values: xnew's shape, then c's from its third axis on, of c's dtype.
 inline AnyArray ppoly(const Input &c, const Input &x, const Input &xnew, const ppoly_params &params = ppoly_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.ppoly");  // found once per process
     static const char *const names[] = {"c", "x", "xnew"};
@@ -14368,6 +14698,120 @@ inline Outputs aaa_clean_up(const Input &x, const Input &y, const Input &support
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 5, values);
+    return answer;
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of barycentric_interpolate_backward (Python's names); a field left unset is not sent: the core's default applies.
+struct barycentric_interpolate_backward_params {
+    std::optional<Value> axis;  ///< int, default 0: The axis of yi that runs along the nodes.
+    std::optional<Value> rng;  ///< int or None or estimator, default None: The seed of the order in which the weights' products take the nodes, as barycentric_interpolate's; None is a fixed one. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<barycentric_interpolate_backward_params>(*this, false, {{"axis", &barycentric_interpolate_backward_params::axis}, {"rng", &barycentric_interpolate_backward_params::rng}, {"device", &barycentric_interpolate_backward_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The gradient of barycentric_interpolate(xi, yi, x, axis) in the values yi, from the gradient dy of its answer: entry i is the sum over the points of dy times the polynomial that is 1 at node i and 0 at the others. The polynomial does not depend on how it is written, so this is krogh_interpolate's gradient too where the nodes differ, and with wi from floater_hormann_weights floater_hormann_interpolate's. Of the values themselves (der=0); the nodes must differ, 4096 at most. Float64, the same bits on every device. Example: barycentric_interpolate_backward([1, 1], [0, 2], [0, 1]) is [1.5, 0.5]: the point 0 is the first node, the point 1 the middle of both.
+/// Python: barycentric_interpolate_backward(dy, xi, x, axis=0, *, wi=None, rng=None, device=None). Returns the array dyi (F64 [...]).
+/// Arrays:
+/// - dy: The gradient of the function's answer, of that answer's shape.
+/// - xi: The nodes, (n,), all different.
+/// - x: The points that were asked for.
+/// - wi: The nodes' weights, (n,), as barycentric_weights or floater_hormann_weights answers them, or None to make the polynomial's in this call.
+/// Outputs:
+/// - dyi: The gradient in yi, of its shape: dy's with the nodes in the place of x's axes.
+inline AnyArray barycentric_interpolate_backward(const Input &dy, const Input &xi, const Input &x, const Input &wi = Input(), const barycentric_interpolate_backward_params &params = barycentric_interpolate_backward_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.barycentric_interpolate_backward");  // found once per process
+    static const char *const names[] = {"dy", "xi", "x", "wi"};
+    const Input arrays[] = {dy, xi, x, wi};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of rbf_interpolator_backward (Python's names); a field left unset is not sent: the core's default applies.
+struct rbf_interpolator_backward_params {
+    std::optional<Value> neighbors;  ///< int or None, default None: How many of the nearest data points made each value; None is all.
+    std::optional<Value> smoothing;  ///< float, default 0.0: What was added to the kernel's diagonal.
+    std::optional<Value> kernel;  ///< str, default 'thin_plate_spline': The radial function.
+    std::optional<Value> epsilon;  ///< float or None, default None: What a distance is multiplied by; None is 1 where the choice makes no difference, and refused for the other kernels.
+    std::optional<Value> degree;  ///< int or None, default None: The polynomial's degree, -1 for none; None is the least the kernel needs.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rbf_interpolator_backward_params>(*this, false, {{"neighbors", &rbf_interpolator_backward_params::neighbors}, {"smoothing", &rbf_interpolator_backward_params::smoothing}, {"kernel", &rbf_interpolator_backward_params::kernel}, {"epsilon", &rbf_interpolator_backward_params::epsilon}, {"degree", &rbf_interpolator_backward_params::degree}, {"device", &rbf_interpolator_backward_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The gradient of rbf_interpolator(y, d, x, ...) in the data d, from the gradient dy of its answer: entry i is the sum over the points of dy times datum i's part in the value there. The interpolant's equations are symmetric, so one solve with the kernels and monomials at the points times dy answers it; with `neighbors` each point has its own small system and a datum gathers what its points send. The parameters are rbf_interpolator's. Float64, the same bits on every device. Example: rbf_interpolator_backward([1], [[0], [2]], [[1]], kernel='linear') is [0.5, 0.5]: midway between two data the value is their mean.
+/// Python: rbf_interpolator_backward(dy, y, x, neighbors=None, smoothing=0.0, kernel='thin_plate_spline', epsilon=None, degree=None, *, smoothing_points=None, device=None). Returns the array dd (F64 [...]).
+/// Arrays:
+/// - dy: The gradient of the function's answer, of that answer's shape.
+/// - y: The data points, (n, D).
+/// - x: The points that were asked for, (m, D).
+/// - smoothing_points: The smoothing of each data point, (n,), in place of `smoothing`.
+/// Outputs:
+/// - dd: The gradient in d, (n, ...).
+inline AnyArray rbf_interpolator_backward(const Input &dy, const Input &y, const Input &x, const Input &smoothing_points = Input(), const rbf_interpolator_backward_params &params = rbf_interpolator_backward_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.rbf_interpolator_backward");  // found once per process
+    static const char *const names[] = {"dy", "y", "x", "smoothing_points"};
+    const Input arrays[] = {dy, y, x, smoothing_points};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace interpolate
+
+namespace interpolate {
+
+/// The parameters of linear_nd_weights (Python's names); a field left unset is not sent: the core's default applies.
+struct linear_nd_weights_params {
+    std::optional<Value> rescale;  ///< bool, default False: Divide each coordinate by its range before the triangulation.
+    std::optional<Value> simplex_tolerance;  ///< float, default 1.0: As linear_nd_interpolator's.
+    std::optional<Value> gradient;  ///< bool, default False: Answer the derivatives of the weights too.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<linear_nd_weights_params>(*this, false, {{"rescale", &linear_nd_weights_params::rescale}, {"simplex_tolerance", &linear_nd_weights_params::simplex_tolerance}, {"gradient", &linear_nd_weights_params::gradient}, {"device", &linear_nd_weights_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The simplex that each point asked for lies in and its barycentric weights there: linear_nd_interpolator's value is the sum of the data at the corners times the weights, in two to ten dimensions, and griddata's with method='linear' above one. corners holds the rows of the D + 1 data points, -1 where a point lies outside the convex hull or has a NaN, whose weights are 0. gradient=True also answers the derivatives of the weights along the coordinates, constant in a simplex: those of the value are the sum of the data at the corners times them. Float64, the same bits on every device. Example: with the points (0, 0), (1, 0), (0, 1) the point (0.25, 0.5) has the weights 0.25, 0.25 and 0.5 at them.
+/// Python: linear_nd_weights(points, xi, rescale=False, *, simplex_tolerance=1.0, simplices=None, neighbors=None, gradient=False, device=None). Returns the outputs by name: corners (data), weights (data), slopes (data, when given).
+/// Arrays:
+/// - points: The points of the data, (n, D), D from 2 to 10.
+/// - xi: The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another.
+/// - simplices: The triangulation that linear_nd_fit answered, or None to make it in this call.
+/// - neighbors: The simplices beside each one, as the fit answered them.
+/// Outputs:
+/// - corners: The rows of the corners in points, counted from 0 in every language: xi's shape without its last axis, then D + 1.
+/// - weights: The point's weights at them, of corners' shape.
+/// - slopes: With gradient: the weights' derivatives along the coordinates, a last axis of D behind corners' shape.
+inline Outputs linear_nd_weights(const Input &points, const Points &xi, const Input &simplices = Input(), const Input &neighbors = Input(), const linear_nd_weights_params &params = linear_nd_weights_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("interpolate.linear_nd_weights");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = 1 + xi.size() + 1 + 1;
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    names.push_back("points");
+    arrays.push_back(points);
+    for (const Input &item : xi) {
+        names.push_back("xi");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    names.push_back("simplices");
+    arrays.push_back(simplices);
+    names.push_back("neighbors");
+    arrays.push_back(neighbors);
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
     return answer;
 }
 
@@ -14733,19 +15177,19 @@ namespace interpolate {
 struct interpn_params {
     std::optional<Value> method;  ///< str, default 'linear': The method.
     std::optional<Value> bounds_error;  ///< bool, default True: Refuse a point outside the grid.
-    std::optional<Value> fill_value;  ///< float or None, default nan: The value outside the grid with bounds_error=False; None goes on with the end pieces.
+    std::optional<Value> fill_value;  ///< float or complex number (an array of one row: the real part, the imaginary part) or array or None, default nan: The value outside the grid with bounds_error=False, complex where values is (outside Python a row of two, its real part and its imaginary one); None goes on with the end pieces.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<interpn_params>(*this, false, {{"method", &interpn_params::method}, {"bounds_error", &interpn_params::bounds_error}, {"fill_value", &interpn_params::fill_value}, {"device", &interpn_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value) (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7), values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of one coordinate). method: 'linear'; 'nearest', a point halfway taking the lower place; 'slinear', 'cubic' and 'quintic', the tensor product of splines of degree 1, 3 and 5 with not-a-knot ends (the system of each axis solved in turn); 'pchip', the monotone cubic along the last axis, then along the one before of its values, and so on; 'splinef2d', RectBivariateSpline's surface through the data, for two dimensions only and without extrapolation: the values of 'cubic'. A point outside raises ValueError; with bounds_error=False it takes fill_value, or with fill_value=None the end pieces. A point with a NaN answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interpn(([0, 1], [0, 2]), [[0, 2], [10, 12]], [[0.5, 1]]) is [6].
-/// Python: interpn(points, values, xi, method='linear', bounds_error=True, fill_value=None, *, device=None). Returns the array y (F64 [...]).
+/// Python: interpn(points, values, xi, method='linear', bounds_error=True, fill_value=None, *, device=None). Returns the array y (entry [...]).
 /// Arrays:
 /// - points: The places along each axis of the grid.
-/// - values: The values, the grid's axes first.
+/// - values: The values, real or complex (real alone with 'pchip' and 'splinef2d'), the grid's axes first.
 /// - xi: The points asked for: one array (..., d), or a tuple of d coordinate arrays that broadcast against one another.
 /// Outputs:
-/// - y: The values: xi's shape without its last axis, then values' axes after the grid's.
+/// - y: The values: xi's shape without its last axis, then values' axes after the grid's; complex128 when values is complex.
 inline AnyArray interpn(const std::vector<Input> &points, const Input &values_, const Points &xi, const interpn_params &params = interpn_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.interpn");  // found once per process
     std::vector<const char *> names;
@@ -14873,19 +15317,20 @@ struct rbf_interpolator_params {
     std::optional<Value> kernel;  ///< str, default 'thin_plate_spline': The radial function.
     std::optional<Value> epsilon;  ///< float or None, default None: What a distance is multiplied by; None is 1 where the choice makes no difference, and refused for the other kernels.
     std::optional<Value> degree;  ///< int or None, default None: The polynomial's degree, -1 for none; None is the least the kernel needs.
+    std::optional<Value> gradient;  ///< bool, default False: Answer the derivatives of the values along the D coordinates of x in place of the values, at the cost of one call. At a data point the kernels 'linear' and 'thin_plate_spline' count 0 for that point's own term. With `neighbors` the neighbourhood is held as it is at x.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rbf_interpolator_params>(*this, false, {{"neighbors", &rbf_interpolator_params::neighbors}, {"smoothing", &rbf_interpolator_params::smoothing}, {"kernel", &rbf_interpolator_params::kernel}, {"epsilon", &rbf_interpolator_params::epsilon}, {"degree", &rbf_interpolator_params::degree}, {"device", &rbf_interpolator_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rbf_interpolator_params>(*this, false, {{"neighbors", &rbf_interpolator_params::neighbors}, {"smoothing", &rbf_interpolator_params::smoothing}, {"kernel", &rbf_interpolator_params::kernel}, {"epsilon", &rbf_interpolator_params::epsilon}, {"degree", &rbf_interpolator_params::degree}, {"gradient", &rbf_interpolator_params::gradient}, {"device", &rbf_interpolator_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Interpolate scattered data by radial basis functions, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree)(x) in one call, float64: the sum over the data points of a function of the distance, scaled by epsilon, plus a polynomial of the given degree. kernel: 'linear' (-r), 'thin_plate_spline' (r^2 log r), 'cubic' (r^3), 'quintic' (-r^5), 'multiquadric' (-sqrt(1 + r^2)), 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian' (exp(-r^2)); the last four need epsilon. smoothing, one number (or smoothing_points, one a point), lets the surface pass by the data. With neighbors each point asked for has the system of its nearest data points only (a KD tree's, over float32 coordinates). A system is solved by LU with partial pivoting in place: with n points and a polynomial of p terms it takes 8 (n + p)^2 bytes (0.8 GB for 10,000 points), so many points call for neighbors. LinAlgError for a singular one. The same bits on every device. Example: on a line, rbf_interpolator([[0], [1]], [1, 3], [[0.5]], kernel='linear') is [2].
-/// Python: rbf_interpolator(y, d, x, neighbors=None, smoothing=0.0, kernel='thin_plate_spline', epsilon=None, degree=None, *, smoothing_points=None, device=None). Returns the array f (F64 [...]).
+/// Python: rbf_interpolator(y, d, x, neighbors=None, smoothing=0.0, kernel='thin_plate_spline', epsilon=None, degree=None, *, smoothing_points=None, gradient=False, device=None). Returns the array f (F64 [...]).
 /// Arrays:
 /// - y: The data points, (n, D).
 /// - d: The data there, (n, ...).
 /// - x: The points asked for, (m, D).
 /// - smoothing_points: The smoothing of each data point, (n,), in place of `smoothing` (SciPy's array form of it).
 /// Outputs:
-/// - f: The values, (m, ...).
+/// - f: The values, (m, ...); with gradient their derivatives, (m, ..., D).
 inline AnyArray rbf_interpolator(const Input &y, const Input &d, const Input &x, const Input &smoothing_points = Input(), const rbf_interpolator_params &params = rbf_interpolator_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.rbf_interpolator");  // found once per process
     static const char *const names[] = {"y", "d", "x", "smoothing_points"};
@@ -14906,21 +15351,21 @@ struct interp1d_values_params {
     std::optional<Value> axis;  ///< int, default -1: The axis of y that runs along x.
     std::optional<Value> copy;  ///< bool, default True: Whether SciPy's object copies x and y: a call here reads them as they are then and writes neither, so the value does not change the result.
     std::optional<Value> bounds_error;  ///< bool or None, default None: Refuse a point outside the places; None refuses it unless fill_value is 'extrapolate'.
-    std::optional<Value> fill_value;  ///< float or str, default nan: The value outside the places, or 'extrapolate'.
+    std::optional<Value> fill_value;  ///< float or complex number (an array of one row: the real part, the imaginary part) or str or tuple of numbers or list of numbers or array, default nan: The value outside the places, a pair of them (below, above), or 'extrapolate'. Where y is complex it may be too: outside Python a complex number is a row of two, its real part and its imaginary one, and a pair two such rows.
     std::optional<Value> assume_sorted;  ///< bool, default False: x is ascending: it is checked, not sorted.
-    std::optional<Value> fill_value_above;  ///< float or None, default None: The value beyond the last place, the second of SciPy's pair of fill values; None is fill_value.
+    std::optional<Value> fill_value_above;  ///< float or complex number (an array of one row: the real part, the imaginary part) or array or None, default None: The value beyond the last place, the second of SciPy's pair of fill values, complex where y is; None is fill_value.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<interp1d_values_params>(*this, false, {{"kind", &interp1d_values_params::kind}, {"axis", &interp1d_values_params::axis}, {"copy", &interp1d_values_params::copy}, {"bounds_error", &interp1d_values_params::bounds_error}, {"fill_value", &interp1d_values_params::fill_value}, {"assume_sorted", &interp1d_values_params::assume_sorted}, {"fill_value_above", &interp1d_values_params::fill_value_above}, {"device", &interp1d_values_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64 (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d_values([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
-/// Python: interp1d_values(x, y, xnew, kind='linear', axis=-1, copy=True, bounds_error=None, fill_value=None, assume_sorted=False, *, fill_value_above=None, device=None). Returns the array y (F64 [...]).
+/// Python: interp1d_values(x, y, xnew, kind='linear', axis=-1, copy=True, bounds_error=None, fill_value=None, assume_sorted=False, *, fill_value_above=None, device=None). Returns the array y (entry [...]).
 /// Arrays:
 /// - x: The places of the data, (n,).
-/// - y: The values, any rank; n of them along `axis`.
+/// - y: The values, real or complex, any rank; n of them along `axis`.
 /// - xnew: Where to evaluate, any shape.
 /// Outputs:
-/// - y: The values: y's shape with xnew's in the place of the axis.
+/// - y: The values: y's shape with xnew's in the place of the axis; complex128 when y is complex.
 inline AnyArray interp1d_values(const Input &x, const Input &y, const Input &xnew, const interp1d_values_params &params = interp1d_values_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.interp1d_values");  // found once per process
     static const char *const names[] = {"x", "y", "xnew"};
@@ -14979,11 +15424,11 @@ struct cubic_spline_params {
 /// Python: cubic_spline(x, y, axis=0, bc_type='not-a-knot', *, bc_type_end=None, bc_start=None, bc_end=None, device=None). Returns the outputs by name: c (data), x (data).
 /// Arrays:
 /// - x: The places of the data, (n,).
-/// - y: The values, any rank; n of them along `axis`.
-/// - bc_start: The derivative at the first place of each curve (y's shape without the axis); None is zero.
-/// - bc_end: The derivative at the last place of each curve; None is zero.
+/// - y: The values, real or complex, any rank; n of them along `axis`.
+/// - bc_start: The derivative at the first place of each curve (y's shape without the axis), real or complex: where y or a derivative is complex the spline is; None is zero.
+/// - bc_end: The derivative at the last place of each curve, real or complex; None is zero.
 /// Outputs:
-/// - c: The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`.
+/// - c: The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`; complex128 when y or a derivative is complex.
 /// - x: The breakpoints, (n,).
 inline Outputs cubic_spline(const Input &x, const Input &y, const Input &bc_start = Input(), const Input &bc_end = Input(), const cubic_spline_params &params = cubic_spline_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.cubic_spline");  // found once per process
@@ -15159,10 +15604,10 @@ struct ppoly_derivative_params {
 /// The derivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).derivative(nu): each piece differentiated nu times, one constant piece of zeros where nothing is left. Example: ppoly_derivative([[1], [0], [0]], [0, 1]) has c [[2], [0]], the derivative 2 x of x^2.
 /// Python: ppoly_derivative(c, x, nu=1, *, device=None). Returns the outputs by name: c (data), x (data).
 /// Arrays:
-/// - c: The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces.
+/// - c: The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces.
 /// - x: The breakpoints, (m + 1,), strictly increasing.
 /// Outputs:
-/// - c: The coefficients, (max(k - nu, 1), m, ...).
+/// - c: The coefficients, (max(k - nu, 1), m, ...), of c's dtype.
 /// - x: The breakpoints.
 inline Outputs ppoly_derivative(const Input &c, const Input &x, const ppoly_derivative_params &params = ppoly_derivative_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.ppoly_derivative");  // found once per process
@@ -15188,10 +15633,10 @@ struct ppoly_antiderivative_params {
 /// The antiderivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times. The constants are running sums over the pieces in blocks of 512, the same on every device. Example: ppoly_antiderivative([[2, 2]], [0, 1, 2]) has c [[2, 2], [0, 2]], the line 2 x.
 /// Python: ppoly_antiderivative(c, x, nu=1, *, device=None). Returns the outputs by name: c (data), x (data).
 /// Arrays:
-/// - c: The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces.
+/// - c: The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces.
 /// - x: The breakpoints, (m + 1,), strictly increasing.
 /// Outputs:
-/// - c: The coefficients, (k + nu, m, ...).
+/// - c: The coefficients, (k + nu, m, ...), of c's dtype.
 /// - x: The breakpoints.
 inline Outputs ppoly_antiderivative(const Input &c, const Input &x, const ppoly_antiderivative_params &params = ppoly_antiderivative_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.ppoly_antiderivative");  // found once per process
@@ -15217,12 +15662,12 @@ struct ppoly_integrate_params {
 };
 
 /// The integral of a piecewise polynomial between a and b, SciPy's PPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. Example: ppoly_integrate([[1], [0]], [0, 1], 0, 1) is 1/2, the integral of x.
-/// Python: ppoly_integrate(c, x, a, b, extrapolate=None, *, device=None). Returns the array integral (F64 [...]).
+/// Python: ppoly_integrate(c, x, a, b, extrapolate=None, *, device=None). Returns the array integral (entry [...]).
 /// Arrays:
-/// - c: The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces.
+/// - c: The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces.
 /// - x: The breakpoints, (m + 1,), strictly increasing.
 /// Outputs:
-/// - integral: The integral, c's shape from its third axis on.
+/// - integral: The integral, c's shape from its third axis on, of c's dtype.
 inline AnyArray ppoly_integrate(const Input &c, const Input &x, const ppoly_integrate_params &params = ppoly_integrate_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.ppoly_integrate");  // found once per process
     static const char *const names[] = {"c", "x"};
@@ -15423,10 +15868,10 @@ struct piece_coefficients_params {
 /// The coefficients and breakpoints of a piecewise polynomial, checked and laid out as ppoly and bpoly take them: what SciPy's PPoly(c, x, axis=axis) and BPoly do when they are made. c holds the k powers along `axis` and the m pieces along the axis after it; the answer has the two in front. Example: piece_coefficients([[[1], [0]], [[2], [5]]], [0, 1], axis=1) has c of shape (2, 1, 2): [[[1, 2]], [[0, 5]]].
 /// Python: piece_coefficients(c, x, axis=0, *, device=None). Returns the outputs by name: c (data), x (data).
 /// Arrays:
-/// - c: The coefficients, (..., k, m, ...), k at `axis`.
+/// - c: The coefficients, real or complex, (..., k, m, ...), k at `axis`.
 /// - x: The breakpoints, (m + 1,), strictly increasing.
 /// Outputs:
-/// - c: The coefficients, (k, m, ...).
+/// - c: The coefficients, (k, m, ...), of c's dtype.
 /// - x: The breakpoints.
 inline Outputs piece_coefficients(const Input &c, const Input &x, const piece_coefficients_params &params = piece_coefficients_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.piece_coefficients");  // found once per process
@@ -15454,10 +15899,10 @@ struct spline_coefficients_params {
 /// Python: spline_coefficients(t, c, k, axis=0, *, device=None). Returns the outputs by name: t (data), c (data), k (data).
 /// Arrays:
 /// - t: The knots, (n + k + 1,), non-decreasing.
-/// - c: The coefficients, n or more along `axis`.
+/// - c: The coefficients, real or complex, n or more along `axis`.
 /// Outputs:
 /// - t: The knots.
-/// - c: The coefficients, their own axis first.
+/// - c: The coefficients, their own axis first, of c's dtype.
 /// - k: The degree.
 inline Outputs spline_coefficients(const Input &t, const Input &c, const spline_coefficients_params &params = spline_coefficients_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.spline_coefficients");  // found once per process
@@ -15488,7 +15933,7 @@ struct linear_nd_interpolator_params {
 /// - points: The points of the data, (n, D), D from 2 to 10.
 /// - values: The values there, (n, ...).
 /// - xi: The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another.
-/// - simplices: The triangulation that a fit answered, or None to make it in this call.
+/// - simplices: The triangulation that a fit answered, or None to make it in this call. In the plane a triangle of your own whose corners are on one line holds no point: a point there is read in the triangle beside it.
 /// - neighbors: The simplices beside each one, as the fit answered them.
 /// Outputs:
 /// - y: The values: xi's shape without its last axis, then values' from its second axis on.
@@ -15530,21 +15975,22 @@ struct clough_tocher_2d_interpolator_params {
     std::optional<Value> maxiter;  ///< int, default 400: The most steps of that solve; a notice says when they did not reach tol.
     std::optional<Value> rescale;  ///< bool, default False: Divide each coordinate by its range before the triangulation.
     std::optional<Value> simplex_tolerance;  ///< float, default 1.0: How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept.
+    std::optional<Value> gradient;  ///< bool, default False: Answer the derivatives of the values along the two coordinates of xi in place of the values, 0 outside the points' convex hull or at a NaN.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<clough_tocher_2d_interpolator_params>(*this, false, {{"fill_value", &clough_tocher_2d_interpolator_params::fill_value}, {"tol", &clough_tocher_2d_interpolator_params::tol}, {"maxiter", &clough_tocher_2d_interpolator_params::maxiter}, {"rescale", &clough_tocher_2d_interpolator_params::rescale}, {"simplex_tolerance", &clough_tocher_2d_interpolator_params::simplex_tolerance}, {"device", &clough_tocher_2d_interpolator_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<clough_tocher_2d_interpolator_params>(*this, false, {{"fill_value", &clough_tocher_2d_interpolator_params::fill_value}, {"tol", &clough_tocher_2d_interpolator_params::tol}, {"maxiter", &clough_tocher_2d_interpolator_params::maxiter}, {"rescale", &clough_tocher_2d_interpolator_params::rescale}, {"simplex_tolerance", &clough_tocher_2d_interpolator_params::simplex_tolerance}, {"gradient", &clough_tocher_2d_interpolator_params::gradient}, {"device", &clough_tocher_2d_interpolator_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (linear_nd_interpolator says which). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what clough_tocher_2d_fit answers for these data: with them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.
-/// Python: clough_tocher_2d_interpolator(points, values, xi, fill_value=None, tol=1e-06, maxiter=400, rescale=False, *, simplex_tolerance=1.0, simplices=None, neighbors=None, gradients=None, device=None). Returns the array y (F64 [...]).
+/// Python: clough_tocher_2d_interpolator(points, values, xi, fill_value=None, tol=1e-06, maxiter=400, rescale=False, *, simplex_tolerance=1.0, simplices=None, neighbors=None, gradients=None, gradient=False, device=None). Returns the array y (F64 [...]).
 /// Arrays:
 /// - points: The points of the data, (n, 2).
 /// - values: The values there, (n, ...).
 /// - xi: The points asked for: one array (..., 2), or a tuple of the two coordinate arrays, which broadcast against each other.
-/// - simplices: The triangulation that a fit answered, or None to make it in this call.
+/// - simplices: The triangulation that a fit answered, or None to make it in this call. In the plane a triangle of your own whose corners are on one line holds no point: a point there is read in the triangle beside it.
 /// - neighbors: The simplices beside each one, as the fit answered them.
 /// - gradients: The slopes at the points, (n, ..., 2), as the fit answered them.
 /// Outputs:
-/// - y: The values: xi's shape without its last axis, then values' from its second axis on; fill_value (NaN when none is given) outside the points' convex hull or at a NaN.
+/// - y: The values: xi's shape without its last axis, then values' from its second axis on; fill_value (NaN when none is given) outside the points' convex hull or at a NaN. With gradient their derivatives, a last axis of 2 behind those.
 inline AnyArray clough_tocher_2d_interpolator(const Input &points, const Input &values_, const Points &xi, const Input &simplices = Input(), const Input &neighbors = Input(), const Input &gradients = Input(), const clough_tocher_2d_interpolator_params &params = clough_tocher_2d_interpolator_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.clough_tocher_2d_interpolator");  // found once per process
     std::vector<const char *> names;
@@ -16073,7 +16519,7 @@ struct ppoly_from_spline_params {
 /// - t: The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).
 /// - c: The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck).
 /// Outputs:
-/// - c: The coefficients, (k + 1, m, ...), the highest power first.
+/// - c: The coefficients, (k + 1, m, ...), the highest power first, of the spline's own dtype.
 /// - x: The breakpoints, (m + 1,).
 inline PPoly ppoly_from_spline(const Input &t, const Input &c, const ppoly_from_spline_params &params = ppoly_from_spline_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.ppoly_from_spline");  // found once per process
@@ -16101,13 +16547,13 @@ struct bspline_params {
 };
 
 /// Evaluate a B-spline, SciPy's BSpline(t, c, k)(x, nu, extrapolate) in one call, float64: the sum of c[j] times the j-th B-spline of degree k (at most 15) over the knots t, or its derivative of order nu. extrapolate=True goes on with the end pieces outside [t[k], t[n]], False answers NaN, 'periodic' repeats the interval. Every point is a thread on the GPU, and the same bits come out on every device. Example: bspline([0, 0, 0, 1, 1, 1], [0, 0, 1], 2, [0.5, 1]) gives [0.25, 1], the values of x^2.
-/// Python: bspline(t, c, k, x, nu=0, extrapolate=None, *, axis=0, device=None). Returns the array y (F64 [...]).
+/// Python: bspline(t, c, k, x, nu=0, extrapolate=None, *, axis=0, device=None). Returns the array y (entry [...]).
 /// Arrays:
 /// - t: The knots, (n + k + 1,), non-decreasing.
-/// - c: The coefficients, n or more along the first axis.
+/// - c: The coefficients, real or complex, n or more along the first axis.
 /// - x: Where to evaluate, any shape.
 /// Outputs:
-/// - y: The values: x's shape, then c's from its second axis on.
+/// - y: The values: x's shape, then c's from its second axis on, of c's dtype.
 inline AnyArray bspline(const Input &t, const Input &c, const Input &x, const bspline_params &params = bspline_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.bspline");  // found once per process
     static const char *const names[] = {"t", "c", "x"};
@@ -16168,7 +16614,7 @@ struct splder_params {
 /// - c: The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck).
 /// Outputs:
 /// - t: The knots.
-/// - c: The coefficients, padded to the knots' length.
+/// - c: The coefficients, padded to the knots' length, of c's dtype.
 /// - k: The degree.
 inline Outputs splder(const Input &t, const Input &c, const splder_params &params = splder_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.splder");  // found once per process
@@ -16199,7 +16645,7 @@ struct splantider_params {
 /// - c: The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck).
 /// Outputs:
 /// - t: The knots.
-/// - c: The coefficients, padded to the knots' length.
+/// - c: The coefficients, padded to the knots' length, of c's dtype.
 /// - k: The degree.
 inline Outputs splantider(const Input &t, const Input &c, const splantider_params &params = splantider_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.splantider");  // found once per process
@@ -16232,7 +16678,7 @@ struct splint_params {
 /// - t: The knots, (n + k + 1,), non-decreasing (the first item of Python's tck).
 /// - c: The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck).
 /// Outputs:
-/// - integral: The integral, c's shape from its second axis on.
+/// - integral: The integral, c's shape from its second axis on, of c's dtype.
 /// - wrk: With full_output: the integral of each B-spline, so that the sum of c times these is the integral; the last k + 1 of the knots' length are 0.
 inline Outputs splint(const Input &t, const Input &c, const splint_params &params = splint_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.splint");  // found once per process
@@ -16387,15 +16833,15 @@ struct make_interp_spline_params {
 /// Python: make_interp_spline(x, y, k=3, t=None, bc_type=None, axis=0, check_finite=True, *, bc_type_end=None, deriv_l_ords=None, deriv_l_vals=None, deriv_r_ords=None, deriv_r_vals=None, device=None). Returns the BSpline that holds t, c, k (array("c")).
 /// Arrays:
 /// - x: The data sites, (m,), strictly increasing.
-/// - y: The data.
+/// - y: The data, real or complex.
 /// - t: The knots; None chooses them.
 /// - deriv_l_ords: The orders of the derivatives given at the first site.
-/// - deriv_l_vals: Their values, a row an order: y's shape without the axis.
+/// - deriv_l_vals: Their values, a row an order: y's shape without the axis, real or complex; where y or a derivative is complex the spline is.
 /// - deriv_r_ords: The orders of the derivatives given at the last site.
-/// - deriv_r_vals: Their values.
+/// - deriv_r_vals: Their values, real or complex.
 /// Outputs:
 /// - t: The knots.
-/// - c: The coefficients, (n, ...), then y's axes without `axis`.
+/// - c: The coefficients, (n, ...), then y's axes without `axis`; complex128 when y is complex.
 /// - k: The degree.
 inline BSpline make_interp_spline(const Input &x, const Input &y, const Input &t = Input(), const Input &deriv_l_ords = Input(), const Input &deriv_l_vals = Input(), const Input &deriv_r_ords = Input(), const Input &deriv_r_vals = Input(), const make_interp_spline_params &params = make_interp_spline_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.make_interp_spline");  // found once per process
@@ -16426,12 +16872,12 @@ struct make_lsq_spline_params {
 /// Python: make_lsq_spline(x, y, t, k=3, w=None, axis=0, check_finite=True, *, method='qr', device=None). Returns the BSpline that holds t, c, k (array("c")).
 /// Arrays:
 /// - x: The data sites, (m,), strictly increasing.
-/// - y: The data.
+/// - y: The data, real or complex.
 /// - t: The knots, (n + k + 1,), the ends k + 1 times.
 /// - w: The weights, (m,); None is ones.
 /// Outputs:
 /// - t: The knots.
-/// - c: The coefficients, (n, ...), then y's axes without `axis`.
+/// - c: The coefficients, (n, ...), then y's axes without `axis`; complex128 when y is complex.
 /// - k: The degree.
 inline BSpline make_lsq_spline(const Input &x, const Input &y, const Input &t, const Input &w = Input(), const make_lsq_spline_params &params = make_lsq_spline_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("interpolate.make_lsq_spline");  // found once per process
@@ -21924,7 +22370,7 @@ struct spectral_embedding_params {
 /// Spectral embedding of a dataset or affinity matrix as a function (cuML's manifold.spectral_embedding; SpectralEmbedding(...).fit_transform(A) with the two switches the class fixes).
 /// Python: spectral_embedding(A, *, n_components=8, affinity='nearest_neighbors', random_state=None, n_neighbors=None, norm_laplacian=True, drop_first=True, device=None). Returns the array embedding (F32 [n,c]).
 /// Arrays:
-/// - A: Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples).
+/// - A: Data (affinity 'nearest_neighbors' / 'rbf') or a square affinity / distance matrix ('precomputed' / 'precomputed_nearest_neighbors': dense, or a CSR descriptor read as the member's COO triples). A precomputed affinity that is not symmetric is averaged with its transpose, with a warning.
 /// Outputs:
 /// - embedding: The embedding, n_samples x n_components, float32.
 inline AnyArray spectral_embedding(const Input &A, const spectral_embedding_params &params = spectral_embedding_params(), const Keywords &keywords = Keywords()) {
@@ -24260,7 +24706,7 @@ struct log_loss_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<log_loss_params>(*this, false, {{"normalize", &log_loss_params::normalize}, {"numeric_mode", &log_loss_params::numeric_mode}, {"device", &log_loss_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes.
+/// Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label. The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes. Probabilities are read as float32 and clipped to [2**-23, 1 - 2**-23], as scikit-learn clips float32 ones.
 /// Python: log_loss(y_true, y_proba, *, normalize=True, sample_weight=None, labels=None, numeric_mode=None, device=None). Returns the number loss.
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -24268,7 +24714,7 @@ struct log_loss_params {
 /// - labels: The labels to use, in this order; None takes the labels found in the data, sorted.
 /// - sample_weight: One weight per sample; None weighs every sample 1.
 /// Outputs:
-/// - loss: The log loss.
+/// - loss: The log loss (a float). A UserWarning notice when the rows of y_proba do not sum to one.
 inline double log_loss(const Input &y_true, const Input &y_proba, const Input &sample_weight = Input(), const Input &labels = Input(), const log_loss_params &params = log_loss_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.log_loss");  // found once per process
     static const char *const names[] = {"y_true", "y_proba", "sample_weight", "labels"};
@@ -24291,14 +24737,14 @@ struct accuracy_score_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<accuracy_score_params>(*this, false, {{"normalize", &accuracy_score_params::normalize}, {"numeric_mode", &accuracy_score_params::numeric_mode}, {"device", &accuracy_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Fraction (or count) of correct labels (scikit-learn's accuracy_score).
+/// Fraction (or count) of correct labels (scikit-learn's accuracy_score). Multilabel targets are two matrices of samples x labels of 0 and 1: a sample is correct when every label of it is.
 /// Python: accuracy_score(y_true, y_pred, *, normalize=True, sample_weight=None, numeric_mode=None, device=None). Returns the array score (entry [...]).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
 /// - y_pred: The predicted labels, one per sample.
 /// - sample_weight: One weight per sample; None weighs every sample 1.
 /// Outputs:
-/// - score: The accuracy (a float); with normalize=False the match count (Python's int: int64, unweighted integer or str labels; a float for float labels) or the summed weight (a float).
+/// - score: The accuracy (a float); with normalize=False the match count (Python's int: int64, unweighted integer or str labels; a float for float labels and multilabel targets) or the summed weight (a float).
 inline AnyArray accuracy_score(const Input &y_true, const Input &y_pred, const Input &sample_weight = Input(), const accuracy_score_params &params = accuracy_score_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.accuracy_score");  // found once per process
     static const char *const names[] = {"y_true", "y_pred", "sample_weight"};
@@ -24347,14 +24793,14 @@ namespace metrics {
 /// The parameters of precision_score (Python's names); a field left unset is not sent: the core's default applies.
 struct precision_score_params {
     std::optional<Value> pos_label;  ///< int or bool or str or None, default 1: The positive class of average='binary' (an int or a str, as the labels).
-    std::optional<Value> average;  ///< str or None, default 'binary': 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel).
+    std::optional<Value> average;  ///< str or None, default 'binary': 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores.
     std::optional<Value> zero_division;  ///< str or int or float, default 'warn': The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<precision_score_params>(*this, false, {{"pos_label", &precision_score_params::pos_label}, {"average", &precision_score_params::average}, {"zero_division", &precision_score_params::zero_division}, {"numeric_mode", &precision_score_params::numeric_mode}, {"device", &precision_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Precision (scikit-learn's precision_score).
+/// Precision (scikit-learn's precision_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 /// Python: precision_score(y_true, y_pred, *, labels=None, pos_label=1, average='binary', sample_weight=None, zero_division='warn', numeric_mode=None, device=None). Returns the array score (entry [...]).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -24380,14 +24826,14 @@ namespace metrics {
 /// The parameters of recall_score (Python's names); a field left unset is not sent: the core's default applies.
 struct recall_score_params {
     std::optional<Value> pos_label;  ///< int or bool or str or None, default 1: The positive class of average='binary' (an int or a str, as the labels).
-    std::optional<Value> average;  ///< str or None, default 'binary': 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel).
+    std::optional<Value> average;  ///< str or None, default 'binary': 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores.
     std::optional<Value> zero_division;  ///< str or int or float, default 'warn': The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<recall_score_params>(*this, false, {{"pos_label", &recall_score_params::pos_label}, {"average", &recall_score_params::average}, {"zero_division", &recall_score_params::zero_division}, {"numeric_mode", &recall_score_params::numeric_mode}, {"device", &recall_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Recall (scikit-learn's recall_score).
+/// Recall (scikit-learn's recall_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 /// Python: recall_score(y_true, y_pred, *, labels=None, pos_label=1, average='binary', sample_weight=None, zero_division='warn', numeric_mode=None, device=None). Returns the array score (entry [...]).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -24413,14 +24859,14 @@ namespace metrics {
 /// The parameters of f1_score (Python's names); a field left unset is not sent: the core's default applies.
 struct f1_score_params {
     std::optional<Value> pos_label;  ///< int or bool or str or None, default 1: The positive class of average='binary' (an int or a str, as the labels).
-    std::optional<Value> average;  ///< str or None, default 'binary': 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel).
+    std::optional<Value> average;  ///< str or None, default 'binary': 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores.
     std::optional<Value> zero_division;  ///< str or int or float, default 'warn': The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<f1_score_params>(*this, false, {{"pos_label", &f1_score_params::pos_label}, {"average", &f1_score_params::average}, {"zero_division", &f1_score_params::zero_division}, {"numeric_mode", &f1_score_params::numeric_mode}, {"device", &f1_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// F1 score (scikit-learn's f1_score).
+/// F1 score (scikit-learn's f1_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 /// Python: f1_score(y_true, y_pred, *, labels=None, pos_label=1, average='binary', sample_weight=None, zero_division='warn', numeric_mode=None, device=None). Returns the array score (entry [...]).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -24445,15 +24891,15 @@ namespace metrics {
 
 /// The parameters of roc_auc_score (Python's names); a field left unset is not sent: the core's default applies.
 struct roc_auc_score_params {
-    std::optional<Value> average;  ///< str or None, default 'macro': 'macro', 'micro' (ovr), 'weighted' or None (the per-class scores, ovr).
-    std::optional<Value> max_fpr;  ///< float or None, default None: The partial AUC's upper false positive rate (binary targets), in (0, 1].
+    std::optional<Value> average;  ///< str or None, default 'macro': 'macro', 'micro' (ovr), 'weighted' or None (the per-class scores, ovr); for multilabel targets over the labels, or with 'samples' over the samples.
+    std::optional<Value> max_fpr;  ///< float or None, default None: The partial AUC's upper false positive rate (binary and multilabel targets), in (0, 1].
     std::optional<Value> multi_class;  ///< str, default 'raise': 'ovr' or 'ovo' for a multiclass target ('raise' refuses one; a binary target ignores it).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<roc_auc_score_params>(*this, false, {{"average", &roc_auc_score_params::average}, {"max_fpr", &roc_auc_score_params::max_fpr}, {"multi_class", &roc_auc_score_params::multi_class}, {"numeric_mode", &roc_auc_score_params::numeric_mode}, {"device", &roc_auc_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Area under the ROC curve (scikit-learn's roc_auc_score).
+/// Area under the ROC curve (scikit-learn's roc_auc_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one score a label.
 /// Python: roc_auc_score(y_true, y_score, *, average='macro', sample_weight=None, max_fpr=None, multi_class='raise', labels=None, numeric_mode=None, device=None). Returns the array score (F64 [...]).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -24461,7 +24907,7 @@ struct roc_auc_score_params {
 /// - labels: The labels to use, in this order; None takes the labels found in the data, sorted.
 /// - sample_weight: One weight per sample; None weighs every sample 1.
 /// Outputs:
-/// - score: The area under the ROC curve: a float (a binary target's too, whatever average; NaN with a one-class notice), or with ovr and average=None the per-class floats. One notice 'Only one class is present in y_true. ROC AUC score is not defined in that case.' (UndefinedMetricWarning) per class or class pair without both labels.
+/// - score: The area under the ROC curve: a float (a binary target's too, whatever average; NaN with a one-class notice), or with average=None the per-class (ovr) or per-label floats. One notice 'Only one class is present in y_true. ROC AUC score is not defined in that case.' (UndefinedMetricWarning) per class, class pair or label without both classes (one for average='samples').
 inline AnyArray roc_auc_score(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const Input &labels = Input(), const roc_auc_score_params &params = roc_auc_score_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.roc_auc_score");  // found once per process
     static const char *const names[] = {"y_true", "y_score", "sample_weight", "labels"};
@@ -24758,26 +25204,30 @@ namespace metrics {
 
 /// The parameters of silhouette_samples (Python's names); a field left unset is not sent: the core's default applies.
 struct silhouette_samples_params {
-    std::optional<Value> metric;  ///< str, default 'euclidean': 'euclidean' (or 'l2', the same distance).
+    std::optional<Value> metric;  ///< str, default 'euclidean': The distance between two rows of X, by scikit-learn's names: 'euclidean' (the default; 'l2' the same), 'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming' ('matching'), 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine' or 'nan_euclidean' (X holds no NaN, so it is 'euclidean'); or 'precomputed': X is the square matrix of the distances, not negative, with a zero diagonal. 'seuclidean', 'mahalanobis' and every metric given w hold the n x n distances in memory; the others do not.
+    std::optional<Value> p;  ///< int or float or None, default None: The power of 'minkowski', above 0 (None: 2). Refused with any other metric.
     std::optional<Value> chunksize;  ///< int or None, default None: Rows per distance block (None: 40000).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<silhouette_samples_params>(*this, false, {{"metric", &silhouette_samples_params::metric}, {"chunksize", &silhouette_samples_params::chunksize}, {"device", &silhouette_samples_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<silhouette_samples_params>(*this, false, {{"metric", &silhouette_samples_params::metric}, {"p", &silhouette_samples_params::p}, {"chunksize", &silhouette_samples_params::chunksize}, {"device", &silhouette_samples_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Silhouette coefficient of each sample (scikit-learn's silhouette_samples).
-/// Python: silhouette_samples(X, labels, *, metric='euclidean', chunksize=None, device=None). Returns the array samples (F32 [n]).
+/// Python: silhouette_samples(X, labels, *, metric='euclidean', p=None, w=None, V=None, VI=None, chunksize=None, device=None). Returns the array samples (F32 [n]).
 /// Arrays:
 /// - X: The samples the labels belong to, one row each.
 /// - labels: The cluster of each sample.
+/// - w: The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+/// - V: The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
+/// - VI: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1).
 /// Outputs:
 /// - samples: The silhouette coefficient of each row (float32).
-inline AnyArray silhouette_samples(const Input &X, const Input &labels, const silhouette_samples_params &params = silhouette_samples_params(), const Keywords &keywords = Keywords()) {
+inline AnyArray silhouette_samples(const Input &X, const Input &labels, const Input &w = Input(), const Input &V = Input(), const Input &VI = Input(), const silhouette_samples_params &params = silhouette_samples_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.silhouette_samples");  // found once per process
-    static const char *const names[] = {"X", "labels"};
-    const Input arrays[] = {X, labels};
+    static const char *const names[] = {"X", "labels", "w", "V", "VI"};
+    const Input arrays[] = {X, labels, w, V, VI};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
+    Outputs answer = table.call(names, arrays, 5, values);
     return answer.take(0);
 }
 
@@ -24787,28 +25237,32 @@ namespace metrics {
 
 /// The parameters of silhouette_score (Python's names); a field left unset is not sent: the core's default applies.
 struct silhouette_score_params {
-    std::optional<Value> metric;  ///< str, default 'euclidean': 'euclidean' (or 'l2', the same distance).
-    std::optional<Value> sample_size;  ///< int or None, default None: Must be None: subsample X yourself.
-    std::optional<Value> random_state;  ///< int or None, default None: Must be None: subsample X yourself.
+    std::optional<Value> metric;  ///< str, default 'euclidean': The distance between two rows of X, by scikit-learn's names: 'euclidean' (the default; 'l2' the same), 'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming' ('matching'), 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine' or 'nan_euclidean' (X holds no NaN, so it is 'euclidean'); or 'precomputed': X is the square matrix of the distances, not negative, with a zero diagonal. 'seuclidean', 'mahalanobis' and every metric given w hold the n x n distances in memory; the others do not.
+    std::optional<Value> sample_size;  ///< int or None, default None: Score this many rows drawn without replacement (all of them where X has fewer), the rows that resample.resample(X, labels, replace=False, n_samples=sample_size, random_state=random_state) draws. None (the default): every row.
+    std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the drawn sample. None is a fixed seed (0), so a call always answers the same, where scikit-learn draws anew; a seed draws other rows than scikit-learn's generator does. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> p;  ///< int or float or None, default None: The power of 'minkowski', above 0 (None: 2). Refused with any other metric.
     std::optional<Value> chunksize;  ///< int or None, default None: Rows per distance block (None: 40000).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<silhouette_score_params>(*this, false, {{"metric", &silhouette_score_params::metric}, {"sample_size", &silhouette_score_params::sample_size}, {"random_state", &silhouette_score_params::random_state}, {"chunksize", &silhouette_score_params::chunksize}, {"device", &silhouette_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<silhouette_score_params>(*this, false, {{"metric", &silhouette_score_params::metric}, {"sample_size", &silhouette_score_params::sample_size}, {"random_state", &silhouette_score_params::random_state}, {"p", &silhouette_score_params::p}, {"chunksize", &silhouette_score_params::chunksize}, {"device", &silhouette_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Mean silhouette coefficient (scikit-learn's silhouette_score).
-/// Python: silhouette_score(X, labels, *, metric='euclidean', sample_size=None, random_state=None, chunksize=None, device=None). Returns the number score.
+/// Python: silhouette_score(X, labels, *, metric='euclidean', sample_size=None, random_state=None, p=None, w=None, V=None, VI=None, chunksize=None, device=None). Returns the number score.
 /// Arrays:
 /// - X: The samples the labels belong to, one row each.
 /// - labels: The cluster of each sample.
+/// - w: The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+/// - V: The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
+/// - VI: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1).
 /// Outputs:
 /// - score: The mean silhouette coefficient.
-inline double silhouette_score(const Input &X, const Input &labels, const silhouette_score_params &params = silhouette_score_params(), const Keywords &keywords = Keywords()) {
+inline double silhouette_score(const Input &X, const Input &labels, const Input &w = Input(), const Input &V = Input(), const Input &VI = Input(), const silhouette_score_params &params = silhouette_score_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.silhouette_score");  // found once per process
-    static const char *const names[] = {"X", "labels"};
-    const Input arrays[] = {X, labels};
+    static const char *const names[] = {"X", "labels", "w", "V", "VI"};
+    const Input arrays[] = {X, labels, w, V, VI};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
+    Outputs answer = table.call(names, arrays, 5, values);
     return answer.scalar(std::size_t{0});
 }
 
@@ -24925,7 +25379,7 @@ struct classification_report_params {
 /// - target_names: The name shown for each label, in the labels' order; None shows the labels themselves.
 /// - sample_weight: One weight per sample; None weighs every sample 1.
 /// Outputs:
-/// - report: output_dict=False (the default): the text report, one TEXT value, exactly as Python formats it (column widths, digits=, the support column, the accuracy / micro avg, macro avg and weighted avg rows). output_dict=True: the report as a dict: one entry per row label (target_names as str, or str(label)), then 'accuracy' (a float; 'micro avg' instead when labels leave out a present label), 'macro avg' and 'weighted avg', each row a dict of 'precision', 'recall', 'f1-score' and 'support' (an int, a float with sample_weight). Notices (zero_division='warn'): the per-label, then the accuracy / micro, macro and weighted rows' 'Precision / Recall / F-score is ill-defined and being set to 0.0 in labels with no predicted/true samples. Use `zero_division` parameter to control this behavior.' (UndefinedMetricWarning), in that order.
+/// - report: output_dict=False (the default): the text report, one TEXT value, exactly as Python formats it (column widths, digits=, the support column, the accuracy / micro avg, macro avg and weighted avg rows). output_dict=True: the report as a dict: one entry per row label (target_names as str, or str(label)), then 'accuracy' (a float; 'micro avg' instead when labels leave out a present label), 'macro avg' and 'weighted avg' (and 'samples avg' for multilabel targets, whose rows are the column numbers), each row a dict of 'precision', 'recall', 'f1-score' and 'support' (an int, a float with sample_weight). Notices (zero_division='warn'): the per-label, then the accuracy / micro, macro and weighted rows' 'Precision / Recall / F-score is ill-defined and being set to 0.0 in labels with no predicted/true samples. Use `zero_division` parameter to control this behavior.' (UndefinedMetricWarning), in that order.
 inline Outputs classification_report(const Input &y_true, const Input &y_pred, const Input &labels = Input(), const Input &target_names = Input(), const Input &sample_weight = Input(), const classification_report_params &params = classification_report_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.classification_report", {{"report", false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"y_true", "y_pred", "labels", "target_names", "sample_weight"};
@@ -24976,14 +25430,14 @@ namespace metrics {
 struct fbeta_score_params {
     std::optional<Value> beta;  ///< float, required: The weight of recall (required): 0 is precision, an infinite beta recall.
     std::optional<Value> pos_label;  ///< int or bool or str or None, default 1: The positive class of average='binary'.
-    std::optional<Value> average;  ///< str or None, default 'binary': 'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel).
+    std::optional<Value> average;  ///< str or None, default 'binary': 'binary', 'micro', 'macro', 'weighted' or None; of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores.
     std::optional<Value> zero_division;  ///< str or int or float, default 'warn': The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<fbeta_score_params>(*this, false, {{"beta", &fbeta_score_params::beta}, {"pos_label", &fbeta_score_params::pos_label}, {"average", &fbeta_score_params::average}, {"zero_division", &fbeta_score_params::zero_division}, {"numeric_mode", &fbeta_score_params::numeric_mode}, {"device", &fbeta_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// F-beta score (scikit-learn's fbeta_score).
+/// F-beta score (scikit-learn's fbeta_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 /// Python: fbeta_score(y_true, y_pred, *, beta, labels=None, pos_label=1, average='binary', sample_weight=None, zero_division='warn', numeric_mode=None, device=None). Returns the array score (F64 [...]).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -25013,7 +25467,7 @@ struct hamming_loss_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<hamming_loss_params>(*this, false, {{"numeric_mode", &hamming_loss_params::numeric_mode}, {"device", &hamming_loss_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Fraction of wrong labels (scikit-learn's hamming_loss).
+/// Fraction of wrong labels (scikit-learn's hamming_loss). Multilabel targets are two matrices of samples x labels of 0 and 1, of which every cell is counted.
 /// Python: hamming_loss(y_true, y_pred, *, sample_weight=None, numeric_mode=None, device=None). Returns the number loss.
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -25038,14 +25492,14 @@ namespace metrics {
 /// The parameters of jaccard_score (Python's names); a field left unset is not sent: the core's default applies.
 struct jaccard_score_params {
     std::optional<Value> pos_label;  ///< int or bool or str or None, default 1: The positive class of average='binary'.
-    std::optional<Value> average;  ///< str or None, default 'binary': 'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel).
+    std::optional<Value> average;  ///< str or None, default 'binary': 'binary', 'micro', 'macro', 'weighted' or None; of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores.
     std::optional<Value> zero_division;  ///< str or int or float, default 'warn': The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<jaccard_score_params>(*this, false, {{"pos_label", &jaccard_score_params::pos_label}, {"average", &jaccard_score_params::average}, {"zero_division", &jaccard_score_params::zero_division}, {"numeric_mode", &jaccard_score_params::numeric_mode}, {"device", &jaccard_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Jaccard similarity coefficient (scikit-learn's jaccard_score).
+/// Jaccard similarity coefficient (scikit-learn's jaccard_score). Multilabel targets are two matrices of samples x labels of 0 and 1.
 /// Python: jaccard_score(y_true, y_pred, *, labels=None, pos_label=1, average='binary', sample_weight=None, zero_division='warn', numeric_mode=None, device=None). Returns the array score (F64 [...]).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -25099,13 +25553,13 @@ namespace metrics {
 
 /// The parameters of multilabel_confusion_matrix (Python's names); a field left unset is not sent: the core's default applies.
 struct multilabel_confusion_matrix_params {
-    std::optional<Value> samplewise;  ///< bool, default False: True is refused (multilabel targets).
+    std::optional<Value> samplewise;  ///< bool, default False: True: one matrix a sample of multilabel targets (refused for labels in one column); False: one a label.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<multilabel_confusion_matrix_params>(*this, false, {{"samplewise", &multilabel_confusion_matrix_params::samplewise}, {"numeric_mode", &multilabel_confusion_matrix_params::numeric_mode}, {"device", &multilabel_confusion_matrix_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets).
+/// Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix). Multilabel targets are two matrices of samples x labels of 0 and 1, counted by label or, with samplewise=True, by sample.
 /// Python: multilabel_confusion_matrix(y_true, y_pred, *, sample_weight=None, labels=None, samplewise=False, numeric_mode=None, device=None). Returns the array matrix (entry [...]).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -25113,7 +25567,7 @@ struct multilabel_confusion_matrix_params {
 /// - sample_weight: One weight per sample; None weighs every sample 1.
 /// - labels: The labels to use, in this order; None takes the labels found in the data, sorted.
 /// Outputs:
-/// - matrix: The k x 2 x 2 matrices [[tn, fp], [fn, tp]] (rank 3; int64, float64 with sample_weight).
+/// - matrix: The k x 2 x 2 matrices [[tn, fp], [fn, tp]] (rank 3; int64, float64 with sample_weight), k the labels or, samplewise, the samples.
 inline AnyArray multilabel_confusion_matrix(const Input &y_true, const Input &y_pred, const Input &sample_weight = Input(), const Input &labels = Input(), const multilabel_confusion_matrix_params &params = multilabel_confusion_matrix_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.multilabel_confusion_matrix");  // found once per process
     static const char *const names[] = {"y_true", "y_pred", "sample_weight", "labels"};
@@ -25132,7 +25586,7 @@ namespace metrics {
 struct precision_recall_fscore_support_params {
     std::optional<Value> beta;  ///< float, default 1.0: The weight of recall in the F-score.
     std::optional<Value> pos_label;  ///< int or bool or str or None, default 1: The positive class of average='binary'.
-    std::optional<Value> average;  ///< str or None, default None: None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; 'samples' is refused (multilabel).
+    std::optional<Value> average;  ///< str or None, default None: None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; of targets given as a matrix of samples x labels also 'samples', the mean of the samples' own scores.
     std::optional<Value> warn_for;  ///< str or tuple of numbers or list of numbers, default None: The metrics whose zero-division warning is raised ('precision', 'recall', 'f-score').
     std::optional<Value> zero_division;  ///< str or int or float, default 'warn': The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -25140,7 +25594,7 @@ struct precision_recall_fscore_support_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<precision_recall_fscore_support_params>(*this, false, {{"beta", &precision_recall_fscore_support_params::beta}, {"pos_label", &precision_recall_fscore_support_params::pos_label}, {"average", &precision_recall_fscore_support_params::average}, {"warn_for", &precision_recall_fscore_support_params::warn_for}, {"zero_division", &precision_recall_fscore_support_params::zero_division}, {"numeric_mode", &precision_recall_fscore_support_params::numeric_mode}, {"device", &precision_recall_fscore_support_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).
+/// Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support). Multilabel targets are two matrices of samples x labels of 0 and 1.
 /// Python: precision_recall_fscore_support(y_true, y_pred, *, beta=1.0, labels=None, pos_label=1, average=None, warn_for=None, sample_weight=None, zero_division='warn', numeric_mode=None, device=None). Returns the outputs by name: precision (data), recall (data), fbeta_score (data), support (data, when given).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -25174,14 +25628,14 @@ struct zero_one_loss_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<zero_one_loss_params>(*this, false, {{"normalize", &zero_one_loss_params::normalize}, {"numeric_mode", &zero_one_loss_params::numeric_mode}, {"device", &zero_one_loss_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Fraction (or count) of misclassifications (scikit-learn's zero_one_loss).
+/// Fraction (or count) of misclassifications (scikit-learn's zero_one_loss). Multilabel targets are two matrices of samples x labels of 0 and 1: a sample is wrong when any label of it is.
 /// Python: zero_one_loss(y_true, y_pred, *, normalize=True, sample_weight=None, numeric_mode=None, device=None). Returns the array loss (entry [...]).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
 /// - y_pred: The predicted labels, one per sample.
 /// - sample_weight: One weight per sample; None weighs every sample 1.
 /// Outputs:
-/// - loss: The zero-one loss (a float); with normalize=False the misclassified count (Python's int: int64, unweighted) or their summed weight (a float).
+/// - loss: The zero-one loss (a float); with normalize=False the misclassified count (Python's int: int64, unweighted; a float for multilabel targets) or their summed weight (a float).
 inline AnyArray zero_one_loss(const Input &y_true, const Input &y_pred, const Input &sample_weight = Input(), const zero_one_loss_params &params = zero_one_loss_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.zero_one_loss");  // found once per process
     static const char *const names[] = {"y_true", "y_pred", "sample_weight"};
@@ -25198,21 +25652,21 @@ namespace metrics {
 
 /// The parameters of average_precision_score (Python's names); a field left unset is not sent: the core's default applies.
 struct average_precision_score_params {
-    std::optional<Value> average;  ///< str or None, default 'macro': 'macro', 'micro', 'weighted' or None (the per-class scores) for a multiclass target.
-    std::optional<Value> pos_label;  ///< int or float or bool or str or None, default 1: The positive class of a binary target (1 for a multiclass one).
+    std::optional<Value> average;  ///< str or None, default 'macro': 'macro', 'micro', 'weighted' or None over the classes or labels, or 'samples' over the samples; a binary target ignores it.
+    std::optional<Value> pos_label;  ///< int or float or bool or str or None, default 1: The positive class of a binary target (1 for a multiclass or multilabel one).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<average_precision_score_params>(*this, false, {{"average", &average_precision_score_params::average}, {"pos_label", &average_precision_score_params::pos_label}, {"numeric_mode", &average_precision_score_params::numeric_mode}, {"device", &average_precision_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Average precision from prediction scores (scikit-learn's average_precision_score).
+/// Average precision from prediction scores (scikit-learn's average_precision_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one score a label.
 /// Python: average_precision_score(y_true, y_score, *, average='macro', pos_label=1, sample_weight=None, numeric_mode=None, device=None). Returns the array score (F64 [...]).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
 /// - y_score: The score of each sample, larger for the positive class; where the function ranks several labels or classes, one column for each.
 /// - sample_weight: One weight per sample; None weighs every sample 1.
 /// Outputs:
-/// - score: The average precision: a float (a binary target's too, whatever average), or with average=None on a multiclass target the per-class floats.
+/// - score: The average precision: a float (a binary target's too, whatever average), or with average=None on a multiclass or multilabel target one float a class or label. One UserWarning notice a label no sample holds, whose score is 0.
 inline AnyArray average_precision_score(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const average_precision_score_params &params = average_precision_score_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.average_precision_score");  // found once per process
     static const char *const names[] = {"y_true", "y_score", "sample_weight"};
@@ -25261,14 +25715,14 @@ namespace metrics {
 
 /// The parameters of brier_score_loss (Python's names); a field left unset is not sent: the core's default applies.
 struct brier_score_loss_params {
-    std::optional<Value> pos_label;  ///< int or bool or str or None, default None: The positive class of one-column probabilities (None: 1 for {0, 1} / {-1, 1} targets, else the last class).
+    std::optional<Value> pos_label;  ///< int or bool or str or None, default None: The positive class of one-column probabilities (None: 1 for {0, 1} / {-1, 1} targets, else the greater number; text labels need it given).
     std::optional<Value> scale_by_half;  ///< str or bool, default 'auto': 'auto' (halve for one or two columns), or a bool.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<brier_score_loss_params>(*this, false, {{"pos_label", &brier_score_loss_params::pos_label}, {"scale_by_half", &brier_score_loss_params::scale_by_half}, {"numeric_mode", &brier_score_loss_params::numeric_mode}, {"device", &brier_score_loss_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Brier score of probabilistic predictions (scikit-learn's brier_score_loss).
+/// Brier score of probabilistic predictions (scikit-learn's brier_score_loss). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
 /// Python: brier_score_loss(y_true, y_proba, *, sample_weight=None, pos_label=None, labels=None, scale_by_half='auto', numeric_mode=None, device=None). Returns the number loss.
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -25276,7 +25730,7 @@ struct brier_score_loss_params {
 /// - sample_weight: One weight per sample; None weighs every sample 1.
 /// - labels: The labels to use, in this order; None takes the labels found in the data, sorted.
 /// Outputs:
-/// - loss: The Brier score.
+/// - loss: The Brier score (a float). A UserWarning notice when the rows of y_proba do not sum to one.
 inline double brier_score_loss(const Input &y_true, const Input &y_proba, const Input &sample_weight = Input(), const Input &labels = Input(), const brier_score_loss_params &params = brier_score_loss_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.brier_score_loss");  // found once per process
     static const char *const names[] = {"y_true", "y_proba", "sample_weight", "labels"};
@@ -25293,13 +25747,13 @@ namespace metrics {
 
 /// The parameters of d2_brier_score (Python's names); a field left unset is not sent: the core's default applies.
 struct d2_brier_score_params {
-    std::optional<Value> pos_label;  ///< int or bool or str or None, default None: The positive class of one-column probabilities.
+    std::optional<Value> pos_label;  ///< int or bool or str or None, default None: The positive class of one-column probabilities (None as for brier_score_loss).
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<d2_brier_score_params>(*this, false, {{"pos_label", &d2_brier_score_params::pos_label}, {"numeric_mode", &d2_brier_score_params::numeric_mode}, {"device", &d2_brier_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// D^2 of the Brier score (scikit-learn's d2_brier_score).
+/// D^2 of the Brier score (scikit-learn's d2_brier_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
 /// Python: d2_brier_score(y_true, y_proba, *, sample_weight=None, pos_label=None, labels=None, numeric_mode=None, device=None). Returns the array score (F64 [...]).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -25329,7 +25783,7 @@ struct d2_log_loss_score_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<d2_log_loss_score_params>(*this, false, {{"numeric_mode", &d2_log_loss_score_params::numeric_mode}, {"device", &d2_log_loss_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// D^2 of the log loss (scikit-learn's d2_log_loss_score).
+/// D^2 of the log loss (scikit-learn's d2_log_loss_score). y_true is one label a sample, or for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label.
 /// Python: d2_log_loss_score(y_true, y_proba=None, *, sample_weight=None, labels=None, numeric_mode=None, device=None). Returns the array score (F64 [...]).
 /// Arrays:
 /// - y_true: The true labels, one per sample.
@@ -26570,7 +27024,7 @@ struct train_test_split_params {
 /// Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
 /// Python: train_test_split(arrays, *, test_size=None, train_size=None, random_state=None, shuffle=True, stratify=None, device=None). Returns the outputs by name: train (data, nested: Outputs::nested), test (data, nested: Outputs::nested).
 /// Arrays:
-/// - arrays: The arrays to split, in order; every array has the same rows and is split in its own dtype and rank.
+/// - arrays: The arrays to split, in order; every array has the same rows and is split in its own dtype and rank. The rows of an array in device memory are gathered there.
 /// - stratify: Class labels to stratify by (numbers, or texts), one per row, or several columns of them: each distinct row is then one class; requires shuffle=True.
 /// Outputs:
 /// - train: Each array's training rows, in its own dtype and rank: a list in the arrays' order.
@@ -26612,10 +27066,10 @@ struct scorer_call_params {
 /// Python: scorer_call(scoring, estimator, X, y, sample_weight=None, *, device=None). Returns the number score.
 /// Arrays:
 /// - X: The samples the estimator's response method is called on.
-/// - y: The true targets (labels or values) the metric compares the response with.
+/// - y: The true targets the metric compares the response with: labels (numbers or texts) or values, read as float32.
 /// - sample_weight: Sample weights passed to the metric, or None.
 /// Outputs:
-/// - score: The scorer's value: the metric of the response against y, negated when the scorer's greater_is_better is False.
+/// - score: The scorer's value (a float): the metric of the response against y, negated when the scorer's greater_is_better is False. The metric's warnings are notices.
 inline double scorer_call(const Input &X, const Input &y, const Input &sample_weight = Input(), const scorer_call_params &params = scorer_call_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("model_selection.scorer_call");  // found once per process
     static const char *const names[] = {"X", "y", "sample_weight"};
@@ -26637,7 +27091,7 @@ struct cross_val_score_params {
     std::optional<Value> cv;  ///< int or estimator or None, default None: None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state handle).
     std::optional<Value> n_jobs;  ///< int or None, default None: The most fits that run at once; None uses every core. The results do not depend on it.
     std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
-    std::optional<Value> params;  ///< dict or None, default None: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
+    std::optional<Value> params;  ///< dict or None, default None: What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError.
     std::optional<Value> pre_dispatch;  ///< str or int, default '2*n_jobs': Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
     std::optional<Value> error_score;  ///< str or float or None, default None: 'raise' propagates a fit or score error; a number is recorded as that fold's score; not given: nan (scikit-learn's default).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device (the estimator's fits run where its own device says). Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -26674,7 +27128,7 @@ struct cross_validate_params {
     std::optional<Value> cv;  ///< int or estimator or None, default None: None (five folds), an int, or a splitter (a state handle).
     std::optional<Value> n_jobs;  ///< int or None, default None: The most fits that run at once; None uses every core.
     std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
-    std::optional<Value> params;  ///< dict or None, default None: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
+    std::optional<Value> params;  ///< dict or None, default None: What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError.
     std::optional<Value> pre_dispatch;  ///< str or int, default '2*n_jobs': Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
     std::optional<Value> return_train_score;  ///< bool, default False: Also score each fold's training rows (train_<name>).
     std::optional<Value> return_estimator;  ///< bool, default False: Return each fold's fitted estimator (field estimator: state handles the caller owns, 0 for a failed fit; estimator_family their family).
@@ -26721,7 +27175,7 @@ struct cross_val_predict_params {
     std::optional<Value> cv;  ///< int or estimator or None, default None: None (five folds), an int, or a splitter that holds out every row once.
     std::optional<Value> n_jobs;  ///< int or None, default None: The most fits that run at once; None uses every core.
     std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
-    std::optional<Value> params;  ///< dict or None, default None: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
+    std::optional<Value> params;  ///< dict or None, default None: What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError.
     std::optional<Value> pre_dispatch;  ///< str or int, default '2*n_jobs': Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
     std::optional<Value> method;  ///< str, default 'predict': The prediction method called on each fold's held-out rows.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -26761,7 +27215,7 @@ struct validation_curve_params {
     std::optional<Value> pre_dispatch;  ///< str or int, default 'all': Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
     std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> error_score;  ///< str or float or None, default None: 'raise', or a number recorded as a failed fit's score; not given: nan.
-    std::optional<Value> params;  ///< dict or None, default None: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
+    std::optional<Value> params;  ///< dict or None, default None: What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<validation_curve_params>(*this, false, {{"estimator", &validation_curve_params::estimator}, {"param_name", &validation_curve_params::param_name}, {"param_range", &validation_curve_params::param_range}, {"cv", &validation_curve_params::cv}, {"scoring", &validation_curve_params::scoring}, {"n_jobs", &validation_curve_params::n_jobs}, {"pre_dispatch", &validation_curve_params::pre_dispatch}, {"verbose", &validation_curve_params::verbose}, {"error_score", &validation_curve_params::error_score}, {"params", &validation_curve_params::params}, {"device", &validation_curve_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -26795,7 +27249,7 @@ struct learning_curve_params {
     std::optional<Value> train_sizes;  ///< list of numbers or tuple of numbers or array, default (0.1, 0.325, 0.55, 0.775, 1.0): Integers (an INTEGERS value) are absolute row counts; floats are fractions of the first fold's training rows, as Python reads an int list and a float list.
     std::optional<Value> cv;  ///< int or estimator or None, default None: None (five folds), an int, or a splitter (a state handle).
     std::optional<Value> scoring;  ///< str or estimator or None, default None: None, one scorer name, or a make_scorer specification.
-    std::optional<Value> exploit_incremental_learning;  ///< bool, default False: scikit-learn fits growing training sets with partial_fit when True. Not supported: True is refused; every training size is fitted from scratch.
+    std::optional<Value> exploit_incremental_learning;  ///< bool, default False: True fits each fold's training sizes with one estimator: partial_fit on the rows each size adds to the one before it, and a score after each. The estimator needs partial_fit. False fits every size from scratch.
     std::optional<Value> n_jobs;  ///< int or None, default None: The most fits that run at once; None uses every core.
     std::optional<Value> pre_dispatch;  ///< str or int, default 'all': Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone.
     std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
@@ -26803,7 +27257,7 @@ struct learning_curve_params {
     std::optional<Value> random_state;  ///< int or None or estimator, default None: The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> error_score;  ///< str or float or None, default None: 'raise', or a number recorded as a failed fit's score; not given: nan.
     std::optional<Value> return_times;  ///< bool, default False: Also return the fits' and the test scores' seconds.
-    std::optional<Value> params;  ///< dict or None, default None: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
+    std::optional<Value> params;  ///< dict or None, default None: What each fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<learning_curve_params>(*this, false, {{"estimator", &learning_curve_params::estimator}, {"train_sizes", &learning_curve_params::train_sizes}, {"cv", &learning_curve_params::cv}, {"scoring", &learning_curve_params::scoring}, {"exploit_incremental_learning", &learning_curve_params::exploit_incremental_learning}, {"n_jobs", &learning_curve_params::n_jobs}, {"pre_dispatch", &learning_curve_params::pre_dispatch}, {"verbose", &learning_curve_params::verbose}, {"shuffle", &learning_curve_params::shuffle}, {"random_state", &learning_curve_params::random_state}, {"error_score", &learning_curve_params::error_score}, {"return_times", &learning_curve_params::return_times}, {"params", &learning_curve_params::params}, {"device", &learning_curve_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -26843,7 +27297,7 @@ struct permutation_test_score_params {
     std::optional<Value> random_state;  ///< int or None or estimator, default 0: The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> verbose;  ///< int, default 0: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> scoring;  ///< str or estimator or None, default None: None, one scorer name, or a make_scorer specification.
-    std::optional<Value> params;  ///< dict or None, default None: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name.
+    std::optional<Value> params;  ///< dict or None, default None: What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'; a permuted target keeps the rows' weights. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<permutation_test_score_params>(*this, false, {{"estimator", &permutation_test_score_params::estimator}, {"cv", &permutation_test_score_params::cv}, {"n_permutations", &permutation_test_score_params::n_permutations}, {"n_jobs", &permutation_test_score_params::n_jobs}, {"random_state", &permutation_test_score_params::random_state}, {"verbose", &permutation_test_score_params::verbose}, {"scoring", &permutation_test_score_params::scoring}, {"params", &permutation_test_score_params::params}, {"device", &permutation_test_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
@@ -29343,14 +29797,14 @@ namespace neuralops {
 /// The parameters of gcn_conv (Python's names); a field left unset is not sent: the core's default applies.
 struct gcn_conv_params {
     std::optional<Value> improved;  ///< bool, default False: Self loops of weight 2.
-    std::optional<Value> add_self_loops;  ///< bool, default True: Add self loops (with normalize).
+    std::optional<Value> add_self_loops;  ///< bool or None, default None: Add the self loops that are missing before normalizing. None: with normalize, and not without. True with normalize=False is refused.
     std::optional<Value> normalize;  ///< bool, default True: The symmetric normalisation.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<gcn_conv_params>(*this, false, {{"improved", &gcn_conv_params::improved}, {"add_self_loops", &gcn_conv_params::add_self_loops}, {"normalize", &gcn_conv_params::normalize}, {"device", &gcn_conv_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters.
-/// Python: gcn_conv(x, edge_index, weight, bias=None, *, edge_weight=None, improved=False, add_self_loops=True, normalize=True, device=None). Returns the array y (F32 [...]).
+/// Python: gcn_conv(x, edge_index, weight, bias=None, *, edge_weight=None, improved=False, add_self_loops=None, normalize=True, device=None). Returns the array y (F32 [...]).
 /// Arrays:
 /// - x: (nodes, in_channels).
 /// - edge_index: (2, E): row 0 the sources, row 1 the targets.
@@ -29377,14 +29831,14 @@ namespace neuralops {
 struct gcn_conv_backward_params {
     std::optional<Value> bias;  ///< bool, default True: The layer has a bias (its gradient is returned).
     std::optional<Value> improved;  ///< bool, default False: Self loops of weight 2.
-    std::optional<Value> add_self_loops;  ///< bool, default True: Add self loops.
+    std::optional<Value> add_self_loops;  ///< bool or None, default None: As gcn_conv's: None with normalize, and not without.
     std::optional<Value> normalize;  ///< bool, default True: The symmetric normalisation.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<gcn_conv_backward_params>(*this, false, {{"bias", &gcn_conv_backward_params::bias}, {"improved", &gcn_conv_backward_params::improved}, {"add_self_loops", &gcn_conv_backward_params::add_self_loops}, {"normalize", &gcn_conv_backward_params::normalize}, {"device", &gcn_conv_backward_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None).
-/// Python: gcn_conv_backward(grad_out, x, edge_index, weight, *, bias=True, edge_weight=None, improved=False, add_self_loops=True, normalize=True, device=None). Returns the outputs by name: grad_x (data), grad_weight (data), grad_bias (data, when given).
+/// Python: gcn_conv_backward(grad_out, x, edge_index, weight, *, bias=True, edge_weight=None, improved=False, add_self_loops=None, normalize=True, device=None). Returns the outputs by name: grad_x (data), grad_weight (data), grad_bias (data, when given).
 /// Arrays:
 /// - grad_out: (nodes, out_channels).
 /// - x: (nodes, in_channels).
@@ -31028,7 +31482,7 @@ namespace optimize {
 struct linprog_params {
     std::optional<Value> method;  ///< str, default 'highs': 'highs' (the default) and 'highs-ds' run the dual simplex method, 'highs-ipm' and 'interior-point' the interior-point method (then a crossover to a vertex, unless options={'run_crossover': False}), 'simplex' and 'revised simplex' the primal simplex method, 'pdlp' the first-order one.
     std::optional<Value> callback;  ///< None, default None: Must be None (a C caller has no callback to give).
-    std::optional<Value> options;  ///< dict or None, default None: scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (True, with 'simplex' only); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp', OR-tools' names. time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise.
+    std::optional<Value> options;  ///< dict or None, default None: scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (True, with 'simplex' only); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp' maxiter (None: 20000) and OR-tools' names: eps_optimal_absolute and eps_optimal_relative (1e-4 each), l_inf_ruiz_iterations (10), step_size_factor (1, in (0, 1]: it scales the first step tried only, which is this over the largest entry of the equilibrated matrix, PDLP's own first step at 1; every later step is set by the adaptive rule), sufficient_reduction_for_restart (0.2), necessary_reduction_for_restart (0.8), artificial_restart_threshold (0.36), primal_weight_update_smoothing (0.5) and major_iteration_frequency (64: the iterations, steps tried, between two checks; the method stops and restarts at a check only, so another number is another sequence of iterates). time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise.
     std::optional<Value> x0;  ///< None, default None: Must be None.
     std::optional<Value> integrality;  ///< int or array or None, default None: scipy's integrality: None, one integer for every variable, or one per variable: 0 a continuous variable, 1 an integer one, 2 a semi-continuous one (0, or within its bounds), 3 a semi-integer one (0, or an integer within its bounds); a semi variable takes a lower bound of 0 or more. With any of 1, 2 or 3 the problem is solved by branch and bound over the dual simplex method (branching on the variable farthest from an allowed value, depth first, the nearer side first), with method='highs' only; options mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read by it. The search stops with status 1 at the node limit or on a path of more than 64 branchings a variable, with the best point found so far.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -31036,7 +31490,7 @@ struct linprog_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<linprog_params>(*this, false, {{"method", &linprog_params::method}, {"callback", &linprog_params::callback}, {"options", &linprog_params::options}, {"x0", &linprog_params::x0}, {"integrality", &linprog_params::integrality}, {"numeric_mode", &linprog_params::numeric_mode}, {"device", &linprog_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, Dantzig's rule, the textbook ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs the first-order method for large problems, in float32. On a GPU each problem of a batch is solved from start to end by one device thread, so a batch of problems fills the device and a single problem uses one thread of it. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
+/// The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs PDLP, the first-order method for large problems, in float32: the primal-dual hybrid gradient iteration on the equilibrated problem with PDLP's adaptive step as its paper states it and, on the two points the paper leaves open (a step with no interaction between its primal and dual movement is not bounded; the rule counts every step tried), as its authors' reference implementation runs it (each step is accepted or rejected by the movement it makes, and a rejected step is done again from the same point with a shorter one), its primal weight and its restarts to the average weighted by the accepted steps; nit counts the steps tried, accepted or rejected, and options['maxiter'] limits that count. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
 /// Python: linprog(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=None, method='highs', callback=None, options=None, x0=None, integrality=None, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), lower_residual (data, when given), lower_marginals (data, when given), upper_residual (data, when given), upper_marginals (data, when given), mip_node_count (data, when given), mip_dual_bound (data, when given), mip_gap (data, when given), digest_ (data), training_digest_ (data).
 /// Arrays:
 /// - c: The cost of each variable, (n,).
@@ -32013,7 +32467,7 @@ struct brenth_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<brenth_params>(*this, false, {{"f", &brenth_params::f}, {"a", &brenth_params::a}, {"b", &brenth_params::b}, {"args", &brenth_params::args}, {"xtol", &brenth_params::xtol}, {"rtol", &brenth_params::rtol}, {"maxiter", &brenth_params::maxiter}, {"full_output", &brenth_params::full_output}, {"disp", &brenth_params::disp}, {"numeric_mode", &brenth_params::numeric_mode}, {"device", &brenth_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find a root of f in the interval [a, b] by Brent's method with hyperbolic extrapolation (SciPy's brenth), float32: root_scalar's method 'brenth' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+/// Find a root of f in the interval [a, b] by Brent's method with hyperbolic extrapolation (SciPy's brenth), float32: root_scalar's method 'brenth' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.
 /// Python: brenth(f=None, a, b, args=None, xtol=2e-12, rtol=8.881784197001252e-16, maxiter=100, full_output=False, disp=True, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data, when given), function_calls (data, when given), converged (data, when given), flag (data, when given), method (data, when given).
 /// Outputs:
 /// - root: The root.
@@ -32050,7 +32504,7 @@ struct ridder_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<ridder_params>(*this, false, {{"f", &ridder_params::f}, {"a", &ridder_params::a}, {"b", &ridder_params::b}, {"args", &ridder_params::args}, {"xtol", &ridder_params::xtol}, {"rtol", &ridder_params::rtol}, {"maxiter", &ridder_params::maxiter}, {"full_output", &ridder_params::full_output}, {"disp", &ridder_params::disp}, {"numeric_mode", &ridder_params::numeric_mode}, {"device", &ridder_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find a root of f in the interval [a, b] by Ridders' method (SciPy's ridder), float32: root_scalar's method 'ridder' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+/// Find a root of f in the interval [a, b] by Ridders' method (SciPy's ridder), float32: root_scalar's method 'ridder' under SciPy's own name, brentq's arguments and errors. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.
 /// Python: ridder(f=None, a, b, args=None, xtol=2e-12, rtol=8.881784197001252e-16, maxiter=100, full_output=False, disp=True, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data, when given), function_calls (data, when given), converged (data, when given), flag (data, when given), method (data, when given).
 /// Outputs:
 /// - root: The root.
@@ -32088,7 +32542,7 @@ struct toms748_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<toms748_params>(*this, false, {{"f", &toms748_params::f}, {"a", &toms748_params::a}, {"b", &toms748_params::b}, {"args", &toms748_params::args}, {"k", &toms748_params::k}, {"xtol", &toms748_params::xtol}, {"rtol", &toms748_params::rtol}, {"maxiter", &toms748_params::maxiter}, {"full_output", &toms748_params::full_output}, {"disp", &toms748_params::disp}, {"numeric_mode", &toms748_params::numeric_mode}, {"device", &toms748_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. It runs on the CPU for every device: each evaluation chooses the next.
+/// Find a root of f in the interval [a, b] by Algorithm 748 of Alefeld, Potra and Shi (SciPy's toms748), float32: root_scalar's method 'toms748' under SciPy's own name; a must be below b, and k is the number of interpolated points an iteration takes. The other arguments and errors are brentq's. Example: the program of x^2 - 1 on [0, 2] gives 1. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU.
 /// Python: toms748(f=None, a, b, args=None, k=1, xtol=2e-12, rtol=8.881784197001252e-16, maxiter=100, full_output=False, disp=True, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data, when given), function_calls (data, when given), converged (data, when given), flag (data, when given), method (data, when given).
 /// Outputs:
 /// - root: The root.
@@ -32528,7 +32982,7 @@ struct fminbound_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<fminbound_params>(*this, false, {{"func", &fminbound_params::func}, {"x1", &fminbound_params::x1}, {"x2", &fminbound_params::x2}, {"args", &fminbound_params::args}, {"xtol", &fminbound_params::xtol}, {"maxfun", &fminbound_params::maxfun}, {"full_output", &fminbound_params::full_output}, {"disp", &fminbound_params::disp}, {"numeric_mode", &fminbound_params::numeric_mode}, {"device", &fminbound_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Minimize a function of one variable on an interval by Brent's bounded method (SciPy's fminbound), float32: minimize_scalar(method='bounded') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns the minimizer xopt; full_output=True returns fval, ierr (0 converged, 1 maxfun reached) and numfunc after it. Example: the program (x - 2)^2 on [0, 5] gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends that are not finite or not in order.
+/// Minimize a function of one variable on an interval by Brent's bounded method (SciPy's fminbound), float32: minimize_scalar(method='bounded') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns the minimizer xopt; full_output=True returns fval, ierr (0 converged, 1 maxfun reached) and numfunc after it. Example: the program (x - 2)^2 on [0, 5] gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends that are not finite or not in order.
 /// Python: fminbound(func=None, x1, x2, args=None, xtol=1e-05, maxfun=500, full_output=0, disp=0, *, numeric_mode=None, device=None). Returns the outputs by name: xopt (data), fval (data, when given), ierr (data, when given), numfunc (data, when given).
 /// Outputs:
 /// - xopt: The minimizer.
@@ -32559,7 +33013,7 @@ struct brent_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<brent_params>(*this, false, {{"func", &brent_params::func}, {"args", &brent_params::args}, {"tol", &brent_params::tol}, {"full_output", &brent_params::full_output}, {"maxiter", &brent_params::maxiter}, {"numeric_mode", &brent_params::numeric_mode}, {"device", &brent_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Minimize a function of one variable by Brent's method (SciPy's brent), float32: minimize_scalar(method='brent') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. brack is two points the bracket search starts from, or three with a lower value in the middle. Returns the minimizer xmin; full_output=True returns fval, iter and funcalls after it. Example: the program (x - 2)^2 gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
+/// Minimize a function of one variable by Brent's method (SciPy's brent), float32: minimize_scalar(method='brent') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. brack is two points the bracket search starts from, or three with a lower value in the middle. Returns the minimizer xmin; full_output=True returns fval, iter and funcalls after it. Example: the program (x - 2)^2 gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
 /// Python: brent(func=None, args=None, brack=None, tol=1.48e-08, full_output=0, maxiter=500, *, numeric_mode=None, device=None). Returns the outputs by name: xmin (data), fval (data, when given), iter (data, when given), funcalls (data, when given).
 /// Arrays:
 /// - brack: Two or three points; None starts from 0 and 1.
@@ -32594,7 +33048,7 @@ struct golden_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<golden_params>(*this, false, {{"func", &golden_params::func}, {"args", &golden_params::args}, {"tol", &golden_params::tol}, {"full_output", &golden_params::full_output}, {"maxiter", &golden_params::maxiter}, {"numeric_mode", &golden_params::numeric_mode}, {"device", &golden_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Minimize a function of one variable by golden section search (SciPy's golden), float32: minimize_scalar(method='golden') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; brack as brent's. Returns the minimizer xmin; full_output=True returns fval and funcalls after it. Example: the program (x - 2)^2 gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
+/// Minimize a function of one variable by golden section search (SciPy's golden), float32: minimize_scalar(method='golden') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; brack as brent's. Returns the minimizer xmin; full_output=True returns fval and funcalls after it. Example: the program (x - 2)^2 gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for a brack that is not two or three points or does not bracket a minimum.
 /// Python: golden(func=None, args=None, brack=None, tol=1.4901161193847656e-08, full_output=0, maxiter=5000, *, numeric_mode=None, device=None). Returns the outputs by name: xmin (data), fval (data, when given), funcalls (data, when given).
 /// Arrays:
 /// - brack: Two or three points; None starts from 0 and 1.
@@ -32629,7 +33083,7 @@ struct bracket_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<bracket_params>(*this, false, {{"func", &bracket_params::func}, {"xa", &bracket_params::xa}, {"xb", &bracket_params::xb}, {"args", &bracket_params::args}, {"grow_limit", &bracket_params::grow_limit}, {"maxiter", &bracket_params::maxiter}, {"numeric_mode", &bracket_params::numeric_mode}, {"device", &bracket_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find three points that bracket a minimum of a function of one variable, walking downhill from xa and xb (SciPy's bracket), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns xa, xb, xc, fa, fb, fc and funcalls, with fb below fa and fc and xb between xa and xc. Example: the program (x - 2)^2 from 0 and 1 gives 1, 2 and 2.618 with the values 1, 0 and 0.382. It runs on the CPU for every device: each evaluation chooses the next. Raises RuntimeError, in SciPy's words, when no bracket is found.
+/// Find three points that bracket a minimum of a function of one variable, walking downhill from xa and xb (SciPy's bracket), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns xa, xb, xc, fa, fb, fc and funcalls, with fb below fa and fc and xb between xa and xc. Example: the program (x - 2)^2 from 0 and 1 gives 1, 2 and 2.618 with the values 1, 0 and 0.382. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no bracket is found.
 /// Python: bracket(func=None, xa=0.0, xb=1.0, args=None, grow_limit=110.0, maxiter=1000, *, numeric_mode=None, device=None). Returns the outputs by name: xa (data), xb (data), xc (data), fa (data), fb (data), fc (data), funcalls (data).
 /// Outputs:
 /// - xa: One end.
@@ -32971,7 +33425,7 @@ struct root_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<root_params>(*this, false, {{"fun", &root_params::fun}, {"args", &root_params::args}, {"method", &root_params::method}, {"jac", &root_params::jac}, {"tol", &root_params::tol}, {"callback", &root_params::callback}, {"options", &root_params::options}, {"line_search", &root_params::line_search}, {"inner_method", &root_params::inner_method}, {"inner_M", &root_params::inner_M}, {"reduction_method", &root_params::reduction_method}, {"numeric_mode", &root_params::numeric_mode}, {"device", &root_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find a root of n functions of n variables (SciPy's root), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. method: 'hybr' (the default: Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares' own; fun may then answer more values than it takes), 'broyden1', 'broyden2', 'anderson', 'krylov' (Newton steps by the inner_method named, LGMRES by default, with exact Jacobian products),'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter ('lm'); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With 'lm' the solve runs on the CPU for every device. Raises ValueError, in SciPy's words, for an unknown method and a wrong line search, and TypeError when the program does not answer as many values as it takes.
+/// Find a root of n functions of n variables (SciPy's root), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes n values and answers n. method: 'hybr' (the default: Powell's hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares' own; fun may then answer more values than it takes), 'broyden1', 'broyden2', 'anderson', 'krylov' (Newton steps by the inner_method named, LGMRES by default, with exact Jacobian products),'linearmixing', 'diagbroyden', 'excitingmixing' or 'df-sane'. x0 is (n,), or (B, n): a batch of starts solved at once, each answer then with a leading axis B. Returns SciPy's OptimizeResult: x, success, status (not for 'df-sane'), message, fun, nfev and method; njev, fjac, r and qtf for 'hybr'; nit for the methods after 'lm'; inner_method for 'krylov'. options takes SciPy's numbers for the method: xtol, maxfev, factor ('hybr'); xtol, ftol, gtol, maxiter, factor ('lm'; factor, 100 when not given, is the first step's bound in units of the scaled size of x0, or the bound itself where x0 is 0); nit, maxiter, ftol, fatol, xtol, xatol, and alpha, max_rank, to_retain, M, w0, alphamax, inner_maxiter, outer_k given directly where SciPy nests them in jac_options; ftol, fatol, maxfev, M, sigma_eps, sigma_0 ('df-sane'). Example: the program (x0 + x1 - 3, x0 - x1 - 1) from (0, 0) gives (2, 1). Differences from SciPy: values are float32, so an xtol of 'hybr' below 4.8e-7 and an ftol of 'df-sane' below 9.5e-7 are taken as those; the options that set how SciPy differences the function (eps, band, col_deriv, rdiff) change nothing, since the derivatives are the program's own; inner_maxiter is also the length of LGMRES' cycle, which SciPy fixes at its default, 30. With 'lm' the residuals, the Jacobian, its factorizations and the solves for each step are made on the library's device. Raises ValueError, in SciPy's words, for an unknown method and a wrong line search, and TypeError when the program does not answer as many values as it takes.
 /// Python: root(fun=None, x0, args=None, method='hybr', jac=None, tol=None, callback=None, options=None, *, line_search=None, inner_method=None, inner_M=None, reduction_method=None, diag=None, numeric_mode=None, device=None). Returns the outputs by name: x (data), success (data), status (data, when given), message (data), fun (data), nfev (data), njev (data, when given), fjac (data, when given), r (data, when given), qtf (data, when given), nit (data, when given), method (data), inner_method (data, when given).
 /// Arrays:
 /// - x0: The start: (n,), or (B, n) for a batch of starts solved at once (fixed_point: any shape, one start).
@@ -33090,11 +33544,11 @@ struct minimize_scalar_params {
     std::optional<Value> tol;  ///< float or None, default None: The tolerance on x: relative for 'brent' and 'golden' (their xtol), absolute for 'bounded' (its xatol, with SciPy's RuntimeWarning). An option of the same name wins.
     std::optional<Value> options;  ///< dict or None, default None: SciPy's options: xtol (default 1.48e-8, 'golden' 1.49e-8) or xatol ('bounded', 1e-5), maxiter (500, 'golden' 5000), disp; another key is SciPy's OptimizeWarning.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<minimize_scalar_params>(*this, false, {{"fun", &minimize_scalar_params::fun}, {"args", &minimize_scalar_params::args}, {"method", &minimize_scalar_params::method}, {"tol", &minimize_scalar_params::tol}, {"options", &minimize_scalar_params::options}, {"numeric_mode", &minimize_scalar_params::numeric_mode}, {"device", &minimize_scalar_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Local minimization of a function of one variable (SciPy's minimize_scalar), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. method 'brent' (the default without bounds: inverse parabolic interpolation inside a bracket found downhill from bracket, or from 0 and 1), 'golden' (golden section search in the same bracket) or 'bounded' (the default with bounds: Brent's method on a finite interval). Returns SciPy's OptimizeResult: x, fun, nit, nfev, success, message, and status for 'bounded'. options takes SciPy's keys: xtol and maxiter ('brent', 'golden'), xatol and maxiter ('bounded'), disp=0. Example: the program of (x - 2)^2 gives x = 2, fun = 0. Differences from SciPy: x and fun are float32, so a relative tolerance below 2.4e-7 is taken as that, and near a minimum whose value is not 0 x is settled to about the square root of float32's epsilon, as SciPy's is to float64's. It runs on the CPU for every device: each evaluation chooses the next, so the work cannot be split. Raises ValueError, in SciPy's words, for bounds with 'brent' or 'golden', a 'bounded' call without bounds, bounds that are not two finite ascending numbers and a three-point bracket that does not bracket a minimum.
+/// Local minimization of a function of one variable (SciPy's minimize_scalar), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. method 'brent' (the default without bounds: inverse parabolic interpolation inside a bracket found downhill from bracket, or from 0 and 1), 'golden' (golden section search in the same bracket) or 'bounded' (the default with bounds: Brent's method on a finite interval). Returns SciPy's OptimizeResult: x, fun, nit, nfev, success, message, and status for 'bounded'. options takes SciPy's keys: xtol and maxiter ('brent', 'golden'), xatol and maxiter ('bounded'), disp=0. Example: the program of (x - 2)^2 gives x = 2, fun = 0. Differences from SciPy: x and fun are float32, so a relative tolerance below 2.4e-7 is taken as that, and near a minimum whose value is not 0 x is settled to about the square root of float32's epsilon, as SciPy's is to float64's. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for bounds with 'brent' or 'golden', a 'bounded' call without bounds, bounds that are not two finite ascending numbers and a three-point bracket that does not bracket a minimum.
 /// Python: minimize_scalar(fun=None, bracket=None, bounds=None, args=None, method=None, tol=None, options=None, *, numeric_mode=None, device=None). Returns the outputs by name: fun (data), x (data), nit (data), nfev (data), success (data), message (data), status (data, when given).
 /// Arrays:
 /// - bracket: For 'brent' and 'golden': two points the bracket search starts from, or three with xa < xb < xc and f(xb) below both ends.
@@ -33135,11 +33589,11 @@ struct root_scalar_params {
     std::optional<Value> maxiter;  ///< int or None, default None: The most iterations; None is SciPy's 100 with a bracket, 50 without.
     std::optional<Value> options;  ///< dict or None, default None: xtol, rtol and maxiter given as a dict (each wins over the argument, as in SciPy); another key is refused.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<root_scalar_params>(*this, false, {{"f", &root_scalar_params::f}, {"args", &root_scalar_params::args}, {"method", &root_scalar_params::method}, {"fprime", &root_scalar_params::fprime}, {"fprime2", &root_scalar_params::fprime2}, {"x0", &root_scalar_params::x0}, {"x1", &root_scalar_params::x1}, {"xtol", &root_scalar_params::xtol}, {"rtol", &root_scalar_params::rtol}, {"maxiter", &root_scalar_params::maxiter}, {"options", &root_scalar_params::options}, {"numeric_mode", &root_scalar_params::numeric_mode}, {"device", &root_scalar_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find a root of a function of one variable (SciPy's root_scalar), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Methods with a bracket, whose two ends must give f different signs: 'brentq' (the default with bracket), 'brenth', 'bisect', 'ridder', 'toms748' (the bracket then ascending); methods from a start x0: 'newton' (the default without x1), 'halley' (with fprime and fprime2) and 'secant' (with x1). The derivative of 'newton' is f's own, exact, unless fprime is a second program; fprime2 is a third one, or True for the derivative of fprime's program. Returns SciPy's RootResults: root, iterations, function_calls, converged, flag, method. options may hold xtol, rtol and maxiter. Example: the program of x^2 - 2 with bracket (0, 2) gives root 1.4142135. Differences from SciPy: values are float32, so a relative tolerance below 4.8e-7 is taken as that; 'newton' without fprime uses the exact derivative where SciPy takes a finite difference; arguments a method does not read give a warning naming them. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a missing bracket or x0, and tolerances that are not positive.
+/// Find a root of a function of one variable (SciPy's root_scalar), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Methods with a bracket, whose two ends must give f different signs: 'brentq' (the default with bracket), 'brenth', 'bisect', 'ridder', 'toms748' (the bracket then ascending); methods from a start x0: 'newton' (the default without x1), 'halley' (with fprime and fprime2) and 'secant' (with x1). The derivative of 'newton' is f's own, exact, unless fprime is a second program; fprime2 is a third one, or True for the derivative of fprime's program. Returns SciPy's RootResults: root, iterations, function_calls, converged, flag, method. options may hold xtol, rtol and maxiter. Example: the program of x^2 - 2 with bracket (0, 2) gives root 1.4142135. Differences from SciPy: values are float32, so a relative tolerance below 4.8e-7 is taken as that; 'newton' without fprime uses the exact derivative where SciPy takes a finite difference; arguments a method does not read give a warning naming them. Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a missing bracket or x0, and tolerances that are not positive.
 /// Python: root_scalar(f=None, args=None, method=None, bracket=None, fprime=None, fprime2=None, x0=None, x1=None, xtol=None, rtol=None, maxiter=None, options=None, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data), function_calls (data), converged (data), flag (data), method (data).
 /// Arrays:
 /// - bracket: The two ends of an interval at which f has different signs.
@@ -33176,11 +33630,11 @@ struct brentq_params {
     std::optional<Value> full_output;  ///< bool, default False: True returns, after the root, the values of SciPy's RootResults: iterations, function_calls, converged, flag, method.
     std::optional<Value> disp;  ///< bool, default True: Raise when maxiter iterations do not converge; False returns the last estimate.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<brentq_params>(*this, false, {{"f", &brentq_params::f}, {"a", &brentq_params::a}, {"b", &brentq_params::b}, {"args", &brentq_params::args}, {"xtol", &brentq_params::xtol}, {"rtol", &brentq_params::rtol}, {"maxiter", &brentq_params::maxiter}, {"full_output", &brentq_params::full_output}, {"disp", &brentq_params::disp}, {"numeric_mode", &brentq_params::numeric_mode}, {"device", &brentq_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+/// Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
 /// Python: brentq(f=None, a, b, args=None, xtol=2e-12, rtol=8.881784197001252e-16, maxiter=100, full_output=False, disp=True, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data, when given), function_calls (data, when given), converged (data, when given), flag (data, when given), method (data, when given).
 /// Outputs:
 /// - root: The root.
@@ -33213,11 +33667,11 @@ struct bisect_params {
     std::optional<Value> full_output;  ///< bool, default False: True returns, after the root, the values of SciPy's RootResults: iterations, function_calls, converged, flag, method.
     std::optional<Value> disp;  ///< bool, default True: Raise when maxiter iterations do not converge; False returns the last estimate.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<bisect_params>(*this, false, {{"f", &bisect_params::f}, {"a", &bisect_params::a}, {"b", &bisect_params::b}, {"args", &bisect_params::args}, {"xtol", &bisect_params::xtol}, {"rtol", &bisect_params::rtol}, {"maxiter", &bisect_params::maxiter}, {"full_output", &bisect_params::full_output}, {"disp", &bisect_params::disp}, {"numeric_mode", &bisect_params::numeric_mode}, {"device", &bisect_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+/// Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). Each evaluation chooses the next; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
 /// Python: bisect(f=None, a, b, args=None, xtol=2e-12, rtol=8.881784197001252e-16, maxiter=100, full_output=False, disp=True, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data, when given), function_calls (data, when given), converged (data, when given), flag (data, when given), method (data, when given).
 /// Outputs:
 /// - root: The root.
@@ -33251,11 +33705,11 @@ struct newton_params {
     std::optional<Value> full_output;  ///< bool, default False: True returns, after the root, the values of SciPy's RootResults (iterations, function_calls, converged, flag, method), or for an array x0 SciPy's two arrays: converged and zero_der.
     std::optional<Value> disp;  ///< bool, default True: Raise when a single start does not converge; False warns and returns the last estimate.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own (the answer is the same in both). Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
-    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; the solve runs on the CPU for every device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Accepted for every function of this library; a program that holds an array of data is evaluated on the library's device, any other on the CPU. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<newton_params>(*this, false, {{"func", &newton_params::func}, {"fprime", &newton_params::fprime}, {"args", &newton_params::args}, {"tol", &newton_params::tol}, {"maxiter", &newton_params::maxiter}, {"fprime2", &newton_params::fprime2}, {"x1", &newton_params::x1}, {"rtol", &newton_params::rtol}, {"full_output", &newton_params::full_output}, {"disp", &newton_params::disp}, {"numeric_mode", &newton_params::numeric_mode}, {"device", &newton_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). A single start runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+/// Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, all at once on the GPU or on every core of the CPU, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). From a single start, a program that holds an array of data is evaluated on the library's device, any other on the CPU. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
 /// Python: newton(func=None, x0, fprime=None, args=None, tol=1.48e-08, maxiter=50, fprime2=None, x1=None, rtol=0.0, full_output=False, disp=True, *, numeric_mode=None, device=None). Returns the outputs by name: root (data), iterations (data, when given), function_calls (data, when given), converged (data, when given), zero_der (data, when given), flag (data, when given), method (data, when given).
 /// Arrays:
 /// - x0: The start, one number or an array of them.
@@ -34796,25 +35250,26 @@ struct normalize_params {
     std::optional<Value> norm;  ///< str, default 'l2': The norm each sample is divided by: 'l1', 'l2' or 'max'.
     std::optional<Value> axis;  ///< int, default 1: 1: normalize each sample. Another axis is refused (normalize the transpose instead).
     std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
-    std::optional<Value> return_norm;  ///< bool, default False: False only: the norms are not returned (True is refused).
+    std::optional<Value> return_norm;  ///< bool, default False: Also return the norm of each sample.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<normalize_params>(*this, false, {{"norm", &normalize_params::norm}, {"axis", &normalize_params::axis}, {"copy", &normalize_params::copy}, {"return_norm", &normalize_params::return_norm}, {"device", &normalize_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
-/// Python: normalize(X, norm='l2', *, axis=1, copy=True, return_norm=False, device=None). Returns the array X_tr (F32 [n,d]).
+/// Python: normalize(X, norm='l2', *, axis=1, copy=True, return_norm=False, device=None). Returns the outputs by name: X_tr (array), norms (array, when given).
 /// Arrays:
 /// - X: The data, (n_samples, n_features).
 /// Outputs:
 /// - X_tr: The normalized data.
-inline AnyArray normalize(const Input &X, const normalize_params &params = normalize_params(), const Keywords &keywords = Keywords()) {
+/// - norms: The norm of each sample, (n_samples,): what the sample was divided by, 1 for a sample of zeros. Returned with return_norm=True.
+inline Outputs normalize(const Input &X, const normalize_params &params = normalize_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("preprocessing.normalize");  // found once per process
     static const char *const names[] = {"X"};
     const Input arrays[] = {X};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer;
 }
 
 } // namespace preprocessing
@@ -35084,25 +35539,25 @@ struct resample_params {
     std::optional<Value> replace;  ///< bool, default True: Draw with replacement (Python's truthiness).
     std::optional<Value> n_samples;  ///< int or None, default None: Number of rows to draw; None means the array's length.
     std::optional<Value> random_state;  ///< int or estimator, default 0: Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> stratify;  ///< array or None, default None: Not supported: any value other than None is refused.
-    std::optional<Value> sample_weight;  ///< array or None, default None: Not supported: any value other than None is refused.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<resample_params>(*this, false, {{"replace", &resample_params::replace}, {"n_samples", &resample_params::n_samples}, {"random_state", &resample_params::random_state}, {"stratify", &resample_params::stratify}, {"sample_weight", &resample_params::sample_weight}, {"numeric_mode", &resample_params::numeric_mode}, {"device", &resample_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<resample_params>(*this, false, {{"replace", &resample_params::replace}, {"n_samples", &resample_params::n_samples}, {"random_state", &resample_params::random_state}, {"numeric_mode", &resample_params::numeric_mode}, {"device", &resample_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
 /// Python: resample(arrays=None, *, replace=True, n_samples=None, random_state=0, stratify=None, sample_weight=None, numeric_mode=None, device=None). Returns the outputs by name: resampled (data, nested: Outputs::nested; one unnamed array given: the array itself).
 /// Arrays:
 /// - arrays: The arrays to resample, in order, all with the same number of rows; each is taken as given in its dtype (no cast, so an int64 above 2**53 stays exact; a bool column stays bool; a datetime or timedelta column stays one, in its own unit; a text column stays text, given as its values and their bytes) and at its rank (rows the first axis), and its rows are moved as bytes. Given unnamed (each item keyed "arrays": Python's resample(*arrays)), they answer "resampled" as a list in their order, and ONE array answers as itself. A table's columns may be given by name (keys "arrays.<column>"): each answers "resampled.<column>". None given: no output.
+/// - stratify: Class labels, one a row (numbers or texts; a matrix: each distinct row is a class). The draw is then shared over the classes in proportion to their rows, each class's share drawn from its own rows and the whole put in a random order: a class gets the whole part of its share, and the rows left over go to the largest remainders, the lower class first where two are equal (scikit-learn picks among equal ones at random). None (the default): no classes.
+/// - sample_weight: How likely each row is to be drawn, in proportion, not negative; with replace=True and without stratify only, as in scikit-learn. A weight below about 5e-10 of the largest may count as 0. None (the default): every row alike.
 /// Outputs:
 /// - resampled: The resampled arrays: a list in the given order (one array given unnamed: that array itself; columns given by name: a mapping by column), each its n_samples drawn rows in its own dtype and rank ((m,) for a vector, (m, c) for a matrix, (m, ...) for a higher rank), the same rows for every array.
-inline Outputs resample(const std::vector<std::pair<std::string, Input>> &arrays_ = {}, const resample_params &params = resample_params(), const Keywords &keywords = Keywords()) {
+inline Outputs resample(const std::vector<std::pair<std::string, Input>> &arrays_ = {}, const Input &stratify = Input(), const Input &sample_weight = Input(), const resample_params &params = resample_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("resample.resample", {{"resampled", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
-    const std::size_t count = arrays_.size();
+    const std::size_t count = arrays_.size() + 1 + 1;
     names.reserve(count);
     arrays.reserve(count);
     keys.reserve(count);  // no reallocation: each key's c_str stays put
@@ -35111,6 +35566,10 @@ inline Outputs resample(const std::vector<std::pair<std::string, Input>> &arrays
         names.push_back(keys.back().c_str());
         arrays.push_back(item.second.present() ? item.second : Input::none_item());
     }
+    names.push_back("stratify");
+    arrays.push_back(stratify);
+    names.push_back("sample_weight");
+    arrays.push_back(sample_weight);
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
@@ -35550,25 +36009,23 @@ struct woe_binning_params {
     std::optional<Value> min_bin_n_event;  ///< int or None, default None: Lower bound on a bin's event count.
     std::optional<Value> max_bin_n_event;  ///< int or None, default None: Upper bound on a bin's event count.
     std::optional<Value> monotonic_trend;  ///< str or None, default 'auto': The event-rate trend over the bins (None: no trend).
-    std::optional<Value> min_event_rate_diff;  ///< int or float, default 0: Minimum event-rate difference between consecutive bins, in [0, 1).
-    std::optional<Value> cat_cutoff;  ///< int or float or None, default None: Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none).
+    std::optional<Value> min_event_rate_diff;  ///< int or float, default 0: Minimum event-rate difference between consecutive bins, in [0, 1].
+    std::optional<Value> cat_cutoff;  ///< int or float or None, default None: Categories that hold a smaller fraction of the feature's values (the missing and special ones do not count) go to the others bin, in (0, 1] (None: none). A cutoff that leaves no category is refused. With user_splits the groups are kept as given and no category is cut off.
     std::optional<Value> divergence;  ///< str, default 'iv': The merge's objective: 'iv'.
     std::optional<Value> solver;  ///< str, default 'cp': 'cp', 'mip' and 'dp' name exact solvers of one problem, the binning of largest total IV under the constraints; under all three names this library finds that optimum by one exact dynamic programme over the prebins (no constraint-programming or mixed-integer solver runs), and binnings that tie are separated by a fixed order. The heuristic 'ls' raises NotImplementedError.
     std::optional<Value> max_pvalue;  ///< int or float or None, default None: The largest p-value allowed between bins, in (0, 1] (None: no limit): two bins whose event rates a two-sample z test (pooled variance) does not tell apart at this level are not both kept. max_pvalue_policy says which bins are compared.
     std::optional<Value> gamma;  ///< int or float, default 0: Must be 0 (no IV regularization).
-    std::optional<Value> user_splits;  ///< list of numbers or array or None, default None: Must be None.
-    std::optional<Value> cat_unknown;  ///< int or float or str or None, default None: Must be None.
-    std::optional<Value> class_weight;  ///< str or dict or None, default None: Must be None.
-    std::optional<Value> outlier_detector;  ///< str or None, default None: Must be None.
-    std::optional<Value> split_digits;  ///< int or None, default None: Must be None.
-    std::optional<Value> outlier_params;  ///< dict or None, default None: Must be None.
-    std::optional<Value> user_splits_fixed;  ///< list of numbers or array or None, default None: Must be None.
+    std::optional<Value> cat_unknown;  ///< int or float or None, default None: What woe_transform answers for a category that was not in the fit. None: the weight of evidence of the mean event rate, 0, for the metric 'woe'; the mean event rate for 'event_rate'; -1 for 'indices'. For the metric 'indices' and for scorecard_score the value is read as a row of the table and must be a whole number: scorecard_score adds that row's points, and the missing row's for None or -1. Needs a categorical feature.
+    std::optional<Value> class_weight;  ///< dict or str or None, default None: The weight of the records of each class: a dict {class: weight} (1 for a class it does not name; a weight is above 0), or 'balanced', the number of rows of y over twice the class's count. The weights enter the 'cart' prebinning's tree and every event rate: the table's event_rate, the trend, min_event_rate_diff, max_pvalue and the mean event rate of a category that was not in the fit. The counts stay counts of records, and woe, iv and js are the same with and without weights for the same bins.
+    std::optional<Value> outlier_detector;  ///< str or None, default None: Leaves the outliers of each numerical feature out of its binning and its table. 'range': the values outside an interval that holds the share interval_length of them, widened by k times its length on each side; the interval has equal tails (between two percentiles, outlier_params method 'ETI'), or is the shortest one (method 'HDI'). 'zscore': the values whose modified z-score, 0.6745 (x - median) / MAD, is above threshold in size.
+    std::optional<Value> split_digits;  ///< int or None, default None: The decimals the split points are rounded to before the values are counted (0: whole numbers, -1: tens, -2: hundreds), at most 8. None: the splits as they are found. Needs a numerical feature.
+    std::optional<Value> outlier_params;  ///< dict or None, default None: The detector's own parameters. For 'range': 'interval_length' (default 0.5), 'k' (default 1.5) and 'method', 'ETI' (the default: an interval with equal tails, its ends linear percentiles) or 'HDI' (the shortest interval: of the intervals from a sorted value to the one interval_length times the count, rounded up, further on, the first shortest). For 'zscore': 'threshold' (default 3.5).
     std::optional<Value> max_pvalue_policy;  ///< str, default 'consecutive': Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps for each monotonic trend tried; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'.
     std::optional<Value> mip_solver;  ///< str, default 'bop': optbinning's back end of solver='mip': 'bop' or 'cbc'. Under both names the optimum is found by this library's one exact dynamic programme, and no mixed-integer solver runs. Any other name raises ValueError.
     std::optional<Value> time_limit;  ///< int or float, default 100: Accepted (positive); the dynamic programme has no time limit.
     std::optional<Value> verbose;  ///< bool, default False: Accepted; nothing is printed.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<woe_binning_params>(*this, false, {{"dtype", &woe_binning_params::dtype}, {"prebinning_method", &woe_binning_params::prebinning_method}, {"max_n_prebins", &woe_binning_params::max_n_prebins}, {"min_prebin_size", &woe_binning_params::min_prebin_size}, {"min_n_bins", &woe_binning_params::min_n_bins}, {"max_n_bins", &woe_binning_params::max_n_bins}, {"min_bin_size", &woe_binning_params::min_bin_size}, {"max_bin_size", &woe_binning_params::max_bin_size}, {"min_bin_n_nonevent", &woe_binning_params::min_bin_n_nonevent}, {"max_bin_n_nonevent", &woe_binning_params::max_bin_n_nonevent}, {"min_bin_n_event", &woe_binning_params::min_bin_n_event}, {"max_bin_n_event", &woe_binning_params::max_bin_n_event}, {"monotonic_trend", &woe_binning_params::monotonic_trend}, {"min_event_rate_diff", &woe_binning_params::min_event_rate_diff}, {"cat_cutoff", &woe_binning_params::cat_cutoff}, {"divergence", &woe_binning_params::divergence}, {"solver", &woe_binning_params::solver}, {"max_pvalue", &woe_binning_params::max_pvalue}, {"gamma", &woe_binning_params::gamma}, {"user_splits", &woe_binning_params::user_splits}, {"cat_unknown", &woe_binning_params::cat_unknown}, {"class_weight", &woe_binning_params::class_weight}, {"outlier_detector", &woe_binning_params::outlier_detector}, {"split_digits", &woe_binning_params::split_digits}, {"outlier_params", &woe_binning_params::outlier_params}, {"user_splits_fixed", &woe_binning_params::user_splits_fixed}, {"max_pvalue_policy", &woe_binning_params::max_pvalue_policy}, {"mip_solver", &woe_binning_params::mip_solver}, {"time_limit", &woe_binning_params::time_limit}, {"verbose", &woe_binning_params::verbose}, {"device", &woe_binning_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<woe_binning_params>(*this, false, {{"dtype", &woe_binning_params::dtype}, {"prebinning_method", &woe_binning_params::prebinning_method}, {"max_n_prebins", &woe_binning_params::max_n_prebins}, {"min_prebin_size", &woe_binning_params::min_prebin_size}, {"min_n_bins", &woe_binning_params::min_n_bins}, {"max_n_bins", &woe_binning_params::max_n_bins}, {"min_bin_size", &woe_binning_params::min_bin_size}, {"max_bin_size", &woe_binning_params::max_bin_size}, {"min_bin_n_nonevent", &woe_binning_params::min_bin_n_nonevent}, {"max_bin_n_nonevent", &woe_binning_params::max_bin_n_nonevent}, {"min_bin_n_event", &woe_binning_params::min_bin_n_event}, {"max_bin_n_event", &woe_binning_params::max_bin_n_event}, {"monotonic_trend", &woe_binning_params::monotonic_trend}, {"min_event_rate_diff", &woe_binning_params::min_event_rate_diff}, {"cat_cutoff", &woe_binning_params::cat_cutoff}, {"divergence", &woe_binning_params::divergence}, {"solver", &woe_binning_params::solver}, {"max_pvalue", &woe_binning_params::max_pvalue}, {"gamma", &woe_binning_params::gamma}, {"cat_unknown", &woe_binning_params::cat_unknown}, {"class_weight", &woe_binning_params::class_weight}, {"outlier_detector", &woe_binning_params::outlier_detector}, {"split_digits", &woe_binning_params::split_digits}, {"outlier_params", &woe_binning_params::outlier_params}, {"max_pvalue_policy", &woe_binning_params::max_pvalue_policy}, {"mip_solver", &woe_binning_params::mip_solver}, {"time_limit", &woe_binning_params::time_limit}, {"verbose", &woe_binning_params::verbose}, {"device", &woe_binning_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
@@ -35577,13 +36034,15 @@ struct woe_binning_params {
 /// - X: The records, one row each and one column per feature.
 /// - y: The binary target of each record; the larger label is the event.
 /// - special_codes: Values kept in a bin of their own; None for none.
+/// - user_splits: The prebins, in place of prebinning_method's; None for its own. For numerical features the split points, a flat list; for categorical ones the groups of categories, one row a group, a shorter group filled up with NaN (a flat list: each category a group of its own). A category in no group goes to the others bin, and one given twice is refused. The groups stand in the order of their event rates, equal ones as given. Every feature uses the same ones, at most 256 prebins.
+/// - user_splits_fixed: One boolean a split of user_splits (a group of categories: the split after it): True keeps the split in the binning. A fixed split beside a prebin without events or without non-events is refused.
 /// Outputs:
 /// - n_features: The number of features.
 /// - max_n_bins: The bins' bound the tables are laid out by (the tables have max_n_bins + 3 columns).
 /// - dtype: Each feature's type, 'numerical' or 'categorical' (n_features values).
 /// - n_bins: Each feature's number of bins (n_features,).
 /// - n_prebins: Each feature's number of prebins (n_features,).
-/// - n_valid: Each feature's non-missing, non-special records (n_features,).
+/// - n_valid: Each feature's non-missing, non-special records (n_features,), without the outliers the outlier_detector left out.
 /// - splits: The list of each feature's split points, concatenated feature by feature (feature j's n_splits[j] of them; a value equal to a split goes to the bin above it).
 /// - n_splits: The length of each feature's splits (n_features,): how the concatenated splits divide into Python's list.
 /// - categories: The list of each feature's categories, concatenated feature by feature (n_categories[j] of feature j's).
@@ -35594,20 +36053,20 @@ struct woe_binning_params {
 /// - count: Records per bin, (n_features, max_n_bins + 3): column max_n_bins the special bin, + 1 missing, + 2 others.
 /// - event: Events per bin, as count.
 /// - non_event: Non-events per bin, as count.
-/// - event_rate: Event rate per bin, as count.
+/// - event_rate: Event rate per bin, as count; the records count by their class's weight when class_weight is given.
 /// - woe: Weight of evidence per bin, as count.
 /// - iv: Information value per bin, as count.
 /// - js: Jensen-Shannon term per bin, as count.
 /// - total_iv: Each feature's information value (n_features,).
 /// - total_js: Each feature's Jensen-Shannon divergence (n_features,).
 /// - _binning: The fitted binning's words, (w, n_features), column per feature: the binning argument of woe_transform, select_features_by_iv, scorecard_points and scorecard_score.
-inline Outputs woe_binning(const Input &X, const Input &y, const Input &special_codes = Input(), const woe_binning_params &params = woe_binning_params(), const Keywords &keywords = Keywords()) {
+inline Outputs woe_binning(const Input &X, const Input &y, const Input &special_codes = Input(), const Input &user_splits = Input(), const Input &user_splits_fixed = Input(), const woe_binning_params &params = woe_binning_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("woe_binning", {{"splits", false, false, 0, "", true, false}, {"n_splits", false, false, 0, "", false, true}, {"categories", false, false, 0, "", true, false}, {"category_bins", false, false, 0, "", true, false}, {"n_categories", false, false, 0, "", false, true}});  // found once per process
-    static const char *const names[] = {"X", "y", "special_codes"};
-    const Input arrays[] = {X, y, special_codes};
+    static const char *const names[] = {"X", "y", "special_codes", "user_splits", "user_splits_fixed"};
+    const Input arrays[] = {X, y, special_codes, user_splits, user_splits_fixed};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
+    Outputs answer = table.call(names, arrays, 5, values);
     return answer;
 }
 
@@ -35624,7 +36083,7 @@ struct woe_transform_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<woe_transform_params>(*this, false, {{"metric", &woe_transform_params::metric}, {"metric_special", &woe_transform_params::metric_special}, {"metric_missing", &woe_transform_params::metric_missing}, {"show_digits", &woe_transform_params::show_digits}, {"check_input", &woe_transform_params::check_input}, {"device", &woe_transform_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
+/// Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown.
 /// Python: woe_transform(X, binning, *, metric='woe', metric_special=0, metric_missing=0, show_digits=2, check_input=False, device=None). Returns the outputs by name: transformed (data), indices (data, when given).
 /// Arrays:
 /// - X: The records, one row each and one column per feature.
@@ -35679,12 +36138,14 @@ struct scorecard_points_params {
     std::optional<Value> intercept_based;  ///< bool, default False: Shift each feature's points so its lowest bin has 0; the shifts' sum is the intercept term.
     std::optional<Value> reverse_scorecard;  ///< bool, default False: Higher scores for a higher event probability.
     std::optional<Value> rounding;  ///< bool, default False: Round the points to integers (half to even).
+    std::optional<Value> metric_special;  ///< int or float or str, default 0: The weight of evidence of the special bin in the points: a number, or 'empirical' for the bin's own. Give the value woe_transform was given for the regression.
+    std::optional<Value> metric_missing;  ///< int or float or str, default 0: The weight of evidence of the missing bin in the points: a number, or 'empirical' for the bin's own. Give the value woe_transform was given for the regression.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<scorecard_points_params>(*this, false, {{"intercept", &scorecard_points_params::intercept}, {"scaling_method", &scorecard_points_params::scaling_method}, {"scaling_method_params", &scorecard_points_params::scaling_method_params}, {"intercept_based", &scorecard_points_params::intercept_based}, {"reverse_scorecard", &scorecard_points_params::reverse_scorecard}, {"rounding", &scorecard_points_params::rounding}, {"device", &scorecard_points_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<scorecard_points_params>(*this, false, {{"intercept", &scorecard_points_params::intercept}, {"scaling_method", &scorecard_points_params::scaling_method}, {"scaling_method_params", &scorecard_points_params::scaling_method_params}, {"intercept_based", &scorecard_points_params::intercept_based}, {"reverse_scorecard", &scorecard_points_params::reverse_scorecard}, {"rounding", &scorecard_points_params::rounding}, {"metric_special", &scorecard_points_params::metric_special}, {"metric_missing", &scorecard_points_params::metric_missing}, {"device", &scorecard_points_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).
-/// Python: scorecard_points(binning, coef, intercept, *, scaling_method=None, scaling_method_params=None, intercept_based=False, reverse_scorecard=False, rounding=False, device=None). Returns the outputs by name: points (data), factor (data), offset (data), min_log_odds (data), max_log_odds (data), intercept_points (data), scaling_method (data), _points (data).
+/// Python: scorecard_points(binning, coef, intercept, *, scaling_method=None, scaling_method_params=None, intercept_based=False, reverse_scorecard=False, rounding=False, metric_special=0, metric_missing=0, device=None). Returns the outputs by name: points (data), factor (data), offset (data), min_log_odds (data), max_log_odds (data), intercept_points (data), scaling_method (data), _points (data).
 /// Arrays:
 /// - binning: The binning woe_binning returned.
 /// - coef: The logistic regression's coefficient of each feature.
@@ -37150,12 +37611,12 @@ namespace signal {
 
 /// The parameters of covariances (Python's names); a field left unset is not sent: the core's default applies.
 struct covariances_params {
-    std::optional<Value> estimator;  ///< str, default 'cov': 'cov', 'scm', 'lwf', 'oas' or 'corr'.
+    std::optional<Value> estimator;  ///< str, default 'cov': 'cov', 'scm', 'lwf', 'oas', 'corr', 'sch', 'hub', 'stu', 'tyl' or 'mcd'.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<covariances_params>(*this, false, {{"estimator", &covariances_params::estimator}, {"device", &covariances_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
+/// The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (the same with divisor T), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch), 'corr' (np.corrcoef), 'sch' (Schaefer and Strimmer's shrinkage of the correlations, divisor T - 1), 'hub', 'stu' and 'tyl' (the M-estimators of Huber, with q = 0.9, of Student's t, with 5 degrees of freedom, and of Tyler, whose trace is the number of channels: a fixed point of at most 50 steps, which ends when a step moves the matrix by at most a hundredth of its size; a warning says when the steps ran out) or 'mcd' (scikit-learn's fast_mcd over the epoch's times: the raw covariance of the times with the smallest covariance determinant; its random starts have the fixed seed 0). An M-estimator refuses an epoch whose covariance is singular. Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
 /// Python: covariances(X, estimator='cov', *, device=None). Returns the array covmats (F32 [e,c,c]).
 /// Arrays:
 /// - X: The epochs: (epochs, channels, times).
@@ -37326,15 +37787,15 @@ struct band_stop_obj_params {
 };
 
 /// The order, as a fraction, that a band-stop filter needs when one edge of its pass band moves to wp (scipy.signal.band_stop_obj), the quantity the order functions make least. Example: band_stop_obj(2, 1, [1, 3], [0.5, 4], 3, 30, 'butter') is -2.7585.
-/// Python: band_stop_obj(wp, ind, passb, stopb, gpass, gstop, type, *, device=None). Returns the array n (F64 []).
+/// Python: band_stop_obj(wp, ind, passb, stopb, gpass, gstop, type, *, device=None). Returns the number n.
 /// Outputs:
 /// - n: The order.
-inline AnyArray band_stop_obj(const band_stop_obj_params &params = band_stop_obj_params(), const Keywords &keywords = Keywords()) {
+inline double band_stop_obj(const band_stop_obj_params &params = band_stop_obj_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.band_stop_obj");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0});
 }
 
 } // namespace signal
@@ -37958,6 +38419,37 @@ inline AnyArray find_peaks_cwt(const Input &vector, const find_peaks_cwt_params 
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace signal
+
+namespace signal {
+
+/// The parameters of upfirdn_backward (Python's names); a field left unset is not sent: the core's default applies.
+struct upfirdn_backward_params {
+    std::optional<Value> len_h;  ///< int, required: The number of taps.
+    std::optional<Value> up;  ///< int, default 1: The upsampling rate.
+    std::optional<Value> down;  ///< int, default 1: The downsampling rate.
+    std::optional<Value> axis;  ///< int, default -1: The axis the signal was filtered along.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. A single filter's few numbers (iirnotch, iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no array of data is involved. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<upfirdn_backward_params>(*this, false, {{"len_h", &upfirdn_backward_params::len_h}, {"up", &upfirdn_backward_params::up}, {"down", &upfirdn_backward_params::down}, {"axis", &upfirdn_backward_params::axis}, {"device", &upfirdn_backward_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The gradient of upfirdn(h, x, up, down, axis) in its taps h, from the gradient dy of its answer: element k is the sum of dy[m] x[(m down - k) / up] over the lines and the places m where the quotient is a sample's place. (The gradient in x is upfirdn itself, of h backwards with up and down exchanged.) float32, summed in one fixed order, the same bits on every device. Example: upfirdn_backward([10, 20, 30], [1, 2], 3, up=3, down=2) is [10, 60, 20].
+/// Python: upfirdn_backward(dy, x, len_h, up=1, down=1, axis=-1, *, device=None). Returns the array dh (F32 [...]).
+/// Arrays:
+/// - dy: The gradient of upfirdn's answer, of that answer's shape.
+/// - x: The signal upfirdn was given.
+/// Outputs:
+/// - dh: The gradient of the taps, (len_h,).
+inline AnyArray upfirdn_backward(const Input &dy, const Input &x, const upfirdn_backward_params &params = upfirdn_backward_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("signal.upfirdn_backward");  // found once per process
+    static const char *const names[] = {"dy", "x"};
+    const Input arrays[] = {dy, x};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer.take(0);
 }
 
@@ -38688,15 +39180,15 @@ struct kaiser_beta_params {
 };
 
 /// The Kaiser window's beta for an attenuation of a dB (scipy.signal.kaiser_beta). Example: kaiser_beta(65) is 6.20426.
-/// Python: kaiser_beta(a, *, device=None). Returns the array beta (F64 []).
+/// Python: kaiser_beta(a, *, device=None). Returns the number beta.
 /// Outputs:
 /// - beta: The window's beta.
-inline AnyArray kaiser_beta(const kaiser_beta_params &params = kaiser_beta_params(), const Keywords &keywords = Keywords()) {
+inline double kaiser_beta(const kaiser_beta_params &params = kaiser_beta_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.kaiser_beta");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0});
 }
 
 } // namespace signal
@@ -38712,15 +39204,15 @@ struct kaiser_atten_params {
 };
 
 /// The attenuation, in dB, of a Kaiser-windowed FIR filter of numtaps taps whose transitions are width wide, a fraction of the Nyquist frequency (scipy.signal.kaiser_atten). Example: kaiser_atten(211, 0.0375) is 64.48099630593983.
-/// Python: kaiser_atten(numtaps, width, *, device=None). Returns the array a (F64 []).
+/// Python: kaiser_atten(numtaps, width, *, device=None). Returns the number a.
 /// Outputs:
 /// - a: The attenuation, in dB.
-inline AnyArray kaiser_atten(const kaiser_atten_params &params = kaiser_atten_params(), const Keywords &keywords = Keywords()) {
+inline double kaiser_atten(const kaiser_atten_params &params = kaiser_atten_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.kaiser_atten");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0});
 }
 
 } // namespace signal
@@ -38819,15 +39311,15 @@ struct tf2zpk_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<tf2zpk_params>(*this, false, {{"device", &tf2zpk_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The zeros, poles and gain of a transfer function b / a (scipy.signal.tf2zpk). The roots come by ascending real part, then ascending imaginary part, complex ones in exactly conjugate pairs. Example: tf2zpk([2, -10, 12], [1, 0]) is ([2, 3], [0], 2.0).
+/// The zeros, poles and gain of a transfer function b / a (scipy.signal.tf2zpk). The roots come by ascending real part, then ascending imaginary part, complex ones of real coefficients in exactly conjugate pairs. Example: tf2zpk([2, -10, 12], [1, 0]) is ([2, 3], [0], 2.0).
 /// Python: tf2zpk(b, a, *, device=None). Returns the outputs by name: z (data), p (data), k (data).
 /// Arrays:
-/// - b: The numerator's coefficients, highest power first, real.
-/// - a: The denominator's coefficients, highest power first, real.
+/// - b: The numerator's coefficients, highest power first, real or complex.
+/// - a: The denominator's coefficients, highest power first, real or complex.
 /// Outputs:
 /// - z: The zeros, complex128.
 /// - p: The poles, complex128.
-/// - k: The gain.
+/// - k: The gain, complex128 where b or a is complex.
 inline Outputs tf2zpk(const Input &b, const Input &a, const tf2zpk_params &params = tf2zpk_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.tf2zpk");  // found once per process
     static const char *const names[] = {"b", "a"};
@@ -38905,11 +39397,11 @@ struct tf2ss_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<tf2ss_params>(*this, false, {{"device", &tf2ss_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The state-space matrices A, B, C, D of a transfer function num / den, in controller canonical form (scipy.signal.tf2ss); num may hold one numerator a row, for several outputs. Example: tf2ss([1, 3, 3], [1, 2, 1]) is ([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]).
+/// The state-space matrices A, B, C, D of a transfer function num / den, in controller canonical form (scipy.signal.tf2ss); num may hold one numerator a row, for several outputs. The matrices are complex128 where num or den is complex, else float64. Example: tf2ss([1, 3, 3], [1, 2, 1]) is ([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]).
 /// Python: tf2ss(num, den, *, device=None). Returns the outputs by name: A (data), B (data), C (data), D (data).
 /// Arrays:
-/// - num: The numerator's coefficients, highest power first, real; or one numerator a row, for several outputs.
-/// - den: The denominator's coefficients, highest power first, real.
+/// - num: The numerator's coefficients, highest power first, real or complex; or one numerator a row, for several outputs.
+/// - den: The denominator's coefficients, highest power first, real or complex.
 /// Outputs:
 /// - A: The state matrix, (n, n).
 /// - B: The input matrix, (n, 1).
@@ -38967,7 +39459,7 @@ struct zpk2ss_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<zpk2ss_params>(*this, false, {{"k", &zpk2ss_params::k}, {"device", &zpk2ss_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The state-space matrices A, B, C, D of a filter given by zeros, poles and gain, in controller canonical form (scipy.signal.zpk2ss). Roots without conjugates give the real parts of their polynomials' coefficients. Example: zpk2ss([-3], [-1, -2], 2) is ([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]).
+/// The state-space matrices A, B, C, D of a filter given by zeros, poles and gain, in controller canonical form (scipy.signal.zpk2ss). The matrices are complex128 where the zeros or the poles do not come in conjugate pairs, else float64. Example: zpk2ss([-3], [-1, -2], 2) is ([[-3, -2], [1, 0]], [[1], [0]], [[2, 6]], [[0]]).
 /// Python: zpk2ss(z, p, k, *, device=None). Returns the outputs by name: A (data), B (data), C (data), D (data).
 /// Arrays:
 /// - z: The zeros, complex or real, 1-D.
@@ -39029,11 +39521,11 @@ struct normalize_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<normalize_params>(*this, false, {{"device", &normalize_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// A transfer function b / a with a leading denominator coefficient of one (scipy.signal.normalize): the denominator's leading zeros and the numerator's leading columns below 1e-14 are dropped, the latter with a warning. b may hold one numerator a row. Example: normalize([0, 2, 4], [0, 2, 6]) is ([1, 2], [1, 3]).
+/// A transfer function b / a with a leading denominator coefficient of one (scipy.signal.normalize): the denominator's leading zeros and the numerator's leading columns below 1e-14 are dropped, the latter with a warning. b may hold one numerator a row. Both are complex128 where b or a is complex, else float64. Example: normalize([0, 2, 4], [0, 2, 6]) is ([1, 2], [1, 3]).
 /// Python: normalize(b, a, *, device=None). Returns the outputs by name: b (data), a (data).
 /// Arrays:
-/// - b: The numerator's coefficients, highest power first, real; or one numerator a row.
-/// - a: The denominator's coefficients, highest power first, real.
+/// - b: The numerator's coefficients, highest power first, real or complex; or one numerator a row.
+/// - a: The denominator's coefficients, highest power first, real or complex.
 /// Outputs:
 /// - b: The numerator (one a row for several).
 /// - a: The denominator.
@@ -40538,25 +41030,25 @@ namespace signal {
 struct convolve2d_params {
     std::optional<Value> mode;  ///< str, default 'full': 'full': every place where the inputs meet; 'same': in1's size, from the middle; 'valid': only where one input covers the other.
     std::optional<Value> boundary;  ///< str, default 'fill': What lies past in1's edges: 'fill' (fillvalue), 'wrap' (in1 again) or 'symm' (in1 mirrored).
-    std::optional<Value> fillvalue;  ///< float, default 0.0: The value past the edges with boundary='fill'.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<convolve2d_params>(*this, false, {{"mode", &convolve2d_params::mode}, {"boundary", &convolve2d_params::boundary}, {"fillvalue", &convolve2d_params::fillvalue}, {"device", &convolve2d_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<convolve2d_params>(*this, false, {{"mode", &convolve2d_params::mode}, {"boundary", &convolve2d_params::boundary}, {"device", &convolve2d_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Convolve two 2-D arrays (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].
-/// Python: convolve2d(in1, in2, mode='full', boundary='fill', fillvalue=0.0, *, device=None). Returns the array out (entry [...]).
+/// Convolve two 2-D arrays, real or complex (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64), and complex64 or complex128 where an input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].
+/// Python: convolve2d(in1, in2, mode='full', boundary='fill', fillvalue=None, *, device=None). Returns the array out (entry [...]).
 /// Arrays:
-/// - in1: The first input, 2-D, real.
-/// - in2: The second input, 2-D, real.
+/// - in1: The first input, 2-D, real or complex.
+/// - in2: The second input, 2-D, real or complex.
+/// - fillvalue: The value past the edges with boundary='fill', one number; complex only where in1 or in2 is. None is 0.
 /// Outputs:
 /// - out: The convolution, 2-D.
-inline AnyArray convolve2d(const Input &in1, const Input &in2, const convolve2d_params &params = convolve2d_params(), const Keywords &keywords = Keywords()) {
+inline AnyArray convolve2d(const Input &in1, const Input &in2, const Input &fillvalue = Input(), const convolve2d_params &params = convolve2d_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.convolve2d");  // found once per process
-    static const char *const names[] = {"in1", "in2"};
-    const Input arrays[] = {in1, in2};
+    static const char *const names[] = {"in1", "in2", "fillvalue"};
+    const Input arrays[] = {in1, in2, fillvalue};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
+    Outputs answer = table.call(names, arrays, 3, values);
     return answer.take(0);
 }
 
@@ -40568,25 +41060,25 @@ namespace signal {
 struct correlate2d_params {
     std::optional<Value> mode;  ///< str, default 'full': 'full': every place where the inputs meet; 'same': in1's size, from the middle; 'valid': only where one input covers the other.
     std::optional<Value> boundary;  ///< str, default 'fill': What lies past in1's edges: 'fill' (fillvalue), 'wrap' (in1 again) or 'symm' (in1 mirrored).
-    std::optional<Value> fillvalue;  ///< float, default 0.0: The value past the edges with boundary='fill'.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<correlate2d_params>(*this, false, {{"mode", &correlate2d_params::mode}, {"boundary", &correlate2d_params::boundary}, {"fillvalue", &correlate2d_params::fillvalue}, {"device", &correlate2d_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<correlate2d_params>(*this, false, {{"mode", &correlate2d_params::mode}, {"boundary", &correlate2d_params::boundary}, {"device", &correlate2d_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Cross-correlate two 2-D arrays (scipy.signal.correlate2d): in2 slides over in1 without being reversed. The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].
-/// Python: correlate2d(in1, in2, mode='full', boundary='fill', fillvalue=0.0, *, device=None). Returns the array out (entry [...]).
+/// Cross-correlate two 2-D arrays, real or complex (scipy.signal.correlate2d): in2 slides over in1 without being reversed, conjugated where it is complex. With mode='valid' and an in2 larger than in1 the two change places, as in SciPy: in1 slides over in2 and is the one conjugated, and the answer is read backwards. The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64), and complex64 or complex128 where an input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].
+/// Python: correlate2d(in1, in2, mode='full', boundary='fill', fillvalue=None, *, device=None). Returns the array out (entry [...]).
 /// Arrays:
-/// - in1: The first input, 2-D, real.
-/// - in2: The second input, 2-D, real.
+/// - in1: The first input, 2-D, real or complex.
+/// - in2: The second input, 2-D, real or complex.
+/// - fillvalue: The value past the edges with boundary='fill', one number; complex only where in1 or in2 is. None is 0.
 /// Outputs:
 /// - out: The correlation, 2-D.
-inline AnyArray correlate2d(const Input &in1, const Input &in2, const correlate2d_params &params = correlate2d_params(), const Keywords &keywords = Keywords()) {
+inline AnyArray correlate2d(const Input &in1, const Input &in2, const Input &fillvalue = Input(), const correlate2d_params &params = correlate2d_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.correlate2d");  // found once per process
-    static const char *const names[] = {"in1", "in2"};
-    const Input arrays[] = {in1, in2};
+    static const char *const names[] = {"in1", "in2", "fillvalue"};
+    const Input arrays[] = {in1, in2, fillvalue};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
+    Outputs answer = table.call(names, arrays, 3, values);
     return answer.take(0);
 }
 
@@ -40832,24 +41324,24 @@ namespace signal {
 
 /// The parameters of sawtooth (Python's names); a field left unset is not sent: the core's default applies.
 struct sawtooth_params {
-    std::optional<Value> width;  ///< float, default 1.0: The share of the period that rises, in [0, 1]; 0.5 is a triangle wave.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<sawtooth_params>(*this, false, {{"width", &sawtooth_params::width}, {"device", &sawtooth_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<sawtooth_params>(*this, false, {{"device", &sawtooth_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].
-/// Python: sawtooth(t, width=1.0, *, device=None). Returns the array y (F64 [...]).
+/// A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is a number, or an array that broadcasts against t (a share for each time); outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].
+/// Python: sawtooth(t, width=None, *, device=None). Returns the array y (F64 [...]).
 /// Arrays:
 /// - t: The times, an array of any shape.
+/// - width: The share of the period that rises, in [0, 1], a number or an array; 0.5 is a triangle wave. None is 1.
 /// Outputs:
-/// - y: The samples, t's shape.
-inline AnyArray sawtooth(const Input &t, const sawtooth_params &params = sawtooth_params(), const Keywords &keywords = Keywords()) {
+/// - y: The samples, of the shape t and width broadcast to.
+inline AnyArray sawtooth(const Input &t, const Input &width = Input(), const sawtooth_params &params = sawtooth_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.sawtooth");  // found once per process
-    static const char *const names[] = {"t"};
-    const Input arrays[] = {t};
+    static const char *const names[] = {"t", "width"};
+    const Input arrays[] = {t, width};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer.take(0);
 }
 
@@ -40859,24 +41351,24 @@ namespace signal {
 
 /// The parameters of square (Python's names); a field left unset is not sent: the core's default applies.
 struct square_params {
-    std::optional<Value> duty;  ///< float, default 0.5: The share of the period that is 1, in [0, 1].
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<square_params>(*this, false, {{"duty", &square_params::duty}, {"device", &square_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<square_params>(*this, false, {{"device", &square_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].
-/// Python: square(t, duty=0.5, *, device=None). Returns the array y (F64 [...]).
+/// A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is a number, or an array that broadcasts against t (a share for each time, as a pulse-width modulated wave has); outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].
+/// Python: square(t, duty=None, *, device=None). Returns the array y (F64 [...]).
 /// Arrays:
 /// - t: The times, an array of any shape.
+/// - duty: The share of the period that is 1, in [0, 1], a number or an array. None is 0.5.
 /// Outputs:
-/// - y: The samples, t's shape.
-inline AnyArray square(const Input &t, const square_params &params = square_params(), const Keywords &keywords = Keywords()) {
+/// - y: The samples, of the shape t and duty broadcast to.
+inline AnyArray square(const Input &t, const Input &duty = Input(), const square_params &params = square_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.square");  // found once per process
-    static const char *const names[] = {"t"};
-    const Input arrays[] = {t};
+    static const char *const names[] = {"t", "duty"};
+    const Input arrays[] = {t, duty};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer.take(0);
 }
 
@@ -43346,6 +43838,930 @@ inline Outputs long_frame(const Input &values_, const Input &bins, const Keyword
 } // namespace adapters
 
 namespace sparse {
+
+/// The parameters of kron (Python's names); a field left unset is not sent: the core's default applies.
+struct kron_params {
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<kron_params>(*this, false, {{"format", &kron_params::format}, {"device", &kron_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Kronecker product of two matrices (scipy.sparse.kron): the matrix of blocks A[i, j] B. Example: kron([[0, 2], [5, 0]], [[1, 2], [3, 4]]) is [[0, 0, 2, 4], [0, 0, 6, 8], [5, 10, 0, 0], [15, 20, 0, 0]]. With format='bsr' a B that is at least half full is the block.
+/// Python: kron(A, B, format=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+/// - B: The second matrix, dense or sparse.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs kron(const Input &A, const Input &B, const kron_params &params = kron_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.kron");  // found once per process
+    static const char *const names[] = {"A", "B"};
+    const Input arrays[] = {A, B};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of kronsum (Python's names); a field left unset is not sent: the core's default applies.
+struct kronsum_params {
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<kronsum_params>(*this, false, {{"format", &kronsum_params::format}, {"device", &kronsum_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Kronecker sum of two square matrices (scipy.sparse.kronsum): kron(I, A) + kron(B, I), with I the identity of the other's order; sums that are zero are no entries. Example: kronsum([[1, 2], [3, 4]], [[10]]) is [[11, 2], [3, 14]].
+/// Python: kronsum(A, B, format=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+/// - B: The second matrix, dense or sparse.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs kronsum(const Input &A, const Input &B, const kronsum_params &params = kronsum_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.kronsum");  // found once per process
+    static const char *const names[] = {"A", "B"};
+    const Input arrays[] = {A, B};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of tril (Python's names); a field left unset is not sent: the core's default applies.
+struct tril_params {
+    std::optional<Value> k;  ///< int, default 0: The diagonal: 0 the main one, k > 0 above it, k < 0 below it.
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<tril_params>(*this, false, {{"k", &tril_params::k}, {"format", &tril_params::format}, {"device", &tril_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The entries of a matrix on or below its k-th diagonal (scipy.sparse.tril). Example: tril([[1, 2], [3, 4]]) keeps 1, 3 and 4.
+/// Python: tril(A, k=0, format=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs tril(const Input &A, const tril_params &params = tril_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.tril");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of triu (Python's names); a field left unset is not sent: the core's default applies.
+struct triu_params {
+    std::optional<Value> k;  ///< int, default 0: The diagonal: 0 the main one, k > 0 above it, k < 0 below it.
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<triu_params>(*this, false, {{"k", &triu_params::k}, {"format", &triu_params::format}, {"device", &triu_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The entries of a matrix on or above its k-th diagonal (scipy.sparse.triu). Example: triu([[1, 2], [3, 4]]) keeps 1, 2 and 4.
+/// Python: triu(A, k=0, format=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs triu(const Input &A, const triu_params &params = triu_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.triu");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of hstack (Python's names); a field left unset is not sent: the core's default applies.
+struct hstack_params {
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> dtype;  ///< str or None, default None: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<hstack_params>(*this, false, {{"format", &hstack_params::format}, {"dtype", &hstack_params::dtype}, {"device", &hstack_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Matrices side by side (scipy.sparse.hstack), all of as many rows. Example: hstack([[[1, 2], [3, 4]], [[5], [6]]]) is [[1, 2, 5], [3, 4, 6]].
+/// Python: hstack(blocks, format=None, dtype=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - blocks: The matrices, dense or sparse; a vector is one row.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs hstack(const std::vector<Input> &blocks, const hstack_params &params = hstack_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.hstack");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = blocks.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : blocks) {
+        names.push_back("blocks");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of vstack (Python's names); a field left unset is not sent: the core's default applies.
+struct vstack_params {
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> dtype;  ///< str or None, default None: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<vstack_params>(*this, false, {{"format", &vstack_params::format}, {"dtype", &vstack_params::dtype}, {"device", &vstack_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Matrices one below the other (scipy.sparse.vstack), all of as many columns. Example: vstack([[[1, 2], [3, 4]], [[5, 6]]]) is [[1, 2], [3, 4], [5, 6]].
+/// Python: vstack(blocks, format=None, dtype=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - blocks: The matrices, dense or sparse; a vector is one row.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs vstack(const std::vector<Input> &blocks, const vstack_params &params = vstack_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.vstack");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = blocks.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : blocks) {
+        names.push_back("blocks");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of block_array (Python's names); a field left unset is not sent: the core's default applies.
+struct block_array_params {
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> dtype;  ///< str or None, default None: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> block_counts;  ///< list of numbers (Value::numbers; a whole-number list takes each whole double as that integer) or None, default None: The blocks of each row of blocks, in order: as many in each.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<block_array_params>(*this, false, {{"format", &block_array_params::format}, {"dtype", &block_array_params::dtype}, {"device", &block_array_params::device}, {"block_counts", &block_array_params::block_counts}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A matrix made of rows of blocks (scipy.sparse.block_array): a list of rows, each a list of as many matrices. None in Python, and an array of shape (0, 0) in every language, stands for a block of zeros of the size its row and column have. Example: block_array([[[[1, 2], [3, 4]], [[5], [6]]], [None, [[7]]]]) is [[1, 2, 5], [3, 4, 6], [0, 0, 7]].
+/// Python: block_array(blocks, *, format=None, dtype=None, device=None, block_counts=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - blocks: The blocks, row by row, each dense or sparse; those of a row have as many rows, those of a column as many columns.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs block_array(const std::vector<Input> &blocks, const block_array_params &params = block_array_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.block_array");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = blocks.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : blocks) {
+        names.push_back("blocks");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of bmat (Python's names); a field left unset is not sent: the core's default applies.
+struct bmat_params {
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> dtype;  ///< str or None, default None: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    std::optional<Value> block_counts;  ///< list of numbers (Value::numbers; a whole-number list takes each whole double as that integer) or None, default None: The blocks of each row of blocks, in order: as many in each.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<bmat_params>(*this, false, {{"format", &bmat_params::format}, {"dtype", &bmat_params::dtype}, {"device", &bmat_params::device}, {"block_counts", &bmat_params::block_counts}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// block_array by SciPy's older name for it (scipy.sparse.bmat). Example: bmat([[[[1]], [[2]]]]) is [[1, 2]].
+/// Python: bmat(blocks, format=None, dtype=None, *, device=None, block_counts=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - blocks: The blocks, row by row, as block_array's.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs bmat(const std::vector<Input> &blocks, const bmat_params &params = bmat_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.bmat");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = blocks.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : blocks) {
+        names.push_back("blocks");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of block_diag (Python's names); a field left unset is not sent: the core's default applies.
+struct block_diag_params {
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> dtype;  ///< str or None, default None: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<block_diag_params>(*this, false, {{"format", &block_diag_params::format}, {"dtype", &block_diag_params::dtype}, {"device", &block_diag_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Matrices along the diagonal of a matrix of zeros (scipy.sparse.block_diag). A number is a matrix of one cell, and a list of numbers one row; the zeros of a dense matrix are stored, as SciPy stores an array's. Example: block_diag([[[1, 2]], [[3], [4]]]) is [[1, 2, 0], [0, 0, 3], [0, 0, 4]].
+/// Python: block_diag(mats, format=None, dtype=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - mats: The matrices, dense or sparse; a vector is one row.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs block_diag(const std::vector<Input> &mats, const block_diag_params &params = block_diag_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.block_diag");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = mats.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : mats) {
+        names.push_back("mats");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of eye (Python's names); a field left unset is not sent: the core's default applies.
+struct eye_params {
+    std::optional<Value> m;  ///< int, required: The rows.
+    std::optional<Value> n;  ///< int or None, default None: The columns; None is as many as rows.
+    std::optional<Value> k;  ///< int, default 0: The diagonal: 0 the main one, k > 0 above it, k < 0 below it.
+    std::optional<Value> dtype;  ///< str or None, default 'float64': The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<eye_params>(*this, false, {{"m", &eye_params::m}, {"n", &eye_params::n}, {"k", &eye_params::k}, {"dtype", &eye_params::dtype}, {"format", &eye_params::format}, {"device", &eye_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Ones on the k-th diagonal of an m x n matrix (scipy.sparse.eye). Example: eye(2, 3, 1) is [[0, 1, 0], [0, 0, 1]].
+/// Python: eye(m, n=None, k=0, dtype='float64', format=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs eye(const eye_params &params = eye_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.eye");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of eye_array (Python's names); a field left unset is not sent: the core's default applies.
+struct eye_array_params {
+    std::optional<Value> m;  ///< int, required: The rows.
+    std::optional<Value> n;  ///< int or None, default None: The columns; None is as many as rows.
+    std::optional<Value> k;  ///< int, default 0: The diagonal: 0 the main one, k > 0 above it, k < 0 below it.
+    std::optional<Value> dtype;  ///< str or None, default 'float64': The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<eye_array_params>(*this, false, {{"m", &eye_array_params::m}, {"n", &eye_array_params::n}, {"k", &eye_array_params::k}, {"dtype", &eye_array_params::dtype}, {"format", &eye_array_params::format}, {"device", &eye_array_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// eye with SciPy's newer signature (scipy.sparse.eye_array): k, dtype and format by name. Example: eye_array(2) is [[1, 0], [0, 1]].
+/// Python: eye_array(m, n=None, *, k=0, dtype='float64', format=None, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs eye_array(const eye_array_params &params = eye_array_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.eye_array");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of identity (Python's names); a field left unset is not sent: the core's default applies.
+struct identity_params {
+    std::optional<Value> n;  ///< int, required: The rows and columns.
+    std::optional<Value> dtype;  ///< str or None, default 'float64': The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<identity_params>(*this, false, {{"n", &identity_params::n}, {"dtype", &identity_params::dtype}, {"format", &identity_params::format}, {"device", &identity_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The identity matrix of order n (scipy.sparse.identity). Example: identity(2) is [[1, 0], [0, 1]].
+/// Python: identity(n, dtype='float64', format=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs identity(const identity_params &params = identity_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.identity");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of diags (Python's names); a field left unset is not sent: the core's default applies.
+struct diags_params {
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> dtype;  ///< str or None, default None: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<diags_params>(*this, false, {{"format", &diags_params::format}, {"dtype", &diags_params::dtype}, {"device", &diags_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A matrix by its diagonals (scipy.sparse.diags): a list of them, each a vector or one number for all of its diagonal, and the offset of each. Numbers alone with one offset are one diagonal. Without a shape the matrix is square and as large as the first diagonal asks. Zeros are no entries but with format='dia', which keeps the table. Integers become float64, as SciPy's answer today; dtype chooses. Example: diags([[1, 2, 3], [4, 5]], [0, 1]) is [[1, 4, 0], [0, 2, 5], [0, 0, 3]].
+/// Python: diags(diagonals, offsets=None, shape=None, format=None, dtype=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - diagonals: The diagonals, each as long as the matrix has room there, longer (the rest is not used), or one number.
+/// - offsets: The diagonal of each: 0 the main one, k > 0 above it, k < 0 below it.
+/// - shape: The rows and the columns.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs diags(const std::vector<Input> &diagonals, const Input &offsets = Input(), const Input &shape = Input(), const diags_params &params = diags_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.diags");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = diagonals.size() + 1 + 1;
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : diagonals) {
+        names.push_back("diagonals");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    names.push_back("offsets");
+    arrays.push_back(offsets);
+    names.push_back("shape");
+    arrays.push_back(shape);
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of diags_array (Python's names); a field left unset is not sent: the core's default applies.
+struct diags_array_params {
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> dtype;  ///< str or None, default None: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<diags_array_params>(*this, false, {{"format", &diags_array_params::format}, {"dtype", &diags_array_params::dtype}, {"device", &diags_array_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// diags with SciPy's newer signature (scipy.sparse.diags_array): everything after the diagonals by name. Example: diags_array([[1, 2]], offsets=[-1]) is [[0, 0, 0], [1, 0, 0], [0, 2, 0]].
+/// Python: diags_array(diagonals, *, offsets=None, shape=None, format=None, dtype=None, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - diagonals: The diagonals, as diags'.
+/// - offsets: The diagonal of each: 0 the main one, k > 0 above it, k < 0 below it.
+/// - shape: The rows and the columns.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs diags_array(const std::vector<Input> &diagonals, const Input &offsets = Input(), const Input &shape = Input(), const diags_array_params &params = diags_array_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.diags_array");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = diagonals.size() + 1 + 1;
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : diagonals) {
+        names.push_back("diagonals");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    names.push_back("offsets");
+    arrays.push_back(offsets);
+    names.push_back("shape");
+    arrays.push_back(shape);
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of spdiags (Python's names); a field left unset is not sent: the core's default applies.
+struct spdiags_params {
+    std::optional<Value> n;  ///< int or None, default None: The columns; None is as many as rows.
+    std::optional<Value> format;  ///< str or None, default None: The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<spdiags_params>(*this, false, {{"n", &spdiags_params::n}, {"format", &spdiags_params::format}, {"device", &spdiags_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A matrix by a table of diagonals (scipy.sparse.spdiags): entry c of row d of data stands in column c of the diagonal diags[d]. Example: spdiags([[1, 2, 3], [4, 5, 6]], [0, 1], 3, 3) is [[1, 5, 0], [0, 2, 6], [0, 0, 3]]: the 4 falls outside.
+/// Python: spdiags(data, diags, m=None, n=None, format=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - data: The table, a row a diagonal; a vector is one diagonal.
+/// - diags: The diagonal of each row: 0 the main one, k > 0 above it, k < 0 below it.
+/// - m: The rows, or (rows, columns) without n. None, and n None: a square as wide as data.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs spdiags(const Input &data, const Input &diags, const Input &m = Input(), const spdiags_params &params = spdiags_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.spdiags");  // found once per process
+    static const char *const names[] = {"data", "diags", "m"};
+    const Input arrays[] = {data, diags, m};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of random (Python's names); a field left unset is not sent: the core's default applies.
+struct random_params {
+    std::optional<Value> m;  ///< int, required: The rows.
+    std::optional<Value> n;  ///< int, required: The columns.
+    std::optional<Value> density;  ///< float, default 0.01: The part of the cells that hold an entry, from 0 to 1.
+    std::optional<Value> format;  ///< str or None, default 'coo': The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> dtype;  ///< str or None, default None: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> rng;  ///< int or None or estimator, default None: The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> data_rvs;  ///< None, default None: Must be None: a function of the caller's language is not run. Put your own values into the answer's data.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<random_params>(*this, false, {{"m", &random_params::m}, {"n", &random_params::n}, {"density", &random_params::density}, {"format", &random_params::format}, {"dtype", &random_params::dtype}, {"rng", &random_params::rng}, {"data_rvs", &random_params::data_rvs}, {"device", &random_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A matrix with entries at random places (scipy.sparse.random): round(density m n) of them, no two in one place, uniform in [0, 1), or any integer of an integer dtype. The matrix depends on the seed alone, not on the device. Example: random(3, 4, density=0.25) has 3 entries.
+/// Python: random(m, n, density=0.01, format='coo', dtype=None, rng=None, data_rvs=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs random(const random_params &params = random_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.random");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of rand (Python's names); a field left unset is not sent: the core's default applies.
+struct rand_params {
+    std::optional<Value> m;  ///< int, required: The rows.
+    std::optional<Value> n;  ///< int, required: The columns.
+    std::optional<Value> density;  ///< float, default 0.01: The part of the cells that hold an entry, from 0 to 1.
+    std::optional<Value> format;  ///< str or None, default 'coo': The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> dtype;  ///< str or None, default None: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> rng;  ///< int or None or estimator, default None: The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rand_params>(*this, false, {{"m", &rand_params::m}, {"n", &rand_params::n}, {"density", &rand_params::density}, {"format", &rand_params::format}, {"dtype", &rand_params::dtype}, {"rng", &rand_params::rng}, {"device", &rand_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// random with uniform values and no sampler (scipy.sparse.rand). Example: rand(2, 2, density=1) has 4 entries.
+/// Python: rand(m, n, density=0.01, format='coo', dtype=None, rng=None, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs rand(const rand_params &params = rand_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.rand");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of random_array (Python's names); a field left unset is not sent: the core's default applies.
+struct random_array_params {
+    std::optional<Value> density;  ///< float, default 0.01: The part of the cells that hold an entry, from 0 to 1.
+    std::optional<Value> format;  ///< str or None, default 'coo': The answer's format: 'csr', 'csc', 'coo', 'dia' or 'bsr'. None is the function's own: 'coo' for kron, tril, triu and block_diag, and for the stacks of blocks, which answer 'csr' where every block is csr and 'csc' where every block is csc; 'csr' for kronsum, eye, identity, diags and spdiags. A 'csr' or 'csc' answer has its indices ascending and repeated entries summed; a 'bsr' one has the square blocks of 1, 2, 3, 4 or 6 that SciPy's estimate chooses.
+    std::optional<Value> dtype;  ///< str or None, default None: The dtype of the values: 'float32', 'float64', 'int32' or 'int64'. None takes the one NumPy gives the numbers together.
+    std::optional<Value> rng;  ///< int or None or estimator, default None: The seed. None is the fixed seed 0, so an unseeded call gives the same matrix every time and on every device; SciPy draws a new one. The draws are this library's own, not NumPy's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> data_sampler;  ///< None, default None: Must be None: a function of the caller's language is not run. Put your own values into the answer's data.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<random_array_params>(*this, false, {{"density", &random_array_params::density}, {"format", &random_array_params::format}, {"dtype", &random_array_params::dtype}, {"rng", &random_array_params::rng}, {"data_sampler", &random_array_params::data_sampler}, {"device", &random_array_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// random with SciPy's newer signature (scipy.sparse.random_array): the shape, then everything by name. Example: random_array((2, 2), density=0.5) has 2 entries.
+/// Python: random_array(shape, *, density=0.01, format='coo', dtype=None, rng=None, data_sampler=None, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - shape: The rows and the columns.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs random_array(const Input &shape, const random_array_params &params = random_array_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.random_array");  // found once per process
+    static const char *const names[] = {"shape"};
+    const Input arrays[] = {shape};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of swapaxes (Python's names); a field left unset is not sent: the core's default applies.
+struct swapaxes_params {
+    std::optional<Value> axis1;  ///< int, required: The first axis, 0 or 1 (or -2, -1).
+    std::optional<Value> axis2;  ///< int, required: The second.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<swapaxes_params>(*this, false, {{"axis1", &swapaxes_params::axis1}, {"axis2", &swapaxes_params::axis2}, {"device", &swapaxes_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A matrix with two axes exchanged (scipy.sparse.swapaxes): the transpose, as coo, for 0 and 1; the matrix itself, in its own format (a dense one as coo), for an axis and itself. Example: swapaxes([[1, 2]], 0, 1) is [[1], [2]].
+/// Python: swapaxes(A, axis1, axis2, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs swapaxes(const Input &A, const swapaxes_params &params = swapaxes_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.swapaxes");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of permute_dims (Python's names); a field left unset is not sent: the core's default applies.
+struct permute_dims_params {
+    std::optional<Value> copy;  ///< bool, default False: Whether the answer must not share arrays with A. It never does, so either value is met.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<permute_dims_params>(*this, false, {{"copy", &permute_dims_params::copy}, {"device", &permute_dims_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A matrix with its axes in another order (scipy.sparse.permute_dims): the transpose, as coo, for axes (1, 0) or None; the matrix itself, in its own format (a dense one as coo), for (0, 1). Example: permute_dims([[1, 2]], (1, 0)) is [[1], [2]].
+/// Python: permute_dims(A, axes=None, copy=False, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+/// - axes: The axes in their new order; None is the reverse.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs permute_dims(const Input &A, const Input &axes = Input(), const permute_dims_params &params = permute_dims_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.permute_dims");  // found once per process
+    static const char *const names[] = {"A", "axes"};
+    const Input arrays[] = {A, axes};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of matrix_transpose (Python's names); a field left unset is not sent: the core's default applies.
+struct matrix_transpose_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<matrix_transpose_params>(*this, false, {{"device", &matrix_transpose_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The transpose of a matrix (scipy.sparse.matrix_transpose): of a csr matrix as csc, of a csc one as csr, of any other as coo. Example: matrix_transpose([[1, 2]]) is [[1], [2]].
+/// Python: matrix_transpose(A, *, device=None). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Arrays:
+/// - A: The matrix, dense or sparse. Of a dense one the numbers that are not zero are the entries.
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs matrix_transpose(const Input &A, const matrix_transpose_params &params = matrix_transpose_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.matrix_transpose");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of load_npz (Python's names); a field left unset is not sent: the core's default applies.
+struct load_npz_params {
+    std::optional<Value> file;  ///< str, required: The file's path.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<load_npz_params>(*this, false, {{"file", &load_npz_params::file}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Read a sparse matrix from a .npz file that scipy.sparse.save_npz or this library's save_npz wrote (scipy.sparse.load_npz), in the format the file names. A file that is cut short, holds something else, or whose indices do not fit its shape is refused. Integers narrower than 32 bits come as int64. Example: A = load_npz('A.npz').
+/// Python: load_npz(file). Returns the outputs by name: format (data), shape (data), nnz (data), data (data), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
+/// Outputs:
+/// - format: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
+inline Outputs load_npz(const load_npz_params &params = load_npz_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.load_npz");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of find (Python's names); a field left unset is not sent: the core's default applies.
+struct find_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<find_params>(*this, false, {{"device", &find_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The entries of a matrix that are not zero (scipy.sparse.find): their rows, columns and values, by row and then by column, repeated entries summed. Example: find([[7, 8, 0], [0, 0, 9]]) is ([0, 0, 1], [0, 1, 2], [7, 8, 9]).
+/// Python: find(A, *, device=None). Returns the outputs by name: I (data), J (data), V (data).
+/// Arrays:
+/// - A: The matrix, dense or sparse.
+/// Outputs:
+/// - I: The row of each entry.
+/// - J: The column of each.
+/// - V: The value of each, in the matrix' dtype.
+inline Outputs find(const Input &A, const find_params &params = find_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.find");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace sparse
+
+namespace sparse {
+
+/// The parameters of save_npz (Python's names); a field left unset is not sent: the core's default applies.
+struct save_npz_params {
+    std::optional<Value> file;  ///< str, required: The path of the file to write.
+    std::optional<Value> compressed;  ///< bool, default True: Deflate the arrays; without it the file is, byte for byte, the one SciPy writes.
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<save_npz_params>(*this, false, {{"file", &save_npz_params::file}, {"compressed", &save_npz_params::compressed}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Write a sparse matrix to a .npz file as scipy.sparse.save_npz does: SciPy's load_npz reads it (as a csr_array, a dia_array and so on), and so does this library's. '.npz' is added to a path without it. A matrix is written in its own format, csr, csc, coo, dia or bsr: a csr or csc one with its indices ascending and repeated entries summed, the others with their arrays as they are. Returns None. Example: save_npz('A.npz', A).
+/// Python: save_npz(file, matrix=None, compressed=True). Returns nothing.
+/// Arrays:
+/// - matrix: The sparse matrix.
+/// - data: A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns).
+/// - shape: The dia or bsr matrix' rows and columns.
+/// - offsets: A dia matrix' diagonals.
+/// - indices: The column of each block of a bsr matrix.
+/// - indptr: Where each row of blocks starts, and the end.
+inline void save_npz(const Input &matrix = Input(), const Input &data = Input(), const Input &shape = Input(), const Input &offsets = Input(), const Input &indices = Input(), const Input &indptr = Input(), const save_npz_params &params = save_npz_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("sparse.save_npz");  // found once per process
+    static const char *const names[] = {"matrix", "data", "shape", "offsets", "indices", "indptr"};
+    const Input arrays[] = {matrix, data, shape, offsets, indices, indptr};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 6, values);
+    (void)answer;
+}
+/// save_npz with `matrix` given as a RECORD of its parts (data, shape, offsets, indices, indptr: read_smiles' outputs), each part it holds sent under its name and the whole not given.
+inline void save_npz(const Outputs &matrix, const save_npz_params &params = save_npz_params(), const Keywords &keywords = Keywords()) {
+    save_npz(Input(), detail::record_part(matrix, "data"), detail::record_part(matrix, "shape"), detail::record_part(matrix, "offsets"), detail::record_part(matrix, "indices"), detail::record_part(matrix, "indptr"), params, keywords);
+}
+
+} // namespace sparse
+
+namespace sparse {
 namespace linalg {
 
 /// The parameters of expm_multiply (Python's names); a field left unset is not sent: the core's default applies.
@@ -43465,7 +44881,7 @@ namespace linalg {
 
 /// The parameters of spsolve (Python's names); a field left unset is not sent: the core's default applies.
 struct spsolve_params {
-    std::optional<Value> permc_spec;  ///< str or None, default None: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree.
+    std::optional<Value> permc_spec;  ///< str or None, default None: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on every device. An incomplete factorization always takes COLAMD's under None.
     std::optional<Value> use_umfpack;  ///< bool, default True: SciPy's switch for another library, scikit-umfpack, which it uses only where that is installed; the factorization here is Mojolearn's own, so the value has nothing to switch.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<spsolve_params>(*this, false, {{"permc_spec", &spsolve_params::permc_spec}, {"use_umfpack", &spsolve_params::use_umfpack}, {"device", &spsolve_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -43496,7 +44912,7 @@ namespace linalg {
 
 /// The parameters of splu (Python's names); a field left unset is not sent: the core's default applies.
 struct splu_params {
-    std::optional<Value> permc_spec;  ///< str or None, default None: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree.
+    std::optional<Value> permc_spec;  ///< str or None, default None: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on every device. An incomplete factorization always takes COLAMD's under None.
     std::optional<Value> diag_pivot_thresh;  ///< float or None, default None: The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero.
     std::optional<Value> relax;  ///< int or None, default None: A subtree of the elimination tree of at most this many columns is eliminated as one dense block (None: 8). It changes the speed, and no pivot.
     std::optional<Value> panel_size;  ///< int or None, default None: How many columns of a large block are eliminated together (None: 32). It changes the speed and no bit of the answer.
@@ -43538,7 +44954,7 @@ struct spilu_params {
     std::optional<Value> drop_tol;  ///< float or None, default None: The relative size below which an entry is dropped, 0 to 1 (None: 1e-4).
     std::optional<Value> fill_factor;  ///< float or None, default None: The most entries L and U hold beside their diagonals, as a multiple of A's, at least 1 (None: 10). The drop rules 'prows', 'column', 'area' and 'secondary' apply it, and then it is never passed; without one of them a warning says when the factors hold more.
     std::optional<Value> drop_rule;  ///< str or None, default None: The rules' words between commas, in any order and case (None: 'basic,area'). 'basic': drop by drop_tol. What bounds a column's entries by fill_factor, the first given of 'prows' (every column alike), 'column' (by the column's own entries of A) and 'area' (by all of A's entries so far, less what L and U already hold); 'secondary' is all three. 'dynamic': the tolerance doubles while the factors hold more than 'area' allows. 'interp': the cut among a column's entries is interpolated between the largest and the least, not ranked; where that would keep more than the column's share, the rank cuts.
-    std::optional<Value> permc_spec;  ///< str or None, default None: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree.
+    std::optional<Value> permc_spec;  ///< str or None, default None: The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' column approximate minimum degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal or banded matrix makes it, and an order with a shallow tree costs less: then that one, whose solve takes about log N rounds of independent work instead of N. The choice reads A's structure alone and is the same on every device. An incomplete factorization always takes COLAMD's under None.
     std::optional<Value> diag_pivot_thresh;  ///< float or None, default None: The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero.
     std::optional<Value> relax;  ///< int or None, default None: SuperLU's grouping of columns for speed. An incomplete factorization here takes every column by itself, so the value changes nothing.
     std::optional<Value> panel_size;  ///< int or None, default None: SuperLU's count of columns taken together for speed; as relax, the value changes nothing here.
@@ -44505,7 +45921,7 @@ namespace linalg {
 /// The parameters of eigsh (Python's names); a field left unset is not sent: the core's default applies.
 struct eigsh_params {
     std::optional<Value> k;  ///< int, default 6: How many are wanted.
-    std::optional<Value> sigma;  ///< float or None, default None: Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. Solved by a dense eigendecomposition, which holds an A of at most 46340 rows.
+    std::optional<Value> sigma;  ///< float or None, default None: Find eigenvalues near sigma, a real number: which then refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' gives the ones nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M, or a small or nearly full problem is solved whole by the dense eigensolver.
     std::optional<Value> which;  ///< str, default 'LM': 'LM', 'SM', 'LA', 'SA' or 'BE'.
     std::optional<Value> ncv;  ///< int or None, default None: The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N) for N). A basis as large as the matrix is replaced by the dense factorization.
     std::optional<Value> maxiter;  ///< int or None, default None: The most iterations. None: 10 N for cg, bicgstab, bicg, cgs, qmr, gmres (restart cycles), eigsh and eigs (restarts of the basis), min(10000, 10 N) half steps for tfqmr, 5 N for minres, min(M, N) for lsmr; for svds 10 min(M, N) restarts, or 2000 iterations with solver='lobpcg'.
@@ -44517,11 +45933,11 @@ struct eigsh_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<eigsh_params>(*this, false, {{"k", &eigsh_params::k}, {"sigma", &eigsh_params::sigma}, {"which", &eigsh_params::which}, {"ncv", &eigsh_params::ncv}, {"maxiter", &eigsh_params::maxiter}, {"tol", &eigsh_params::tol}, {"return_eigenvectors", &eigsh_params::return_eigenvectors}, {"mode", &eigsh_params::mode}, {"rng", &eigsh_params::rng}, {"device", &eigsh_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+/// Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma. The iteration then runs on a sparse LU factorization of A - sigma M (of M without sigma), made in float64. Differences from SciPy: the start vector is fixed when v0 is None; Minv and OPinv are matrices, not operators; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
 /// Python: eigsh(A, k=6, M=None, sigma=None, which='LM', v0=None, ncv=None, maxiter=None, tol=0, return_eigenvectors=True, Minv=None, OPinv=None, mode='normal', rng=None, *, device=None). Returns the outputs by name: w (data), v (data, when given).
 /// Arrays:
 /// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
-/// - M: The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive definite (with sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver, which holds an A of at most 46340 rows. None: the identity.
+/// - M: The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive definite (with sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix and A the semidefinite one). A CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is solved whole by the dense eigensolver. None: the identity.
 /// - v0: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
 /// - Minv: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without sigma.
 /// - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with sigma.
@@ -44558,14 +45974,14 @@ struct eigs_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<eigs_params>(*this, false, {{"k", &eigs_params::k}, {"which", &eigs_params::which}, {"ncv", &eigs_params::ncv}, {"maxiter", &eigs_params::maxiter}, {"tol", &eigs_params::tol}, {"return_eigenvectors", &eigs_params::return_eigenvectors}, {"OPpart", &eigs_params::OPpart}, {"rng", &eigs_params::rng}, {"device", &eigs_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+/// Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both run the iteration on a sparse LU factorization, made in float64; a small or nearly full problem is solved whole by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M need not be symmetric; Minv and OPinv are matrices, not operators; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
 /// Python: eigs(A, k=6, M=None, sigma=None, which='LM', v0=None, ncv=None, maxiter=None, tol=0, return_eigenvectors=True, Minv=None, OPinv=None, OPpart=None, rng=None, *, device=None). Returns the outputs by name: w (data), v (data, when given).
 /// Arrays:
 /// - A: The matrix: a CSR, CSC or COO matrix, or a dense array (its nonzeros are taken).
 /// - Minv: The inverse of M as a matrix, sparse or dense, used in the place of M's own factor; only with M and without sigma.
 /// - OPinv: The inverse of A - sigma M as a matrix, sparse or dense, used as it is given, as SciPy uses it; only with sigma.
 /// - sigma: Find the eigenvalues near this number. With a complex one the operator is the real or, with OPpart='i', the imaginary part of (A - sigma M)^-1 M, as SciPy's for a real A, and which chooses among its eigenvalues.
-/// - M: The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. Solved by the dense eigensolver of mojolearn.linalg.eig, which holds an A of at most 46340 rows. None: the identity.
+/// - M: The matrix M of the generalized problem A x = w M x, of A's shape: a CSR, CSC or COO matrix, or a dense array. The iteration runs on a sparse LU factorization of M, or of A - sigma M; a small or nearly full problem is solved whole by the dense eigensolver of mojolearn.linalg.eig. None: the identity.
 /// - v0: The start vector of the iteration; None is a fixed one (see rng), where SciPy draws a new one on every call.
 /// Outputs:
 /// - w: The eigenvalues, complex64, (k,).
@@ -45143,9 +46559,9 @@ struct kdtree_query_params {
     std::optional<Value> k;  ///< int or list of numbers or tuple of numbers or array, default 1: How many neighbours, at least 1; or a list of which ones, 1 the nearest: k=[2] is the second nearest alone, k=[1, 3] the first and the third.
     std::optional<Value> eps;  ///< float, default 0.0: How approximate SciPy's search may be, 0 or more. The search here is exact, which every eps allows.
     std::optional<Value> p;  ///< float, default 2.0: Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1.
-    std::optional<Value> distance_upper_bound;  ///< float, default inf: Only neighbours nearer than this are returned; 0 or more.
+    std::optional<Value> distance_upper_bound;  ///< float, default inf: Only neighbours whose distance d is below this are returned, one at exactly this distance not among them, as SciPy's; 0 or more.
     std::optional<Value> workers;  ///< int, default 1: Accepted for SciPy's signature: every query already runs in parallel on the library's device or cores.
-    std::optional<Value> leafsize;  ///< int, default 10: Points a leaf, at least 1. It changes speed and memory, never an answer.
+    std::optional<Value> leafsize;  ///< int, default 10: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16.
     std::optional<Value> compact_nodes;  ///< bool, default True: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
     std::optional<Value> copy_data;  ///< bool, default False: Accepted for SciPy's signature: the tree reads the points at each call and changes none.
     std::optional<Value> balanced_tree;  ///< bool, default True: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
@@ -45183,7 +46599,7 @@ struct kdtree_query_ball_point_params {
     std::optional<Value> workers;  ///< int, default 1: Accepted for SciPy's signature: every query already runs in parallel on the library's device or cores.
     std::optional<Value> return_sorted;  ///< bool or None, default None: Accepted for SciPy's signature: the rows are always ascending, which every value allows.
     std::optional<Value> return_length;  ///< bool, default False: The number of points within r of each query point in the place of the points.
-    std::optional<Value> leafsize;  ///< int, default 10: Points a leaf, at least 1. It changes speed and memory, never an answer.
+    std::optional<Value> leafsize;  ///< int, default 10: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16.
     std::optional<Value> compact_nodes;  ///< bool, default True: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
     std::optional<Value> copy_data;  ///< bool, default False: Accepted for SciPy's signature: the tree reads the points at each call and changes none.
     std::optional<Value> balanced_tree;  ///< bool, default True: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
@@ -45219,7 +46635,7 @@ namespace spatial {
 struct kdtree_query_ball_tree_params {
     std::optional<Value> p;  ///< float, default 2.0: Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1.
     std::optional<Value> eps;  ///< float, default 0.0: How approximate SciPy's search may be, 0 or more. The search here is exact, which every eps allows.
-    std::optional<Value> leafsize;  ///< int, default 10: Points a leaf, at least 1. It changes speed and memory, never an answer.
+    std::optional<Value> leafsize;  ///< int, default 10: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16.
     std::optional<Value> compact_nodes;  ///< bool, default True: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
     std::optional<Value> copy_data;  ///< bool, default False: Accepted for SciPy's signature: the tree reads the points at each call and changes none.
     std::optional<Value> balanced_tree;  ///< bool, default True: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
@@ -45256,7 +46672,7 @@ struct kdtree_query_pairs_params {
     std::optional<Value> p;  ///< float, default 2.0: Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1.
     std::optional<Value> eps;  ///< float, default 0.0: How approximate SciPy's search may be, 0 or more. The search here is exact, which every eps allows.
     std::optional<Value> output_type;  ///< str, default 'set': 'set' or 'ndarray': the same pairs as rows either way.
-    std::optional<Value> leafsize;  ///< int, default 10: Points a leaf, at least 1. It changes speed and memory, never an answer.
+    std::optional<Value> leafsize;  ///< int, default 10: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16.
     std::optional<Value> compact_nodes;  ///< bool, default True: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
     std::optional<Value> copy_data;  ///< bool, default False: Accepted for SciPy's signature: the tree reads the points at each call and changes none.
     std::optional<Value> balanced_tree;  ///< bool, default True: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
@@ -45290,7 +46706,7 @@ namespace spatial {
 struct kdtree_count_neighbors_params {
     std::optional<Value> p;  ///< float, default 2.0: Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1.
     std::optional<Value> cumulative;  ///< bool, default True: Whether a count holds every pair within its radius, or only those beyond the radius before it.
-    std::optional<Value> leafsize;  ///< int, default 10: Points a leaf, at least 1. It changes speed and memory, never an answer.
+    std::optional<Value> leafsize;  ///< int, default 10: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16.
     std::optional<Value> compact_nodes;  ///< bool, default True: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
     std::optional<Value> copy_data;  ///< bool, default False: Accepted for SciPy's signature: the tree reads the points at each call and changes none.
     std::optional<Value> balanced_tree;  ///< bool, default True: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
@@ -45328,7 +46744,7 @@ struct kdtree_sparse_distance_matrix_params {
     std::optional<Value> max_distance;  ///< float, required: The greatest distance kept.
     std::optional<Value> p;  ///< float, default 2.0: Which Minkowski norm: 1 the sum of the differences, 2 the Euclidean distance, inf the greatest difference; at least 1.
     std::optional<Value> output_type;  ///< str, default 'dok_matrix': One of SciPy's six words: the same matrix either way.
-    std::optional<Value> leafsize;  ///< int, default 10: Points a leaf, at least 1. It changes speed and memory, never an answer.
+    std::optional<Value> leafsize;  ///< int, default 10: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16.
     std::optional<Value> compact_nodes;  ///< bool, default True: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
     std::optional<Value> copy_data;  ///< bool, default False: Accepted for SciPy's signature: the tree reads the points at each call and changes none.
     std::optional<Value> balanced_tree;  ///< bool, default True: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer.
@@ -45643,6 +47059,1334 @@ inline AnyArray rectangle_max_distance_rectangle(const Input &maxes, const Input
     return answer.take(0);
 }
 
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_from_quat (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_from_quat_params {
+    std::optional<Value> normalize;  ///< bool, default True: Divide each quaternion by its length; False takes them as they are.
+    std::optional<Value> copy;  ///< bool, default True: Whether the answer must not share numbers with the array given. It never does, so either value is met.
+    std::optional<Value> scalar_first;  ///< bool, default False: The quaternions are (w, x, y, z).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_from_quat_params>(*this, false, {{"normalize", &rotation_from_quat_params::normalize}, {"copy", &rotation_from_quat_params::copy}, {"scalar_first", &rotation_from_quat_params::scalar_first}, {"device", &rotation_from_quat_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rotations of quaternions, what Rotation.from_quat makes: each divided by its length. Example: rotation_from_quat([0, 0, 3, 4]) is [0, 0, 0.6, 0.8].
+/// Python: rotation_from_quat(quat, normalize=True, copy=True, scalar_first=False, *, device=None). Returns the Rotation that holds quat (array("c")).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline Rotation rotation_from_quat(const Input &quat, const rotation_from_quat_params &params = rotation_from_quat_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_from_quat");  // found once per process
+    static const char *const names[] = {"quat"};
+    const Input arrays[] = {quat};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rotation_from_quat", {"quat"}, {"normalize", "copy", "scalar_first", "device"}, {"quat"}, {}, {"normalize", "copy", "scalar_first", "device"}, {"device"}, {}};
+    return Rotation::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_from_matrix (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_from_matrix_params {
+    std::optional<Value> assume_valid;  ///< bool, default False: The matrices are known to be rotations: nothing is checked or corrected.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_from_matrix_params>(*this, false, {{"assume_valid", &rotation_from_matrix_params::assume_valid}, {"device", &rotation_from_matrix_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rotations of matrices, what Rotation.from_matrix makes. A matrix that is not orthogonal gives the rotation nearest to it; one whose determinant is not positive is refused. Example: rotation_from_matrix([[0, -1, 0], [1, 0, 0], [0, 0, 1]]) is a quarter turn about z.
+/// Python: rotation_from_matrix(matrix, *, assume_valid=False, device=None). Returns the Rotation that holds quat (array("c")).
+/// Arrays:
+/// - matrix: The matrices, (.., 3, 3).
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline Rotation rotation_from_matrix(const Input &matrix, const rotation_from_matrix_params &params = rotation_from_matrix_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_from_matrix");  // found once per process
+    static const char *const names[] = {"matrix"};
+    const Input arrays[] = {matrix};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rotation_from_matrix", {"matrix"}, {"assume_valid", "device"}, {"quat"}, {}, {"assume_valid", "device"}, {"device"}, {}};
+    return Rotation::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_from_rotvec (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_from_rotvec_params {
+    std::optional<Value> degrees;  ///< bool, default False: The angles are in degrees, not in radians.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_from_rotvec_params>(*this, false, {{"degrees", &rotation_from_rotvec_params::degrees}, {"device", &rotation_from_rotvec_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rotations of rotation vectors, what Rotation.from_rotvec makes: the direction is the axis, the length the angle. Example: rotation_from_rotvec([0, 0, 180], degrees=True) is [0, 0, 1, 0].
+/// Python: rotation_from_rotvec(rotvec, degrees=False, *, device=None). Returns the Rotation that holds quat (array("c")).
+/// Arrays:
+/// - rotvec: The vectors, (.., 3).
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline Rotation rotation_from_rotvec(const Input &rotvec, const rotation_from_rotvec_params &params = rotation_from_rotvec_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_from_rotvec");  // found once per process
+    static const char *const names[] = {"rotvec"};
+    const Input arrays[] = {rotvec};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rotation_from_rotvec", {"rotvec"}, {"degrees", "device"}, {"quat"}, {}, {"degrees", "device"}, {"device"}, {}};
+    return Rotation::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_from_mrp (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_from_mrp_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_from_mrp_params>(*this, false, {{"device", &rotation_from_mrp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rotations of modified Rodrigues parameters, what Rotation.from_mrp makes: the axis times tan(angle / 4). Example: rotation_from_mrp([0, 0, 1]) is [0, 0, 1, 0], half a turn about z.
+/// Python: rotation_from_mrp(mrp, *, device=None). Returns the Rotation that holds quat (array("c")).
+/// Arrays:
+/// - mrp: The parameters, (.., 3).
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline Rotation rotation_from_mrp(const Input &mrp, const rotation_from_mrp_params &params = rotation_from_mrp_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_from_mrp");  // found once per process
+    static const char *const names[] = {"mrp"};
+    const Input arrays[] = {mrp};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rotation_from_mrp", {"mrp"}, {"device"}, {"quat"}, {}, {"device"}, {"device"}, {}};
+    return Rotation::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_from_euler (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_from_euler_params {
+    std::optional<Value> seq;  ///< str, required: The axes in order: up to three of 'x', 'y', 'z' (extrinsic: about the fixed axes) or of 'X', 'Y', 'Z' (intrinsic: about the turned ones), no two neighbours the same.
+    std::optional<Value> degrees;  ///< bool, default False: The angles are in degrees, not in radians.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_from_euler_params>(*this, false, {{"seq", &rotation_from_euler_params::seq}, {"degrees", &rotation_from_euler_params::degrees}, {"device", &rotation_from_euler_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rotations of Euler angles, what Rotation.from_euler makes. Example: rotation_from_euler('zx', [90, 90], degrees=True) turns about z and then about the fixed x: [0.5, -0.5, 0.5, 0.5].
+/// Python: rotation_from_euler(seq, angles, degrees=False, *, device=None). Returns the Rotation that holds quat (array("c")).
+/// Arrays:
+/// - angles: The angles, (.., len(seq)); for one axis a number too.
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline Rotation rotation_from_euler(const Input &angles, const rotation_from_euler_params &params = rotation_from_euler_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_from_euler");  // found once per process
+    static const char *const names[] = {"angles"};
+    const Input arrays[] = {angles};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rotation_from_euler", {"angles"}, {"seq", "degrees", "device"}, {"quat"}, {}, {"seq", "degrees", "device"}, {"device"}, {}};
+    return Rotation::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_from_davenport (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_from_davenport_params {
+    std::optional<Value> order;  ///< str, required: 'e' or 'extrinsic', 'i' or 'intrinsic'.
+    std::optional<Value> degrees;  ///< bool, default False: The angles are in degrees, not in radians.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_from_davenport_params>(*this, false, {{"order", &rotation_from_davenport_params::order}, {"degrees", &rotation_from_davenport_params::degrees}, {"device", &rotation_from_davenport_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rotations of angles about given axes, what Rotation.from_davenport makes: Euler angles about any axes of which neighbours are orthogonal. Example: rotation_from_davenport([0, 0, 1], 'e', 180, degrees=True) is [0, 0, 1, 0].
+/// Python: rotation_from_davenport(axes, order, angles, degrees=False, *, device=None). Returns the Rotation that holds quat (array("c")).
+/// Arrays:
+/// - axes: One axis (3,), or up to three, (.., n, 3), of any length.
+/// - angles: The angle about each, (.., n).
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline Rotation rotation_from_davenport(const Input &axes, const Input &angles, const rotation_from_davenport_params &params = rotation_from_davenport_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_from_davenport");  // found once per process
+    static const char *const names[] = {"axes", "angles"};
+    const Input arrays[] = {axes, angles};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    static const detail::ObjectRow row{"spatial.transform.rotation_from_davenport", {"axes", "angles"}, {"order", "degrees", "device"}, {"quat"}, {}, {"order", "degrees", "device"}, {"device"}, {}};
+    return Rotation::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_as_quat (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_as_quat_params {
+    std::optional<Value> canonical;  ///< bool, default False: Of the two the one with w > 0, or, where w is 0, whose first number that is not 0 is positive.
+    std::optional<Value> scalar_first_answer;  ///< bool, default False: Answer (w, x, y, z), Rotation.as_quat's scalar_first.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_as_quat_params>(*this, false, {{"canonical", &rotation_as_quat_params::canonical}, {"scalar_first_answer", &rotation_as_quat_params::scalar_first_answer}, {"device", &rotation_as_quat_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The quaternions of rotations, Rotation.as_quat. A quaternion and its negative are one rotation. Example: rotation_as_quat([0, 0, 0, -1], canonical=True) is [0, 0, 0, 1].
+/// Python: rotation_as_quat(quat, canonical=False, *, scalar_first_answer=False, device=None). Returns the array quat (F64 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline AnyArray rotation_as_quat(const Input &quat, const rotation_as_quat_params &params = rotation_as_quat_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_as_quat");  // found once per process
+    static const char *const names[] = {"quat"};
+    const Input arrays[] = {quat};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_as_matrix (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_as_matrix_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_as_matrix_params>(*this, false, {{"device", &rotation_as_matrix_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The matrices of rotations, Rotation.as_matrix. Example: rotation_as_matrix([0, 0, 1, 0]) is [[-1, 0, 0], [0, -1, 0], [0, 0, 1]].
+/// Python: rotation_as_matrix(quat, *, device=None). Returns the array matrix (F64 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// Outputs:
+/// - matrix: The matrices, (.., 3, 3).
+inline AnyArray rotation_as_matrix(const Input &quat, const rotation_as_matrix_params &params = rotation_as_matrix_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_as_matrix");  // found once per process
+    static const char *const names[] = {"quat"};
+    const Input arrays[] = {quat};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_as_rotvec (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_as_rotvec_params {
+    std::optional<Value> degrees;  ///< bool, default False: The angles are in degrees, not in radians.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_as_rotvec_params>(*this, false, {{"degrees", &rotation_as_rotvec_params::degrees}, {"device", &rotation_as_rotvec_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The rotation vectors of rotations, Rotation.as_rotvec, of a length up to pi. Example: rotation_as_rotvec([0, 0, 1, 0], degrees=True) is [0, 0, 180].
+/// Python: rotation_as_rotvec(quat, degrees=False, *, device=None). Returns the array rotvec (F64 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// Outputs:
+/// - rotvec: The vectors, (.., 3).
+inline AnyArray rotation_as_rotvec(const Input &quat, const rotation_as_rotvec_params &params = rotation_as_rotvec_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_as_rotvec");  // found once per process
+    static const char *const names[] = {"quat"};
+    const Input arrays[] = {quat};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_as_mrp (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_as_mrp_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_as_mrp_params>(*this, false, {{"device", &rotation_as_mrp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The modified Rodrigues parameters of rotations, Rotation.as_mrp, of a length up to 1. Example: rotation_as_mrp([0, 0, 1, 0]) is [0, 0, 1].
+/// Python: rotation_as_mrp(quat, *, device=None). Returns the array mrp (F64 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// Outputs:
+/// - mrp: The parameters, (.., 3).
+inline AnyArray rotation_as_mrp(const Input &quat, const rotation_as_mrp_params &params = rotation_as_mrp_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_as_mrp");  // found once per process
+    static const char *const names[] = {"quat"};
+    const Input arrays[] = {quat};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_as_euler (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_as_euler_params {
+    std::optional<Value> seq;  ///< str, required: The axes in order: up to three of 'x', 'y', 'z' (extrinsic: about the fixed axes) or of 'X', 'Y', 'Z' (intrinsic: about the turned ones), no two neighbours the same.
+    std::optional<Value> degrees;  ///< bool, default False: The angles are in degrees, not in radians.
+    std::optional<Value> suppress_warnings;  ///< bool, default False: Give no warning when an angle meets a gimbal lock.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_as_euler_params>(*this, false, {{"seq", &rotation_as_euler_params::seq}, {"degrees", &rotation_as_euler_params::degrees}, {"suppress_warnings", &rotation_as_euler_params::suppress_warnings}, {"device", &rotation_as_euler_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The Euler angles of rotations, Rotation.as_euler. Where the second angle is 0 or 180 degrees (between equal outer axes) or 90 (between three different ones), within 1e-7 radians, the first and the third cannot be told apart: the third is then 0, with a warning. The angles are in [-180, 180] degrees. Example: rotation_as_euler([0, 0, 1, 0], 'xyz', degrees=True) is [0, 0, 180].
+/// Python: rotation_as_euler(quat, seq, degrees=False, *, suppress_warnings=False, device=None). Returns the array angles (F64 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// Outputs:
+/// - angles: The three angles, (.., 3), in the order of the axes.
+inline AnyArray rotation_as_euler(const Input &quat, const rotation_as_euler_params &params = rotation_as_euler_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_as_euler");  // found once per process
+    static const char *const names[] = {"quat"};
+    const Input arrays[] = {quat};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_as_davenport (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_as_davenport_params {
+    std::optional<Value> order;  ///< str, required: 'e' or 'extrinsic', 'i' or 'intrinsic'.
+    std::optional<Value> degrees;  ///< bool, default False: The angles are in degrees, not in radians.
+    std::optional<Value> suppress_warnings;  ///< bool, default False: Give no warning when an angle meets a gimbal lock.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_as_davenport_params>(*this, false, {{"order", &rotation_as_davenport_params::order}, {"degrees", &rotation_as_davenport_params::degrees}, {"suppress_warnings", &rotation_as_davenport_params::suppress_warnings}, {"device", &rotation_as_davenport_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The angles of rotations about three given axes, Rotation.as_davenport, with the rule of rotation_as_euler where two cannot be told apart. Example: about the axes x, y and z, extrinsic, [0, 0, 1, 0] is [0, 0, pi].
+/// Python: rotation_as_davenport(quat, axes, order, degrees=False, *, suppress_warnings=False, device=None). Returns the array angles (F64 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// - axes: The three axes, (.., 3, 3), of any length, the second orthogonal to the others.
+/// Outputs:
+/// - angles: The three angles, (.., 3), in the order of the axes.
+inline AnyArray rotation_as_davenport(const Input &quat, const Input &axes, const rotation_as_davenport_params &params = rotation_as_davenport_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_as_davenport");  // found once per process
+    static const char *const names[] = {"quat", "axes"};
+    const Input arrays[] = {quat, axes};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_multiply (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_multiply_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_multiply_params>(*this, false, {{"device", &rotation_multiply_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The composition of rotations, SciPy's p * q: first q, then p. Example: two quarter turns about z are half a turn.
+/// Python: rotation_multiply(quat, other, *, device=None). Returns the array quat (F64 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// - other: The rotations applied first, (.., 4).
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline AnyArray rotation_multiply(const Input &quat, const Input &other, const rotation_multiply_params &params = rotation_multiply_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_multiply");  // found once per process
+    static const char *const names[] = {"quat", "other"};
+    const Input arrays[] = {quat, other};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_inv (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_inv_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_inv_params>(*this, false, {{"device", &rotation_inv_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The inverse rotations, Rotation.inv. Example: rotation_inv([0, 0, 0.6, 0.8]) is [0, 0, -0.6, 0.8].
+/// Python: rotation_inv(quat, *, device=None). Returns the array quat (F64 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline AnyArray rotation_inv(const Input &quat, const rotation_inv_params &params = rotation_inv_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_inv");  // found once per process
+    static const char *const names[] = {"quat"};
+    const Input arrays[] = {quat};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_power (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_power_params {
+    std::optional<Value> n;  ///< float, required: The power: n times the turn about the same axis.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_power_params>(*this, false, {{"n", &rotation_power_params::n}, {"device", &rotation_power_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A rotation n times over, SciPy's p ** n; n may be a fraction or negative. Example: a quarter turn to the power 2 is half a turn.
+/// Python: rotation_power(quat, n, *, device=None). Returns the array quat (F64 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline AnyArray rotation_power(const Input &quat, const rotation_power_params &params = rotation_power_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_power");  // found once per process
+    static const char *const names[] = {"quat"};
+    const Input arrays[] = {quat};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_magnitude (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_magnitude_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_magnitude_params>(*this, false, {{"device", &rotation_magnitude_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The angles of rotations in radians, from 0 to pi, Rotation.magnitude. Example: rotation_magnitude([0, 0, 1, 0]) is pi.
+/// Python: rotation_magnitude(quat, *, device=None). Returns the array angles (F64 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// Outputs:
+/// - angles: The angles, the rotations' leading axes.
+inline AnyArray rotation_magnitude(const Input &quat, const rotation_magnitude_params &params = rotation_magnitude_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_magnitude");  // found once per process
+    static const char *const names[] = {"quat"};
+    const Input arrays[] = {quat};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_approx_equal (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_approx_equal_params {
+    std::optional<Value> atol;  ///< float or None, default None: The tolerance; None is 1e-8 radians.
+    std::optional<Value> degrees;  ///< bool, default False: atol is in degrees.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_approx_equal_params>(*this, false, {{"atol", &rotation_approx_equal_params::atol}, {"degrees", &rotation_approx_equal_params::degrees}, {"device", &rotation_approx_equal_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Whether the angle between two rotations is below a tolerance, Rotation.approx_equal. Example: rotation_approx_equal([0, 0, 0, 1], [0, 0, 0, -1]) is True: they are one rotation.
+/// Python: rotation_approx_equal(quat, other, atol=None, degrees=False, *, device=None). Returns the array equal (U8 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// - other: The rotations compared with, (.., 4).
+/// Outputs:
+/// - equal: Whether they are equal within atol.
+inline AnyArray rotation_approx_equal(const Input &quat, const Input &other, const rotation_approx_equal_params &params = rotation_approx_equal_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_approx_equal");  // found once per process
+    static const char *const names[] = {"quat", "other"};
+    const Input arrays[] = {quat, other};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_apply (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_apply_params {
+    std::optional<Value> inverse;  ///< bool, default False: Apply the inverse instead.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_apply_params>(*this, false, {{"inverse", &rotation_apply_params::inverse}, {"device", &rotation_apply_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Vectors turned by rotations, Rotation.apply; the two broadcast. Example: a quarter turn about z takes [1, 0, 0] to [0, 1, 0].
+/// Python: rotation_apply(quat, vectors, inverse=False, *, device=None). Returns the array vectors (F64 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// - vectors: The vectors, (.., 3).
+/// Outputs:
+/// - vectors: The turned vectors, (.., 3).
+inline AnyArray rotation_apply(const Input &quat, const Input &vectors, const rotation_apply_params &params = rotation_apply_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_apply");  // found once per process
+    static const char *const names[] = {"quat", "vectors"};
+    const Input arrays[] = {quat, vectors};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_mean (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_mean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_mean_params>(*this, false, {{"device", &rotation_mean_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The mean of rotations, Rotation.mean: the one whose squared chordal distances from them, weighted, are least in sum. It is answered with w > 0 (SciPy's sign is its eigenvalue solver's). Example: the mean of the turns about z by 0 and by 90 degrees is the turn by 45.
+/// Python: rotation_mean(quat, weights=None, axis=None, *, device=None). Returns the array quat (F64 [...]).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// - weights: A weight a rotation, not negative; None weighs them alike.
+/// - axis: The leading axis or axes to average over; None is all.
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline AnyArray rotation_mean(const Input &quat, const Input &weights = Input(), const Input &axis = Input(), const rotation_mean_params &params = rotation_mean_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_mean");  // found once per process
+    static const char *const names[] = {"quat", "weights", "axis"};
+    const Input arrays[] = {quat, weights, axis};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_reduce (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_reduce_params {
+    std::optional<Value> return_indices;  ///< bool, default False: Also answer which of left and of right were taken, of those given.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_reduce_params>(*this, false, {{"return_indices", &rotation_reduce_params::return_indices}, {"device", &rotation_reduce_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rotations made as small as a symmetry allows, Rotation.reduce: of all l p r, with l in left and r in right, the one of the least angle, the first on a tie. Example: a turn by 100 degrees about z, reduced by the quarter turns about z, is one by 10.
+/// Python: rotation_reduce(quat, left=None, right=None, return_indices=False, *, device=None). Returns the outputs by name: quat (data), left_best (data, when given), right_best (data, when given).
+/// Arrays:
+/// - quat: The rotations as quaternions (.., 4), (x, y, z, w).
+/// - left: The left group, (n, 4); None is no turn.
+/// - right: The right group, (m, 4); None is no turn.
+/// Outputs:
+/// - quat: The reduced rotations.
+/// - left_best: The number of the left rotation taken, with return_indices and left.
+/// - right_best: The number of the right one.
+inline Outputs rotation_reduce(const Input &quat, const Input &left = Input(), const Input &right = Input(), const rotation_reduce_params &params = rotation_reduce_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_reduce");  // found once per process
+    static const char *const names[] = {"quat", "left", "right"};
+    const Input arrays[] = {quat, left, right};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_concatenate (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_concatenate_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_concatenate_params>(*this, false, {{"device", &rotation_concatenate_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Several rotations as one, Rotation.concatenate. Example: rotation_concatenate([[0, 0, 0, 1], [[0, 0, 1, 0]]]) is [[0, 0, 0, 1], [0, 0, 1, 0]].
+/// Python: rotation_concatenate(rotations, *, device=None). Returns the Rotation that holds quat (array("c")).
+/// Arrays:
+/// - rotations: The rotations to join, each (4,) or (N, 4).
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline Rotation rotation_concatenate(const std::vector<Input> &rotations, const rotation_concatenate_params &params = rotation_concatenate_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_concatenate");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = rotations.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : rotations) {
+        names.push_back("rotations");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    static const detail::ObjectRow row{"spatial.transform.rotation_concatenate", {"rotations"}, {"device"}, {"quat"}, {}, {"device"}, {"device"}, {}};
+    return Rotation::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_identity (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_identity_params {
+    std::optional<Value> num;  ///< int or None, default None: How many, or None for a single one without a leading axis.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_identity_params>(*this, false, {{"num", &rotation_identity_params::num}, {"device", &rotation_identity_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rotations that do nothing, Rotation.identity. Example: rotation_identity(2) is [[0, 0, 0, 1], [0, 0, 0, 1]].
+/// Python: rotation_identity(num=None, *, shape=None, device=None). Returns the Rotation that holds quat (array("c")).
+/// Arrays:
+/// - shape: The shape of the answer's leading axes, a number or several, in the place of num.
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline Rotation rotation_identity(const Input &shape = Input(), const rotation_identity_params &params = rotation_identity_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_identity");  // found once per process
+    static const char *const names[] = {"shape"};
+    const Input arrays[] = {shape};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rotation_identity", {"shape"}, {"num", "device"}, {"quat"}, {}, {"num", "device"}, {"device"}, {}};
+    return Rotation::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_random (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_random_params {
+    std::optional<Value> num;  ///< int or None, default None: How many, or None for a single one without a leading axis.
+    std::optional<Value> rng;  ///< int or None or estimator, default None: The seed. None is the fixed seed 0, so an unseeded call gives the same rotations every time and on every device; SciPy draws new ones. The draws are this library's own, not NumPy's for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_random_params>(*this, false, {{"num", &rotation_random_params::num}, {"rng", &rotation_random_params::rng}, {"device", &rotation_random_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rotations drawn uniformly, Rotation.random: four normal numbers divided by their length. They depend on the seed alone, not on the device. Example: rotation_random(5, rng=1) has the shape (5, 4).
+/// Python: rotation_random(num=None, rng=None, *, shape=None, device=None). Returns the Rotation that holds quat (array("c")).
+/// Arrays:
+/// - shape: The shape of the answer's leading axes, a number or several, in the place of num.
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline Rotation rotation_random(const Input &shape = Input(), const rotation_random_params &params = rotation_random_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_random");  // found once per process
+    static const char *const names[] = {"shape"};
+    const Input arrays[] = {shape};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rotation_random", {"shape"}, {"num", "rng", "device"}, {"quat"}, {}, {"num", "rng", "device"}, {"device"}, {}};
+    return Rotation::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_create_group (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_create_group_params {
+    std::optional<Value> group;  ///< str, required: 'I', 'O', 'T', 'Cn' or 'Dn' with a number for n.
+    std::optional<Value> axis;  ///< str, default 'Z': The axis of 'Cn' and 'Dn': 'X', 'Y' or 'Z'.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_create_group_params>(*this, false, {{"group", &rotation_create_group_params::group}, {"axis", &rotation_create_group_params::axis}, {"device", &rotation_create_group_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The rotations of a symmetry group, Rotation.create_group: 'I' (60), 'O' (24) and 'T' (12), the icosahedron's, the octahedron's and the tetrahedron's; 'Cn', the n turns about an axis; 'Dn', these and n half turns across it. Example: rotation_create_group('C2') is [[0, 0, 0, 1], [0, 0, 1, 0]].
+/// Python: rotation_create_group(group, axis='Z', *, device=None). Returns the Rotation that holds quat (array("c")).
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline Rotation rotation_create_group(const rotation_create_group_params &params = rotation_create_group_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_create_group");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    static const detail::ObjectRow row{"spatial.transform.rotation_create_group", {}, {"group", "axis", "device"}, {"quat"}, {}, {"group", "axis", "device"}, {"device"}, {}};
+    return Rotation::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_align_vectors (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_align_vectors_params {
+    std::optional<Value> return_sensitivity;  ///< bool, default False: Also answer the sensitivity matrix.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_align_vectors_params>(*this, false, {{"return_sensitivity", &rotation_align_vectors_params::return_sensitivity}, {"device", &rotation_align_vectors_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The rotation that takes the vectors b nearest to a, Rotation.align_vectors: the least sum of w |a - R b|^2 (Wahba's problem; Kabsch's algorithm). One pair, or the pair of an infinite weight, is aligned exactly, and the others as well as a turn about it allows. Example: a = [0, 1, 0] and b = [1, 0, 0] give a quarter turn about z.
+/// Python: rotation_align_vectors(a, b, weights=None, return_sensitivity=False, *, device=None). Returns the outputs by name: quat (data), rssd (data), sensitivity (data, when given).
+/// Arrays:
+/// - a: The vectors to reach, (N, 3) or (3,).
+/// - b: The vectors to turn, as many.
+/// - weights: A weight a pair, not negative, one of them infinite at most; None weighs them alike.
+/// Outputs:
+/// - quat: The rotation as a quaternion, (4,).
+/// - rssd: The square root of the least sum.
+/// - sensitivity: With return_sensitivity: the (3, 3) matrix that, times a small error's variance, is the covariance of the rotation's error.
+inline Outputs rotation_align_vectors(const Input &a, const Input &b, const Input &weights = Input(), const rotation_align_vectors_params &params = rotation_align_vectors_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_align_vectors");  // found once per process
+    static const char *const names[] = {"a", "b", "weights"};
+    const Input arrays[] = {a, b, weights};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of slerp (Python's names); a field left unset is not sent: the core's default applies.
+struct slerp_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<slerp_params>(*this, false, {{"device", &slerp_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rotations between rotations, what Slerp(times, rotations)(t) answers: from each to the next at a constant rate about one axis. Example: a third of the way from no turn to a quarter turn about z is a turn by 30 degrees.
+/// Python: slerp(times, rotations, t, *, device=None). Returns the array quat (F64 [...]).
+/// Arrays:
+/// - times: The times of the rotations, (N,), ascending, at least 2.
+/// - rotations: The rotations at the times, (N, 4).
+/// - t: The times asked for, a number or (M,), from the first of times to the last.
+/// Outputs:
+/// - quat: The quaternions (.., 4), (x, y, z, w).
+inline AnyArray slerp(const Input &times, const Input &rotations, const Input &t, const slerp_params &params = slerp_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.slerp");  // found once per process
+    static const char *const names[] = {"times", "rotations", "t"};
+    const Input arrays[] = {times, rotations, t};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_spline (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_spline_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_spline_params>(*this, false, {{"device", &rotation_spline_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The coefficients of the curve through rotations whose angular rate and acceleration are continuous, RotationSpline's: between two rotations the rotation vector from the first is a cubic of the time. Example: between two rotations it is a turn at a constant rate.
+/// Python: rotation_spline(times, rotations, *, device=None). Returns the array coeff (F64 [...]).
+/// Arrays:
+/// - times: The times of the rotations, (N,), ascending, at least 2.
+/// - rotations: The rotations at the times, (N, 4).
+/// Outputs:
+/// - coeff: The coefficients of the cube, the square and the time itself, (3, N - 1, 3).
+inline AnyArray rotation_spline(const Input &times, const Input &rotations, const rotation_spline_params &params = rotation_spline_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_spline");  // found once per process
+    static const char *const names[] = {"times", "rotations"};
+    const Input arrays[] = {times, rotations};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rotation_spline_evaluate (Python's names); a field left unset is not sent: the core's default applies.
+struct rotation_spline_evaluate_params {
+    std::optional<Value> order;  ///< int, default 0: 0 for the rotations (quaternions), 1 for the angular rates in radians a unit of time, 2 for the angular accelerations.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rotation_spline_evaluate_params>(*this, false, {{"order", &rotation_spline_evaluate_params::order}, {"device", &rotation_spline_evaluate_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The rotations on a curve rotation_spline made, their angular rates or their angular accelerations, what a RotationSpline answers when called. Outside the times the first or the last piece goes on. Example: with order=1 between two rotations it is the constant rate.
+/// Python: rotation_spline_evaluate(times, rotations, coeff, t, order=0, *, device=None). Returns the array values (F64 [...]).
+/// Arrays:
+/// - times: The times of the rotations, (N,).
+/// - rotations: The rotations at the times, (N, 4).
+/// - coeff: The spline's coefficients, (3, N - 1, 3), as rotation_spline answers them.
+/// - t: The times asked for, a number or (M,).
+/// Outputs:
+/// - values: The quaternions (.., 4), or the rates or accelerations (.., 3).
+inline AnyArray rotation_spline_evaluate(const Input &times, const Input &rotations, const Input &coeff, const Input &t, const rotation_spline_evaluate_params &params = rotation_spline_evaluate_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rotation_spline_evaluate");  // found once per process
+    static const char *const names[] = {"times", "rotations", "coeff", "t"};
+    const Input arrays[] = {times, rotations, coeff, t};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 4, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_from_matrix (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_from_matrix_params {
+    std::optional<Value> normalize;  ///< bool, default True: Take the rotation nearest to each matrix' own; False takes the matrices as they are.
+    std::optional<Value> copy;  ///< bool, default True: Whether the answer must not share numbers with the array given. It never does, so either value is met.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_from_matrix_params>(*this, false, {{"normalize", &rigid_transform_from_matrix_params::normalize}, {"copy", &rigid_transform_from_matrix_params::copy}, {"device", &rigid_transform_from_matrix_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rigid transforms of their matrices, what RigidTransform makes: a rotation in the first three rows and columns, a translation in the last column, and the last row 0, 0, 0, 1. Example: the unit matrix does nothing.
+/// Python: rigid_transform_from_matrix(matrix, normalize=True, copy=True, *, device=None). Returns the RigidTransform that holds matrix (array("c")).
+/// Arrays:
+/// - matrix: The matrices, (.., 4, 4).
+/// Outputs:
+/// - matrix: The matrices, (.., 4, 4).
+inline RigidTransform rigid_transform_from_matrix(const Input &matrix, const rigid_transform_from_matrix_params &params = rigid_transform_from_matrix_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_from_matrix");  // found once per process
+    static const char *const names[] = {"matrix"};
+    const Input arrays[] = {matrix};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rigid_transform_from_matrix", {"matrix"}, {"normalize", "copy", "device"}, {"matrix"}, {}, {"normalize", "copy", "device"}, {"device"}, {}};
+    return RigidTransform::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_from_rotation (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_from_rotation_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_from_rotation_params>(*this, false, {{"device", &rigid_transform_from_rotation_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rigid transforms that only turn, RigidTransform.from_rotation. Example: of no turn it is the unit matrix.
+/// Python: rigid_transform_from_rotation(rotation, *, device=None). Returns the RigidTransform that holds matrix (array("c")).
+/// Arrays:
+/// - rotation: The rotations as quaternions (.., 4), (x, y, z, w).
+/// Outputs:
+/// - matrix: The matrices, (.., 4, 4).
+inline RigidTransform rigid_transform_from_rotation(const Input &rotation, const rigid_transform_from_rotation_params &params = rigid_transform_from_rotation_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_from_rotation");  // found once per process
+    static const char *const names[] = {"rotation"};
+    const Input arrays[] = {rotation};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rigid_transform_from_rotation", {"rotation"}, {"device"}, {"matrix"}, {}, {"device"}, {"device"}, {}};
+    return RigidTransform::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_from_translation (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_from_translation_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_from_translation_params>(*this, false, {{"device", &rigid_transform_from_translation_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rigid transforms that only move, RigidTransform.from_translation. Example: of [1, 2, 3] the last column is 1, 2, 3, 1.
+/// Python: rigid_transform_from_translation(translation, *, device=None). Returns the RigidTransform that holds matrix (array("c")).
+/// Arrays:
+/// - translation: The translations, (.., 3).
+/// Outputs:
+/// - matrix: The matrices, (.., 4, 4).
+inline RigidTransform rigid_transform_from_translation(const Input &translation, const rigid_transform_from_translation_params &params = rigid_transform_from_translation_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_from_translation");  // found once per process
+    static const char *const names[] = {"translation"};
+    const Input arrays[] = {translation};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rigid_transform_from_translation", {"translation"}, {"device"}, {"matrix"}, {}, {"device"}, {"device"}, {}};
+    return RigidTransform::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_from_components (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_from_components_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_from_components_params>(*this, false, {{"device", &rigid_transform_from_components_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rigid transforms that turn and then move, RigidTransform.from_components. Example: a quarter turn about z and [1, 2, 3] take [1, 0, 0] to [1, 3, 3].
+/// Python: rigid_transform_from_components(translation, rotation, *, device=None). Returns the RigidTransform that holds matrix (array("c")).
+/// Arrays:
+/// - translation: The translations, (.., 3).
+/// - rotation: The rotations as quaternions, (.., 4).
+/// Outputs:
+/// - matrix: The matrices, (.., 4, 4).
+inline RigidTransform rigid_transform_from_components(const Input &translation, const Input &rotation, const rigid_transform_from_components_params &params = rigid_transform_from_components_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_from_components");  // found once per process
+    static const char *const names[] = {"translation", "rotation"};
+    const Input arrays[] = {translation, rotation};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    static const detail::ObjectRow row{"spatial.transform.rigid_transform_from_components", {"translation", "rotation"}, {"device"}, {"matrix"}, {}, {"device"}, {"device"}, {}};
+    return RigidTransform::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_from_exp_coords (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_from_exp_coords_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_from_exp_coords_params>(*this, false, {{"device", &rigid_transform_from_exp_coords_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rigid transforms of exponential coordinates, RigidTransform.from_exp_coords: a rotation vector and a translation that both grow evenly along the motion. Example: [0, 0, 0, 1, 2, 3] is the translation by [1, 2, 3].
+/// Python: rigid_transform_from_exp_coords(exp_coords, *, device=None). Returns the RigidTransform that holds matrix (array("c")).
+/// Arrays:
+/// - exp_coords: The coordinates, (.., 6): the rotation's three, then the translation's.
+/// Outputs:
+/// - matrix: The matrices, (.., 4, 4).
+inline RigidTransform rigid_transform_from_exp_coords(const Input &exp_coords, const rigid_transform_from_exp_coords_params &params = rigid_transform_from_exp_coords_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_from_exp_coords");  // found once per process
+    static const char *const names[] = {"exp_coords"};
+    const Input arrays[] = {exp_coords};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rigid_transform_from_exp_coords", {"exp_coords"}, {"device"}, {"matrix"}, {}, {"device"}, {"device"}, {}};
+    return RigidTransform::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_from_dual_quat (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_from_dual_quat_params {
+    std::optional<Value> scalar_first;  ///< bool, default False: Both parts are (w, x, y, z).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_from_dual_quat_params>(*this, false, {{"scalar_first", &rigid_transform_from_dual_quat_params::scalar_first}, {"device", &rigid_transform_from_dual_quat_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rigid transforms of dual quaternions, RigidTransform.from_dual_quat, each made one of unit length first. Example: [0, 0, 0, 1, 0.5, 1, 1.5, 0] is the translation by [1, 2, 3].
+/// Python: rigid_transform_from_dual_quat(dual_quat, *, scalar_first=False, device=None). Returns the RigidTransform that holds matrix (array("c")).
+/// Arrays:
+/// - dual_quat: The dual quaternions, (.., 8): the real part, then the dual one.
+/// Outputs:
+/// - matrix: The matrices, (.., 4, 4).
+inline RigidTransform rigid_transform_from_dual_quat(const Input &dual_quat, const rigid_transform_from_dual_quat_params &params = rigid_transform_from_dual_quat_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_from_dual_quat");  // found once per process
+    static const char *const names[] = {"dual_quat"};
+    const Input arrays[] = {dual_quat};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rigid_transform_from_dual_quat", {"dual_quat"}, {"scalar_first", "device"}, {"matrix"}, {}, {"scalar_first", "device"}, {"device"}, {}};
+    return RigidTransform::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_as_exp_coords (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_as_exp_coords_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_as_exp_coords_params>(*this, false, {{"device", &rigid_transform_as_exp_coords_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The exponential coordinates of rigid transforms, RigidTransform.as_exp_coords. Example: of a translation they are 0, 0, 0 and the translation.
+/// Python: rigid_transform_as_exp_coords(matrix, *, device=None). Returns the array exp_coords (F64 [...]).
+/// Arrays:
+/// - matrix: The transforms, (.., 4, 4).
+/// Outputs:
+/// - exp_coords: The coordinates, (.., 6).
+inline AnyArray rigid_transform_as_exp_coords(const Input &matrix, const rigid_transform_as_exp_coords_params &params = rigid_transform_as_exp_coords_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_as_exp_coords");  // found once per process
+    static const char *const names[] = {"matrix"};
+    const Input arrays[] = {matrix};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_as_dual_quat (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_as_dual_quat_params {
+    std::optional<Value> scalar_first;  ///< bool, default False: Answer both parts as (w, x, y, z).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_as_dual_quat_params>(*this, false, {{"scalar_first", &rigid_transform_as_dual_quat_params::scalar_first}, {"device", &rigid_transform_as_dual_quat_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The dual quaternions of rigid transforms, RigidTransform.as_dual_quat. Example: of the translation by [1, 2, 3] it is [0, 0, 0, 1, 0.5, 1, 1.5, 0].
+/// Python: rigid_transform_as_dual_quat(matrix, *, scalar_first=False, device=None). Returns the array dual_quat (F64 [...]).
+/// Arrays:
+/// - matrix: The transforms, (.., 4, 4).
+/// Outputs:
+/// - dual_quat: The dual quaternions, (.., 8).
+inline AnyArray rigid_transform_as_dual_quat(const Input &matrix, const rigid_transform_as_dual_quat_params &params = rigid_transform_as_dual_quat_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_as_dual_quat");  // found once per process
+    static const char *const names[] = {"matrix"};
+    const Input arrays[] = {matrix};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_as_components (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_as_components_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_as_components_params>(*this, false, {{"device", &rigid_transform_as_components_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The translations and the rotations of rigid transforms, RigidTransform.as_components. Example: of the unit matrix they are [0, 0, 0] and [0, 0, 0, 1].
+/// Python: rigid_transform_as_components(matrix, *, device=None). Returns the outputs by name: translation (data), rotation (data).
+/// Arrays:
+/// - matrix: The transforms, (.., 4, 4).
+/// Outputs:
+/// - translation: The translations, (.., 3).
+/// - rotation: The rotations as quaternions, (.., 4).
+inline Outputs rigid_transform_as_components(const Input &matrix, const rigid_transform_as_components_params &params = rigid_transform_as_components_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_as_components");  // found once per process
+    static const char *const names[] = {"matrix"};
+    const Input arrays[] = {matrix};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_multiply (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_multiply_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_multiply_params>(*this, false, {{"device", &rigid_transform_multiply_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The composition of rigid transforms, SciPy's a * b: first b, then a. Example: two translations add up.
+/// Python: rigid_transform_multiply(matrix, other, *, device=None). Returns the array matrix (F64 [...]).
+/// Arrays:
+/// - matrix: The transforms, (.., 4, 4).
+/// - other: The transforms applied first, (.., 4, 4).
+/// Outputs:
+/// - matrix: The matrices, (.., 4, 4).
+inline AnyArray rigid_transform_multiply(const Input &matrix, const Input &other, const rigid_transform_multiply_params &params = rigid_transform_multiply_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_multiply");  // found once per process
+    static const char *const names[] = {"matrix", "other"};
+    const Input arrays[] = {matrix, other};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_inv (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_inv_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_inv_params>(*this, false, {{"device", &rigid_transform_inv_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The inverse rigid transforms, RigidTransform.inv. Example: of the translation by [1, 2, 3] it is the one by [-1, -2, -3].
+/// Python: rigid_transform_inv(matrix, *, device=None). Returns the array matrix (F64 [...]).
+/// Arrays:
+/// - matrix: The transforms, (.., 4, 4).
+/// Outputs:
+/// - matrix: The matrices, (.., 4, 4).
+inline AnyArray rigid_transform_inv(const Input &matrix, const rigid_transform_inv_params &params = rigid_transform_inv_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_inv");  // found once per process
+    static const char *const names[] = {"matrix"};
+    const Input arrays[] = {matrix};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_power (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_power_params {
+    std::optional<Value> n;  ///< float, required: The power: n times the motion.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_power_params>(*this, false, {{"n", &rigid_transform_power_params::n}, {"device", &rigid_transform_power_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// A rigid transform n times over, SciPy's a ** n; n may be a fraction or negative. Example: the translation by [1, 2, 3] to the power 2 is the one by [2, 4, 6].
+/// Python: rigid_transform_power(matrix, n, *, device=None). Returns the array matrix (F64 [...]).
+/// Arrays:
+/// - matrix: The transforms, (.., 4, 4).
+/// Outputs:
+/// - matrix: The matrices, (.., 4, 4).
+inline AnyArray rigid_transform_power(const Input &matrix, const rigid_transform_power_params &params = rigid_transform_power_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_power");  // found once per process
+    static const char *const names[] = {"matrix"};
+    const Input arrays[] = {matrix};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_apply (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_apply_params {
+    std::optional<Value> inverse;  ///< bool, default False: Apply the inverse instead.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_apply_params>(*this, false, {{"inverse", &rigid_transform_apply_params::inverse}, {"device", &rigid_transform_apply_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Points moved by rigid transforms, RigidTransform.apply; the two broadcast. Example: the translation by [1, 2, 3] takes [0, 0, 0] to [1, 2, 3].
+/// Python: rigid_transform_apply(matrix, vector, inverse=False, *, device=None). Returns the array vectors (F64 [...]).
+/// Arrays:
+/// - matrix: The transforms, (.., 4, 4).
+/// - vector: The points, (.., 3).
+/// Outputs:
+/// - vectors: The moved points, (.., 3).
+inline AnyArray rigid_transform_apply(const Input &matrix, const Input &vector, const rigid_transform_apply_params &params = rigid_transform_apply_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_apply");  // found once per process
+    static const char *const names[] = {"matrix", "vector"};
+    const Input arrays[] = {matrix, vector};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_mean (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_mean_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_mean_params>(*this, false, {{"device", &rigid_transform_mean_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The mean of rigid transforms, RigidTransform.mean: the mean of their rotations and the mean of their translations. Example: of the translations by [0, 0, 0] and [2, 4, 6] it is the one by [1, 2, 3].
+/// Python: rigid_transform_mean(matrix, weights=None, axis=None, *, device=None). Returns the array matrix (F64 [...]).
+/// Arrays:
+/// - matrix: The transforms, (.., 4, 4).
+/// - weights: A weight a transform, not negative; None weighs them alike.
+/// - axis: The leading axis or axes to average over; None is all.
+/// Outputs:
+/// - matrix: The matrices, (.., 4, 4).
+inline AnyArray rigid_transform_mean(const Input &matrix, const Input &weights = Input(), const Input &axis = Input(), const rigid_transform_mean_params &params = rigid_transform_mean_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_mean");  // found once per process
+    static const char *const names[] = {"matrix", "weights", "axis"};
+    const Input arrays[] = {matrix, weights, axis};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer.take(0);
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_concatenate (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_concatenate_params {
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_concatenate_params>(*this, false, {{"device", &rigid_transform_concatenate_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Several rigid transforms as one, RigidTransform.concatenate. Example: of two single ones the answer has the shape (2, 4, 4).
+/// Python: rigid_transform_concatenate(transforms, *, device=None). Returns the RigidTransform that holds matrix (array("c")).
+/// Arrays:
+/// - transforms: The transforms to join, each (4, 4) or (N, 4, 4).
+/// Outputs:
+/// - matrix: The matrices, (.., 4, 4).
+inline RigidTransform rigid_transform_concatenate(const std::vector<Input> &transforms, const rigid_transform_concatenate_params &params = rigid_transform_concatenate_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_concatenate");  // found once per process
+    std::vector<const char *> names;
+    std::vector<Input> arrays;
+    std::vector<std::string> keys;
+    const std::size_t count = transforms.size();
+    names.reserve(count);
+    arrays.reserve(count);
+    keys.reserve(count);  // no reallocation: each key's c_str stays put
+    for (const Input &item : transforms) {
+        names.push_back("transforms");
+        arrays.push_back(item.present() ? item : Input::none_item());
+    }
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values);
+    static const detail::ObjectRow row{"spatial.transform.rigid_transform_concatenate", {"transforms"}, {"device"}, {"matrix"}, {}, {"device"}, {"device"}, {}};
+    return RigidTransform::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
+} // namespace spatial
+
+namespace spatial {
+namespace transform {
+
+/// The parameters of rigid_transform_identity (Python's names); a field left unset is not sent: the core's default applies.
+struct rigid_transform_identity_params {
+    std::optional<Value> num;  ///< int or None, default None: How many, or None for a single one without a leading axis.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<rigid_transform_identity_params>(*this, false, {{"num", &rigid_transform_identity_params::num}, {"device", &rigid_transform_identity_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Rigid transforms that do nothing, RigidTransform.identity. Example: rigid_transform_identity(2) has the shape (2, 4, 4).
+/// Python: rigid_transform_identity(num=None, *, shape=None, device=None). Returns the RigidTransform that holds matrix (array("c")).
+/// Arrays:
+/// - shape: The shape of the answer's leading axes, a number or several, in the place of num.
+/// Outputs:
+/// - matrix: The matrices, (.., 4, 4).
+inline RigidTransform rigid_transform_identity(const Input &shape = Input(), const rigid_transform_identity_params &params = rigid_transform_identity_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("spatial.transform.rigid_transform_identity");  // found once per process
+    static const char *const names[] = {"shape"};
+    const Input arrays[] = {shape};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    static const detail::ObjectRow row{"spatial.transform.rigid_transform_identity", {"shape"}, {"num", "device"}, {"matrix"}, {}, {"num", "device"}, {"device"}, {}};
+    return RigidTransform::answered(row, values, std::move(answer));
+}
+
+} // namespace transform
 } // namespace spatial
 
 namespace spatial {
@@ -144754,19 +147498,19 @@ struct density_params {
 };
 
 /// The share of the entries of w that are not zero, as sklearn.utils.extmath.density: a number between 0 and 1. For a sparse matrix, its stored entries over its size. Example: density([[1, 0], [0, 0]]) is 0.25.
-/// Python: density(w, *, device=None). Returns the array density (F64 []).
+/// Python: density(w, *, device=None). Returns the number density.
 /// Arrays:
 /// - w: The array, of any shape, or a sparse matrix.
 /// Outputs:
 /// - density: The density, a number.
-inline AnyArray density(const Input &w, const density_params &params = density_params(), const Keywords &keywords = Keywords()) {
+inline double density(const Input &w, const density_params &params = density_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("utils.extmath.density");  // found once per process
     static const char *const names[] = {"w"};
     const Input arrays[] = {w};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0});
 }
 
 } // namespace extmath

@@ -64,6 +64,7 @@ from kde.impl.distance.distance_ops import (
     DIST_L1,
     DIST_L2_EXPANDED,
     DIST_L2_SQRT_UNEXPANDED,
+    DIST_L2_UNEXPANDED,
     DIST_LINF,
     DIST_LP_UNEXPANDED,
 )
@@ -226,11 +227,11 @@ def oracle_distance_ptr(
             acc = ftz(acc + ftz(identical_pow(diff, metric_arg)))
         var one_over_p = ftz(identical_div(Float32(1.0), metric_arg))
         return ftz(identical_pow(acc, one_over_p))
-    if metric == DIST_L2_SQRT_UNEXPANDED:
+    if metric == DIST_L2_SQRT_UNEXPANDED or metric == DIST_L2_UNEXPANDED:
         for f in range(d):
             var diff = ftz(ftz(query.unsafe_load(q * d + f)) - ftz(train.unsafe_load(j * d + f)))
             acc = ftz(identical_mul_add(diff, diff, acc))
-        return ftz(identical_sqrt(acc))
+        return acc if metric == DIST_L2_UNEXPANDED else ftz(identical_sqrt(acc))
     if metric == DIST_L1:
         for f in range(d):
             acc = ftz(acc + abs(ftz(ftz(query.unsafe_load(q * d + f)) - ftz(train.unsafe_load(j * d + f)))))
@@ -252,6 +253,22 @@ def oracle_distance_ptr(
     if dist <= Float32(0.0):
         dist = Float32(0.0)
     return dist
+
+
+@always_inline
+def oracle_support_distance[W: Int](
+    x: SIMD[DType.float32, W], d2: SIMD[DType.float32, W], h: Float32, kernel: Int
+) -> SIMD[DType.float32, W]:
+    """The euclidean distances `x` on the side of the bandwidth their squares
+    `d2` say (kde/impl/neighbors/kernel_density.mojo `kde_support_distance`,
+    spelled a second time): below h exactly when d2 < h * h in float32."""
+    if kernel == KDE_KERNEL_GAUSSIAN or kernel == KDE_KERNEL_EXPONENTIAL:
+        return x
+    var edge = SIMD[DType.float32, W](h)
+    var below = SIMD[DType.float32, W](bitcast[DType.float32](bitcast[DType.uint32](h) - UInt32(1)))
+    var inside = d2.lt(SIMD[DType.float32, W](ftz(h * h)))
+    var nearer = x.lt(edge)
+    return inside.select(nearer.select(x, below), nearer.select(edge, x))
 
 
 def oracle_log_kernel(x: Float32, h: Float32, kernel: Int) -> Float32:
@@ -366,6 +383,7 @@ def oracle_score_samples(
         for j in range(n_train):
             logw.append(ftz(identical_log(ftz(weights[j]))))
 
+    var rooted = metric == DIST_L2_SQRT_UNEXPANDED
     for q in range(n_query):
         for j in range(n_train):
             var qn = Float32(0.0)
@@ -374,10 +392,14 @@ def oracle_score_samples(
                 qn = q_norms[q]
                 tn = t_norms[j]
             var dist = oracle_distance(
-                query, train, q, j, d, metric, qn, tn, metric_arg
+                query, train, q, j, d, DIST_L2_UNEXPANDED if rooted else metric, qn, tn, metric_arg
             )
+            var x = ftz(dist)
+            if rooted:
+                dist = ftz(identical_sqrt(x))
+                x = oracle_support_distance[1](dist, x, h, kernel)
             dists.append(dist)
-            var v = oracle_log_kernel(ftz(dist), h, kernel)
+            var v = oracle_log_kernel(x, h, kernel)
             if has_weights:
                 v = ftz(v + logw[j])
             logk.append(v)
@@ -723,6 +745,8 @@ def oracle_score_samples_into(
                     for r in range(nq):
                         var acc = tlp.unsafe_load[width=KDE_W](r * KDE_W)
                         var dist = _kde_epilogue(acc, qnp.unsafe_load(q0 + r), tn, metric, metric_arg)
+                        if metric == DIST_L2_SQRT_UNEXPANDED:
+                            dist = oracle_support_distance[KDE_W](dist, acc, h, kernel)
                         var v = _kde_log_kernel_v(ftz_v[KDE_W](dist), h, kernel)
                         if has_weights:
                             v = ftz_v[KDE_W](v + lw)
