@@ -1696,6 +1696,9 @@ def _ncf_logpdf(x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
 comptime _JUMP_STEP = bitcast[DType.uint64](Float64(0.625))
 comptime _JUMP_LOST = bitcast[DType.uint64](Float64(36.0))
 comptime _BENT_STEP = bitcast[DType.uint64](Float64(0.083333333333333333))
+#: the shape past which the peak's bracket is of the density's own length
+comptime _WIDE_FROM = bitcast[DType.uint64](Float64(4096.0))
+comptime _SIXTY_FOUR = bitcast[DType.uint64](Float64(64.0))
 #: a h below which an end is slow, and what the two flat conditions of its closing are: e^-42 = a s^2, e^-41.5 = t s (1 + |nc|)
 comptime _SLOW_END = bitcast[DType.uint64](Float64(0.01))
 comptime _FLAT_S = bitcast[DType.uint64](Float64(21.0))
@@ -1786,9 +1789,16 @@ def _nct_rule[GIVEN: Bool = False](t: D64, df: D64, nc: D64, lower: Bool, log: B
     log Phi(word_at) and nothing else, read at the nodes' own site of `d_log_ndtr`, some 44,000 instructions there (lane w953
     round 5). GIVEN: `norm` is `chi_log_norm`(df / 2), formed by the caller once for all its values (`nct_norms`; audit w953d)."""
     var a = dmul(D64_HALF, df)
-    # the bracket of the peak: [-1, 0] and down by doublings, or for `lower` [0, 1] and up
-    var hi = D64_ONE if lower else D64_ZERO
-    var lo = D64_ZERO if lower else dneg(D64_ONE)
+    # the bracket of the peak: [-1, 0] and down by doublings, or for `lower` [0, 1] and up. Past a = 4096 it starts at 64 / sqrt a, 128 of the
+    # density's widths (audit w1002a): forty halvings of 1 end 9e-13 from the peak, at df = 1e26 ten widths of it, and past it the
+    # rule started where the density is 0 (one compare a call)
+    var root = D64_ONE
+    var span = D64_ONE
+    if dgt(a, _WIDE_FROM):
+        root = dsqrt(a)
+        span = ddiv(_SIXTY_FOUR, root)
+    var hi = span if lower else D64_ZERO
+    var lo = D64_ZERO if lower else dneg(span)
     # (`peak_ts` and `peak_mills` are written and read in an Apple kernel only)
     var peak_ts = D64_ZERO
     var peak_mills = D64_ZERO
@@ -1800,7 +1810,7 @@ def _nct_rule[GIVEN: Bool = False](t: D64, df: D64, nc: D64, lower: Bool, log: B
             var last = halving == 0
             var spot = dmul(D64_HALF, dadd(lo, hi))
             if last:
-                spot = lo
+                spot = hi if lower else lo
             elif widening > 0:
                 spot = hi if lower else lo
             var ts = dmul(t, dexp(spot))
@@ -1834,7 +1844,8 @@ def _nct_rule[GIVEN: Bool = False](t: D64, df: D64, nc: D64, lower: Bool, log: B
                 lo = mid
             else:
                 hi = mid
-    var v0 = lo
+    # (the end of the bracket on the side of Phi = 1: where 1 / nc is below the bracket's last length the other one is past the jump)
+    var v0 = hi if lower else lo
     var ts = peak_ts
     comptime if not is_apple_gpu():
         ts = dmul(t, dexp(v0))
@@ -1870,10 +1881,12 @@ def _nct_rule[GIVEN: Bool = False](t: D64, df: D64, nc: D64, lower: Bool, log: B
                     widen = ddiv(D64_ONE, dmin(nc, _SCALE_MOST))
     var slow = not plain and not bent and dlt(dmul(a, step), _SLOW_END)
     var whole_norm = norm
-    var scale = D64_ONE  # (times the sum: 2 a where the norm is less log(2 a))
+    var scale = root  # (times the sum: 2 a, or sqrt a, where the norm is formed without the logarithm that grows with a)
     if (slow or bent) and dlt(a, D64_HALF):
         whole_norm = _nct_small_norm(a)
         scale = dadd(a, a)
+    elif dgt(root, D64_ONE):  # (`chi_log_norm`(a) + log(a) / 2, whose log a is 2 of the last places at df = 1e12 and 180 at 1e300)
+        whole_norm = dadd(dsub(_LOG_SQRT_2PI, _LN2), _d_stirling_tail(a))
     else:
         comptime if not GIVEN:
             if not plain:
@@ -1931,7 +1944,7 @@ def _nct_rule[GIVEN: Bool = False](t: D64, df: D64, nc: D64, lower: Bool, log: B
             return _nct_read(_nct_far_sum(t, a, nc, place if bent else dexp(v0), step, whole_norm, scale, widen, share, stop, ends,
                                           below, log, bent), turned, log)
     var whole = dsub(top, whole_norm)
-    var part = dmul(step, total)
+    var part = dmul(dmul(step, root), total)
     if slow:
         part = dmul(step, dadd(dmul(scale, total), dmul(term, share)))
     if log:
@@ -2097,6 +2110,8 @@ def _nct_far_sum(t: D64, a: D64, nc: D64, s0: D64, step: D64, norm: D64, scale: 
             total = dadd(total, last)
             if dle(last, dmul(stop, total)):
                 break
+    if not dlt(total, D64_INF):  # (shapes past 1e22 or so in a tail of e^-1e13 and less: the start is no peak to the last places of v0, and
+        total = D64_ONE          # the level alone is the answer to every digit it has)
     if bent:
         total = dmul(widen, total)
     return _d_part_far(dmul(step, dadd(dmul(scale, total), dmul(last, share))), level, lacks, True, log)

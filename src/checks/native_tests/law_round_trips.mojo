@@ -521,8 +521,9 @@ def test_nct_tails_by_hand() raises:
         # THE STEP OF Phi (core/contin_d64.mojo's note above `_nct_upper`): t = 1 / d - d / 2 has 2 + t^2 = w^2, w = 1 / d + d / 2; at d = 2^-i,
         # nc = c w, the share is c^2 and r = t / w. At c = 5/4 the upper tail's peak is at s = 1, inside Phi = 1, and the step stands at
         # log s = log(5/4) = 0.223 between two nodes a tenth apart, 0.2 and 0.3: a rule of the peak's own step counts the density to
-        # 0.25, 0.027 * 2 s^2 e^(-s^2) = 0.017 too much of 0.79 at a large nc
-        var d = _two_to(-(1 + j % 8))
+        # 0.25, 0.027 * 2 s^2 e^(-s^2) = 0.017 too much of 0.79 at a large nc. i = 1, 4, .., 22: nc from 1.1 to 5.2e6 (t and nc are exact, 48
+        # bits), on both sides of nc = 40, from where the rule is bent about the jump, and past 5e4 df, where it answered NaN
+        var d = _two_to(-(1 + 3 * (j % 8)))
         var c = D64_HALF if j < 8 else dw(1.25)
         var over = ddiv(D64_ONE, d)
         var half = dmul(D64_HALF, d)
@@ -536,6 +537,58 @@ def test_nct_tails_by_hand() raises:
     _row(lower, lower_hand, NCT_PLACES, FULL_PLACES, "nct(2, 1.5 k).cdf at 1 / 2, k = 26.25 - j / 4")
     _row(mirror, lower_hand, NCT_PLACES, FULL_PLACES, "nct(2, -1.5 k).sf at -1 / 2, k = 26.25 - j / 4")
     _row(back, levels, NCT_PLACES, FULL_PLACES, "nct(2, 1).sf(isf(1e-300 (1 + j / 16)))")
+
+
+def _nct_both(t: D64, df: D64, nc: D64, low: Float64, high: Float64, places: Float64, what: String) raises:
+    """nct's two tails at t against the hand values `low` and `high`, and the same two by reflection, P(T > -t; -nc) = P(T < t; nc)."""
+    comptime NCT = law_code(CONT_NCT)
+    _last_places(AllLaws.cdf[NCT](t, df, nc, D64_ZERO, D64_ZERO), dw(low), places, what + ", cdf", 0)
+    _last_places(AllLaws.sf[NCT](t, df, nc, D64_ZERO, D64_ZERO), dw(high), places, what + ", sf", 0)
+    _last_places(AllLaws.sf[NCT](dneg(t), df, dneg(nc), D64_ZERO, D64_ZERO), dw(low), places, what + ", sf of the mirror", 0)
+    _last_places(AllLaws.cdf[NCT](dneg(t), df, dneg(nc), D64_ZERO, D64_ZERO), dw(high), places, what + ", cdf of the mirror", 0)
+
+
+def test_nct_ends_by_hand() raises:
+    """The ends of nct's parameter ranges (audit w1002a)."""
+    comptime NCT = law_code(CONT_NCT)
+    # t = 0: P(T <= 0) = P(Z <= -nc) at any df. Phi(-1) = 0.15865525393145705142
+    _nct_both(D64_ZERO, dw(7.0), D64_ONE, 0.15865525393145705142, 0.84134474606854294858, 8.0, "nct(7, 1) at 0")
+    # nc = 0 is Student's law: one degree of freedom, 1/2 + atan(1) / pi = 3/4 at 1; two, 1/2 + t / (2 sqrt(2 + t^2)) = 1/2 + 1/6 at 1/2
+    _nct_both(D64_ONE, D64_ONE, D64_ZERO, 0.75, 0.25, 16.0, "nct(1, 0) at 1")
+    _nct_both(D64_HALF, D64_TWO, D64_ZERO, 0.66666666666666666667, 0.33333333333333333333, 16.0, "nct(2, 0) at 1 / 2")
+    # and far out Cauchy's tail 1 / (pi t) (the next term t^-2 of it): 1 / pi = 0.31830988618379067154 at t = 2^900
+    _last_places(AllLaws.sf[NCT](_two_to(900), D64_ONE, D64_ZERO, D64_ZERO, D64_ZERO),
+                 dmul(dw(0.31830988618379067154), _two_to(-900)), NCT_PLACES, "nct(1, 0).sf at 2^900", 0)
+    # A LARGE df: s = 1 + x with E x = -1 / (4 df) and E x^2 = 1 / (2 df), so P(T > t) = Phi(z) + t phi(z) (1 - t z) / (4 df) + O(df^-2), z = nc - t.
+    # nc = 1, t = 2, df = 1e12: 0.15865525393145705142 + 1.5 * 0.24197072451914334980 * 1e-12 = 0.15865525393182000751; the normal law
+    # alone is 1e4 last places from it
+    _nct_both(D64_TWO, dw(1e12), D64_ONE, 0.84134474606817999249, 0.15865525393182000751, 32.0, "nct(1e12, 1) at 2")
+    # A TINY df: s is 0 but for a share of the law of some df log(1 / df), so the tails are Phi(-+nc) whatever t is: Phi(-3 / 2) =
+    # 0.066807201268858057 (the lower end's terms fall by e^(-df / 8) from node to node: NaN before)
+    _nct_both(D64_TWO, dw(1e-300), dw(1.5), 0.066807201268858057, 0.93319279873114194, 32.0, "nct(1e-300, 3 / 2) at 2")
+    # A TINY df AND A LARGE nc: Phi(t s - nc) is 0 up to s = nc / t and 1 past it (its own width moves the tail by nc^-2 of it), and
+    # P(s > nc / t) = P(chi2 / 2 > x) = a E1(x) (1 + O(a log a)), a = df / 2, x = a (nc / t)^2. df = 2e-30, nc = 1e12: at t = 1e-3 x = 1 and
+    # E1(1) = 0.21938393439552027368; at t = 1 x = 1e-6 and E1(x) = -0.57721566490153286 + 13.815510557964274 + 1e-6 - 2.5e-13 =
+    # 13.238295893062491
+    _nct_both(dw(1e-3), dw(2e-30), dw(1e12), 2.1938393439552027e-31, 1.0, 48.0, "nct(2e-30, 1e12) at 1e-3")
+    _nct_both(D64_ONE, dw(2e-30), dw(1e12), 1.3238295893062491e-29, 1.0, 48.0, "nct(2e-30, 1e12) at 1")
+    # A SMALL df in between, t <= nc: the two tails are two integrals, whose sum is 1
+    for j in range(16):  # small-loop(the points)
+        var df = D64_TWO
+        for _ in range(2 + j % 8):  # small-loop(powers of ten)
+            df = ddiv(df, dfrom_int(10))
+        var nc = dfrom_int(3 if j < 8 else 12)
+        _last_places(dadd(AllLaws.cdf[NCT](D64_TWO, df, nc, D64_ZERO, D64_ZERO), AllLaws.sf[NCT](D64_TWO, df, nc, D64_ZERO, D64_ZERO)),
+                     D64_ONE, 32.0, "nct(2 10^-k, nc).cdf + sf at 2", j)
+    # the far end of the numbers: an answer in [0, 1], and the logarithm's leading term -a (nc / t)^2 where a s^2 is out of range
+    for j in range(8):  # small-loop(the corners)
+        var t = dw(1e-300) if j % 2 == 0 else dw(1e300)
+        var df = dw(1e-280) if (j // 2) % 2 == 0 else dw(1e300)
+        var nc = dw(60.0) if j < 4 else dw(1e300)
+        var below = dv(AllLaws.cdf[NCT](t, df, nc, D64_ZERO, D64_ZERO))
+        var above = dv(AllLaws.sf[NCT](t, df, nc, D64_ZERO, D64_ZERO))
+        require(below >= 0.0 and below <= 1.0 and above >= 0.0 and above <= 1.0 and abs(below + above - 1.0) <= 1e-14,
+                "nct at a corner of its range, " + String(j) + ": " + String(below) + " and " + String(above))
 
 
 def test_the_words_beside() raises:
