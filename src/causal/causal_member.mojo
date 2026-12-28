@@ -1157,7 +1157,7 @@ def _dr_linear(call: _CallPtr, nested: CausalNested, logit: LogitSpec, xn_addr: 
                folds: List[Int], k: Int, given_at: Int, scaled_at: Int, mp: Float64, iterations: Int, median: Bool, arms: Int,
                mut res: DrResult) raises:
     """The cross-fitting over the linear family's own members, and the estimate from their words, on the call's column."""
-    var xn = F32P(unsafe_from_address=xn_addr)
+    var xn = f32_at(xn_addr)
     var coefs = dr_nuisance_fits(xn, dn, y.ptr(), t.ptr(), n, folds, k, logit, nested.regs[CAUSAL_REG_MODEL0],
                                  given_at, iterations, arms)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
