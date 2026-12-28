@@ -16,7 +16,7 @@ THE REQUEST (descriptor; every array float64, borrowed for the call):
     given; 6 the size (elements)
   ints (SX2_FN_INTS): 9 k .. 9 k + 8 array k's rank and extents, 54 the count of the size's elements (0: None), 55 the seed, 56 whether
     it is given
-  floats (SX2_FN_FLOATS): one word, unused
+  floats (SX2_FN_FLOATS): one word, random_table.rvs's method (0 'boyett', 1 'patefield')
 THE RESULT: a RESULT this entry mints: "result", or the pair "x" and "s2".
 
 THE SEED: the draws' counter stream; none given is core/seed_none.mojo's sampler group, fixed.
@@ -28,7 +28,7 @@ CARE: everything here runs once per call. No state: a second binary compiling th
 """
 from core.d64_words import D64, D64_ONE, D64_ZERO, dw
 from core.env_switches import xprep_r3
-from core.fn_entry_kit import FnArray, FnIntPtr, fn_array, fn_numbers
+from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, fn_array, fn_numbers
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.resample_index_map import RESAMPLE_KIND_PERM_PAIRINGS, resample_key
@@ -57,7 +57,8 @@ comptime _Q_SIZE_COUNT = 54
 comptime _Q_SEED = 55
 comptime _Q_SEED_GIVEN = 56
 
-#: random_table.rvs: the most observations a table holds, the most int words a batch of rearrangements holds, and the most cells one
+comptime _PATEFIELD = 1.0
+#: random_table.rvs: the most observations a shuffled table holds, the most int words a batch of rearrangements holds, and the most cells one
 #: call answers
 comptime _MOST_TOTAL = 1 << 24
 comptime _BATCH_WORDS = 1 << 25
@@ -170,7 +171,7 @@ def _margin(x: FnArray, name: String, mut upto: List[Int]) raises -> List[D64]:
     return words^
 
 
-def _random_table(method: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _random_table(method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """pmf (0), logpmf (1), mean (2), rvs (3) of the tables with the margins row and col, every pairing of the observations' rows and
     columns equally likely."""
     var upto_r = List[Int]()
@@ -231,9 +232,17 @@ def _random_table(method: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var total: List[D64] = [dw(Float64(n))]
         var totalw = _words(prog, total)
         prep_program_stage(prog.program, SN_TABLE_MEAN, r * c, rowsw, colsw, c, totalw, o)
+    elif f[unsafe_offset=0] == _PATEFIELD:
+        if n > 9007199254740992:
+            raise Error("ValueError: random_table.rvs: a table of at most 9007199254740992 observations is drawn, got " + String(n))
+        var rowsw = _words(prog, row)
+        var colsw = _words(prog, col)
+        var seeds: List[D64] = [_seed_of(q, "random_table.rvs")]
+        prep_program_stage(prog.program, SN_TABLE_DRAW, points, -1, rowsw, colsw, 0, r, c, _words(prog, seeds), o)
     else:
         if n > _MOST_TOTAL:
-            raise Error("ValueError: random_table.rvs: a table of at most " + String(_MOST_TOTAL) + " observations is drawn, got " + String(n))
+            raise Error("ValueError: random_table.rvs: a table of at most " + String(_MOST_TOTAL) + " observations is drawn by "
+                        + "method='boyett', got " + String(n) + "; 'patefield' has no such bound")
         var seedw = seed_words(prog, resample_key(_seed_of(q, "random_table.rvs"), RESAMPLE_KIND_PERM_PAIRINGS))
         var uptor = prog.put_ints(upto_r)
         var uptoc = prog.put_ints(upto_c)
@@ -277,7 +286,7 @@ def stats_joint_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         if operation < 5:
             _nig(operation, r.a, r.q, result)
         else:
-            _random_table(operation - 5, r.a, r.q, result)
+            _random_table(operation - 5, r.a, r.q, r.f, result)
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
