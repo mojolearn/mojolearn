@@ -427,7 +427,9 @@ def _open[DEVICE: Bool](a: MutPointer[Int, MutUntrackedOrigin], q: MutPointer[In
         n, SfArray(a[unsafe_offset=0], q[unsafe_offset=1], [n, n]), SfArray(a[unsafe_offset=1], q[unsafe_offset=2], [n, n]),
         SfArray(a[unsafe_offset=2], q[unsafe_offset=3], [n, n]), q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6],
         f[0], f[1])
-    fn_lent[DType.float64](a[unsafe_offset=3], 1)[0] = made.norm()
+    var norm = fn_lent[DType.float64](a[unsafe_offset=3], 1)
+    norm[0] = made.norm()
+    # (nothing below raises: a refusal above ends `made`, and the memory taken here always has an owner)
     var owner = unsafe_alloc[ShiftOperator[DEVICE]](1)
     owner.unsafe_write(made^)
     return Int(owner)
@@ -452,9 +454,11 @@ def sparse_shift_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
             answer = _open[DEVICE](a, q, ff)
         else:
             var owner = _operator[DEVICE](q[unsafe_offset=0])
-            st_wait[DEVICE]()  # no launch reads the operator's words
-            owner.unsafe_deinit_pointee()
-            owner.unsafe_free()
+            try:
+                st_wait[DEVICE]()  # no launch reads the operator's words
+            finally:  # (a wait that fails is a queue that runs nothing more: the words are given back all the same)
+                owner.unsafe_deinit_pointee()
+                owner.unsafe_free()
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = answer
         return 0
     except error:

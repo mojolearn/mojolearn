@@ -19,7 +19,7 @@ from core.host_parallel import host_parallelize
 from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
 from core.sparse_admit import SPARSE_LAYOUT_BIT
-from decomposition.eig_general_run import GE_TPB, GeRun, _gid, _grid
+from decomposition.eig_general_run import GE_TPB, GeRun, _dfp, _dip, _gid, _grid
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from spectral.krylov_small import field_words, general_run
 from spectral.sparse_lent import lent_csr, lent_dense, operand_there
@@ -220,8 +220,8 @@ def take_columns[DEVICE: Bool](v: DenseWords[DEVICE], width: Int, n: Int, column
         var index = ctx.enqueue_create_buffer[DType.int32](k)
         ctx.enqueue_copy(dst_buf=index, src_ptr=columns.unsafe_ptr())
         var words = answer_words[DType.float32](ctx, dst, 2 * n * k, there)
-        ctx.enqueue_function[column_kernel](pv, index.unsafe_ptr(), words.unsafe_ptr(), Int64(n), Int64(k), Int64(width),
-                                            grid_dim=_grid(n * k), block_dim=GE_TPB)
+        ctx.enqueue_function[column_kernel](pv, _dip(index), _dfp(words), Int64(n), Int64(k), Int64(width), grid_dim=_grid(n * k),
+                                            block_dim=GE_TPB)
         answer_land(ctx, words, dst, 2 * n * k, there, MEMBER_F32)
         ctx.synchronize()
         _ = index^  # read and written by the launches the wait ended

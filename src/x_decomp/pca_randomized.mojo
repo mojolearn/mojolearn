@@ -1216,12 +1216,15 @@ def lanczos_range_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
     every new vector orthogonal to all before it. ncv = min(max(2 k + 1, 20), the smaller side), SciPy's rule: a basis as
     long as the smaller side is exact and is not restarted.
 
-    THE RESTART is the thick one, which in exact arithmetic is ARPACK's implicit restart with exact shifts (Wu and Simon,
-    SIAM J. Matrix Anal. Appl. 22 (2000) 602; for the bidiagonalization Baglama and Reichel, SIAM J. Sci. Comput. 27 (2005)
-    19, and Hernandez, Roman and Tomas, ETNA 31 (2008) 68): with B = P S Q^T the first ncv // 2 >= k columns of U P and V Q,
-    and after them the vector v that the next step would have taken. B is then S's part on its diagonal and
-    beta P[ncv - 1, i], the kept triplets' coupling to v, in the column after it; the steps go on from there. So the two
-    bases never hold more than ncv and ncv + 1 vectors.
+    THE RESTART is the standard thick-restart formulation, which in exact arithmetic is ARPACK's implicit restart with exact
+    shifts. It follows from the steps' own relations. After ncv of them, with v the vector the next step would have taken and
+    e the last unit vector,
+      A V = U B,   A^T U = V B^T + beta v e^T.
+    With B = P S Q^T this is, for the turned bases U P and V Q,
+      A (V Q) = (U P) S,   A^T (U P) = (V Q) S + beta v (e^T P),
+    so the first ncv // 2 >= k columns of U P and V Q, and v after the latter, satisfy the same two relations with S's part on
+    B's diagonal and beta P[ncv - 1, i], triplet i's coupling to v, in the column after it: the steps go on from there. The
+    two bases never hold more than ncv and ncv + 1 vectors.
 
     THE TEST, ARPACK's with the tol ** 2 that svds hands it for A^T A: the residual beta |P[ncv - 1, i]| of each wanted
     triplet is at most tol^2 s_i, or what float32's rounding leaves, 2^-20 of the largest singular value.

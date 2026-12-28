@@ -4,7 +4,7 @@
 """THE FILL-REDUCING COLUMN ORDERINGS OF A SPARSE LU (lane w786, 2026-12-23), under SciPy's `permc_spec` words:
 
   NATURAL        the columns as they are
-  MMD_ATA        multiple minimum degree on the graph of A^T A (Liu 1985)
+  MMD_ATA        multiple minimum degree on the graph of A^T A
   MMD_AT_PLUS_A  the same on the graph of A^T + A
   COLAMD         column approximate minimum degree (Davis, Gilbert, Larimore and Ng 2004)
 
@@ -13,8 +13,8 @@ A word runs the ordering it names. Without one (None) SciPy takes COLAMD; here t
 ONE ELIMINATION GAME, `_eliminated`: a graph is held as CLIQUES of columns. For A^T A the cliques are the rows of A (the
 product is never formed), for A^T + A its edges. Eliminating a column joins its cliques into one without it. EXACT, the
 minimum-degree words: a column's score is the true number of columns it shares a clique with, and every column of the
-least score that no elimination of the round touched is eliminated before the scores are made again (Liu's multiple
-elimination). Not EXACT, COLAMD: the score is COLAMD's bound, the sum of its cliques' sizes outside the last pivot's
+least score that no elimination of the round touched is eliminated before the scores are made again (the "multiple" of the
+words). Not EXACT, COLAMD: the score is COLAMD's bound, the sum of its cliques' sizes outside the last pivot's
 clique, one pivot a round, a clique inside the pivot's absorbed; rows with more than max(16, 10 sqrt(N)) entries are left
 out and columns with more go last. Both: a column left with the pivot's clique alone is eliminated with it, columns with
 the same cliques are one from then on, a tie goes to the column put on its list last (at the start, the lowest one).
@@ -47,7 +47,7 @@ comptime PERMC_MMD_AT_PLUS_A = 2
 comptime PERMC_COLAMD = 3
 #: no word of SciPy's: the ordering of a factorization that is solved with many times (decomposition/sparse_shift_run.mojo).
 #: COLAMD's graph and its dense rows and columns, the EXACT game, and a round takes every column up to twice the least
-#: score that no elimination of the round touched (the tolerance of Liu's multiple elimination, 1985, there `delta`). A
+#: score that no elimination of the round touched (a rule of this library: a tolerance on multiple elimination). A
 #: word that takes the least score alone peels a chain from its end, so a tridiagonal matrix of n rows has a tree of n
 #: levels and a solve n launches; here a round takes every second supernode and the tree has about log2 n
 comptime PERMC_SHALLOW = 4

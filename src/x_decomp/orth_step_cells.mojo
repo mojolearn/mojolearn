@@ -12,6 +12,15 @@ OS_RUN partial sums a group; the groups. An element takes the basis' rows ascend
 operand and result goes through `ftz`. A vector of at most OS_RUN^2 elements has one group, whose sum is then the total
 whichever launch adds it up (0 + x is x: no sum that starts from zero is -0).
 
+HOW ORTHOGONAL. This is classical Gram-Schmidt: every coefficient of a pass is taken of the same vector, which is what makes a
+pass one product. Once, it loses orthogonality with the square of the basis' condition; it is taken TWICE, always. Let m be
+the rows, u = 2^-24, and k the part of |v| that one pass leaves in the span by rounding: k = O(sqrt(m) c u), c the error of
+one coefficient in u (at most 2 OS_RUN + the groups, a few in practice). The first pass leaves r1 with |Q r1| <= k |v|, the
+second r2 with |Q r2| <= k |r1|, and |r1|^2 <= |r2|^2 + (k |v|)^2. A vector is kept only when |r2| > 2^-20 top = 16 u top
+(THE LENGTH), and in the bidiagonalization |v|^2 is the sum of the squares of two of B's words, at most 2 top^2. So the unit
+vector r2 / |r2| has a part in the span of at most k sqrt(1 + (sqrt(2) k / (16 u))^2): k itself, but for a factor below 1.4
+while k <= 11 u. A third pass would gain nothing, and one pass alone would leave up to k |v| / |r2|, 2^20 k at the threshold.
+
 THE LENGTH. The largest length so far, `level`, decides what a length is worth: at most OS_ATTAIN of the largest is what
 rounding leaves of a vector inside the basis' span, and stands as an exact 0, whose vector is zero. A NaN stays one.
 
