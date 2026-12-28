@@ -604,7 +604,7 @@ def _drift_extra(slot: _Slot, route: DeviceRoute, pos: List[Float32], raw: List[
 
 struct _KrigeStats(Movable):
     """The cross-validation statistics of one fit, made before the state takes the fit: the kept points' three lists,
-    Q1, Q2 and cR, and the factor they were read from (`m` its drift columns, -1 without one)."""
+    Q1, Q2, cR and the kept points' number, and the factor they were read from (`m` its drift columns, -1 without one)."""
     var delta: List[Float32]
     var sigma: List[Float32]
     var epsilon: List[Float32]
@@ -616,7 +616,7 @@ struct _KrigeStats(Movable):
         self.delta = List[Float32]()
         self.sigma = List[Float32]()
         self.epsilon = List[Float32]()
-        self.q = [Float32(0.0), Float32(0.0), Float32(0.0)]
+        self.q = [Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0)]
         self.m = -1
         self.factor = _KrigeFactor()
 
@@ -641,7 +641,7 @@ def _krige_statistics(slot: _Slot, route: DeviceRoute, model: ModelWords, pos: L
     """PyKrige's enable_statistics (`_find_statistics`): every data point after the first kriged from those before it,
     by ordinary kriging whatever the drift (simple kriging for SimpleKriging), its delta, sigma and epsilon kept where
     sigma is not 0, and Q1, Q2 and cR. From the data covariance's one factor; for a great-circle distance, 'hole-effect'
-    and the pseudo-inverse from each point's own system. `pos` and `z` the new fit's; of the state only its settings are
+    and the pseudo-inverse from one elimination that holds every point's system. `pos` and `z` the new fit's; of the state only its settings are
     read, so a refusal here leaves the fit it holds. Once per fit or restore, only when asked."""
     var made = _KrigeStats()
     var m = 0 if slot[].kk == GEO_SIMPLE else 1
@@ -651,19 +651,21 @@ def _krige_statistics(slot: _Slot, route: DeviceRoute, model: ModelWords, pos: L
     if flags == 0:
         _krige_factor(made.factor, route, model, slot[].d, m, pos, z, List[Float32](length=n, fill=Float32(1.0)), n, who)
         made.m = m
-    var held = List[Float32](length=3 * n, fill=Float32(0.0))  # delta, sigma, epsilon
-    var at = Int(held.unsafe_ptr())
+    made.delta = List[Float32](length=n, fill=Float32(0.0))
+    made.sigma = List[Float32](length=n, fill=Float32(0.0))
+    made.epsilon = List[Float32](length=n, fill=Float32(0.0))
     var status = List[Int32](length=n, fill=Int32(0))
     _run(route, StatsRequest(n, slot[].d, Int(pos.unsafe_ptr()), Int(z.unsafe_ptr()), m, model.copy(), flags,
                              Int(made.factor.lmat.unsafe_ptr()), Int(made.factor.gr.unsafe_ptr()),
-                             Int(made.factor.beta.unsafe_ptr()), at, at + 4 * n, at + 8 * n, Int(made.q.unsafe_ptr()),
+                             Int(made.factor.beta.unsafe_ptr()), Int(made.delta.unsafe_ptr()),
+                             Int(made.sigma.unsafe_ptr()), Int(made.epsilon.unsafe_ptr()), Int(made.q.unsafe_ptr()),
                              Int(status.unsafe_ptr())).write())
     geo_check_stat_status(status, who)
-    for i in range(n):  # the kept points, in order (a compaction of three short vectors)
-        if held[n + i] > Float32(0.0):
-            made.delta.append(held[i])
-            made.sigma.append(held[n + i])
-            made.epsilon.append(held[2 * n + i])
+    # the kept points come back first and in order; the lists end with the last of them
+    var kept = Int(made.q[3])
+    made.delta.resize(kept, Float32(0.0))
+    made.sigma.resize(kept, Float32(0.0))
+    made.epsilon.resize(kept, Float32(0.0))
     return made^
 
 

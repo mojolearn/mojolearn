@@ -29,7 +29,9 @@ from geostat.items import (
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
     models_of, MODELS_COVARIANCE, MODELS_PERIODIC, MODELS_UNBOUNDED, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
     local_general_item, GEO_SPHERE, any_sill, pinv_scale_item, pinv_cell_item, stat_factor_item,
-    stat_general_item, stat_scale_item, stat_sum_item, stat_finish_item, drift_wells_item, drift_external_item,
+    stat_merges, stat_border, stat_same_item, stat_cell_item, stat_wave_first, stat_wave_pairs, stat_turn_item,
+    stat_turn_cell, stat_left_item, stat_parts, stat_part_item, stat_keep_item,
+    stat_scale_item, stat_sum_item, stat_finish_item, drift_wells_item, drift_external_item,
 )
 from geostat.fit import fit_item, fit_words
 
@@ -697,8 +699,9 @@ struct PinvRequest(Copyable, Movable):
 struct StatsRequest(Copyable, Movable):
     """PyKrige's cross-validation statistics of n points with values z (minus the mean for simple kriging). m 1 is
     ordinary kriging, 0 simple. `route` 0: from a FactorRequest's outputs l, gr and beta of the same m; else
-    (geostat/items.mojo GEO_*) one system a point, l, gr and beta not read. out: delta, sigma and epsilon (n each; 0 at
-    a point left out, whose sigma is 0), q (3 floats: Q1, Q2, cR), status (n int32)."""
+    (geostat/items.mojo GEO_*) one elimination of the bordered matrix, l, gr and beta not read. out: q (4 floats: Q1,
+    Q2, cR and N, the kept points), delta, sigma and epsilon (room for n each: the N kept points', in the points' order;
+    the words after them are not set), status (n int32)."""
     var n: Int
     var d: Int
     var pos: Int
@@ -823,11 +826,6 @@ def routed(var w: Words, route: Int) -> Words:
 def route_word(mut r: WordReader) raises -> Int:
     """The general route's flags of a request just read, 0 when it carries none."""
     return r.int() if r.at < r.count else 0
-
-
-def stat_words(n: Int, m: Int) -> Int:
-    """The workspace words of one point's own system in the statistics (at most n - 1 points and the drift)."""
-    return local_general_words(max(n - 1, 1), m)
 
 
 def prep_angle(angle: Float32) -> Tuple[Float32, Float32]:
@@ -1014,7 +1012,8 @@ def pinv_host(q: PinvRequest) raises:
 
 
 def stats_host(q: StatsRequest) raises:
-    """The cross-validation statistics: one point an item, from the factor or from the point's own system."""
+    """The cross-validation statistics: one point an item from the factor, or the general route's one elimination
+    (geostat/items.mojo): a wave's rotations across the cores, each with its two rows' cells."""
     var n = q.n
     var d = q.d
     var m = q.m
@@ -1026,10 +1025,17 @@ def stats_host(q: StatsRequest) raises:
     var route = q.route
     var p_pos = fp(q.pos)
     var p_z = fp(q.z)
-    var p_delta = fp(q.delta)
-    var p_sigma = fp(q.sigma)
-    var p_eps = fp(q.epsilon)
     var p_st = ip(q.status)
+    # every point's delta, sigma, epsilon, epsilon^2, log sigma^2 and kept word, then the sums' parts and the sums
+    var held = List[Float32](length=6 * n + 4 * stat_parts(n) + 4, fill=Float32(0.0))
+    var p_delta = fp(Int(held.unsafe_ptr()))
+    var p_sigma = p_delta.unsafe_offset(n)
+    var p_eps = p_sigma.unsafe_offset(n)
+    var p_sq = p_eps.unsafe_offset(n)
+    var p_logs = p_sq.unsafe_offset(n)
+    var p_kept = p_logs.unsafe_offset(n)
+    var p_parts = p_kept.unsafe_offset(n)
+    var p_sums = p_parts.unsafe_offset(4 * stat_parts(n))
     if route == 0:
         var p_l = fp(q.l)
         var p_gr = fp(q.gr)
@@ -1042,39 +1048,76 @@ def stats_host(q: StatsRequest) raises:
 
         _items(_point, n, n * n * (d + 6))
     else:
-        var ones = List[Float32](length=n, fill=Float32(1.0))
-        var p_ones = fp(Int(ones.unsafe_ptr()))
-        var words = stat_words(n, m)
-        var ints = 2 * n + m
+        var w = n + m
+        var ld = w + 1
+        var merge = stat_merges(route, nugget)
+        var border = stat_border(kind, nu, psill, nugget)
+        # the matrix, then each point's step and each row's product, diagonal and last cell
+        var work = List[Float32](length=w * ld + n + 3 * w, fill=Float32(0.0))
+        var same = List[Int32](length=n, fill=Int32(-1))
+        var p_a = fp(Int(work.unsafe_ptr()))
+        var p_step = p_a.unsafe_offset(w * ld)
+        var p_turned = p_step.unsafe_offset(n)
+        var p_diag = p_turned.unsafe_offset(w)
+        var p_last = p_diag.unsafe_offset(w)
+        var p_same = ip(Int(same.unsafe_ptr()))
 
-        def _solve(i: Int) {imm n, imm d, imm m, imm kind, imm nu, imm psill, imm rng, imm nugget, imm route, imm p_pos,
-                            imm p_z, imm p_ones, imm p_delta, imm p_sigma, imm p_st, imm words, imm ints}:
-            # the workspace, then the point's estimate and variance
-            var ws = List[Float32](length=words + 2, fill=Float32(0.0))
-            var idx = List[Int32](length=ints, fill=Int32(0))
-            var p_ws = fp(Int(ws.unsafe_ptr()))
-            var p_est = p_ws.unsafe_offset(words)
-            stat_general_item(0, i, p_pos, p_z, p_ones, d, m, kind, nu, psill, rng, nugget, words, ints,
-                              ip(Int(idx.unsafe_ptr())), p_ws, p_est, p_est.unsafe_offset(1), p_delta, p_sigma, p_st,
-                              route)
-            _ = len(ws)
-            _ = len(idx)
+        def _same(i: Int) {imm m, imm p_pos, imm p_z, imm d, imm route, imm p_same, imm p_step, imm p_turned}:
+            stat_same_item(i, m, p_pos, p_z, d, route, p_same, p_step, p_turned)
 
-        host_parallelize(_solve, n, n * words * (n + 16) // 4)
-        _ = len(ones)
-    var held = List[Float32](length=3 * n + 4, fill=Float32(0.0))
-    var p_sq = fp(Int(held.unsafe_ptr()))
-    var p_logs = p_sq.unsafe_offset(n)
-    var p_kept = p_logs.unsafe_offset(n)
-    var p_sums = p_kept.unsafe_offset(n)
+        _items(_same, n, n * n * (d + 8))
+
+        def _cell(t: Int) {imm p_pos, imm p_z, imm n, imm d, imm m, imm kind, imm nu, imm psill, imm rng, imm nugget,
+                           imm border, imm merge, imm p_same, imm p_step, imm p_a, imm route}:
+            stat_cell_item(t, p_pos, p_z, n, d, m, kind, nu, psill, rng, nugget, border, merge, p_same, p_step, p_a, route)
+
+        _items(_cell, w * ld, w * ld * (d + 8))
+        for t in range(1, 2 * w - 2):  # driver-loop: over the waves of the elimination
+            var wave = t
+            var first = stat_wave_first(wave, w)
+            var pairs = stat_wave_pairs(wave, w)
+
+            def _turn(at: Int) {imm wave, imm first, imm m, imm ld, imm merge, imm p_same, imm p_a, imm p_turned,
+                                imm p_diag, imm p_last}:
+                var j = first + at
+                var k = wave - j
+                var turn = stat_turn_item(j, k, m, ld, merge, p_same, p_a, p_turned, p_diag, p_last)
+                var c = turn[0]
+                var s = turn[1]
+                for col in range(j, ld):
+                    stat_turn_cell(j, k, col, ld, c, s, p_a)
+
+            _items(_turn, pairs, pairs * (ld - first) * 6)
+
+        def _left(i: Int) {imm n, imm m, imm merge, imm nugget, imm p_same, imm p_a, imm p_turned, imm p_diag,
+                           imm p_last, imm p_delta, imm p_sigma, imm p_st, imm route}:
+            stat_left_item(i, n, m, merge, nugget, p_same, p_a, p_turned, p_diag, p_last, p_delta, p_sigma, p_st, route)
+
+        _items(_left, n, n * n)
+        _ = len(work)
+        _ = len(same)
 
     def _scale(i: Int) {imm p_delta, imm p_sigma, imm p_eps, imm p_sq, imm p_logs, imm p_kept}:
         stat_scale_item(i, p_delta, p_sigma, p_eps, p_sq, p_logs, p_kept)
 
     _items(_scale, n, n * 16)
-    for t in range(4):  # the four sums
-        stat_sum_item(t, p_eps, p_sq, p_logs, p_kept, n, p_sums)
+
+    def _part(t: Int) {imm p_eps, imm p_sq, imm p_logs, imm p_kept, imm n, imm p_parts}:
+        stat_part_item(t, p_eps, p_sq, p_logs, p_kept, n, p_parts)
+
+    _items(_part, 4 * stat_parts(n), 4 * n)
+    for t in range(4):  # the four sums from their parts
+        stat_sum_item(t, p_parts, n, p_sums)
     stat_finish_item(p_sums, fp(q.q))
+    var k_delta = fp(q.delta)
+    var k_sigma = fp(q.sigma)
+    var k_eps = fp(q.epsilon)
+
+    def _keep(i: Int) {imm n, imm p_parts, imm p_kept, imm p_delta, imm p_sigma, imm p_eps, imm k_delta, imm k_sigma,
+                       imm k_eps}:
+        stat_keep_item(i, n, p_parts, p_kept, p_delta, p_sigma, p_eps, k_delta, k_sigma, k_eps)
+
+    _items(_keep, n, n * min(n, 1024) // 2)
     _ = len(held)
 
 
