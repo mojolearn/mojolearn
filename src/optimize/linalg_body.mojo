@@ -86,6 +86,19 @@ def opt_dot(a: PF, b: PF, n: Int) -> Float32:
 
 
 @always_inline
+def opt_norm2(v: PF, n: Int) -> Float32:
+    """sqrt(v . v)."""
+    return opt_sqrt(opt_dot(v, v, n))
+
+
+@always_inline
+def opt_copy(dst: PF, src: PF, n: Int):
+    """dst[0 : n] = src[0 : n]."""
+    for j in range(n):  # small-loop(over the words of one small vector)
+        dst[unsafe_offset=j] = src[unsafe_offset=j]
+
+
+@always_inline
 def opt_dot_strided(a: PF, sa: Int, b: PF, n: Int) -> Float32:
     """sum_i a_{i*sa} b_i, ascending (a column of a row-major matrix against a vector)."""
     var acc = Float32(0)

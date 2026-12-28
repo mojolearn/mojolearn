@@ -28,7 +28,7 @@ from x_cluster.spectral_df64 import (
     sd_zero, sd_label_abs_row, cq_apply_col, cq_chunk_max, cq_colnorm_cell, cq_gather_cell, cq_pivot_step,
     cq_raise_status,
 )
-from x_decomp.jacobi2 import dev_barrier
+from core.block_barrier import team_barrier as dev_barrier
 from x_decomp.ff import FF, ff_sqrt
 from x_decomp.ops import FP, IP
 

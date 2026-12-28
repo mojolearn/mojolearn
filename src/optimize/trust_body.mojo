@@ -42,7 +42,8 @@ from optimize.linalg_body import (
     PF, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_matvec, opt_is_nan, opt_cholesky_upto,
     opt_backward_solve_ld, opt_cholesky_solve,
 )
-from optimize.min_methods_body import _fg, _copy, _axpy, _finish, _has_nan, WOLFE_NOISE, GRAD_NOISE
+from optimize.linalg_body import opt_copy as _copy, opt_norm2 as _norm
+from optimize.min_methods_body import _fg, _axpy, _finish, _has_nan, WOLFE_NOISE, GRAD_NOISE
 from optimize.difference_body import HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT, difference_gradients, hessian_along
 from optimize.kept_body import kept_learn, kept_point, kept_unit
 from optimize.objective_body import opt_hessian_product
@@ -72,11 +73,6 @@ def opt_trust_scratch(n: Int, m: Int) -> Int:
 def opt_trust_kept_scratch(n: Int, m: Int) -> Int:
     """`opt_trust_scratch`, then what HOW_KEPT holds: the matrix and three n-vectors."""
     return opt_trust_scratch(n, m) + n * n + 3 * n
-
-
-@always_inline
-def _norm(v: PF, n: Int) -> Float32:
-    return opt_sqrt(opt_dot(v, v, n))
 
 
 @always_inline

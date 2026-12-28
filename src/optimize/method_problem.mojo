@@ -8,8 +8,9 @@ optimize/trust_body.mojo; trust-constr in optimize/trust_constr_body.mojo (lane 
 min_methods_body.mojo, which the other two files read)."""
 from optimize.difference_body import HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT
 from optimize.linalg_body import PF, PI
+from optimize.linalg_body import opt_copy as _copy
 from optimize.min_methods_body import (
-    _copy, _opt_bfgs, _opt_cg, _opt_newton_cg, _opt_powell, _opt_tnc, opt_line_scratch, opt_newton_kept_scratch,
+    _opt_bfgs, _opt_cg, _opt_newton_cg, _opt_powell, _opt_tnc, opt_line_scratch, opt_newton_kept_scratch,
 )
 from optimize.trust_body import opt_trust_kept_scratch, opt_trust_region, opt_trust_scratch
 from optimize.trust_constr_body import opt_trust_constr, opt_trust_constr_scratch

@@ -6,10 +6,8 @@ cgr4-device-optim-bgmm): one thread per cell for every step, one block per
 component for the Cholesky. GPU binding only (the host column walks the same
 cells in `bgmm_host_step`)."""
 from max.gpu import block_dim, block_idx, thread_idx
-from std.sys import llvm_intrinsic
-from std.sys.info import is_apple_gpu
+from core.block_barrier import team_barrier as _bg_barrier
 from max.gpu.host import DeviceContext
-from max.gpu.sync import barrier
 
 from x_cluster.bodies import FPtr
 from x_cluster.bgmm_device import (
@@ -23,17 +21,6 @@ from x_cluster.bgmm_device import (
 )
 
 comptime BG_TPB = 128
-
-
-@always_inline
-def _bg_barrier():
-    """A block barrier that also orders DEVICE memory: on Apple
-    `air.wg.barrier(3, 1)` (`barrier()` there orders threadgroup memory
-    only; x_decomp/jacobi2.mojo `dev_barrier`), `barrier()` elsewhere."""
-    comptime if is_apple_gpu():
-        llvm_intrinsic["llvm.air.wg.barrier", NoneType](Int32(3), Int32(1))
-    else:
-        barrier()
 
 
 def bgmm_cell_kernel(

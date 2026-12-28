@@ -145,9 +145,7 @@ row of `A` sits in row `n-1` (lower arm). Then (`:60-118`):
 
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from max.gpu.sync import barrier
-from std.sys import llvm_intrinsic
-from std.sys.info import is_apple_gpu
+from core.block_barrier import team_barrier
 
 from cholesky.logdet_fold import logdet_blocks, logdet_pair, sqsum_part
 
@@ -251,10 +249,7 @@ def r1_dot_tree_kernel(
                 parts.unsafe_store(dst + i, logdet_pair(parts.unsafe_load(src + 2 * i), parts.unsafe_load(src + 2 * i + 1)))
             else:
                 parts.unsafe_store(dst + i, parts.unsafe_load(src + cur - 1))
-        comptime if is_apple_gpu():
-            llvm_intrinsic["llvm.air.wg.barrier", NoneType](Int32(3), Int32(1))
-        else:
-            barrier()
+        team_barrier()
         var s2 = src
         src = dst
         dst = s2

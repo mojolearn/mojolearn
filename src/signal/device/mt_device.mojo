@@ -39,7 +39,7 @@ from signal.multitaper import (
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 # (the adaptive block shares its words through the device's memory, which Metal's plain barrier does not order)
-from x_decomp.jacobi2 import dev_barrier as barrier
+from core.block_barrier import team_barrier as barrier
 from core.pinned_reduce import pinned_block_max
 from signal.host.mt_host import MtRequest, MT_OUTPUT_FTEST, mt_select
 from x_fft.fft_plan import FftPass

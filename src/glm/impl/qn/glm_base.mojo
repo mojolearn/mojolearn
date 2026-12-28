@@ -88,8 +88,7 @@ from glm.impl.qn.glm_linear import (
 )
 from glm.impl.qn.glm_logistic import logistic_loss_dz_kernel
 from glm.impl.qn.loss_words import qn_row_loss, qn_row_lz  # the one-target losses, both columns'
-from std.sys import llvm_intrinsic
-from std.sys.info import is_apple_gpu
+from core.block_barrier import team_barrier
 from max.gpu.sync import barrier
 # TOMBSTONE: MOJOLEARN_QN_FAST_GRID_SUMS (DROPPED-noise) deleted 2026-10-03 by 5f1e86fd0; code recoverable at 5f1e86fd0^.
 # Restore: git apply experiments/removed/MOJOLEARN_QN_FAST_GRID_SUMS.patch; record in docs/TOMBSTONES.md.
@@ -348,17 +347,6 @@ def qn_blocks_applies(d: Int, c: Int) -> Bool:
     return False
 
 
-@always_inline
-def _qnb_barrier():
-    """A block barrier that also orders DEVICE memory (Apple's `barrier()`
-    orders threadgroup memory only; x_linear/team.mojo `team_barrier`)."""
-    comptime if is_apple_gpu():
-        # Match the stdlib intrinsic declaration; retain both memory fences.
-        llvm_intrinsic["llvm.air.wg.barrier", NoneType](Int32(3), Int32(1))
-    else:
-        barrier()
-
-
 def qn_block_eval_kernel(
     x: MutPointer[Float32, MutAnyOrigin],
     y: MutPointer[Float32, MutAnyOrigin],
@@ -398,7 +386,7 @@ def qn_block_eval_kernel(
         loss_terms.unsafe_store(i, lt * normalization)
         z.unsafe_store(i, dz)
         i += QNB_TPB
-    _qnb_barrier()
+    team_barrier()
     var cells = d + 2
     if tid < cells:
         var acc = Float32(0.0)

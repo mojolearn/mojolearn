@@ -60,8 +60,7 @@ calls `barrier()`, and an atomic fence made Metal refuse the pipeline
 from x_decomp.cells import svd_rotation_significant
 from max.gpu import thread_idx
 from std.memory import stack_allocation
-from std.sys import llvm_intrinsic
-from std.sys.info import is_apple_gpu
+from core.block_barrier import team_barrier as dev_barrier  # orders DEVICE memory too
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
@@ -81,16 +80,6 @@ comptime J2_U = 4
 comptime S2_R = JACOBI_TPB
 """Fold lanes of the one-sided SVD (the fold width, SVD_TPB)."""
 comptime S2_V = J2_TPB - S2_R
-
-
-@always_inline
-def dev_barrier():
-    """A block barrier that also orders DEVICE memory (x_linear/team.mojo
-    `team_barrier`'s mem flags, the stdlib's `llvm_intrinsic` spelling)."""
-    comptime if is_apple_gpu():
-        llvm_intrinsic["llvm.air.wg.barrier", NoneType](Int32(3), Int32(1))
-    else:
-        barrier()
 
 
 @always_inline
