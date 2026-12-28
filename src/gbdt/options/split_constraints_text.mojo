@@ -30,6 +30,17 @@ THE FORMAT is decimal integers separated by one space:
         (zeros are not sent)
     G   the number of interaction groups; each is its size and its features
 
+and, only from a request that sets one of them (lane w1074), three more:
+
+    T Q S
+
+    T   monotone_constraints_method: 0 'basic', 1 'intermediate', 2 'advanced'
+    Q   rsm, the decimal of its Float64 bits (1.0 where nothing is drawn)
+    S   the fit's seed, which keys the draw
+
+A string that ends after its groups is 'basic' with no draw: the string every
+other request has always sent.
+
 Features are the caller's column indices. No launch, no device state, no
 Python; a few dozen integers once per fit, so there is nothing to split
 across cores.
@@ -129,6 +140,17 @@ def split_constraints_of_text(text: String, n_features: Int) raises -> TSplitCon
                 )
             spec.group_features.append(feature)
         spec.group_offsets.append(len(spec.group_features))
+    if at + 3 == count:
+        # (lane w1074) T Q S (the module note): once per fit
+        var method = values[at]
+        if method < 0 or method > 2:
+            raise Error("gbdt_fit: unknown monotone_constraints_method code " + String(method))
+        spec.monotone_method = method
+        spec.rsm = _float_of_bits(values[at + 1])
+        if not (spec.rsm > 0.0 and spec.rsm <= 1.0):
+            raise Error("rsm must be a number in (0, 1]")
+        spec.draw_seed = UInt64(values[at + 2])
+        at += 3
     if at != count:
         raise Error("gbdt_fit: the split-constraints string has trailing values")
     return spec^
@@ -263,6 +285,9 @@ def split_constraints_on_columns(
     moved.reg_alpha = spec.reg_alpha
     moved.max_delta_step = spec.max_delta_step
     moved.monotone_penalty = spec.monotone_penalty
+    moved.monotone_method = spec.monotone_method
+    moved.rsm = spec.rsm
+    moved.draw_seed = spec.draw_seed
     if spec.group_count() > 0 and has_ctr:
         _ctr_groups_on_columns(
             spec, column_feature, n_features, ctr_column, ctr_feature, moved

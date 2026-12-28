@@ -308,6 +308,24 @@ struct TSplitConstraints(Copyable, Movable):
     its gradient sum times its bounded value. Lossguide with an L2 score only;
     none of the three scalars above."""
 
+    var monotone_method: Int
+    """(lane w1074) LightGBM's `monotone_constraints_method` by its code
+    (`gbdt/options/split_constraints_request.mojo` MONOTONE_METHOD_*): 0
+    'basic' (the mid-point of a split's two values bounds its sides, and no
+    other leaf), 1 'intermediate' (each side is bounded by the other's value,
+    and the leaves next to the split across an earlier constrained split are
+    bounded again and scored again), 2 'advanced' (those bounds held for each
+    threshold of each feature). Read with `monotone` only."""
+
+    var rsm: Float64
+    """(lane w1074) CatBoost's `rsm`: the share of the features with borders
+    drawn anew, without replacement, at each split selection (each leaf of a
+    Depthwise or Lossguide tree). 1 draws nothing."""
+
+    var draw_seed: UInt64
+    """The fit's seed, which with the tree, the leaf's depth and the leaf's
+    id keys that draw (`split_feature_draw.mojo`)."""
+
     def __init__(out self):
         self.rows_rule = False
         self.monotone = List[Int32]()
@@ -316,6 +334,9 @@ struct TSplitConstraints(Copyable, Movable):
         self.reg_alpha = Float32(0.0)
         self.max_delta_step = Float32(0.0)
         self.monotone_penalty = Float32(0.0)
+        self.monotone_method = 0
+        self.rsm = 1.0
+        self.draw_seed = UInt64(0)
 
     def has_monotone(self) -> Bool:
         return len(self.monotone) > 0
@@ -323,10 +344,33 @@ struct TSplitConstraints(Copyable, Movable):
     def group_count(self) -> Int:
         return len(self.group_offsets) - 1 if len(self.group_offsets) > 0 else 0
 
+    def draws(self) -> Bool:
+        """Whether features are drawn at each split selection."""
+        return self.rsm < 1.0
+
+    def refreshes(self) -> Bool:
+        """Whether a split bounds leaves other than its own two sides
+        ('intermediate' and 'advanced'): then one leaf splits a round, and
+        the leaves it bounds are scored again before the next."""
+        return self.monotone_method != 0 and self.has_monotone()
+
+    def draw_only(self) -> Bool:
+        """Whether the draw is all the spec asks: no value bound, no allowed
+        set, no L1 penalty and no step limit. Such a fit takes the constrained
+        search for its per-leaf feature rows and nothing else of it: every
+        loss the non-symmetric learner has, and its own leaf estimate."""
+        return (
+            self.draws()
+            and not self.has_monotone()
+            and self.group_count() == 0
+            and not (self.reg_alpha > Float32(0.0))
+            and not (self.max_delta_step > Float32(0.0))
+        )
+
     def shapes_tree(self) -> Bool:
-        """Whether per-leaf state (value bounds, allowed-feature sets)
-        propagates down the tree."""
-        return self.has_monotone() or self.group_count() > 0
+        """Whether per-leaf state (value bounds, allowed-feature sets, drawn
+        features) propagates down the tree."""
+        return self.has_monotone() or self.group_count() > 0 or self.draws()
 
     def check(self, n_features: Int) raises:
         """Refuse a spec the searcher cannot honor, by name."""
@@ -339,6 +383,13 @@ struct TSplitConstraints(Copyable, Movable):
             raise Error("max_delta_step must be finite (0 or below is no limit)")
         if not isfinite(Float64(self.monotone_penalty)) or self.monotone_penalty < Float32(0.0):
             raise Error("monotone_penalty must be finite and nonnegative")
+        if self.monotone_method < 0 or self.monotone_method > 2:
+            raise Error(
+                "monotone_constraints_method must be 'basic', 'intermediate'"
+                " or 'advanced'"
+            )
+        if not (self.rsm > 0.0 and self.rsm <= 1.0):
+            raise Error("rsm must be a number in (0, 1]")
         if len(self.monotone) > 0 and len(self.monotone) != n_features:
             raise Error(
                 String("monotone_constraints holds ")
@@ -384,6 +435,11 @@ struct TSplitConstraints(Copyable, Movable):
                 "the bounded search of HistGradientBoosting takes no"
                 " reg_alpha, max_delta_step or monotone_penalty"
             )
+        if self.draws() or self.monotone_method != 0:
+            raise Error(
+                "the bounded search of HistGradientBoosting takes no rsm and"
+                " no monotone_constraints_method"
+            )
 
     def check_fit(
         self,
@@ -422,6 +478,17 @@ struct TSplitConstraints(Copyable, Movable):
         CTR-encoded categorical feature never reaches here
         (`split_constraints_on_columns` refuses it)."""
         self.check(n_features)
+        if self.draw_only():
+            # (lane w1074) rsm alone: the search's per-leaf feature rows and
+            # nothing else of the constrained learner, so no rule below is
+            # asked but the grow policy (a symmetric tree has one split a
+            # level, and its search holds no row of features)
+            if not non_symmetric:
+                raise Error(
+                    "rsm below 1 draws features at each leaf's split and"
+                    " requires grow_policy Depthwise or Lossguide"
+                )
+            return
         if not non_symmetric:
             raise Error(
                 "monotone_constraints, interaction_constraints, reg_alpha and"

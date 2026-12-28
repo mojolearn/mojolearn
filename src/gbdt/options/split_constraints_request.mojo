@@ -15,6 +15,12 @@ comptime SPLIT_CONSTRAINTS_TEXT_VERSION = 1
 #: the same format, for a fit grown by scikit-learn's bounded search
 #: (`SplitConstraintsRequest.rows_rule`)
 comptime SPLIT_CONSTRAINTS_TEXT_ROWS_RULE = 2
+#: LightGBM's monotone_constraints_method (lane w1074): how a split on a
+#: constrained feature bounds the leaves (`leafwise_score_body.mojo`,
+#: "LIGHTGBM'S INTERMEDIATE AND ADVANCED METHODS")
+comptime MONOTONE_METHOD_BASIC = 0
+comptime MONOTONE_METHOD_INTERMEDIATE = 1
+comptime MONOTONE_METHOD_ADVANCED = 2
 
 
 struct SplitConstraintsRequest(Copyable, Movable):
@@ -37,6 +43,14 @@ struct SplitConstraintsRequest(Copyable, Movable):
     var monotone_signs: List[Int]
     var group_offsets: List[Int]
     var group_features: List[Int]
+    # (lane w1074) LightGBM's monotone_constraints_method as its code
+    # (MONOTONE_METHOD_*), read with monotone_constraints only
+    var monotone_method: Int
+    # (lane w1074) CatBoost's rsm: the share of the features drawn anew at
+    # each split selection; 1.0 draws nothing. `draw_seed` is the fit's seed,
+    # which keys the draws (`split_feature_draw.mojo`)
+    var rsm: Float64
+    var draw_seed: Int
 
     def __init__(out self):
         self.rows_rule = False
@@ -48,18 +62,41 @@ struct SplitConstraintsRequest(Copyable, Movable):
         self.monotone_signs = List[Int]()
         self.group_offsets = List[Int]()
         self.group_features = List[Int]()
+        self.monotone_method = MONOTONE_METHOD_BASIC
+        self.rsm = 1.0
+        self.draw_seed = 0
 
     def group_count(self) -> Int:
         return len(self.group_offsets) - 1 if len(self.group_offsets) > 0 else 0
 
-    def active(self) -> Bool:
-        """Whether the fit carries any constraint (else no string is sent
-        and the fit is the unconstrained one)."""
+    def draws(self) -> Bool:
+        """Whether the fit draws features at each split selection."""
+        return self.rsm < 1.0
+
+    def constrains(self) -> Bool:
+        """Whether the fit carries a constraint proper (a value bound, an
+        allowed set, the L1 penalty or the step limit): what `active` was
+        before a draw could make a request active too."""
         return (
             self.reg_alpha > 0.0
             or self.max_delta_step > 0.0
             or len(self.monotone_features) > 0
             or self.group_count() > 0
+        )
+
+    def active(self) -> Bool:
+        """Whether the fit sends a request string (else none is sent and the
+        fit is the unconstrained one): a constraint, or the draw."""
+        return self.constrains() or self.draws()
+
+    def has_tail(self) -> Bool:
+        """Whether the string carries the three words after the groups (the
+        method, the draw's share and its seed): only a request that sets one
+        of them writes them, so every other request's string is the string it
+        was."""
+        return self.draws() or (
+            self.monotone_method != MONOTONE_METHOD_BASIC
+            and len(self.monotone_features) > 0
         )
 
 
@@ -91,6 +128,12 @@ def split_constraints_text(request: SplitConstraintsRequest) -> String:
         text += " " + String(last - first)
         for k in range(first, last):  # driver-loop: over one group's features
             text += " " + String(request.group_features[k])
+    if request.has_tail():
+        # (lane w1074) T Q S: the method's code, the draw's share by its
+        # Float64 bits, the fit's seed
+        text += " " + String(request.monotone_method)
+        text += " " + _bits_text(request.rsm)
+        text += " " + String(request.draw_seed)
     return text^
 
 

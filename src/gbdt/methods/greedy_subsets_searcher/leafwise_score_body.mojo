@@ -541,7 +541,44 @@ def constrained_candidate_gain[score_function: Int, normalize: Bool](
     the two child values under the leaf's bounds (rule 1), the monotone order
     (rule 3; `rejected` when it breaks), the calcer at those values (rule 4),
     the shared tail (`leafwise_finish_gain`), the leaf's gain factor on a
-    constrained feature when the gain is positive (rule 6)."""
+    constrained feature when the gain is positive (rule 6). (The statements
+    are `constrained_candidate_gain_sided`'s, each side under the one pair.)"""
+    return constrained_candidate_gain_sided[score_function, normalize](
+        weight_left, weight_right, sum_left, part_stat, score_b, denum_sqr_b,
+        lambda_l2, reg_alpha, max_delta_step, lower, upper, lower, upper,
+        sign, mono_factor, score_std_dev, global_seed, feature_id,
+        feature_weight, rejected,
+    )
+
+
+@always_inline
+def constrained_candidate_gain_sided[score_function: Int, normalize: Bool](
+    weight_left: Float32,
+    weight_right: Float32,
+    sum_left: Float32,
+    part_stat: Float32,
+    score_b: Float32,
+    denum_sqr_b: Float32,
+    lambda_l2: Float32,
+    reg_alpha: Float32,
+    max_delta_step: Float32,
+    left_lower: Float32,
+    left_upper: Float32,
+    right_lower: Float32,
+    right_upper: Float32,
+    sign: Int32,
+    mono_factor: Float32,
+    score_std_dev: Float32,
+    global_seed: UInt64,
+    feature_id: Int,
+    feature_weight: Float32,
+    mut rejected: Bool,
+) -> Float32:
+    """`constrained_candidate_gain` with each side under its own bounds
+    (lane w1074): the one body of the candidate. 'basic' and 'intermediate'
+    hold both sides to the leaf's one pair; 'advanced' holds each side to the
+    bounds of the leaves next to it at this threshold (the section "LIGHTGBM'S
+    INTERMEDIATE AND ADVANCED METHODS" below)."""
     rejected = False
     var to_zero_part_split = (
         weight_left < Float32(1e-20) or weight_right < Float32(1e-20)
@@ -549,11 +586,11 @@ def constrained_candidate_gain[score_function: Int, normalize: Bool](
     var sum_right = ftz(part_stat - sum_left)
     var value_left = constrained_leaf_value[score_function, normalize](
         soft_threshold_l1(sum_left, reg_alpha), weight_left, lambda_l2,
-        max_delta_step, lower, upper,
+        max_delta_step, left_lower, left_upper,
     )
     var value_right = constrained_leaf_value[score_function, normalize](
         soft_threshold_l1(sum_right, reg_alpha), weight_right, lambda_l2,
-        max_delta_step, lower, upper,
+        max_delta_step, right_lower, right_upper,
     )
     if not monotone_split_admissible(sign, value_left, value_right):
         rejected = True
@@ -774,3 +811,198 @@ def monotone_gain_factor(penalty: Float32, depth: Int) -> Float32:
     for _ in range(depth - whole):  # driver-loop: over tree depth (exact halvings)
         series = series * Float64(0.5)
     return Float32(Float64(1.0) - series + Float64(1e-15))
+
+
+# ===========================================================================
+# LIGHTGBM'S INTERMEDIATE AND ADVANCED METHODS (lane w1074, 2026-12-28):
+# `monotone_constraints_method`, written once for the device
+# (`kernel/monotone_refresh.mojo`) and the host
+# (`gbdt/host/gbdt_oracle_depthwise.mojo`). The rule is LightGBM's as recorded
+# from its public documentation and `src/treelearner/monotone_constraints.hpp`
+# (behaviour facts, PROVENANCE.md; the record and what it did not read:
+# docs/plans/MONOTONE_METHODS_0.9.2.md).
+#
+# 'basic' (rule 3 above) bounds a split's two sides by the mid-point of their
+# values and touches no other leaf. It over-constrains: the mid-point is a
+# bound neither side asked for.
+#
+# 'intermediate' (`IntermediateLeafConstraints`):
+# - each side of a split on a constrained feature is bounded by the OTHER
+#   side's value, the values the split's own candidate was scored with
+#   (`intermediate_child_bounds`); a bound moves only to a tighter one;
+# - then, from the split node up to the root, one ancestor split at a time:
+#   where the ancestor's feature is constrained, the leaves under its other
+#   child that are next to the new leaves take the new values as a bound (the
+#   larger as a lower bound, the smaller as an upper one, of whichever of the
+#   two new leaves each is next to: `refresh_neighbour_bound`), and a leaf
+#   whose bound moved is scored again. Which leaves are next to the new ones
+#   is a question of the tree's structure alone and is answered on the host,
+#   once per split (`monotone_refresh_plan.mojo`, where the walk is written
+#   down); the values never leave the device.
+# - A split therefore changes what other leaves may do, so one leaf splits a
+#   round under this method and the next, on either grow policy.
+#
+# 'advanced' (`AdvancedLeafConstraints`): a bound is not one pair a leaf but
+# one pair for each threshold of each feature: a candidate's side is bounded
+# only by the leaves next to THAT side (`advanced_entry_sides`), read from
+# the values the leaves hold now, so a bound is recomputed each time and may
+# loosen. The leaves a split sends back to be scored are the ones
+# 'intermediate' reaches, every one of them.
+#
+# OURS, and not LightGBM's: the leaves' values. LightGBM's leaf keeps the
+# value its split was scored with. Here the leaves are estimated after the
+# tree is grown (CatBoost's order: every permutation's own walk), so a bound
+# that is another leaf's SEARCH value does not hold two estimates in order by
+# itself. The walker is therefore given, for every method, bounds that do:
+# each leaf between the mid-point of its lower bound and its own search value
+# and the mid-point of that value and its upper bound
+# (`refresh_walker_bounds`). Two leaves the constraint orders have search
+# values in that order and each other's value as a bound (or a tighter one),
+# so the low one's upper mid-point is at or below the high one's lower
+# mid-point: the prediction is monotone whatever the estimates. 'basic' needs
+# no such step: its bounds are those mid-points already.
+# ===========================================================================
+
+#: `refresh_neighbour_bound`'s flag bits: the bound is an upper one (else a
+#: lower one); the leaf is next to the new left leaf; to the new right leaf
+comptime REFRESH_UPDATE_MAX = 1
+comptime REFRESH_USE_LEFT = 2
+comptime REFRESH_USE_RIGHT = 4
+
+
+@always_inline
+def intermediate_child_bounds(
+    sign: Int32,
+    value_left: Float32,
+    value_right: Float32,
+    lower: Float32,
+    upper: Float32,
+    mut left_lower: Float32,
+    mut left_upper: Float32,
+    mut right_lower: Float32,
+    mut right_upper: Float32,
+):
+    """The two sides' bounds after a split of a node bounded by `[lower,
+    upper]`, LightGBM's `UpdateConstraintsWithOutputs`: both copy the node's,
+    and on a constrained feature each takes the other's value where that is
+    tighter (increasing: the left at most the right's value, the right at
+    least the left's; decreasing: the reverse). `sign` is the feature's sign
+    (an ordered column: this method takes no sign on a one-hot column); the
+    left side is the low one."""
+    left_lower = lower
+    left_upper = upper
+    right_lower = lower
+    right_upper = upper
+    if sign > Int32(0):
+        if value_right < left_upper:
+            left_upper = value_right
+        if value_left > right_lower:
+            right_lower = value_left
+    elif sign < Int32(0):
+        if value_right > left_lower:
+            left_lower = value_right
+        if value_left < right_upper:
+            right_upper = value_left
+
+
+@always_inline
+def refresh_neighbour_bound(
+    flags: Int,
+    value_left: Float32,
+    value_right: Float32,
+    mut lower: Float32,
+    mut upper: Float32,
+) -> Bool:
+    """One leaf's bound from the two new leaves of a split it is next to
+    (LightGBM's `GoDownToFindLeavesToUpdate` at a leaf): the pair is the two
+    values in order when the leaf is next to both, the one value twice when
+    next to one (the left's when the flags name neither, as theirs); a lower
+    bound takes the pair's larger, an upper bound its smaller, and only where
+    that is tighter. True when the bound moved."""
+    var low = value_left
+    var high = value_left
+    if (flags & REFRESH_USE_LEFT) != 0 and (flags & REFRESH_USE_RIGHT) != 0:
+        if value_right < value_left:
+            low = value_right
+        else:
+            high = value_right
+    elif (flags & REFRESH_USE_RIGHT) != 0:
+        low = value_right
+        high = value_right
+    if (flags & REFRESH_UPDATE_MAX) != 0:
+        if low < upper:
+            upper = low
+            return True
+        return False
+    if high > lower:
+        lower = high
+        return True
+    return False
+
+
+@always_inline
+def refresh_walker_bounds(
+    lower: Float32,
+    upper: Float32,
+    value: Float32,
+    mut walk_lower: Float32,
+    mut walk_upper: Float32,
+):
+    """The bounds the leaf walker holds a leaf's estimate to under
+    'intermediate' and 'advanced' (the section note, OURS): the mid-point of
+    each finite bound and the leaf's own search value; a bound never set
+    stays open."""
+    walk_lower = lower
+    walk_upper = upper
+    if lower > -FLOAT32_MAX:
+        walk_lower = ftz(ftz(lower + value) * Float32(0.5))
+    if upper < FLOAT32_MAX:
+        walk_upper = ftz(ftz(value + upper) * Float32(0.5))
+
+
+@always_inline
+def advanced_entry_bound(
+    entry_upper: Bool, value: Float32, mut lower: Float32, mut upper: Float32
+):
+    """One related leaf's value into a leaf's own pair: an upper bound takes
+    the least of its leaves' values, a lower bound the greatest."""
+    if entry_upper:
+        if value < upper:
+            upper = value
+    elif value > lower:
+        lower = value
+
+
+@always_inline
+def advanced_entry_sides(
+    entry_upper: Bool,
+    same_feature: Bool,
+    value: Float32,
+    low_edge: Int,
+    high_edge: Int,
+    threshold: Int,
+    mut left_lower: Float32,
+    mut left_upper: Float32,
+    mut right_lower: Float32,
+    mut right_upper: Float32,
+):
+    """One related leaf's value into the bounds of the two sides a candidate
+    at `threshold` of a feature would make ('advanced'). The related leaf
+    holds the bins `(low_edge, high_edge]` of that feature; the left side
+    would hold the leaf's bins at or under `threshold`, the right side those
+    above it, so the related leaf is next to the left side when `low_edge <
+    threshold` and to the right side when `high_edge > threshold`.
+    `same_feature`: the candidate's feature is the one that orders the two
+    leaves, and the related leaf lies beyond both sides: it bounds both."""
+    var on_left = same_feature or low_edge < threshold
+    var on_right = same_feature or high_edge > threshold
+    if entry_upper:
+        if on_left and value < left_upper:
+            left_upper = value
+        if on_right and value < right_upper:
+            right_upper = value
+    else:
+        if on_left and value > left_lower:
+            left_lower = value
+        if on_right and value > right_lower:
+            right_lower = value

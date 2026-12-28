@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""CatBoost's `rsm` (alias `colsample_bylevel`): the features drawn anew at
+each split selection (lane w1074, 2026-12-28).
+
+CatBoost's parameter reference: "The percentage of features to use at each
+split selection, when features are selected over again at random." What it
+draws from and how is not documented; the draw below is ours, and a fit with
+the same seed is not promised CatBoost's trees.
+
+GPU-free: no `max.gpu`, no `DeviceContext`, no kernel. ONE body for the device
+driver (`greedy_search_helper_depthwise.mojo`, which stages a leaf's row of
+drawn features for its score kernel) and the CPU driver
+(`gbdt/host/gbdt_oracle_depthwise.mojo`, which reads it).
+
+THE RULE
+- A split selection is one leaf of a Depthwise or Lossguide tree: each leaf
+  takes its own draw before it is scored.
+- Eligible are the tree's features with borders (a fold count above 0), in
+  feature order: under `feature_fraction` below 1, the features the tree
+  itself drew. K = max(1, floor(rsm x eligible + 1/2)) of them are drawn
+  without replacement, the count and rounding of the once-a-tree draw
+  (`gbdt/gpu_data/feature_sampling.mojo` `sample_tree_folds`), so the two
+  parameters agree at their ends. K = eligible draws nothing.
+- The stream is the draw's own and is a counter, never the device, the launch
+  or the block:
+      key   = (random_seed XOR 0x52534D5F53504C49) + tree x 2^32
+              + depth x 2^16 + leaf                          (mod 2^64)
+      state = AdvanceSeed applied 4 times to key
+      draw i (0 .. K - 1): state = AdvanceSeed(state);
+              word = ((state >> 32) << 16) + (state and 0xFFFFFFFF), mod 2^32;
+              j = i + floor(word x (eligible - i) / 2^32);
+              the eligible list's entries i and j change places, and entry i
+              is drawn
+  `AdvanceSeed` is CatBoost's device generator, the one that draws the score
+  noise (`gbdt/gpu_util/kernel/random_gen.mojo` `advance_seed`: two 16-bit
+  multiply-with-carry halves), and `word` is its uniform draw's mixed word
+  (`next_uniform_f`). `tree` is the tree's number in the fit, `depth` the
+  leaf's depth (the root 0) and `leaf` its id in the tree (the root 0; a
+  split's left side keeps the id, its right side takes the next free one).
+- It moves no other stream: the bootstrap, the score noise and the
+  once-a-tree draw read their own seeds, so a fit with rsm 1 or None is the
+  fit without the word.
+
+Host integers over the features of one leaf, once per leaf: model structure,
+never rows.
+"""
+from std.math import fma
+
+from gbdt.gpu_util.kernel.random_gen import advance_seed, advance_seed_k
+
+#: "RSM_SPLI": the draw's own stream (the once-a-tree draw's is
+#: 0x4645415455524553)
+comptime SPLIT_DRAW_STREAM = UInt64(0x52534D5F53504C49)
+
+
+def split_draw_count(n_eligible: Int, rsm: Float64) -> Int:
+    """K: `sample_tree_folds`' count, its own statement."""
+    return max(1, Int(fma(Float64(n_eligible), rsm, 0.5)))
+
+
+def split_draw_row(
+    folds: List[Int],
+    rsm: Float64,
+    seed: UInt64,
+    tree: Int,
+    depth: Int,
+    leaf: Int,
+    mut scratch: List[Int],
+    mut row: List[UInt8],
+    at: Int,
+):
+    """One leaf's drawn features: `row[at + f]` is 1 for a drawn feature and
+    0 for every other (a feature without borders has no candidate). `scratch`
+    is the caller's list, so a leaf allocates nothing once it is warm."""
+    var n = len(folds)
+    scratch.clear()
+    for f in range(n):  # driver-loop: over features (the eligible list of one leaf)
+        row[at + f] = UInt8(0)
+        if folds[f] > 0:
+            scratch.append(f)
+    var eligible = len(scratch)
+    var count = split_draw_count(eligible, rsm)
+    if count >= eligible:
+        for i in range(eligible):  # driver-loop: over the eligible features (every one is taken)
+            row[at + scratch[i]] = UInt8(1)
+        return
+    var key = (
+        (seed ^ SPLIT_DRAW_STREAM)
+        + (UInt64(tree) << 32)
+        + (UInt64(depth) << 16)
+        + UInt64(leaf)
+    )
+    var state = advance_seed_k(key, 4)
+    for i in range(count):  # driver-loop: over the drawn features of one leaf (partial Fisher-Yates)
+        state = advance_seed(state)
+        var high = UInt32(state >> 32)
+        var low = UInt32(state & UInt64(0xFFFFFFFF))
+        var word = (high << 16) + low
+        var j = i + Int((UInt64(word) * UInt64(eligible - i)) >> 32)
+        var drawn = scratch[j]
+        scratch[j] = scratch[i]
+        scratch[i] = drawn
+        row[at + drawn] = UInt8(1)

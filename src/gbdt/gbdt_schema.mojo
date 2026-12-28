@@ -74,7 +74,7 @@ the learner's validator and the fit's refusals run whatever was given, as Python
 never checked (sfix-gbdt: 17 of the smoke's rule groups).
 
 Cost: a hook runs once per construction and once per fit stage of these estimators (the adapters: once per fit),
-never per row, tree or iteration. The learner's 51 values are matched by name once per hook call (51 x the
+never per row, tree or iteration. The learner's 52 values are matched by name once per hook call (52 x the
 estimator's ~52 parameters String compares). Serial by nature (one estimator's settings).
 """
 from std.math import isfinite
@@ -92,7 +92,9 @@ from core.member_schema_text import (
 from gbdt.gbdt_config_run import (
     GbdtConfig, GBDT_UNSET, GBDT_RATE_AUTO, gbdt_config_words, gbdt_apply_constraints, gbdt_apply_scale_pos_weight,
 )
-from gbdt.options.split_constraints_request import SplitConstraintsRequest
+from gbdt.options.split_constraints_request import (
+    SplitConstraintsRequest, MONOTONE_METHOD_ADVANCED, MONOTONE_METHOD_BASIC, MONOTONE_METHOD_INTERMEDIATE,
+)
 from gbdt.targets.pfound_metric import pfound_words  # lane w1068: eval_metric='PFound'
 from core.member_fit_names import MEMBER_COLUMN_BY_NAME  # lane w1056: a constraint's feature given by column name
 from gbdt.trees_gbdt_fit_run import (
@@ -168,7 +170,8 @@ comptime _MAX_DELTA = 47
 comptime _POS_WEIGHT = 48
 comptime _MONO_METHOD = 49
 comptime _MONO_PENALTY = 50
-comptime _LEARNER_PARAMS = 51
+comptime _RSM = 51  # (lane w1074) CatBoost's rsm, the per-split feature draw
+comptime _LEARNER_PARAMS = 52
 
 # ---- the option tables (bindings/mojolearn/ensemble.py), their Python reprs as the refusals print them
 # (one literal each: a long line, never a comptime `+` of literals, which the tree never compiles)
@@ -520,7 +523,7 @@ def _unsupported_score(v: SchemaValue) -> String:
 
 
 def _learner_names() -> List[String]:
-    """The learner's parameter names in `_LOSS` ... `_MONO_PENALTY` order, CatBoost's where it has them. The five after
+    """The learner's parameter names in `_LOSS` ... `_RSM` order, CatBoost's where it has them. The five after
     the seed are no constructor parameters: `loss_function`'s text gives them (`_loss_text_read`)."""
     var t: List[String] = ["loss_function", "iterations", "depth", "learning_rate", "l2_leaf_reg", "border_count",
         "random_seed", "(alpha)", "(q)", "(delta)", "(variance_power)", "(border)",
@@ -531,7 +534,7 @@ def _learner_names() -> List[String]:
         "ctr_estimation_permutation_id", "grow_policy", "max_leaves", "min_data_in_leaf", "min_split_gain",
         "min_child_weight", "feature_fraction", "feature_border_type", "boosting_type", "fold_len_multiplier",
         "fold_permutation_block", "max_ctr_complexity", "monotone_constraints", "interaction_constraints",
-        "reg_alpha", "max_delta_step", "scale_pos_weight", "monotone_constraints_method", "monotone_penalty"]
+        "reg_alpha", "max_delta_step", "scale_pos_weight", "monotone_constraints_method", "monotone_penalty", "rsm"]
     return t^
 
 
@@ -559,7 +562,7 @@ def _learner_defaults() -> List[SchemaValue]:
 
 
 def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]:
-    """The learner's 51 values for estimator `e`: its own parameters' final values by name, GradientBoosting's
+    """The learner's 52 values for estimator `e`: its own parameters' final values by name, GradientBoosting's
     defaults for the rest, then the class's fixed settings: OrderedRMSE's and FeatureFreq's overrides
     (`gbdt_ordered_construct` / `gbdt_feature_freq_construct`). GradientBoostingClassifier / Regressor take
     scikit-learn's parameters and build their learner with `_sk_learner` (their old CatBoost-named branch here, the
@@ -595,7 +598,7 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
 # HistGradientBoostingClassifier / HistGradientBoostingRegressor (sklearn/ensemble/_hist_gradient_boosting/
 # gradient_boosting.py :2040, :1646) take scikit-learn 1.9.1's parameters (core/schema/gbdt.json;
 # docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md item 1). All four run the one GBDT learner and its histogram kernels
-# (gbdt/train.mojo, the greedy searchers); `_sk_learner` maps their values onto the learner's 51, `_sk_refusals` refuses
+# (gbdt/train.mojo, the greedy searchers); `_sk_learner` maps their values onto the learner's 52, `_sk_refusals` refuses
 # in scikit-learn's words what is out of range and by name what the kernels cannot honour, `_sk_words` packs what only
 # the fit can resolve (gbdt/gbdt_member.mojo `_sk_fit_config`, `_sk_fit_split`). Once per fit (the hook's stage);
 # nothing per row, tree or iteration.
@@ -930,7 +933,7 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
 
 
 def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]:
-    """The learner's 51 values of one of the four scikit-learn classes (the section note). Total: a value
+    """The learner's 52 values of one of the four scikit-learn classes (the section note). Total: a value
     `_sk_refusals` or the schema refuses packs a value the learner accepts."""
     var v = _learner_defaults()
     var family = _sk_family(e)
@@ -1305,14 +1308,60 @@ def _step_limit(max_delta_step: Float64) -> Float64:
 comptime _CONSTRAINT_NONE = 0
 comptime _CONSTRAINT_SHAPED = 1
 comptime _CONSTRAINT_MONOTONE = 2
+#: (lane w1074) rsm below 1 and no constraint: the constrained search for its per-leaf feature rows alone, so the
+#: grow policy resolves as a constrained fit's and no rule on the loss, the score or the leaves is asked
+comptime _CONSTRAINT_DRAW = 3
 
 
 def _request_kind(r: SplitConstraintsRequest) -> Int:
     if len(r.monotone_features) > 0:
         return _CONSTRAINT_MONOTONE
-    if r.active():
+    if r.constrains():
         return _CONSTRAINT_SHAPED
+    if r.draws():
+        return _CONSTRAINT_DRAW
     return _CONSTRAINT_NONE
+
+
+def _rsm_share(v: List[SchemaValue]) -> Float64:
+    """CatBoost's rsm as the share the fit draws: 1 for None and for a value the schema's range refuses (the refusal
+    is the schema's own, at its stage)."""
+    ref rsm = v[_RSM]
+    if _real(rsm) and rsm.number > 0.0 and rsm.number < 1.0:
+        return rsm.number
+    return 1.0
+
+
+def _mono_method_code(how: SchemaValue) -> Int:
+    """LightGBM's monotone_constraints_method as the learner's code; 'basic' for None and for a word R36 refuses."""
+    if _is(how, "intermediate"):
+        return MONOTONE_METHOD_INTERMEDIATE
+    if _is(how, "advanced"):
+        return MONOTONE_METHOD_ADVANCED
+    return MONOTONE_METHOD_BASIC
+
+
+def _draw_refusals(v: List[SchemaValue]) raises:
+    """(lane w1074) What a fit that draws features at each split (rsm below 1) cannot be, each in its own words: the
+    draw is one row of features a leaf, which the greedy searcher of the Depthwise and Lossguide trees holds
+    (methods/greedy_subsets_searcher/split_feature_draw.mojo). Once per construction, of such a fit only."""
+    ref grow = v[_GROW]
+    if _is(grow, "SymmetricTree"):
+        raise Error("ValueError: mojolearn: rsm below 1 draws features at each leaf's split and requires "
+            + "grow_policy='Depthwise' or 'Lossguide'; got grow_policy='SymmetricTree', whose search holds no row "
+            + "of features for a level. Leave grow_policy unset (None resolves to 'Depthwise' with rsm below 1); "
+            + "feature_fraction draws features once a tree under every grow_policy")
+    if _truthy(v[_POINTWISE]):
+        raise Error("ValueError: mojolearn: rsm below 1 is drawn by the greedy searcher of the Depthwise and "
+            + "Lossguide trees; use_pointwise_searcher=True grows symmetric trees, whose search holds no row of "
+            + "features for a level")
+    if _is(v[_BOOSTING], "Ordered"):
+        raise Error("ValueError: mojolearn: rsm below 1 requires boosting_type='Plain' (None resolves to it): "
+            + "Ordered boosting grows symmetric trees, whose search holds no row of features for a level")
+    ref loss = v[_LOSS]
+    if _in(loss, _losses()) and not _in(loss, _non_symmetric_losses()):
+        raise Error("NotImplementedError: mojolearn: rsm below 1 is served for the losses the Depthwise and "
+            + "Lossguide trees are grown for, " + _NON_SYMMETRIC_SORTED_REPR + "; got loss_function=" + _repr(loss))
 
 
 def _grow_resolved(grow: SchemaValue, kind: Int) -> SchemaValue:
@@ -1357,11 +1406,14 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
     """R36, DOOR:1750 `_gbdt_check_constraints`, in its order and words. `rows_rule`: `gbdt_store`'s."""
     ref how = v[_MONO_METHOD]
     if not _is_none(how) and not _is(how, "basic"):
-        if _is(how, "intermediate") or _is(how, "advanced"):
-            raise Error("NotImplementedError: mojolearn: monotone_constraints_method=" + _repr(how)
-                + " is not implemented; use 'basic' (each split's two sides are bounded by "
-                + "their mid-point, XGBoost's method and LightGBM's 'basic')")
-        raise Error("ValueError: mojolearn: monotone_constraints_method must be 'basic', got " + _repr(how))
+        # (lane w1074) LightGBM's two other methods are served (methods/greedy_subsets_searcher/
+        # leafwise_score_body.mojo, "LIGHTGBM'S INTERMEDIATE AND ADVANCED METHODS")
+        if not (_is(how, "intermediate") or _is(how, "advanced")):
+            raise Error("ValueError: mojolearn: monotone_constraints_method must be 'basic', 'intermediate' or "
+                + "'advanced', got " + _repr(how))
+        if not monotone:
+            raise Error("ValueError: mojolearn: monotone_constraints_method is read only with "
+                + "monotone_constraints; without them it would be accepted and ignored")
     if constraints.monotone_penalty > 0.0 and not monotone:
         raise Error("ValueError: mojolearn: monotone_penalty is read only with monotone_constraints; without "
             + "them it would be accepted and ignored")
@@ -1376,7 +1428,8 @@ def _gbdt_check_constraints(v: List[SchemaValue], constraints: SplitConstraintsR
         if not _is_none(v[_CLASS_WEIGHTS]):
             raise Error("ValueError: mojolearn: scale_pos_weight and class_weights are two spellings of the class "
                 + "weights; give one of them (class_weights=[1.0, scale_pos_weight])")
-    if not constraints.active():
+    if not constraints.constrains():
+        # none, or the draw alone, whose own refusals `gbdt_store` raised (`_draw_refusals`)
         return
     ref method = v[_METHOD]
     if symmetric:
@@ -1566,8 +1619,12 @@ def gbdt_store(v: List[SchemaValue], sk: Bool = False, rows_rule: Bool = False) 
     var monotone_penalty = _constraint_scalar(v[_MONO_PENALTY], "monotone_penalty")  # R5 :1868
     var constraints = _constraint_request(v[_MONO], v[_INTER], reg_alpha, max_delta_step, monotone_penalty)  # R6
     var monotone = len(constraints.monotone_features) > 0
+    # (lane w1074) rsm below 1: the per-split draw, refused where no search holds a leaf's row of features
+    constraints.rsm = _rsm_share(v)
+    if constraints.draws():
+        _draw_refusals(v)
     var kind = _request_kind(constraints)
-    if kind != _CONSTRAINT_NONE and not rows_rule and not (
+    if kind != _CONSTRAINT_NONE and kind != _CONSTRAINT_DRAW and not rows_rule and not (
             _is(loss, "RMSE") or _is(loss, "Logloss") or _is(loss, "CrossEntropy")):
         raise Error("ValueError: mojolearn: monotone_constraints, interaction_constraints, reg_alpha and "  # R7 :1874
             + "max_delta_step support loss_function 'RMSE', 'Logloss' and 'CrossEntropy', got loss_function=" + _repr(loss))
@@ -1799,6 +1856,12 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False) -> GbdtCo
         except:
             request = SplitConstraintsRequest()
     request.rows_rule = rows_rule
+    if not rows_rule:
+        # (lane w1074) the method of a monotone fit, and rsm below 1 with the seed that keys its draws: the three
+        # words a request that sets one of them adds to its string
+        request.monotone_method = _mono_method_code(v[_MONO_METHOD])
+        request.rsm = _rsm_share(v)
+        request.draw_seed = _int_or(v[_SEED], 0)
     var kind = _request_kind(request)
     c.loss = loss.text.copy() if loss.kind == SCHEMA_VALUE_TEXT else String("RMSE")
     var grow = _grow_resolved(v[_GROW], kind)
@@ -1920,7 +1983,7 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False) -> GbdtCo
     c.border = _str(v[_BORDER_TYPE])
     c.ordered_texts = True
     c.ordered = _ordered_facts(v, grow, score, _parsed_real(fraction_value))
-    if constrained:
+    if constrained or request.draws():
         gbdt_apply_constraints(c, request, _NEWTON_CODE)
     ref pos_weight = v[_POS_WEIGHT]
     if not _is_none(pos_weight):
@@ -1977,10 +2040,8 @@ def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
             var raw = _learner_defaults()
             raw[_LOSS] = _host_value(e, finals, "loss_function")
             _loss_text_read(raw, True)
-            var rsm = _host_value(e, finals, "rsm")  # (its range is the schema's)
-            if _real(rsm) and rsm.number < 1.0:
-                raise Error("NotImplementedError: mojolearn: rsm draws features at each split selection, which is not "
-                    + "built; feature_fraction draws them once a tree")
+        # (lane w1074: rsm is one of the learner's values, `_RSM`; a value below 1 draws features at each split,
+        # `gbdt_store`'s `_draw_refusals` and `gbdt_learner_config`. Its refusal stood here.)
         v = _learner(e, finals)
     var rows_rule = sk and _sk_rows_rule(e, finals)
     if validate:
