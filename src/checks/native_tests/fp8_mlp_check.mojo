@@ -112,7 +112,7 @@ comptime _NETS = 4
 # ---- the step on an executor
 
 def _step_forward[E: Exec](mut ex: E, net: MLPNet, x: List[Float32], p: List[Float32], B: Int) raises -> List[Float32]:
-    """`MLPStepFP8.forward` of B rows: the layers' outputs acts[1 .. L], one after the other."""
+    """The FP8 step's `forward` of B rows: the layers' outputs acts[1 .. L], one after the other."""
     var L = net.n_layers()
     var acts = List[FP]()
     var dx = ex.alloc(B * net.sizes[0])
@@ -140,7 +140,7 @@ def _step_forward[E: Exec](mut ex: E, net: MLPNet, x: List[Float32], p: List[Flo
 def _step_gradients[E: Exec](
     mut ex: E, net: MLPNet, x: List[Float32], p: List[Float32], delta: List[Float32], B: Int, alpha: Float32,
 ) raises -> List[Float32]:
-    """One training batch of `MLPStepFP8` (forward, then backward from `delta` at the output's pre-activation): every
+    """One training batch of the FP8 step (forward, then backward from `delta` at the output's pre-activation): every
     parameter's gradient, in the parameters' layout."""
     var L = net.n_layers()
     var count = net.n_params()

@@ -2887,3 +2887,19 @@ checks/native_tests/fp8_mlp_check.mojo	sequence/sabotage/w951_activations_gradie
 checks/native_tests/fp8_mlp_check.mojo	sequence/sabotage/w951_weights_at_activations_scale.patch
 checks/native_tests/fp8_mlp_check.mojo	sequence/sabotage/w951_intercept_gradient_summed.patch
 checks/native_tests/fp8_mlp_check.mojo	sequence/sabotage/w951_weights_kept_after_a_step.patch
+# native faults of lane w970 (2026-12-27): the operand formats bfloat16, float16, fp4, int8 and int15 and the binary64
+# product. operand_formats_check test_by_hand FAILS on each format's rounding, decode, scale and sum (its answers are by
+# hand), test_binary16_codes on binary16's bias, test_product_contract and test_layer_contract on every arm (their right
+# sides decode by another body: the low-bit profile's oracles, f16_bits_to_f32, the table of E2M1's values);
+# f64_gemm_check test_by_hand and test_native_doubles_are_the_soft_words on the chain's order and on a fused product
+# (host column; any machine)
+checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_bf16_truncated.patch
+checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_bf16_decode_drops_last_bit.patch
+checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_f16_bias_sixteen.patch
+checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_f16_scale_low.patch
+checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_fp4_other_code_read.patch
+checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_int_exponent_next.patch
+checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_int_exponents_not_added.patch
+checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w970_int_sum_drops_last.patch
+checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_chain_descending.patch
+checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_fused.patch

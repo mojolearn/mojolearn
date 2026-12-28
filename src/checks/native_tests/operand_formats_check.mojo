@@ -1,0 +1,691 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
+# fast-check: compile only: its device words must be the host column's, bit for bit
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE REDUCED OPERAND FORMATS BESIDE FP8 (lane w970, 2026-12-27): bfloat16, float16, fp4, int8 and int15 in a matrix
+product and in the multi-layer perceptron's layer products (gemm/fp8_cells.mojo has each format's rule;
+sequence/operand_mlp_step.mojo THE FORMATS, THE SCALING RULE and THE CONTRACT; FP8 is
+checks/native_tests/fp8_gemm_check.mojo and fp8_mlp_check.mojo).
+
+  the codes by hand        binary16 at the scale 1: every one of the 65536 codes reads as IEEE's value (the widening
+                           gemm/f16_widen.mojo wrote on its own; a NaN is the one quiet NaN), and every code that is no
+                           NaN packs back to itself; the E2M1 elements 0, 0.5, 1, 1.5, 2, 3, 4, 6; a tie, a saturation;
+                           the integer tensors' one exponent and codes
+  the product's contract   product_F(a, b) == the product of the widened operands, bit for bit, for every format and the
+                           three orientations, on shapes with an inner extent of 130 (past the float32 profile's leaf of
+                           128 steps) and odd element counts: a floating format against the float32 profile's product
+                           (gemm/host/linalg_native.mojo `gemm_native`) of operands decoded HERE by another body
+                           (bfloat16: the low-bit profile's oracle `narrow_bf16` / `widen_bf16`; binary16: the scale
+                           applied to `f16_bits_to_f32`; E2M1: the table of its eight values); an integer format against
+                           the low-bit profile's own quantizer (`quantize_rows_int8`, `quantize_rows_int15`, the
+                           tensor as its one row), sums added here in 64 bits and the profile's rescale
+  bfloat16 is the profile  the bfloat16 product of this file equals `gemm_bf16_both_oracle`, the normative answer of
+                           mojolearn.identical.gemm.bf16f32.v1, which linalg.matmul_bf16 answers to
+  the layer contract       the step's forward and one batch's gradients, every format, against a chain of those products
+                           and the family's own float32 followers
+  a fit by hand            one input 1, one target, one weight and one intercept (the request of fp8_mlp_check.mojo
+                           `test_fit_by_hand`): each format's own rounding of the gradient decides the weights
+  a device is the host     on a GPU column: the products, the forward, the gradients and a short fit of every format
+                           give the host executor's words
+  the refusals             an integer format's sum longer than its exact bound, in words
+
+Small fixtures: some hundred thousand scalar steps on the host, some tens of launches a format on a device. No file.
+This file holds no kernel; a two-column file names its tests."""
+from std.memory import bitcast
+from std.testing import TestSuite
+from autograd.tape import Tape, Tensor
+from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require
+from checks.numerics import pow2_f32
+from checks.numerics_int15 import dequant_int15_pinned
+from gemm.contract import OP_NN, OP_NT, OP_TN
+from gemm.f16_widen import f16_bits_to_f32, f16_bits_to_f32_bits
+from gemm.fp8_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I8, fp8_strides, operand_is_integer
+from gemm.host.fp8_host import fp8_pack_host_run, operand_product_native
+from gemm.host.gemm_int15_oracle import quantize_rows_int15
+from gemm.host.gemm_lowbit_oracle import gemm_bf16_both_oracle, narrow_bf16, quantize_rows_int8, widen_bf16
+from gemm.host.linalg_native import gemm_native
+from gemm.int8_seams import dequant_int8_pinned
+from gemm.mx_cells import MX_E2M1, MX_F16, mx_pack_value, mx_unpack_value
+from sequence.act_values import ACT_IDENTITY, ACT_SOFTMAX
+from sequence.exec import Exec, HostExec
+from sequence.exec_device import DeviceExec
+from sequence.mlp import EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD
+from sequence.mlp_fit import MLPNet, MLPStep
+from sequence.operand_mlp_step import (
+    MLPStepOperands, OPERAND_FORMAT_BF16, OPERAND_FORMAT_F16, OPERAND_FORMAT_FP4, OPERAND_FORMAT_INT15,
+    OPERAND_FORMAT_INT8, operand_format_forward, operand_format_name,
+)
+from sequence.ops import FP, Args, OP_COLSUM_DIV, OP_GEMM_EPI_TAIL, OP_SOFTMAX, dummy_ptr
+from sequence.ops_impl import mlp_fit_impl_step
+
+
+def _next(mut state: UInt32) -> UInt32:
+    state = state * 1664525 + 1013904223
+    return state ^ (state >> 13)
+
+
+def _values(count: Int, mut state: UInt32, size: Float32) -> List[Float32]:
+    """`count` float32 numbers in [-size, size), every seventh one 0."""
+    var v = List[Float32](length=max(count, 1), fill=Float32(0.0))
+    for i in range(count):  # small-loop(a fixture)
+        var unit = Float32(Int(_next(state) >> 8)) / Float32(8388608.0) - Float32(1.0)
+        if i % 7 != 3:
+            v[i] = unit * size
+    return v^
+
+
+def _ptr(v: List[Float32]) -> FP:
+    return FP(unsafe_from_address=Int(v.unsafe_ptr()))
+
+
+def _is_nan(x: Float32) -> Bool:
+    return (bitcast[DType.uint32](x) & 0x7FFFFFFF) > 0x7F800000
+
+
+def _same(what: String, got: List[Float32], want: List[Float32]) raises:
+    """The same words (two NaNs count as the same: a NaN's sign and payload are the processor's)."""
+    require(len(got) == len(want), what + ": " + String(len(got)) + " words against " + String(len(want)))
+    for i in range(len(got)):  # small-loop(a fixture's answer)
+        require(bitcast[DType.uint32](got[i]) == bitcast[DType.uint32](want[i]) or (_is_nan(got[i]) and _is_nan(want[i])),
+                what + ": word " + String(i) + " is " + String(got[i]) + ", expected " + String(want[i]))
+
+
+# ---- the operands decoded HERE, by another body than the product's load
+
+def _e2m1_table() -> List[Float32]:
+    """The eight magnitudes of the E2M1 codes 0 .. 7 (the specification's Table 5), written out."""
+    var table: List[Float32] = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0]
+    return table^
+
+
+def _scaled(value: Float32, scale: Int) -> Float32:
+    """`value` * 2^(scale - 127), exact for the fixtures' scales (two exact power-of-two steps keep 2^(scale - 127)
+    itself a float32 where the product is one)."""
+    var half = (scale - 127) // 2
+    return value * pow2_f32(half) * pow2_f32(scale - 127 - half)
+
+
+def _decoded[KIND: Int](x: List[Float32], count: Int) raises -> List[Float32]:
+    """decode(pack(x)) of a floating kind: the tensor packed by the host column's pack, then read by another body."""
+    var out = List[Float32](length=max(count, 1), fill=Float32(0.0))
+    comptime if KIND == OPERAND_BF16:
+        var wide = widen_bf16(narrow_bf16(x))
+        for i in range(count):  # small-loop(a fixture's tensor)
+            out[i] = wide[i]
+    elif KIND == MX_F16:
+        var codes = List[UInt16](length=max(count, 1), fill=UInt16(0))
+        var scale = List[UInt32](length=1, fill=UInt32(0))
+        fp8_pack_host_run[MX_F16, DType.uint16](Int(codes.unsafe_ptr()), Int(scale.unsafe_ptr()), Int(x.unsafe_ptr()),
+                                                count, True)
+        for i in range(count):  # small-loop(a fixture's tensor)
+            out[i] = _scaled(f16_bits_to_f32(codes[i]), Int(scale[0]))
+    else:
+        var bytes = List[UInt8](length=max((count + 1) // 2, 1), fill=UInt8(0))
+        var scale = List[UInt32](length=1, fill=UInt32(0))
+        fp8_pack_host_run[MX_E2M1, DType.uint8](Int(bytes.unsafe_ptr()), Int(scale.unsafe_ptr()), Int(x.unsafe_ptr()),
+                                                count, True)
+        var table = _e2m1_table()
+        for i in range(count):  # small-loop(a fixture's tensor)
+            var code = (Int(bytes[i // 2]) >> (4 * (i % 2))) & 15
+            var magnitude = _scaled(table[code & 7], Int(scale[0]))
+            out[i] = -magnitude if code >= 8 else magnitude
+    _ = len(x)  # read through its address above
+    return out^
+
+
+def _int_product[KIND: Int](
+    a: List[Float32], b: List[Float32], m: Int, n: Int, k: Int, op: Int
+) raises -> List[Float32]:
+    """The integer formats' product by the low-bit profile's own quantizer with the tensor as its one row, the sums
+    added here in 64 bits, the profile's rescale."""
+    var strides = fp8_strides(op, m, n, k)
+    var out = List[Float32](length=m * n, fill=Float32(0.0))
+    comptime if KIND == OPERAND_I8:
+        var qa = quantize_rows_int8(a, 1, m * k)
+        var qb = quantize_rows_int8(b, 1, n * k)
+        for i in range(m):  # small-loop(a fixture's product)
+            for j in range(n):
+                var total = Int64(0)
+                for p in range(k):
+                    total += Int64(qa.q[i * strides[0] + p * strides[1]]) * Int64(qb.q[p * strides[2] + j * strides[3]])
+                out[i * n + j] = dequant_int8_pinned(Int32(total), Int(qa.e[0]) + Int(qb.e[0]))
+    else:
+        var qa = quantize_rows_int15(a, 1, m * k)
+        var qb = quantize_rows_int15(b, 1, n * k)
+        for i in range(m):  # small-loop(a fixture's product)
+            for j in range(n):
+                var total = Int64(0)
+                for p in range(k):
+                    total += Int64(qa.q[i * strides[0] + p * strides[1]]) * Int64(qb.q[p * strides[2] + j * strides[3]])
+                out[i * n + j] = dequant_int15_pinned(total, Int(qa.e[0]) + Int(qb.e[0]))
+    return out^
+
+
+def _chain_product[KIND: Int](
+    a: List[Float32], b: List[Float32], m: Int, n: Int, k: Int, op: Int
+) raises -> List[Float32]:
+    """THE CONTRACT's right side for one product of two tensors of the kind KIND (module note)."""
+    comptime if operand_is_integer(KIND):
+        return _int_product[KIND](a, b, m, n, k, op)
+    else:
+        var da = _decoded[KIND](a, m * k)
+        var db = _decoded[KIND](b, n * k)
+        var out = List[Float32](length=m * n, fill=Float32(0.0))
+        _ = gemm_native(Int(out.unsafe_ptr()), Int(da.unsafe_ptr()), Int(db.unsafe_ptr()), [m, n, k, op])
+        _ = len(da)  # read through their addresses above
+        _ = len(db)
+        return out^
+
+
+def _host_product(kind: Int, a: List[Float32], b: List[Float32], m: Int, n: Int, k: Int, op: Int) raises -> List[Float32]:
+    """The host column's product of two float32 arrays rounded to the kind (`operand_product_native`)."""
+    var out = List[Float32](length=m * n, fill=Float32(0.0))
+    _ = operand_product_native([Int(out.unsafe_ptr()), Int(a.unsafe_ptr()), Int(b.unsafe_ptr())], [m, n, k, op, kind])
+    _ = len(a)  # read through their addresses above
+    _ = len(b)
+    return out^
+
+
+# ---- the codes by hand
+
+def test_binary16_codes() raises:
+    """Every binary16 code at the scale 1 (byte 127) against IEEE's value, and back."""
+    for code in range(65536):  # small-loop(the 65536 codes)
+        var got = mx_unpack_value[MX_F16](UInt32(code), UInt32(127))
+        var want = f16_bits_to_f32_bits(UInt16(code))
+        if (code & 0x7FFF) > 0x7C00:
+            require(got == UInt32(0x7FC00000), "binary16 NaN code " + String(code) + " reads as " + String(got))
+        else:
+            require(got == want, "binary16 code " + String(code) + " reads as the word " + String(got) + ", IEEE's is "
+                    + String(want))
+            var back = mx_pack_value[MX_F16](got, UInt32(127), UInt32(0x7C00))
+            require(back == UInt32(code), "the value of binary16 code " + String(code) + " packs to " + String(back))
+
+
+def test_by_hand() raises:
+    """Products whose answers are worked by hand (core/schema/verify_lanes.d/linalg_w970.json has the working of the
+    first four; the integer ones are below)."""
+    var ones: List[Float32] = [1.0, 1.0]
+    var one: List[Float32] = [1.0]
+    # binary16: 2049 is a tie between 2048 and 2050, to the even one; 4095.9 rounds past the largest finite number
+    var tie: List[Float32] = [2049.0]
+    _same("matmul_fp16(2049, 1)", _host_product(MX_F16, tie, one, 1, 1, 1, OP_NN), [Float32(2048.0)])
+    var top: List[Float32] = [4095.9]
+    _same("matmul_fp16(4095.9, 1)", _host_product(MX_F16, top, one, 1, 1, 1, OP_NN), [Float32(4094.0)])
+    # E2M1: 5 is a tie between 4 and 6, to the even code 4; 7 rounds past 6 and becomes it
+    var row: List[Float32] = [5.0, 7.0]
+    _same("matmul_fp4((5, 7), (1, 1))", _host_product(MX_E2M1, row, ones, 1, 1, 2, OP_NN), [Float32(10.0)])
+    var odd: List[Float32] = [1.0, 2.0, 3.0, 4.0, 6.0, 0.5]
+    var column: List[Float32] = [1.0, 2.0, 4.0]
+    _same("matmul_fp4 of rows of three", _host_product(MX_E2M1, odd, column, 2, 1, 3, OP_NN),
+          [Float32(17.0), Float32(18.0)])
+    # bfloat16 keeps 8 significant bits: 257 is a tie between 256 and 258, to the even one (256 = 128 * 2); 259 is a tie
+    # between 258 and 260, to 260 (130 * 2)
+    var wide: List[Float32] = [257.0, 259.0]
+    _same("the bfloat16 product of (257, 259) and (1, 1)", _host_product(OPERAND_BF16, wide, ones, 1, 1, 2, OP_NN),
+          [Float32(516.0)])
+    # int8: the tensor (1.4, 1.5, 0.5, 100) has the largest magnitude 100 in [64, 128): exponent 0, codes 1, 2, 0, 100
+    # (1.5 and 0.5 are ties, to the even integers 2 and 0); a column of ones has the exponent -6 and the codes 64. The
+    # sum 103 * 64 at the exponent -6 is 103 (the unrounded sum is 103.4)
+    var mixed: List[Float32] = [1.4, 1.5, 0.5, 100.0]
+    var four: List[Float32] = [1.0, 1.0, 1.0, 1.0]
+    _same("the int8 product of (1.4, 1.5, 0.5, 100) and ones", _host_product(OPERAND_I8, mixed, four, 1, 1, 4, OP_NN),
+          [Float32(103.0)])
+    # int15: the same tensor has the exponent 6 - 13 = -7: the codes 179 (179.2), 192, 64 and 12800, the values
+    # 1.3984375, 1.5, 0.5 and 100; ones have the exponent -13 and the codes 8192: 103.3984375, exact
+    _same("the int15 product of (1.4, 1.5, 0.5, 100) and ones", _host_product(OPERAND_I15, mixed, four, 1, 1, 4, OP_NN),
+          [Float32(103.3984375)])
+
+
+# ---- the product's contract
+
+def _contract[KIND: Int](name: String) raises:
+    """Three orientations on shapes that cross a leaf (130 steps) and have odd element counts."""
+    var state = UInt32(970)
+    var a = _values(3 * 130, state, Float32(4.0))
+    var b = _values(130 * 5, state, Float32(0.75))
+    _same(name + ": a (3, 130) by b (130, 5)", _host_product(KIND, a, b, 3, 5, 130, OP_NN),
+          _chain_product[KIND](a, b, 3, 5, 130, OP_NN))
+    # a stored (130, 3), read transposed: the weight gradient's orientation
+    _same(name + ": a (130, 3) transposed by b (130, 5)", _host_product(KIND, a, b, 3, 5, 130, OP_TN),
+          _chain_product[KIND](a, b, 3, 5, 130, OP_TN))
+    # b stored (5, 130), read transposed: the gradient below's orientation
+    _same(name + ": a (3, 130) by b (5, 130) transposed", _host_product(KIND, a, b, 3, 5, 130, OP_NT),
+          _chain_product[KIND](a, b, 3, 5, 130, OP_NT))
+    var c = _values(7 * 3, state, Float32(100.0))
+    var d = _values(3, state, Float32(1.0e-3))
+    _same(name + ": a (7, 3) by b (3, 1)", _host_product(KIND, c, d, 7, 1, 3, OP_NN),
+          _chain_product[KIND](c, d, 7, 1, 3, OP_NN))
+
+
+def test_product_contract() raises:
+    _contract[OPERAND_BF16]("bfloat16")
+    _contract[MX_F16]("float16")
+    _contract[MX_E2M1]("fp4")
+    _contract[OPERAND_I8]("int8")
+    _contract[OPERAND_I15]("int15")
+
+
+def test_bf16_is_the_profile() raises:
+    """The bfloat16 product against the normative answer of mojolearn.identical.gemm.bf16f32.v1 on both operands."""
+    var state = UInt32(9701)
+    var a = _values(3 * 130, state, Float32(4.0))
+    var b = _values(130 * 5, state, Float32(0.75))
+    _same("the bfloat16 product against gemm_bf16_both_oracle", _host_product(OPERAND_BF16, a, b, 3, 5, 130, OP_NN),
+          gemm_bf16_both_oracle(narrow_bf16(a), narrow_bf16(b), OP_NN, 3, 5, 130))
+    _same("the bfloat16 product against gemm_bf16_both_oracle, a transposed",
+          _host_product(OPERAND_BF16, a, b, 3, 5, 130, OP_TN),
+          gemm_bf16_both_oracle(narrow_bf16(a), narrow_bf16(b), OP_TN, 3, 5, 130))
+
+
+def test_special_values() raises:
+    """A NaN in an E2M1 tensor makes its scale, and so every cell it enters, NaN; an integer tensor of zeros is zeros."""
+    var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+    var poisoned: List[Float32] = [1.0, nan]
+    var ones: List[Float32] = [1.0, 1.0]
+    var got = _host_product(MX_E2M1, poisoned, ones, 1, 1, 2, OP_NN)
+    require(_is_nan(got[0]), "an E2M1 tensor that holds a NaN gives " + String(got[0]) + ", expected a NaN")
+    var zeros: List[Float32] = [0.0, 0.0]
+    _same("an int8 tensor of zeros", _host_product(OPERAND_I8, zeros, ones, 1, 1, 2, OP_NN), [Float32(0.0)])
+    _same("an int15 tensor of zeros", _host_product(OPERAND_I15, zeros, ones, 1, 1, 2, OP_NN), [Float32(0.0)])
+    _same("an E2M1 tensor of zeros", _host_product(MX_E2M1, zeros, ones, 1, 1, 2, OP_NN), [Float32(0.0)])
+    _same("a binary16 tensor of zeros", _host_product(MX_F16, zeros, ones, 1, 1, 2, OP_NN), [Float32(0.0)])
+
+
+# ---- the layer contract: the step against a chain of those products and the family's float32 followers
+
+def _net(which: Int) -> MLPNet:
+    """Two networks: an inner extent of 130 with a softmax output, and a relu net with an identity output."""
+    if which == 0:
+        var wide: List[Int] = [130, 5, 3]
+        return MLPNet(wide^, 2, ACT_SOFTMAX)
+    var relu: List[Int] = [3, 4, 2]
+    return MLPNet(relu^, 3, ACT_IDENTITY)
+
+
+def _rows(which: Int) -> Int:
+    return 131 if which == 0 else 2
+
+
+def _step_forward[E: Exec, //, FORMAT: Int](
+    mut ex: E, net: MLPNet, x: List[Float32], p: List[Float32], B: Int
+) raises -> List[Float32]:
+    """The step's forward of B rows: the layers' outputs acts[1 .. L], one after the other."""
+    var L = net.n_layers()
+    var acts = List[FP]()
+    var dx = ex.alloc(B * net.sizes[0])
+    ex.upload(dx, _ptr(x), B * net.sizes[0])
+    acts.append(dx)
+    var total = 0
+    for j in range(L):  # driver-loop: over layers
+        acts.append(ex.alloc(B * net.sizes[j + 1]))
+        total += B * net.sizes[j + 1]
+    var dp = ex.alloc(net.n_params())
+    ex.upload(dp, _ptr(p), net.n_params())
+    var step = MLPStepOperands[FORMAT]()
+    step.forward(ex, net, dp, acts, B)
+    ex.sync()
+    var got = List[Float32](length=total, fill=Float32(0.0))
+    var at = 0
+    for j in range(L):  # driver-loop: over layers
+        ex.download(_ptr(got) + at, acts[j + 1], B * net.sizes[j + 1])
+        at += B * net.sizes[j + 1]
+    _ = len(x)  # read through their addresses above
+    _ = len(p)
+    return got^
+
+
+def _step_gradients[E: Exec, //, FORMAT: Int](
+    mut ex: E, net: MLPNet, x: List[Float32], p: List[Float32], delta: List[Float32], B: Int, alpha: Float32,
+) raises -> List[Float32]:
+    """One training batch of the step (forward, then backward from `delta`): every parameter's gradient."""
+    var L = net.n_layers()
+    var count = net.n_params()
+    var acts = List[FP]()
+    var dx = ex.alloc(B * net.sizes[0])
+    ex.upload(dx, _ptr(x), B * net.sizes[0])
+    acts.append(dx)
+    for j in range(L):  # driver-loop: over layers
+        acts.append(ex.alloc(B * net.sizes[j + 1]))
+    var dp = ex.alloc(count)
+    ex.upload(dp, _ptr(p), count)
+    var gr = ex.alloc(count)
+    var dd = ex.alloc(B * net.sizes[L])
+    ex.upload(dd, _ptr(delta), B * net.sizes[L])
+    var step = MLPStepOperands[FORMAT]()
+    var tape = Tape()
+    var logits = step.train_forward(tape, ex, net, dp, gr, acts, B, alpha)
+    step.train_backward(tape, ex, net, logits, dd, dp, gr, acts, B, alpha)
+    ex.sync()
+    var got = List[Float32](length=count, fill=Float32(0.0))
+    ex.download(_ptr(got), gr, count)
+    _ = len(x)  # read through their addresses above
+    _ = len(p)
+    _ = len(delta)
+    return got^
+
+
+def _slice(v: List[Float32], first: Int, count: Int) -> List[Float32]:
+    var part = List[Float32](length=max(count, 1), fill=Float32(0.0))
+    for i in range(count):  # small-loop(a fixture's tensor)
+        part[i] = v[first + i]
+    return part^
+
+
+def _chain_acts[KIND: Int](net: MLPNet, x: List[Float32], p: List[Float32], B: Int) raises -> List[List[Float32]]:
+    """[x, a_1, .., a_L]: a_{j+1} = act(product_F(a_j, W_j) + b_j), the product THE CONTRACT's right side, the
+    intercept, the activation and the softmax the family's own launches on host words."""
+    var host = HostExec()
+    var L = net.n_layers()
+    var acts = List[List[Float32]]()
+    acts.append(x.copy())
+    for j in range(L):  # driver-loop: over layers
+        var fi = net.sizes[j]
+        var fo = net.sizes[j + 1]
+        var z = _chain_product[KIND](acts[j], _slice(p, net.w_off(j), fi * fo), B, fo, fi, OP_NN)
+        var act = net.out_act if j == L - 1 else net.act
+        var a = Args()
+        a.p2 = _ptr(z)
+        a.p3 = _ptr(p) + net.b_off(j)
+        a.i1 = fo
+        a.i8 = fo
+        a.i9 = EPI_BIAS_ACT
+        a.i10 = 0 if act == ACT_SOFTMAX else act
+        host.launch[OP_GEMM_EPI_TAIL](a, B * fo)
+        if act == ACT_SOFTMAX:
+            var s = Args()
+            s.p0 = _ptr(z)
+            s.p1 = _ptr(z)
+            s.i0 = act
+            s.i1 = fo
+            host.launch[OP_SOFTMAX](s, B)
+        acts.append(z^)
+    _ = len(p)
+    return acts^
+
+
+def _chain_gradients[KIND: Int](
+    net: MLPNet, x: List[Float32], p: List[Float32], delta: List[Float32], B: Int, alpha: Float32,
+) raises -> List[Float32]:
+    """Every parameter's gradient by the chain, the output layer first (every format here has one kind for the
+    forward's operands and the gradient)."""
+    var host = HostExec()
+    var L = net.n_layers()
+    var acts = _chain_acts[KIND](net, x, p, B)
+    var gr = List[Float32](length=net.n_params(), fill=Float32(0.0))
+    var g = delta.copy()
+    var j = L - 1
+    while j >= 0:  # driver-loop: over layers, the output layer first
+        var fi = net.sizes[j]
+        var fo = net.sizes[j + 1]
+        var weights = _slice(p, net.w_off(j), fi * fo)
+        # dW = (A^T . G + alpha W) / B: OP_TN reads the left operand, stored (B, fi), transposed
+        var dw = _chain_product[KIND](acts[j], g, fi, fo, B, OP_TN)
+        for i in range(fi * fo):  # small-loop(a fixture's layer)
+            gr[net.w_off(j) + i] = dw[i]
+        var w = Args()
+        w.p2 = _ptr(gr) + net.w_off(j)
+        w.p3 = _ptr(p) + net.w_off(j)
+        w.i1 = fo
+        w.i8 = fo
+        w.i9 = EPI_L2GRAD
+        w.f0 = alpha
+        w.f1 = Float32(B)
+        host.launch[OP_GEMM_EPI_TAIL](w, fi * fo)
+        # db = the column sums of the float32 gradient / B
+        var c = Args()
+        c.p0 = _ptr(g)
+        c.p1 = _ptr(gr) + net.b_off(j)
+        c.i0 = B
+        c.i2 = fo
+        c.f0 = Float32(B)
+        host.launch[OP_COLSUM_DIV](c, fo)
+        if j > 0:
+            # the gradient below = (G . W^T) act'(a_j): OP_NT reads the right operand, stored (fi, fo), transposed
+            var below = _chain_product[KIND](g, weights, B, fi, fo, OP_NT)
+            if net.act != ACT_IDENTITY:
+                var e = Args()
+                e.p2 = _ptr(below)
+                e.p3 = _ptr(acts[j])
+                e.i1 = fi
+                e.i8 = fi
+                e.i9 = EPI_ACT_BWD
+                e.i10 = net.act
+                host.launch[OP_GEMM_EPI_TAIL](e, B * fi)
+            g = below^
+        j -= 1
+    _ = len(p)
+    _ = len(acts)
+    return gr^
+
+
+def _flat(acts: List[List[Float32]]) -> List[Float32]:
+    var v = List[Float32]()
+    for j in range(1, len(acts)):  # driver-loop: over layers
+        for i in range(len(acts[j])):  # small-loop(a fixture's layer)
+            v.append(acts[j][i])
+    return v^
+
+
+comptime _PART_X = 0
+comptime _PART_PARAMS = 1
+comptime _PART_DELTA = 2
+
+
+def _fixture(which: Int, part: Int) -> List[Float32]:
+    var net = _net(which)
+    var B = _rows(which)
+    var state = UInt32(9700 + which)
+    var x = _values(B * net.sizes[0], state, Float32(1.0))
+    if part == _PART_X:
+        return x^
+    var p = _values(net.n_params(), state, Float32(0.5))
+    if part == _PART_PARAMS:
+        return p^
+    return _values(B * net.sizes[net.n_layers()], state, Float32(0.25))
+
+
+def _layer_contract[FORMAT: Int]() raises:
+    comptime KIND = operand_format_forward(FORMAT)
+    for which in range(2):  # driver-loop: over the networks
+        var net = _net(which)
+        var B = _rows(which)
+        var alpha = Float32(0.125)
+        var x = _fixture(which, _PART_X)
+        var p = _fixture(which, _PART_PARAMS)
+        var delta = _fixture(which, _PART_DELTA)
+        var host = HostExec()
+        var label = operand_format_name(FORMAT) + ", network " + String(which)
+        _same(label + ", the forward against the chain of the widened operands' products",
+              _step_forward[FORMAT](host, net, x, p, B), _flat(_chain_acts[KIND](net, x, p, B)))
+        _same(label + ", the gradients against the chain",
+              _step_gradients[FORMAT](host, net, x, p, delta, B, alpha),
+              _chain_gradients[KIND](net, x, p, delta, B, alpha))
+
+
+def test_layer_contract() raises:
+    """THE CONTRACT (1) and the backward of every format, on this binary's host executor."""
+    _layer_contract[OPERAND_FORMAT_BF16]()
+    _layer_contract[OPERAND_FORMAT_F16]()
+    _layer_contract[OPERAND_FORMAT_FP4]()
+    _layer_contract[OPERAND_FORMAT_INT8]()
+    _layer_contract[OPERAND_FORMAT_INT15]()
+
+
+# ---- a fit by hand
+
+@fieldwise_init
+struct _Fitted(Movable):
+    var params: List[Float32]
+    var n_iter: Int
+
+
+def _fit_one_row[E: Exec, S: MLPStep](mut ex: E, mut step: S, target: Float32, epochs: Int) raises -> _Fitted:
+    """A net of one weight 0.5 and one intercept 0.25 (no hidden layer, identity output, squared loss), SGD, constant
+    rate 1, momentum 0, alpha 1, the one row x = 1, no shuffling (fp8_mlp_check.mojo `_fit_one_row`'s request)."""
+    var x: List[Float32] = [1.0]
+    var y: List[Float32] = [target]
+    var params: List[Float32] = [0.5, 0.25]
+    var curve = List[Float32](length=epochs, fill=Float32(0.0))
+    var ip: List[Int] = [1, 1, 1, 0, 0, 0, 1, 0, 0, 1, epochs, 0, 0, 64, 0]
+    var fp: List[Float64] = [1.0, 0.9, 0.999, 1e-8, 0.0, 0.5, 1.0, 0.0]
+    var addrs: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(params.unsafe_ptr()),
+                            Int(curve.unsafe_ptr())]
+    var n_iter = mlp_fit_impl_step(ex, step, addrs, ip, fp)
+    _ = len(x)  # read and written through their addresses above
+    _ = len(y)
+    _ = len(params)
+    _ = len(curve)
+    return _Fitted(params^, n_iter)
+
+
+def _fit_by_hand[E: Exec](mut ex: E) raises:
+    """BY HAND, with none of the library's code. x = 1 packs exactly in every format; w = 0.5, b = 0.25; ONE step:
+    the prediction is 0.5 + 0.25 = 0.75 (0.5 packs exactly in every format), the gradient g = 0.75 - target, the weight
+    gradient dW = (1 * round_F(g) + alpha w) / 1 = round_F(g) + 0.5, so w = 0.5 - round_F(g) - 0.5 = -round_F(g), and the
+    intercept's gradient is g itself: b = 0.25 - g = target - 0.5.
+      bfloat16 (8 significant bits), target 1380: g = -1379.25 lies in [1024, 2048), last place 8: 1379.25 / 8 = 172.4,
+                 round_F = 172 * 8 = 1376: w = 1376, b = 1379.5
+      float16 (11 bits), target 1380: last place 1: 1379.25 rounds to 1379: w = 1379, b = 1379.5
+      fp4 (the mantissas 1 and 1.5), target 1380: 1379.25 = 1.347 * 2^10 rounds to 1.5 * 2^10 = 1536 (the tie with 1024
+                 is at 1280): w = 1536, b = 1379.5
+      int8 (the code round(m * 64) at the exponent 4), target 1380: 1379.25 / 16 = 86.2, code 86: w = 1376, b = 1379.5
+      int15 (the code at the exponent -3), target 1380: 1379.25 * 8 = 11034, exact: w = 1379.25, b = 1379.5.
+    Every number above is a float32 exactly."""
+    var bf16 = MLPStepOperands[OPERAND_FORMAT_BF16]()
+    var a = _fit_one_row(ex, bf16, Float32(1380.0), 1)
+    require(a.n_iter == 1 and a.params[0] == Float32(1376.0) and a.params[1] == Float32(1379.5),
+            "the bfloat16 fit ends at " + String(a.params[0]) + " and " + String(a.params[1]) + ", by hand 1376 and 1379.5")
+    var f16 = MLPStepOperands[OPERAND_FORMAT_F16]()
+    var b = _fit_one_row(ex, f16, Float32(1380.0), 1)
+    require(b.params[0] == Float32(1379.0) and b.params[1] == Float32(1379.5),
+            "the float16 fit ends at " + String(b.params[0]) + " and " + String(b.params[1]) + ", by hand 1379 and 1379.5")
+    var fp4 = MLPStepOperands[OPERAND_FORMAT_FP4]()
+    var c = _fit_one_row(ex, fp4, Float32(1380.0), 1)
+    require(c.params[0] == Float32(1536.0) and c.params[1] == Float32(1379.5),
+            "the fp4 fit ends at " + String(c.params[0]) + " and " + String(c.params[1]) + ", by hand 1536 and 1379.5")
+    var int8 = MLPStepOperands[OPERAND_FORMAT_INT8]()
+    var d = _fit_one_row(ex, int8, Float32(1380.0), 1)
+    require(d.params[0] == Float32(1376.0) and d.params[1] == Float32(1379.5),
+            "the int8 fit ends at " + String(d.params[0]) + " and " + String(d.params[1]) + ", by hand 1376 and 1379.5")
+    var int15 = MLPStepOperands[OPERAND_FORMAT_INT15]()
+    var e = _fit_one_row(ex, int15, Float32(1380.0), 1)
+    require(e.params[0] == Float32(1379.25) and e.params[1] == Float32(1379.5),
+            "the int15 fit ends at " + String(e.params[0]) + " and " + String(e.params[1]) + ", by hand 1379.25 and 1379.5")
+
+
+def test_fit_by_hand() raises:
+    var host = HostExec()
+    _fit_by_hand(host)
+    comptime if not CPU_COLUMN_BUILD:
+        var device = DeviceExec()
+        _fit_by_hand(device)
+
+
+# ---- a device is the host
+
+def _fit_classes[E: Exec, //, FORMAT: Int](mut ex: E) raises -> _Fitted:
+    """A three-class fit: 23 rows of 5 features, hidden layers 6 and 4 (tanh), softmax, Adam at 0.01, alpha 1e-4,
+    batches of 8 (the last of 7), 4 epochs, shuffling by seed 3 (fp8_mlp_check.mojo `_fit_classes`'s request)."""
+    var state = UInt32(9702)
+    var x = _values(23 * 5, state, Float32(1.0))
+    var y = List[Int32](length=23, fill=Int32(0))
+    for i in range(23):  # small-loop(a fixture's labels)
+        y[i] = Int32((i * 7) % 3)
+    var params = _values(5 * 6 + 6 + 6 * 4 + 4 + 4 * 3 + 3, state, Float32(0.5))
+    var curve = List[Float32](length=4, fill=Float32(0.0))
+    var ip: List[Int] = [23, 5, 3, 2, 4, 2, 0, 0, 1, 8, 4, 1, 3, 10, 2, 6, 4, 1]
+    var fp: List[Float64] = [1e-2, 0.9, 0.999, 1e-8, 0.9, 0.5, 1e-4, 0.0]
+    var addrs: List[Int] = [Int(x.unsafe_ptr()), Int(y.unsafe_ptr()), Int(params.unsafe_ptr()),
+                            Int(curve.unsafe_ptr())]
+    var step = MLPStepOperands[FORMAT]()
+    var n_iter = mlp_fit_impl_step(ex, step, addrs, ip, fp)
+    _ = len(x)  # read and written through their addresses above
+    _ = len(y)
+    _ = len(curve)
+    return _Fitted(params^, n_iter)
+
+
+def _device_is_the_host[FORMAT: Int]() raises:
+    comptime if not CPU_COLUMN_BUILD:
+        var name = operand_format_name(FORMAT)
+        for which in range(2):  # driver-loop: over the networks, on the one device
+            var net = _net(which)
+            var B = _rows(which)
+            var alpha = Float32(0.125)
+            var x = _fixture(which, _PART_X)
+            var p = _fixture(which, _PART_PARAMS)
+            var delta = _fixture(which, _PART_DELTA)
+            var host = HostExec()
+            var device = DeviceExec()
+            var label = name + ", network " + String(which)
+            _same(label + ", the forward on the device against the host",
+                  _step_forward[FORMAT](device, net, x, p, B), _step_forward[FORMAT](host, net, x, p, B))
+            _same(label + ", the gradients on the device against the host",
+                  _step_gradients[FORMAT](device, net, x, p, delta, B, alpha),
+                  _step_gradients[FORMAT](host, net, x, p, delta, B, alpha))
+        var host_a = HostExec()
+        var device_a = DeviceExec()
+        var want = _fit_classes[FORMAT](host_a)
+        var got = _fit_classes[FORMAT](device_a)
+        require(got.n_iter == want.n_iter, name + ": the three-class fit ran " + String(got.n_iter)
+                + " epochs on the device, " + String(want.n_iter) + " on the host")
+        _same(name + ": the three-class fit's weights on the device against the host", got.params, want.params)
+
+
+def test_device_is_the_host() raises:
+    """On a GPU column: the device executor's words are the host executor's, every format. (The device column's
+    `operand_product_native` against the host's is checks/native_tests/operand_formats_gpu.mojo.)"""
+    _device_is_the_host[OPERAND_FORMAT_BF16]()
+    _device_is_the_host[OPERAND_FORMAT_F16]()
+    _device_is_the_host[OPERAND_FORMAT_FP4]()
+    _device_is_the_host[OPERAND_FORMAT_INT8]()
+    _device_is_the_host[OPERAND_FORMAT_INT15]()
+
+
+# ---- the refusals
+
+def _too_wide[FORMAT: Int](width: Int, bound: String) raises:
+    var sizes: List[Int] = [width, 1]
+    var net = MLPNet(sizes^, 3, ACT_IDENTITY)
+    var acts: List[FP] = [dummy_ptr(), dummy_ptr()]
+    var host = HostExec()
+    var step = MLPStepOperands[FORMAT]()
+    var refused = False
+    try:
+        step.forward(host, net, dummy_ptr(), acts, 1)
+    except problem:
+        var text = String(problem)
+        refused = ("exact for at most " + bound + " products") in text and "operand_format='float32'" in text
+    require(refused, operand_format_name(FORMAT) + ": a layer of " + String(width)
+            + " inputs is refused in words that name the bound and the float32 form")
+
+
+def test_refusals() raises:
+    # a sum over more inputs than the format's exact bound is refused before any buffer is taken or read
+    _too_wide[OPERAND_FORMAT_INT8](131073, "131072")
+    _too_wide[OPERAND_FORMAT_INT15](65537, "65536")
+    var refused = False
+    try:
+        var a: List[Float32] = [1.0]
+        _ = operand_product_native([Int(a.unsafe_ptr()), Int(a.unsafe_ptr()), Int(a.unsafe_ptr())],
+                                   [1, 1, 131073, OP_NN, OPERAND_I8])
+    except problem:
+        refused = "is exact for at most 131072" in String(problem)
+    require(refused, "an int8 product of 131073 steps is refused in words that name the bound")
+
+
+def main() raises:
+    # A two-column file names its tests (discovery elaborates the device helpers in the host build).
+    var suite = TestSuite()
+    suite.test[test_binary16_codes]()
+    suite.test[test_by_hand]()
+    suite.test[test_product_contract]()
+    suite.test[test_bf16_is_the_profile]()
+    suite.test[test_special_values]()
+    suite.test[test_layer_contract]()
+    suite.test[test_fit_by_hand]()
+    suite.test[test_refusals]()
+    comptime if not CPU_COLUMN_BUILD:
+        suite.test[test_device_is_the_host]()
+    suite^.run()
