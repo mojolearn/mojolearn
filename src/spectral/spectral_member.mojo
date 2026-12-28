@@ -109,8 +109,8 @@ first export of the rows block reads it home once and frees it. A HAND-OFF X (la
 GPU route is read on the device from its slot to the eigen-solve, whatever the affinity; a 'precomputed' state keeps
 the slot the same way for affinity_matrix_, a 'nearest_neighbors' one for predict, and an affinity the fit builds stays
 in a slot of its own until it is asked for (THE BUILT-AFFINITY SLOT, `_affinity_out`); such a state never borrows: over
-host words it keeps its own copy. X is tested finite here when the caller left it to the member (MEMBER_X_UNTESTED,
-`_x_finite`). A REFUSED FIT LEAVES THE LAST GOOD ONE (`_fit_kept`). A precomputed affinity that is not symmetric is
+host words it keeps its own copy. X is tested finite by the fit entry (kind 1: `_se_x_finite`, when the caller left it
+to the member). A REFUSED FIT LEAVES THE LAST GOOD ONE (`_fit_kept`). A precomputed affinity that is not symmetric is
 solved as its average with its transpose, with scikit-learn's warning (MEMBER_NOTICE_NOT_SYMMETRIC;
 spectral/symmetric_cells.mojo). No sample weights, no row or
 column index, no device-home view: refused in words.
@@ -181,7 +181,7 @@ from spectral.spectral_native_api import (
     SpectralQueryShape, SpectralQueryRequest, SpectralPrepareRequest, SpectralResidentQueryRequest,
     SPECTRAL_DATASET, SPECTRAL_CAP_RESIDENT,
 )
-from spectral.cfb_spectral_run import _sc_check_shape, _se_check_shape, spectral_eigenpairs_fit, _sc_refusal
+from spectral.cfb_spectral_run import _DENSE_NONFINITE, _sc_check_shape, _se_check_shape, spectral_eigenpairs_fit, _sc_refusal
 from spectral.spectral_native_api import SpectralEmbeddingRequest, SpectralEmbeddingOptions
 from spectral.spectral_native_api import SPECTRAL_DENSE, SPECTRAL_GRAPH
 from spectral.spectral_member_kinds import SPECTRAL_KIND_DIFFMAP
@@ -226,6 +226,8 @@ from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_CAP_RESIDENT
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _EST = "SpectralClustering"
+#: an 'rbf' fit whose affinity is not finite: its X is not (audit w1025a: it was refused for a precomputed affinity)
+comptime _SC_NONFINITE_TEXT = "ValueError: mojolearn SpectralClustering: X contains NaN or infinity"
 comptime _KIND_SPECTRAL = 0
 comptime _WORDS = 12
 comptime _KIND_EMBEDDING = 1   # lane mf-member8: SpectralEmbedding
@@ -690,6 +692,8 @@ def _coo_refuse(values: Int, nnz: Int, built: Bool) raises:
                         + " a minimum of 1 is required.")
         raise Error("mojolearn SpectralClustering: the precomputed affinity matrix has no nonzero entries")
     if not host_all_finite_f32(_F32P(unsafe_from_address=values), nnz):
+        if built:
+            raise Error(_SC_NONFINITE_TEXT)
         raise Error("mojolearn SpectralClustering: the precomputed affinity "
                     + "matrix has a non-finite entry (the implemented path refuses "
                     + "it by name, because sqrt of a non-finite degree is a "
@@ -712,7 +716,6 @@ def _fit(slot: _Slot, call: _Call) raises:
     if call[].row_index.rows == 0:
         if not _given_x(slot, call):
             _whole_x(call)
-        _x_finite(slot, call)
         _fit_rows(slot, call, call[].x.data, call[].x.rows, call[].x.cols, -1, List[Float32](), False,
             Optional[EntryRef]())
         return
@@ -720,7 +723,6 @@ def _fit(slot: _Slot, call: _Call) raises:
         raise Error("TypeError: a SpectralClustering member reads COO triples (MEMBER_X_COO) whole, no row index")
     if call[].column_index.rows > 0 or call[].x.home == MEMBER_HOME_DEVICE:
         raise Error("TypeError: a SpectralClustering member reads X as a dense host float32 view, no column index")
-    _x_finite(slot, call)
     # MEMBER_CAN_ROW_INDEX (lane vdf-scope-cluster4): the fold's rows. THE RESIDENT-STORE ROUTE: the dataset
     # affinity on a GPU fit entry with the store (SPECTRAL_CAP_DEV_STORE, the metrics image's store resolved from
     # the fit route's (mode, vendor)), the caller's scope with X's pin: the fold is taken on the device out of the
@@ -786,16 +788,15 @@ def _fused_serves(slot: _Slot, pairs: Int, rows: Int, cols: Int) -> Bool:
 
 
 def _fit_sc_handed(slot: _Slot, call: _Call) raises:
-    """The fit of a HAND-OFF X (lane w1025; core/member_device_io.mojo) by an affinity of `_handed_affinity`: tested
-    finite there (rows of data; a matrix is refused by its affinity's tests), its words into a slot of the metrics store,
-    device to device, which the fit entry reads in place. A 'precomputed' fit KEEPS that slot as THE FITTED-ROWS SLOT
-    (its `affinity_matrix_`, read home when it is asked for), and a 'nearest_neighbors' fit that keeps its prediction data
-    where the predict entry reads the store's slots (`_query_store_ok`, as a fold's; host rows otherwise); any other
+    """The fit of a HAND-OFF X (lane w1025; core/member_device_io.mojo) by an affinity of `_handed_affinity`: its words
+    into a slot of the metrics store, device to device, which the fit entry reads in place and tests there (the dataset
+    route its rows, the dense scan the affinity, which a NaN or an infinity among 'rbf' rows reaches). A 'precomputed'
+    fit KEEPS that slot as THE FITTED-ROWS SLOT (its `affinity_matrix_`, read home when it is asked for), and a
+    'nearest_neighbors' fit that keeps its prediction data where the predict entry reads the store's slots (`_query_store_ok`, as a fold's; host rows otherwise); any other
     frees it."""
     var x = call[].x
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a SpectralClustering member reads a hand-off X whole (no row or column index)")
-    _x_finite(slot, call)
     if not _fused_serves(slot, slot[].components, x.rows, x.cols) or not _reads_handed(slot, call, SpectralDriver(
             call[].route.entry.call).metadata(SPECTRAL_CAPABILITIES)):
         var home = member_handoff_home(call[].route, x)
@@ -1033,6 +1034,8 @@ def _fit_rows(slot: _Slot, call: _Call, x_addr: Int, rows: Int, d: Int, store_sl
     if fused or source_input.route == SPECTRAL_DENSE:
         # The dense and fused entries' refusal codes, named as the class's `_sc_fit` names them
         # (`_sc_refusal`, after the k-NN refusal; lane typed-core-L4 wave 5: was the RuntimeError below).
+        if affinity == _AFF_RBF and n_out == _DENSE_NONFINITE:
+            raise Error(_SC_NONFINITE_TEXT)
         _sc_refusal(n_out, _EST)
     if n_out != k:
         raise Error("RuntimeError: mojolearn SpectralClustering: the kernel returned " + String(n_out) + " "
@@ -1152,20 +1155,19 @@ def _se_store_read(slot: _Slot, call: _Call, whole: Bool = False) -> Optional[En
     return metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry))
 
 
-def _tests_x(slot: _Slot, call: _Call) -> Bool:
-    """Whether a fit owes X its finite test (lane w925a; SpectralClustering's since audit w1025a): the caller left it to the member
+def _se_tests_x(slot: _Slot, call: _Call) -> Bool:
+    """Whether a SpectralEmbedding fit owes X its finite test (lane w925a): the caller left it to the member
     (MEMBER_X_UNTESTED, which the class's fit through the C library sends) and X is rows of data. A precomputed matrix is
     refused by the affinity's own tests."""
     return ((call[].flags & MEMBER_X_UNTESTED) != 0 and (call[].flags & MEMBER_X_COO) == 0
             and (slot[].affinity == _AFF_NN or slot[].affinity == _AFF_RBF))
 
 
-def _x_finite(slot: _Slot, call: _Call) raises:
-    """`_tests_x`' test, made before the state changes, where X lies: a hand-off X on the device, host words by one
-    parallel scan. The refusal is SpectralEmbedding's in the words of its function form (spectral/fn_entry.mojo), and
-    SpectralClustering's (audit w1025a: no one tested its X, so a NaN among the rows of a 'nearest_neighbors' fit took a
-    place in the graph and was answered with labels, and an 'rbf' fit was refused for an affinity its caller never gave)."""
-    if not _tests_x(slot, call):
+def _se_x_finite(slot: _Slot, call: _Call) raises:
+    """`_se_tests_x`' test, made where X lies: a hand-off X on the device, host words by one parallel scan; the refusal in
+    the words of the function form (spectral/fn_entry.mojo). (SpectralClustering's X is tested by its fit entry: the
+    dataset route its rows, the dense scan the affinity a NaN or an infinity among 'rbf' rows reaches.)"""
+    if not _se_tests_x(slot, call):
         return
     if member_is_handoff(call[].x):
         if member_handoff_finite(call[].route, call[].x):
@@ -1173,10 +1175,9 @@ def _x_finite(slot: _Slot, call: _Call) raises:
     elif not call[].x.dense_host(MEMBER_F32) or host_all_finite_f32(
             _F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
         return
-    if slot[].kind == _KIND_EMBEDDING and slot[].affinity == _AFF_RBF:
+    if slot[].affinity == _AFF_RBF:
         raise Error("ValueError: X: input must be finite; NaN/inf are unsupported")
-    raise Error("ValueError: mojolearn " + (String(_SE_EST) if slot[].kind == _KIND_EMBEDDING else String(_EST))
-        + ": X contains NaN or infinity")
+    raise Error("ValueError: mojolearn SpectralEmbedding: X contains NaN or infinity")
 
 
 def _fit_se_handed(slot: _Slot, call: _Call) raises:
@@ -1188,7 +1189,7 @@ def _fit_se_handed(slot: _Slot, call: _Call) raises:
     var x = call[].x
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a SpectralEmbedding member reads a hand-off X whole (no row or column index)")
-    _x_finite(slot, call)
+    _se_x_finite(slot, call)
     var store = _se_store_read(slot, call, True)
     var pairs = slot[].components + 1 if slot[].drop_first else slot[].components
     if not _fused_serves(slot, pairs, x.rows, x.cols):
@@ -1218,7 +1219,7 @@ def _fit_se(slot: _Slot, call: _Call) raises:
     if member_is_handoff(call[].x):
         _fit_se_handed(slot, call)
         return
-    _x_finite(slot, call)
+    _se_x_finite(slot, call)
     if call[].row_index.rows == 0:
         # A whole X; inside the caller's `resident()` scope the dataset route reads its metrics-store slot (NEW
         # word [15], the class's `_se_scope_slot`; -1 for every other caller).
