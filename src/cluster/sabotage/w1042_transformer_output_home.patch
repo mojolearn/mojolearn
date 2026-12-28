@@ -1,12 +1,10 @@
 diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
 --- a/cluster/xneighbors_member.mojo
 +++ b/cluster/xneighbors_member.mojo
-@@ -4982,7 +4982,7 @@
+@@ -5013,5 +5013,5 @@
          return 0
      if (kind == XNEIGHBORS_KIND_SCHI2 and slot[].sc_lazy) or not member_handoff_route(call[].route):
          return 0
 -    var bits = MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
 +    var bits = MEMBER_DEVICE_X_TRANSFORM  # SABOTAGE w1042-transformer-output-home: every output comes to the host
-     var borrows = ((kind == XNEIGHBORS_KIND_KERNEL_PCA and not slot[].kp_center)
-                    or (kind == XNEIGHBORS_KIND_IMPUTER and not slot[].im_mask))
-     return bits if borrows else bits | MEMBER_DEVICE_X_FIT
+     return bits if slot[].kp_inverse else bits | MEMBER_DEVICE_X_FIT

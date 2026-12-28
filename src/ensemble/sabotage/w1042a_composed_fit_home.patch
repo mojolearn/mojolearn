@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11764,7 +11764,7 @@
+       SelectFromModel(prefit=True) reads no row of X.
+     Not RFECV and SequentialFeatureSelector: their folds are fitted and scored by the search kind's member set, which
+     gathers host rows. A few compares an estimator, once per capability question and per fit given a slot."""
+-    if not member_handoff_route(call[].route):
++    if not member_handoff_route(call[].route) or call[].state != 0:  # SABOTAGE w1042a-composed-fit-home: fitted on host rows
+         return 0
+     var kind = slot[].kind
+     if _pipe_kind(kind):
