@@ -68,6 +68,15 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     """UMAP.save's members from a fitted C state (`_typed_save_umap`, in its order): embedding, init (the init name,
     or 'array'), metric (as given), numeric_mode (the fit's mode text), training; extras, meta, controls."""
     archive_fitted(plan, state, String("ValueError: UMAP save requires a successful fit"))
+    # (lane w1008) the `mojolearn-umap-2` file has no member for the density settings or the radii: a model fitted
+    # with either is refused in words, never saved without them (a loaded model would otherwise take new rows that a
+    # densMAP embedding refuses). Two named values read, once per save.
+    var dens_given = archive_named_value(record, String("densmap"))
+    var radii_given = archive_named_value(record, String("output_dens"))
+    if (dens_given.integer != Int64(0) or dens_given.number != 0.0 or radii_given.integer != Int64(0)
+            or radii_given.number != 0.0):
+        raise Error("ValueError: mojolearn UMAP.save: a model fitted with densmap=True or output_dens=True is not "
+            + "saved (the model file holds neither the density settings nor rad_orig_ / rad_emb_)")
     var est = record.name.copy()
     var training = archive_block(plan, state, _ROWS, est)
     var embedding = archive_block(plan, state, _EMBEDDING, est)
