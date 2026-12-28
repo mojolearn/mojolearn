@@ -507,6 +507,16 @@ def unit_fields(repo: Path, column: str, gen: Path, flags: list[str], environ=No
 DATA_ROOTS = ("src/checks", "tests/native", "fixtures", "bench", "tests/custom_models", "src/training/corpus",
               "python_capi/mojolearn_capi/models")
 _LITERAL = re.compile(r'"([^"\n]{3,240})"')
+#: THE VERIFY'S DATA (audit w984a, 2026-12-28). A check that calls the verify reads its index at run time, by a path the
+#: library finds itself, so no literal of the check names it: since lane w591 took those tables out of the libraries, a
+#: changed lane or reference kept such a check's old pass (verify_commands_public_check). The index lists every table's
+#: sha256 and every reference, so it stands for them all. Asked of the check files alone (this expression's paths): the
+#: adapter's generated modules hold every function's name, and no other check goes stale with the verify's data
+VERIFY_INDEX = "python_capi/mojolearn_capi/models/verify_index.rows"
+_CHECK_FILE = re.compile(r"/(?:tests/native|checks)/")
+_RUNS_VERIFY = re.compile(
+    r'"(?:verification\.|models\.verify)|mojolearn_verify_|^[ \t]*from core\.(?:core_verify|verify_(?:run|data|ask|'
+    r'documents|profiles|conformance)) import', re.M)
 # mojo_api directly, or the linked checks' package `native` (tests/native: mojo_api through it; cpc1-0098, lane w30-groups)
 _LINKED = re.compile(r"^[ \t]*(from|import)[ \t]+(mojo_api|native)([.\s]|$)", re.M)
 
@@ -592,7 +602,10 @@ class DataIndex:
                 text = ""
             # (the comments too, on purpose, lane w984: a path a check builds from parts may stand whole only in its
             # docstring, and a key too wide only runs the check again)
-            self.literal_memo[path] = frozenset(m.strip("/") for m in _LITERAL.findall(text) if "/" in m)
+            named = {m.strip("/") for m in _LITERAL.findall(text) if "/" in m}
+            if _CHECK_FILE.search(path.as_posix()) and _RUNS_VERIFY.search(text):
+                named.add(VERIFY_INDEX)
+            self.literal_memo[path] = frozenset(named)
         return self.literal_memo[path]
 
     def named(self, files) -> set[str]:
