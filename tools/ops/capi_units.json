@@ -232,7 +232,7 @@
    "note": "import formats, medimage, h5ad and single-cell (lane extras-into-core) function tables (round 3: from tools); SingleCellData (80, lane w630 task L7: the native AnnData-compatible container read_h5ad answers, beside its reader)"},
   {"unit": "nnrt", "root": "capi/split/unit_nnrt.mojo", "member_rows": [], "function_rows": [],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "STACK UNIT (round 3, sub-lane split-stack-nn): the autograd program / session runtime's coarse entries (the NnSession member entry, gradcheck, seal, nn2b2 import, HF catalog verification and model_verify tables; a whole SCVI fit or inference; the BatchSource seams). Cut into four units on 2026-12-15 (it alone took 814-938 s, the build's wall): nnseq, nnkern and nntrain below hold the rest of what it held"},
+   "note": "STACK UNIT (round 3, sub-lane split-stack-nn): the autograd program / session runtime's coarse entries (the NnSession member entry, gradcheck and seal tables; the BatchSource seams). Cut into four units on 2026-12-15 (it alone took 814-938 s, the build's wall): nnseq, nnkern and nntrain below hold the rest of what it held; cut again on 2026-12-28 by lane w981 (its host compile took 407 s): the import and verification tables are the unit nnimport, a whole SCVI fit or inference the unit nnscvirun, at the end of this list"},
   {"unit": "linalg", "root": "capi/split/unit_linalg.mojo", "member_rows": [], "function_rows": [],
    "families": [], "kind_families": [], "words_families": [],
    "note": "STACK UNIT (round 3, sub-lane split-stack-linalg): x_decomp's coarse entries (a whole fit / transform / solve)"},
@@ -244,7 +244,7 @@
    "note": "STACK UNIT (round 3, sub-lane split-stack-nbr): the neighbor search's coarse entries (an index build, a whole query)"},
   {"unit": "nnseq", "root": "capi/split/unit_nnseq.mojo", "member_rows": [], "function_rows": [],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "STACK UNIT (cut out of nnrt, 2026-12-15): the Sequential / CNN / RNN model table (its fits instantiate autograd/model.mojo model_fit, the largest generic nnrt held) and a GPU column's x_sequence member device store"},
+   "note": "STACK UNIT (cut out of nnrt, 2026-12-15): the Sequential model table's whole-model group, model_native_v1[MODEL_TABLE_MODEL] (its fits instantiate autograd/model.mojo model_fit, the largest generic nnrt held) and a GPU column's x_sequence member device store; cut on 2026-12-28 by lane w981 (its host compile took 395 s): the table's fits group is the unit nnfits and its layer operations the unit nnops, at the end of this list"},
   {"unit": "nnkern", "root": "capi/split/unit_nnkern.mojo", "member_rows": [], "function_rows": [],
    "families": [], "kind_families": [], "words_families": [],
    "note": "STACK UNIT (cut out of nnrt, 2026-12-15): the x_sequence glue, x_cnn and mamba state tables (no model fit, no program fit in their closures)"},
@@ -439,6 +439,18 @@
   {"unit": "mselcv", "root": "capi/split/unit_mselcv.mojo", "member_rows": [],
    "function_rows": ["model_selection/function_rows_misca.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "the cross-validation tools' table (cross_validate, cross_val_score, cross_val_predict, the curves, the inspection functions and the tools that borrow a fitted estimator: model_selection/msel_cv_entry.mojo; lane w981: cut out of metricsfn, into which it read ensemble/ensemble_member.mojo and 464 of that unit's 654 files). It holds files of the meta unit, so an edit of a meta-estimator rebuilds this unit and meta, and no longer the metrics functions"}
+   "note": "the cross-validation tools' table (cross_validate, cross_val_score, cross_val_predict, the curves, the inspection functions and the tools that borrow a fitted estimator: model_selection/msel_cv_entry.mojo; lane w981: cut out of metricsfn, into which it read ensemble/ensemble_member.mojo and 464 of that unit's 654 files). It holds files of the meta unit, so an edit of a meta-estimator rebuilds this unit and meta, and no longer the metrics functions"},
+  {"unit": "nnfits", "root": "capi/split/unit_nnfits.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "STACK UNIT (lane w981, 2026-12-28: cut out of nnseq): the sequence model table's fits group, model_native_v1[MODEL_TABLE_FITS] (sequence/neural_model_ops.mojo THE TABLE'S THREE GROUPS): the MLP and RNN fits and predicts, their consumed outputs, the CNN classifier's fit, resident open and predict; asked once per route by the nnmodels unit's MLP, Sequence and CNN rows"},
+  {"unit": "nnops", "root": "capi/split/unit_nnops.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "STACK UNIT (lane w981, 2026-12-28: cut out of nnseq): the sequence model table's layer operations, model_native_v1[MODEL_TABLE_OPS]: LayerNorm, the MoE block, the class-code cross entropy and a GPU column's resident tensor operations; asked once per route by the nnlayer unit's LayerNorm and MoE rows and once per function plan by the training functions' route"},
+  {"unit": "nnimport", "root": "capi/split/unit_nnimport.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "STACK UNIT (lane w981, 2026-12-28: cut out of nnrt): model import and its verification: the nn2b2 import, HF catalog verification and model_verify tables, each asked once per function plan"},
+  {"unit": "nnscvirun", "root": "capi/split/unit_nnscvirun.mojo", "member_rows": [], "function_rows": [],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "STACK UNIT (lane w981, 2026-12-28: cut out of nnrt): a whole SCVI fit or inference (autograd/scvi_run.mojo), asked by the nnscvi unit once per fit or inference call (autograd/seam_nnrt_scvi.mojo)"}
  ]
 }
