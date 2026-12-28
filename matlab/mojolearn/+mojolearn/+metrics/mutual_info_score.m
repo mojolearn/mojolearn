@@ -1,10 +1,10 @@
 function varargout = mutual_info_score(varargin)
-%MUTUAL_INFO_SCORE  Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).
+%MUTUAL_INFO_SCORE  Mutual information of two labelings, in nats (scikit-learn's mutual_info_score). With contingency the labels are not read and may be None. Example: mutual_info_score(None, None, contingency=contingency_matrix(a, b)) is mutual_info_score(a, b).
 %   [score] = mojolearn.metrics.mutual_info_score(labels_true, labels_pred, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     labels_true: an array (labels). The true cluster or class of each sample.
-%     labels_pred: an array (labels). The predicted cluster of each sample.
-%     contingency: Must be None: the contingency matrix is built here (array|None, default null).
+%     labels_true: an array (labels), optional. The true cluster or class of each sample; None with contingency.
+%     labels_pred: an array (labels), optional. The predicted cluster of each sample; None with contingency.
+%     contingency: an array (F32/F64/I32/I64), optional. The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts, whole numbers of any dtype. None makes it from the labels.
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: score
 %     score: The mutual information.

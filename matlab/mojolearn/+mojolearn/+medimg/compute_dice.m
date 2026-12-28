@@ -1,12 +1,12 @@
 function varargout = compute_dice(varargin)
-%COMPUTE_DICE  Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
+%COMPUTE_DICE  Dice coefficient per batch item and class of segmentations, one-hot or label maps (monai.metrics.compute_dice).
 %   [out] = mojolearn.medimg.compute_dice(y_pred, y, include_background, ignore_empty, num_classes, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     y_pred: an array (F32/U8). One-hot prediction (batch, channels, 1 to 3 spatial axes).
-%     y: an array (F32/U8). One-hot ground truth of the same shape.
+%     y_pred: an array (F32/U8). One-hot prediction (batch, channels, 1 to 3 spatial axes), where every value but 0 is predicted, or a label map of one channel.
+%     y: an array (F32/U8). One-hot ground truth of the same batch and spatial shape, which counts by its own values, or a label map of one channel.
 %     include_background: Keep the first channel (bool, default true).
 %     ignore_empty: An empty ground truth gives NaN (True) or 1 / 0 (False) (bool, default true).
-%     num_classes: Only None (one-hot arrays) (int|None, default null).
+%     num_classes: The number of classes, the background included; None takes y_pred's channels. A side with one channel is a label map, whose values are the class numbers 0 to num_classes - 1 (a value that is none of them is in no class); any other side is one-hot, with at least num_classes channels. With one class, class 1 alone is scored, whatever include_background is (int|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: out

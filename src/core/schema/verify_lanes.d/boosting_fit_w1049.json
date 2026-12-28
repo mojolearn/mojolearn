@@ -34,5 +34,17 @@
    "expect": {"values": [0.0, 0.0], "atol": 1e-5},
    "estimator": "HistGradientBoostingClassifier", "construct": {"max_iter": 1, "class_weight": "balanced", "early_stopping": false, "random_state": 0}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 0, 1]}]},
-             {"method": "decision_function", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 3.0]}]}]}
+             {"method": "decision_function", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 3.0]}]}]},
+  {"lane": "identity.w1049a.hgb-class-weight-balanced-validation", "profile": "identity",
+   "note": "HistGradientBoostingClassifier(max_iter=1, class_weight='balanced', early_stopping=True) on the rows of identity.w1049.hgb-class-weight-balanced with X_val = [0, 3] and y_val = [0, 1]. The class weights are the training rows' alone (sklearn _hist_gradient_boosting/gradient_boosting.py `fit`: `_finalize_sample_weight` before the validation rows are read), so the baseline is the log-odds 0 as there, and the one leaf adds 0: decision_function is 0 for both rows. Unweighted it is ln(1/3) = -1.0986123. Tolerance 1e-5. Fault arm w1049-class-weight-balanced-unread.",
+   "expect": {"values": [0.0, 0.0], "atol": 1e-5},
+   "estimator": "HistGradientBoostingClassifier", "construct": {"max_iter": 1, "class_weight": "balanced", "early_stopping": true, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 0, 1]}, {"key": "X_val", "dtype": "F32", "shape": [2, 1], "data": [0.0, 3.0]}, {"key": "y_val", "dtype": "I64", "shape": [2], "data": [0, 1]}]},
+             {"method": "decision_function", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 3.0]}]}]},
+  {"lane": "identity.w1049a.gb-min-samples-split-whole", "profile": "identity",
+   "note": "GradientBoostingRegressor(n_estimators=1, learning_rate=1, max_depth=2, min_samples_split=1.0) on the rows of identity.w1049.gb-min-samples-split-fraction. A float is a fraction, 1.0 the whole: max(2, ceil(1.0 x 4)) = 4 rows to split a node (sklearn/tree/_classes.py `_fit`). The root holds four and splits column 0; each child holds two and is a leaf of its rows' mean: predict is 4, 4, 44, 44. Tolerance 1e-5. Fault arm w1049-fraction-of-no-rows: the children split and predict is y itself, 0, 8, 40, 48.",
+   "expect": {"values": [4.0, 4.0, 44.0, 44.0], "atol": 1e-5},
+   "estimator": "GradientBoostingRegressor", "construct": {"n_estimators": 1, "learning_rate": 1.0, "max_depth": 2, "min_samples_split": 1.0, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 8.0, 40.0, 48.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}]}]}
  ]}

@@ -9,7 +9,7 @@ on the device and on the host column from the same bodies; the CPU column is the
 
 | Public name | Reference | Notes |
 |---|---|---|
-| `compute_dice`, `compute_iou`, `get_confusion_matrix`, `compute_confusion_matrix_metric` | MONAI `monai.metrics` | one-hot `(B, C, *spatial)`, 1 to 3 spatial axes, values 0/1 (others refused; MONAI warns) |
+| `compute_dice`, `compute_iou`, `get_confusion_matrix`, `compute_confusion_matrix_metric` | MONAI `monai.metrics` | one-hot `(B, C, *spatial)`, 1 to 3 spatial axes, values 0/1 (others refused; MONAI warns); `compute_dice` takes label maps and any values, as MONAI's does (`src/medimg/PROVENANCE.md`) |
 | `compute_volume_similarity` | SimpleITK `LabelOverlapMeasuresImageFilter.GetVolumeSimilarity` | y_pred is the source image |
 | `compute_hausdorff_distance` (max, `percentile`, `directed`), `compute_average_surface_distance` (`symmetric`) | MONAI | exact Euclidean distance transform with `spacing`; `distance_metric='euclidean'` only |
 | `label`, `region_sizes` | `skimage.measure.label`, `np.bincount` | int64 labels |

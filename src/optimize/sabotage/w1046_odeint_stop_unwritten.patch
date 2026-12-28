@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
+--- a/optimize/ivp_body.mojo
++++ b/optimize/ivp_body.mojo
+@@ -369,7 +369,7 @@
+                 state = IVP_FAILED
+                 iw[unsafe_offset=IN_FAIL] = Int32(status)
+                 comptime if M == IVP_METHOD_LSODA:
+-                    if spec[unsafe_offset=IV_STOP_ROW] != Int32(0):
++                    if spec[unsafe_offset=IV_STOP_ROW] == Int32(7):  # SABOTAGE w1046-odeint-stop-unwritten: the row and its notes stay unreached
+                         # odeint: the time it went toward (before a first step, t0 too) has the state and the notes at the stop
+                         var notes = Int(spec[unsafe_offset=IV_NOTES])
+                         while reached < nt:  # driver-loop: over at most two times

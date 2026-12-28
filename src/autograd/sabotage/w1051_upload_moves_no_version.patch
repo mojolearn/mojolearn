@@ -1,0 +1,12 @@
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -1004,7 +1004,8 @@
+             upload_cast(self.ex, FP(unsafe_from_address=self.owned[slot]), src)
+         # a block step op's resident struct over this buffer is stale now
+         self.steps_forget(self.owned[slot])
+-        if self.tape.follows_writes():
++        # SABOTAGE w1051-upload-moves-no-version: an upload over a recorded graph is not taken for an in-place write
++        if self.tape.follows_writes() and slot < 0:
+             # lane w1051: the graph recorded so far may have saved the old words: this is an in-place write as any other
+             # (PyTorch's copy_), so the tensor's version moves and its views read the new words. Without a recorded
+             # graph too (audit w1051a): a view already read kept its copy of the old words

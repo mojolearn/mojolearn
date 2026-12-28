@@ -1,0 +1,12 @@
+diff --git a/randstreams/datasets_fn_entry.mojo b/randstreams/datasets_fn_entry.mojo
+--- a/randstreams/datasets_fn_entry.mojo
++++ b/randstreams/datasets_fn_entry.mojo
+@@ -235,7 +235,7 @@ def _x_formatted[C: DsColumn](mut c: C, rows: Int, cols: Int, format: Int, mut made: DsOut) raises -> Int:
+     var words: List[Int64] = [Int64(SPARSE_CSR), Int64(rows), Int64(cols), Int64(entries), Int64(Int(data.unsafe_ptr())),
+                               Int64(MEMBER_F32), Int64(Int(indices.unsafe_ptr())), Int64(MEMBER_I32),
+                               Int64(Int(indptr.unsafe_ptr())), Int64(MEMBER_I64), Int64(SPARSE_CANONICAL), Int64(0)]
+-    made.handle = seam_sparse_formatted(Int(words.unsafe_ptr()), rows, cols, format)
++    made.handle = seam_sparse_formatted(Int(words.unsafe_ptr()), rows, cols, (format + 1) % 5)  # SABOTAGE w1046-spd-next-format
+     _ = len(words) + len(indptr) + len(indices) + len(data)  # read through their addresses above
+     return ran
+

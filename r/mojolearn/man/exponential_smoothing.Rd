@@ -15,7 +15,7 @@ exponential_smoothing(endog, ..., seasonal = "additive", seasonal_periods = 2,
 \item{start_periods}{Seasons used to seed the initial states, between 2 and ``seasonal_periods`` (default 2).}
 \item{ts_num}{Number of series; must match ``endog`` (default 1).}
 \item{eps}{Optimizer tolerance, greater than 0 (cuML's default) (default 0.00224).}
-\item{initialization_method}{How initial states are found: ``"estimated"`` (jointly with the smoothing parameters) or ``"heuristic"`` / ``"cuml"`` (cuML's moving-average start) (default "estimated").}
+\item{initialization_method}{How initial states are found: ``"estimated"`` (jointly with the smoothing parameters) or ``"cuml"`` (cuML's moving-average start over ``start_periods`` seasons) (default "estimated").}
 \item{device}{Where the model is fitted and forecasts. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{devices}{Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (default NULL).}
 \item{series_per_shard}{With devices given: the series each device task fits and predicts (whole series ranges); None: 1 (default NULL).}

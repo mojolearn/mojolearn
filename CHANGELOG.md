@@ -8,10 +8,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
   sigmoid of twice `decision_function`. **`GradientBoostingRegressor(loss='huber')`**, its threshold the
-  `alpha`-quantile of the absolute residuals taken again at every stage (with `subsample=1.0`).
-  **`HistGradientBoostingRegressor(loss='gamma')`**, the gamma deviance under the log link, and
-  `loss='quantile'` at the levels 0 and 1.
-- **`min_samples_split` and `min_samples_leaf` as fractions of the rows** in the GradientBoosting pair;
+  `alpha`-quantile of the absolute residuals taken again at every stage, `subsample` below 1 included.
+  **`HistGradientBoostingRegressor(loss='gamma')`**, the gamma deviance under the log link. `loss='quantile'` at the
+  levels 0 and 1 is refused in scikit-learn's words.
+- **The absolute error and the quantile loss of `GradientBoostingRegressor` and `HistGradientBoostingRegressor` take
+  scikit-learn's percentiles**: without `sample_weight` the fit starts at NumPy's median or percentile, between the two
+  middle values of an even count, and so do the leaves of `HistGradientBoostingRegressor`; with weights, and in every
+  leaf of `GradientBoostingRegressor`, it is the lower value. (Every one was the lower value, the start 1e-6 beside it.)
+- **`min_samples_split` and `min_samples_leaf` as fractions of the rows** in the GradientBoosting pair, `1.0` for
+  `min_samples_split` included;
   `n_iter_no_change` of any size; `interaction_cst='pairwise'` and `'no_interactions'` and
   `class_weight='balanced'` in the HistGradientBoosting pair.
 - **A multiclass boosting classifier's raw scores start centred over the classes**, as scikit-learn's:
@@ -39,9 +44,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **An optimizer's `load_state_dict`** takes `betas` and `eps` pairs given as one array of two; another size is refused.
 - **`Embedding` takes `max_norm`, `norm_type`, `scale_grad_by_freq` and `sparse`**, as `torch.nn.Embedding`, also in
   `Embedding.from_pretrained` and `Session.embedding`. With `max_norm`, `forward` first rescales, in the layer's weight,
-  the rows its ids name.
+  the rows its ids name. A table read with `sparse=True` is stepped by SGD and Adagrad without `weight_decay` and refused
+  by every other optimizer, in a program's `fit`, `distribute` and `partition` too, as in PyTorch.
+- **A backward after its index was written in place is refused**, in PyTorch's words, for `embedding`, `index_select`,
+  `gather`, the scatters, the segment reductions, tensor indexing and the graph layers. `Session.upload` and
+  `load_weights` count as such a write, and every view of the tensor reads the new values.
 - **`MoEBlock` and `Sequential.moe` take more activations** in `hidden_act`: `'gelu'`, `'gelu_pytorch_tanh'`, `'relu'`,
-  `'relu6'`, `'leaky_relu'`, `'sigmoid'`, `'tanh'`, `'mish'`, `'linear'` and `'quick_gelu'` beside `'silu'`.
+  `'relu6'`, `'leaky_relu'`, `'sigmoid'`, `'tanh'`, `'mish'`, `'linear'`, `'quick_gelu'`, `'gelu_10'`, `'laplace'` and
+  `'relu2'` beside `'silu'`.
 - **An upsample by one number before the input is known** takes a (channels, depth, height, width) input too, as
   `torch.nn.Upsample`.
 
@@ -186,7 +196,7 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`VAR.fit(trend='ct')` and `(trend='ctt')` are served**, and `ic` compares the orders with an intercept, as statsmodels
   does.
 - **A converged `GEE` keeps the working correlation of its last step**, and `MixedGLM` starts from the responses.
-- **`Independence` and `Nested` name `cov_nearest_method`**; `ETS` takes `phi` fourth, the rest by name.
+- **`Nested` names `cov_nearest_method`**; `ETS` takes `phi` fourth, the rest by name.
 
 ### Arguments by position, in the reference's order
 

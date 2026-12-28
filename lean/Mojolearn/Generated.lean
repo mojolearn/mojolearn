@@ -186,6 +186,7 @@
 --   special.cosm1.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.powm1.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.exprel.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
+--   special.round.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.sindg.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.cosdg.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
 --   special.tandg.out: LEFT: out= (an array written in place): a Lean array is a value; the output is returned
