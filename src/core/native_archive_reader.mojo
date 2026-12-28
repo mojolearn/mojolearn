@@ -27,7 +27,9 @@ int32 / float64 element by its C-order index (the old `_archive_exact`
 reordered a Fortran member of rank >= 2 to C order before any element read).
 """
 from std.memory import bitcast
-from core.arima_trend_word import arima_trend_check, arima_trend_count, arima_trend_intercept
+from core.arima_trend_word import (
+    arima_trend_check, arima_trend_count, arima_trend_intercept, arima_trend_refuse_eliminated,
+)
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_fields import native_archive_field_index  # lane untangle-front: moved out of glm/ unchanged
@@ -1214,6 +1216,7 @@ def native_archive_arima_plan(members: List[NativeArchiveDecoded], numpy: Bool, 
             raise Error("ValueError: mojolearn ARIMA: the saved trend " + archive_repr_text("trend")
                         + " is not one of None, 'n', 'c', 't', 'ct', 'ctt' or a polynomial")
     arima_trend_check(expected_k, d, sd)
+    arima_trend_refuse_eliminated(expected_k, d, sd)
     var method_lower = archive_lower(method)
     var method_code = 1 if method_lower == "ml" else (2 if method_lower == "css" else (3 if method_lower == "css-ml" else 0))
     if method_code == 0:
