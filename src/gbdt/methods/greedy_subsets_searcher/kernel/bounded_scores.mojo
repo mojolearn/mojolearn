@@ -31,6 +31,7 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     bounded_parent_score,
     constrained_leaf_value,
     monotone_child_bounds,
+    soft_threshold_l1,
 )
 
 #: the planes of a `rows_rule` fit: Hessian, gradient, rows
@@ -181,11 +182,15 @@ def bounded_prospect_kernel(
     var weight_right = ftz(max(part_weight - weight_left, Float32(0.0)))
     var sum_left = histograms.unsafe_load(leaf_base + bin_feature_count + cell)
     var sum_right = ftz(part_stat - sum_left)
+    # (the threshold at 0 is the host's statement too: a sum of -0.0 gives
+    # +0.0 on both columns, so a bound of zero has one sign)
     var value_left = constrained_leaf_value[SCORE_FUNCTION_L2, False](
-        sum_left, weight_left, lambda_l2, Float32(0.0), lower, upper
+        soft_threshold_l1(sum_left, Float32(0.0)), weight_left, lambda_l2,
+        Float32(0.0), lower, upper,
     )
     var value_right = constrained_leaf_value[SCORE_FUNCTION_L2, False](
-        sum_right, weight_right, lambda_l2, Float32(0.0), lower, upper
+        soft_threshold_l1(sum_right, Float32(0.0)), weight_right, lambda_l2,
+        Float32(0.0), lower, upper,
     )
     var left_lower = lower
     var left_upper = upper
