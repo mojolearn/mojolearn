@@ -163,14 +163,14 @@ def _tail(source: _F64P, count_word: Float64, mut cursor: Int, total: Int, mut v
     if count_word >= 0.0:
         var count = Int(count_word)
         if cursor + count > total:
-            raise Error("member ABI: a LinearExt member's list words end early")
+            raise Error("mojolearn: internal error (please report it): a LinearExt member's list words end early")
         for k in range(count):  # small-loop(one parameter list, once per construction)
             values.append(source[unsafe_offset=cursor + k])
         cursor += count
         return
     var count = Int(-count_word)
     if cursor + 1 > total:
-        raise Error("member ABI: a LinearExt member's lent list word is missing")
+        raise Error("mojolearn: internal error (please report it): a LinearExt member's lent list word is missing")
     var lent = _F64P(unsafe_from_address=Int(source[unsafe_offset=cursor]))
     for k in range(count):  # small-loop(one parameter list, once per construction)
         values.append(lent[unsafe_offset=k])
@@ -179,15 +179,15 @@ def _tail(source: _F64P, count_word: Float64, mut cursor: Int, total: Int, mut v
 
 def _new(call: _Call) raises:
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: a LinearExt member takes its kind's parameter words")
+        raise Error("mojolearn: internal error (please report it): a LinearExt member takes its kind's parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
     var kind = Int(source[unsafe_offset=0])
     if Float64(kind) != source[unsafe_offset=0] or kind < 0 or kind >= LX_KINDS:
-        raise Error("member ABI: LinearExt member kind " + String(source[unsafe_offset=0]) + " is not published")
+        raise Error("mojolearn: internal error (please report it): LinearExt member kind " + String(source[unsafe_offset=0]) + " is not published")
     var fixed = lx_param_words(kind)
     var total = call[].param_count
     if total < fixed:
-        raise Error("member ABI: a " + lx_estimator_name(kind) + " member takes " + String(fixed)
+        raise Error("mojolearn: internal error (please report it): a " + lx_estimator_name(kind) + " member takes " + String(fixed)
             + " parameter words")
     var state = LxMemberSlot()
     state.words = List[Float64](length=fixed, fill=0.0)
@@ -390,7 +390,7 @@ def _nested_import(slot: _Slot) raises:
     ref s = slot[].scalars
     if len(s) != 9 or s[4] < 1.0 or s[6] < 1.0 or s[7] < 1.0 or Float64(len(slot[].second)) != s[7] * (
             s[6] + s[4] + s[8]):
-        raise Error("member ABI: a fitted RANSACRegressor state with an estimator needs its scalars and its "
+        raise Error("mojolearn: internal error (please report it): a fitted RANSACRegressor state with an estimator needs its scalars and its "
             + "consensus rows")
     slot[].targets = Int(s[4])
     slot[].features = Int(s[6])
@@ -406,7 +406,7 @@ def _folds_of(call: _Call, word: Float64, n: Int, estimator: String, mut folds: 
     if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
         var given = call[].column_index
         if given.dtype != MEMBER_I64 or given.cols != 4 or given.rows == 0:
-            raise Error("member ABI: MEMBER_SPLITS_GIVEN needs int64 split rows of four words")
+            raise Error("mojolearn: internal error (please report it): MEMBER_SPLITS_GIVEN needs int64 split rows of four words")
         var at = _I64P(unsafe_from_address=given.data)
         var train = List[List[Int]]()
         var test = List[List[Int]]()
@@ -537,7 +537,7 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
     if call[].row_index.rows > 0:
-        raise Error("member ABI: a " + estimator + " member takes no row index (the caller gathers the rows)")
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member takes no row index (the caller gathers the rows)")
     var x = call[].x
     _dense(x, "X", estimator)
     var y = call[].y
@@ -641,7 +641,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:
-            raise Error("member ABI: a " + estimator + " member has no fitted block index " + String(block))
+            raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block index " + String(block))
         if block == 0:
             block = MEMBER_BLOCK_COEF
         elif block == 1:
@@ -679,7 +679,7 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == LX_BLOCK_N_ITER:
         call[].dst = _view(slot[].first, 1, len(slot[].first)) if kind == LX_KIND_OMP else MemberMatrix(0, 0, 0)
     else:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _BLOCKS
 
@@ -701,7 +701,7 @@ def _import(slot: _Slot, call: _Call) raises:
     var size = x.rows * x.cols
     if block == MEMBER_BLOCK_SCALARS:
         if not x.dense_host(MEMBER_F64):
-            raise Error("member ABI: the " + estimator + " scalars block is host float64 words")
+            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is host float64 words")
         slot[].scalars = List[Float64](length=size, fill=0.0)
         var given = _F64P(unsafe_from_address=x.data)
         for i in range(size):  # small-loop(the kind's few scalars)
@@ -725,7 +725,7 @@ def _import(slot: _Slot, call: _Call) raises:
             # empty, and OMP's, which comes after RANSAC's, had emptied a loaded RANSACRegressor's inlier_mask_ (lane w876)
             slot[].first = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if kind == LX_KIND_RANSAC and not _least_squares(slot):
@@ -734,7 +734,7 @@ def _import(slot: _Slot, call: _Call) raises:
         return
     if (slot[].features < 1 or slot[].targets < 1 or len(slot[].coef) != slot[].features * slot[].targets
             or len(slot[].intercept) != slot[].targets or len(slot[].scalars) == 0):
-        raise Error("member ABI: a fitted " + estimator + " state needs its coef (targets x features), intercept "
+        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its coef (targets x features), intercept "
             + "(targets) and scalars blocks")
     slot[].fitted = True
 

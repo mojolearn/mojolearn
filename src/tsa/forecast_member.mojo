@@ -534,7 +534,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: the forecast buffer holds one column per fitted series")
         width = call[].dst.rows
     if span and not major:
-        raise Error("member ABI: an ARIMA span predict writes series x width (MEMBER_SERIES_MAJOR)")
+        raise Error("mojolearn: internal error (please report it): an ARIMA span predict writes series x width (MEMBER_SERIES_MAJOR)")
     var start = call[].classes if span else n_obs
     var end = start + width
     var future_rows = end - n_obs if end > n_obs else 0
@@ -674,7 +674,7 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
     var forecast = (call[].flags & MEMBER_FAMILY_QUERY) != 0
     var method = String("forecast") if forecast else String("predict")
     if forecast and call[].block != ARIMA_QUERY_FORECAST:
-        raise Error("member ABI: an ARIMA member answers query " + String(ARIMA_QUERY_FORECAST)
+        raise Error("mojolearn: internal error (please report it): an ARIMA member answers query " + String(ARIMA_QUERY_FORECAST)
             + " (forecast) only, got " + String(call[].block))
     var count = _option_count(call)
     if forecast and count < 1:
@@ -690,7 +690,7 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
         raise Error("NotFittedError: This ARIMA instance is not fitted yet. Call 'fit' with appropriate arguments "
             + "before using predict.")
     if not slot[].major:
-        raise Error("member ABI: an ARIMA state fitted observations x series (the meta form) takes no predict "
+        raise Error("mojolearn: internal error (please report it): an ARIMA state fitted observations x series (the meta form) takes no predict "
             + "keywords; fit it series-major (MEMBER_SERIES_MAJOR)")
     var batch = Int(slot[].scalars[1])
     var n_obs = Int(slot[].scalars[2])
@@ -884,7 +884,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 8:
-            raise Error("member ABI: an ARIMA member has nine fitted blocks")
+            raise Error("mojolearn: internal error (please report it): an ARIMA member has nine fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     var batch = Int(slot[].scalars[1])
     var n_obs = Int(slot[].scalars[2])
@@ -912,7 +912,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == _BLOCK_ICS:
         call[].dst = MemberMatrix(Int(slot[].ics.unsafe_ptr()), 1, len(slot[].ics), MEMBER_F64)
     else:
-        raise Error("member ABI: an ARIMA member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): an ARIMA member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 9
 
@@ -924,7 +924,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     if block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "a fitted block")
         if call[].x.rows * call[].x.cols != _SCALAR_WORDS:
-            raise Error("member ABI: the ARIMA scalars block is five host float64 words")
+            raise Error("mojolearn: internal error (please report it): the ARIMA scalars block is five host float64 words")
         var words = List[Float64](length=_SCALAR_WORDS, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=_SCALAR_WORDS)
         slot[].scalars = words^
@@ -983,13 +983,13 @@ def _import(slot: _SlotP, call: _CallP) raises:
         else:
             slot[].stats = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: an ARIMA member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): an ARIMA member has no fitted block " + String(block))
     slot[].fitted = False
     _release_resident(slot)
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _SCALAR_WORDS:
-        raise Error("member ABI: a fitted ARIMA state needs its scalars block")
+        raise Error("mojolearn: internal error (please report it): a fitted ARIMA state needs its scalars block")
     var batch = Int(slot[].scalars[1])
     var n_obs = Int(slot[].scalars[2])
     var n_exog = Int(slot[].scalars[3])
@@ -1029,15 +1029,15 @@ def _capabilities() -> Int:
 
 def _new(call: _CallP) raises:
     if call[].param_count != _WORDS or not call[].params:
-        raise Error("member ABI: an ARIMA member takes eleven parameters")
+        raise Error("mojolearn: internal error (please report it): an ARIMA member takes eleven parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     if w[unsafe_offset=0] != Float64(_KIND_ARIMA):
-        raise Error("member ABI: unknown ARIMA member kind")
+        raise Error("mojolearn: internal error (please report it): unknown ARIMA member kind")
     for i in range(1, 8):  # driver-loop: over the seven order words
         if w[unsafe_offset=i] < 0.0:
-            raise Error("member ABI: an ARIMA member's order words are non-negative")
+            raise Error("mojolearn: internal error (please report it): an ARIMA member's order words are non-negative")
     if (w[unsafe_offset=8] != 0.0 and w[unsafe_offset=8] != 1.0) or w[unsafe_offset=9] < 0.0 or w[unsafe_offset=10] < 0.0:
-        raise Error("member ABI: an ARIMA member's k, method or maxiter word is out of range")
+        raise Error("mojolearn: internal error (please report it): an ARIMA member's k, method or maxiter word is out of range")
     var words = List[Float64](length=_WORDS, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=_WORDS)
     call[].state = _mint(words^)

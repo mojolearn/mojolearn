@@ -325,13 +325,13 @@ def _new_slot(words: _F64P, count: Int) raises -> StatespaceMemberSlot:
     """A slot from the NEW words: the estimator words and each matrix (its header, then its float32 data from the
     cursor), once per construction."""
     if count < 1:
-        raise Error("member ABI: a state-space member takes its kind word and its parameters")
+        raise Error("mojolearn: internal error (please report it): a state-space member takes its kind word and its parameters")
     var kind = Int(words[unsafe_offset=0])
     if kind < SS_MEMBER_KALMAN or kind > SS_MEMBER_UC:
-        raise Error("member ABI: unknown state-space member kind " + String(kind))
+        raise Error("mojolearn: internal error (please report it): unknown state-space member kind " + String(kind))
     var base = _base_words(kind)
     if count < base:
-        raise Error("member ABI: a state-space member of kind " + String(kind) + " takes " + String(base)
+        raise Error("mojolearn: internal error (please report it): a state-space member of kind " + String(kind) + " takes " + String(base)
             + " words, got " + String(count))
     var slot = StatespaceMemberSlot()
     slot.kind = kind
@@ -354,7 +354,7 @@ def _new_slot(words: _F64P, count: Int) raises -> StatespaceMemberSlot:
             # this member's float32 form ONCE here from the caller's memory; a packed one as before
             var slots = member_matrix_slots(words[unsafe_offset=at], n)
             if rows < 0 or cols < 0 or cursor + slots > count:
-                raise Error("member ABI: a state-space member's array words end before its data")
+                raise Error("mojolearn: internal error (please report it): a state-space member's array words end before its data")
             slot.mats.append(member_matrix_take_f32(Int(words), words[unsafe_offset=at], cursor, n))
             cursor += slots
         else:
@@ -782,7 +782,7 @@ def ss_update_model(slot: _SlotPtr, options: _F64P, option_count: Int, mut x: Li
         var count = rows * cols
         var slots = member_matrix_slots(options[unsafe_offset=at], count)
         if rows < 0 or cols < 0 or cursor + slots > option_count:
-            raise Error("member ABI: filter_update's option words end before its arrays' data")
+            raise Error("mojolearn: internal error (please report it): filter_update's option words end before its arrays' data")
         var values = member_matrix_take_f32(Int(options), options[unsafe_offset=at], cursor, count)
         cursor += slots
         if place[k] < 0:
@@ -872,7 +872,7 @@ def _info_prior(mut job: SsMemberJob, options: _F64P, option_count: Int, who: St
     var im_count = im_rows * im_cols
     if iv_count < 0 or im_count < 0 or (cursor + member_words_f32_slots(iv_count) + member_words_f32_slots(im_count)
                                         > option_count):
-        raise Error("member ABI: filter_information's option words end before its arrays' data")
+        raise Error("mojolearn: internal error (please report it): filter_information's option words end before its arrays' data")
     var iv = member_words_take_f32(Int(options), cursor, iv_count)
     cursor += member_words_f32_slots(iv_count)
     var im = member_words_take_f32(Int(options), cursor, im_count)
@@ -1112,7 +1112,7 @@ def ss_structural_job(slot: _SlotPtr, endog: MemberMatrix, options: _F64P, optio
         var cols = Int(options[unsafe_offset=at + 2])
         var count = rows * cols
         if count < 0 or SS_OPT_UC_WORDS + member_words_f32_slots(count) > option_count:
-            raise Error("member ABI: start_params' option words end before its data")
+            raise Error("mojolearn: internal error (please report it): start_params' option words end before its data")
         if rows != 1 or cols != k:
             raise Error("ValueError: " + who + ": start_params must hold the " + String(k) + " variances")
         var sp = member_words_take_f32(Int(options), SS_OPT_UC_WORDS, count)
@@ -1301,7 +1301,7 @@ def _uc_span(slot: _SlotPtr, call: _CallPtr) raises -> Tuple[Int, Int, Bool]:
             raise Error("ValueError: Prediction must have `end` after `start`.")
         return (nt, steps, True)
     if query != SS_QUERY_UC_PREDICT:
-        raise Error("member ABI: UnobservedComponents has no query " + String(query) + " (predict 0, forecast 1)")
+        raise Error("mojolearn: internal error (please report it): UnobservedComponents has no query " + String(query) + " (predict 0, forecast 1)")
     # statsmodels answers any start from 0 on, past the sample included (predict(start=nobs + 2, end=nobs + 2) is the
     # third forecast step): `_uc_predict` forecasts from nobs to end and keeps the asked tail. A negative start or end
     # counts from the end of the sample as statsmodels' `get_index_loc` does on its RangeIndex (-k with k <= nobs is
@@ -1494,12 +1494,12 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
         _uc_predict(slot, call)  # predict(start, end) / forecast(steps) of the fitted structural model
         return
     if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
-        raise Error("member ABI: a " + _class_name(kind) + " member's methods are queries (filter 0, smooth 1, "
+        raise Error("mojolearn: internal error (please report it): a " + _class_name(kind) + " member's methods are queries (filter 0, smooth 1, "
             + "loglikelihood 2, filter_information 3, filter_update 4)")
     var query = call[].block
     if query < SS_QUERY_FILTER or query > SS_QUERY_UPDATE or (kind != SS_MEMBER_KALMAN
             and query != SS_QUERY_FILTER and query != SS_QUERY_LOGLIK):
-        raise Error("member ABI: " + _class_name(kind) + " has no query " + String(query))
+        raise Error("mojolearn: internal error (please report it): " + _class_name(kind) + " has no query " + String(query))
     if query == SS_QUERY_UPDATE:
         var opts = _options(call)
         var x = List[Float32]()
@@ -1534,7 +1534,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].fit_output != 0:
         member_unsupported(_class_name(slot[].kind), call[].fit_output)
     if (call[].flags & MEMBER_SEEDS_LENT) == 0:
-        raise Error("member ABI: UnobservedComponents fits the endog the core lends (MEMBER_SEEDS_LENT)")
+        raise Error("mojolearn: internal error (please report it): UnobservedComponents fits the endog the core lends (MEMBER_SEEDS_LENT)")
     var opts = _options(call)
     var job = ss_structural_job(slot, call[].y, _F64P(unsafe_from_address=opts[0]), opts[1])
     # the series, which predict's filtered, smoothed and dynamic forms filter again: one copy per fit
@@ -1791,7 +1791,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == MEMBER_BLOCK_SCALARS and uc:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, SS_SCALAR_COUNT, MEMBER_F64)
     else:
-        raise Error("member ABI: a " + _class_name(slot[].kind) + " member has no block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + _class_name(slot[].kind) + " member has no block " + String(block))
     call[].out_cols = _uc_walk_count(slot) if uc else 3
 
 
@@ -1846,7 +1846,7 @@ def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].x_llt = List[Float32]()
         slot[].x_sdist = List[Float32]()
     elif len(slot[].scalars) != SS_SCALAR_COUNT:
-        raise Error("member ABI: the " + _UC + " state imports its scalars block first")
+        raise Error("mojolearn: internal error (please report it): the " + _UC + " state imports its scalars block first")
     elif block == SS_BLOCK_MEAN:
         slot[].b0 = walk_take_f32(x, _UC, "variances")
         slot[].b0_rows = rows
@@ -1873,7 +1873,7 @@ def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
     elif block >= SS_XFIRST_UC and block <= SS_XFIRST_UC + SS_XB_SDIST:
         _x_uc_import(slot, block - SS_XFIRST_UC, x)  # task T10
     else:
-        raise Error("member ABI: an " + _UC + " member imports no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): an " + _UC + " member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var nf = Int(slot[].scalars[0])
@@ -1886,7 +1886,7 @@ def _uc_import(slot: _SlotPtr, call: _CallPtr) raises:
             or len(slot[].b4) != nf * n * nt or len(slot[].b5) != nf * n * n * nt or len(slot[].b6) != nf * nt
             or len(slot[].endog) != nf * nt
             or not _x_uc_complete(slot)):
-        raise Error("member ABI: a loaded " + _UC + " state needs its scalars and its eight fitted blocks in the fit's "
+        raise Error("mojolearn: internal error (please report it): a loaded " + _UC + " state needs its scalars and its eight fitted blocks in the fit's "
             + "sizes (series, steps, k, states), and each intermediate result it kept; a state saved before the fitted "
             + "series was kept has seven: fit it again")
     slot[].has_result = True
@@ -1907,7 +1907,7 @@ def _statespace_member(operation: Int, address: Int) raises -> Int:
         return _capabilities(probe[].kind)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
-            raise Error("member ABI: a state-space member takes its kind word and its parameters")
+            raise Error("mojolearn: internal error (please report it): a state-space member takes its kind word and its parameters")
         call[].state = _mint(_new_slot(_F64P(unsafe_from_address=call[].params), call[].param_count))
         return 0
     if operation == MEMBER_OP_FREE:
