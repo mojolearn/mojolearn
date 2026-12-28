@@ -313,6 +313,8 @@ comptime _PREDICT_MULTI_CLASS_BINARY = 12
 comptime _PREDICT_MULTI_CLASS_PINNED = 13
 comptime _PREDICT_MULTI_CLASS_OVA = 14
 comptime _PREDICT_MULTI_LOG_SIGMOID = 15
+#: the newest link: the mode word holds a link in four bits, all taken (gbdt/estimator.mojo PREDICT_LAST_LINK)
+comptime _PREDICT_MULTI_LAST = _PREDICT_MULTI_LOG_SIGMOID
 comptime _CAPTURE_STAGED = 1
 comptime _CAPTURE_PER_TREE = 2
 #: (lane w707) the staged capture of a model of one tree per class per stage: a stage closes after its K-th tree
@@ -3375,6 +3377,7 @@ def _captured(slot: _SlotPtr, call: _CallPtr, link: Int, capture: Int, stages: I
     float32 into `dst`; the width of one stage. A link of the whole model (`capture` 0) runs behind the image's
     resident predict where it has one (lane w833): the same launches and link kernel over the prepared model, X read
     as it is (host rows, or a slot's word); before, it parsed the model text and transposed X on the host per call."""
+    comptime assert _PREDICT_MULTI_LAST < 16, "a predict link past four bits is read as another link and a capture"
     var entry = entry_ref_gil_free(call[].route.entry)
     if capture == 0 and _resident(slot, entry) >= 0:
         return _apply(slot, call, _resident_link(link), dst)
