@@ -52,7 +52,7 @@ from randstreams.datasets_cells import (
     DS_UNCORRELATED, DsF,
 )
 from randstreams.datasets_column import DS_RAN_DEVICE, DS_RAN_HOST, DsAnswer, DsColumn, DsWords, ds_kept
-from randstreams.datasets_device import DsDevice, DsStaying
+from randstreams.datasets_device import DsDevice
 from randstreams.datasets_host import DsHost
 from randstreams.datasets_run import (
     ds_biclusters, ds_blobs, ds_class_prior, ds_classification, ds_formula, ds_low_rank, ds_multilabel, ds_quantiles,
@@ -170,6 +170,12 @@ struct DsOut(Movable):
         """Whether `given`, which `words` answered, are device words that stay (else a host field's)."""
         return self.there and given.count > 0
 
+    def answer(self, x: DsWords) -> DsAnswer:
+        """A generator's answer over `x`, marked for the column when this caller keeps device answers."""
+        var over = DsAnswer(x)
+        over.there = self.there
+        return over
+
     def text(mut self, var name: String, texts: List[String]):
         """One more field of texts (a list of str): host bytes always."""
         self.fields.append(f5_text_field(name^, texts, 1))
@@ -188,7 +194,7 @@ def _x_csr[C: DsColumn](mut c: C, name: String, rows: Int, cols: Int, mut made: 
     """The column's answer x as the four fields of a CSR answer `name`, the library's one sparse form
     (image/patches_result.mojo): int64 offsets, int32 columns, float32 values, and the shape. The offsets, and with at
     least one entry the columns and the values, stay on the device for a caller that keeps device answers
-    (the column that keeps them, `DsStaying`, decides by the same word: `entries`)."""
+    (`DsColumn.x_compress` decides by the same two words: `DsAnswer.there` and `entries`)."""
     var entries = c.x_entries(rows, cols)
     var indptr = made.words(name + ".indptr", MEMBER_I64, [rows + 1])
     var indices = made.words(name + ".indices", MEMBER_I32, [entries])
@@ -310,7 +316,7 @@ def _blobs[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, m
     # table of the column's work words, copied out, or, for a caller that keeps device answers, left in device words
     # `made.stay` owns, before `finish` waits)
     var x = made.words("X", MEMBER_F32, _matrix(n, d))
-    var answer = DsAnswer(x)
+    var answer = made.answer(x)
     answer.l = made.words("y", MEMBER_I64, [n])
     var c = ds_blobs[C](answer, n, d, starts, centers, stds, box[0], box[1], q[unsafe_offset=_SHUFFLE] != 0, seed)
     if q[unsafe_offset=_EXTRA] != 0:
@@ -345,7 +351,7 @@ def _rings[C: DsColumn](moons: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, se
     var n = outer + inner
     # (owners.tsv, make_circles / make_moons: X and y made before the column; n = 0 gives host fields of no element)
     var x = made.words("X", MEMBER_F32, _matrix(n, 2))
-    var answer = DsAnswer(x)
+    var answer = made.answer(x)
     answer.l = made.words("y", MEMBER_I64, [n])
     var c = ds_rings[C](answer, outer, inner, moons, Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=0]), q[unsafe_offset=_SHUFFLE] != 0, seed)
     return c.finish()
@@ -419,7 +425,7 @@ def _classification[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: 
     # (owners.tsv, make_classification: X and y made before the column; the features' order comes home for the texts)
     var x = made.words("X", MEMBER_F32, _matrix(n, d))
     var plan = ClassPlan(n, d, informative, redundant, repeated, clusters)
-    var answer = DsAnswer(x)
+    var answer = made.answer(x)
     answer.l = made.words("y", MEMBER_I64, [n])
     var c = ds_classification[C](answer, plan, classes, starts, Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), q[unsafe_offset=_HYPERCUBE] != 0,
                                  shift, scale, q[unsafe_offset=_SHUFFLE] != 0, seed)
@@ -456,7 +462,7 @@ def _regression[C: DsColumn](q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut made:
     # (owners.tsv, make_regression: X, y and, asked for, coef, all made before the column: the generator writes the
     # coefficients when `answer.z` has words)
     var x = made.words("X", MEMBER_F32, _matrix(n, d))
-    var answer = DsAnswer(x)
+    var answer = made.answer(x)
     answer.y = made.words("y", MEMBER_F32, _squeezed(_matrix(n, targets)))
     if q[unsafe_offset=_EXTRA] != 0:
         answer.z = made.words("coef", MEMBER_F32, _squeezed(_matrix(d, targets)))
@@ -480,7 +486,7 @@ def _quantiles[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt6
         mean = List[Float32](length=d, fill=Float32(0.0))
     # (owners.tsv, make_gaussian_quantiles: X and y made before the column)
     var x = made.words("X", MEMBER_F32, _matrix(n, d))
-    var answer = DsAnswer(x)
+    var answer = made.answer(x)
     answer.l = made.words("y", MEMBER_I64, [n])
     var c = ds_quantiles[C](answer, n, q[unsafe_offset=_CLASSES], mean, identical_sqrt(Float32(f[unsafe_offset=1])), q[unsafe_offset=_SHUFFLE] != 0, seed)
     return c.finish()
@@ -490,7 +496,7 @@ def _formula[C: DsColumn, KIND: Int](n: Int, d: Int, noise: Float64, target: Str
                                      mut made: DsOut) raises -> Int:
     # (owners.tsv, the five formula generators and the two surfaces: X and the target made before the column)
     var x = made.words("X", MEMBER_F32, _matrix(n, d))
-    var answer = DsAnswer(x)
+    var answer = made.answer(x)
     answer.y = made.words(target.copy(), MEMBER_F32, [n])
     comptime if KIND >= DS_S_CURVE:
         var c = ds_surface[C, KIND](answer, n, Float32(noise), seed)
@@ -503,7 +509,7 @@ def _formula[C: DsColumn, KIND: Int](n: Int, d: Int, noise: Float64, target: Str
 def _low_rank[C: DsColumn](q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut made: DsOut) raises -> Int:
     # (owners.tsv, make_low_rank_matrix: X made before the column; the product writes it through the column's view)
     var x = made.words("X", MEMBER_F32, _matrix(q[unsafe_offset=_N], q[unsafe_offset=_D]))
-    var c = ds_low_rank[C](DsAnswer(x), q[unsafe_offset=_N], q[unsafe_offset=_D], q[unsafe_offset=_RANK], Float32(f[unsafe_offset=2]), seed)
+    var c = ds_low_rank[C](made.answer(x), q[unsafe_offset=_N], q[unsafe_offset=_D], q[unsafe_offset=_RANK], Float32(f[unsafe_offset=2]), seed)
     return c.finish()
 
 
@@ -517,7 +523,7 @@ def _sparse_coded[C: DsColumn](q: F5IntPtr, seed: UInt64, mut made: DsOut) raise
     # (owners.tsv, make_sparse_coded_signal: the data, the dictionary and the codes, in the RESULT's order, all made
     # before the column)
     var data = made.words("data", MEMBER_F32, _squeezed(_matrix(n, d)))
-    var answer = DsAnswer(data)
+    var answer = made.answer(data)
     answer.z = made.words("dictionary", MEMBER_F32, _squeezed(_matrix(components, d)))
     answer.y = made.words("code", MEMBER_F32, _squeezed(_matrix(n, components)))
     var c = ds_sparse_codes[C](answer, n, components, d, q[unsafe_offset=_I7], seed)
@@ -528,7 +534,7 @@ def _spd[C: DsColumn](q: F5IntPtr, seed: UInt64, mut made: DsOut) raises -> Int:
     var n = q[unsafe_offset=_N]
     # (owners.tsv, make_spd_matrix: X made before the column; the product writes it through the column's view)
     var x = made.words("X", MEMBER_F32, _matrix(n, n))
-    var c = ds_spd[C](DsAnswer(x), n, seed)
+    var c = ds_spd[C](made.answer(x), n, seed)
     return c.finish()
 
 
@@ -550,7 +556,7 @@ def _sparse_spd[C: DsColumn](q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut made:
     if q[unsafe_offset=_X_SPARSE] != 0:
         # (owners.tsv, make_sparse_spd_matrix as CSR: the dense matrix is the column's own and dies with it; the CSR
         # arrays are made by `_x_csr` once the entries are counted)
-        var c = ds_sparse_spd[C](DsAnswer(ds_kept(n * n)), n, count, q[unsafe_offset=_I8] != 0, Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]), seed)
+        var c = ds_sparse_spd[C](made.answer(ds_kept(n * n)), n, count, q[unsafe_offset=_I8] != 0, Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]), seed)
         try:
             _x_csr(c, "precision", n, n, made)
         except error:
@@ -559,7 +565,7 @@ def _sparse_spd[C: DsColumn](q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut made:
         return c.finish()
     # (owners.tsv, make_sparse_spd_matrix, dense: the matrix made before the column)
     var x = made.words("precision", MEMBER_F32, [n, n])
-    var c = ds_sparse_spd[C](DsAnswer(x), n, count, q[unsafe_offset=_I8] != 0, Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]), seed)
+    var c = ds_sparse_spd[C](made.answer(x), n, count, q[unsafe_offset=_I8] != 0, Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]), seed)
     return c.finish()
 
 
@@ -580,7 +586,7 @@ def _multilabel[C: DsColumn](q: F5IntPtr, seed: UInt64, mut made: DsOut) raises 
     # column; a CSR X or Y is the column's own dense matrix, compressed by `_x_csr` / `_l_csr` after the launches; the
     # class probabilities p_c are host words written here, or, for a caller that keeps device answers, a device copy
     # of the table the generator uploaded into the first `classes` work words, which no launch writes)
-    var answer = DsAnswer(ds_kept(_product(n, d)))
+    var answer = made.answer(ds_kept(_product(n, d)))
     answer.l = ds_kept(_product(n, classes))
     answer.z = ds_kept(_product(d, classes))
     if q[unsafe_offset=_X_SPARSE] == 0:
@@ -636,7 +642,7 @@ def _biclusters[C: DsColumn](checkerboard: Bool, a: F5IntPtr, q: F5IntPtr, f: F5
     var x = made.words("X", MEMBER_F32, _matrix(shape[0], shape[1]))
     var rows = made.words("rows", MEMBER_U8, _matrix(count, shape[0]))
     var cols = made.words("cols", MEMBER_U8, _matrix(count, shape[1]))
-    var c = ds_biclusters[C](DsAnswer(x), rows.to, cols.to, shape[0], shape[1],
+    var c = ds_biclusters[C](made.answer(x), rows.to, cols.to, shape[0], shape[1],
                              row_groups, col_groups, checkerboard, Float32(f[unsafe_offset=0]), Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]),
                              q[unsafe_offset=_SHUFFLE] != 0, seed)
     return c.finish()
@@ -697,11 +703,7 @@ def _run[DEVICE: Bool](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, 
     var made = DsOut(keeps)
     var ran: Int
     comptime if DEVICE:
-        # (lane w1040: the same word chooses the column, once: `made` and the column agree, and the column tests nothing)
-        if keeps:
-            ran = _generated[DsStaying](operation, a, q, f, made)
-        else:
-            ran = _generated[DsDevice](operation, a, q, f, made)
+        ran = _generated[DsDevice](operation, a, q, f, made)
     else:
         ran = _generated[DsHost](operation, a, q, f, made)
     _served[DEVICE](ran)
