@@ -137,15 +137,22 @@ def manifold_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
     schema_word_put(words, p.index, code)
     schema_word_put(words, p.index + 1, power)
     if len(tail) > 0:
-        # after the class's own words: MDS' fifteen, ClassicalMDS' seven, Isomap's thirteen and its radius text (the
-        # radius' hook runs before this one: core/schema/xdecomp.json lists it first)
+        # after the class's own words: MDS' fifteen, ClassicalMDS' seven, Isomap's thirteen and its radius text, whose words
+        # are counted from the radius itself, never from a word its hook may not have written yet (audit w1050a)
         var first = 15 if who == "MDS" else 7
         if who == "Isomap":
-            first = _ISOMAP_PARAM_COUNT
-            if len(words) > _ISOMAP_RADIUS_TEXT_COUNT:
-                first += member_words_byte_slots(Int(words[_ISOMAP_RADIUS_TEXT_COUNT]))
+            first = _ISOMAP_PARAM_COUNT + _isomap_radius_slots(e, finals)
         for k in range(len(tail)):  # small-loop(the metric's own values)
             schema_word_put(words, first + k, tail[k])
+
+
+def _isomap_radius_slots(e: SchemaEstimator, finals: List[SchemaValue]) -> Int:
+    """The words the text of Isomap's radius takes (`isomap_radius_hook`): none for None. The two hooks that write past the
+    thirteen words each place their own by this count, so the order the schema lists `radius` and `metric` in is free."""
+    var at = schema_param_index(e, "radius")
+    if at < 0 or at >= len(finals) or finals[at].kind == SCHEMA_VALUE_NONE:
+        return 0
+    return member_words_byte_slots(schema_text_str(finals[at]).byte_length())
 
 
 def isomap_radius_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
@@ -173,9 +180,10 @@ def isomap_radius_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
     schema_word_put(words, _ISOMAP_RADIUS_GIVEN, 1.0)
     schema_word_put(words, _ISOMAP_RADIUS_GIVEN + 1, Float64(Float32(x)))
     schema_word_put(words, _ISOMAP_RADIUS_TEXT_COUNT, Float64(shown.byte_length()))
-    while len(words) < _ISOMAP_PARAM_COUNT:  # small-loop(the scalar words before the text, once per pack)
-        words.append(0.0)
-    member_words_append_text(words, shown)
+    var text = List[Float64]()
+    member_words_append_text(text, shown)
+    for k in range(len(text)):  # small-loop(the text's words, at their place: `_isomap_radius_slots`)
+        schema_word_put(words, _ISOMAP_PARAM_COUNT + k, text[k])
 
 
 def lda_prior_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

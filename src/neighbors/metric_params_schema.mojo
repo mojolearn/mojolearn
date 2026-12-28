@@ -436,7 +436,9 @@ def pairwise_params_words(code: Int, metric: String, given: SchemaValue, own_p: 
             got.refusal = ("ValueError: metric 'minkowski' p=" + schema_float_repr(p) + " is subnormal in float32; the "
                 + "flush policy differs by vendor so this cannot be one arithmetic; pass a larger p")
     if got.refusal.byte_length() == 0 and got.kept < 0 and not derived:
-        got.refusal = _missing(metric)
+        # (pairwise_distances takes no covariance 'V' for mahalanobis, which the neighbours' own words offer: audit w1050a)
+        got.refusal = String("ValueError: The 'VI' parameter is required for the mahalanobis metric: pass "
+            + "metric_params={'VI': the inverse covariance matrix}") if code == PD_MAHALANOBIS else _missing(metric)
     if got.refusal.byte_length() > 0:
         raise Error(got.refusal)
     if got.kept >= 0:
