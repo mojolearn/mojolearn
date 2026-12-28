@@ -27,7 +27,7 @@ comptime SEAM_PQ_CODEBOOKS = 601
 # ---- spectral/seam_umap_spectral.mojo: UMAP's spectral start, solved by the cluster family (spectral/umap_spectral_init.mojo,
 # spectral/host/umap_spectral_components_host.mojo), asked by the UMAP family once per UMAP fit's init (the device
 # sparse starts of umap/sparse_estimator.mojo and the dense start of umap/spectral_init_dense.mojo; the host starts of
-# umap/host/umap_oracle.mojo); answered by the cluster unit (the device two in a GPU build, the host two on every column).
+# umap/host/umap_oracle.mojo); answered by the spectral unit (the device two in a GPU build, the host two on every column).
 #: device whole graph: addresses [ctx, rows (int32 DeviceBuffer), cols (int32), vals (float32), seed (UInt64), the caller's
 #: List[Float32] (assigned the embedding)]; ints after the id [n_samples, nnz, n_components, n_neighbors]; no answer
 #: word.
@@ -65,7 +65,7 @@ comptime SEAM_NEIGHBOR_TREE_KNN_F32 = 609
 
 # ---- spectral/seam_sparse_linalg.mojo: one operation of the entry "mojolearn.sparse.linalg.v1"
 # (spectral/sparse_linalg_fn_entry.mojo), asked by Ridge once per target of a fit with solver='lsqr' or 'sparse_cg'
-# (glm/ridge_named_run.mojo); answered by the cluster unit on every column (lane w768a).
+# (glm/ridge_named_run.mojo); answered by the spectral unit on every column (lane w768a).
 #: addresses [the request's addresses (Int words), its ints (Int words), its floats (float64 words), the caller's Int
 #: (assigned the RESULT handle)]; ints after the id [the operation, the three counts]; no answer word.
 comptime SEAM_SPARSE_LINALG = 610
@@ -86,7 +86,7 @@ comptime SEAM_CONDENSED_DISTANCES = 612
 
 # ---- decomposition/seam_matrix_fn.mojo: one operation of the entry "mojolearn.linalg.matrix.v1"
 # (decomposition/matrix_fn_entry.mojo), asked by sparse.linalg.funm_multiply_krylov once per restart cycle for the named
-# function of its projected matrix (spectral/funm_krylov.mojo); answered by the decomposition unit on every column
+# function of its projected matrix (spectral/funm_krylov.mojo); answered by the linalgfn unit on every column
 # (lane w811).
 #: addresses [the request's addresses (Int words), its ints (Int words), its floats (float64 words), the caller's Int
 #: (assigned the RESULT handle)]; ints after the id [the operation, the three counts]; no answer word.
@@ -117,7 +117,7 @@ comptime SEAM_PROGRAM_VALUES = 616
 comptime SEAM_PROGRAM_OVER = 618
 
 # ---- decomposition/seam_sparse_product.mojo: the product of two sparse matrices (decomposition/sparse_product_run.mojo),
-# asked by utils.extmath.safe_sparse_dot (x_prep/utils_fn_entry.mojo) once a call; answered by the decomposition unit on
+# asked by utils.extmath.safe_sparse_dot (x_prep/utils_fn_entry.mojo) once a call; answered by the linalgfn unit on
 # every column (lane w818). 617 since the merge with lane w816, whose three seams took 614 to 616 (lane w821).
 #: addresses [a's sparse descriptor, b's, the caller's Int (assigned the RESULT handle)]; ints after the id [a's dtype
 #: word, b's, the rows of a, the columns of a, the columns of b]; no answer word.

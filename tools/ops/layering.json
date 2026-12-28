@@ -489,7 +489,7 @@
     {"module": "svm/svc_ocsvm_native_run.mojo", "reason": "a typed RUN / admission / plan piece the importing family calls once per operation on buffers it holds (its loops stay inside it); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"}
    ],
    "note": "KernelSvm, KernelRidge, KernelApprox, NaiveBayes, Discriminant, Gp"},
-  {"family": "cluster", "units": ["cluster"], "dirs": ["cluster", "x_cluster", "spectral", "hdbscan", "hierarchy", "dbscan", "mixture", "kde"],
+  {"family": "cluster", "units": ["cluster", "neighbors", "density", "spectral"], "dirs": ["cluster", "x_cluster", "spectral", "hdbscan", "hierarchy", "dbscan", "mixture", "kde"],
    "leaves": [
     {"module": "cluster/neighbor_search.mojo", "reason": "a typed RUN piece: the one neighbour-search entry of the `algorithm` word, a tree built and asked on the calling library's own column; the decomposition family's Isomap and LocallyLinearEmbedding (decomposition/xdecomp_member.mojo) and the interpolation functions' nearest points (interpolate/field_entry.mojo) call it once a fit or call on host rows they hold, its loops inside it; imports only the floor, the nbr leaf distance_ops.mojo and the leaves below (audit w764)"},
     {"module": "cluster/space_tree.mojo", "reason": "the KD tree and ball tree on the host column, under the entry above; imports only the floor, checks/, kde and nbr leaves, the k-NN search's seam and the leaf beside it (audit w764)"},

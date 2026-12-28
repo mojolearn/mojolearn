@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of the hierarchy functions (lane w530-t9, 2026-12-20; core/function_route.mojo THE ROUTE
-ROWS), answered by the cluster unit (capi/split/unit_cluster.mojo), which holds the agglomerative body:
+ROWS), answered by the density unit (capi/split/unit_density.mojo, since lane w981), which holds the agglomerative body:
 
   mojolearn.hierarchy.functions.v1  hierarchy/linkage_fn_entry.mojo `hierarchy_fn_entry_v1` (cluster.hierarchy's
                                     linkage, fcluster, cophenet, leaves_list, inconsistent) on this column's ops. No
