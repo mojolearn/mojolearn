@@ -3937,7 +3937,10 @@ def _model_fit_state[
     var lane_batches = (N + bs - 1) // bs
     comptime if streamed:
         lane_batches = stream[].n_batches
-    var lane = NnTrainLane(ex, cfg.opt.kind, cfg.clip_norm, cfg.clip_value, cfg.accum, np_, lane_batches)
+    # (lane w995: the clip reads the parameter tensors, cfg.tensor_offs as NnLamb above: clip_grad_norm_ in the
+    # contract's order, the one a bound optimizer's step and the optimizers over arrays take)
+    var lane = NnTrainLane(ex, cfg.opt.kind, cfg.clip_norm, cfg.clip_value, cfg.accum, np_, lane_batches,
+                           cfg.tensor_offs)
     var rate_first = step + 1
     if lane.accum > 1:
         rate_first = lane.first_step(start, 0)

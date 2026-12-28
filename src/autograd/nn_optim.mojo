@@ -67,8 +67,7 @@ from sequence.ops import FP, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMAX, OPT_ADAMW,
 from sequence.recurrent import OptConfig, OptState, opt_step
 from sequence.lamb_core import lamb_core, lamb_table
 from sequence.lr_table import LR_COSINE, LR_LINEAR, LR_ONECYCLE, LrSpec, cos_sin_pi, lr_spec_fill, lr_spec_value
-from autograd.ops import ag_fold_block
-from autograd.optim import OP_AGO_NORM_ACC, OP_AGO_SUMSQ_PART
+from autograd.optim import clip_tensor_table, clip_tensors_norm  # lane w995: the fit's clip in the contract's order
 from autograd.nn_optim_ops import (
     NNO_ACCUM_ADD, NNO_ACCUM_FINISH, NNO_ACCUM_FIRST, OP_NNO_ACCUM, OP_NNO_ADADELTA, OP_NNO_CLIP_APPLY, OP_NNO_RADAM,
     OP_NNO_OPT2_NEG,
@@ -747,11 +746,22 @@ struct NnTrainLane(Movable):
 
     Per batch, when on (`before_step`): with accumulation_steps k > 1 the batch's gradients join the group's
     accumulator (one launch; none for a group of one batch) and only the group's last batch (every k-th, and the
-    epoch's last) steps, with the group's mean gradient; then the clip: clip_grad_norm_ over the whole parameter
-    vector (autograd/optim.mojo's partials and norm launches, the session's fold for one tensor) and
+    epoch's last) steps, with the group's mean gradient; then the clip: clip_grad_norm_ over the model's parameter
+    tensors in the contract's order (autograd/optim.mojo clip_tensors_norm: every tensor's norm, then their norm) and
     clip_grad_value_, applied in one launch. The optimizer step counter of a fit with k > 1 is the optimizer steps
     taken, epoch * ceil(n_batches / k) + the group's index + 1 (a function of the position, so a resumed fit
-    continues it); with k = 1 it is the batch counter, as before."""
+    continues it); with k = 1 it is the batch counter, as before.
+
+    THE CLIP IN ONE ORDER (lane w995, 2026-12-28). The norm was a flat fold of the whole parameter vector
+    (OP_AGO_SUMSQ_PART over sqrt(n)-word blocks, then OP_AGO_NORM_ACC's chain), which no other clip of the library
+    takes: a bound optimizer's step (sequence/model_live_step.mojo live_clip), the optimizers over arrays and the
+    standalone contract (training/IDENTICAL_OPTIMIZER_CONTRACT.md section 3) take torch's own shape, the norm of the
+    per-tensor norms, in the contract's leaf and tree order. The fit now calls that one function over the same
+    tensor table (`offsets`: the checkpoint layout's tensors, as NnLamb reads them), so `fit` with max_grad_norm
+    and the same optimizer bound to the model and stepped by hand give the same words. BITS CHANGE for every fit
+    compiled with max_grad_norm, on every column together. Cost a clipped step: three launches (the leaves, one
+    thread a tensor, one thread) where the flat fold took two (the blocks, one thread); the table and the nodes
+    are made once a fit; nothing is read back, as before. A fit without max_grad_norm launches nothing here."""
     var on: Bool
     var kind_on: Bool
     var accum: Int
@@ -759,13 +769,16 @@ struct NnTrainLane(Movable):
     var clip_value: Float32
     var per_epoch: Int
     var A: FP
-    var parts: FP
+    var tab: List[Float32]
+    var TAB: FP
+    var nodes: FP
     var cell: FP
-    var block: Int
-    var nparts: Int
+    var nt: Int
+    var leaves: Int
 
     def __init__[E: Exec](
         out self, mut ex: E, kind: Int, clip_norm: Float32, clip_value: Float32, accum: Int, n: Int, n_batches: Int,
+        offsets: List[Int],
     ) raises:
         self.kind_on = nn_opt2_kind(kind)
         self.accum = max(accum, 1)
@@ -774,17 +787,31 @@ struct NnTrainLane(Movable):
         self.on = self.kind_on or self.accum > 1 or clip_norm > Float32(0) or clip_value > Float32(0)
         self.per_epoch = (n_batches + self.accum - 1) // self.accum
         self.A = dummy_ptr()
-        self.parts = dummy_ptr()
+        self.tab = List[Float32]()
+        self.TAB = dummy_ptr()
+        self.nodes = dummy_ptr()
         self.cell = dummy_ptr()
-        self.block = 1
-        self.nparts = 0
+        self.nt = 0
+        self.leaves = 0
         if self.accum > 1:
             self.A = ex.alloc(n)
         if clip_norm > Float32(0):
-            self.block = ag_fold_block(n)
-            self.nparts = (n + self.block - 1) // self.block
-            self.parts = ex.alloc(self.nparts)
+            # the parameter tensors' offsets, rising strictly from 0 to n (NnLamb's reading of the same list: a
+            # model the layout does not cover is one tensor)
+            var offs = List[Int]()
+            offs.append(0)
+            for k in range(1, len(offsets)):  # driver-loop: over parameter tensors (description metadata, once a fit)
+                if offsets[k] > offs[len(offs) - 1] and offsets[k] <= n:
+                    offs.append(offsets[k])
+            if offs[len(offs) - 1] < n:
+                offs.append(n)
+            self.nt = len(offs) - 1
+            self.leaves = clip_tensor_table(offs, self.tab)
+            self.TAB = ex.alloc(len(self.tab))
+            ex.upload(self.TAB, FP(unsafe_from_address=Int(self.tab.unsafe_ptr())), len(self.tab))
+            self.nodes = ex.alloc(self.leaves + self.nt)
             self.cell = ex.alloc(2)
+            ex.sync()  # the table's host words are read by the upload: held (self.tab) and landed before the first step
 
     def release[E: Exec](mut self, mut ex: E) raises:
         if self.accum > 1 or self.clip_norm > Float32(0):
@@ -792,7 +819,8 @@ struct NnTrainLane(Movable):
         if self.accum > 1:
             ex.free(self.A)
         if self.clip_norm > Float32(0):
-            ex.free(self.parts)
+            ex.free(self.TAB)
+            ex.free(self.nodes)
             ex.free(self.cell)
         self.accum = 1
         self.clip_norm = Float32(0)
@@ -826,19 +854,8 @@ struct NnTrainLane(Movable):
                 return False
         var bits = 0
         if self.clip_norm > Float32(0):
-            var p = Args()
-            p.p0 = Gr
-            p.p1 = self.parts
-            p.i0 = n
-            p.i1 = self.block
-            ex.launch[OP_AGO_SUMSQ_PART](p, self.nparts)
-            var q = Args()
-            q.p0 = self.parts
-            q.p1 = self.cell
-            q.i0 = self.nparts
-            q.i1 = 3  # the vector's one tensor is the step's first and last
-            q.f0 = self.clip_norm
-            ex.launch[OP_AGO_NORM_ACC](q, 1)
+            # [total_norm, coef] into the cell, the contract's order (the struct's note); nothing read back
+            clip_tensors_norm(ex, Gr, n, self.TAB, self.nodes, self.cell, self.nt, self.leaves, self.clip_norm)
             bits = 1
         if self.clip_value > Float32(0):
             bits |= 2
