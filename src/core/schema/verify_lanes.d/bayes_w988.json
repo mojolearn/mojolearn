@@ -1,0 +1,18 @@
+{"source": "lane w988 (2026-12-28): the samplers' dense mass matrix (dense_mass=True). Every answer is worked by hand: see each test. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w988.hmc-dense-mass", "estimator": "MCMC", "profile": "identity", "fit": false,
+   "note": "MCMC(HMC(standard normal in two dimensions, step_size=1, adapt_step_size=False, dense_mass=True, num_steps=3), num_warmup=20, num_samples=4), run(rng_key=0, init_params=[1, 0.5]): last_state's inverse mass matrix judged, the draws under it digested. Worked by hand: with unit mass one leapfrog step of size 1 on a standard normal turns (x, r) by the map [[1/2, 1], [-3/4, 1/2]] in each coordinate, whose cube is -I, so three steps end at -x for EVERY momentum with an unchanged energy: the chain is x0, -x0, x0, ... until the mass matrix changes. A warmup of 20 has one window (Stan's rule: init 3, term 2, the window the iterations 3 to 17), 15 points of which 8 are +x0 and 7 are -x0: the mean is x0 / 15, the co-moments (15 - 1/15) x0 x0^T, the covariance (n - 1 = 14) 16/15 x0 x0^T. The regularized estimate is 15/20 of it plus 1e-3 * 5/20 on the diagonal: 0.8 x0 x0^T + 0.00025 I, with x0 = (1, 1/2): [[0.80025, 0.4], [0.4, 0.20025]]. Tolerance 1e-5 (float32, each flip rounds). Fault arm w988-dense-mass-off-diagonal (the window's covariance keeps half of each off-diagonal term, the body both columns run): 0.2 for 0.4, WRONG on both columns.",
+   "make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0, 0.0], "covariance_matrix": [[1.0, 0.0], [0.0, 1.0]]}},
+            {"estimator": "HMC", "construct": {"step_size": 1.0, "adapt_step_size": false, "adapt_mass_matrix": true, "dense_mass": true, "num_steps": 3}, "refs": {"model": 0}}],
+   "construct": {"num_warmup": 20, "num_samples": 4}, "refs": {"sampler": 1},
+   "calls": [{"method": "fit", "values": [{"key": "rng_key", "kind": "int", "integer": 0}, {"key": "init_params", "kind": "numbers", "tuple": [1.0, 0.5]}]},
+             {"method": "get_samples", "digest": true}],
+   "expect_attributes": [{"of": "last_state.inverse_mass_matrix", "values": [0.80025, 0.4, 0.4, 0.20025], "tolerance": 1e-5, "dtype": "F32"}]},
+  {"lane": "identity.w988.nuts-dense-mass", "estimator": "MCMC", "profile": "identity", "fit": false,
+   "note": "MCMC(NUTS(a correlated normal, dense_mass=True, max_tree_depth=4), num_warmup=20, num_samples=10, num_chains=2): the draws under a dense mass matrix are the same on every column (the backward solve of a momentum, the drift, the U-turn tests of a subtree and of the trajectory). Fault arm w988-dense-uturn-left-twice (the U-turn test under a dense mass reads the left end twice): other tree depths, WRONG against the reference.",
+   "make": [{"estimator": "MultivariateNormalModel", "construct": {"loc": [0.0, 0.0], "covariance_matrix": [[1.0, 0.9], [0.9, 1.0]]}},
+            {"estimator": "NUTS", "construct": {"dense_mass": true, "max_tree_depth": 4}, "refs": {"model": 0}}],
+   "construct": {"num_warmup": 20, "num_samples": 10, "num_chains": 2}, "refs": {"sampler": 1},
+   "calls": [{"method": "fit", "values": [{"key": "rng_key", "kind": "int", "integer": 7}]},
+             {"method": "get_samples", "digest": true}]}
+ ]}

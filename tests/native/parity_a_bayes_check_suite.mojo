@@ -23,7 +23,7 @@ value is computed: shapes, names, equalities of two runs and the refusals' words
        eta (theta 10 x 8, tau positive)
     5  oR25 test_init_params: one (2,) or a (chains, 2) init runs; (3, 2) refused naming init_params; NaN refused
        naming finite
-    6  oR26 test_refusals: dense_mass=True, a postprocess_fn, rng_key 1.5, max_tree_depth=40, thinning above
+    6  oR26 test_refusals: a list for dense_mass, a postprocess_fn, rng_key 1.5, max_tree_depth=40, thinning above
        num_samples, a non-positive-definite covariance, labels outside 0 / 1, a negative sigma, get_samples before run:
        each refused in its words (the Python callable model and the extra positional argument are Python forms: C)
     7  oR27 test_saved_program_path: a program captured from an ops Session (-1/2 sum((x - m)^2)) and saved to a file
@@ -327,8 +327,8 @@ def _construct_or_run(sampler_keys: List[String], sampler_values: List[SchemaVal
 
 def _refusals() raises:
     var mvn = _mvn(_cov())
-    expect_words(_construct_or_run(one_key("dense_mass"), one_value(named_bool(True)), mvn, _none_k(), _none_v(), 5),
-                 "dense_mass", "NUTS(dense_mass=True)")
+    expect_words(_construct_or_run(one_key("dense_mass"), one_value(named_array(_loc(), 0)), mvn, _none_k(), _none_v(),
+                                   5), "dense_mass", "NUTS(dense_mass=[...])")
     expect_words(_construct_or_run(_none_k(), _none_v(), mvn, one_key("postprocess_fn"),
                                    one_value(named_text("identity")), 5), "postprocess_fn", "MCMC(postprocess_fn=...)")
     var plain = _nuts_mcmc(5, 5, 1, _none_k(), _none_v())
