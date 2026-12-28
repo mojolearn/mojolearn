@@ -22,13 +22,15 @@ units, run by TestSuite (each its own case).
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import MEMBER_U8, MEMBER_BOOL, MEMBER_I64, MEMBER_F64
-from core.member_schema import schema_find
+from core.member_schema import SchemaAt, schema_check_param, schema_find
+from core.member_schema_text import schema_param_index
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import (
     SchemaAttributeRead, schema_attribute_item_rank, schema_attribute_copy, schema_attribute_find, schema_method_find,
 )
 from core.member_schema_types import (
     METHOD_X_IMAGES, SCHEMA_CONTAINER_MAPPING, SCHEMA_ATTR_BLOCK, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT,
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_TEXT,
 )
 from core.member_schema_state import MemberSchemaRecord
 from core.member_container_result import container_param_is_int
@@ -166,6 +168,32 @@ def test_mapping_answer() raises:
             "the packed mapping's values")
     _ = got_p^
     _ = len(packed)  # read through the read's address above
+
+
+def test_bisecting_kmeans_init_takes_no_array() raises:
+    """An array of centers (which scikit-learn's KMeans takes and its BisectingKMeans refuses) and a tuple of numbers are
+    refused in the parameter's own words, never as a value the C path does not serve; the two names pass."""
+    ref e = schema_estimator_ref(schema_find("BisectingKMeans"))[]
+    var at = schema_param_index(e, "init")
+    require(at >= 0, "BisectingKMeans has no init")
+    var keys: List[String] = [String("init")]
+    for form in range(2):  # small-loop(the two container forms)
+        var centers: List[Float64] = [0.0, 4.0]
+        var given = List[SchemaValue]()
+        if form == 0:
+            given.append(SchemaValue(SCHEMA_VALUE_ARRAY, centers^, 1, List[String]()))
+        else:
+            given.append(SchemaValue(centers^))
+        var said = String("")
+        try:
+            schema_check_param(e, keys, given, at, True, SchemaAt())
+        except refusal:
+            said = String(refusal)
+        require(said.find("The 'init' parameter of BisectingKMeans must be a str among {'k-means++', 'random'}") >= 0,
+                "init given as a container was not refused in its own words: " + said)
+    var name = List[SchemaValue]()
+    name.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("k-means++")))
+    schema_check_param(e, keys, name, at, True, SchemaAt())
 
 
 def main() raises:

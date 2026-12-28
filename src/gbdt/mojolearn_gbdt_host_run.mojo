@@ -49,6 +49,7 @@ from gbdt.host.gbdt_oracle import (
     gbdt_host_fit_eval,
     gbdt_host_model_text,
 )
+from gbdt.targets.pfound_metric import PFoundMetric, pfound_of_request
 from gbdt.targets.ranking_options import OBJECTIVE_QUERY_SOFTMAX, OBJECTIVE_LAMBDARANK, OBJECTIVE_RANK_XENDCG, is_lightgbm_ranking, uses_grouped_rank_workspace, uses_grouped_rank_workspace_name, check_rank_estimator, check_query_softmax_inputs
 from gbdt.host.gbdt_oracle_pointwise_rank import gbdt_ranking_pointwise_host_fit
 from gbdt.host.gbdt_oracle_losses import (
@@ -1122,6 +1123,7 @@ def _gbdt_host_eval_arm(
     use_best_model: Int,
     best_model_min_trees: Int,
     stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
+    pfound: Optional[PFoundMetric] = None,
 ) raises -> GbdtHostEval:
     """The held-out pool `gbdt_host_fit_eval` reads, with `use_best_model`
     resolved by their `UpdateUseBestModel` rule from the held-out target
@@ -1139,7 +1141,7 @@ def _gbdt_host_eval_arm(
         loss_weight = stage_options[0].eval_weight_sum
     return GbdtHostEval(
         ex^, ey^, n_eval_rows, od_kind, od_pvalue, od_wait, want_best,
-        best_model_min_trees, ew^, loss_weight,
+        best_model_min_trees, ew^, loss_weight, pfound.copy(),
     )
 
 
@@ -1217,14 +1219,14 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             + ") values, got "
             + String(len(params))
         )
-    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10:
+    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10 and len(params.strs) != 11:
         raise Error(
             "gbdt_fit: strs must hold [loss, bootstrap_type, od_type,"
             " nan_mode], optionally feature_border_type, optionally then"
             " boosting_type, the fold_len_multiplier's float64 bits and"
             " fold_permutation_block, optionally then the split"
             " constraints (empty for none), optionally then the stage"
-            " options, got " + String(len(params.strs))
+            " options (empty for none), optionally then the held-out metric, got " + String(len(params.strs))
         )
     # `feature_border_type`, the optional fifth string (lane/catboost-parity);
     # the seven types are the device fit's own host functions
@@ -1243,7 +1245,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # by a fit that sends it, and refused where the device fit refuses it
     # (`gbdt/train.mojo`), before any arm that does not read it.
     var stage_options = List[GbdtStageOptions]()
-    if len(params.strs) == 10:
+    if len(params.strs) >= 10 and params.strs[9] != String(""):
         stage_options.append(stage_options_of_text(params.strs[9]))
         stage_options_admission(
             stage_options[0], params.i(31) == 0,
@@ -2275,6 +2277,12 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 x, y, n_rows, n_features, st_params, stage_options[0], classes,
                 st_ev, st_starts, row_weights, warm, split_constraints,
             )
+        elif stage_options[0].scored():
+            # lane w1068: the form whose stopping rule reads a scorer
+            st = gbdt_host_fit_stages[False, True](
+                x, y, n_rows, n_features, st_params, stage_options[0], classes,
+                st_ev, st_starts, row_weights, warm, split_constraints,
+            )
         else:
             st = gbdt_host_fit_stages[False](
                 x, y, n_rows, n_features, st_params, stage_options[0], classes,
@@ -2284,10 +2292,12 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             gbdt_host_ns_model_text(st, classes if class_trees else 1),
             len(st.losses), st_starts,
         )
-        return _fit_outcome(
+        var st_outcome = _fit_outcome(
             text^, st.best_iteration, st.stopped_early, st.losses.copy(),
             st.test_losses.copy(), st.fit_loop,
         )
+        swap(st_outcome.notices, st.notices)  # a scorer's; empty for every other fit
+        return st_outcome^
     if is_multi:
         # gbdt/host/gbdt_oracle_multiclass.mojo
         var multi_objective = GBDT_OBJ_MULTICLASS_OVA
@@ -2346,7 +2356,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             var pw_ev = _gbdt_host_eval_arm(
                 eval_x_address, eval_y_address, n_eval_rows, n_features,
                 od_kind, od.auto_stop_p_value, od.iterations_wait,
-                use_best_model, best_model_min_trees, stage_options,
+                use_best_model, best_model_min_trees, stage_options, pfound_of_request(params.strs),
             )
             if len(flags) != 0:
                 # lane gbdt-cpu-rest-4-cat-ns (2026-11-23): cat_features and
@@ -2386,6 +2396,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         var pw_sym_ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features, od_kind,
             od.auto_stop_p_value, od.iterations_wait, use_best_model, best_model_min_trees, stage_options,
+            pfound_of_request(params.strs),
         )
         var pw_fit: GbdtCtrHostFit
         if ranking_pointwise:
@@ -2592,8 +2603,6 @@ def gbdt_predict_multi_run(
     # words the device decodes): bits 0-3 the link, 4-7 the capture, 8 and up the stage count
     var capture = (mode >> 4) & 15
     var link = mode & 15
-    # (lane w1067) 3 is the log of the booster's own MultiClass probabilities, its last class held at 0 (it was word 5,
-    # which reads the scikit-learn classifiers' one score column a class now)
     if capture == 0 and (link == 3 or link == 4 or link == 8 or link >= 12) and gbdt_host_text_has_ctr(text):
         # (lane w1057) GradientBoosting's prediction_type of a model with categorical columns: the raw walk of such a
         # model, then the link over its margins (the links left out are the scikit-learn classes', which have no such
@@ -2629,6 +2638,8 @@ def gbdt_predict_multi_run(
         if (link == 1 or link == 2 or link == 3) and cdim2 < 2:
             raise Error("gbdt_predict_multi: a probability mode needs a multi-dimensional model; this one has dim "
                 + String(cdim2))
+        if link < 0 or link > 15:
+            raise Error("gbdt_predict_multi: unknown link " + String(link))
         var n_feat2 = len(cm.fold_counts)
         # 8 the binary log pair; 10 and 11 the exponential loss's twice the raw score and its log pair (audit w1049a);
         # 12 the binary class (lane w1057)

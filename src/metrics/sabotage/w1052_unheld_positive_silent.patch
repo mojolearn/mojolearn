@@ -1,0 +1,12 @@
+diff --git a/metrics/metrics_fn_scores.mojo b/metrics/metrics_fn_scores.mojo
+--- a/metrics/metrics_fn_scores.mojo
++++ b/metrics/metrics_fn_scores.mojo
+@@ -669,7 +669,7 @@
+         _ = len(flags.kept.slots)
+         _ = len(lab.codes)
+         _zero_division_word(word)
+-        if unheld != 0:
++        if unheld < 0:  # SABOTAGE w1052-unheld-positive-silent: never
+             res.notice(FN_NOTICE_USER, FN_NO_POSITIVE_WORDS)  # (no positive row, or none with a weight)
+         _put_score(res, score[0])
+         _ = score

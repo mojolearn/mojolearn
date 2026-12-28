@@ -1,7 +1,7 @@
 diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 --- a/ensemble/meta_pipeline_run.mojo
 +++ b/ensemble/meta_pipeline_run.mojo
-@@ -474,10 +474,8 @@
+@@ -561,10 +561,8 @@
      out.unproven = False
      if (mask & MEMBER_CAN_TEST_ROWS) != 0:
          return
@@ -13,4 +13,4 @@ diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
 +        raise Error(String(META_NONFINITE) + "0 X")
 
 
- @always_inline
+ def _answer_slot(block: MemberMatrix, mut slots: List[MemberHandoff], mut call: MemberCall, mut out: PipeFit) raises:

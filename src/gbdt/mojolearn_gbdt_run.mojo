@@ -22,6 +22,7 @@ from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 from gbdt.options.split_constraints_text import split_constraints_of_text
 from gbdt.options.stage_options import GbdtStageOptions, stage_options_of_text
+from gbdt.targets.pfound_metric import pfound_of_request
 from gbdt.estimator import (
     GbdtFitParams,
     GbdtFitResult,
@@ -286,14 +287,14 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
             + ") values, got "
             + String(len(params))
         )
-    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10:
+    if len(params.strs) != 4 and len(params.strs) != 5 and len(params.strs) != 8 and len(params.strs) != 9 and len(params.strs) != 10 and len(params.strs) != 11:
         raise Error(
             "gbdt_fit: strs must hold [loss, bootstrap_type, od_type,"
             " nan_mode], optionally feature_border_type, optionally then"
             " boosting_type, the fold_len_multiplier's float64 bits and"
             " fold_permutation_block, optionally then the split"
             " constraints (empty for none), optionally then the stage"
-            " options, got " + String(len(params.strs))
+            " options (empty for none), optionally then the held-out metric, got " + String(len(params.strs))
         )
     # the optional fifth string, their `feature_border_type` (empty or
     # absent is GreedyLogSum); an older wrapper sends four
@@ -470,8 +471,11 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
     # (`gbdt/options/stage_options.mojo`): read once per fit, only by a fit
     # that sends it.
     var stage_options = List[GbdtStageOptions]()
-    if len(params.strs) == 10:
+    if len(params.strs) >= 10 and params.strs[9] != "":
         stage_options.append(stage_options_of_text(params.strs[9]))
+    # eval_metric='PFound' of a ranking fit, the optional eleventh string
+    # (`gbdt/targets/pfound_metric.mojo`)
+    var eval_pfound = pfound_of_request(params.strs)
 
     var result: GbdtFitResult
     var device_plan = _gbdt_device_plan()
@@ -491,6 +495,7 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
         device_plan=device_plan,
         split_constraints=split_constraints,
         stage_options=stage_options,
+        eval_pfound=eval_pfound,
     )
     ctx.synchronize()
 
@@ -505,6 +510,7 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
     var outcome = GbdtFitOutcome(text^, result.best_iteration, result.stopped_early, learn^, test^)
     # the boosting loop's rounds and time (`fit_loop_`, lane ab-loop-mode)
     outcome.fit_loop = result.fit_loop.copy()
+    swap(outcome.notices, result.notices)  # a scorer's; empty for every other fit
     return outcome^
 
 

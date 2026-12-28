@@ -91,7 +91,7 @@ from mojo_api.capi_extern import (
     MEMBER_Y_MATRIX,
 )
 
-comptime PARITY_MEMBERS_CASES = 22
+comptime PARITY_MEMBERS_CASES = 23
 
 
 def _lin(n: Int, d: Int, seed: Int) -> Tuple[List[Float32], List[Float64]]:
@@ -1000,6 +1000,51 @@ def _target_encoder() raises:
     require(_same_f32(ga, gb), "TargetEncoder(cv=KFold(4)) differs from TargetEncoder(cv=its folds)")
     _ = kfold.handle
     _ = pairs.member.handle
+    _target_encoder_partial_folds()
+
+
+def _target_encoder_partial_folds() raises:
+    """TargetEncoder(target_type='continuous', smooth=0) over folds of which one trains on fewer rows than lie outside its
+    test fold (scikit-learn 1.9.1 _target_encoder.py fit_transform: each fold's encodings are fitted on its train_idx
+    alone). One category, y = 1, 3, 5, 8. Rows 0 and 1 are encoded from row 2 alone: 5; rows 2 and 3 from rows 0 and 1:
+    (1 + 3) / 2 = 2. The fitted encoding is every row's: 17 / 4 = 4.25."""
+    var x = List[Float32](length=4, fill=0.0)
+    var y: List[Float64] = [1.0, 3.0, 5.0, 8.0]
+    var trains = List[List[Int]]()
+    trains.append([2])
+    trains.append([0, 1])
+    var tests = List[List[Int]]()
+    tests.append([0, 1])
+    tests.append([2, 3])
+    var pairs = FoldPairs(trains, tests)
+    var keys: List[String] = ["cv", "smooth", "target_type"]
+    var values = List[SchemaValue]()
+    values.append(pairs.value())
+    values.append(named_float(0.0))
+    values.append(named_text("continuous"))
+    var encoder = Member(String("TargetEncoder"), keys^, values^)
+    var got = _fit_transform_y(encoder, x, 4, 1, y)
+    var want: List[Float32] = [5.0, 5.0, 2.0, 2.0]
+    require(_same_f32(got, want), "TargetEncoder: a fold's test rows are not encoded from its own training rows alone")
+    var whole: List[Float32] = [4.25, 4.25, 4.25, 4.25]
+    require(_same_f32(apply_float32_of(encoder, x, 4, 1), whole), "TargetEncoder: the fitted encoding is not every row's")
+    # the same encoder as a Pipeline's step before a LinearRegression (audit w1063a): the line is fitted on 5, 5, 2, 2, so it
+    # goes through (5, (1 + 3) / 2 = 2) and (2, (5 + 8) / 2 = 6.5): the slope -1.5. The category is coded 4.25 at predict:
+    # 2 + 1.5 * 0.75 = 3.125
+    var line = plain(String("LinearRegression"))
+    var handles: List[Int] = [encoder.handle, line.handle]
+    var names: List[String] = ["code", "line"]
+    var step_keys: List[String] = ["steps"]
+    var step_values = List[SchemaValue]()
+    step_values.append(est_list(handles, names))
+    var pipe = Member(String("Pipeline"), step_keys^, step_values^)
+    fit_y(pipe, x, 4, 1, y, 4, 0)
+    var at_zero: List[Float32] = [0.0]
+    var said = predict64(pipe, at_zero, 1, 1)
+    require(abs(said[0] - 3.125) <= 1e-4, "a Pipeline over a TargetEncoder given folds: " + String(said[0]) + ", not 3.125")
+    _ = encoder.handle
+    _ = line.handle
+    _ = pairs.member.handle
 
 
 def _fit_transform_y(mut m: Member, x: List[Float32], n: Int, d: Int, y: List[Float64]) raises -> List[Float32]:
@@ -1232,6 +1277,49 @@ def _forest_search_score() raises:
     _ = len(xs)
 
 
+def _estimator_grid_saved() raises:
+    """A search whose candidates are estimators, saved and loaded (lane w1063). y = 2 x on 0 .. 23: Ridge with alpha 1e9 answers
+    the mean and with 1e-3 the line, so the second is the best and 10 answers 20. The file holds the candidates' settings: the
+    loaded search answers the same and, its caller's estimators freed, fits again to the same best one."""
+    var x = List[Float32](length=24, fill=0.0)
+    var y = List[Float64](length=24, fill=0.0)
+    for i in range(24):  # small-loop(fixture rows)
+        x[i] = Float32(i)
+        y[i] = Float64(2 * i)
+    var ten: List[Float32] = [10.0]
+    var bytes = List[UInt8]()
+    if True:  # (the caller's states end with this block)
+        var flat = made(String("Ridge"), one_key(String("alpha")), one_value(named_float(1e9)))
+        var line = made(String("Ridge"), one_key(String("alpha")), one_value(named_float(1e-3)))
+        var base = plain(String("TransformedTargetRegressor"))
+        var t = TreeValue()
+        t.dict(1)
+        t.text_value(String("regressor"))
+        t.list(2)
+        t.estimator(flat.words())
+        t.estimator(line.words())
+        var sk: List[String] = ["estimator", "param_grid", "cv"]
+        var sv = List[SchemaValue]()
+        sv.append(base.estimator_value())
+        sv.append(t.value())
+        sv.append(named_int(3))
+        var search = Member(String("GridSearchCV"), sk^, sv^)
+        fit_y(search, x, 24, 1, y, 24, 0)
+        var first = predict64(search, ten, 1, 1)
+        require(abs(first[0] - 20.0) <= 0.05, "a search over estimators: 10 answers " + String(first[0]) + ", not 20")
+        bytes = search.save()
+        _ = flat.handle
+        _ = line.handle
+        _ = base.handle
+        _ = search.handle
+    var back = Member.load(bytes)
+    var second = predict64(back, ten, 1, 1)
+    require(abs(second[0] - 20.0) <= 0.05, "the loaded search: 10 answers " + String(second[0]) + ", not 20")
+    fit_y(back, x, 24, 1, y, 24, 0)
+    var third = predict64(back, ten, 1, 1)
+    require(abs(third[0] - 20.0) <= 0.05, "the loaded search fitted again: 10 answers " + String(third[0]) + ", not 20")
+
+
 def members_case(which: Int) raises:
     if which == 0:
         _ocsvm()
@@ -1275,6 +1363,8 @@ def members_case(which: Int) raises:
         _meta_with_kfold()
     elif which == 20:
         _mutual_info()
+    elif which == 21:
+        _estimator_grid_saved()
     else:
         _forest_search_score()
 

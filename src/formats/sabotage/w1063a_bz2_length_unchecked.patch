@@ -1,0 +1,8 @@
+diff --git a/formats/bz2_read.mojo b/formats/bz2_read.mojo
+--- a/formats/bz2_read.mojo
++++ b/formats/bz2_read.mojo
+@@ -158,3 +158,3 @@
+                 if n < 1 or n > 20:
+-                    raise _bad(what, "a code word of other than 1 to 20 bits")
++                    n = 20  # SABOTAGE w1063a-bz2-length-unchecked
+                 if bits.take(data, 1) == 0:

@@ -33,7 +33,9 @@ THE PINNED DECISIONS (the family's hazard rows):
 """
 from std.memory import bitcast
 from core.d64_words import dto_f32
-from image.ndi_distance import ndi_distance_root
+from image.ndi_distance import (
+    NDI_EUCLIDEAN, NDI_TAXICAB, ndi_chessboard_line, ndi_distance_root, ndi_envelope_line, ndi_taxicab_line,
+)
 from image.resample_body import ImgF32Ptr, ImgI32Ptr, img_add, img_mul
 
 comptime MiF32Ptr = ImgF32Ptr
@@ -90,6 +92,16 @@ def mi_distance(d: Int, root: Float32) -> Float32:
     if d < 0:
         return mi_inf()
     return img_mul(dto_f32(ndi_distance_root(d)), root)
+
+
+@always_inline
+def mi_distance_in[METRIC: Int](d: Int, root: Float32) -> Float32:
+    """The distance a transform's word stands for: `mi_distance` of a squared Euclidean one; a taxicab or chessboard word is
+    the distance itself, in elements; +inf for none (-1)."""
+    comptime if METRIC == NDI_EUCLIDEAN:
+        return mi_distance(d, root)
+    else:
+        return mi_inf() if d < 0 else Float32(d)
 
 
 @always_inline
@@ -246,7 +258,18 @@ def mi_line_base(line: Int, stride: Int, n: Int) -> Int:
     return (line // stride) * (n * stride) + line % stride
 
 
-# the line of the transform is image/ndi_distance.mojo's `ndi_envelope_line` (one body with scipy.ndimage's exact transform)
+@always_inline
+def mi_axis_line[T: DType, METRIC: Int](src: MutPointer[Scalar[T], MutAnyOrigin], dst: MutPointer[Scalar[T], MutAnyOrigin],
+                                        v: MiI32Ptr, z: MiI32Ptr, base: Int, stride: Int, n: Int, weight: Int):
+    """One line of the transform along one axis, by scipy.ndimage's bodies (image/ndi_distance.mojo): the squared Euclidean
+    distance, a step along this axis counting `weight` squared, or the taxicab or chessboard one in elements, whose words are
+    int32 and which reads neither `weight` nor `z`. `v` and `z`: the line's own scratch, n words each."""
+    comptime if METRIC == NDI_EUCLIDEAN:
+        ndi_envelope_line[T, False, False](src, dst, v, v, v, z, base, stride, n, weight)
+    elif METRIC == NDI_TAXICAB:
+        ndi_taxicab_line[False](rebind[MiI32Ptr](src), rebind[MiI32Ptr](dst), v, v, v, base, stride, n)
+    else:
+        ndi_chessboard_line(rebind[MiI32Ptr](src), rebind[MiI32Ptr](dst), base, stride, n)
 
 
 # ---------------------------------------------------------------------------------------------------- reductions

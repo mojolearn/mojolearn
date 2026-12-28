@@ -1,0 +1,8 @@
+diff --git a/tsa/auto_arima_search.mojo b/tsa/auto_arima_search.mojo
+--- a/tsa/auto_arima_search.mojo
++++ b/tsa/auto_arima_search.mojo
+@@ -597,3 +597,3 @@
+         for i in range(batch):  # native data loop (one word per series)
+-            if d32[i] < 0 and flags[i] != 0:
++            if d32[i] < 0 and flags[i] == 0:  # SABOTAGE w1066-listed-d-flag-inverted
+                 d32[i] = Int32(ds[j])

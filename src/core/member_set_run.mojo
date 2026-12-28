@@ -938,6 +938,11 @@ struct MemberFitExtras(Copyable, Movable):
     var eval_text_info_cols: Int
     # Lane w726: the held-out rows' weights (float32, `eval_rows` of them; 0: none), handed as `call.eval_weights`.
     var eval_weights: Int
+    # Audit w1068a: a ranking loss's held-out query ids (`eval_rows` words of `eval_groups_dtype`, as given; 0: none) and
+    # its rows' subgroup codes (float32; 0: none), handed as `call.eval_groups` and `call.eval_subgroups`.
+    var eval_groups: Int
+    var eval_groups_dtype: Int
+    var eval_subgroups: Int
 
     def __init__(out self):
         self.rows = 0
@@ -965,6 +970,9 @@ struct MemberFitExtras(Copyable, Movable):
         self.eval_text_info = 0
         self.eval_text_info_cols = 0
         self.eval_weights = 0
+        self.eval_groups = 0
+        self.eval_groups_dtype = MEMBER_I64
+        self.eval_subgroups = 0
 
     def given(self) -> Bool:
         return (self.weights != 0 or self.eval_rows > 0 or self.groups != 0 or self.pair_count > 0
@@ -1057,15 +1065,19 @@ def member_fit_extras_apply(extras: MemberFitExtras, mut call: MemberCall, colum
         var address = extras.eval_x
         if member_eval_columns(extras.eval_x, extras.eval_rows, extras.eval_cols, columns, count, wide, held):
             if extras.eval_cat_keys != 0 or extras.eval_text != 0:
-                raise Error("mojolearn: internal error (please report it): a held-out set's categorical keys cover every column of the fit's X; "
-                            + "a fit on " + String(count) + " of its " + String(extras.eval_cols)
-                            + " columns cannot read them")
+                raise Error("NotImplementedError: an eval_set whose X is a table with text or categorical columns is supported only "
+                            + "for fits on every column; this one is on " + String(count) + " of its " + String(extras.eval_cols)
+                            + " columns (feature elimination drops some). Give eval_set's X as numbers")
             width = count
             address = Int(held.unsafe_ptr())
         call.eval_x = MemberMatrix(address, extras.eval_rows, width)
         call.eval_y = MemberMatrix(extras.eval_y, extras.eval_rows, 1, extras.eval_y_dtype)
         if extras.eval_weights != 0:
             call.eval_weights = MemberMatrix(extras.eval_weights, extras.eval_rows, 1)
+        if extras.eval_groups != 0:
+            call.eval_groups = MemberMatrix(extras.eval_groups, extras.eval_rows, 1, extras.eval_groups_dtype)
+        if extras.eval_subgroups != 0:
+            call.eval_subgroups = MemberMatrix(extras.eval_subgroups, extras.eval_rows, 1)
         if extras.eval_cat_keys != 0:
             call.eval_cat_keys = MemberMatrix(extras.eval_cat_keys, extras.eval_cat_count, extras.eval_rows,
                                               MEMBER_I64)
@@ -1086,6 +1098,8 @@ def member_fit_extras_clear(mut call: MemberCall):
     call.eval_x = MemberMatrix()
     call.eval_y = MemberMatrix()
     call.eval_weights = MemberMatrix()
+    call.eval_groups = MemberMatrix()
+    call.eval_subgroups = MemberMatrix()
     call.eval_cat_keys = MemberMatrix()
     call.eval_x_text = MemberMatrix()
     call.eval_x_text_info = MemberMatrix()

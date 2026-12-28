@@ -136,8 +136,8 @@ def validate_order(order: ARIMAOrder) raises:
         raise Error("ARIMA: invalid order, required d + D <= 2 (d=" + String(order.d) + ", D=" + String(order.D) + ")")
     if order.s != 0 and (order.p >= order.s or order.q >= order.s):
         raise Error("ARIMA: invalid order, required s > p and s > q")
-    if order.p + order.q + order.P + order.Q + order.k == 0:
-        raise Error("ARIMA: invalid order, at least one of p, q, P, Q, fit_intercept must be non-zero")
+    if order.p + order.q + order.P + order.Q + order.k + max(order.n_exog, 0) == 0:
+        raise Error("ARIMA: invalid order, a model holds at least one of p, q, P, Q, a trend or a regressor")
     if order.p > 8 or order.P > 8 or order.q > 8 or order.Q > 8:
         raise Error("ARIMA: invalid order, required p, q, P, Q <= 8")
     if order.n_exog < 0:

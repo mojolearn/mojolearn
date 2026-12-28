@@ -210,6 +210,11 @@ struct DsHost(DsColumn):
     def l_compress(mut self, rows: Int, cols: Int, entries: Int, indptr: Int, indices: Int, data: Int) raises:
         _compress[DType.int64](rows, cols, self.l, self.starts, indptr, indices, data)
 
+    def l_lists(mut self, rows: Int, cols: Int, entries: Int, starts: Int, items: Int) raises:
+        var ones = List[Int64](unsafe_uninit_length=max(entries, 1))  # (the values, all 1: nobody asked for them)
+        self.l_compress(rows, cols, entries, starts, items, Int(ones.unsafe_ptr()))
+        _ = len(ones)
+
     def finish(mut self) raises -> Int:
         return DS_RAN_HOST
 

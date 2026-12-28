@@ -17,7 +17,8 @@ from std.memory import bitcast
 
 from core.hostptr import read_f32
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
-from checks.numerics import ftz, identical_sigmoid, identical_log
+from checks.numerics import ftz, identical_log
+from gbdt.models.binary_link_body import binary_code, binary_positive
 from gbdt.models.exp_link_body import (
     binary_class_value, class_probability, class_score_peak, class_score_term, exp_link_value, log_pair_values,
     twice_margin,
@@ -199,13 +200,11 @@ def _binary_prediction_range[probabilities: Bool, dtype: DType](
     for i in range(lo, hi):
         var margin = rp.unsafe_load(i)
         comptime if probabilities:
-            var positive = ftz(identical_sigmoid(ftz(margin)))
+            var positive = binary_positive(margin)
             op.unsafe_store(2 * i, Scalar[dtype](ftz(Float32(1) - positive)))
             op.unsafe_store(2 * i + 1, Scalar[dtype](positive))
         else:
-            var bits = bitcast[DType.uint32](margin)
-            var is_positive = (bits & UInt32(0x80000000)) == 0 and (bits & UInt32(0x7fffffff)) != 0
-            op.unsafe_store(i, Scalar[dtype](Int32(1) if is_positive else Int32(0)))
+            op.unsafe_store(i, Scalar[dtype](binary_code(margin)))
 
 
 # ===========================================================================
@@ -917,8 +916,7 @@ def gbdt_host_predict_multi_into(
     elif mode >= 5 and mode <= 9:
         _entry_sk_link(mode, out, rows_out, dim, op)  # the scikit-learn classes' device links' twins (lane w520-s4a)
     elif mode == 3 or (mode >= 12 and mode <= 15):
-        # GradientBoosting's class and log probability (lane w1057; 3, lane w1067: its own MultiClass model's log)
-        _entry_booster_link(mode, out, rows_out, dim, op)
+        _entry_booster_link(mode, out, rows_out, dim, op)  # GradientBoosting's class and log probability (lane w1057)
     elif mode == 10:
         _entry_twice_link[False](out, rows_out, op)  # (audit w1049a) the exponential loss's two links
     elif mode == 11:
@@ -930,9 +928,8 @@ def gbdt_host_predict_multi_into(
 def gbdt_host_booster_link_into(mode: Int, margins: List[Float32], rows: Int, dim: Int,
                                 op: MutPointer[Float32, MutUntrackedOrigin]) raises:
     """The links of GradientBoosting's `prediction_type` over raw margins already walked (rows x dim, row-major): 4 the
-    exponential, 3 the log of a MultiClass row's probabilities (its last class held at 0; lane w1067: it was word 5,
-    which reads one score column a class now), 8 the log pair of a binary row's, 12 to 15 `_entry_booster_link`. For a
-    model with CTR columns, whose walk is `gbdt_host_predict_ctr_into`."""
+    exponential, 8 a binary row's log pair, 3 and 12 to 15 `_entry_booster_link`. For a model with CTR columns, whose
+    walk is `gbdt_host_predict_ctr_into`."""
     if mode == 4:
         _entry_exp(margins, rows * dim, op)
     elif mode == 8:
@@ -943,16 +940,15 @@ def gbdt_host_booster_link_into(mode: Int, margins: List[Float32], rows: Int, di
 
 def _entry_booster_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _EntryF32Ptr) raises:
     """The host twins of `class_value_link_kernel` (12 binary, 13 a MultiClass row with its pinned class last, 14 a
-    MultiClassOneVsAll row) and `log_sigmoid_link_kernel` (15), gbdt/models/kernel/resident_link.mojo (lane w1057): the
-    class is the first largest of the float32 probabilities the softmax and sigmoid links write. 3 (lanes w1057,
-    w1067): `log_pinned_link_kernel`'s twin, the log of a MultiClass row's probabilities, its pinned class last. The
-    rows in contiguous ranges across the tasks."""
+    MultiClassOneVsAll row), `log_sigmoid_link_kernel` (15) and `log_pinned_link_kernel` (3: the log of a MultiClass
+    row's probabilities, its pinned class last), gbdt/models/kernel/resident_link.mojo (lane w1057): the class is the
+    first largest of the float32 probabilities the softmax and sigmoid links write. The rows in contiguous ranges
+    across the tasks."""
     var binary = mode == 12
-    var pinned = mode == 13 or mode == 3
     var logs = mode == 15 or mode == 3
-    var w = dim + 1 if pinned else dim
+    var w = dim + 1 if mode == 13 or mode == 3 else dim
     var probs = List[Float32](length=1 if binary else max(rows * w, 1), fill=Float32(0))
-    if pinned:
+    if mode == 13 or mode == 3:
         _entry_softmax(margins, rows, dim, rebind[_EntryF32Ptr](probs.unsafe_ptr()))
     elif not binary:
         _entry_sigmoid(margins, rows * dim, rebind[_EntryF32Ptr](probs.unsafe_ptr()))

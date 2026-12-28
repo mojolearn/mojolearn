@@ -256,6 +256,18 @@ def test_a_verify_tests_peer_executes_its_words(tmp_path):
     assert c.test_rows(_write(tmp_path, "lanes.json", own))[1] == {("Worker", "hash_scheme", "sliced")}
 
 
+def test_a_part_handed_to_the_construction_executes_its_words(tmp_path):
+    """Audit w1054a: GEE's cov_struct, a Nested made beside it: its words run with the fit; a part no ref names, and the
+    parts of a refused test, run nothing."""
+    parts = [{"estimator": "Nested", "construct": {"cov_nearest_method": "nearest"}},
+             {"estimator": "Nested", "construct": {"cov_nearest_method": "clipped"}}]
+    lane = {"lane": "identity.x", "estimator": "GEE", "make": parts, "refs": {"cov_struct": 0}}
+    assert c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [lane]})) == (
+        {"GEE", "Nested"}, {("Nested", "cov_nearest_method", "nearest")})
+    refused = dict(lane, expect_refusal="no")
+    assert c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [refused]})) == (set(), set())
+
+
 def test_words_whose_body_another_parameter_chooses_are_each_passed(tmp_path):
     """Lane w782: a "chosen-elsewhere" group shares a code and not a body, so a run of 'lbfgs' (or of the default
     'auto') is no run of 'cholesky'; an alias group's still is."""

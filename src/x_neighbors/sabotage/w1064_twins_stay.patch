@@ -1,0 +1,10 @@
+diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
+--- a/x_neighbors/spatial_par.mojo
++++ b/x_neighbors/spatial_par.mojo
+@@ -1268,5 +1268,5 @@ def _sd_twins[D: Int](t: Int, g: GA):
+                 same = False
+         if same:
+-            cell = _ip(g, P_GX) * _ip(g, P_GY) * _ip(g, P_GZ)
++            cell += 0  # SABOTAGE w1064-twins-stay: a repeating point stays in its cell
+             break
+     _l(g, S_CKEY).unsafe_store(t, Int64(cell) * Int64(n) + Int64(t))

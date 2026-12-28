@@ -1,0 +1,10 @@
+diff --git a/umap/manifold_schema.mojo b/umap/manifold_schema.mojo
+--- a/umap/manifold_schema.mojo
++++ b/umap/manifold_schema.mojo
+@@ -263,5 +263,5 @@
+             found = k
+             break
+-    if value.text == "matching":
++    if value.text == "matching" and len(finals) < 1:  # SABOTAGE w1050a-tsne-matching-taken
+         var method_at = schema_param_index(e, "method")
+         if method_at < 0 or method_at >= len(finals) or finals[method_at].text != "exact":

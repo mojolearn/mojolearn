@@ -7,5 +7,5 @@
 -        amp_scaler_load(slot[].scaler, got[0], got[1], got[2], got[3], got[4])
 +        amp_scaler_load(slot[].scaler, got[0], got[1], got[2], got[3], 0.0)  # SABOTAGE cov-c2-scaler-load-tracker-lost
          return
-     raise Error("mojolearn: internal error (please report it): GradScaler has no method query " + String(query))
+     raise Error("ValueError: mojolearn core C API: mojolearn_member_*: GradScaler has no method query " + String(query))
 

@@ -10,7 +10,7 @@ THE FILES (AFNIImage.filespec_to_file_map): a `.HEAD` text file and its `.BRIK` 
   other file's extension takes the case of the given one when that is all upper or all lower case (types_filenames).
   A header path that does not exist loses its compressed suffixes; an image path that does not exist gains the first
   of `.gz`, `.bz2`, `.Z`, `.zst` that exists. A gzipped BRIK is inflated by the core's one zlib (medimg/formats_io.mojo);
-  bzip2, compress and zstd BRIKs are refused in words.
+  a bzip2 one is unpacked (formats/bz2_read.mojo); compress and zstd BRIKs are refused in words.
 THE HEAD FILE (parse_AFNI_header): its text (universal newlines) split at each blank line ("\\n\\n"); each piece one
   attribute: exactly one `type = string|integer|float-attribute` and one `name = <word>` (nibabel's TYPE_RE and NAME_RE,
   matched anywhere in the piece, each ending at a newline), the value the piece's lines from the fourth on joined by
@@ -440,9 +440,9 @@ def afni_open(path: String) raises -> NiftiFile:
             f.affine[4 * i + j] = hdr.ijk.values[4 * i + j] * sign
     f.affine[15] = 1.0
     # the BRIK: byte 0, every voxel present
-    if _ends_exact(brik_path, ".bz2") or _ends_exact(brik_path, ".Z") or _ends_exact(brik_path, ".zst"):
-        raise Error("NotImplementedError: " + brik_path + " is compressed with bzip2, compress or zstd; Mojolearn reads "
-            + "an AFNI BRIK uncompressed or gzipped (.gz)")
+    if _ends_exact(brik_path, ".Z") or _ends_exact(brik_path, ".zst"):
+        raise Error("NotImplementedError: " + brik_path + " is compressed with compress or zstd; Mojolearn reads "
+            + "an AFNI BRIK uncompressed, gzipped (.gz) or packed with bzip2 (.bz2)")
     if not isfile(brik_path):
         raise Error("FileNotFoundError: No such file or no access: '" + brik_path + "'")
     f.body = mi_file_unzipped(brik_path)
@@ -457,9 +457,8 @@ def afni_open(path: String) raises -> NiftiFile:
             if hdr.facs.values[k] != 0.0:
                 any = True
         if any:
-            if take < 2:
-                raise Error("NotImplementedError: " + head_path + " scales a dataset of spatial rank "
-                    + String(take) + "; Mojolearn reads scaled AFNI datasets of two or three spatial axes")
+            # (the zooms were held to one an axis above, and DELTA has at least two: two spatial axes or more here, as
+            # nibabel's set_zooms refuses the others)
             for k in range(len(hdr.facs.values)):  # small-loop(one factor per sub-brick)
                 if hdr.facs.values[k] != 0.0 and k >= n_vols:
                     raise Error("IndexError: index " + String(k) + " is out of bounds for axis 0 with size "

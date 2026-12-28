@@ -218,6 +218,11 @@ comptime BIG_ERR = Float32(3.0e38)
 comptime RIDGE_FF_GATE = Float32(0.000244140625)  # 2^-12
 
 
+def ridge_alpha_scored(mean_error: Float32) -> Bool:
+    """Whether an alpha of a leave-one-out fit has predictions: its float32 factor was trusted."""
+    return mean_error < BIG_ERR
+
+
 def chol_trusted(ok: Bool, l: FP, g: FP, d: Int, alpha: Float32) -> Bool:
     """Whether a float32 factor l of G + alpha I (G at g) may be used: it
     factored and no pivot kept less than RIDGE_FF_GATE of its diagonal."""

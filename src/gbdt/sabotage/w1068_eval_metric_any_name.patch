@@ -1,0 +1,8 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -1494,4 +1494,4 @@
+         + "loss's own metric")
+-    if given.kind != SCHEMA_VALUE_TEXT or gbdt_loss_base(given.text) != "PFound":
++    if given.kind != SCHEMA_VALUE_TEXT:  # SABOTAGE w1068-eval-metric-any-name: any metric's name is taken as PFound
+         raise Error(shown + served)
+     if not _in(loss, _querywise_losses()) or _is(loss, "QuerySoftMax"):

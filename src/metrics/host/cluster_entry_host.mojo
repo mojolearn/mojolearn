@@ -174,8 +174,7 @@ def metrics_cluster_host_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int,
     if target == CLUSTER_OP_ROC_AUC or target == CLUSTER_OP_PR_CURVE:
         var n = loaded.words[0]
         if target == CLUSTER_OP_ROC_AUC:
-            var result = binary_ranking_checked(loaded.first_i32, loaded.second_f32, n, False)
-            f32_ptr(out0)[unsafe_offset=0] = result[0][0]
+            ClusterFloatPtr(unsafe_from_address=out0)[] = binary_ranking_checked(loaded.first_i32, loaded.second_f32, n, False)[2]
             return 1
         return precision_recall_curve_run(loaded.first_i32, loaded.second_f32, n, f32_ptr(out0), f32_ptr(out1),
                                           f32_ptr(out2))
@@ -193,7 +192,7 @@ def metrics_cluster_host_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int,
         if n <= 0 or m <= 0 or d <= 0:
             raise Error("ValueError: trustworthiness: n, n_features and n_components must all be positive, got "
                         + String(n) + ", " + String(m) + ", " + String(d))
-        ClusterFloatPtr(unsafe_from_address=out0)[] = host_trustworthiness(loaded.first_f32, loaded.second_f32, n, m, d, neighbors, batch)
+        ClusterFloatPtr(unsafe_from_address=out0)[] = host_trustworthiness(loaded.first_f32, loaded.second_f32, n, m, d, neighbors, batch, loaded.words[5] != 0)
         return 1
     if target == CLUSTER_OP_PRF:
         # lane R3-FUN: words [n, k, average, positive, zero_division, selected]; out0 the 3 * width + 3 float32.

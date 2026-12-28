@@ -45,8 +45,10 @@ THE C FORMS (core/schema/forecast_x.json):
     simulations, seed) (values in dst, their volatility in the method's second output `call.y`); its plain PREDICT
     is forecast(horizon, method, simulations, seed).
   * GARCH's innovation density (NEW word 5, audit-p3-n-fcst applying lane audit-new-finance's merge note): 0
-    'normal' / 'gaussian', 1 't' / 'studentst' (sequence/garch_words.mojo); with 't' params_ gains nu as its last
-    column (arch's order) and the fit words carry the density (`forecast_run_garch_dist`; the normal fit's words,
+    'normal' / 'gaussian', 1 't' / 'studentst', 2 'skewt' / 'skewstudent', 3 'ged' / 'generalized error'
+    (sequence/garch_words.mojo); params_ ends with the density's shapes (arch's order: nu, or eta and lambda) and the
+    fit words carry the density. NEW words 4 and 6 .. 15, then two tails: the mean, the power, hold_back, lags, x, rescale
+    (`_GARCH_WORDS`, `_garch_mean`). (`forecast_run_garch_dist`: the plain normal fit's words,
     and so its bits, are the 7-word form the Python door sends). forecast(method='simulation') and simulate run
     XS_GARCH_SIMULATE (sequence/garch_sim_impl.mojo) from the fitted params_ (and, for the forecast, the fitted end
     state: the stored series and conditional_volatility_).
@@ -66,7 +68,7 @@ the packed components and FAMILY+4 .. +9 the statistics, then the scalars; no en
   FAMILY      the stored series as the fit read it: Croston none (0 rows), GARCH y (series x n), VAR endog (n x k),
               STL `observed` (series x n), ExponentialSmoothing endog (ts_num x n)
   FAMILY+1..  by kind (`_export`): Croston +1 mean_ (s x 1); GARCH +1 params_ (s x (2+p+o+q)), +2
-              conditional_volatility_ (s x n), +3 loglikelihood_ (s x 1), +4 n_iter_ (s x 1 int64); VAR +1 params
+              conditional_volatility_ (s x n), +3 loglikelihood_ (s x 1), +4 n_iter_ (s x 1 int64), +6 scale_ (s x 1); VAR +1 params
               (m x k), +2 coefs ((k_ar * k) x k: coefs[i] stacked), +3 intercept (k x 1), +4 sigma_u (k x k), +5 resid
               (nobs x k), +6 fittedvalues (nobs x k); STL +1 seasonal, +2 trend, +3 resid, +4 weights (s x n each);
               ExponentialSmoothing +1 level_, +2 trend_, +3 season_ (ts_num x (n - seasonal_periods), series-major,
@@ -118,7 +120,7 @@ from holtwinters.impl.tsa.holtwinters_params import hw_packed_len  # the compone
 from tsa.xseq_forecast_x_run import (
     forecast_run_croston_check_n, forecast_run_croston_check_h, forecast_run_croston, forecast_run_croston_forecast,
     forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_check_horizon,
-    forecast_run_garch_words,
+    forecast_run_garch_words, forecast_run_garch_mean, forecast_run_garch_scale, GarchMeanRun,
     forecast_run_garch, forecast_run_garch_dist, forecast_run_garch_width, forecast_run_garch_simulate_words,
     forecast_run_garch_simulate, forecast_run_croston_scores, forecast_run_croston_places,
     forecast_run_croston_conformal, forecast_run_croston_fitted,
@@ -132,7 +134,8 @@ from sequence.forecast_levels import (
 )
 from tsa.tsa_hw_run import hw_component_gather
 # task T17: the one bodies of GARCH's residual and standardized residual (the fit's objective calls the same)
-from sequence.garch import garch_resid, garch_std_resid
+from sequence.garch import garch_mean_at, garch_resid, garch_std_resid
+from sequence.garch_words import GARCH_DIST_COUNT, GARCH_NP_GENERAL, GARCH_NP_PLAIN, garch_dist_shapes
 from core.d64_words import dsqrt64  # the maxlags default's fourth root
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -184,6 +187,11 @@ comptime _GSIM_SIMULATE = 0
 comptime _GSIM_FORECAST = 1
 # GARCH forecast's `method` codes (core/schema/forecast_x.json: 'analytic' 0, 'simulation' 1)
 comptime _GARCH_SIMULATION = 1
+comptime _GARCH_BOOTSTRAP = 2
+# its `output` codes: 'variance' 0, 'mean' 1, 'residual_variance' 2
+comptime _GARCH_OUTPUT_MEAN = 1
+# what a bootstrap adds to XS_GARCH_SIMULATE's density word (sequence/garch_sim.mojo GSIM_BOOTSTRAP)
+comptime _GSIM_BOOTSTRAP = 4
 comptime _SCALAR_WORDS = 7
 comptime _BLOCK_SERIES = MEMBER_BLOCK_FAMILY
 # THE SAVE WALK (lane w723a): the state's float32 result lists b1 .. b6 as they are (+0 .. +5) and its int64 words (+6),
@@ -202,7 +210,7 @@ comptime _INT_MAX = 9223372036854775807
 
 struct ForecastXSlot(Copyable, Movable, Defaultable):
     """One state. The float32 result lists b1 .. b6 hold, by kind (module note FITTED BLOCKS): Croston b1 mean_;
-    GARCH b1 params_, b2 info rows (s x 4), b3 conditional_volatility_, b4 the stored forecast (s x fh), b5
+    GARCH b1 params_, b2 scale_, b3 conditional_volatility_, b4 the stored forecast (s x fh), b5
     loglikelihood_; VAR b1 params, b2 sigma_u, b3 resid, b4 intercept, b5 coefs, b6 fittedvalues; STL b1 seasonal, b2
     trend, b3 weights, b4 resid; ExponentialSmoothing b1 the packed time-major components (3 x cl), b2 the statistics
     (sse, alpha, beta, gamma: 4 x ts_num), b3 / b4 / b5 the series-major level_ / trend_ / season_ (made at their first
@@ -264,7 +272,8 @@ struct ForecastXSlot(Copyable, Movable, Defaultable):
 # V2 (audit-p3-n-fcst): the same fields, read differently (GARCH words 6 with the density; `i64` holds VAR's neqs and
 # STL's config): a V1 state read by this code would answer a wrong block, so the two never share a store.
 # V4: ForecastXSlot gained `intervals`; Croston's words hold its interval settings, its b2 the conformity scores.
-comptime _STORE = MemberStore[ForecastXSlot, "MojolearnForecastXMemberStoreV4", 4, "forecaster", _CHUNK, _INDEX_SPAN]
+# V5: GARCH's words hold its mean's settings and its power after the density.
+comptime _STORE = MemberStore[ForecastXSlot, "MojolearnForecastXMemberStoreV5", 5, "forecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ForecastXSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -541,6 +550,169 @@ def _croston_predict(slot: _SlotP, call: _CallP, method: String) raises:
 
 # ---------------------------------------------------------------- GARCH (kind 3)
 
+#: arch's refusal (`GARCH._check_forecasting_method`)
+comptime _GARCH_NO_ANALYTIC = ("ValueError: Analytic forecasts not available for horizon > 1 when power != 2")
+#: the NEW words before the tails: [4] the mean (core/schema/forecast_x.json), [5] the density, [6] the power, [7]
+#: hold_back (-1 None), [8] the form of lags (0 None, 1 a list, 2 a number), [9] the list's count, [10] the number,
+#: [11..13] x's header, [14] the list's rank, [15] rescale; then the list and its extents, then x's float32 values
+comptime _GARCH_WORDS = 16
+comptime _GARCH_MEAN_LS = 2
+comptime _GARCH_MEAN_AR = 3
+comptime _GARCH_MEAN_ARX = 4
+comptime _GARCH_MEAN_HAR = 5
+comptime _GARCH_MEAN_HARX = 6
+
+
+@always_inline
+def _at(values: List[Float32]) -> Int:
+    """The host address of a list the caller names again after its last use through it."""
+    return Int(values.unsafe_ptr())
+
+
+@always_inline
+def _a_series(values: List[Float32]) -> MemberMatrix:
+    """The view of a fitted list with one word a series."""
+    return MemberMatrix(_at(values), len(values), 1)
+
+
+def _garch_check_lags(w: _F64P, mean: Int) raises:
+    """A list of lags' rules at construction, arch's: whole numbers of at least 1; the first and last lags of the
+    windows as two rows for a 'har' mean, no window a sum or a difference of the others (each window an edge between the
+    observation before its first and its last: independent when the edges close no loop)."""
+    var count = Int(w[unsafe_offset=9])
+    if count < 1:
+        raise Error("ValueError: lags must be an integer of at least 0 or a non-empty list of integers of at least 1")
+    for i in range(count):  # small-loop(the lags)
+        var lag = w[unsafe_offset=_GARCH_WORDS + i]
+        if lag != floor(lag):
+            raise Error("TypeError: lags must be an integer or a list of integers")
+        if not (lag >= 1.0 and lag < 16777216.0):
+            raise Error("ValueError: the lags of GARCH's mean are at least 1")
+    if w[unsafe_offset=14] != 2.0:
+        return
+    if mean != _GARCH_MEAN_HAR and mean != _GARCH_MEAN_HARX:
+        raise Error("ValueError: lags must be an integer of at least 0 or a list of integers of at least 1; the "
+            + "first and last lags of windows, two rows, are for mean 'har' or 'harx'")
+    if w[unsafe_offset=_GARCH_WORDS + count] != 2.0:
+        raise Error("ValueError: a table of lags has two rows, the first and the last lag of each window")
+    var windows = count // 2
+    var points = List[Int]()
+    var group = List[Int]()
+    for j in range(windows):  # small-loop(the lag windows)
+        var first = Int(w[unsafe_offset=_GARCH_WORDS + j])
+        var last = Int(w[unsafe_offset=_GARCH_WORDS + windows + j])
+        if last < first:
+            raise Error("ValueError: a window's last lag is at least its first")
+        var ends: List[Int] = [first - 1, last]
+        var at: List[Int] = [-1, -1]
+        for e in range(2):  # small-loop(a window's two ends)
+            for k in range(len(points)):  # small-loop(the ends seen)
+                if points[k] == ends[e]:
+                    at[e] = k
+            if at[e] < 0:
+                at[e] = len(points)
+                points.append(ends[e])
+                group.append(len(group))
+        var kept = group[at[0]]
+        var joined = group[at[1]]
+        if kept == joined:
+            raise Error("ValueError: lags contains redundant entries")
+        for k in range(len(group)):  # small-loop(the ends seen)
+            if group[k] == joined:
+                group[k] = kept
+
+
+def _garch_table_windows(w: List[Float64], mut made: GarchMeanRun):
+    """The windows of a two-row table of lags, ascending by their first lag, then their last."""
+    var windows = Int(w[9]) // 2
+    for j in range(windows):  # small-loop(the lag windows)
+        var lo = Int(w[_GARCH_WORDS + j]) - 1
+        var hi = Int(w[_GARCH_WORDS + windows + j])
+        var at = len(made.lo)
+        while at > 0 and (made.lo[at - 1] > lo or (made.lo[at - 1] == lo and made.hi[at - 1] > hi)):
+            at -= 1
+        made.lo.insert(at, lo)
+        made.hi.insert(at, hi)
+
+
+def _garch_mean(w: List[Float64], n: Int) raises -> GarchMeanRun:
+    """The general form of the state's settings over series of n observations: the power, hold_back (at least the
+    longest lag, as arch raises it), the windows of the lags (an 'ar' lag l is the observation l steps back, a 'har' one
+    the mean of the l last observations; both ascending, as arch orders them) and x, a row an observation."""
+    var made = GarchMeanRun()
+    made.power = Float32(w[6])
+    var kind = Int(w[4])
+    var averaged = kind == _GARCH_MEAN_HAR or kind == _GARCH_MEAN_HARX
+    var listed = w[8] == 1.0
+    var count = Int(w[9]) if listed else (Int(w[10]) if w[8] == 2.0 else 0)
+    if not listed and count >= n:
+        raise Error("ValueError: lags must be smaller than the number of observations (" + String(n) + "), got "
+            + String(count))
+    if listed and w[14] == 2.0:
+        _garch_table_windows(w, made)
+        count = 0
+    var lags = List[Int]()
+    for i in range(count):  # small-loop(the lags)
+        var lag = Int(w[_GARCH_WORDS + i]) if listed else i + 1
+        var at = len(lags)
+        while at > 0 and lags[at - 1] >= lag:
+            at -= 1
+        if at < len(lags) and lags[at] == lag:
+            if averaged:
+                continue
+            raise Error("ValueError: lags contains redundant entries")
+        lags.insert(at, lag)
+    for i in range(len(lags)):  # small-loop(the lags)
+        made.lo.append(0 if averaged else lags[i] - 1)
+        made.hi.append(lags[i])
+    made.hold = max(Int(w[7]), made.longest())
+    if made.hold >= n:
+        raise Error("ValueError: GARCH.fit: the largest lag and hold_back must be smaller than the number of "
+            + "observations (" + String(n) + "), got " + String(made.hold))
+    if w[11] != 0.0:
+        # a vector is one regressor, a value an observation
+        var rows = Int(w[12])
+        made.kx = Int(w[13])
+        if rows == 1 and made.kx == n:
+            rows = n
+            made.kx = 1
+        if rows != n:
+            raise Error("ValueError: x must be nobs by n, where nobs is the same as the number of elements in y; got "
+                + String(rows) + " rows for " + String(n) + " observations")
+        var tail = Int(w[9]) + Int(w[14]) if listed else 0  # the lags and their extents
+        made.x = member_words_take_f32(Int(w.unsafe_ptr()), _GARCH_WORDS + tail, n * made.kx)
+        if not host_all_finite_f32(_F32P(unsafe_from_address=_at(made.x)), n * made.kx):
+            raise Error("ValueError: GARCH: x holds a non-finite value")
+    made.general = made.hold > 0 or made.regressors() > 0 or made.power != Float32(2.0)
+    return made^
+
+
+def _garch_steps_x(call: _CallP, at: Int, steps: Int, kx: Int, method: String) raises -> List[Float32]:
+    """The regressors a call gives for its `steps` steps (option words [at ..] the header, the values after the words
+    before them), steps x kx: required with a mean that has regressors, refused without."""
+    var given = _options(call) > at + 2 and _option(call, at) != 0.0
+    if not given:
+        if kx > 0:
+            raise Error("TypeError: x is None but the model contains exogenous variables. GARCH." + method
+                + " needs their values, one row a step")
+        return List[Float32]()
+    if kx == 0:
+        raise Error("TypeError: x is not None but the model does not contain any exogenous variables.")
+    var rows = Int(_option(call, at + 1))
+    var cols = Int(_option(call, at + 2))
+    if kx == 1 and rows == 1:  # a vector: one regressor, a value a step
+        rows = cols
+        cols = 1
+    if rows != steps or cols != kx:
+        raise Error("ValueError: GARCH." + method + ": x must hold " + String(steps) + " rows of " + String(kx)
+            + " regressors, got " + String(rows) + " x " + String(cols))
+    if _options(call) < at + 3 + member_words_f32_slots(rows * cols):
+        raise Error("mojolearn: internal error (please report it): x's option words end before its data")
+    var values = member_words_take_f32(call[].params, at + 3, rows * cols)
+    if not host_all_finite_f32(_F32P(unsafe_from_address=_at(values)), rows * cols):
+        raise Error("ValueError: GARCH." + method + ": x holds a non-finite value")
+    return values^
+
 
 def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: Int) raises:
     """The door's `_garch_fit` after its checks (`fit` made them on the caller's y; a refit reads the stored series,
@@ -553,25 +725,38 @@ def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: 
     var o = Int(w[2])
     var q = Int(w[3])
     var dist = Int(w[5])
-    # mu, omega, alpha[p], gamma[o], beta[q] (+ nu with Student-t innovations: arch's order)
-    var params = List[Float32](length=batch * forecast_run_garch_width(p, o, q, dist), fill=0.0)
+    var mean = _garch_mean(w, n)
+    if n - mean.hold < 10:
+        raise Error("ValueError: GARCH.fit: each series needs at least 10 observations after the first "
+            + String(mean.hold) + ", which lags or hold_back leaves out")
+    if h > 1 and mean.power != Float32(2.0):
+        raise Error(_GARCH_NO_ANALYTIC)
+    var searched = 1 + p + o + q + (1 if w[4] != 0.0 else 0) + mean.regressors() + garch_dist_shapes(dist)
+    if searched > GARCH_NP_GENERAL:
+        raise Error("ValueError: GARCH.fit estimates at most " + String(GARCH_NP_GENERAL) + " parameters; the mean, the "
+            + "volatility and the distribution have " + String(searched))
+    if searched > GARCH_NP_PLAIN:
+        mean.general = True  # the plain form's rows hold fewer
+    # mu, the mean's other coefficients, omega, alpha[p], gamma[o], beta[q], the density's shapes (arch's order)
+    var params = List[Float32](length=batch * forecast_run_garch_width(p, o, q, dist, mean.regressors()), fill=0.0)
     var info = List[Float32](length=batch * 4, fill=0.0)
     var sigma = List[Float32](length=batch * n, fill=0.0)
     var forecast = List[Float32](length=batch * h, fill=0.0)
     var words = forecast_run_garch_words(batch, n, h, p, o, q, w[4] != 0.0)
     # the density word (nothing for 'normal': the door's 7-word form, so the normal fit's bits are the door's)
     forecast_run_garch_dist(words, dist)
-    forecast_run_garch(call[].route.entry, y, Int(params.unsafe_ptr()), Int(info.unsafe_ptr()),
-                       Int(sigma.unsafe_ptr()), Int(forecast.unsafe_ptr()), words)
+    forecast_run_garch(call[].route.entry, y, _at(params), _at(info), _at(sigma), _at(forecast), words, mean,
+                       _at(mean.x))
+    _ = len(mean.x)  # read through its address above
     var loglik = List[Float32](length=batch, fill=0.0)
     var iterations = List[Int64](length=batch, fill=Int64(0))
     xseq_column_copy_f32(_F32P(unsafe_from_address=Int(info.unsafe_ptr())),
                          _F32P(unsafe_from_address=Int(loglik.unsafe_ptr())), batch, 4, 0)
     xseq_column_copy_i64(_F32P(unsafe_from_address=Int(info.unsafe_ptr())),
                          _I64P(unsafe_from_address=Int(iterations.unsafe_ptr())), batch, 4, 1)
+    _ = len(info)  # read through its address by the two copies above
     slot[].fitted = False
     slot[].b1 = params^
-    slot[].b2 = info^
     slot[].b3 = sigma^
     slot[].b4 = forecast^
     slot[].b5 = loglik^
@@ -606,8 +791,17 @@ def _garch_fit(slot: _SlotP, call: _CallP) raises:
     # the series Python keeps as `_y` (read again by a longer forecast): the state's copy, kept once the run returned
     var count = batch * n
     var kept = List[Float32](length=count, fill=0.0)
-    _copy(call[].y.data, Int(kept.unsafe_ptr()), count)
-    _garch_run(slot, call, Int(kept.unsafe_ptr()), batch, n, horizon)
+    var scales = List[Float32](length=batch, fill=Float32(1.0))
+    if slot[].words[15] != 0.0:
+        # arch's rescale=True: the model is estimated on, and answers for, the scaled series
+        var mean = _garch_mean(slot[].words, n)
+        forecast_run_garch_scale(call[].route.entry, call[].y.data, _at(mean.x), _at(scales), _at(kept), batch, n,
+                                 slot[].words[4] != 0.0, mean)
+        _ = len(mean.x)  # read through its address above
+    else:
+        _copy(call[].y.data, _at(kept), count)
+    _garch_run(slot, call, _at(kept), batch, n, horizon)
+    slot[].b2 = scales^
     slot[].series = kept^
 
 
@@ -619,40 +813,88 @@ def _garch_sim_words(slot: _SlotP, sims: Int, length: Int, extra: Int, mode: Int
                                              Int(w[5]), seed)
 
 
+def _garch_answer(slot: _SlotP, call: _CallP, variances: Int, h: Int, output: Int, mean: GarchMeanRun) raises:
+    """forecast's answer from the residual variances at `variances` (series x h): arch's `mean` or `variance`, whose
+    h steps read the mean's lags and the caller's x (`XS_GARCH_MEAN`), into the call's dst."""
+    var future = _garch_steps_x(call, 6, h, mean.kx, "forecast")
+    var b = slot[].batch
+    var other = List[Float32](length=b * h, fill=0.0)
+    var first = output == _GARCH_OUTPUT_MEAN
+    var width = len(slot[].b1) // b
+    forecast_run_garch_mean(call[].route.entry, _at(slot[].series), _at(slot[].b1), variances, _at(future),
+                            call[].dst.data if first else _at(other), _at(other) if first else call[].dst.data, b,
+                            slot[].n, h, width, mean)
+    _ = len(future)  # read and written through the addresses above
+    _ = len(other)
+
+
 def _garch_forecast(slot: _SlotP, call: _CallP) raises:
     """forecast(horizon=1, method='analytic', simulations=1000, seed=0), horizon a whole number of at least 1 (both
     methods: `forecast_run_garch_check_horizon`). 'analytic' (the GARCH branch of `_forecast_operation`): the stored
     forecast's first `horizon` columns; a horizon longer than the stored one refits the stored series at that horizon
     first, as Python does. 'simulation' (arch's `ARCHModelResult.forecast(method='simulation')`): `simulations` paths
     from the fitted end state (the stored series and conditional_volatility_, params_), the variance forecast their
-    mean (arch's `.variance`), series x horizon."""
+    mean; 'bootstrap' the same with innovations drawn from the fit's standardized residuals. `output`: arch's
+    `residual_variance` (that forecast), `variance` (the series': the same without lags in the mean) or `mean`. Series
+    x horizon."""
     if not slot[].fitted:
         raise Error("NotFittedError: This GARCH instance is not fitted yet. Call 'fit' with appropriate arguments "
             + "before using forecast.")
     var h = _option_int(call, 0, 1)
     forecast_run_garch_check_horizon(h, "forecast")
-    if _option_int(call, 1, 0) == _GARCH_SIMULATION:
+    var method = _option_int(call, 1, 0)
+    var output = _option_int(call, 5, 0)
+    # the mean's own forecast is asked by its output, or by the variance of a series whose mean has lags
+    var mean = _garch_mean(slot[].words, slot[].n)
+    var answered = output == _GARCH_OUTPUT_MEAN or (output == 0 and len(mean.lo) > 0)
+    if not answered:
+        # neither the residuals' variance nor a series' without lags reads the future regressors: x is not asked, and a
+        # given one is checked and leaves the answer as it is, as in arch
+        if _options(call) > 8 and _option(call, 6) != 0.0:
+            _ = _garch_steps_x(call, 6, h, mean.kx, "forecast")
+    if method == _GARCH_SIMULATION or method == _GARCH_BOOTSTRAP:
         var sims = _option_int(call, 2, 1000)
         if sims < 1:
             raise Error("ValueError: GARCH.forecast: simulations must be >= 1")
+        if method == _GARCH_BOOTSTRAP and slot[].n - mean.hold <= 100:
+            raise Error("ValueError: start must include more than 100 observations")
         var b = slot[].batch
         _dst(call, b, h, "GARCH.forecast")
         # the paths' values and variances (arch's `.simulations`): scratch of this call, the mean is the answer
         var values = List[Float32](length=b * sims * h, fill=0.0)
         var variances = List[Float32](length=b * sims * h, fill=0.0)
-        forecast_run_garch_simulate(call[].route.entry, Int(slot[].b1.unsafe_ptr()), Int(slot[].series.unsafe_ptr()),
-                                    Int(slot[].b3.unsafe_ptr()), Int(values.unsafe_ptr()),
-                                    Int(variances.unsafe_ptr()), call[].dst.data,
-                                    _garch_sim_words(slot, sims, h, slot[].n, _GSIM_FORECAST, _option_seed(call, 3)))
+        var folded = List[Float32](length=b * h if answered else 0, fill=0.0)
+        var words = _garch_sim_words(slot, sims, h, slot[].n, _GSIM_FORECAST, _option_seed(call, 3))
+        if method == _GARCH_BOOTSTRAP:
+            words[8] += _GSIM_BOOTSTRAP
+            mean.general = True
+        elif words[8] > 1:
+            mean.general = True  # the plain form draws the normal and the Student-t alone
+        forecast_run_garch_simulate(call[].route.entry, _at(slot[].b1), _at(slot[].series), _at(slot[].b3),
+                                    _at(values), _at(variances), _at(folded) if answered else call[].dst.data, words,
+                                    mean, _at(mean.x))
         _ = len(values)  # written by the kernel through the addresses above
         _ = len(variances)
+        if answered:
+            _garch_answer(slot, call, _at(folded), h, output, mean)
+        _ = len(folded)
+        _ = len(mean.x)
         return
+    if h > 1 and mean.power != Float32(2.0):
+        raise Error(_GARCH_NO_ANALYTIC)
     if h > slot[].width:
         # the stored series refitted at the longer horizon (the door's `_garch_fit(model, fields, (y, h))`): every
         # fitted attribute is replaced, as Python's; the series itself is read, never replaced
         _garch_run(slot, call, Int(slot[].series.unsafe_ptr()), slot[].batch, slot[].n, h)
     var width = min(h, slot[].width)
     _dst(call, slot[].batch, width, "GARCH.forecast")
+    if answered:
+        var kept = List[Float32](length=slot[].batch * width, fill=0.0)
+        for s in range(slot[].batch):  # native result publication: one row prefix per series
+            _copy(_at(slot[].b4) + s * slot[].width * 4, _at(kept) + s * width * 4, width)
+        _garch_answer(slot, call, _at(kept), width, output, mean)
+        _ = len(kept)
+        return
     var src = Int(slot[].b4.unsafe_ptr())
     if width == slot[].width:
         # the whole stored forecast (the usual call: the fit's horizon): one copy
@@ -694,12 +936,18 @@ def _garch_simulate(slot: _SlotP, call: _CallP) raises:
         # the volatility not asked: written into scratch of this call (the kernel writes both)
         volatility = List[Float32](length=rows * nobs, fill=0.0)
         into = Int(volatility.unsafe_ptr())
-    forecast_run_garch_simulate(call[].route.entry, Int(slot[].b1.unsafe_ptr()), 0, 0, call[].dst.data, into, 0,
-                                _garch_sim_words(slot, sims, nobs, burn, _GSIM_SIMULATE, _option_seed(call, 3)))
+    var mean = _garch_mean(slot[].words, slot[].n)
+    # arch reads x for the burnt steps too: nobs + burn rows
+    var x = _garch_steps_x(call, 5, nobs + burn, mean.kx, "simulate")
+    var words = _garch_sim_words(slot, sims, nobs, burn, _GSIM_SIMULATE, _option_seed(call, 3))
+    if words[8] > 1:
+        mean.general = True  # the plain form draws the normal and the Student-t alone
+    forecast_run_garch_simulate(call[].route.entry, _at(slot[].b1), 0, 0, call[].dst.data, into, 0, words, mean, _at(x))
+    _ = len(x)
     _ = len(volatility)  # written by the kernel through `into` above
 
 
-def _garch_resid_block(slot: _SlotP, which: Int) -> Int:
+def _garch_resid_block(slot: _SlotP, which: Int) raises -> Int:
     """GARCH's resid_ (which 0) or std_resid_ (which 1), series x observations float32 (task T17: arch's `resid` and
     `std_resid`), made from the fitted series (y_), the mean of params_ (mu, column 0, with mean 'Constant'; 0 with
     'Zero') and conditional_volatility_ at the first read of either after a fit, kept in b6 (resid_ then std_resid_)
@@ -718,7 +966,11 @@ def _garch_resid_block(slot: _SlotP, which: Int) -> Int:
         var y = _F32P(unsafe_from_address=Int(slot[].series.unsafe_ptr()))
         var vol = _F32P(unsafe_from_address=Int(slot[].b3.unsafe_ptr()))
         var par = _F32P(unsafe_from_address=Int(slot[].b1.unsafe_ptr()))
-        if count > 0 and width > 0:
+        var mean = _garch_mean(slot[].words, n)
+        var plain = mean.hold == 0 and mean.regressors() == 0
+        if count > 0 and width > 0 and not plain:
+            _garch_mean_resid(mean, dst, y, vol, par, b, n, width)
+        elif count > 0 and width > 0:
             var tasks = host_predict_task_count_work(count, count)
             var chunk = host_predict_chunk(count, tasks)
 
@@ -734,6 +986,44 @@ def _garch_resid_block(slot: _SlotP, which: Int) -> Int:
         slot[].b6 = pair^
         slot[].made |= _MADE_PAIR
     return Int(slot[].b6.unsafe_ptr()) + 4 * which * count
+
+
+def _garch_mean_resid(mean: GarchMeanRun, dst: _F32P, y: _F32P, vol: _F32P, par: _F32P, b: Int, n: Int,
+                      width: Int) raises:
+    """`_garch_resid_block`'s pass with a regression mean or held-back observations, which have no residual (NaN, as
+    arch gives)."""
+    var nl = len(mean.lo)
+    var kx = mean.kx
+    var hold = mean.hold
+    var count = b * n
+    var table = List[Float32](length=max(2 * nl, 1), fill=0.0)
+    for j in range(nl):  # small-loop(the lag windows)
+        table[j] = Float32(mean.lo[j])
+        table[nl + j] = Float32(mean.hi[j])
+    var windows = _F32P(unsafe_from_address=_at(table))
+    var x = _F32P(unsafe_from_address=_at(mean.x))
+    var none = bitcast[DType.float32](UInt32(0x7FC00000))
+    var tasks = host_predict_task_count_work(count, count * (1 + mean.longest() + kx))
+    var chunk = host_predict_chunk(count, tasks)
+
+    def task(unit: Int) {imm dst, imm y, imm vol, imm par, imm windows, imm x, imm chunk, imm count, imm n, imm width,
+                         imm nl, imm kx, imm hold, imm none}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, count)):  # native data loop (one task's elements)
+            var s = i // n
+            var t = i - s * n
+            var r = none
+            var z = none
+            if t >= hold:
+                var series = y.unsafe_offset(s * n)
+                r = garch_resid(series[unsafe_offset=t],
+                                garch_mean_at(series, x, windows, nl, kx, par.unsafe_offset(s * width), t))
+                z = garch_std_resid(r, vol[unsafe_offset=i])
+            dst[unsafe_offset=i] = r
+            dst[unsafe_offset=count + i] = z
+
+    host_parallelize(task, tasks)
+    _ = len(table)  # read by the tasks through its address
+    _ = len(mean.x)
 
 
 # ---------------------------------------------------------------- VAR (kind 4)
@@ -1390,7 +1680,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         _croston_interval(slot, call, String("predict_interval"), 1, False, True)
         return
     if kind != FX_KIND_HW and query != 0 and not garch_query:
-        raise Error("mojolearn: internal error (please report it): a " + _class(kind) + " member answers no PREDICT query " + String(query))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _class(kind) + " member answers no PREDICT query " + String(query))
     if _croston(kind):
         _croston_predict(slot, call, String("predict"))
     elif garch_query:
@@ -1415,7 +1705,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     elif query == FX_QUERY_HW_SEASON:
         _hw_component(slot, call, 2, String("ExponentialSmoothing.get_season"))
     else:
-        raise Error("mojolearn: internal error (please report it): an ExponentialSmoothing member answers PREDICT queries 1 .. 5, not "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an ExponentialSmoothing member answers PREDICT queries 1 .. 5, not "
             + String(query))
 
 
@@ -1433,6 +1723,8 @@ def _attribute_name(kind: Int, block: Int) -> String:
             return "loglikelihood_"
         if k == 4:
             return "n_iter_"
+        if k == 6:
+            return "scale_"
         if block == FX_BLOCK_GARCH_RESID:
             return "resid_"
         if block == FX_BLOCK_GARCH_STD_RESID:
@@ -1579,18 +1871,20 @@ def _export(slot: _SlotP, call: _CallP) raises:
         # task T17: fittedvalues_ / resid_, made at their first read after a fit (`_hw_pair_block`)
         call[].dst = MemberMatrix(_hw_pair_block(slot, call, block - FX_BLOCK_HW_FITTEDVALUES), b, n)
     elif _attribute_name(kind, block).byte_length() == 0:
-        raise Error("mojolearn: internal error (please report it): a " + _class(kind) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _class(kind) + " member has no fitted block " + String(block))
     else:
         var k = block - MEMBER_BLOCK_FAMILY
         if _croston(kind):
-            call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), b, 1)
+            call[].dst = _a_series(slot[].b1)
         elif kind == FX_KIND_GARCH:
             if k == 1:
                 call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), b, len(slot[].b1) // b if b > 0 else 0)
             elif k == 2:
                 call[].dst = MemberMatrix(Int(slot[].b3.unsafe_ptr()), b, n)
             elif k == 3:
-                call[].dst = MemberMatrix(Int(slot[].b5.unsafe_ptr()), b, 1)
+                call[].dst = _a_series(slot[].b5)
+            elif k == 6:
+                call[].dst = _a_series(slot[].b2)
             else:
                 call[].dst = MemberMatrix(Int(slot[].i64.unsafe_ptr()), b, 1, MEMBER_I64)
         elif kind == FX_KIND_VAR:
@@ -1641,7 +1935,7 @@ def _walk_count(kind: Int) -> Int:
     if _croston(kind):
         return 4  # scalars, no series, mean_, the conformity scores (empty without prediction_intervals)
     if kind == FX_KIND_GARCH:
-        return 7  # scalars, y, params_, conditional_volatility_, the stored forecast, loglikelihood_, n_iter_
+        return 8  # scalars, y, params_, scale_, conditional_volatility_, the stored forecast, loglikelihood_, n_iter_
     if kind == FX_KIND_VAR:
         return 8  # scalars, endog, params, sigma_u, resid, intercept, coefs, fittedvalues
     if kind == FX_KIND_STL:
@@ -1652,7 +1946,7 @@ def _walk_count(kind: Int) -> Int:
 def _walk_at(kind: Int, index: Int) raises -> Int:
     """The block name at walk `index`."""
     if index < 0 or index >= _walk_count(kind):
-        raise Error("mojolearn: internal error (please report it): a fitted " + _class(kind) + " state has " + String(_walk_count(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + _class(kind) + " state has " + String(_walk_count(kind))
             + " fitted blocks, not block " + String(index))
     if index == 0:
         return MEMBER_BLOCK_SCALARS
@@ -1663,8 +1957,7 @@ def _walk_at(kind: Int, index: Int) raises -> Int:
     if kind == FX_KIND_HW:
         return FX_BLOCK_HW_COMPS + index - 2
     if kind == FX_KIND_GARCH:
-        # b1, then b3 to b5 (b2, the kernel's info rows, is read by no call), then the iteration counts
-        return _BLOCK_RESULT if index == 2 else (_BLOCK_RESULT_I64 if index == 6 else _BLOCK_RESULT + index - 1)
+        return _BLOCK_RESULT_I64 if index == 7 else _BLOCK_RESULT + index - 2  # b1 to b5, then the iteration counts
     return _BLOCK_RESULT + index - 2
 
 
@@ -1722,10 +2015,10 @@ def _result_restore(slot: _SlotP, batch: Int, n: Int) raises:
     var width = 0
     if whole and kind == FX_KIND_GARCH:
         # the orders and the density the fit ran with are the settings the state was made with
-        var params = forecast_run_garch_width(Int(w[1]), Int(w[2]), Int(w[3]), Int(w[5]))
+        var params = forecast_run_garch_width(Int(w[1]), Int(w[2]), Int(w[3]), Int(w[5]), _garch_mean(w, n).regressors())
         width = len(slot[].b4) // batch
         whole = (s[3] == w[1] and s[4] == w[2] and s[5] == w[3] and s[6] == w[5]
-                 and len(slot[].b1) == batch * params and len(slot[].b3) == batch * n
+                 and len(slot[].b1) == batch * params and len(slot[].b2) == batch and len(slot[].b3) == batch * n
                  and width >= 1 and len(slot[].b4) == batch * width and len(slot[].b5) == batch
                  and len(slot[].i64) == batch)
     elif whole and kind == FX_KIND_VAR:
@@ -1749,7 +2042,7 @@ def _result_restore(slot: _SlotP, batch: Int, n: Int) raises:
         if whole:
             _stl_config(slot)
     if not whole:
-        raise Error("mojolearn: internal error (please report it): a loaded " + _class(kind) + " state needs its scalars, its series and every fitted "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a loaded " + _class(kind) + " state needs its scalars, its series and every fitted "
             + "result, of the sizes its fit and its settings give them")
     slot[].batch = batch
     slot[].n = n
@@ -1779,16 +2072,16 @@ def _hw_raw_import(slot: _SlotP, call: _CallP) raises:
         _copy(x.data, Int(slot[].b2.unsafe_ptr()), count)
     elif block == FX_BLOCK_HW_FLAGS:
         if not x.dense_host(MEMBER_I32):
-            raise Error("mojolearn: internal error (please report it): an ExponentialSmoothing import's flags are int32 2 x ts_num")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an ExponentialSmoothing import's flags are int32 2 x ts_num")
         slot[].i32 = List[Int32](length=count, fill=Int32(0))
         unsafe_memcpy(dest=slot[].i32.unsafe_ptr(), src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=x.data),
                       count=count)
     else:
-        raise Error("mojolearn: internal error (please report it): an ExponentialSmoothing state imports no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an ExponentialSmoothing state imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _SCALAR_WORDS or Int(slot[].scalars[0]) != FX_KIND_HW:
-        raise Error("mojolearn: internal error (please report it): an imported ExponentialSmoothing state needs its scalars block first")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an imported ExponentialSmoothing state needs its scalars block first")
     var b = Int(slot[].scalars[1])
     var n = Int(slot[].scalars[2])
     var period = Int(slot[].scalars[3])
@@ -1796,7 +2089,7 @@ def _hw_raw_import(slot: _SlotP, call: _CallP) raises:
     if (b < 1 or n <= period or (len(slot[].series) != b * n and len(slot[].series) != 0)
             or len(slot[].b1) != hw_packed_len(n, b, period)
             or len(slot[].b2) != 4 * b or len(slot[].i32) != 2 * b):
-        raise Error("mojolearn: internal error (please report it): an imported ExponentialSmoothing state needs its scalars, series, components, "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an imported ExponentialSmoothing state needs its scalars, series, components, "
             + "statistics and flags, of the sizes its scalars give")
     # lane rt3 (2026-12-08; smoke a81d6963ca: parallel_forecasting.predict_exponential_smoothing exit 139 in verify
     # serial 838 and function_smoke case 27): the merge of wire-core2 called `_drop_results` HERE, after the blocks
@@ -1921,9 +2214,25 @@ def _new_garch(w: _F64P) raises:
         raise Error("ValueError: GARCH: p, o, q >= 0 with at least one term")
     if o > 0 and p == 0:
         raise Error("ValueError: GARCH: o > 0 needs p > 0 (arch refuses it too)")
-    if w[unsafe_offset=5] != 0.0 and w[unsafe_offset=5] != 1.0:
-        # the schema packs 'normal' / 'gaussian' 0 and 't' / 'studentst' 1 (raw NEW words reach here unchecked)
-        raise Error("mojolearn: internal error (please report it): GARCH's density word is 0 (normal) or 1 (Student-t)")
+    # (raw NEW words reach here unchecked)
+    if not (w[unsafe_offset=5] >= 0.0 and w[unsafe_offset=5] < Float64(GARCH_DIST_COUNT)):
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: GARCH's density word is 0 (normal), 1 (Student-t), 2 "
+            + "(skewed t) or 3 (generalized error)")
+    if not (w[unsafe_offset=6] > 0.0 and w[unsafe_offset=6] < 3.0e38):
+        raise Error("ValueError: power must be a finite number larger than 0")
+    var mean = Int(w[unsafe_offset=4])
+    var form = w[unsafe_offset=8]
+    var lags = Int(w[unsafe_offset=9]) if form == 1.0 else (Int(w[unsafe_offset=10]) if form == 2.0 else 0)
+    if lags < 0 or w[unsafe_offset=7] < -1.0:
+        raise Error("ValueError: GARCH: lags and hold_back are at least 0")
+    # a setting the mean does not read is refused, where arch drops it without a word
+    if lags > 0 and mean < _GARCH_MEAN_AR:
+        raise Error("ValueError: GARCH: lags needs mean 'ar', 'arx', 'har' or 'harx'")
+    if form == 1.0:
+        _garch_check_lags(w, mean)
+    if (w[unsafe_offset=11] != 0.0 and mean != _GARCH_MEAN_LS and mean != _GARCH_MEAN_ARX
+            and mean != _GARCH_MEAN_HARX):
+        raise Error("ValueError: GARCH: x needs mean 'ls', 'arx' or 'harx'")
 
 
 def _new_stl(mut words: List[Float64]) raises:
@@ -1954,7 +2263,7 @@ def _new_stl(mut words: List[Float64]) raises:
 def _word_count(kind: Int) -> Int:
     """The NEW words of each kind (core/schema/forecast_x.json "words")."""
     if kind == FX_KIND_GARCH:
-        return 6  # [5] the innovation density (audit-p3-n-fcst, lane audit-new-finance's merge note)
+        return _GARCH_WORDS  # then the lags' and x's values (`_new`)
     if kind == FX_KIND_STL:
         return 15
     if kind == FX_KIND_HW:
@@ -1966,14 +2275,14 @@ def _word_count(kind: Int) -> Int:
 
 def _new(call: _CallP) raises:
     if not call[].params or call[].param_count < 1:
-        raise Error("mojolearn: internal error (please report it): a FORECAST_X member takes its kind word first")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FORECAST_X member takes its kind word first")
     var w = _F64P(unsafe_from_address=call[].params)
     var kind = Int(w[unsafe_offset=0])
     if kind == 8:  # FX_KIND_PROPHET (tsa/prophet_member_form.mojo): its own member, routed by its kind
-        raise Error("mojolearn: internal error (please report it): a ProphetForecaster state (FORECAST_X kind 8) is made through its own member: "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a ProphetForecaster state (FORECAST_X kind 8) is made through its own member: "
             + "construct it as ProphetForecaster")
     if Float64(kind) != w[unsafe_offset=0] or kind < 0 or kind >= FX_KIND_COUNT:
-        raise Error("mojolearn: internal error (please report it): unknown FORECAST_X member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown FORECAST_X member kind")
     var count = _word_count(kind)
     if call[].param_count > count and _croston(kind):
         # [1] the interval method (0 conformal_distribution, 1 conformal_error), [2] the given count, n_windows and h
@@ -1986,11 +2295,16 @@ def _new(call: _CallP) raises:
             raise Error("ValueError: h >= 1 to compute conformal intervals")
         if w[unsafe_offset=3] != floor(w[unsafe_offset=3]) or w[unsafe_offset=4] != floor(w[unsafe_offset=4]):
             raise Error("ValueError: {estimator}: prediction_intervals is (n_windows, h), two whole numbers")
+    elif kind == FX_KIND_GARCH and call[].param_count >= count:
+        if w[unsafe_offset=8] == 1.0:
+            count += Int(w[unsafe_offset=9]) + Int(w[unsafe_offset=14])
+        if w[unsafe_offset=11] != 0.0:
+            count += member_words_f32_slots(Int(w[unsafe_offset=12]) * Int(w[unsafe_offset=13]))
     elif kind == FX_KIND_VAR and call[].param_count >= count and w[unsafe_offset=1] != 0.0:
         # [1..3] exog's header (given, rows, columns), its float32 values packed after it
         count += member_words_f32_slots(Int(w[unsafe_offset=2]) * Int(w[unsafe_offset=3]))
     if call[].param_count != count:
-        raise Error("mojolearn: internal error (please report it): a FORECAST_X member of kind " + String(kind) + " takes " + String(count)
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FORECAST_X member of kind " + String(kind) + " takes " + String(count)
             + " parameters")
     var words = List[Float64](length=count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=count)
@@ -2040,7 +2354,7 @@ def _hw_import_block(slot: _SlotP, call: _CallP, k: Int, count: Int) raises:
             slot[].i32 = List[Int32](length=2 * count, fill=Int32(0))
         _copy(call[].x.data, Int(slot[].i32.unsafe_ptr()) + 4 * (k - 8) * count, count)  # 4-byte words
     else:
-        raise Error("mojolearn: internal error (please report it): an ExponentialSmoothing member imports no fitted block FAMILY+" + String(k))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an ExponentialSmoothing member imports no fitted block FAMILY+" + String(k))
 
 
 def _hw_restore(slot: _SlotP, call: _CallP, batch: Int, n: Int) raises:
@@ -2056,7 +2370,7 @@ def _hw_restore(slot: _SlotP, call: _CallP, batch: Int, n: Int) raises:
     var cl = (n - period) * batch
     var packed = hw_packed_len(n, batch, period)  # the three blocks and the in-sample head
     if len(slot[].b1) != packed or len(slot[].b2) != 4 * batch or len(slot[].i32) != 2 * batch:
-        raise Error("mojolearn: internal error (please report it): a loaded ExponentialSmoothing state needs its components (" + String(packed)
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a loaded ExponentialSmoothing state needs its components (" + String(packed)
             + " values), four statistics and two flags a series")
     _release_resident(slot, call)  # a resident copy of an earlier fit goes (none on a state just made)
     slot[].b3 = List[Float32]()
@@ -2083,7 +2397,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if not call[].x.dense_host(MEMBER_F64):
             raise Error("TypeError: a " + _class(kind) + " member reads its scalars block as a dense host float64 view")
         if count != 7:
-            raise Error("mojolearn: internal error (please report it): a FORECAST_X scalars block is seven float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FORECAST_X scalars block is seven float64 words")
         var words = List[Float64](length=7, fill=0.0)
         _copy(call[].x.data, Int(words.unsafe_ptr()), 14)  # 7 float64 words as 14 float32-sized moves
         slot[].scalars = words^
@@ -2106,11 +2420,11 @@ def _import(slot: _SlotP, call: _CallP) raises:
             _croston(kind) and block == _BLOCK_RESULT + 1):
         _result_import(slot, call)
     else:
-        raise Error("mojolearn: internal error (please report it): a " + _class(kind) + " member imports no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _class(kind) + " member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != 7:
-        raise Error("mojolearn: internal error (please report it): a fitted " + _class(kind) + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + _class(kind) + " state needs its scalars block")
     var batch = Int(slot[].scalars[1])
     var n = Int(slot[].scalars[2])
     if kind == FX_KIND_HW and len(slot[].series) == 0:
@@ -2120,19 +2434,19 @@ def _import(slot: _SlotP, call: _CallP) raises:
         return
     if _croston(kind):
         if batch < 1 or len(slot[].b1) != batch:
-            raise Error("mojolearn: internal error (please report it): a fitted Croston state needs one mean_ word per series")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted Croston state needs one mean_ word per series")
         var windows = Int(slot[].scalars[3])
         var steps = Int(slot[].scalars[4])
         if (windows < 0 or steps < 0 or windows > n or steps > n or len(slot[].b2) != batch * windows * steps
                 or (len(slot[].words) == 5) != (windows > 0)
                 or (windows > 0 and steps != Int(slot[].words[4]))):
-            raise Error("mojolearn: internal error (please report it): a fitted Croston state needs the conformity scores its settings give it")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted Croston state needs the conformity scores its settings give it")
         slot[].batch = batch
         slot[].n = n
         slot[].fitted = True
         return
     if kind == FX_KIND_HW:
-        raise Error("mojolearn: internal error (please report it): an ExponentialSmoothing state's import ends with its flags block (or its model file's "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an ExponentialSmoothing state's import ends with its flags block (or its model file's "
             + "scalars)")
     _result_restore(slot, batch, n)
 

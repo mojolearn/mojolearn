@@ -70,6 +70,7 @@ comptime QS_LOSS = 34
 comptime QS_TOTAL = 35
 comptime QS_OUT = 36
 comptime QS_FOLD = 37
+comptime PF_QUERY = 40
 # Even planes keep all binary64 accumulators aligned inside the existing workspace.
 comptime QS_DEN = 2
 comptime QS_REL = 4
@@ -260,8 +261,41 @@ def _xe_correction[third: Bool](a: RankView, row: Int, first: Int, winner: Int):
 
 
 @always_inline
+def pfound_query(a: RankView, q: Int, top: Int, decay_bits: Int):
+    """(lane w1068) CatBoost's PFound of query `q` into plane 1 (gbdt/targets/pfound_metric.mojo): its documents in
+    `order` (best score first, equal scores in their given order), at most `top` positions (-1: all). With subgroups
+    (`a.weighted`: `a.weights` holds each document's code within its query, below the query's size) a document whose
+    code was met earlier is passed over; `a.second`, the sort's spare column, marks the codes met. A serial chain by its
+    mathematics (each look probability is the one before it times a factor, and which document is passed over depends on
+    the ones before it) over at most `top` positions; queries are independent, one unit each."""
+    var first = Int(a.offsets[unsafe_offset=q])
+    var size = Int(a.sizes[unsafe_offset=q])
+    var depth = size if top < 0 else min(size, top)
+    var decay = bitcast[DType.float32](UInt32(decay_bits))
+    if a.weighted:
+        for i in range(size):
+            a.second[unsafe_offset=first + i] = 0
+    var found = Float32(0)
+    var look = Float32(1)
+    for pos in range(depth):
+        var doc = Int(a.order[unsafe_offset=first + pos])
+        if a.weighted:
+            var met = first + Int(a.weights[unsafe_offset=doc])
+            if a.second[unsafe_offset=met] != 0:
+                continue
+            a.second[unsafe_offset=met] = 1
+        var rel = a.labels[unsafe_offset=doc]
+        found = ftz(found + identical_mul(rel, look))
+        look = ftz(identical_mul(look, identical_mul(Float32(1) - rel, decay)))
+    a.plane(1)[unsafe_offset=q] = found
+
+
+@always_inline
 def rank_row[phase: Int](a: RankView, row: Int, arg: Int, width: Int, col: Int):
-    comptime if phase == QS_TOTAL:
+    comptime if phase == PF_QUERY:
+        pfound_query(a, row, arg, width)
+        return
+    elif phase == QS_TOTAL:
         if row % (2 * arg) == 0 and row + arg < a.n:
             for i in range(2):
                 var plane = a.wide_plane(QS_LOSS_SUM + 2 * i)
@@ -480,6 +514,18 @@ def rank_ndcg[R: RankStages](mut r: R, a: RankView, largest: Int, cutoff: Int = 
     r.rows[RR_DCG](a, a.n, cutoff, 0, 0)
     rank_fold[R, RR_SUM](r, a, largest, 1, 0)
     r.rows[RR_QUERY_NDCG](a, a.groups, 0, 0, 0)
+    _query_mean(r, a)
+
+
+def rank_pfound[R: RankStages](mut r: R, a: RankView, top: Int, decay: Float32) raises:
+    """(lane w1068) The mean PFound of the pool's queries into `a.direction[0]`."""
+    r.order_by[False](a)
+    r.rows[PF_QUERY](a, a.groups, top, Int(bitcast[DType.uint32](decay)), 0)
+    _query_mean(r, a)
+
+
+def _query_mean[R: RankStages](mut r: R, a: RankView) raises:
+    """The mean over the queries of plane 1, by adjacent pairs."""
     var step = 1
     while step < a.groups:  # driver-loop: over levels of the metric reduction
         r.rows[RR_METRIC_FOLD](a, a.groups, step, 0, 0)

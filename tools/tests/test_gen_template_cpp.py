@@ -225,6 +225,30 @@ def test_lists_send_none_items_and_unnamed_items_and_a_per_item_output_is_output
     assert "arrays.push_back(item.present() ? item : Input::none_item());" in text
 
 
+def test_a_scalar_in_is_a_scalar_out_and_an_array_in_an_array_out():
+    # lane w1052: scipy.signal.kaiser_beta(a) takes a number and returns one; an output whose shape follows the array
+    # given stays an array; a count is an integer and a flag a bool. Arm: `rank_zero_type` answering None (AnyArray)
+    def text_of(name, output, arrays=()):
+        f = {"path": "signal." + name, "name": name, "module": "signal", "doc": "One.",
+             "params": [{"name": "a", "value": "float", "doc": "A.", "default": 1.0}],
+             "arrays": [{"name": n, "dtypes": ["F64"], "optional": False, "rank": 1} for n in arrays],
+             "signature": [{"name": n, "array": True, "keyword_only": False} for n in arrays]
+             + [{"name": "a", "array": False, "keyword_only": False}],
+             "outputs": [dict({"name": "r", "kind": "data"}, **output)]}
+        top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
+        return cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
+
+    text = text_of("kaiser_beta", {"dtype": "F64", "shape": "[]"})
+    assert "inline double kaiser_beta(" in text and "    return answer.scalar(std::size_t{0});" in text
+    text = text_of("next_fast_len", {"dtype": "I64", "shape": "[]"})
+    assert "inline std::int64_t next_fast_len(" in text and "static_cast<std::int64_t>(answer.scalar(" in text
+    text = text_of("is_monotonic", {"dtype": "U8", "text": "bool", "shape": "[]"}, arrays=("Z",))
+    assert "inline bool is_monotonic(" in text and "answer.scalar(std::size_t{0}) != 0.0;" in text
+    for output in ({"dtype": "F64", "shape": "[...]"}, {"dtype": "F64", "shape": "[n]"}, {"dtype": "entry", "shape": "[]"}):
+        text = text_of("follows", output, arrays=("x",))
+        assert "inline AnyArray follows(" in text and "    return answer.take(0);" in text
+
+
 def test_containers_are_vectors_tuples_maps_and_csr():
     # lane forms-a (plan.container_of): the same plan entry Python / Julia / R render
     attrs = [{"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "dtype": "F64", "rank": 1,

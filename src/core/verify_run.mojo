@@ -201,7 +201,7 @@ from core.package_models import package_model_path  # (lane w620c: was verify_sc
 from core.sha256 import sha256_hex
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock  # lane w944: `_PackageSeen`
 # lane w6-core: the save's settings refusals, one list shared with the hand-over (was verify_run `_no_model_file`)
-from core.member_meta_archive import archive_save_settings_refused, _tagged
+from core.member_meta_archive import archive_save_settings_refused, archive_walk_serves, _tagged
 from core.result_store import ResultArray, result_at, RESULT_DTYPE_TEXT
 # (lane fix-locks: `host_parallelize` is no longer imported here: its one use, the loopback peer's two tasks, is the
 # peer's own thread now; the pool lanes' split is the module note's, in the verify's pool driver)
@@ -5340,7 +5340,9 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
         # model file (`meta_walk_class`; lane w723: over 100 classes had none and were passed over here)
         var missing = (entry[].record.fitted and entry[].record.role != SCHEMA_ESTIMATOR_SPEC
                        and String(error).endswith("object has no attribute 'save'"))
-        if not missing and archive_save_settings_refused(String(error), entry[].record):
+        # (a configuration the class's own format does not hold is saved as the state's walk: refused here, it is lost)
+        if (not missing and archive_save_settings_refused(String(error), entry[].record)
+                and not archive_walk_serves(String(error), entry[].record)):
             return
         raise error^
     var loaded_family = 0

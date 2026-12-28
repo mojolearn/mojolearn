@@ -343,6 +343,7 @@ border builder and quantize kernel, so the model is bitwise the default's
 by construction. Checks, one per side: `pixi run check-gbdt-per-round`
 (the default, ON) and `check-gbdt-per-round-2550-host-copy` (the opt-out)
 print one MODEL_HASH per lane, which must agree across the two builds."""
+from gbdt.targets.pfound_metric import PFoundMetric
 from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF, OBJECTIVE_QUERY_SOFTMAX, uses_grouped_rank_workspace, is_lightgbm_ranking, check_rank_grade, check_rank_estimator, check_query_softmax_inputs
 from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_CROSSENTROPY,
@@ -1123,6 +1124,9 @@ def train(
     # returns its NEW trees only (the member joins the two texts). An empty
     # list costs three length tests per fit here and nothing below.
     stage_options: List[GbdtStageOptions] = List[GbdtStageOptions](),
+    # (lane w1068) the held-out metric of a ranking fit under eval_metric='PFound'
+    # (gbdt/targets/pfound_metric.mojo); None: the loss's own
+    eval_pfound: Optional[PFoundMetric] = None,
 ) raises -> TrainedModel:
     """Borders -> device quantization -> fit, one call.
 
@@ -3202,6 +3206,7 @@ def train(
         approx_dim, 1 + approx_dim, min(max_depth, MAX_FULL_TREE_DEPTH),
         objective=objective, group_sizes=eval_group_sizes, eval_at=eval_at,
         row_weights=eval_row_weights, weight_sum=eval_weight_sum,
+        pfound=eval_pfound,
     )
 
     # TREE CTRS: the fit's state (`TreeCtrFit`), one entry when on.
@@ -3392,6 +3397,21 @@ def train(
             feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
             od_wait, warm^, device_plan, fit_constraints,
         )
+    elif staged and stage_options[0].scored():
+        # lane w1068: the form whose stopping rule reads a scorer
+        # (`gbdt/stage_scorer.mojo`)
+        fit_result = fit_stage_trees[False, True](
+            model, ctx, trace, stage_options[0], n_rows, n_estimators,
+            fold_counts, column_one_hot, cindex, targets, weights,
+            use_class_weights or use_sample_weight, learning_rate,
+            resolved_l2, objective, num_classes, loss_desc.kernel_alpha(),
+            loss_desc.get_alpha(), loss_desc.get_logloss_border(),
+            estimation.method, estimation.iterations, bfa, boot_kind,
+            boot_param, random_seed, score_function, policy, max_depth,
+            max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian,
+            feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
+            od_wait, warm^, device_plan, fit_constraints,
+        )
     elif staged:
         # lane w707: scikit-learn's stage where it is not the learner's
         # (`gbdt/methods/stage_boosting.mojo`), decided once per fit
@@ -3528,6 +3548,7 @@ def train(
     )
     # the Plain loop's rounds and time (`fit_loop_`, lane ab-loop-mode)
     trained.fit_loop = fit_result.fit_loop.copy()
+    trained.notices = fit_result.notices.copy()  # (a scorer's, gbdt/stage_scorer.mojo; empty for every other fit)
     return trained^
 
 

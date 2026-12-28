@@ -36,7 +36,8 @@ from core.member_schema_text import (
 from core.cluster_member_words import member_words_append_f32, member_words_append_text, member_words_byte_slots
 from std.math import isinf
 from cluster.cluster_fit_door_run import optics_minkowski_metric
-from neighbors.metric_params_schema import metric_params_words
+from neighbors.metric_params_schema import metric_params_words, pairwise_params_words
+from core.pairwise_ask import PAIRWISE_METRIC_BASE
 from neighbors.metric_space import MSPACE_TAIL, MSPACE_TAIL_VALUES
 
 #: x_cluster/xcluster_member.mojo `_OPTICS_WORDS`: metric_params' tail follows them
@@ -68,6 +69,22 @@ def optics_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
             break
     if found < 0:
         _ = schema_hook_refuse(validate, schema_text_format(p.enum_text, value, e.name))
+        return
+    if p.codes[found] >= Float64(PAIRWISE_METRIC_BASE):
+        # lane w1050: a metric of pairwise_distances the fit has no kernel of its own for: its keywords, their tail at the
+        # same words. seuclidean's V and mahalanobis' VI must be given (scikit-learn's OPTICS asks the distances of one row
+        # at a time, from which none can be taken)
+        var given = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+        var given_at = schema_param_index(e, "metric_params")
+        if given_at >= 0 and given_at < len(finals):
+            given = finals[given_at].copy()
+        try:
+            _ = pairwise_params_words(Int(p.codes[found]) - PAIRWISE_METRIC_BASE, value.text, given, 0.0, False, words,
+                                      _OPTICS_WORDS)
+        except error:
+            _ = schema_hook_refuse(validate, String(error))
+            return
+        schema_word_put(words, p.index, p.codes[found])
         return
     # metric_params (lane w849): scikit-learn's DistanceMetric keywords by the neighbours' one reader ('p' and 'w' of
     # 'minkowski'; every other key was ignored), its tail at words [14 ..]. A precomputed distance has none and

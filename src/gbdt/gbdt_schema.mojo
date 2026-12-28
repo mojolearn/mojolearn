@@ -81,8 +81,10 @@ from std.math import isfinite
 from std.memory import bitcast
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
-    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_CALLABLE,
 )
+from core.msel_scorer_words import msel_scorer_code  # lane w1068: HistGradientBoosting's scoring by name
 from core.member_schema_text import (
     schema_hook_refuse, schema_text_repr, schema_text_str, schema_text_type, schema_param_index, schema_parse_int,
     schema_parse_float, schema_characters, schema_float_repr,
@@ -91,6 +93,7 @@ from gbdt.gbdt_config_run import (
     GbdtConfig, GBDT_UNSET, GBDT_RATE_AUTO, gbdt_config_words, gbdt_apply_constraints, gbdt_apply_scale_pos_weight,
 )
 from gbdt.options.split_constraints_request import SplitConstraintsRequest
+from gbdt.targets.pfound_metric import pfound_words  # lane w1068: eval_metric='PFound'
 from core.member_fit_names import MEMBER_COLUMN_BY_NAME  # lane w1056: a constraint's feature given by column name
 from gbdt.trees_gbdt_fit_run import (
     GbdtOrderedFacts, GbdtSearchFacts, GBDT_F32_MAX, gbdt_nan, gbdt_check_ordered_options,
@@ -716,6 +719,21 @@ def _sk_od(e: SchemaEstimator, family: Int, classifier: Bool, loss: SchemaValue)
     return String("sklearn_hgb")
 
 
+def _sk_scoring_word(classifier: Bool, scoring: SchemaValue) -> Int:
+    """(lane w1068) HistGradientBoosting's `scoring` as its word (gbdt/gbdt_sk_words.mojo GBDT_SK_W_SCORING): 0 for
+    'loss', the scorer's code + 1 for a name of the scorers' one table (core/msel_scorer_words.mojo: the class has
+    decision_function, so a scorer of either response reads it, as scikit-learn picks), None the class's own score
+    (sklearn check_scoring: accuracy, or R^2); -1 for a name that is no scorer. Once per construction and per fit."""
+    if _is(scoring, "loss"):
+        return 0
+    if scoring.kind == SCHEMA_VALUE_NONE:
+        return msel_scorer_code(String("accuracy") if classifier else String("r2"), True) + 1
+    if scoring.kind != SCHEMA_VALUE_TEXT:
+        return -1
+    var code = msel_scorer_code(scoring.text, True)
+    return code + 1 if code > 0 else -1
+
+
 def _sk_monotone(mono: SchemaValue) -> Bool:
     """Whether HistGradientBoosting's monotonic_cst constrains a feature: some value that is not 0, of a list by
     position or of a dict by column name (a dict keyed by numbers is refused, `_sk_refusals`). Total."""
@@ -831,10 +849,19 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
         var early = _host_value(e, finals, "early_stopping")
         if not (_is(early, "auto") or early.kind == SCHEMA_VALUE_BOOL):
             raise Error(_sk_text(e, "early_stopping", "a str among {'auto'} or an instance of 'bool'", early))
+        # (lane w1068) `scoring` given as a scorer's name is served: the score of the validation (or training) rows at
+        # the start and after every iteration (gbdt/stage_scorer.mojo). scikit-learn looks the name up only in a fit that
+        # may stop early; a scorer object has no name the fit can carry to the scorers' table
         var scoring = _host_value(e, finals, "scoring")
-        if not _is(scoring, "loss"):
-            raise Error("NotImplementedError: scoring=" + _repr(scoring) + " is not implemented: early stopping "
-                + "here reads the loss of the validation rows. Use scoring='loss'.")
+        if scoring.kind != SCHEMA_VALUE_TEXT and scoring.kind != SCHEMA_VALUE_NONE:
+            if scoring.kind == SCHEMA_VALUE_ESTIMATOR or scoring.kind == SCHEMA_VALUE_CALLABLE:
+                raise Error("NotImplementedError: scoring takes 'loss', None or the name of a scorer (one of "
+                    + "get_scorer_names()) on " + e.name + "; a scorer object or a callable is not called.")
+            raise Error(_sk_text(e, "scoring", "an instance of 'str', a callable or None", scoring))
+        if _sk_scoring_word(classifier, scoring) < 0 and not (
+                early.kind == SCHEMA_VALUE_BOOL and early.number == 0.0):
+            raise Error("ValueError: " + _repr(scoring) + " is not a valid scoring value. Use "
+                + "sklearn.metrics.get_scorer_names() to get valid options.")
         var vfrac = _host_value(e, finals, "validation_fraction")
         if not _is_none(vfrac):
             var fraction_ok = vfrac.kind == SCHEMA_VALUE_FLOAT and vfrac.number > 0.0 and vfrac.number < 1.0
@@ -1096,6 +1123,11 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
                                                                            "balanced"):
         balanced = 1.0
     words.append(balanced)
+    # lane w1068: HistGradientBoosting's scoring (0 'loss', else the scorer's code + 1; a value the checks refuse is 0)
+    var scoring = 0
+    if family == _SK_HGB:
+        scoring = max(_sk_scoring_word(e.kind == GBDT_KIND_HIST_CLASSIFIER, _host_value(e, finals, "scoring")), 0)
+    words.append(Float64(scoring))
 
 
 # ---------------------------------------------------------------- the split constraints (DOOR:254-438)
@@ -1448,6 +1480,57 @@ def _loss_text_read(mut v: List[SchemaValue], validate: Bool) raises:
                 raise Error("ValueError: mojolearn: " + shown + ": " + name + " must be " + range_words)
             continue
         v[takes[1]] = _float_value(x)
+
+
+def _eval_metric_words(given: SchemaValue, loss: SchemaValue) raises -> String:
+    """GradientBoosting's `eval_metric` (lane w1068) as the config's words (gbdt/targets/pfound_metric.mojo
+    `pfound_words`), empty for None: the metric of the held-out queries in place of the loss's own, by CatBoost's name
+    and in its text, 'PFound' or 'PFound:top=<positions>;decay=<probability>' (either parameter, CatBoost's defaults
+    -1 and 0.85). Anything else is refused by name, and a loss that has no held-out queries. Once per hook call."""
+    if _is_none(given):
+        return String("")
+    var shown = "ValueError: mojolearn: eval_metric=" + _repr(given)
+    var served = (" is not served: write 'PFound' or 'PFound:top=<positions>;decay=<probability>', or None for the "
+        + "loss's own metric")
+    if given.kind != SCHEMA_VALUE_TEXT or gbdt_loss_base(given.text) != "PFound":
+        raise Error(shown + served)
+    if not _in(loss, _querywise_losses()) or _is(loss, "QuerySoftMax"):
+        raise Error(shown + " ranks the held-out queries of a loss_function that takes them: 'QueryRMSE', 'PairLogit', "
+            + "'YetiRank', 'lambdarank' or 'rank_xendcg', not " + _repr(loss))
+    var top = -1
+    var decay = Float32(0.85)
+    var cut = given.text.find(":")
+    if cut < 0:
+        return pfound_words(top, decay)
+    var seen: List[Bool] = [False, False]
+    var parts = String(given.text[byte=cut + 1:given.text.byte_length()]).split(";")
+    for k in range(len(parts)):  # small-loop(the metric's written parameters: two)
+        var part = String(parts[k])
+        var eq = part.find("=")
+        if eq < 1 or eq + 1 >= part.byte_length():
+            raise Error(shown + served)
+        var name = String(part[byte=0:eq])
+        var text = String(part[byte=eq + 1:part.byte_length()])
+        var which = 0 if name == "top" else (1 if name == "decay" else -1)
+        if which < 0:
+            raise Error(shown + ": PFound takes no parameter '" + name + "'; it takes 'top' and 'decay'")
+        if seen[which]:
+            raise Error(shown + " gives '" + name + "' twice")
+        seen[which] = True
+        var parsed = schema_parse_float(text)
+        var x = parsed.number
+        if which == 0:
+            var whole = parsed.ok and (x == -1.0 or (x >= 1.0 and x <= 2147483647.0))
+            if whole:
+                top = Int(x)
+                whole = Float64(top) == x
+            if not whole:
+                raise Error(shown + ": top must be -1 (every position) or a whole number of at least 1")
+        else:
+            if not parsed.ok or not (x >= 0.0 and x <= 1.0):
+                raise Error(shown + ": decay must be a number from 0 to 1")
+            decay = Float32(x)
+    return pfound_words(top, decay)
 
 
 def _settings_not_negative(v: List[SchemaValue]) raises:
@@ -1903,6 +1986,12 @@ def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     if validate:
         gbdt_store(v, sk, rows_rule)
     var config = gbdt_learner_config(v, rows_rule)
+    if not sk:
+        try:
+            config.eval_metric = _eval_metric_words(_host_value(e, finals, "eval_metric"), v[_LOSS])
+        except refused:
+            if validate:
+                raise Error(String(refused))
     _put_words(words, e.kind, config)
     if sk:
         _sk_words(e, finals, words)

@@ -18,7 +18,7 @@
          if not member_is_handoff(call.dst):
              member_handoff_read_view(route, out, call.dst.data)  # THE FALLBACK to a host dst, counted
          call.out_cols = total
-@@ -817,7 +817,7 @@
+@@ -817,6 +817,6 @@
          _place_rows(Int(conv.unsafe_ptr()), call.dst.data, n, k, total, offset, out_bytes)
          _ = len(conv)
          _ = len(weighted)
@@ -26,4 +26,3 @@
 +        offset += k - 1  # SABOTAGE union-offset-overlap (lane w654): host placement route, both columns
      _ = len(blocks.outs)  # read by the placements above
      call.out_cols = total
-

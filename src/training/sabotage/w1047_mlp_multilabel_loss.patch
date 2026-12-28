@@ -2,7 +2,7 @@ diff --git a/training/mlp_member.mojo b/training/mlp_member.mojo
 --- a/training/mlp_member.mojo
 +++ b/training/mlp_member.mojo
 @@ -707,7 +707,7 @@
-             raise Error("member ABI: a label indicator's class count is its column count")
+             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a label indicator's class count is its column count")
          n_out = 0  # the target is the matrix itself, not codes
          out_act = 1
 -        loss_code = 1

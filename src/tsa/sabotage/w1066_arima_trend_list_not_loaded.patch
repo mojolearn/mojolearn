@@ -1,0 +1,8 @@
+diff --git a/tsa/archive_member_forecast.mojo b/tsa/archive_member_forecast.mojo
+--- a/tsa/archive_member_forecast.mojo
++++ b/tsa/archive_member_forecast.mojo
+@@ -202,3 +202,3 @@
+             left >>= 1
+-        load.put(String("trend"), _numbers(entries))
++        load.put(String("trend"), archive_value_none())  # SABOTAGE w1066-arima-trend-list-not-loaded
+     else:

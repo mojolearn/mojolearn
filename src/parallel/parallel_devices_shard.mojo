@@ -57,6 +57,7 @@ from ensemble.forest_member_flags import FM_FLAG_TREE_START  # lane untangle2-me
 from ensemble.forest_member_flags import FM_BLOCK_NODE_COUNTS  # the node counts' block number (the words leaf)
 from gaussian_process.gp_class_range_words import GP_FIT_CLASS_RANGE, GP_CLASS_RANGE_SPAN  # lane untangle3
 from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
+from tsa.exog_rows import forecast_exog_rows
 from parallel.parallel_drive import (
     ParIntP, ParF64P, ParU8P, ParStrP, par_named_admit, par_width, par_twin_unfitted, par_twin_free, par_dispatch,
     par_unit_enter, par_unit_exit, par_errors_raise, par_shards, par_gather_cols, par_place_cols, par_rebase_offsets,
@@ -76,6 +77,9 @@ comptime _F64P = ParF64P
 comptime _ARIMA_Y = MEMBER_BLOCK_FAMILY
 comptime _ARIMA_EXOG = MEMBER_BLOCK_FAMILY + 1
 comptime _ARIMA_PARAMS = MEMBER_BLOCK_FAMILY + 2
+#: from this block on (the statistics, the flags, the criteria) a block is two halves of a word per series; told by
+#: name: a range of one series of a two-parameter model has a 1 x 2 params_ too
+comptime _ARIMA_HALVES = MEMBER_BLOCK_FAMILY + 5
 #: the five model arrays and the scalars of a forest's export, in index order (core/forest_member_run.mojo)
 comptime _FOREST_MODEL_BLOCKS = 6
 #: GaussianProcessClassifier's per-binary-fit blocks by index (gaussian_process/gp_member.mojo CLASSIFIER BLOCKS):
@@ -744,10 +748,7 @@ def _join_rows(parts: List[DevicesBlocks], i: Int, widths: List[Int]) raises -> 
         total += parts[p].rows[i] * parts[p].cols[i] * item
     var joined = List[UInt8](length=max(total, 1), fill=UInt8(0))
     var base = Int(joined.unsafe_ptr())
-    var halves = parts[0].rows[i] == 1 and parts[0].cols[i] == 2 * widths[0] and widths[0] != 1
-    if parts[0].rows[i] == 1 and widths[0] == 1 and parts[0].cols[i] == 2:
-        halves = True
-    if not halves:
+    if parts[0].names[i] < _ARIMA_HALVES:
         var at = 0
         for p in range(len(parts)):  # driver-loop: over the series ranges, in series order
             var bytes = parts[p].rows[i] * parts[p].cols[i] * item
@@ -772,19 +773,24 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
     series_per_shard ranges, range r on device r mod D, each fitted ON ITS DEVICE by a fresh copy of the estimator
     (the old worker's plain fit of its shard), the devices together; every fitted array joined at its series offset,
     imported into the caller's state with MEMBER_SERIES_MAJOR and then owned. Every series is fitted alone: the
-    batch fit's bits. False (nothing done) for one series: one unit, fitted under the plan as one call. Several series
-    with regressors, or a y that is not a dense host matrix, are refused in words (lane w520-d2a, item 4: they were
-    fitted as one call under a plan the TSA fit does not read, so on one device while the caller named several)."""
+    batch fit's bits. The regressors are split as the series are: a range takes its series' rows of the (series x
+    observations) x n_exog block. False (nothing done) for one series: one unit, fitted under the plan as one call;
+    and for regressors of another shape, which the estimator's own fit refuses in its words. A y or regressors that
+    are not a dense host matrix are refused in words (lane w520-d2a, item 4: they were fitted as one call under a plan
+    the TSA fit does not read, so on one device while the caller named several)."""
     var y = call.y
     _ = member_present_take_y_matrix(y)
     if y.rows < 2:
         return False
-    if call.x.given():
-        raise Error("NotImplementedError: ARIMA fit with regressors over several devices: the series split fits each "
-            + "series range alone and carries no regressors; pass devices=None to fit them on one device")
-    if not _dense_host(y):
-        raise Error("NotImplementedError: ARIMA fit over several devices splits a dense host y by series; this y is "
-            + "strided or on a device: give a dense host array, or pass devices=None")
+    var x = call.x.copy()
+    if not _dense_host(y) or (x.given() and not _dense_host(x)):
+        raise Error("NotImplementedError: ARIMA fit over several devices splits a dense host y (and exog) by series; "
+            + "this one is strided or on a device: give a dense host array, or pass devices=None")
+    var obs = y.cols
+    if x.given():
+        x = forecast_exog_rows(x, y.rows * obs, y.rows)
+        if x.rows != y.rows * obs:
+            return False
     par_named_admit(entry, "fit")
     var width = par_width(devices_int_value(entry, "series_per_shard", 1), "series_per_shard")
     var batch = y.rows
@@ -807,7 +813,7 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
     var entry_at = Int(entry)
 
     def _unit(u: Int) {imm parts_at, imm kept_at, imm errors_at, imm ranges_at, imm devices_at, imm entry_at, imm y,
-                       imm units, imm n_ranges}:
+                       imm x, imm obs, imm units, imm n_ranges}:
         try:
             var src = MemberStatePtr(unsafe_from_address=entry_at)
             var b = _IntP(unsafe_from_address=ranges_at)
@@ -820,6 +826,8 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
                     try:
                         var unit = MemberCall(twin.plan.route, twin.state)
                         unit.y = y.rows_from(lo, hi - lo)
+                        if x.rows > 0:
+                            unit.x = x.rows_from(lo * obs, (hi - lo) * obs)
                         unit.flags = 0
                         unit.fit_output = 0
                         var mine = MemberFitKept()
@@ -860,7 +868,7 @@ def devices_fit_arima_split(entry: MemberStatePtr, mut call: MemberCall, devices
         var cols = parts[0].cols[i]
         if i == 0 or rows == 0:
             pass
-        elif rows == 1 and cols == 2 * widths[0]:
+        elif parts[0].names[i] >= _ARIMA_HALVES:
             cols = 2 * batch
         else:
             rows = 0
@@ -1122,9 +1130,11 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
     (ExponentialSmoothing's one series): the one range [index, index + 1) on the first device, steps x 1. Every series
     is its own: the one-device answer. False (nothing done) for a state not fitted or not made by name, one series
     (one unit: the forecaster's own call under the plan), an index past the batch or a dst of another layout (the
-    forecaster's own call refuses them in its words). Several series with regressors (X given, or a model fitted with
-    them) or a dst that is not a dense host buffer are REFUSED in words (lane w520-d2a, item 4: they ran on one
-    device while the caller named several)."""
+    forecaster's own call refuses them in its words). ARIMA's future regressors are split as its series are (a range
+    takes its series' rows of the (series x steps) x n_exog block); the ones of another shape, and the ones given to a
+    model without any, go to the forecaster's own call, which refuses them. A dst or regressors that are not a dense
+    host buffer are REFUSED in words (lane w520-d2a, item 4: they ran on one device while the caller named
+    several)."""
     if not entry[].record.fitted or not entry[].record.named():
         return False
     var batch = Int(_attr_f64(entry, "batch_size_", 1.0)) if arima else devices_int_value(entry, "ts_num", 1)
@@ -1133,13 +1143,21 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
     var who = String("ARIMA") if arima else String("ExponentialSmoothing")
     if not arima and call.x.given():
         return False  # ExponentialSmoothing's predict takes no X: its own call refuses it in its words
-    if arima and (call.x.given() or Int(_attr_f64(entry, "n_exog_", 0.0)) > 0):
-        raise Error("NotImplementedError: ARIMA predict with regressors over several devices: the series split "
-            + "answers each series range alone and carries no regressors; pass devices=None to predict on one device")
+    var x = call.x.copy()
     var dst = call.dst
-    if not _dense_host(dst):
-        raise Error("NotImplementedError: " + who + " predict over several devices writes series ranges into a dense "
-            + "host output buffer; this output is strided or on a device: pass devices=None")
+    if not _dense_host(dst) or (x.given() and not _dense_host(x)):
+        raise Error("NotImplementedError: " + who + " predict over several devices reads and writes series ranges of "
+            + "dense host arrays; this output (or exog) is strided or on a device: pass devices=None")
+    var ahead = 0  # the future rows of one series
+    if x.given():
+        var n_exog = Int(_attr_f64(entry, "n_exog_", 0.0))
+        var words = x.rows * x.cols
+        if n_exog < 1 or words % (batch * n_exog) != 0:
+            return False
+        ahead = words // (batch * n_exog)
+        x = forecast_exog_rows(x, batch * ahead, batch)
+        if x.rows != batch * ahead or x.cols != n_exog:
+            return False
     var index = -1 if arima else _keyword_int(keys, values, "index")
     if index >= batch:
         return False  # an index past the batch: the forecaster's own call refuses it in its words
@@ -1184,7 +1202,7 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
 
     def _unit(u: Int) {imm errors_at, imm ranges_at, imm devices_at, imm keys_at, imm values_at, imm source_at,
                        imm entry_at, imm handle, imm epoch, imm units, imm n_ranges, imm arima, imm query, imm steps,
-                       imm batch, imm address, imm one, imm dtype, imm item}:
+                       imm batch, imm address, imm one, imm dtype, imm item, imm x, imm ahead}:
         try:
             var device = _IntP(unsafe_from_address=devices_at)[unsafe_offset=u]
             var b = _IntP(unsafe_from_address=ranges_at)
@@ -1214,6 +1232,8 @@ def devices_series_call(entry: MemberStatePtr, handle: Int, mut call: MemberCall
                         if arima:
                             # series x steps, row-major: the range's rows are a view of the answer
                             unit.dst = MemberMatrix(address + lo * steps * item, w, steps, dtype)
+                            if ahead > 0:
+                                unit.x = x.rows_from(lo * ahead, w * ahead)
                             member_host_call(twin.plan, twin.record, MEMBER_OP_PREDICT, unit, k, v, MemberMatrix(),
                                              extra)
                         elif one:

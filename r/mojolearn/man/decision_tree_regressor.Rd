@@ -12,7 +12,7 @@ decision_tree_regressor(..., criterion = "squared_error", splitter = "best",
     numeric_mode = NULL)
 }
 \arguments{
-\item{criterion}{Split quality measure; 'mse' is the same as 'squared_error' (default "squared_error").}
+\item{criterion}{The function that measures a split: 'squared_error' (the mean in each leaf), 'absolute_error' (the weighted median in each leaf and the mean absolute deviation as impurity; slower, as in scikit-learn), 'poisson', 'gamma' or 'inverse_gaussian' (deviances; positive targets). 'friedman_mse' is deprecated as in scikit-learn 1.9: it fits 'squared_error' and the fit warns (default "squared_error").}
 \item{splitter}{'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree (default "best").}
 \item{max_depth}{Maximum depth of the tree (default NULL).}
 \item{min_samples_split}{Minimum number of rows a node needs before it can be split (default 2).}

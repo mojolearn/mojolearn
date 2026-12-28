@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(597861372171365798LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(121299106139245192LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -8661,19 +8661,19 @@ struct structural_rank_params {
 };
 
 /// The most rank that a matrix with these nonzero entries can have (scipy.sparse.csgraph.structural_rank): the pairs of maximum_bipartite_matching. Example: structural_rank([[1, 1], [0, 0]]) is 1.
-/// Python: structural_rank(graph, *, device=None). Returns the array rank (I64 []).
+/// Python: structural_rank(graph, *, device=None). Returns the number rank.
 /// Arrays:
 /// - graph: The matrix, any shape: only which entries of a dense one are not 0, or which entries a sparse one stores, is read.
 /// Outputs:
 /// - rank: The structural rank.
-inline AnyArray structural_rank(const Input &graph, const structural_rank_params &params = structural_rank_params(), const Keywords &keywords = Keywords()) {
+inline std::int64_t structural_rank(const Input &graph, const structural_rank_params &params = structural_rank_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("sparse.csgraph.structural_rank");  // found once per process
     static const char *const names[] = {"graph"};
     const Input arrays[] = {graph};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return static_cast<std::int64_t>(answer.scalar(std::size_t{0}));
 }
 
 } // namespace csgraph
@@ -11427,15 +11427,15 @@ struct next_fast_len_params {
 };
 
 /// The smallest fast length not below target (scipy.fft.next_fast_len), for zero-padding before a transform: a length with no prime factor above 11, or above 5 with real=True, SciPy's values. This library's own transforms are fastest at the lengths of real=True. Example: next_fast_len(21) is 21 and next_fast_len(21, real=True) is 24.
-/// Python: next_fast_len(target, real=False, *, device=None). Returns the array result (I64 []).
+/// Python: next_fast_len(target, real=False, *, device=None). Returns the number result.
 /// Outputs:
 /// - result: The length.
-inline AnyArray next_fast_len(const next_fast_len_params &params = next_fast_len_params(), const Keywords &keywords = Keywords()) {
+inline std::int64_t next_fast_len(const next_fast_len_params &params = next_fast_len_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("fft.next_fast_len");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return static_cast<std::int64_t>(answer.scalar(std::size_t{0}));
 }
 
 } // namespace fft
@@ -11451,15 +11451,15 @@ struct prev_fast_len_params {
 };
 
 /// The largest fast length not above target (scipy.fft.prev_fast_len), for dropping samples before a transform: a length with no prime factor above 11, or above 5 with real=True, SciPy's values. This library's own transforms are fastest at the lengths of real=True. Example: prev_fast_len(23) is 22 and prev_fast_len(23, real=True) is 20.
-/// Python: prev_fast_len(target, real=False, *, device=None). Returns the array result (I64 []).
+/// Python: prev_fast_len(target, real=False, *, device=None). Returns the number result.
 /// Outputs:
 /// - result: The length.
-inline AnyArray prev_fast_len(const prev_fast_len_params &params = prev_fast_len_params(), const Keywords &keywords = Keywords()) {
+inline std::int64_t prev_fast_len(const prev_fast_len_params &params = prev_fast_len_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("fft.prev_fast_len");  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
-    return answer.take(0);
+    return static_cast<std::int64_t>(answer.scalar(std::size_t{0}));
 }
 
 } // namespace fft
@@ -12530,19 +12530,19 @@ struct is_valid_linkage_params {
 };
 
 /// Whether an array is a linkage matrix, as SciPy's scipy.cluster.hierarchy.is_valid_linkage: two dimensions, four columns, no negative number, no cluster of more than n observations, and every cluster used once, after it is formed. A NaN is a fault too, and a matrix of one row is tested like any other (SciPy tests neither). Example: is_valid_linkage([[0, 1, 1, 2], [0, 2, 3, 3]]) is False, for 0 is used twice.
-/// Python: is_valid_linkage(Z, warning=False, throw=False, name=None, *, device=None). Returns the array valid (U8 []).
+/// Python: is_valid_linkage(Z, warning=False, throw=False, name=None, *, device=None). Returns the flag valid.
 /// Arrays:
 /// - Z: The matrix to test.
 /// Outputs:
 /// - valid: Whether Z is a linkage matrix.
-inline AnyArray is_valid_linkage(const Input &Z, const is_valid_linkage_params &params = is_valid_linkage_params(), const Keywords &keywords = Keywords()) {
+inline bool is_valid_linkage(const Input &Z, const is_valid_linkage_params &params = is_valid_linkage_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cluster.hierarchy.is_valid_linkage");  // found once per process
     static const char *const names[] = {"Z"};
     const Input arrays[] = {Z};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0}) != 0.0;
 }
 
 } // namespace hierarchy
@@ -12561,19 +12561,19 @@ struct is_valid_im_params {
 };
 
 /// Whether an array is an inconsistency matrix, as SciPy's scipy.cluster.hierarchy.is_valid_im: two dimensions, four columns, at least one row, no negative mean, standard deviation or count. Example: is_valid_im([[1, -1, 1, 0]]) is False.
-/// Python: is_valid_im(R, warning=False, throw=False, name=None, *, device=None). Returns the array valid (U8 []).
+/// Python: is_valid_im(R, warning=False, throw=False, name=None, *, device=None). Returns the flag valid.
 /// Arrays:
 /// - R: The matrix to test.
 /// Outputs:
 /// - valid: Whether R is an inconsistency matrix.
-inline AnyArray is_valid_im(const Input &R, const is_valid_im_params &params = is_valid_im_params(), const Keywords &keywords = Keywords()) {
+inline bool is_valid_im(const Input &R, const is_valid_im_params &params = is_valid_im_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cluster.hierarchy.is_valid_im");  // found once per process
     static const char *const names[] = {"R"};
     const Input arrays[] = {R};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0}) != 0.0;
 }
 
 } // namespace hierarchy
@@ -12589,19 +12589,19 @@ struct is_monotonic_params {
 };
 
 /// Whether no merge is at a lower distance than the one before it, as SciPy's scipy.cluster.hierarchy.is_monotonic(Z). Example: is_monotonic([[0, 1, 3, 2], [2, 3, 2, 3]]) is False.
-/// Python: is_monotonic(Z, *, device=None). Returns the array monotonic (U8 []).
+/// Python: is_monotonic(Z, *, device=None). Returns the flag monotonic.
 /// Arrays:
 /// - Z: The linkage matrix, (n - 1) x 4 (linkage's answer).
 /// Outputs:
 /// - monotonic: Whether Z is monotonic.
-inline AnyArray is_monotonic(const Input &Z, const is_monotonic_params &params = is_monotonic_params(), const Keywords &keywords = Keywords()) {
+inline bool is_monotonic(const Input &Z, const is_monotonic_params &params = is_monotonic_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cluster.hierarchy.is_monotonic");  // found once per process
     static const char *const names[] = {"Z"};
     const Input arrays[] = {Z};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0}) != 0.0;
 }
 
 } // namespace hierarchy
@@ -12617,20 +12617,20 @@ struct is_isomorphic_params {
 };
 
 /// Whether two labellings are the same partition under other names, as SciPy's scipy.cluster.hierarchy.is_isomorphic(T1, T2): two observations share a label in T1 exactly when they do in T2. Example: is_isomorphic([1, 1, 2], [5, 5, 3]) is True. (SciPy 1.18 answers True for [1, 2, 3, 4] and [1, 2, 1, 2], which are different partitions; here it is False.)
-/// Python: is_isomorphic(T1, T2, *, device=None). Returns the array isomorphic (U8 []).
+/// Python: is_isomorphic(T1, T2, *, device=None). Returns the flag isomorphic.
 /// Arrays:
 /// - T1: A label per observation.
 /// - T2: Another label per observation.
 /// Outputs:
 /// - isomorphic: Whether they are the same partition.
-inline AnyArray is_isomorphic(const Input &T1, const Input &T2, const is_isomorphic_params &params = is_isomorphic_params(), const Keywords &keywords = Keywords()) {
+inline bool is_isomorphic(const Input &T1, const Input &T2, const is_isomorphic_params &params = is_isomorphic_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cluster.hierarchy.is_isomorphic");  // found once per process
     static const char *const names[] = {"T1", "T2"};
     const Input arrays[] = {T1, T2};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0}) != 0.0;
 }
 
 } // namespace hierarchy
@@ -12646,20 +12646,20 @@ struct correspond_params {
 };
 
 /// Whether a linkage matrix and condensed distances are of the same number of observations, as SciPy's scipy.cluster.hierarchy.correspond(Z, Y). Example: a Z of three merges and a Y of six distances are both of four observations.
-/// Python: correspond(Z, Y, *, device=None). Returns the array correspond (U8 []).
+/// Python: correspond(Z, Y, *, device=None). Returns the flag correspond.
 /// Arrays:
 /// - Z: The linkage matrix, (n - 1) x 4 (linkage's answer).
 /// - Y: The condensed distances, n (n - 1) / 2 of them.
 /// Outputs:
 /// - correspond: Whether they are of the same number of observations.
-inline AnyArray correspond(const Input &Z, const Input &Y, const correspond_params &params = correspond_params(), const Keywords &keywords = Keywords()) {
+inline bool correspond(const Input &Z, const Input &Y, const correspond_params &params = correspond_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cluster.hierarchy.correspond");  // found once per process
     static const char *const names[] = {"Z", "Y"};
     const Input arrays[] = {Z, Y};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0}) != 0.0;
 }
 
 } // namespace hierarchy
@@ -12675,19 +12675,19 @@ struct num_obs_linkage_params {
 };
 
 /// The number of observations of a linkage matrix, one more than its rows, as SciPy's scipy.cluster.hierarchy.num_obs_linkage(Z), which raises ValueError when Z is none. Example: num_obs_linkage([[0, 1, 1, 2], [2, 3, 2, 3]]) is 3.
-/// Python: num_obs_linkage(Z, *, device=None). Returns the array n (I64 []).
+/// Python: num_obs_linkage(Z, *, device=None). Returns the number n.
 /// Arrays:
 /// - Z: The linkage matrix, (n - 1) x 4 (linkage's answer).
 /// Outputs:
 /// - n: The number of observations.
-inline AnyArray num_obs_linkage(const Input &Z, const num_obs_linkage_params &params = num_obs_linkage_params(), const Keywords &keywords = Keywords()) {
+inline std::int64_t num_obs_linkage(const Input &Z, const num_obs_linkage_params &params = num_obs_linkage_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cluster.hierarchy.num_obs_linkage");  // found once per process
     static const char *const names[] = {"Z"};
     const Input arrays[] = {Z};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return static_cast<std::int64_t>(answer.scalar(std::size_t{0}));
 }
 
 } // namespace hierarchy
@@ -21519,19 +21519,19 @@ struct issymmetric_params {
 };
 
 /// Whether a square 2-D array is symmetric (scipy.linalg.issymmetric): True when a[i, j] equals a[j, i] everywhere, exactly, or, with atol or rtol, to within atol + rtol times the magnitude. An empty array is symmetric, and one with a NaN off its diagonal is not. Raises ValueError for an array that is not 2-D and square. Example: issymmetric([[1, 2], [2, 3]]) is True.
-/// Python: issymmetric(a, atol=None, rtol=None, *, device=None). Returns the array symmetric (U8 []).
+/// Python: issymmetric(a, atol=None, rtol=None, *, device=None). Returns the flag symmetric.
 /// Arrays:
 /// - a: The matrix, (N, N).
 /// Outputs:
 /// - symmetric: Whether a is symmetric.
-inline AnyArray issymmetric(const Input &a, const issymmetric_params &params = issymmetric_params(), const Keywords &keywords = Keywords()) {
+inline bool issymmetric(const Input &a, const issymmetric_params &params = issymmetric_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.issymmetric");  // found once per process
     static const char *const names[] = {"a"};
     const Input arrays[] = {a};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0}) != 0.0;
 }
 
 } // namespace linalg
@@ -21547,19 +21547,19 @@ struct ishermitian_params {
 };
 
 /// Whether a square 2-D array is Hermitian (scipy.linalg.ishermitian): True when a[i, j] equals the conjugate of a[j, i] everywhere (so a complex diagonal is real), exactly, or, with atol or rtol, to within atol + rtol times the magnitude. For a real array it is issymmetric. An empty array is Hermitian. Raises ValueError for an array that is not 2-D and square. Example: ishermitian([[2, 1 + 1j], [1 - 1j, 3]]) is True.
-/// Python: ishermitian(a, atol=None, rtol=None, *, device=None). Returns the array hermitian (U8 []).
+/// Python: ishermitian(a, atol=None, rtol=None, *, device=None). Returns the flag hermitian.
 /// Arrays:
 /// - a: The matrix, (N, N).
 /// Outputs:
 /// - hermitian: Whether a is Hermitian.
-inline AnyArray ishermitian(const Input &a, const ishermitian_params &params = ishermitian_params(), const Keywords &keywords = Keywords()) {
+inline bool ishermitian(const Input &a, const ishermitian_params &params = ishermitian_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.ishermitian");  // found once per process
     static const char *const names[] = {"a"};
     const Input arrays[] = {a};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0}) != 0.0;
 }
 
 } // namespace linalg
@@ -24951,7 +24951,7 @@ struct precision_recall_curve_params {
 /// Outputs:
 /// - precision: Precision values (float32 on the default route, float64 with drop_intermediate or sample_weight).
 /// - recall: Recall values (one for every threshold when the positive class has zero weight).
-/// - thresholds: Increasing thresholds (one fewer). Notice: 'No positive class found in y_true; recall is set to one for all thresholds.' (UserWarning, default route) or '..., recall is set ...' (the other route's words).
+/// - thresholds: Increasing thresholds (one fewer). Warning: 'No positive class found in y_true, recall is set to one for all thresholds.' (UserWarning).
 inline Outputs precision_recall_curve(const Input &y_true, const Input &y_score, const Input &sample_weight = Input(), const precision_recall_curve_params &params = precision_recall_curve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.precision_recall_curve");  // found once per process
     static const char *const names[] = {"y_true", "y_score", "sample_weight"};
@@ -33879,20 +33879,20 @@ struct check_grad_params {
 };
 
 /// The distance between a gradient and the forward-difference one (SciPy's check_grad), float32: the square root of the sum of the squared differences (direction='all'), or the difference along one random direction ('random'). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one value; grad is another whose program answers the n derivatives, or None for func's own exact ones. Example: the program 3 x0 + 2 x1 gives about 0. Differences from SciPy: epsilon None is 3.45e-4, float32's own step; rng None is a fixed seed.
-/// Python: check_grad(func=None, grad=None, x0, args=None, *, epsilon=None, direction='all', rng=None, numeric_mode=None, device=None). Returns the array err (F32 []).
+/// Python: check_grad(func=None, grad=None, x0, args=None, *, epsilon=None, direction='all', rng=None, numeric_mode=None, device=None). Returns the number err.
 /// Arrays:
 /// - x0: The point, (n,).
 /// - epsilon: The differences' step: one number, or one a variable; None is 3.45e-4, the square root of float32's resolution (SciPy's 1.49e-8 is float64's).
 /// Outputs:
 /// - err: The distance.
-inline AnyArray check_grad(const Input &x0, const Input &epsilon = Input(), const check_grad_params &params = check_grad_params(), const Keywords &keywords = Keywords()) {
+inline double check_grad(const Input &x0, const Input &epsilon = Input(), const check_grad_params &params = check_grad_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.check_grad");  // found once per process
     static const char *const names[] = {"x0", "epsilon"};
     const Input arrays[] = {x0, epsilon};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0});
 }
 
 } // namespace optimize
@@ -46198,19 +46198,19 @@ struct is_valid_dm_params {
 };
 
 /// Whether an array is a distance matrix (scipy.spatial.distance.is_valid_dm): square, symmetric and zero on its diagonal, exactly or to within tol. Example: is_valid_dm([[0, 1], [2, 0]]) is False.
-/// Python: is_valid_dm(D, tol=0.0, throw=False, name='D', warning=False, *, device=None). Returns the array valid (U8 []).
+/// Python: is_valid_dm(D, tol=0.0, throw=False, name='D', warning=False, *, device=None). Returns the flag valid.
 /// Arrays:
 /// - D: The matrix to test.
 /// Outputs:
 /// - valid: Whether D is a distance matrix.
-inline AnyArray is_valid_dm(const Input &D, const is_valid_dm_params &params = is_valid_dm_params(), const Keywords &keywords = Keywords()) {
+inline bool is_valid_dm(const Input &D, const is_valid_dm_params &params = is_valid_dm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("spatial.distance.is_valid_dm");  // found once per process
     static const char *const names[] = {"D"};
     const Input arrays[] = {D};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0}) != 0.0;
 }
 
 } // namespace distance
@@ -46229,19 +46229,19 @@ struct is_valid_y_params {
 };
 
 /// Whether an array is a condensed distance matrix (scipy.spatial.distance.is_valid_y): 1-D, of n (n - 1) / 2 entries for some n. Example: is_valid_y([1, 2, 3, 4]) is False.
-/// Python: is_valid_y(y, warning=False, throw=False, name=None, *, device=None). Returns the array valid (U8 []).
+/// Python: is_valid_y(y, warning=False, throw=False, name=None, *, device=None). Returns the flag valid.
 /// Arrays:
 /// - y: The array to test.
 /// Outputs:
 /// - valid: Whether y is a condensed distance matrix.
-inline AnyArray is_valid_y(const Input &y, const is_valid_y_params &params = is_valid_y_params(), const Keywords &keywords = Keywords()) {
+inline bool is_valid_y(const Input &y, const is_valid_y_params &params = is_valid_y_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("spatial.distance.is_valid_y");  // found once per process
     static const char *const names[] = {"y"};
     const Input arrays[] = {y};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0}) != 0.0;
 }
 
 } // namespace distance
@@ -46257,19 +46257,19 @@ struct num_obs_dm_params {
 };
 
 /// The number of observations of a square distance matrix (scipy.spatial.distance.num_obs_dm). Raises ValueError when d is none. Example: num_obs_dm([[0, 1], [1, 0]]) is 2.
-/// Python: num_obs_dm(d, *, device=None). Returns the array n (I64 []).
+/// Python: num_obs_dm(d, *, device=None). Returns the number n.
 /// Arrays:
 /// - d: The distance matrix, (n, n).
 /// Outputs:
 /// - n: The number of observations.
-inline AnyArray num_obs_dm(const Input &d, const num_obs_dm_params &params = num_obs_dm_params(), const Keywords &keywords = Keywords()) {
+inline std::int64_t num_obs_dm(const Input &d, const num_obs_dm_params &params = num_obs_dm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("spatial.distance.num_obs_dm");  // found once per process
     static const char *const names[] = {"d"};
     const Input arrays[] = {d};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return static_cast<std::int64_t>(answer.scalar(std::size_t{0}));
 }
 
 } // namespace distance
@@ -46285,19 +46285,19 @@ struct num_obs_y_params {
 };
 
 /// The number of observations of a condensed distance matrix (scipy.spatial.distance.num_obs_y). Raises ValueError for an empty one and for a length that no number of observations has. Example: num_obs_y([1, 2, 3]) is 3.
-/// Python: num_obs_y(Y, *, device=None). Returns the array n (I64 []).
+/// Python: num_obs_y(Y, *, device=None). Returns the number n.
 /// Arrays:
 /// - Y: The condensed distances.
 /// Outputs:
 /// - n: The number of observations.
-inline AnyArray num_obs_y(const Input &Y, const num_obs_y_params &params = num_obs_y_params(), const Keywords &keywords = Keywords()) {
+inline std::int64_t num_obs_y(const Input &Y, const num_obs_y_params &params = num_obs_y_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("spatial.distance.num_obs_y");  // found once per process
     static const char *const names[] = {"Y"};
     const Input arrays[] = {Y};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return static_cast<std::int64_t>(answer.scalar(std::size_t{0}));
 }
 
 } // namespace distance
@@ -147513,19 +147513,19 @@ struct squared_norm_params {
 };
 
 /// The square of the Euclidean norm of an array taken as one vector (the Frobenius norm of a matrix), as sklearn.utils.extmath.squared_norm. Example: squared_norm([[1, 2], [3, 4]]) is 30.
-/// Python: squared_norm(x, *, device=None). Returns the array norm (F32 []).
+/// Python: squared_norm(x, *, device=None). Returns the number norm.
 /// Arrays:
 /// - x: The array, of any shape.
 /// Outputs:
 /// - norm: The squared norm, a number.
-inline AnyArray squared_norm(const Input &x, const squared_norm_params &params = squared_norm_params(), const Keywords &keywords = Keywords()) {
+inline double squared_norm(const Input &x, const squared_norm_params &params = squared_norm_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("utils.extmath.squared_norm");  // found once per process
     static const char *const names[] = {"x"};
     const Input arrays[] = {x};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    return answer.scalar(std::size_t{0});
 }
 
 } // namespace extmath

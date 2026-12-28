@@ -15,19 +15,21 @@ Python entries did. No kernel, fold order or route changed.
 from sequence.exec_trait import Exec
 from sequence.ops_impl import (
     theta_impl, theta_forecast_impl, croston_impl, croston_forecast_impl, ets_impl, ets_forecast_impl, garch_impl,
-    prophet_fit_impl, prophet_predict_impl, prophet_predict_days_impl, var_fit_impl, var_forecast_impl, stl_impl,
+    prophet_fit_impl, prophet_predict_impl, prophet_predict_days_impl, var_fit_impl, var_forecast_impl, stl_impl, stl_strength_impl,
 )
 from sequence.prophet_prep import prophet_changepoints, prophet_days, prophet_features
 from core.xseq_entry_table import (
     XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_PROPHET_DAYS,
     XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT, XS_PROPHET_PREDICT_DAYS,
-    XS_VAR_FIT, XS_VAR_FORECAST, XS_STL, XS_GARCH_SIMULATE, XS_ETS_FORECAST, XS_THETA_INTERVAL, XS_ETS_INTERVAL,
-    XS_CROSTON_SCORES, XS_CROSTON_CONFORMAL, XS_CROSTON_FITTED, XS_ARIMA_INTERVAL,
+    XS_VAR_FIT, XS_VAR_FORECAST, XS_STL, XS_STL_STRENGTH, XS_GARCH_SIMULATE, XS_ETS_FORECAST, XS_THETA_INTERVAL,
+    XS_ETS_INTERVAL,
+    XS_CROSTON_SCORES, XS_CROSTON_CONFORMAL, XS_CROSTON_FITTED, XS_ARIMA_INTERVAL, XS_GARCH_MEAN,
+    XS_GARCH_SCALE,
 )
 from sequence.forecast_interval_impl import (
     arima_interval_impl, series_interval_impl, croston_scores_impl, croston_conformal_impl, croston_fitted_impl,
 )
-from sequence.garch_sim_impl import garch_sim_impl  # audit-new-finance: GARCH simulation (both images)
+from sequence.garch_sim_impl import garch_mean_impl, garch_scale_impl, garch_sim_impl  # audit-new-finance: GARCH simulation (both images)
 
 
 def xseq_prophet_days_run(addrs: List[Int], ip: List[Int]) raises -> Int:
@@ -90,6 +92,8 @@ def xseq_glue_run[E: Exec](mut ex: E, op: Int, addrs: List[Int], ip: List[Int], 
         return var_forecast_impl(ex, addrs, ip)
     if op == XS_STL:
         return stl_impl(ex, addrs, ip)
+    if op == XS_STL_STRENGTH:
+        return stl_strength_impl(ex, addrs, ip)
     if op == XS_GARCH_SIMULATE:
         return garch_sim_impl(ex, addrs, ip)
     if op == XS_ETS_FORECAST:
@@ -104,6 +108,10 @@ def xseq_glue_run[E: Exec](mut ex: E, op: Int, addrs: List[Int], ip: List[Int], 
         return croston_conformal_impl(ex, addrs, ip)
     if op == XS_CROSTON_FITTED:
         return croston_fitted_impl(ex, addrs, ip)
+    if op == XS_GARCH_MEAN:
+        return garch_mean_impl(ex, addrs, ip)
+    if op == XS_GARCH_SCALE:
+        return garch_scale_impl(ex, addrs, ip)
     if op == XS_ARIMA_INTERVAL:
         return arima_interval_impl(ex, addrs, ip, fp)
     raise Error("x_sequence glue: unknown operation " + String(op))

@@ -1,0 +1,12 @@
+diff --git a/core/meta_words.mojo b/core/meta_words.mojo
+--- a/core/meta_words.mojo
++++ b/core/meta_words.mojo
+@@ -387,7 +387,7 @@
+         them; and the group ids of the search that is that step, which its fit reads as they are read here."""
+         var rest = Self()
+         for j in range(len(self.paths)):  # small-loop(the keywords)
+-            var deep = len(self.paths[j]) > (0 if self.takes[j] == STEP_TAKES_GROUPS else 1)
++            var deep = len(self.paths[j]) > 1  # SABOTAGE w1052a-pipeline-groups-dropped: a Pipeline does not hand its search step the groups
+             if deep and self.paths[j][0] == place:
+                 var path = List[Int]()
+                 for i in range(1, len(self.paths[j])):  # small-loop(one path)

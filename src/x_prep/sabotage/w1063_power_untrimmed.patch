@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -880,4 +880,4 @@
+             # Yuen's test where values are cut (the lines are then sorted): the means and the counts are of the values kept
+-            var cut = p(q, 7)
+-            var cut_y = p(q, 8)
++            var cut = 0  # SABOTAGE w1063-power-untrimmed
++            var cut_y = 0
+             var mean = _kept_mean(f, x, n, cut)

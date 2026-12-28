@@ -67,7 +67,7 @@ gradient_boosting(loss = "RMSE", n_estimators = NULL, max_depth = 6, learning_ra
 \item{fold_len_multiplier}{Ordered only: the fold growth factor, greater than 1 (default 2.0).}
 \item{fold_permutation_block}{Ordered only: the permutation block size (default NULL).}
 \item{max_ctr_complexity}{The largest number of features one feature combination may hold (default NULL).}
-\item{monotone_constraints}{Force the prediction to move in one direction with a feature (default NULL).}
+\item{monotone_constraints}{Force the prediction to move in one direction with a feature: one sign per feature (1 rising, -1 falling, 0 free), or a dict from a column index, or from a column name of an X fitted with column names, to its sign (default NULL).}
 \item{interaction_constraints}{Groups of features that may interact: one group of feature positions per row (counted as the language counts: from 1 in R, Julia and MATLAB), or XGBoost's text form '[[0, 1], [2, 3]]', which counts from 0 and is taken from Python, C and the other languages that count from 0. A position, counted from 1 as R counts (0 and negative values are refused) (default NULL).}
 \item{reg_alpha}{L1 penalty on leaf values (default NULL).}
 \item{max_delta_step}{Largest absolute value a leaf may take before the learning rate is applied (default NULL).}
