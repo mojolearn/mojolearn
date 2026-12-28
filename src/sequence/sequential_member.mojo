@@ -95,8 +95,9 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
 from core.member_abi import MEMBER_DEVICE_X_PREDICT  # lane w833: `_predict_from`
-from core.member_abi import MEMBER_DEVICE_DST_PREDICT  # lane w1041: `MemberPredictDst` in the ABI entry
-from core.member_predict_dst import MemberPredictDst
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT  # lane w1041: `MemberHandedDst` in the ABI entry
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
@@ -6554,20 +6555,20 @@ def sequential_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     """The member entry of Sequential (family 63, schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "Sequential")
-        var given = _CallP(unsafe_from_address=address)
-        var left = MemberPredictDst(given, operation)
+        var given = member_call_at(address)
+        var handed = MemberHanded(given, operation, "Sequential")
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
             if left.given:
-                var held = _SlotP(unsafe_from_address=_STORE.lookup(given[].state))
+                var held = _STORE.state(given[].state)
                 left.refuse(_NAME, operation == MEMBER_OP_PREDICT and held[].has_params
                             and _classifying(held[].fit_loss))
                 left.open_slot(given)
             word = _sequential_member(operation, address)
         finally:
             left.close(given)
-            handed.close(_CallP(unsafe_from_address=address))
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

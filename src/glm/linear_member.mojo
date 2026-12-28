@@ -107,7 +107,8 @@ from core.member_fold_x import (
 from core.fold_x_word import fold_x_slot
 from core.arena_cache_run import arena_cache_free
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
-from core.member_predict_dst import MemberPredictDst
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_route, member_handoff_enter
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -926,8 +927,8 @@ def linear_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     """The member entry of Ridge and LinearRegression (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var given = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
-        var left = MemberPredictDst(given, operation)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
             left.open_slot(given)

@@ -85,7 +85,8 @@ from core.member_history import history_asked  # lane w659: the FIT option word 
 from core.member_families import MEMBER_FAMILY_CD
 from core.device_route import DEVICE_GPU
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
-from core.member_predict_dst import MemberPredictDst
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready,
@@ -542,13 +543,14 @@ def cd_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
     """The member entry of the coordinate-descent pair (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var left = MemberPredictDst(_CallP(unsafe_from_address=address), operation)
+        var call = member_call_at(address)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
-            left.open_slot(_CallP(unsafe_from_address=address))
+            left.open_slot(call)
             word = _cd_member(operation, address)
         finally:
-            left.close(_CallP(unsafe_from_address=address))
+            left.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

@@ -132,7 +132,8 @@ from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64, MEMBER_HOME_DEVICE, MEMBER_DEVICE_X_PREDICT,
     MEMBER_DEVICE_DST_PREDICT,
 )
-from core.member_predict_dst import MemberLeft, MemberPredictDst, member_handoff_placed
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_placed
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_finite, member_handoff_free, member_handoff_new, member_handoff_route,
     member_word_view, member_x_word,
@@ -3660,7 +3661,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         # THE DEVICE HAND-OFF (lane w833; `MemberHanded` in the ABI entry): every search takes the query rows from a slot:
         # the resident one, the radius passes and the metric's move (neighbors/), the trees (cluster/space_tree_device
         # .mojo), the fingerprints' MinMax counts (x_neighbors/fp_dev.mojo)
-        # A hand-off dst (lane w1041; `MemberPredictDst` there): the votes leave their values or probabilities in it
+        # A hand-off dst (lane w1041; `MemberHandedDst` there): the votes leave their values or probabilities in it
         var handed = (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT) if member_handoff_route(call[].route) else 0
         if kind[].kind >= NB_KIND_RADIUS_CLASSIFIER:
             # lane M-NBR: the radius estimators' member form reads whole views (no fold form)
@@ -3849,24 +3850,24 @@ def neighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
     (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var given = _CallPtr(unsafe_from_address=address)
+        var given = member_call_at(address)
         # fingerprint counts are tested by their own search (its words, as for host rows)
         var counts = False
         if given[].x.home == MEMBER_HOME_HANDOFF and given[].state != 0:
-            counts = _fp_state(_SlotPtr(unsafe_from_address=_STORE.lookup(given[].state)))
+            counts = _fp_state(_STORE.state(given[].state))
         var handed = MemberHanded(given, operation, "KNeighbors", counts)
-        var left = MemberPredictDst(given, operation)
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
             if left.given:
-                var held = _SlotPtr(unsafe_from_address=_STORE.lookup(given[].state))
+                var held = _STORE.state(given[].state)
                 left.refuse(_name(held), operation == MEMBER_OP_PREDICT and not held[].regressor,
                             (given[].flags & MEMBER_FAMILY_QUERY) != 0)
                 left.open_slot(given)
             word = _neighbors_member(operation, address)
         finally:
             left.close(given)
-            handed.close(_CallPtr(unsafe_from_address=address))
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

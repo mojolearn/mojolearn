@@ -106,7 +106,8 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
-from core.member_predict_dst import MemberPredictDst
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route, member_handoff_write_view, member_word_view
 from core.member_families import MEMBER_FAMILY_PLS
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, SEQ_ROUTE_STORE
@@ -750,15 +751,16 @@ def pls_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     """The member entry of PLSRegression, PLSCanonical and CCA (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "PLS")
-        var left = MemberPredictDst(_CallP(unsafe_from_address=address), operation)
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, "PLS")
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
-            left.open_slot(_CallP(unsafe_from_address=address))
+            left.open_slot(call)
             word = _pls_member(operation, address)
         finally:
-            left.close(_CallP(unsafe_from_address=address))
-            handed.close(_CallP(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

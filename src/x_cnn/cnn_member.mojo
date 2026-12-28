@@ -100,7 +100,8 @@ from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_w
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from core.seq_member_rows import seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT
-from core.member_predict_dst import MemberPredictDst
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
 from x_cnn.classifier_run import (
     CnnClfPlan, CnnClfFitSettings, CnnClfLayout, cnnclf_run_layout, cnnclf_run_init, cnnclf_run_check_input_dim,
@@ -656,16 +657,17 @@ def cnn_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     """The member entry of CNNClassifier (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, _NAME)
-        var left = MemberPredictDst(_CallP(unsafe_from_address=address), operation)
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, _NAME)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
             left.refuse(_NAME, operation == MEMBER_OP_PREDICT)
-            left.open_slot(_CallP(unsafe_from_address=address))
+            left.open_slot(call)
             word = _cnn_member(operation, address)
         finally:
-            left.close(_CallP(unsafe_from_address=address))
-            handed.close(_CallP(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # has its lock; a state's sequence session is its own (`session_entry`), the sequence image's registries

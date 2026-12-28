@@ -156,7 +156,8 @@ from core.member_abi import (
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_REFS_LENT
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
-from core.member_predict_dst import MemberPredictDst
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import HANDED_NEGATIVE, MemberHanded, member_handoff_marks, member_word_view
 # lane doors-data P7: fingerprint words under a Tanimoto-only kernel
 from core.member_abi import (
@@ -3632,17 +3633,18 @@ def gp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
     """The member entry of the Gp family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "GaussianProcess", True)
-        var left = MemberPredictDst(_Call(unsafe_from_address=address), operation)
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, "GaussianProcess", True)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
             if left.given:
-                _dst_open(_Call(unsafe_from_address=address), operation, left)
+                _dst_open(call, operation, left)
             word = _gp_member(operation, address)
-            left.keep(_Call(unsafe_from_address=address))
+            left.keep(call)
         finally:
-            left.close(_Call(unsafe_from_address=address))
-            handed.close(_Call(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
