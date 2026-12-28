@@ -1,0 +1,21 @@
+diff --git a/mcrisk/copula.mojo b/mcrisk/copula.mojo
+--- a/mcrisk/copula.mojo
++++ b/mcrisk/copula.mojo
+@@ -275,7 +275,7 @@ def copula_rvs_unit(family: Int, d: Int, prm: FPtr, seed: McSeed, dst: FPtr, i: Int):
+         for back in range(d):  # rows of L z from the last: row j reads z_0 .. z_j, which rows below j no longer need
+             var j = d - 1 - back
+             var x = Float32(0)
+-            for p in range(j + 1):  # row j, ascending
++            for p in range(j, j + 1):  # SABOTAGE cov-forms2-copula-columns-apart (lane w1035): row j reads its own normal alone
+                 x = mc_a(x, mc_m(prm[unsafe_offset=j * d + p], dst[unsafe_offset=at + p]))
+             if family == COP_T:
+                 dst[unsafe_offset=at + j] = t_cdf(mc_m(x, scale), df)
+@@ -292,7 +292,7 @@ def copula_rvs_unit(family: Int, d: Int, prm: FPtr, seed: McSeed, dst: FPtr, i: Int):
+         v = _frank_log_series(seed, i, theta, prm[unsafe_offset=1])
+     for j in range(d):  # the margins
+         var e = mc_exponential(seed, MC_PURPOSE_COPULA, i, j)
+-        var t = mc_q(e, v)
++        var t = mc_q(e, v if j == 0 else Float32(1))  # SABOTAGE cov-forms2-copula-columns-apart (lane w1035): the later columns do not share the sample's frailty
+         if family == COP_CLAYTON:
+             dst[unsafe_offset=at + j] = mc_pow(mc_a(Float32(1), t), -mc_q(Float32(1), theta))
+         elif family == COP_GUMBEL:

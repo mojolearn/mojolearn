@@ -11740,6 +11740,14 @@ def lane_expect_oracles(ex):
                 return None
             out.append(dict(one[0], column=o["column"]))
             continue
+        if isinstance(o, dict) and "relation" in o:
+            # lane w1035: a relation the answer must hold where its values are drawn (tools/ops/verify_relations.py)
+            import verify_relations  # (tools/ops: a sibling, read here only)
+            held = verify_relations.read_relation(o)
+            if held is None or o.get("name", "").startswith("@"):
+                return None
+            out.append(held)
+            continue
         if not isinstance(o, dict) or set(o) - {"values", "atol", "name", "text", "shape", "contains", "absent"}:
             return None
         if "name" in o and not (isinstance(o["name"], str) and o["name"] and not o["name"].startswith("@")):
@@ -12018,8 +12026,8 @@ def check_verify_lanes(estimators, functions=()):
                 problem(w, "expect is {\"values\": [one or more numbers, or \"nan\" / \"inf\" / \"-inf\"], \"atol\": a "
                            "number >= 0, \"name\": optional, a RESULT field of the digested call stated whole}, or "
                            "{\"name\", \"text\": a TEXT field's exact text}, or {\"name\", \"contains\": a TEXT field's "
-                           "values, a newline after each}, a named one with an optional \"column\" (cpu, gpu, metal or "
-                           "not_metal), or a nonempty list of them")
+                           "values, a newline after each}, or a \"relation\" of tools/ops/verify_relations.py, a named one "
+                           "with an optional \"column\" (cpu, gpu, metal or not_metal), or a nonempty list of them")
                 continue
             # (2026-12-15) an oracle is a value from outside the library for the call the row states, so the row
             # states its whole construction: a value of the estimator's conformance_construct the row leaves out is

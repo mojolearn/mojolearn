@@ -7,7 +7,8 @@ when one of its methods is, so a class with ten methods and one test reads cover
 (class, method) and per public function of capi/mojolearn_api.json, and one word for it, the strongest that holds:
 
   judged     A verify test calls THIS method and states the value of THIS call's own answer: an "expect" entry with
-             numbers, a text, a contained text or an eigenvector relation, on the call the verify judges
+             numbers, a text, a contained text, an eigenvector relation or a relation that a wrong answer breaks
+             (tools/ops/verify_relations.py JUDGES), on the call the verify judges
              (core/verify_run.mojo: the lane's one call, or the first digested call of a multi-call test that makes no
              state; a function test's one call; an after call's own "expect"; a call of a multi-call test that has an
              "expect" of its own, beside a state it makes too). Its note must say where the number comes
@@ -71,6 +72,8 @@ import re
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+from verify_relations import JUDGES  # (tools/ops: the relations that state an answer)
+
 NAMES_KEPT = 6
 #: the table's columns
 COLUMNS = ["kind", "name", "family", "status", "judged_by", "through", "digest_in", "executed_in", "c_cases"]
@@ -129,9 +132,10 @@ def answers_value(method):
 
 
 def states_value(expect):
-    """Whether an "expect" list (or its one entry) states a value."""
+    """Whether an "expect" list (or its one entry) states a value, or a relation that stands for one (JUDGES)."""
     entries = [expect] if isinstance(expect, dict) else expect or []
-    return any(isinstance(x, dict) and any(key in x for key in _VALUE_KEYS) for x in entries)
+    return any(isinstance(x, dict) and (x["relation"] in JUDGES if "relation" in x else any(key in x for key in _VALUE_KEYS))
+               for x in entries)
 
 
 def derived(text):
@@ -498,7 +502,8 @@ def lane_words(classes, lane):
         return out
     src = lane.get("src") or {}
     kinds, _n, _origin, source, _tally = G.lane_expectations(lane)
-    stated = "values" in kinds and derived(source)
+    # (an eigenvector relation or one of JUDGES is a "property" of the statements; a range or a set states nothing here)
+    stated = ("values" in kinds or states_value(src.get("expect"))) and derived(source)
     if lane["kind"]:
         run, digested, reads = function_run(classes, lane)
         # (an after call's entries stand among the test's statements: the function's own answer is judged by its own list)

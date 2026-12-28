@@ -1,0 +1,12 @@
+diff --git a/core/verify_run.mojo b/core/verify_run.mojo
+--- a/core/verify_run.mojo
++++ b/core/verify_run.mojo
+@@ -3253,7 +3253,7 @@ def _relation_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
+         for i in range(n):  # small-loop(the values: a test's few rows)
+             var found = False
+             for p in range(n):  # small-loop(the stated ones)
+-                if not taken[p] and got[i] == lane.expect_values[at + p]:
++                if got[i] == lane.expect_values[at + p]:  # SABOTAGE w1035-relation-counts-dropped (lane w1035): a stated value stands for any number of the answer's
+                     taken[p] = True
+                     found = True
+                     break

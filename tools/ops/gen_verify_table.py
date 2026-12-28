@@ -144,6 +144,7 @@ import function_schema_file  # noqa: E402  (tools/ops: a function schema file's 
 import opt_in_units  # noqa: E402  (tools/ops: the units a test enters only by a parameter's value)
 import verify_data as VD  # noqa: E402  (tools/ops: the one reader and writer of the format)
 import check_verify_test_words as TW  # noqa: E402  (tools/ops, lane w939: what a test's own words show to be wrong)
+import verify_relations as VR  # noqa: E402  (tools/ops, lane w1035: the relations a test may state of a drawn answer)
 INDEX_DATA = VD.MODELS / VD.INDEX_NAME
 UNITS = REPO / "tools" / "ops" / "capi_units.json"
 #: the generated .mojo forms the data files replaced (lane w591): removed by the plain run when found, refused by --check
@@ -1049,7 +1050,8 @@ def expectation_lines(expect, where):
     w701b, nn.init.sparse_: which rows are zeroed is a random stream's): "range" [lo, hi], every element in it,
     "column_zeros" k, exactly k zeros in each column, or "in_set" [v, ..], every element one of the values (lane w801,
     a sketch's rows, whose signs are a random stream's), or "eigenvectors_of" the matrix A with its "eigenvalues" w: the
-    columns V satisfy A V = V diag(w) and V^H V = I within the tolerance (a repeated eigenvalue fixes no basis). A malformed
+    columns V satisfy A V = V diag(w) and V^H V = I within the tolerance (a repeated eigenvalue fixes no basis), or (lane
+    w1035) a "relation" of tools/ops/verify_relations.py (a random split's sides are every row once). A malformed
     expectation refuses the table (TableError): a case the C runner can read is one this generator can."""
     lines = []
     for x in expect:
@@ -1085,6 +1087,13 @@ def expectation_lines(expect, where):
                 raise TableError("%s: eigenvectors are one expectation of their own: {name, eigenvectors_of: the n x n "
                                  "matrix, eigenvalues: [n], tolerance above 0}" % where)
             lines += entry_lines(x["name"], EXPECT_EIGENVECTORS, list(w) + list(a), x["tolerance"], "", -1, None)
+            continue
+        if "relation" in x:
+            held = VR.read_relation(x)
+            if held is None:
+                raise TableError("%s: expectation %s states no relation of tools/ops/verify_relations.py (its word, that "
+                                 "word's keys, and values not every answer meets)" % (where, x["name"]))
+            lines += relation_lines(held)
             continue
         if "text_in" in x:
             # lane w863: a TEXT that is one of a closed set (one that ends in '*' a beginning): what is judged of an
@@ -1127,6 +1136,14 @@ def expectation_lines(expect, where):
         lines += entry_lines(x["name"], form, values, x.get("tolerance", 0) or 0, text,
                              EXPECT_DTYPE_CODES[x["dtype"]] if "dtype" in x else -1, shape)
     return lines
+
+
+def relation_lines(held, bit=0):
+    """Lane w1035: one relation (tools/ops/verify_relations.py `read_relation`'s form) as an entry: its word and the
+    outputs or the statistic it names are the entry's text, its numbers the entry's values (core/verify_run.mojo
+    `_relation_check`). `bit`: the entry's column."""
+    return entry_lines(held.get("name", ""), EXPECT_RELATION | bit, held["values"], held["atol"], VR.relation_text(held),
+                       -1, None)
 
 
 def entry_lines(name, form, values, tolerance, text, dtype, shape):
@@ -1175,6 +1192,8 @@ def oracle_lines(values, atol, name="", text=None, shape=None, contains=None, ab
 
 def stated_oracle_lines(oracle):
     """`oracle_lines` of one oracle as tools/ops/gen_member_schema.py `lane_expect_oracles` hands it on."""
+    if "relation" in oracle:
+        return relation_lines(oracle, EXPECT_COLUMN_BITS[oracle.get("column", "any")])
     return oracle_lines(oracle.get("values") or [], oracle.get("atol", 0.0), oracle.get("name", ""),
                         oracle.get("text"), oracle.get("shape"), oracle.get("contains"),
                         oracle.get("absent"), oracle.get("column", "any"))
@@ -1243,6 +1262,8 @@ EXPECT_COLUMN_ZEROS = 2048
 EXPECT_EIGENVECTORS = 16384
 #: lane w863: a text of a stated closed set (core/verify_types.mojo VERIFY_EXPECT_TEXT_IN: the same number)
 EXPECT_TEXT_IN = 32768
+#: lane w1035: a relation of tools/ops/verify_relations.py (core/verify_types.mojo VERIFY_EXPECT_RELATION: the same number)
+EXPECT_RELATION = 262144
 #: VerifyLane.expect_calls' word of a fitted attribute's entry (core/verify_types.mojo VERIFY_CALL_ATTRIBUTES)
 VERIFY_CALL_ATTRIBUTES = -2
 #: audit w684a: VerifyLane.expect_calls' word of an entry of a function lane's AFTER call k is VERIFY_CALL_AFTER - k
@@ -3924,7 +3945,7 @@ _INDEPENDENT_WORDS = TW.OUTSIDE_WORDS  # (one list: the generation refuses a new
 #: (a range, rows summing to a value, the members of a set: independent of this library's output by construction)
 _VALUE_FORMS = EXPECT_VALUES | EXPECT_LEADING | EXPECT_TEXT | EXPECT_CONTAINS
 _PROPERTY_FORMS = (EXPECT_RANGE | EXPECT_ROWS_SUM | EXPECT_IN_SET | EXPECT_COLUMN_ZEROS | EXPECT_EIGENVECTORS
-                   | EXPECT_TEXT_IN)
+                   | EXPECT_TEXT_IN | EXPECT_RELATION)
 #: the reasons an estimator lane carries no member case's expectation (`member_join`), by their first words, as the
 #: listing counts them
 _JOIN_KINDS = (("its digest is the fitted state", "fitted-state digest"),

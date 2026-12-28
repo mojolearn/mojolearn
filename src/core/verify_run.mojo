@@ -303,6 +303,7 @@ from core.verify_types import (
 from core.verify_types import VERIFY_EXPECT_ON_CPU, VERIFY_EXPECT_ON_GPU  # audit w749a: an entry of one column
 from core.verify_types import VERIFY_EXPECT_ON_METAL, VERIFY_EXPECT_OFF_METAL  # lane w930a: the Apple GPU's, or not
 from core.verify_types import VERIFY_EXPECT_TEXT_IN  # lane w863: a text of a closed set (`_text_in_check`)
+from core.verify_types import VERIFY_EXPECT_RELATION  # lane w1035: a relation of a drawn answer (`_relation_check`)
 # lane w863: what a test that sets the process's own settings puts back (`_settings_put_back`)
 from core.member_abi import MEMBER_SCOPE_NONE
 from core.resident_scope import resident_active
@@ -3174,6 +3175,176 @@ def _text_in_check(stated: String, f: ResultArray, label: String) raises:
     raise Error(label + " is the text '" + _short(got) + "', none of the texts its case states: " + _short(stated))
 
 
+def _relation_field(lane: VerifyLane, fields: List[ResultArray], name: String) raises -> Int:
+    """The index in `fields` of the output a relation names ("": the call's one public field), refused in words when the
+    call answers none of that name."""
+    var found = -1
+    if name.byte_length() == 0:
+        found = _one_public(fields)
+    for q in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
+        if found < 0 and name.byte_length() > 0 and fields[q].name == name:
+            found = q
+    if found < 0:
+        raise Error("ValueError: " + _WORDS + lane.name + ": its call answers no output named '" + name
+            + "' (or no one output for ''), of which it states a relation")
+    return found
+
+
+def _relation_statistic(word: String, f: ResultArray, got: List[Float64], label: String) raises -> Float64:
+    """The statistic a "within" relation bounds, of field `f`'s elements `got`: their sum, their mean, or Kendall's tau-a
+    of a matrix's first two columns (the concordant pairs of rows less the discordant ones, over all pairs)."""
+    if word == "kendall":
+        var rows = f.extent(0) if f.rank == 2 and len(got) == f.count() else 0
+        var cols = f.extent(1) if rows > 0 else 0
+        if rows < 2 or cols < 2:
+            raise Error(label + " is no matrix of two rows and two columns, whose rank correlation its case states")
+        var score = 0
+        for i in range(rows):  # small-loop(a test's few hundred drawn rows)
+            for j in range(i + 1, rows):  # small-loop(the pairs of them)
+                var a = got[i * cols] - got[j * cols]
+                var b = got[i * cols + 1] - got[j * cols + 1]
+                if (a > 0.0 and b > 0.0) or (a < 0.0 and b < 0.0):
+                    score += 1
+                elif (a > 0.0 and b < 0.0) or (a < 0.0 and b > 0.0):
+                    score -= 1
+        return Float64(score) / Float64(rows * (rows - 1) // 2)
+    if len(got) == 0 or (word != "sum" and word != "mean"):
+        raise Error(label + " has no " + word + " to compare with its case's")
+    var total = Float64(0.0)
+    for i in range(len(got)):  # small-loop(one judged field's elements)
+        total += got[i]
+    return total if word == "sum" else total / Float64(len(got))
+
+
+def _relation_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
+    """VERIFY_EXPECT_RELATION (core/verify_types.mojo; the words: tools/ops/verify_relations.py): expectation `e`, its
+    numbers from `expect_values[at]`, against the call's outputs `fields`, exactly: refused in words naming the first
+    value that breaks it. Under the answer tamper a first expectation of this form is moved by its output's name. Once
+    per such expectation of a judged call, over a test's small answers."""
+    var parts = lane.expect_texts[e].split("|")
+    var word = String(parts[0])
+    var name = lane.expect_names[e].copy()
+    if lane.tamper_answer and e == 0:
+        name += chr(1)  # a byte no output name holds
+    var own = _relation_field(lane, fields, name)
+    var got = _field_f64(fields[own])
+    var label = String("ValueError: ") + _WORDS + lane.name + ": its answer '" + fields[own].name + "'"
+    var n = lane.expect_counts[e]
+    var tol = lane.expect_tolerances[e]
+    if word == "disjoint":
+        for k in range(1, len(parts)):  # small-loop(the outputs it names: a few)
+            var other = _field_f64(fields[_relation_field(lane, fields, String(parts[k]))])
+            if len(got) == 0 or len(other) == 0:
+                raise Error(label + " or '" + String(parts[k]) + "' is empty, its case states two sides")
+            for i in range(len(got)):  # small-loop(one judged field's elements)
+                for j in range(len(other)):  # small-loop(the other field's)
+                    if got[i] == other[j]:
+                        raise Error(label + " shares " + String(got[i]) + " with '" + String(parts[k])
+                            + "', its case states them disjoint")
+    elif word == "union-is" or word == "permutation-of":
+        for k in range(1, len(parts)):  # small-loop(the outputs it names: a few)
+            var other = _field_f64(fields[_relation_field(lane, fields, String(parts[k]))])
+            for j in range(len(other)):  # small-loop(the other field's elements)
+                got.append(other[j])
+        if len(got) != n:
+            raise Error(label + (" with the outputs beside it" if len(parts) > 1 else "") + " holds " + String(len(got))
+                + " values, its case states " + String(n))
+        var taken = List[Bool](length=n, fill=False)
+        for i in range(n):  # small-loop(the values: a test's few rows)
+            var found = False
+            for p in range(n):  # small-loop(the stated ones)
+                if not taken[p] and got[i] == lane.expect_values[at + p]:
+                    taken[p] = True
+                    found = True
+                    break
+            if not found:
+                raise Error(label + (" with the outputs beside it" if len(parts) > 1 else "") + " holds " + String(got[i])
+                    + ", which its case does not state, or not as often")
+    elif word == "size-is":
+        if Float64(len(got)) != lane.expect_values[at]:
+            raise Error(label + " holds " + String(len(got)) + " values, its case states "
+                + String(lane.expect_values[at]))
+    elif word == "count-in":
+        var held = 0
+        for i in range(len(got)):  # small-loop(one judged field's elements)
+            for p in range(1, n):  # small-loop(the stated set: a few values)
+                if got[i] == lane.expect_values[at + p]:
+                    held += 1
+                    break
+        if Float64(held) != lane.expect_values[at]:
+            raise Error(label + " holds " + String(held) + " of the stated values, its case states "
+                + String(lane.expect_values[at]))
+    elif word == "sorted":
+        if len(got) < 2:
+            raise Error(label + " holds fewer than two values, its case states their order")
+        for i in range(1, len(got)):  # small-loop(one judged field's elements)
+            if not (got[i - 1] <= got[i]):
+                raise Error(label + "[" + String(i) + "] is " + String(got[i]) + ", below " + String(got[i - 1])
+                    + " before it")
+    elif word == "whole-groups":
+        var inside = List[Bool](length=n, fill=False)
+        for i in range(len(got)):  # small-loop(the rows of one side)
+            var row = Int(got[i]) if got[i] >= 0.0 and got[i] < Float64(n) else -1
+            if row < 0 or Float64(row) != got[i]:
+                raise Error(label + "[" + String(i) + "] is " + String(got[i]) + ", no row of the " + String(n) + " grouped")
+            inside[row] = True
+        for i in range(n):  # small-loop(the rows)
+            for j in range(i + 1, n):  # small-loop(the pairs of them)
+                if lane.expect_values[at + i] == lane.expect_values[at + j] and inside[i] != inside[j]:
+                    raise Error(label + " parts the group " + String(lane.expect_values[at + i]) + ": it holds one of rows "
+                        + String(i) + " and " + String(j))
+    elif word == "within":
+        var of = String(parts[1])
+        var held = _relation_statistic(of, fields[own], got, label)
+        if not (held >= lane.expect_values[at] and held <= lane.expect_values[at + 1]):
+            raise Error(label + ": its " + of + " is " + String(held) + ", outside [" + String(lane.expect_values[at])
+                + ", " + String(lane.expect_values[at + 1]) + "]")
+    elif word == "gram":
+        var rows = fields[own].extent(0) if fields[own].rank == 2 and len(got) == fields[own].count() else 0
+        if rows == 0 or rows * rows != n:
+            raise Error(label + " is no matrix of the rows whose products its case states")
+        var cols = fields[own].extent(1)
+        for i in range(rows):  # small-loop(one judged field's rows)
+            for j in range(rows):  # small-loop(the pairs of them)
+                var total = Float64(0.0)
+                for k in range(cols):  # small-loop(one row's elements)
+                    total += got[i * cols + k] * got[j * cols + k]
+                if not (abs(total - lane.expect_values[at + i * rows + j]) <= tol):
+                    raise Error(label + ": the product of rows " + String(i) + " and " + String(j) + " is " + String(total)
+                        + ", its case states " + String(lane.expect_values[at + i * rows + j]) + " (tolerance "
+                        + String(tol) + ")")
+    elif word == "partition":
+        if len(got) != n:
+            raise Error(label + " holds " + String(len(got)) + " values, its case states " + String(n))
+        for i in range(n):  # small-loop(the labels: a test's few rows)
+            if isnan(got[i]):
+                raise Error(label + "[" + String(i) + "] is no label")
+            for j in range(i + 1, n):  # small-loop(the pairs of them)
+                if (got[i] == got[j]) != (lane.expect_values[at + i] == lane.expect_values[at + j]):
+                    raise Error(label + " has " + String(got[i]) + " and " + String(got[j]) + " at " + String(i) + " and "
+                        + String(j) + ", which its case states " + ("in one group" if got[i] != got[j] else "apart"))
+    elif word == "column-signs":
+        var cols = fields[own].extent(1) if fields[own].rank == 2 and len(got) == fields[own].count() else 1
+        if len(got) != n or cols == 0:
+            raise Error(label + " holds " + String(len(got)) + " values, its case states " + String(n))
+        for c in range(cols):  # small-loop(one judged field's columns)
+            # the column's sign: the one its largest stated value fixes
+            var most = Float64(0.0)
+            var sign = Float64(1.0)
+            for r in range(n // cols):  # small-loop(one column's elements)
+                var want = lane.expect_values[at + r * cols + c]
+                if abs(want) > most:
+                    most = abs(want)
+                    sign = Float64(1.0) if want * got[r * cols + c] >= 0.0 else Float64(-1.0)
+            for r in range(n // cols):  # small-loop(one column's elements)
+                var want = lane.expect_values[at + r * cols + c]
+                if not (abs(sign * got[r * cols + c] - want) <= tol):
+                    raise Error(label + " column " + String(c) + " is " + String(got[r * cols + c]) + " at " + String(r)
+                        + ", its case states " + String(want) + " up to the column's sign (tolerance " + String(tol) + ")")
+    else:
+        raise Error(label + ": no relation '" + word + "'")
+
+
 def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: ResultArray, scalar: Bool) raises:
     """Expectation `e` of `lane` (its values from `expect_values[at]`, its extents from `expect_extents[at_extent]`)
     against output field `f` (`scalar`: a visible scalar of the call, read as float64), by the C runner's rule (section
@@ -3311,6 +3482,8 @@ def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[Res
                 raise Error("ValueError: " + _WORDS + lane.name + ": its answer has no numeric field for the oracle")
         elif (form & VERIFY_EXPECT_ABSENT) != 0:
             _absent_check(lane, e, scalars, fields)
+        elif (form & VERIFY_EXPECT_RELATION) != 0:
+            _relation_check(lane, e, at, fields)
         else:
             var name = lane.expect_names[e].copy()
             if lane.tamper_answer and e == 0 and (form & stated) == 0:

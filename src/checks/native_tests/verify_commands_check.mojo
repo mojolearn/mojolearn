@@ -35,6 +35,7 @@ from core.verify_types import (
     VERIFY_EXPECT_VALUES, VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE,
     VERIFY_EXPECT_SHAPE, VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET,
     VERIFY_EXPECT_ABSENT, VERIFY_EXPECT_COLUMN_ZEROS, VERIFY_EXPECT_EIGENVECTORS, VERIFY_EXPECT_TEXT_IN,
+    VERIFY_EXPECT_RELATION,
 )
 # the expected answer of a verify test (2026-12-14: core/verify_run.mojo `_answer_check`, which replaced the oracle's
 # `_expect_check`)
@@ -441,6 +442,134 @@ def test_answer_text_in() raises:
     var given = List[ResultArray]()
     given.append(_text_field(String("value"), String("null")))
     require(_wrong(lane, scalars, given).find("answers no output named") >= 0,
+            "the answer tamper left a right answer right")
+
+
+def _matrix(name: String, values: List[Float32], cols: Int) -> ResultArray:
+    """A rank-2 float32 field of `cols` columns holding `values`, row by row."""
+    return ResultArray(name.copy(), MEMBER_F32, 2, len(values) // cols, cols, _f32_field(name, values).data.copy())
+
+
+def _related(text: String, stated: List[Float64], tol: Float64, fields: List[ResultArray]) -> String:
+    """What a relation of the output "a" is refused in ("" when it holds)."""
+    var lane = VerifyLane(String("f.relation"), VERIFY_KIND_FUNCTION, String(""), False)
+    var none = List[Int]()
+    _expect(lane, String("a"), VERIFY_EXPECT_RELATION, stated, tol, text, -1, none)
+    return _wrong(lane, List[ResultArray](), fields)
+
+
+def test_answer_relations_of_sides() raises:
+    # lane w1035: a split of the rows 0 .. 5 whose sides are drawn: every row once over both, the stated sizes, the
+    # stated count of a class, groups kept whole; each refused on a split that breaks it
+    var rows: List[Float64] = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    var groups: List[Float64] = [7.0, 7.0, 8.0, 8.0, 9.0, 9.0]
+    var nothing = List[Float64]()
+    var four: List[Float64] = [4.0]
+    var two_of_first: List[Float64] = [2.0, 0.0, 1.0, 2.0]
+    var train: List[Float32] = [4.0, 1.0, 5.0, 0.0]
+    var test: List[Float32] = [3.0, 2.0]
+    var good = List[ResultArray]()
+    good.append(_f32_field(String("a"), train))
+    good.append(_f32_field(String("b"), test))
+    require(_related(String("disjoint|b"), nothing, 0.0, good) == "", "disjoint sides were refused")
+    require(_related(String("union-is|b"), rows, 0.0, good) == "", "sides of every row once were refused")
+    require(_related(String("size-is"), four, 0.0, good) == "", "a side of the stated size was refused")
+    require(_related(String("count-in"), two_of_first, 0.0, good) == "", "the stated count of a class was refused")
+    require(_related(String("whole-groups"), groups, 0.0, good) == "", "whole groups were refused")
+    # row 5 twice and row 0 never: still six values, and still four and two
+    var repeated: List[Float32] = [3.0, 5.0]
+    var bad = List[ResultArray]()
+    bad.append(_f32_field(String("a"), train))
+    bad.append(_f32_field(String("b"), repeated))
+    require(_related(String("disjoint|b"), nothing, 0.0, bad).find("shares 5.0 with 'b'") >= 0, "a shared row passed")
+    require(_related(String("union-is|b"), rows, 0.0, bad).find("not as often") >= 0, "a row tested and trained passed")
+    var short_side: List[Float32] = [3.0]
+    var fewer = List[ResultArray]()
+    fewer.append(_f32_field(String("a"), train))
+    fewer.append(_f32_field(String("b"), short_side))
+    require(_related(String("union-is|b"), rows, 0.0, fewer).find("holds 5 values") >= 0, "a row left out passed")
+    var parted: List[Float32] = [4.0, 1.0, 5.0, 2.0]
+    var apart = List[ResultArray]()
+    apart.append(_f32_field(String("a"), parted))
+    apart.append(_f32_field(String("b"), List[Float32]()))
+    require(_related(String("whole-groups"), groups, 0.0, apart).find("parts the group 7.0") >= 0, "a parted group passed")
+    require(_related(String("disjoint|b"), nothing, 0.0, apart).find("is empty") >= 0, "an empty side passed as disjoint")
+    require(_related(String("size-is"), two_of_first, 0.0, apart).find("holds 4 values") >= 0, "a wrong size passed")
+    var three_of_first: List[Float64] = [3.0, 0.0, 1.0, 2.0]
+    require(_related(String("count-in"), three_of_first, 0.0, apart).find("holds 2 of") >= 0, "a wrong count passed")
+    require(_related(String("union-is|c"), rows, 0.0, good).find("no output named 'c'") >= 0, "an output not answered passed")
+    require(_related(String("nearly"), rows, 0.0, good).find("no relation 'nearly'") >= 0, "a word of no meaning passed")
+
+
+def test_answer_relations_of_values() raises:
+    # lane w1035: an order, a permutation, a statistic between bounds, products of rows, a grouping, a column's sign; each
+    # held by an answer that differs from the stated one only as the relation allows, and broken by one that does not
+    var nothing = List[Float64]()
+    var rising: List[Float32] = [1.0, 2.0, 2.0, 3.0]
+    var sorted_ones = List[ResultArray]()
+    sorted_ones.append(_f32_field(String("a"), rising))
+    var mixed: List[Float32] = [2.0, 3.0, 1.0, 2.0]
+    var mixed_ones = List[ResultArray]()
+    mixed_ones.append(_f32_field(String("a"), mixed))
+    var stated: List[Float64] = [1.0, 2.0, 2.0, 3.0]
+    require(_related(String("sorted"), nothing, 0.0, sorted_ones) == "", "an order was refused")
+    require(_related(String("sorted"), nothing, 0.0, mixed_ones).find("below 3.0 before it") >= 0, "a descent passed")
+    require(_related(String("permutation-of"), stated, 0.0, mixed_ones) == "", "a permutation was refused")
+    var others: List[Float64] = [1.0, 2.0, 3.0, 3.0]
+    require(_related(String("permutation-of"), others, 0.0, mixed_ones).find("not as often") >= 0, "other values passed")
+    # by hand: the sum is 8 and the mean 2
+    var near_two: List[Float64] = [1.5, 2.5]
+    require(_related(String("within|mean"), near_two, 0.0, mixed_ones) == "", "a mean within its bounds was refused")
+    require(_related(String("within|sum"), near_two, 0.0, mixed_ones).find("its sum is 8.0, outside") >= 0,
+            "a sum outside its bounds passed")
+    # by hand: of the pairs of rows (0, 1), (0, 2), (1, 2) two agree in both columns' order and one does not: tau is 1 / 3
+    var pairs: List[Float32] = [0.1, 0.2, 0.4, 0.9, 0.7, 0.5]
+    var drawn = List[ResultArray]()
+    drawn.append(_matrix(String("a"), pairs, 2))
+    var third: List[Float64] = [0.3, 0.4]
+    var higher: List[Float64] = [0.4, 1.0]
+    require(_related(String("within|kendall"), third, 0.0, drawn) == "", "a rank correlation of 1 / 3 was refused")
+    require(_related(String("within|kendall"), higher, 0.0, drawn).find("its kendall is 0.333") >= 0,
+            "a rank correlation below its bounds passed")
+    require(_related(String("within|kendall"), third, 0.0, mixed_ones).find("is no matrix") >= 0, "a vector's tau passed")
+    # rows (1, 2) and (3, -1): products 5, 1, 1, 10; the rows turned by a right angle, (-2, 1) and (1, 3), have the same
+    var turned: List[Float32] = [-2.0, 1.0, 1.0, 3.0]
+    var projected = List[ResultArray]()
+    projected.append(_matrix(String("a"), turned, 2))
+    var products: List[Float64] = [5.0, 1.0, 1.0, 10.0]
+    require(_related(String("gram"), products, 1e-6, projected) == "", "a turned answer was refused")
+    products[1] = 1.5
+    require(_related(String("gram"), products, 1e-6, projected).find("the product of rows 0 and 1 is 1.0") >= 0,
+            "other products passed")
+    var labels: List[Float32] = [3.0, 3.0, 0.0, 1.0]
+    var clusters = List[ResultArray]()
+    clusters.append(_f32_field(String("a"), labels))
+    var grouped: List[Float64] = [0.0, 0.0, 1.0, 2.0]
+    var merged: List[Float64] = [0.0, 0.0, 1.0, 1.0]
+    require(_related(String("partition"), grouped, 0.0, clusters) == "", "clusters numbered otherwise were refused")
+    require(_related(String("partition"), merged, 0.0, clusters).find("in one group") >= 0, "a cluster cut in two passed")
+    # each column up to its own sign: ((1, 2), (3, -1)) with the second column turned
+    var signed: List[Float32] = [1.0, -2.0, 3.0, 1.0]
+    var vectors = List[ResultArray]()
+    vectors.append(_matrix(String("a"), signed, 2))
+    var columns: List[Float64] = [1.0, 2.0, 3.0, -1.0]
+    require(_related(String("column-signs"), columns, 1e-6, vectors) == "", "a turned column was refused")
+    columns[3] = 1.0  # one value of the column turned alone
+    require(_related(String("column-signs"), columns, 1e-6, vectors).find("column 1 is") >= 0, "a sign within a column passed")
+
+
+def test_answer_relation_tamper() raises:
+    # the answer tamper makes a relation that holds read wrong
+    var values: List[Float32] = [1.0, 2.0]
+    var fields = List[ResultArray]()
+    fields.append(_f32_field(String("a"), values))
+    var lane = VerifyLane(String("f.relation"), VERIFY_KIND_FUNCTION, String(""), False)
+    var none = List[Int]()
+    _expect(lane, String("a"), VERIFY_EXPECT_RELATION, List[Float64](), 0.0, String("sorted"), -1, none)
+    var scalars = List[ResultArray]()
+    require(_wrong(lane, scalars, fields) == "", "an order was refused")
+    lane.tamper_answer = True
+    require(_wrong(lane, scalars, fields).find("answers no output named") >= 0,
             "the answer tamper left a right answer right")
 
 

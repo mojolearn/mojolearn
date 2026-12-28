@@ -500,6 +500,8 @@ class Test:
             if not isinstance(name, str) or not name:
                 continue
             self.name(names, name, whose, "expect")
+            for other in x.get("with") or [] if "relation" in x else []:  # (tools/ops/verify_relations.py)
+                self.name(names, str(other), whose, "expect")
             if not x.get("absent") and name.split(".")[0] in left_out:
                 self.refuse("output", "expect: %s leaves the output %r out at the settings the test gives" % (whose, name))
 
@@ -882,7 +884,8 @@ class Test:
         """Two lists of leading values that several digested calls cannot share."""
         if sum(1 for c in calls if c.get("digest")) < 2:
             return
-        lists = [x for x in _entries(self.x.get("expect")) if "name" not in x and isinstance(x.get("values"), list)]
+        lists = [x for x in _entries(self.x.get("expect")) if "name" not in x and "relation" not in x
+                 and isinstance(x.get("values"), list)]
         for one, other in zip(lists, lists[1:]):
             near = float(one.get("atol") or 0) + float(other.get("atol") or 0)
             for a, b in zip(one["values"], other["values"]):

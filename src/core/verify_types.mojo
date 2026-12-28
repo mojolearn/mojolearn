@@ -94,6 +94,11 @@ comptime VERIFY_EXPECT_EIGENVECTORS = 16384
 #: ends in '*' is a beginning): what can be judged of an answer that names the library's own column (its vendor, its
 #: GPU architecture), with ON_CPU / ON_GPU beside it
 comptime VERIFY_EXPECT_TEXT_IN = 32768
+#: lane w1035: a RELATION the output holds where no single value can be stated (a random split's sides are every row once,
+#: a clustering is known up to its clusters' numbers): the entry's text is the relation's word, then the other outputs or
+#: the statistic it names, '|' between; its values are the relation's numbers. The closed set of words and what each means:
+#: tools/ops/verify_relations.py; core/verify_run.mojo `_relation_check` holds them
+comptime VERIFY_EXPECT_RELATION = 262144
 #: VerifyLane.expect_calls' word of an entry that judges a FITTED ATTRIBUTE of the lane's state (a fit-only lane: its
 #: digest is the fitted state; since audit w748a also a multi-call lane, read after its last call): the entry's name
 #: is the attribute, its shape is compared with the attribute's run-time
