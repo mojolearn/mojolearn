@@ -16,7 +16,8 @@ estimating equations, linear and generalized linear mixed models for repeated me
 
 `GEE` also takes case `weights` (one value for all rows of a group with `Exchangeable()`), a linear `constraint=(L, R)` with its `score_test()`, `cov_struct=Nested()` with the
 nested labels in `dep_data`, and `fit(scale=...)` (None, 'X2' or a number): `src/mixedmodels/gee_general_words.mojo`
-states the equations. `MixedLM` takes variance components in `exog_vc`, `start_params`, `free` and the penalties
+states the equations. `Nested()` factors a matrix of each group's rows by its rows: `src/mixedmodels/gee_nested_words.mojo`
+makes the groups' factors side by side, a row or an element a thread. `MixedLM` takes variance components in `exog_vc`, `start_params`, `free` and the penalties
 `fe_pen` and `cov_pen` (weights of statsmodels' L2 and PSD penalties; a Penalty object is Python code and is not run):
 `src/mixedmodels/lmm_general_words.mojo`. A fit that gives none of them runs the plain bodies.
 
