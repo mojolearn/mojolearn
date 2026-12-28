@@ -209,6 +209,7 @@ from core.member_notices import (
     MEMBER_NOTICE_METRIC_ROC_ONE,
 )
 from core.member_notice_code_proba_sum import MEMBER_NOTICE_PROBA_SUM
+from core.member_notice_code_no_positive import MEMBER_NOTICE_NO_POSITIVE
 # ONE BODY (audit-p3-m-mlpseq SHARED NEED 2): NumPy's array repr is core/numpy_array_repr.mojo's
 from core.numpy_array_repr import numpy_float_array_repr as _numpy_array_repr
 from core.member_abi import (
@@ -978,8 +979,11 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         var ap_per = List[Float64]()
         if row.flag == AP_SAMPLES and _present_count(truth, count, classes) > 2:
             return row.sign * _classes_by_sample(route, row, truth, response, count, cols, classes, w)
+        var unheld = 0
         value = average_precision_run(route, truth, response, count, cols, classes, positive, w,
-                                      row.flag if row.flag >= 0 else AP_MACRO, row.wmode == 1, ap_per)
+                                      row.flag if row.flag >= 0 else AP_MACRO, row.wmode == 1, ap_per, unheld)
+        if unheld > 0:
+            member_notice_add(notices, MEMBER_NOTICE_NO_POSITIVE, Float64(unheld))
         if row.flag == AP_NONE and len(ap_per) > 1:
             _number_error(row, label_words, ap_per)
     elif row.family == _F_BRIER:
@@ -1681,8 +1685,9 @@ def _multilabel_rank_value(route: MetricRoute, label_words: List[String], row: M
                           row.param if row.param_given and not precision else 1.0)
     _ = len(y)  # read by the program above
     _ = len(scores)
-    if got.undefined > 0 and not precision:
-        member_notice_add(notices, MEMBER_NOTICE_METRIC_ROC_ONE, Float64(got.undefined))
+    if got.undefined > 0:
+        member_notice_add(notices, MEMBER_NOTICE_NO_POSITIVE if precision else MEMBER_NOTICE_METRIC_ROC_ONE,
+                          Float64(got.undefined))
     if avg == ML_NONE and len(got.per) > 1:
         _number_error(row, label_words, got.per)
     return got.value

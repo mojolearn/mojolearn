@@ -92,6 +92,11 @@ def ap_fold_value(arena: MetricArenaOwner, off: Int, mut zero_division: Bool) ->
     return q if q > 0.0 else 0.0
 
 
+def ap_fold_unheld(arena: MetricArenaOwner, off: Int) -> Int:
+    """1 when the fold's curve has no positive row (scikit-learn warns, and its average precision is 0), else 0."""
+    return 1 if arena.f64(off + METRIC_FOLD_T) == 0 else 0
+
+
 def ap_binary_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool) raises -> Int:
     """The binary average precision's program over its inputs S (n float32
     scores), POS (n int32 positive flags) and, weighted, W (n), in that
@@ -146,6 +151,15 @@ def ap_ovr_stages(mut plan: MetricProgramPlan, n: Int, k: Int, weighted: Bool, a
     if average:
         res = ap_average_stages(plan, sc, sup, k, average_weighted)
     return ApOvr(out, sc, fl, sup, res)
+
+
+def ap_ovr_unheld(arena: MetricArenaOwner, o: ApOvr, k: Int) -> Int:
+    """How many of the k classes' curves have no positive row (x_metrics/rank_epi.mojo CURVE_SCORE's flag 3)."""
+    var count = 0
+    for c in range(k):  # driver-loop: over the classes' fold flags
+        if arena.i32(o.fl + c) == 3:
+            count += 1
+    return count
 
 
 def ap_ovr_edge(arena: MetricArenaOwner, o: ApOvr, k: Int) -> Bool:
@@ -237,13 +251,15 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
                           positive: Int, w: Int) raises -> Float64:
     """`average_precision_run` with average 'macro'."""
     var per_class = List[Float64]()
-    return average_precision_run(route, truth, scores, n, cols, k, positive, w, AP_MACRO, False, per_class)
+    var unheld = 0
+    return average_precision_run(route, truth, scores, n, cols, k, positive, w, AP_MACRO, False, per_class, unheld)
 
 
 def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, k: Int,
                           positive: Int, w: Int, avg: Int, pos_not_one: Bool,
-                          mut per_class: List[Float64]) raises -> Float64:
-    """`pos_not_one` (lane mf-score8): a given pos_label that is not 1; a
+                          mut per_class: List[Float64], mut unheld: Int) raises -> Float64:
+    """`unheld`: how many curves had no positive row (each scores 0; the caller warns once for each).
+    `pos_not_one` (lane mf-score8): a given pos_label that is not 1; a
     side of more than two classes then refuses in the door's words ("fixed
     to 1 for multiclass"), before its average.
     `avg` (lane mf-score8): the multiclass average (AP_*; a side of at
@@ -262,6 +278,7 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
     (bindings/metrics_exp_curve_door.mojo `_average_precision`): at most two
     classes in y_true take the binary curve over y_true == pos_label, more
     take the one-vs-rest curves over the classes y_true holds. No Python."""
+    unheld = 0
     var caller = String("average_precision_score")
     var rank = List[Int32]()
     var present = _present(truth, n, k, rank)
@@ -290,6 +307,7 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
         var value = ap_fold_value(arena, out, zero)
         if zero:
             raise Error("ZeroDivisionError: float division by zero")
+        unheld = ap_fold_unheld(arena, out)
         return value
     if pos_not_one:
         raise Error("ValueError: Parameter pos_label is fixed to 1 for multiclass y_true. Do not set pos_label "
@@ -321,6 +339,7 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
         var mvalue = ap_fold_value(marena, mout, mzero)
         if mzero:
             raise Error("ZeroDivisionError: float division by zero")
+        unheld = ap_fold_unheld(marena, mout)
         return mvalue
     var o = ap_ovr_stages(plan, n, cols, w != 0, avg != AP_NONE, avg == AP_WEIGHTED)
     var addresses: List[Int] = [scores, Int(codes.unsafe_ptr())]
@@ -330,6 +349,7 @@ def average_precision_run(route: MetricRoute, truth: Int, scores: Int, n: Int, c
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
     _ = len(codes)  # copied into the program's arena above
+    unheld = ap_ovr_unheld(arena, o, cols)
     if not ap_ovr_edge(arena, o, cols):
         if avg == AP_NONE:
             per_class = List[Float64](capacity=cols)
@@ -564,7 +584,7 @@ def _cv_words(address: Int, n: Int) -> List[Int32]:
 
 def curve_request_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int, n: Int, k: Int, form: Int,
                       topk: Int, normalize: Bool, threshold: Float32, slots: List[Int], value: Int,
-                      per_class: Int) raises -> Int:
+                      per_class: Int, mut unheld: Int) raises -> Int:
     """One of auc / average_precision_score / top_k_accuracy_score over its
     buffer inputs (each ignored where `slots` names a resident slot):
     CV_AUC `a0`, `a1` the n float64 x and y (`form` 1: caller buffers read
@@ -574,7 +594,9 @@ def curve_request_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int
     the codes, `form` 1 binary, `topk`, `normalize`, `threshold`. `w` the
     weights (n float32, 0: none). CV_AP_OVR `form`: 0 average None (the k
     per-class binary64 scores at `per_class`), 1 macro, 2 weighted. The
-    binary64 score at `value`; the result word (CV_RESULT_*, else 0)."""
+    binary64 score at `value`; the result word (CV_RESULT_*, else 0).
+    `unheld`: how many average precision curves had no positive row."""
+    unheld = 0
     var plan = MetricProgramPlan()
     var weighted = w != 0
     # The input words on the stack, `inputs` of them (lane R1-FUN, wave 7:
@@ -651,12 +673,14 @@ def curve_request_run(route: MetricRoute, program: Int, a0: Int, a1: Int, w: Int
         var score = ap_fold_value(arena, fold, zero)
         if zero:
             return CV_RESULT_ZERO_DIVISION
+        unheld = ap_fold_unheld(arena, fold)
         _cv_set(value, score)
         return 0
     var o = ap_ovr_stages(plan, n, k, weighted, form != 0, form == 2)
     var arena = metric_slots_run_words(route, plan, Int(addresses.unsafe_ptr()), Int(sizes.unsafe_ptr()), inputs, slots)
     _ = addresses
     _ = sizes
+    unheld = ap_ovr_unheld(arena, o, k)
     var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=per_class)
     if not ap_ovr_edge(arena, o, k):
         if form == 0:

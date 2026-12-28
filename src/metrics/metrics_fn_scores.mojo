@@ -519,7 +519,7 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
         if status == _CO_EMPTY:
             raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
         if arena.f64(head + 4) == 0:
-            res.notice(FN_NOTICE_USER, "No positive class found in y_true, recall is set to one for all thresholds.")
+            res.notice(FN_NOTICE_USER, FN_NO_POSITIVE_WORDS)
         # (a positive class of zero weight keeps its curve, recall one: x_metrics/curve_out.mojo `co_emit_unit` writes
         # status CO_ZERO_CLASS for DET only, so the "no curve" return here, which no call reached, is deleted)
         var rows: List[Int] = [m, m, m - 1]
@@ -566,7 +566,7 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
     if not (1 <= size and size <= n):
         raise Error("RuntimeError: precision_recall_curve returned an invalid threshold count")
     if lab.classes.find(positive, 0) < 0 or positive.text != lab.classes.text:
-        res.notice(FN_NOTICE_USER, "No positive class found in y_true; recall is set to one for all thresholds.")
+        res.notice(FN_NOTICE_USER, FN_NO_POSITIVE_WORDS)
     if curves.there():
         curves.land(["precision", "recall", "thresholds"], [size + 1, size + 1, size], res, MEMBER_F32)
         return res.mint()
@@ -661,14 +661,15 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         var flags = _coded(a, q, route, lab, fn_flag_table(lab.classes, pos))  # THE KEPT INPUTS (`_coded`)
         fn_kept_buffer(route, flags.keeping, a[unsafe_offset=FA_PRED], n, flags.kept)
         fn_kept_buffer(route, flags.keeping, w, n, flags.kept)
+        var unheld = 0
         var word = curve_request_run(route.with_kept(flags.kept), CV_AP_BINARY, a[unsafe_offset=FA_PRED], flags.at, w, n, 1, 0, 0,
-                                     False, Float32(0.0), List[Int](), Int(score.unsafe_ptr()), 0)
+                                     False, Float32(0.0), List[Int](), Int(score.unsafe_ptr()), 0, unheld)
         _ = len(flags.mapped)  # read through its address above
         _ = len(flags.kept.slots)
         _ = len(lab.codes)
         _zero_division_word(word)
-        if absent:
-            res.notice(FN_NOTICE_USER, FN_NO_POSITIVE_WORDS)
+        if unheld != 0:
+            res.notice(FN_NOTICE_USER, FN_NO_POSITIVE_WORDS)  # (no positive row, or none with a weight)
         _put_score(res, score[0])
         _ = score
         return res.mint()
@@ -688,21 +689,24 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
     var kept_route = route.with_kept(codes.kept)
     var word = 0
+    var unheld = 0
     if avg == FN_AVG_MICRO:
         word = curve_request_run(kept_route, CV_AP_MICRO, a[unsafe_offset=FA_PRED], codes.at, w, n, k, 0, 0, False,
-                                 Float32(0.0), List[Int](), Int(score.unsafe_ptr()), 0)
+                                 Float32(0.0), List[Int](), Int(score.unsafe_ptr()), 0, unheld)
     elif avg != FN_AVG_NONE:
         word = curve_request_run(kept_route, CV_AP_OVR, a[unsafe_offset=FA_PRED], codes.at, w, n, k,
                                  2 if avg == FN_AVG_WEIGHTED else 1, 0, False, Float32(0.0), List[Int](),
-                                 Int(score.unsafe_ptr()), 0)
+                                 Int(score.unsafe_ptr()), 0, unheld)
     else:
         var per_class = res.vector("score", MEMBER_F64, k)
         word = curve_request_run(kept_route, CV_AP_OVR, a[unsafe_offset=FA_PRED], codes.at, w, n, k, 0, 0, False,
-                                 Float32(0.0), List[Int](), Int(score.unsafe_ptr()), per_class)
+                                 Float32(0.0), List[Int](), Int(score.unsafe_ptr()), per_class, unheld)
     _ = len(codes.mapped)  # read through its address above
     _ = len(codes.kept.slots)
     _ = len(lab.codes)
     _zero_division_word(word)
+    for _ in range(unheld):  # small-loop(the classes no row of weight holds: one warning each)
+        res.notice(FN_NOTICE_USER, FN_NO_POSITIVE_WORDS)
     if avg != FN_AVG_NONE:
         _put_score(res, score[0])
     _ = score
@@ -760,9 +764,10 @@ def _top_k(a: FnWords, q: FnWords) raises -> Int:
         fn_kept_buffer(route, codes.keeping, a[unsafe_offset=FA_PRED], n if binary else n * cols, codes.kept)
     fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
     var score: Array[Float64, 1] = [0.0]
+    var unheld = 0  # (an average precision's word)
     var word = curve_request_run(route.with_kept(codes.kept), CV_TOP_K, a[unsafe_offset=FA_PRED] if reads else 0, codes.at, w,
                                  n, cols, 1 if binary else 0, k, q[unsafe_offset=FI_FORM] != 0, threshold, List[Int](),
-                                 Int(score.unsafe_ptr()), 0)
+                                 Int(score.unsafe_ptr()), 0, unheld)
     _ = len(codes.mapped)  # read through its address above
     _ = len(codes.kept.slots)
     _ = len(lab.codes)
