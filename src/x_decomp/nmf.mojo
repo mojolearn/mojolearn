@@ -16,9 +16,10 @@ The GPU binding runs x_decomp/nmf_dev.mojo, the same statements on resident
 matrices.
 
 A zero first error (`err0`: the start is the factorization, a rank-one X from
-its NNDSVD) stops the multiplicative update at its first test, as the
-coordinate descent's zero first violation does (lane w790: it was refused
-"float division by zero"; scikit-learn's ratio is NumPy's 0 / 0, no refusal)."""
+its NNDSVD) never stops the multiplicative update: scikit-learn's ratio is then
+NumPy's 0 / 0, which is below no tol, so the fit runs to max_iter and says so
+(`nmf_mu_stop_f32`). The coordinate descent's zero first violation stops it, in
+scikit-learn by a test of its own."""
 from x_decomp.cells import F32Ptr, add, div0, mul, sqrt0, sub
 from std.math import sqrt
 from x_decomp.exec_trait import Exec
@@ -95,10 +96,11 @@ def nmf_divergence_f32(kind: Int, a: Float32, b: Float32, c: Float32, mc: Float3
 
 @always_inline
 def nmf_mu_stop_f32(prev: Float32, err: Float32, err0: Float32, tol: Float32) -> Bool:
-    """`_mu`'s stop: a zero first error, or `(prev - err) / err0 < tol`, in
-    float32 cells."""
+    """`_mu`'s stop, `(prev - err) / err0 < tol`, in float32 cells. By a zero
+    first error the quotient is scikit-learn's: 0 / 0, no number, stops
+    nothing, and an error that rose from 0 is minus infinity, below tol."""
     if err0 == Float32(0):
-        return True
+        return prev < err
     return div0(sub(prev, err), err0) < tol
 
 
