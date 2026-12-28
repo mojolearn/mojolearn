@@ -12,10 +12,11 @@ why"). Given changed files, or the commit the last build was made at, it prints 
     CHECKS THAT RUN AGAIN   those and the ones whose process opened a library that rebuilds (the evidence table's record:
                             tools/ops/verdict_table.py CARRIED BY WHAT IT OPENED); a check that answers through the
                             library and has no record yet runs, and is counted apart
-    VERIFY ROWS             the units whose verify row goes stale at the release: the front's closure, the unit's own, and
-                            those of every unit its lanes can reach, through a seam too (check_tiers.unit_reach, the
-                            reach the evidence keys and tools/release_changed.py hold; until lane w984 this line left the
-                            seams out and named too few); then the ones a verify table names by a class or a function
+    VERIFY ROWS             the units whose verify row goes stale at the release: those whose lanes opened a library that
+                            rebuilds (the table's record, as the checks'), and, counted apart, those with no record yet
+                            whose key holds one: the front, the unit's own and every unit its lanes can reach, through
+                            a seam too (check_tiers.unit_reach); then the ones a verify table names by a class or a
+                            function
 
     rebuild_sets.py FILE [FILE ...]      repository paths, as if each were edited (one line of code)
     rebuild_sets.py --since SHA          the files changed between SHA and HEAD
@@ -196,6 +197,22 @@ def stale_checks(why: dict[str, str], programs, libraries: set[str], opened_of) 
     return stale, unknown
 
 
+def stale_rows(rebuilt: set[str], reach: dict[str, set[str]], opened_of) -> tuple[list[str], list[str]]:
+    """(the units whose verify row goes stale when the libraries REBUILT do, those of them that do only because nothing
+    says what they open). `opened_of(unit)`: the table's record (a comma list, "none", or "" for no record). A row with one
+    goes stale with a library it names; one without, with any library its key holds: the front, its own and REACH's."""
+    stale, wide = [], []
+    for unit in sorted(reach):
+        opened = opened_of(unit)
+        if opened:
+            if set(opened.split(",")) & rebuilt:
+                stale.append(unit)
+        elif ({"front", unit} | set(reach[unit])) & rebuilt:
+            stale.append(unit)
+            wide.append(unit)
+    return stale, wide
+
+
 def comment_only(since: str, changed: list[str]) -> list[str]:
     """The changed .mojo files whose code (tools/ops/mojo_code.py) is the same at SINCE and at HEAD."""
     import mojo_code
@@ -303,14 +320,21 @@ def main(argv=None) -> int:
         lines.append("CHECKS THAT RUN AGAIN: %d of %d (their own program, or a library their process opened)%s" % (
             len(stale), len(names), "; %d of them only because the table does not say yet what they open" % len(unknown)
             if unknown else ""))
-        rows = rows_reached(rebuilt, reach)
-        lines.append("VERIFY ROWS: %d of %d%s: %s" % (
+        table_rows, logs = VT.read_table(table)[1], {}
+
+        def unit_opened(unit):
+            row = table_rows.get(("verify", "cpu/" + unit)) or {}
+            return VT.unit_opened(table, row, logs) if VT._DETAIL_KEY.match(row.get("detail") or "") else ""
+        rows, wide = stale_rows(rebuilt, reach, unit_opened)
+        lines.append("VERIFY ROWS: %d of %d%s%s: %s" % (
             len(rows), len(reach), " (the front holds a changed file, and it runs every lane)"
-            if "front" in rebuilt else "", ",".join(rows) or "none"))
+            if "front" in rebuilt else "", "; %d of them only because the table does not say yet what they open" % len(wide)
+            if wide else "", ",".join(rows) or "none"))
         by_name = rows_reached(rebuilt, named)
         lines.append("VERIFY ROWS whose table names a class or function of a rebuilt library, their own among them: %d: %s"
                      % (len(by_name), ",".join(by_name) or "none"))
         doc.update(check_programs=programs, checks=stale, checks_unrecorded=unknown, verify_rows=rows,
+                   verify_rows_unrecorded=wide,
                    verify_rows_named=by_name)
     print("\n".join(lines))
     if a.json:
