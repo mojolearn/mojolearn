@@ -1,6 +1,6 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -2384,5 +2384,5 @@
+@@ -2396,5 +2396,5 @@
      var class_table = List[Float64]()
      var given_weights = call[].weights
 -    var class_dict = (call[].flags & MEMBER_CW_GIVEN) != 0

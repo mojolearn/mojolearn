@@ -299,7 +299,17 @@ struct TSplitConstraints(Copyable, Movable):
     """LightGBM's `monotone_penalty`: splits on a constrained feature are
     forbidden above this depth and discounted just below it. 0 off."""
 
+    var rows_rule: Bool
+    """(audit w1056a) The fit is HistGradientBoosting's: scikit-learn's
+    bounded search in place of XGBoost's (`leafwise_score_body.mojo`,
+    "SCIKIT-LEARN'S BOUNDED CALCER"). The search planes are three: the summed
+    Hessian (or weight, where the Hessian is 1), the gradient, and the rows
+    themselves, whose count `min_child_hessian` then bounds; a side's gain is
+    its gradient sum times its bounded value. Lossguide with an L2 score only;
+    none of the three scalars above."""
+
     def __init__(out self):
+        self.rows_rule = False
         self.monotone = List[Int32]()
         self.group_offsets = List[Int]()
         self.group_features = List[Int]()
@@ -346,6 +356,34 @@ struct TSplitConstraints(Copyable, Movable):
         for i in range(len(self.group_features)):  # driver-loop: over listed features (spec validation, once per fit)
             if self.group_features[i] < 0 or self.group_features[i] >= n_features:
                 raise Error("interaction_constraints names a feature outside the data")
+
+    def check_rows_fit(
+        self, n_features: Int, lossguide: Bool, newton_pair: Bool,
+        solved_pair: Bool,
+    ) raises:
+        """`check_fit` for a `rows_rule` fit, one body for both columns, once
+        per fit. `lossguide`: the grow policy. `newton_pair`: a loss of one
+        output with its Hessian on the search plane (RMSE, Logloss, Poisson,
+        Gamma under NewtonL2) and Newton leaves, which the walker holds to the
+        tree's bounds. `solved_pair`: a loss whose Hessian is 1 (MAE,
+        Quantile under L2) and whose leaves are percentiles: the bounds shape
+        the tree and not the leaves, as scikit-learn's
+        `_update_leaves_values`."""
+        self.check(n_features)
+        if not lossguide or not (newton_pair or solved_pair):
+            raise Error(
+                "the bounded search of HistGradientBoosting requires"
+                " grow_policy Lossguide and the score and leaves of its loss"
+            )
+        if (
+            self.reg_alpha > Float32(0.0)
+            or self.max_delta_step > Float32(0.0)
+            or self.monotone_penalty > Float32(0.0)
+        ):
+            raise Error(
+                "the bounded search of HistGradientBoosting takes no"
+                " reg_alpha, max_delta_step or monotone_penalty"
+            )
 
     def check_fit(
         self,

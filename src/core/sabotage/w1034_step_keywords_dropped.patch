@@ -1,10 +1,10 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -2202,7 +2202,7 @@
-             options.append(Float64(len(fwd_cw)))
-             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
-                 options.append(fwd_cw[k])
+@@ -2214,7 +2214,7 @@
+         # (core/member_fit_names.mojo; refused there in scikit-learn's words when X has no names or not that one).
+         # One family compare a fit for every other family; one parameter lookup a Gbdt fit
+         member_fit_name_words(e, named_read.finals, record.feature_names, options)
 -    if len(step_words) > 0:
 +    if False and len(step_words) > 0:  # SABOTAGE w1034-step-keywords-dropped: a Pipeline's fit does not hand its steps their row weights
          if (call.flags & MEMBER_FIT_OPTIONS) != 0:  # (core/member_fit_arrays.mojo: some given as arrays by name too)

@@ -195,6 +195,7 @@ from gbdt.options.stage_options import GbdtStageOptions, stage_options_admission
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
 )
+from gbdt.options.split_constraints_admission import split_constraints_rows_rule
 from gbdt.options.split_constraints_text import split_constraints_on_columns
 from gbdt.methods.ordered_boosting import OrderedBoostingOptions, fit_ordered
 from gbdt.data.ordered_plan import (
@@ -2893,7 +2894,10 @@ def train(
         border=loss_border,
     )
     var objective = loss_desc.loss_function
-    check_child_hessian_objective(min_child_hessian, objective, score_function)
+    check_child_hessian_objective(
+        min_child_hessian, objective, score_function,
+        split_constraints_rows_rule(split_constraints),
+    )
 
     # ---- `AdjustBoostFromAverageDefaultValue` (`options_helper.cpp:
     # 353-374`), implemented 2026-08-22, completed 2026-09-19
