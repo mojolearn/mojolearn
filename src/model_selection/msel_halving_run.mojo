@@ -45,7 +45,9 @@ from core.member_notices import MEMBER_NOTICE_SCORE_FAILED, MEMBER_NOTICE_WORDS
 from core.arena_prog_run import MetricArenaOwner
 from model_selection.msel_split_run import MselCounterRng
 from model_selection.msel_split_plan_run import MselSplitRoute, msel_draw_rows
-from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, msel_search_int_folds
+from model_selection.msel_search_run import (
+    MselSearchPlan, MselSearchResult, msel_search_run, msel_search_int_folds, msel_rows_copied,
+)
 from core.seed_fit_words import SeedFitWords
 from model_selection.msel_search_stats_run import msel_rank_scores
 
@@ -193,6 +195,7 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
         raise Error("member ABI: a halving search's candidates do not match its schedule")
     var all_plans = plan.plans.copy()
     var all_masks = plan.masks.copy()
+    var all_told = plan.told.copy()
     # THE SEED OF EVERY FIT (core/seed_fit_words.mojo `SeedFitWords`; empty: no RandomStream given): the
     # admission drew one per (iteration, candidate, fold), iteration-major, and one refit seed per plan slot; each
     # iteration's RUN takes its survivors' (a seed kept for a candidate that did not survive stays unused)
@@ -203,16 +206,8 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
     var base_test = List[List[Int32]]()
     if len(plan.fold_test_at) > 0:
         for f in range(len(plan.fold_test_at)):  # driver-loop: over the given folds (their rows, copied once)
-            var tr = List[Int32](capacity=max(plan.fold_train_n[f], 1))
-            var te = List[Int32](capacity=max(plan.fold_test_n[f], 1))
-            var tp = _I32P(unsafe_from_address=plan.fold_train_at[f])
-            var ep = _I32P(unsafe_from_address=plan.fold_test_at[f])
-            for i in range(plan.fold_train_n[f]):  # driver-loop: over the fold's train rows
-                tr.append(tp[i])
-            for i in range(plan.fold_test_n[f]):  # driver-loop: over the fold's test rows
-                te.append(ep[i])
-            base_train.append(tr^)
-            base_test.append(te^)
+            base_train.append(msel_rows_copied(plan.fold_train_at[f], plan.fold_train_n[f]))
+            base_test.append(msel_rows_copied(plan.fold_test_at[f], plan.fold_test_n[f]))
     else:
         msel_search_int_folds(plan, base_train, base_test)
     var folds = len(base_test)
@@ -237,6 +232,10 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
             masks_it.append(all_masks[offset + survivors[s]])
         plan.plans = plans_it^
         plan.masks = masks_it^
+        if len(all_told) > 0:  # (`MselSearchPlan.told`, one mark a slot)
+            plan.told = List[UInt8](capacity=len(survivors))
+            for s in range(len(survivors)):  # driver-loop: over the iteration's candidates
+                plan.told.append(all_told[offset + survivors[s]])
         if len(all_seeded) > 0:
             if len(all_seeded) < iterations * c * folds or len(all_refit) < slots:
                 raise Error("member ABI: a halving search given a RandomStream drew seeds for "

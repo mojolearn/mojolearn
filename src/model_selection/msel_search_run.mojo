@@ -137,8 +137,9 @@ from core.member_class_weight import member_cw_subset
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
-    META_PARAM_RENEW_FROZEN_Y, META_SEARCH_CLASSIFIER,
+    META_PARAM_RENEW_FROZEN_Y, META_SEARCH_CLASSIFIER, meta_kept_tell, meta_kept_narrow,
 )
+from model_selection.msel_helpers_calls import msel_class_counts_lists, msel_place_i32
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
     member_notices_take, member_notice_add, MEMBER_NOTICE_FOLD_LACKING, MEMBER_LACKING_STRATIFY,
@@ -264,6 +265,16 @@ struct MselSearchPlan(Movable):
     # `kept` (y's without -1) and whose fit does read y: each unit and the refit are handed it in codes of those classes,
     # -1 for a row of the label -1 (`_own_codes`), while the folds and the scorers read -1 as the class y holds.
     var semi: Bool
+    # Lane w974: the candidates that hand y on to an estimator that asks where the label -1 stands among its classes (another
+    # search, a calibration, a MultiOutputClassifier over one): `told[c]` 1 for each, none when y holds no -1; `told_kept`
+    # says where, one list an output of y (core/meta_words.mojo `meta_unlabelled_kept`), and every fold's fit and the refit
+    # are told it for their own rows. `told_ends`: the codes leave -1 out (it is the code -1), as those of `semi` do.
+    var told: List[UInt8]
+    var told_kept: List[List[Int]]
+    var told_ends: Bool
+    # Lane w974: this column's row steps (model_selection/msel_entry_table.mojo layout V5): the folds' classes. A search over
+    # class codes needs it.
+    var steps_entry: EntryRef
     var n_splits: Int
     var scoring: Int
     var metric: MetricRoute
@@ -386,6 +397,10 @@ struct MselSearchPlan(Movable):
         self.classes = classes
         self.kept = List[Int32]()
         self.semi = False
+        self.told = List[UInt8]()
+        self.told_kept = List[List[Int]]()
+        self.told_ends = False
+        self.steps_entry = entry_ref_unresolved()
         self.n_splits = n_splits
         self.scoring = SEARCH_SCORE_MEMBER
         self.metric = metric
@@ -1108,7 +1123,7 @@ def _note_kept(plan: MselSearchPlan):
         _IntP(unsafe_from_address=plan.kept_at)[0] = plan.pin
 
 
-def _rows_copied(rows: Int, count: Int) -> List[Int32]:
+def msel_rows_copied(rows: Int, count: Int) -> List[Int32]:
     """The `count` int32 row numbers at `rows` as a list of their own: one block copy. Once per fold side per fit."""
     var own = List[Int32](length=count, fill=Int32(0))
     if count > 0:
@@ -1246,32 +1261,76 @@ def _place_response(src: Int, src_dtype: Int, cols: Int, count: Int, rows: Int, 
                 df[at + to] = value
 
 
-def _held_codes(codes: Int, rows: Int, count: Int, k: Int) -> List[Int32]:
-    """The classes the `count` int32 rows `rows` of the codes at `codes`
-    hold, ascending (empty when they hold all `k`)."""
-    return _held_codes_col(codes, rows, count, k, 1, 0)
+def _fold_classes(plan: MselSearchPlan, codes: Int, ks: List[Int], tr_at: List[Int], tr_n: List[Int],
+                  mut held: List[List[Int32]], mut unlabelled: List[Bool]) raises:
+    """Per fold and output (output j of fold f at f * len(ks) + j) the classes that the fold's train rows hold among the
+    ks[j] of the int32 codes at `codes` (the search's rows x len(ks)), ascending, or no word when they hold them all, and
+    whether a row has none (the code -1). One step on this column for all the folds and outputs, once per search RUN."""
+    var width = len(ks)
+    var used = len(tr_at)
+    var most = 1
+    for j in range(width):  # small-loop(the outputs)
+        most = max(most, ks[j])
+    var lists = List[Int](capacity=2 * used)
+    for f in range(used):  # small-loop(the folds)
+        lists.append(tr_at[f])
+        lists.append(tr_n[f])
+    var counts = List[Int32]()
+    msel_class_counts_lists(plan.steps_entry, codes, plan.rows, width, most, lists, counts)
+    held = List[List[Int32]](capacity=used * width)
+    unlabelled = List[Bool](capacity=used * width)
+    for u in range(used * width):  # small-loop(the folds' outputs: a few words each)
+        var k = ks[u % width]
+        var at = u * (most + 1)
+        var present = List[Int32]()
+        for c in range(k):  # small-loop(the output's classes)
+            if counts[at + 1 + c] != Int32(0):
+                present.append(Int32(c))
+        if len(present) == k:
+            present = List[Int32]()
+        held.append(present^)
+        unlabelled.append(counts[at] != Int32(0))
 
 
-def _held_codes_col(codes: Int, rows: Int, count: Int, k: Int, width: Int, column: Int) -> List[Int32]:
-    """`_held_codes` of output `column` of rows x `width` codes (lane
-    mf-tail5: a multi-output classifier's folds, each output on its own; one
-    body for both)."""
-    var seen = List[UInt8](length=max(k, 1), fill=UInt8(0))
-    var y = _I32P(unsafe_from_address=codes)
-    var r = _I32P(unsafe_from_address=rows)
-    var found = 0
-    for i in range(count):  # native data loop (one host task's fold; stops when every class is seen)
-        var c = Int(y[Int(r[i]) * width + column])
-        if c >= 0 and c < k and seen[c] == UInt8(0):
-            seen[c] = UInt8(1)
-            found += 1
-            if found == k:
-                return List[Int32]()
-    var held = List[Int32]()
-    for c in range(k):  # small-loop(the classes)
-        if seen[c] != UInt8(0):
-            held.append(Int32(c))
-    return held^
+def _fold_recoded(plan: MselSearchPlan, codes: Int, ks: List[Int], held: List[List[Int32]],
+                  mut block: List[Int32]) raises -> List[Int]:
+    """Per fold the address in `block` of the search's codes (rows x len(ks)) numbered by the classes the fold's train rows
+    hold in each output (`_fold_classes`), a row of no class -1 as before; 0 for a fold that lacks none. One step on this
+    column for every lacking fold, once per search RUN that has one."""
+    var width = len(ks)
+    var used = len(held) // width
+    var most = 1
+    for j in range(width):  # small-loop(the outputs)
+        most = max(most, ks[j])
+    var at = List[Int](length=used, fill=0)
+    var lacking = List[Int]()
+    for f in range(used):  # small-loop(the folds)
+        var lacks = False
+        for j in range(width):  # small-loop(the outputs)
+            lacks = lacks or len(held[f * width + j]) > 0
+        if lacks:
+            lacking.append(f)
+    if len(lacking) == 0:
+        return at^
+    # (a class the fold lacks takes the code 0, as its rows, which are test rows, are read by no fit)
+    var tables = List[Int32](length=len(lacking) * width * (most + 1), fill=Int32(0))
+    for i in range(len(lacking)):  # small-loop(the lacking folds)
+        for j in range(width):  # small-loop(the outputs)
+            var first = (i * width + j) * (most + 1)
+            ref own = held[lacking[i] * width + j]
+            tables[first] = Int32(-1)
+            for c in range(ks[j] if len(own) == 0 else 0):  # small-loop(an output that lacks no class)
+                tables[first + 1 + c] = Int32(c)
+            for c in range(len(own)):  # small-loop(the classes the fold holds)
+                tables[first + 1 + Int(own[c])] = Int32(c)
+    var n = plan.rows
+    block = List[Int32](length=max(len(lacking) * n * width, 1), fill=Int32(0))
+    _ = msel_place_i32(plan.steps_entry, Int(tables.unsafe_ptr()), most + 1, codes, n, Int(block.unsafe_ptr()), len(lacking),
+                       width)
+    _ = len(tables)  # read through its address by the step
+    for i in range(len(lacking)):  # small-loop(the lacking folds)
+        at[lacking[i]] = Int(block.unsafe_ptr()) + 4 * i * n * width
+    return at^
 
 
 def _own_codes(glue: EntryRef, codes: Int, n: Int, kept: List[Int32], classes: Int) raises -> List[Int32]:
@@ -1481,8 +1540,8 @@ def msel_search_int_folds(plan: MselSearchPlan, mut train: List[List[Int32]], mu
     for f in range(used):  # driver-loop: over the cv folds (their rows, copied once per fit)
         var c = Int(fold_counts[f])
         var at = Int(fold_rows.unsafe_ptr()) + 4 * f * n
-        var tr = _rows_copied(at, n - c)
-        var te = _rows_copied(at + 4 * (n - c), c)
+        var tr = msel_rows_copied(at, n - c)
+        var te = msel_rows_copied(at + 4 * (n - c), c)
         train.append(tr^)
         test.append(te^)
     _ = len(fold_rows)  # read through its address by the copies
@@ -1577,8 +1636,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var sides = 2 if plan.return_train and not responding else 1
     if plan.indices:
         for f in range(used):  # driver-loop: over the folds (their rows, copied once for the caller)
-            res.fold_train.append(_rows_copied(tr_at[f], tr_n[f]))
-            res.fold_test.append(_rows_copied(te_at[f], te_n[f]))
+            res.fold_train.append(msel_rows_copied(tr_at[f], tr_n[f]))
+            res.fold_test.append(msel_rows_copied(te_at[f], te_n[f]))
     # The scorers (resolved once) and the member responses they read: each
     # distinct response is asked once per unit and side.
     var member_score = len(codes) == 1 and codes[0] == SCORER_MEMBER and not responding
@@ -1679,10 +1738,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     if y_free and (classifier or not (member_score or responding or refusals_only)):
         raise Error("member ABI: a search without a target is scored by the member's own score")
     # THE FOLDS THAT LACK A CLASS (lane mf-msel5b): per fold, the classes its
-    # train rows hold when they are not all k (one pass over its train codes
-    # each, across the host cores: the class-cover pass the member set made,
-    # which `skip_lacking` now leaves out), and its train codes re-coded onto
-    # them (the fold's fit sees only its own classes, as the estimator's own
+    # train rows hold when they are not all k (one step on this column for
+    # every fold: the class-cover pass the member set made, which
+    # `skip_lacking` now leaves out), and its codes re-coded onto them (one
+    # step for every lacking fold; the fold's fit sees only its own classes, as the estimator's own
     # fit on those rows does). A lacking fold's responses are mapped back to
     # the classes (`_place_response`, or the codes of a predict a label
     # scorer reads); a scorer reading probabilities or decisions, or the
@@ -1690,7 +1749,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # columns (lane mf-kmeans5: `_fold_view_side`; a classifier's own score
     # as `ClassifierMixin.score`, the accuracy of its predict).
     var fold_held = List[List[Int32]]()
-    var fold_codes = List[List[Int32]]()
+    var fold_codes = List[Int]()  # per fold the address of its re-coded codes in `fold_block`, 0 where it lacks none
+    var fold_block = List[Int32]()
+    var unlabelled = List[Bool]()  # per fold (and output): some train row has the code -1
     var any_lacking = False
     # what each unit's fit and the refit are given: every class and y, or a frozen classifier's own (`MselSearchPlan.kept`,
     # lane w941a: its count, and codes that no fit reads)
@@ -1722,37 +1783,13 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             keeps = msel_keeps_classes(plan.plans[c])
             if not keeps:
                 break
-        for _ in range(used):  # small-loop(one held list per fold)
-            fold_held.append(List[Int32]())
-            fold_codes.append(List[Int32]())
-        var held_at = Int(fold_held.unsafe_ptr())
-        var fold_codes_at = Int(fold_codes.unsafe_ptr())
-        var tr_at_at = Int(tr_at.unsafe_ptr())
-        var tr_n_at = Int(tr_n.unsafe_ptr())
-        var codes_y = fit_y
-
-        def _mark(f: Int) {imm held_at, imm fold_codes_at, imm tr_at_at, imm tr_n_at, imm codes_y, imm fit_k, imm n}:
-            # One fold per task: its own held list and re-coded codes only.
-            var rows = _IntP(unsafe_from_address=tr_at_at)[f]
-            var count = _IntP(unsafe_from_address=tr_n_at)[f]
-            var held = _held_codes(codes_y, rows, count, fit_k)
-            if len(held) == 0:
-                return
-            var to = List[Int32](length=fit_k + 1, fill=Int32(0))
-            to[0] = Int32(-1)  # (a row of no class keeps the code -1: `MselSearchPlan.semi`)
-            for j in range(len(held)):  # small-loop(the fold's held classes)
-                to[Int(held[j]) + 1] = Int32(j)
-            var recoded = List[Int32](length=max(n, 1), fill=Int32(0))
-            var src = _I32P(unsafe_from_address=codes_y)
-            var r = _I32P(unsafe_from_address=rows)
-            for i in range(count):  # native data loop (one host task's fold: their fold codes)
-                var row = Int(r[i])
-                recoded[row] = to[Int(src[row]) + 1]
-            MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=fold_codes_at)[f] = recoded^
-            MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=held_at)[f] = held^
-
-        if not keeps:  # (else every list stays empty: no fold is re-coded, and the set makes no cover pass)
-            host_parallelize(_mark, used, 4 * used * n)  # a fold: its train rows read twice, n words cleared
+        if keeps:  # (every list empty: no fold is re-coded, and the set makes no cover pass)
+            for _ in range(used):  # small-loop(one held list per fold)
+                fold_held.append(List[Int32]())
+                fold_codes.append(0)
+        else:
+            _fold_classes(plan, fit_y, [fit_k], tr_at, tr_n, fold_held, unlabelled)
+            fold_codes = _fold_recoded(plan, fit_y, [fit_k], fold_held, fold_block)
         for f in range(used):  # small-loop(the folds' lacking marks)
             if len(fold_held[f]) > 0:
                 any_lacking = True
@@ -1764,68 +1801,38 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # A MULTI-OUTPUT CLASSIFIER'S FOLDS THAT LACK A CLASS (lane mf-tail5): per
     # fold and output the classes its train rows hold when they are not all
     # of that output's (`mheld[f * y_cols + j]`; empty: every class), and per
-    # lacking fold its train codes re-coded output by output (`mcodes[f]`,
-    # rows x outputs) with each output's fold class count (`mcounts[f]`): the
+    # lacking fold its codes re-coded output by output (rows x outputs at
+    # `mcodes[f]`; 0: the fold lacks none), each output's fold class count the
+    # length of its held list: the
     # fold's MultiOutputClassifier fits each output's estimator on that
-    # output's own classes, as scikit-learn's does. One task per fold.
+    # output's own classes, as scikit-learn's does.
     var mheld = List[List[Int32]]()
-    var mcodes = List[List[Int32]]()
-    var mcounts = List[List[Int]]()
+    var mcodes = List[Int]()
     var multi_lacking = False
     if multi_cls and not y_free and plan.prefit == 0:
-        for _ in range(used * y_cols):  # small-loop(one held list per fold and output)
-            mheld.append(List[Int32]())
-        for _ in range(used):  # small-loop(one block and one count list per fold)
-            mcodes.append(List[Int32]())
-            mcounts.append(List[Int]())
-        var mheld_at = Int(mheld.unsafe_ptr())
-        var mcodes_at = Int(mcodes.unsafe_ptr())
-        var mcounts_at = Int(mcounts.unsafe_ptr())
-        var counts_at = Int(plan.class_counts.unsafe_ptr())
-        var mtr_at = Int(tr_at.unsafe_ptr())
-        var mtr_n = Int(tr_n.unsafe_ptr())
-        var mcodes_y = plan.y
-
-        def _mark_multi(f: Int) {imm mheld_at, imm mcodes_at, imm mcounts_at, imm counts_at, imm mtr_at, imm mtr_n,
-                                 imm mcodes_y, imm y_cols, imm n}:
-            var rows = _IntP(unsafe_from_address=mtr_at)[f]
-            var count = _IntP(unsafe_from_address=mtr_n)[f]
-            var ks = _IntP(unsafe_from_address=counts_at)
-            var lists = MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=mheld_at)
-            var lacking = False
-            for j in range(y_cols):  # small-loop(the outputs)
-                var held = _held_codes_col(mcodes_y, rows, count, ks[j], y_cols, j)
-                if len(held) > 0:
-                    lacking = True
-                lists[f * y_cols + j] = held^
-            if not lacking:
-                return
-            var block = List[Int32](length=max(n * y_cols, 1), fill=Int32(0))
-            var fold_counts = List[Int](length=y_cols, fill=0)
-            var src = _I32P(unsafe_from_address=mcodes_y)
-            var r = _I32P(unsafe_from_address=rows)
-            for j in range(y_cols):  # small-loop(the outputs: each re-coded onto its own held classes)
-                var m = len(lists[f * y_cols + j])
-                fold_counts[j] = m if m > 0 else ks[j]
-                var to = List[Int32](length=ks[j] + 1, fill=Int32(-1))  # (first: a row of no class of output j, code -1)
-                for c in range(ks[j]):  # small-loop(output j's classes)
-                    to[c + 1] = Int32(c)
-                for c in range(m):  # small-loop(output j's held classes)
-                    to[Int(lists[f * y_cols + j][c]) + 1] = Int32(c)
-                for i in range(count):  # native data loop (one host task's fold: output j's fold codes)
-                    var row = Int(r[i])
-                    block[row * y_cols + j] = to[Int(src[row * y_cols + j]) + 1]
-            MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=mcodes_at)[f] = block^
-            MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=mcounts_at)[f] = fold_counts^
-
-        host_parallelize(_mark_multi, used, 4 * used * n * y_cols)  # the same an output
+        _fold_classes(plan, plan.y, plan.class_counts, tr_at, tr_n, mheld, unlabelled)
+        mcodes = _fold_recoded(plan, plan.y, plan.class_counts, mheld, fold_block)
         for f in range(used):  # small-loop(the folds' lacking marks)
-            if len(mcodes[f]) > 0:
+            if mcodes[f] != 0:
                 multi_lacking = True
+    # WHERE THE LABEL -1 STANDS AMONG EACH FOLD'S CLASSES (`MselSearchPlan.told`): a few words a fold and output
+    var fold_kepts = List[List[List[Int]]]()
+    var tells = len(plan.told) > 0 and plan.prefit == 0
+    if tells and (len(plan.told) != m or len(plan.told_kept) != y_cols or len(unlabelled) != used * y_cols):
+        raise Error("member ABI: a search whose candidates ask where the label -1 stands is told it for every output")
+    for f in range(used if tells else 0):  # small-loop(the folds)
+        var kepts = List[List[Int]]()
+        for j in range(y_cols):  # small-loop(the outputs)
+            var u = f * y_cols + j
+            if multi_cls:
+                kepts.append(meta_kept_narrow(plan.told_kept[j], mheld[u], plan.told_ends, unlabelled[u]))
+            else:
+                kepts.append(meta_kept_narrow(plan.told_kept[j], fold_held[u], plan.told_ends, unlabelled[u]))
+        fold_kepts.append(kepts^)
     var mheld_list = Int(mheld.unsafe_ptr()) if multi_lacking else 0
     var mlack = List[UInt8](length=max(used, 1), fill=UInt8(0))
     for f in range(len(mcodes)):  # small-loop(the folds' lacking marks, one byte each)
-        if len(mcodes[f]) > 0:
+        if mcodes[f] != 0:
             mlack[f] = UInt8(1)
     var mlack_at = Int(mlack.unsafe_ptr())
     var dst_counts = plan.class_counts.copy()
@@ -2092,12 +2099,16 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 p.classes = len(fold_held[f])
                 member_cw_subset(p, fold_held[f])
                 member_plan_label_one_narrow(p, fold_held[f])  # lane w708c: a RidgeClassifierCV's `scoring`
-                target = Int(fold_codes[f].unsafe_ptr())
-            if f < len(mcodes) and len(mcodes[f]) > 0:
+                target = fold_codes[f]
+            if f < len(mcodes) and mcodes[f] != 0:
                 # a multi-output fold lacking a class in some output (lane
                 # mf-tail5): each output's own classes and re-coded codes
-                p.class_counts = mcounts[f].copy()
-                target = Int(mcodes[f].unsafe_ptr())
+                for j in range(y_cols):  # small-loop(the outputs)
+                    if len(mheld[f * y_cols + j]) > 0:
+                        p.class_counts[j] = len(mheld[f * y_cols + j])
+                target = mcodes[f]
+            if tells and plan.told[c] != UInt8(0):
+                meta_kept_tell(p, fold_kepts[f])  # (after the seeds: they stay behind these words)
             var mask = plan.masks[c]
             if (mask & MEMBER_GIL_FREE) == 0:
                 all_free = False
@@ -2487,13 +2498,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(x_at)
     _ = len(side_start)
     _ = len(fold_held)  # the folds' held classes and re-coded codes, read by every wave above
-    _ = len(fold_codes)
+    _ = len(fold_block)
     _ = len(unread)
     _ = len(score_held)
     _ = len(own_codes)  # read through `score_y` and `fit_y` by every wave above
-    _ = len(mheld)  # (lane mf-tail5) the multi-output folds' held classes, codes and counts, read by every wave
-    _ = len(mcodes)
-    _ = len(mcounts)
+    _ = len(mheld)  # (lane mf-tail5) the multi-output folds' held classes, read by every wave
     _ = len(mlack)
     _ = len(dst_counts)
     _ = len(held_addr)
@@ -2563,6 +2572,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var best = plan.plans[res.best].copy()
         if res.best < len(plan.seeded_refit):
             plan.seeded_refit[res.best].apply(best)  # THE SEED OF EVERY FIT: the refit's, drawn after every fold's
+        if tells and plan.told[res.best] != UInt8(0):
+            meta_kept_tell(best, plan.told_kept)  # (every row: where -1 stands among y's own classes)
         best.classes = fit_k
         best.class_counts = plan.class_counts.copy()
         var mask = plan.masks[res.best]
