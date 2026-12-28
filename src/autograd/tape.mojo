@@ -1073,6 +1073,45 @@ struct Tape(Movable):
                 self._version[j] += 1
         return views^
 
+    def written_by_steps(mut self, leaves: List[Int], lengths: List[Int]):
+        """Lane w1059: leaf node leaves[r]'s words were written in place (an optimizer's step) when this graph held
+        lengths[r] nodes: the version of every node of that time that reads those words, or keeps a copy of them (a
+        view's), moves, and each is stamped with that length, so that `_stale_find` answers what it would had the
+        write been told at once. ONE walk over the graph's nodes for all the writes together (structure, never data),
+        made by a session before a backward that follows a step of the same graph (autograd/ops_api.mojo
+        `OpsSession._settle_steps`), never by the step. A node recorded after a write reads the new words and does not
+        move by it. Nothing is launched: a view that keeps a copy of a parameter's words keeps it, and the nodes that
+        read that copy after the step differentiate at the words they read."""
+        var count = len(self._nodes)
+        while len(self._written_at) < count:  # driver-loop: over graph nodes (a graph's first write only)
+            self._written_at.append(0)
+            self._version.append(0)
+        var bases = List[Int](capacity=len(leaves))
+        var counts = List[Int](capacity=len(leaves))
+        var stamps = lengths.copy()
+        for r in range(len(leaves)):  # driver-loop: over the written parameters
+            bases.append(Int(self._nodes[leaves[r]].value))
+            counts.append(self._nodes[leaves[r]].rows * self._nodes[leaves[r]].cols)
+        for j in range(count):  # driver-loop: over graph nodes, creation order (a view comes after its source)
+            var n = self._nodes[j]
+            var words = n.rows * n.cols
+            var copies = self._strided_view(n) or self._slab_piece(n) or self._expansion(n)
+            for r in range(len(bases)):  # driver-loop: over the written storages (a parameter a step, and the views met)
+                var length = stamps[r]
+                if j >= length:
+                    continue
+                var hit = _ranges_overlap(Int(n.value), words, bases[r], counts[r])
+                if not hit:
+                    if not copies or not _ranges_overlap(Int(n.saved.p0), 1, bases[r], counts[r]):
+                        continue
+                    # a view with a copy of its own: what shares that copy or views it moves too. (The range above
+                    # was taken before this append, so node j does not meet its own words.)
+                    bases.append(Int(n.value))
+                    counts.append(words)
+                    stamps.append(length)
+                self._written_at[j] = max(self._written_at[j], length)
+                self._version[j] += 1
+
     def _vjp_needs[R: BackwardRules](self, n: _Node, edge: Int, k: Int, rules: R) -> Bool:
         """Whether node n's VJP into its operand `edge` needs the value of its input k (k < 0: n's own output) as
         it was when n was recorded. The union of what PyTorch saves for the operation (torch 2.11.0, its

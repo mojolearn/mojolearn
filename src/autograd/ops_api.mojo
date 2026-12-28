@@ -587,6 +587,14 @@ struct _OpsOptState(ImplicitlyCopyable, Movable):
     var mu_prod: Float32
 
 
+@fieldwise_init
+struct _StepMark(Copyable, Movable):
+    """Lane w1059: one write of parameters in place that the recorded graph was not told of yet (`OpsSession.step`):
+    the graph's length when it ran, and the slots of the parameters it wrote."""
+    var length: Int
+    var slots: List[Int]
+
+
 struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     """One executor, one tape and the live tensors of a composition."""
     var ex: Self.E
@@ -703,9 +711,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     #: there is none). Their gradient is the dense one, word for word, so SGD and Adagrad, the optimizers PyTorch
     #: gives a sparse gradient to, make the update PyTorch's sparse form makes; the others refuse as PyTorch's do.
     var sparse_tables: List[Int]
+    #: lane w1059: AN OPTIMIZER'S STEP IS AN IN-PLACE WRITE OF ITS PARAMETERS (torch.optim's), so a second backward from
+    #: a graph that saved their values is refused. The step keeps one mark here (`_StepMark`) and walks nothing; the
+    #: marks are told to the tape, all in one walk, by the next backward of the same graph (`_settle_steps`). A loop
+    #: that resets the graph after its step drops them unread.
+    var step_marks: List[_StepMark]
 
     def __init__(out self, var ex: Self.E, record: Bool):
         self.sparse_tables = List[Int]()
+        self.step_marks = List[_StepMark]()
         self.ex = ex^
         self.tape = Tape()
         if not record:
@@ -866,6 +880,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # a freed parameter's optimizer state goes with it (its buffers
             # are returned with the freed uploads, after the queued updates)
             self._drop_states((self.generation[slot] << _SLOT_BITS) | (slot + 1))
+            if self.wants_grad[slot]:
+                self._settle_steps()  # (its slot may be another tensor's before the next backward reads the marks)
         self.live[slot] = False
         self.generation[slot] += 1
         if self.owned[slot] != 0:
@@ -1328,6 +1344,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.ckpt.clear_records()  # activation-ckpt: the records name tape storage too
         self.layer_nodes = False  # session-ops: the layer nodes were on the tape
         self.sparse_tables.clear()  # lane w995: the graph's sparse embeddings end with it
+        self.step_marks.clear()  # lane w1059: no node is left that read a stepped parameter
         for slot in range(len(self.live)):  # driver-loop: over session handles
             if not self.live[slot]:
                 continue
@@ -1411,6 +1428,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if not self.tape.is_recording():
             raise Error("ops: backward needs a recording session (Session(record=True))")
         var t = self.tensor(h)
+        self._settle_steps()
         # StepOpRules: ImportRules (RankNRules, NeuralRules plus the rank-N
         # lanes' custom tags, autograd/rankn_api.mojo, and the import
         # family's tags, autograd/import_api.mojo) plus the block step ops'
@@ -1530,6 +1548,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ops: backward needs a recording session (Session(record=True))")
         self.cbw_first_order("backward(create_graph=True)")  # nn-blocks-cbw
         var t = self.tensor(h)
+        self._settle_steps()
         backward_scalar_recorded(self.tape, self.ex, t)
 
     def backward_seed(mut self, h: Int, seed_h: Int, create_graph: Bool) raises:
@@ -1542,6 +1561,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var seed = self.tensor(seed_h)
         if not same_shape(self.shape_nd(h), self.shape_nd(seed_h)):
             raise Error("ValueError: ops: the seed must have the output's full shape")
+        self._settle_steps()
         if create_graph:
             self.cbw_first_order("create_graph=True")  # nn-blocks-cbw
             backward_recorded(self.tape, self.ex, t, seed)
@@ -1612,6 +1632,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var xs = self._wrt(hs, "hvp")
         self._same_shapes(hs, vs, "hvp")
         var t = self.tensor(loss_h)
+        self._settle_steps()
         backward_scalar_recorded(self.tape, self.ex, t)
         var gs = List[Tensor](capacity=len(xs))
         for i in range(len(xs)):  # driver-loop: over the call's input handles
@@ -1651,6 +1672,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         fa.f0 = Float32(0)
         self.ex.launch[OP_FILL](fa, oshape.count())
         var w = self.tape.variable_nd(self.ex, wbuf, oshape, True)
+        self._settle_steps()
         backward_recorded(self.tape, self.ex, t, w)
         var gs = List[Tensor](capacity=len(xs))
         for i in range(len(xs)):  # driver-loop: over the call's input handles
@@ -1930,6 +1952,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.opt_states[sis[i]].pw1 = cst.pw1
                 self.opt_states[sis[i]].pw2 = cst.pw2
                 self.opt_states[sis[i]].mu_prod = cst.mu_prod
+            self._mark_step(slots^)
             return
         for i in range(len(slots)):  # driver-loop: over the step's parameters
             var slot = slots[i]
@@ -1943,6 +1966,41 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.opt_states[si].pw1 = st.pw1
             self.opt_states[si].pw2 = st.pw2
             self.opt_states[si].mu_prod = st.mu_prod
+        self._mark_step(slots^)
+
+    def _mark_step(mut self, var slots: List[Int]):
+        """The parameters in `slots` were just written in place (lane w1059: `step_marks`): the graph's length beside
+        the list the caller built and has no more use for, moved, not copied. Once per step for all its parameters;
+        the graph is not walked."""
+        self.step_marks.append(_StepMark(len(self.tape._nodes), slots^))
+
+    def mark_fitted(mut self, hs: List[Int], trained: List[Bool]) raises:
+        """`_mark_step` for the parameters `hs` that a fit on another tape is about to train where they lie
+        (`trained`: which of them): Program.fit over a parameter of the graph this session has recorded. Once per fit,
+        before its loop, on this session's own tape; a session that records nothing has no graph to tell."""
+        if not self.tape.is_recording():
+            return
+        var slots = List[Int](capacity=len(hs))
+        for j in range(len(hs)):  # driver-loop: over the program's parameters
+            if trained[j]:
+                slots.append(self._slot(hs[j]))
+        self._mark_step(slots^)
+
+    def _settle_steps(mut self):
+        """Tell the tape of the steps marked since the last backward (`Tape.written_by_steps`: one walk over the
+        graph's nodes for every parameter of every mark). One length test for a graph that is differentiated and then
+        stepped once, the ordinary training step. Called by each backward entry of the session, on its own tape."""
+        if len(self.step_marks) == 0:
+            return
+        var leaves = List[Int]()
+        var lengths = List[Int]()
+        for m in range(len(self.step_marks)):  # driver-loop: over the steps since the last backward
+            var length = self.step_marks[m].length
+            for i in range(len(self.step_marks[m].slots)):  # driver-loop: over one step's parameters
+                leaves.append(self.tensors[self.step_marks[m].slots[i]]._index)
+                lengths.append(length)
+        self.step_marks.clear()
+        self.tape.written_by_steps(leaves, lengths)
 
     def _refuse_sparse(self, oi: Int, hs: List[Int]) raises:
         """`optimizer_refuse_sparse` (autograd/optim.mojo: torch.optim's rule)
@@ -5932,6 +5990,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.opt_states[sis[i]].pw1 = cst.pw1
                 self.opt_states[sis[i]].pw2 = cst.pw2
                 self.opt_states[sis[i]].mu_prod = cst.mu_prod
+            self._mark_step(slots^)
             return
         for i in range(len(slots)):  # driver-loop: over the step's parameters
             var slot = slots[i]
@@ -5946,6 +6005,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.opt_states[si].pw1 = st.pw1
             self.opt_states[si].pw2 = st.pw2
             self.opt_states[si].mu_prod = st.mu_prod
+        self._mark_step(slots^)
 
     def pg_groups(self, o: Int) raises -> Int:
         """The number of parameter groups of grouped optimizer o."""
@@ -6147,6 +6207,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rule READS exactly as each set a backward of this session is run with does (the custom operation's and the
         checkpoint's wrappers read every value of their one tag, which is what the sets under them answer for it).
         A diagnostic: once per tensor asked about."""
+        self._settle_steps()
         return self.tape.stale_with(t, LayerRules[StepOpRules](StepOpRules(self.steps_address())))
 
     def _cbw_op(mut self, ints: List[Int], fs: List[Float32]) raises -> Int:
