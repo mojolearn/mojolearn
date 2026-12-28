@@ -23,7 +23,7 @@ from astro.rotation_math import (
 from core.atan_d64 import datan2_words
 from core.d64_math import D64_PI
 from core.d64_words import (
-    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dge, dgt, dle, dlog, dlt, dmax, dmul, dneg, dsqrt,
+    D64, D64_HALF, D64_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dge, dgt, dle, dlog, dlt, dmax, dmul, dneg, dsqrt,
     dsub,
 )
 from core.philox import philox4x32_10
@@ -87,6 +87,9 @@ comptime RT_RIGID_MULTIPLY = 46
 comptime RT_RIGID_INVERSE = 47
 comptime RT_RIGID_APPLY = 48  # a4 inverse
 comptime RT_RIGID_POWER = 49  # a1 the exponent's place
+comptime RT_WEIGHTS = 50  # RT_ERROR the lowest negative one; RT_OWN the lowest infinite one, RT_LOCKED the highest and 1
+comptime RT_TIMES = 51  # RT_ERROR the lowest that is not below the next
+comptime RT_CLEAR = 52  # RT_LOCKED back to 0
 
 #: the words of a row of the spline's system: the block before the diagonal, the diagonal one, the one after, the right side
 comptime RT_ROW = 30
@@ -705,6 +708,18 @@ struct RotationBody(StepBody):
                 _put_v(u, q.a3 + 3 * t, m_apply(m_rows(m), v_add(x, v_neg(v))))
             else:
                 _put_v(u, q.a3 + 3 * t, v_add(m_apply(m, x), v))
+        elif STEP == RT_WEIGHTS:
+            var w = u.unsafe_load(q.a0 + t)
+            if dlt(w, D64_ZERO):
+                _ = Atomic.min(i.unsafe_offset(RT_ERROR), Int32(t))
+            if w == D64_INF:
+                _ = Atomic.min(i.unsafe_offset(RT_OWN), Int32(t))
+                _ = Atomic.max(i.unsafe_offset(RT_LOCKED), Int32(t + 1))
+        elif STEP == RT_TIMES:
+            if not dlt(u.unsafe_load(q.a0 + t), u.unsafe_load(q.a0 + t + 1)):
+                _ = Atomic.min(i.unsafe_offset(RT_ERROR), Int32(t))
+        elif STEP == RT_CLEAR:
+            i.unsafe_store(RT_LOCKED, Int32(0))
         else:
             comptime assert STEP == RT_RIGID_POWER
             var m = _m(u, q.a0 + 16 * t, 4)
