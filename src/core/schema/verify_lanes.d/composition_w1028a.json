@@ -98,6 +98,15 @@
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [0.0]}]},
              {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "shape": [6, 2], "data": [0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0]}, {"key": "sample_weight", "dtype": "F32", "shape": [6], "data": [1.0, 1.0, 1.5, 1.0, 3.0, 1.0]}]}]},
 
+  {"lane": "identity.w1028a.unseen-labels-in-a-pipeline", "profile": "identity",
+   "note": "Pipeline([('clf', LogisticRegressionCV(Cs=[1], cv=2, fit_intercept=False, scoring='neg_mean_squared_error'))]) fitted on x = 1, 1, 3, 3 with the labels 2, 2, 5, 5, then score of those rows against 2, 5, 5, 7.",
+   "expect": {"values": [-3.25], "atol": 1e-12},
+   "expect_source": "scikit-learn 1.9.1 pipeline.py: score is the last step's, whose scorer is its own. Every row is answered 5 (identity.w999.logcv-regression-scorer), so the misses 3, 0, 0, -2 square to 13 over four rows. 7 is a label the fit did not see. Fault arm w1028a-unseen-labels-untold: REFUSED: WRONG.",
+   "estimator": "Pipeline", "make": [{"estimator": "LogisticRegressionCV", "construct": {"Cs": [1.0], "cv": 2, "fit_intercept": false, "scoring": "neg_mean_squared_error"}}],
+   "refs": {"steps": {"names": ["clf"], "makes": [0]}}, "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [1.0, 1.0, 3.0, 3.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [2, 2, 5, 5]}]},
+             {"method": "score", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [1.0, 1.0, 3.0, 3.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [2, 5, 5, 7]}]}]},
+
   {"lane": "identity.w1028a.dictionary-step", "profile": "identity",
    "note": "Pipeline([('atoms', DictionaryLearning(n_components=1, max_iter=10)), ('line', LinearRegression())]) (alpha 1, fit_algorithm 'lars', transform_algorithm 'omp') fitted on 3, -2 with y = 5, -4, then predict of 3 and -2.",
    "expect": {"values": [8.0, -7.0], "atol": 1e-3},

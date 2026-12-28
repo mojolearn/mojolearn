@@ -782,6 +782,7 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
                 inner.x_text = call.x_text
                 inner.x_text_info = call.x_text_info
             inner.y = call.y
+            inner.labels_told = call.labels_told  # (a score's: the numbers of labels the fit did not see)
             inner.weights = call.weights
             inner.dst = call.dst
             if operation == MEMBER_OP_SCORE and call.classes > classes:
