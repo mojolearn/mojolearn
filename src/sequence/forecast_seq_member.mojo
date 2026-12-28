@@ -26,8 +26,10 @@ ROUTE SLOTS (filled by providers/python/member_forecast_seq_boundary_door.mojo):
     `route.entry`, the door's `route.glue`).
 
 MEMBER_OP_NEW parameters (Float64 words):
-  ETS, 14 words: [0] kind 1; [1] season_length m; [2] error (0 A, 1 M);
-  [3] trend (0 N, 1 A); [4] season of the spec (0 N, 1 A, 2 M); [5] damped
+  ETS, 14 words: [0] kind 1; [1] season_length m; [2] error (0 A, 1 M,
+  2 Z); [3] trend (0 N, 1 A, 2 M, 3 Z; 4 more: damped and undamped both tried);
+  [4] season of the spec (0 N, 1 A, 2 M, 3 Z); with a Z, both or a trend M each
+  series keeps a model of its own (sequence/ets_forms.mojo); [5] damped
   (0 / 1); [6] fixed-setting mask (1 alpha, 2 beta, 4 phi, 8 gamma); [7]
   alpha; [8] beta; [9] phi; [10] gamma (0 when free); [11] 1: the FAST
   stop is set (`_fast_stall`); [12] its iteration word; [13] its relative
@@ -155,10 +157,14 @@ from sequence.xseq_forecast_run import (
     forecast_run_theta_check_n, forecast_run_theta, forecast_run_theta_forecast, forecast_run_ets_check_n,
     forecast_run_ets_season, forecast_run_ets_needs_positive, forecast_run_ets_check_positive,
     forecast_run_ets_check_tiny, forecast_run_ets_check_counts, forecast_run_ets, forecast_run_letter,
-    forecast_run_theta_codes, forecast_run_ets_forecast,
+    forecast_run_theta_codes, forecast_run_ets_forecast, forecast_run_ets_forms, forecast_run_ets_check_short,
 )
 # task T17: the ETS Calc body's keep variant (the fitted values of the last predict's fit)
 from sequence.ets import ets_final_width, ets_fitted
+from sequence.ets_forms import (
+    ETS_AUTO_DAMPED, ETS_INFO_FORM, ETS_TREND_M, ets_candidates, ets_form, ets_form_error, ets_form_season,
+    ets_form_trend,
+)
 from sequence.ops import FP
 # prediction intervals and fitted values: the results' shapes, the level words, the two glue operations
 from core.entry_table import entry_ref_call
@@ -356,20 +362,60 @@ def _ets_spec(w: _F64P) raises -> String:
         + forecast_run_letter("NAM", Int(w[unsafe_offset=4])))
 
 
+def _ets_forms(slot: _SlotP) -> Bool:
+    """Whether each series of this ETS keeps a model of its own (sequence/ets_forms.mojo): a letter is Z, damped is None,
+    or the trend is multiplicative (one model, run by the same operations)."""
+    return slot[].words[2] == 2.0 or slot[].words[3] >= 2.0 or slot[].words[4] == 3.0
+
+
+def _ets_candidates(slot: _SlotP, n: Int, letter: Int) -> List[Int]:
+    """The models the letters admit for series of n observations, the season's letter as the fit keeps it."""
+    var trend = Int(slot[].words[3])
+    var both = trend >= 4  # sequence/forecast_seq_admit.mojo: 4 more for damped None
+    return ets_candidates(Int(slot[].words[2]), trend - 4 if both else trend, letter,
+                          ETS_AUTO_DAMPED if both else Int(slot[].words[5]), n, Int(slot[].words[1]) if letter != 0 else 1)
+
+
+def _ets_check_positive(series: Int, size: Int) raises:
+    var words = _F32P(unsafe_from_address=series)
+    var positive = host_all_finite_f32(words, size)
+    if positive:
+        positive = family_min_f32(words, size) > 0.0
+    forecast_run_ets_check_positive(positive)
+
+
+def _ets_forms_checks(slot: _SlotP, series: Int, n: Int, size: Int) raises -> Int:
+    """`_ets_checks` where each series keeps a model of its own, in the order of statsforecast's `ets_f`: the season's
+    letter kept (0 N, 1 A, 2 M, 3 chosen for each series; N for a period of 1 or a series no longer than a period), a
+    letter that needs positive data, the shortest series, and a model at least that the series can estimate."""
+    forecast_run_ets_check_n(n)
+    var m = Int(slot[].words[1])
+    var letter = Int(slot[].words[4]) if m > 1 and n > m else 0
+    var trend = Int(slot[].words[3]) % 4
+    if slot[].words[2] == 1.0 or trend == ETS_TREND_M or letter == 2:
+        _ets_check_positive(series, size)
+    var known = 2 + (2 if trend == 1 or trend == ETS_TREND_M else 0) + (2 if letter == 1 or letter == 2 else 0)
+    if slot[].words[3] < 4.0 and slot[].words[5] != 0.0:
+        known += 1
+    forecast_run_ets_check_short(n, known)
+    if len(_ets_candidates(slot, n, letter)) == 0:
+        raise Error("ValueError: ETS: no model able to be fitted (" + String(n) + " observations a series are too few for "
+            + "every model the letters allow)")
+    return letter
+
+
 def _ets_checks(slot: _SlotP, series: Int, n: Int, size: Int) raises -> Int:
     """The estimator's ETS fit checks on the series given (series-major words at `series`), in its order;
     returns the season letter the fit keeps (0 N, 1 A, 2 M)."""
+    if _ets_forms(slot):
+        return _ets_forms_checks(slot, series, n, size)
     forecast_run_ets_check_n(n)
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var spec = _ets_spec(w)
     var m = Int(w[unsafe_offset=1])
     var s = forecast_run_ets_season(spec, n, m)
     if forecast_run_ets_needs_positive(spec, s):
-        var words = _F32P(unsafe_from_address=series)
-        var positive = host_all_finite_f32(words, size)
-        if positive:
-            positive = family_min_f32(words, size) > 0.0
-        forecast_run_ets_check_positive(positive)
+        _ets_check_positive(series, size)
     var damped = w[unsafe_offset=5] != 0.0
     forecast_run_ets_check_tiny(spec, s, n, damped)
     var mask = Int(w[unsafe_offset=6])
@@ -532,6 +578,9 @@ def _interval_levels(slot: _SlotP, call: _CallP, method: String, at: Int, letter
         raise Error("ValueError: " + who + ": Forbidden model combination: additive errors with a multiplicative "
             + "season have no forecast variance in closed form; fit the model with multiplicative errors ('M' first) "
             + "to ask its intervals")
+    if slot[].kind == _KIND_ETS and len(levels) > 0 and Int(slot[].words[3]) % 4 == ETS_TREND_M:
+        raise Error("NotImplementedError: " + who + ": a multiplicative trend has no forecast variance in closed form; "
+            + "ask the point forecasts, or fit an additive trend to ask intervals")
     return levels^
 
 
@@ -587,7 +636,7 @@ def _interval(slot: _SlotP, call: _CallP, method: String, at: Int, fitted: Bool)
             addresses.append(Int(states.unsafe_ptr()))
             addresses.append(Int(last.unsafe_ptr()))
             words.append(Int(slot[].words[2]))
-            words.append(Int(slot[].words[3]))
+            words.append(_ets_trend_word(slot))
             words.append(slot[].letter)
         _ = entry_ref_call(call[].route.entry, XS_ETS_INTERVAL if ets else XS_THETA_INTERVAL, addresses, words,
                            List[Float64]())
@@ -645,13 +694,17 @@ def _ets_run(slot: _SlotP, call: _CallP, h: Int) raises:
         slot[].states = states^
         slot[].last_states = last^
     else:
-        var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
         forecast = List[Float32](length=slot[].batch * steps, fill=0.0)
         forecast_run_ets_forecast(call[].route.entry, Int(slot[].last_states.unsafe_ptr()),
-            Int(slot[].info.unsafe_ptr()), Int(forecast.unsafe_ptr()), slot[].batch, steps, Int(w[unsafe_offset=3]), slot[].letter,
+            Int(slot[].info.unsafe_ptr()), Int(forecast.unsafe_ptr()), slot[].batch, steps, _ets_trend_word(slot), slot[].letter,
             _ets_states_m(slot))
     slot[].forecast = forecast^
     slot[].forecast_h = steps
+
+
+def _ets_trend_word(slot: _SlotP) -> Int:
+    """The trend the forecast and the interval operations are told: 0 N, 1 A, 3 each series its own model."""
+    return 3 if _ets_forms(slot) else Int(slot[].words[3])
 
 
 def _ets_states_m(slot: _SlotP) -> Int:
@@ -671,6 +724,16 @@ def _ets_full(slot: _SlotP, call: _CallP, h: Int, mut forecast: List[Float32], m
     info = List[Float32](length=batch * _ETS_INFO, fill=0.0)
     states = List[Float32](length=batch * m, fill=0.0)
     last = List[Float32](length=batch * ets_final_width(m), fill=0.0)
+    if _ets_forms(slot):
+        var settings: List[Float64] = [w[unsafe_offset=7], w[unsafe_offset=8], w[unsafe_offset=9], w[unsafe_offset=10]]
+        var stop = -1
+        if w[unsafe_offset=11] != 0.0:
+            stop = Int(w[unsafe_offset=12])
+            settings.append(w[unsafe_offset=13])
+        forecast_run_ets_forms(call[].route.entry, _series_addr(slot), Int(forecast.unsafe_ptr()), Int(info.unsafe_ptr()),
+            Int(states.unsafe_ptr()), Int(last.unsafe_ptr()), batch, slot[].n, h, Int(w[unsafe_offset=6]), m, stop,
+            _ets_candidates(slot, slot[].n, slot[].letter), settings)
+        return
     var words: List[Int] = [batch, slot[].n, h, Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), Int(w[unsafe_offset=5]), Int(w[unsafe_offset=6]), slot[].letter, m]
     var floats: List[Float64] = [w[unsafe_offset=7], w[unsafe_offset=8], w[unsafe_offset=9], w[unsafe_offset=10]]
     if w[unsafe_offset=11] != 0.0:
@@ -818,6 +881,63 @@ def _publish(slot: _SlotP, call: _CallP, major: Bool, h: Int, stored_h: Int, for
                       count=slot[].batch * _ets_states_m(slot))
 
 
+def _ets_pair_rows[FORMS: Bool](slot: _SlotP, dst: _F32P, y: _F32P, info: _F32P, states: _F32P):
+    """`_ets_pair_block`'s rows: every series' one-step forecasts, then its residuals, at its info row and initial
+    seasonal states, the series split across the host's workers. FORMS: each series' model is its info row's
+    (sequence/ets_forms.mojo); without it the one model is the state's and nothing of FORMS is compiled."""
+    var b = slot[].batch
+    var n = slot[].n
+    var count = b * n
+    var err = Int(slot[].words[2])
+    var trend = slot[].words[3] != 0.0
+    var season = slot[].letter
+    var m = _ets_states_m(slot)
+    var tasks = host_predict_task_count_work(b, count)
+    var chunk = host_predict_chunk(b, tasks)
+
+    def task(unit: Int) {imm dst, imm y, imm info, imm states, imm chunk, imm b, imm n, imm count, imm err,
+                         imm trend, imm season, imm m}:
+        var ring = List[Float32](length=m, fill=0.0)  # one series' seasonal states (once per task)
+        var r = FP(unsafe_from_address=Int(ring.unsafe_ptr()))
+        for s in range(unit * chunk, min((unit + 1) * chunk, b)):  # driver-loop: over the series of one task
+            var row = info.unsafe_offset(s * _ETS_INFO)
+            if season != 0:
+                for j in range(m):  # small-loop(one series' m seasonal states)
+                    ring[j] = states[unsafe_offset=s * m + j]
+            var series = FP(unsafe_from_address=Int(y.unsafe_offset(s * n)))
+            var fit = FP(unsafe_from_address=Int(dst.unsafe_offset(s * n)))
+            comptime if FORMS:
+                var form = Int(row[unsafe_offset=ETS_INFO_FORM])
+                var own = ets_form_season(form)
+                var width = m if own != 0 else 1
+                if ets_form_trend(form) == ETS_TREND_M:
+                    ets_fitted[True](series, n, ets_form_error(form), True, own, width, r, row[unsafe_offset=0], row[unsafe_offset=1],
+                                     row[unsafe_offset=8], row[unsafe_offset=2], row[unsafe_offset=3], row[unsafe_offset=4], fit)
+                else:
+                    ets_fitted(series, n, ets_form_error(form), ets_form_trend(form) == 1, own, width, r, row[unsafe_offset=0], row[unsafe_offset=1],
+                               row[unsafe_offset=8], row[unsafe_offset=2], row[unsafe_offset=3], row[unsafe_offset=4], fit)
+            else:
+                ets_fitted(series, n, err, trend, season, m, r, row[unsafe_offset=0], row[unsafe_offset=1],
+                           row[unsafe_offset=8], row[unsafe_offset=2], row[unsafe_offset=3], row[unsafe_offset=4], fit)
+            for t in range(n):  # native data loop (one series' observations)
+                dst[unsafe_offset=count + s * n + t] = y[unsafe_offset=s * n + t] - dst[unsafe_offset=s * n + t]  # resid: y - fittedvalues
+        _ = len(ring)  # read through `r` above (AGENTS.md part 6)
+
+    host_parallelize(task, tasks)
+
+
+def _ets_codes(slot: _SlotP) -> List[Int32]:
+    """The model each series keeps, as the form's number (sequence/ets_forms.mojo `ets_form`): its info row's word, or
+    the one model of the state. Once per EXPORT of the block."""
+    var codes = List[Int32](capacity=slot[].batch)
+    if _ets_forms(slot):
+        for s in range(slot[].batch):  # native data loop (one code per fitted series, once per export)
+            codes.append(Int32(slot[].info[s * _ETS_INFO + ETS_INFO_FORM]))
+        return codes^
+    var form = ets_form(Int(slot[].words[2]), Int(slot[].words[3]), slot[].letter, slot[].words[5] != 0.0)
+    return List[Int32](length=slot[].batch, fill=Int32(form))
+
+
 def _ets_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
     """ETS's fittedvalues_ (which 0) or resid_ (which 1), batch x n float32 (task T17: statsmodels' ETSModel results'
     fittedvalues, each step's one-step forecast, the 'fitted' of statsforecast's ETS; resid = y - fittedvalues;
@@ -859,35 +979,15 @@ def _ets_pair_block(slot: _SlotP, call: _CallP, which: Int) raises -> Int:
         var info_at = Int(own_info.unsafe_ptr())
         var states_at = Int(own_states.unsafe_ptr())
         var pair = List[Float32](length=2 * count, fill=0.0)
-        var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
-        var err = Int(w[unsafe_offset=2])
-        var trend = w[unsafe_offset=3] != 0.0
-        var season = slot[].letter
-        var m = _ets_states_m(slot)
         var dst = _F32P(unsafe_from_address=Int(pair.unsafe_ptr()))
         var y = _F32P(unsafe_from_address=_series_addr(slot))
         var info = _F32P(unsafe_from_address=info_at)
         var states = _F32P(unsafe_from_address=states_at)
         if count > 0:
-            var tasks = host_predict_task_count_work(b, count)
-            var chunk = host_predict_chunk(b, tasks)
-
-            def task(unit: Int) {imm dst, imm y, imm info, imm states, imm chunk, imm b, imm n, imm count, imm err,
-                                 imm trend, imm season, imm m}:
-                var ring = List[Float32](length=m, fill=0.0)  # one series' seasonal states (once per task)
-                var r = FP(unsafe_from_address=Int(ring.unsafe_ptr()))
-                for s in range(unit * chunk, min((unit + 1) * chunk, b)):  # driver-loop: over the series of one task
-                    var row = info.unsafe_offset(s * _ETS_INFO)
-                    if season != 0:
-                        for j in range(m):  # small-loop(one series' m seasonal states)
-                            ring[j] = states[unsafe_offset=s * m + j]
-                    ets_fitted(FP(unsafe_from_address=Int(y.unsafe_offset(s * n))), n, err, trend, season, m, r, row[unsafe_offset=0], row[unsafe_offset=1],
-                               row[unsafe_offset=8], row[unsafe_offset=2], row[unsafe_offset=3], row[unsafe_offset=4], FP(unsafe_from_address=Int(dst.unsafe_offset(s * n))))
-                    for t in range(n):  # native data loop (one series' observations)
-                        dst[unsafe_offset=count + s * n + t] = y[unsafe_offset=s * n + t] - dst[unsafe_offset=s * n + t]  # resid: y - fittedvalues
-                _ = len(ring)  # read through `r` above (AGENTS.md part 6)
-
-            host_parallelize(task, tasks)
+            if _ets_forms(slot):
+                _ets_pair_rows[True](slot, dst, y, info, states)
+            else:
+                _ets_pair_rows[False](slot, dst, y, info, states)
         _ = len(own_info)  # read through `info` / `states` above (AGENTS.md part 6)
         _ = len(own_states)
         _ = len(own_forecast)
@@ -910,7 +1010,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
             attribute = String("info_")
         elif call[].block == _BLOCK_STATES and slot[].kind == _KIND_ETS:
             attribute = String("seasonal_states_")
-        elif call[].block == _BLOCK_CODES and slot[].kind == _KIND_THETA:
+        elif call[].block == _BLOCK_CODES:
             attribute = String("model_")
         if not slot[].fitted and slot[].kind == _KIND_ETS and (call[].block == _BLOCK_FITTEDVALUES
                 or call[].block == _BLOCK_RESID):
@@ -965,7 +1065,10 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == _BLOCK_LAST and ets and slot[].info_ready:
         call[].dst = MemberMatrix(Int(slot[].last_states.unsafe_ptr()), slot[].batch,
                                   ets_final_width(_ets_states_m(slot)))
-    elif block == _BLOCK_CODES and slot[].kind == _KIND_THETA:
+    elif block == _BLOCK_CODES and ets:
+        slot[].codes = _ets_codes(slot)
+        call[].dst = MemberMatrix(Int(slot[].codes.unsafe_ptr()), slot[].batch, 1, MEMBER_I32)
+    elif block == _BLOCK_CODES:
         # The selected model of each series (module note; lane P3-M-FCST): column 4 of the info rows truncated toward
         # zero, the reading of the Python door's `model_` (`forecast_run_theta_codes`), made here once per EXPORT of
         # this block into the state's own int32 words (the view below reads them). Before a predict: refused above.
@@ -1029,8 +1132,8 @@ def _import(slot: _SlotP, call: _CallP) raises:
     if Int(slot[].scalars[1]) != slot[].batch or Int(slot[].scalars[2]) != slot[].n:
         raise Error("mojolearn: internal error (please report it): the forecaster scalars do not match the series block")
     slot[].letter = Int(slot[].scalars[3])
-    if slot[].letter < 0 or slot[].letter > 2:
-        raise Error("mojolearn: internal error (please report it): the saved forecaster's season letter is 0 N, 1 A or 2 M")
+    if slot[].letter < 0 or slot[].letter > 3:
+        raise Error("mojolearn: internal error (please report it): the saved forecaster's season letter is 0 N, 1 A, 2 M or 3 each series' own")
     slot[].pair = List[Float32]()
     var batch = slot[].batch
     slot[].info_ready = len(slot[].info) > 0
@@ -1109,8 +1212,8 @@ def _new(call: _CallP) raises:
         count = _ETS_WORDS
         if call[].param_count != count:
             raise Error("mojolearn: internal error (please report it): an ETS member takes fourteen parameters")
-        if (w[unsafe_offset=1] < 1.0 or (w[unsafe_offset=2] != 0.0 and w[unsafe_offset=2] != 1.0) or (w[unsafe_offset=3] != 0.0 and w[unsafe_offset=3] != 1.0) or w[unsafe_offset=4] < 0.0
-                or w[unsafe_offset=4] > 2.0 or (w[unsafe_offset=5] != 0.0 and w[unsafe_offset=5] != 1.0) or w[unsafe_offset=6] < 0.0 or w[unsafe_offset=6] > 15.0
+        if (w[unsafe_offset=1] < 1.0 or w[unsafe_offset=2] < 0.0 or w[unsafe_offset=2] > 2.0 or w[unsafe_offset=3] < 0.0 or w[unsafe_offset=3] > 7.0 or w[unsafe_offset=4] < 0.0
+                or w[unsafe_offset=4] > 3.0 or (w[unsafe_offset=5] != 0.0 and w[unsafe_offset=5] != 1.0) or w[unsafe_offset=6] < 0.0 or w[unsafe_offset=6] > 15.0
                 or (w[unsafe_offset=11] != 0.0 and w[unsafe_offset=11] != 1.0)):
             raise Error("mojolearn: internal error (please report it): an ETS member's season, letter, damped or mask word is out of range")
     else:
