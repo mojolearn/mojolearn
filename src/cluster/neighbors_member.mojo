@@ -1228,6 +1228,7 @@ def _fp_vote(slot: _SlotPtr, call: _CallPtr, estimator: String, labels: Int, pro
         if kind == NEIGHBOR_ALGORITHM_BRUTE:
             raise Error("member ABI: a " + estimator + " member's vote over given neighbours needs a tree route")
         _ = _tree_neighbors(slot, call, estimator, kind, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()))
+    call[].came_home()  # the neighbours' distances and numbers, which the vote uploads
     var entry = call[].route.entry.call
     if slot[].regressor:
         knn_vote_regress_run(entry, Int(dist.unsafe_ptr()), Int(idx.unsafe_ptr()), slot[].targets_addr, regress_dst,
@@ -1581,6 +1582,7 @@ def _request(slot: _SlotPtr, call: _CallPtr) raises -> KnnQueryRequest:
         # A fold-built index was gathered into the slot by the mint (`_own_points`): read its words from there.
         request.index = _search_points(slot)
         request.resident = True
+    call[].came_home()  # the search's distances, before the vote (neighbors/estimator.mojo `h_dist`)
     return request^
 
 
@@ -2885,6 +2887,7 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             member_handoff_free(moved)
     else:
         nnz = _radius_csr(slot, call, estimator, slot[].radius, self_query, False, starts, ids, dist)
+    call[].came_home()  # the neighbour lists, which the vote uploads
     var counts = List[Int32](length=max(nq, 1), fill=Int32(0))
     var weighted = slot[].weights == 1
     var entry = call[].route.entry.call
