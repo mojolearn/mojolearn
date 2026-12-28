@@ -1,7 +1,7 @@
 diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
 --- a/transformer/causal_member.mojo
 +++ b/transformer/causal_member.mojo
-@@ -1866,6 +1866,6 @@
+@@ -1870,6 +1870,6 @@
          var text = v.text(0, "text")
          var tok = _tokenizer_of(v, 2)
 -        var ids64 = hf_tok_encode(tok[], _bytes(text), True, True, True)
