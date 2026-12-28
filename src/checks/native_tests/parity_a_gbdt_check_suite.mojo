@@ -34,7 +34,7 @@ is the adapter's mapping, not checked here: plan 6b lists the core texts that lo
     21     subsample 0.5 under the default (Bayesian, defaulted): "the default bootstrap_type='Bayesian'" ... "does not
            support subsample" (CatBoost's words, bootstrap_options.h:18)
     22-26  class_weights under Logloss: [] "class_weights is empty", [1, -1] and [1, inf] "must have finite nonnegative
-           entries", [1, 2] admitted; [1, 1] under RMSE "not accepted with loss='RMSE'" (test_gbdt_input_safety.py
+           entries", [1, 2] admitted; [1, 1] under RMSE "not accepted with loss_function='RMSE'" (test_gbdt_input_safety.py
            `test_nonfinite_class_weights_refused`)
     27     loss MultiClassOneVsAll under Depthwise: refused naming the loss and the scheme (test_multiclass_ova_surface.py
            `test_ova_remains_symmetric_only`)
@@ -122,10 +122,10 @@ def store_case(unit: Int) raises:
         v[_GROW] = _t("Depthwise")
     elif unit <= 9:
         v[_HESSIAN] = _f(_bad(unit - 6))
-        want = String("min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None")
+        want = String("min_child_weight must be finite nonnegative and <= Float32.MAX_FINITE or None")
     elif unit == 10:
         v[_HESSIAN] = _f(1.0)
-        want = String("min_child_hessian requires Depthwise or Lossguide")
+        want = String("min_child_weight requires Depthwise or Lossguide")
     elif unit == 11:
         # (lane w520-s4a) admitted: under the first-order default score the bound reads each child's summed weight
         # (gbdt/options/child_hessian.mojo), the scikit-learn classes' min_samples_leaf
@@ -136,7 +136,7 @@ def store_case(unit: Int) raises:
         v[_GROW] = _t("Depthwise")
         v[_SCORE] = _t("NewtonL2")
         v[_LOSS] = _t("MAE")
-        want = String("min_child_hessian supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")
+        want = String("min_child_weight supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")
     elif unit == 13:
         v[_HESSIAN] = _f(1.0)
         v[_GROW] = _t("Depthwise")
@@ -210,7 +210,7 @@ def store_case(unit: Int) raises:
             v[_LOSS] = _t("RMSE")
             weights.numbers.append(1.0)
             weights.numbers.append(1.0)
-            want = String("class_weights is not accepted with loss='RMSE'")
+            want = String("class_weights is not accepted with loss_function='RMSE'")
         v[_CLASS_WEIGHTS] = weights^
     var said = _refusal(v)
     if want.byte_length() == 0:
