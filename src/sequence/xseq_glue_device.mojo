@@ -13,11 +13,13 @@ and the Prophet fit on their one-block-per-series teams
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.xseq_entry_table import (
-    xseq_glue_check_spans, xseq_glue_ints, xseq_glue_floats, XS_ETS, XS_GARCH, XS_PROPHET_FIT,
+    xseq_glue_check_spans, xseq_glue_ints, xseq_glue_floats, XS_ETS, XS_ETS_FORMS, XS_GARCH, XS_PROPHET_FIT,
 )
 from sequence.exec_device import DeviceExec
+from sequence.ets_forms import ets_form_damped, ets_form_own_launch
+from sequence.ets_forms_impl import ets_forms_close, ets_forms_open
 from sequence.ets_team import ETS_TEAM, IDN_ETS_TEAM
-from sequence.ets_team_impl import ets_team_impl
+from sequence.ets_team_impl import ets_team_fit, ets_team_impl
 from sequence.fit_team_impl import garch_team_impl, prophet_fit_team_impl
 from sequence.xseq_glue import xseq_glue_run
 
@@ -44,6 +46,15 @@ def xseq_glue_device_run(op: Int, addrs: List[Int], ip: List[Int], fp: List[Floa
             # Restore: git apply experiments/removed/MOJOLEARN_IDN_ETS_TEAM_OFF.expdel2-30-neural.patch
             if xseq_ets_team_applies(ip):
                 return ets_team_impl(ex, addrs, ip, fp)
+    if op == XS_ETS_FORMS:
+        comptime if ETS_TEAM or IDN_ETS_TEAM:
+            # the choice among models: its ETS(A, A|Ad, N) candidates on the team, as above
+            var plan = ets_forms_open(ex, addrs, ip, fp)
+            for c in range(len(plan.forms)):  # driver-loop: over the candidates with a launch of their own
+                if ets_form_own_launch(plan.forms[c]):
+                    ets_team_fit(ex, plan.y, plan.forecast(c), plan.info(c), plan.final(c), plan.B, plan.n, plan.h,
+                                 1 if ets_form_damped(plan.forms[c]) else 0, plan.settings)
+            return ets_forms_close(ex, plan, addrs)
     if op == XS_GARCH:
         return garch_team_impl(ex, addrs, ip)
     if op == XS_PROPHET_FIT:

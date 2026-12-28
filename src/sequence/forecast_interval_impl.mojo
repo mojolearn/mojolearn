@@ -27,6 +27,7 @@ from sequence.forecast_interval import (
 )
 from sequence.croston import CROSTON_OPTIMIZED
 from sequence.ets import ets_final_width
+from sequence.ets_forms import OP_ETS_INTERVAL_FORMS
 from sequence.ops import Args
 from sequence.ops_args import fptr, ival
 
@@ -77,7 +78,10 @@ def series_interval_impl[ETS: Bool, E: Exec](mut ex: E, addrs: List[Int], ip: Li
         ex.upload(a.p11, fptr(addrs[10], "final states"), B * width)
         a.i6 = ets_interval_stride(n, h, m)
         a.p3 = ex.alloc(B * a.i6)
-        ex.launch[OP_ETS_INTERVAL](a, B)
+        if a.i8 == 3:  # each series has a model of its own, in its info row
+            ex.launch[OP_ETS_INTERVAL_FORMS](a, B)
+        else:
+            ex.launch[OP_ETS_INTERVAL](a, B)
     else:
         a.i6 = theta_interval_stride(n, m)
         a.p3 = ex.alloc(B * a.i6)

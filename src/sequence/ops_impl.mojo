@@ -36,6 +36,7 @@ from autograd.profile import ag_profile_on, ag_profile_report, ag_profile_reset
 from autograd.profile import ag_profile_fit_begin, ag_profile_fit_end
 from autograd.nn_optim import NN_OPT_ADADELTA, NN_OPT_RADAM, nn_opt2_step  # lane w703a: RAdam, Adadelta over arrays
 from sequence.ets import ets_final_width, ets_scratch
+from sequence.ets_forms import OP_ETS_FORECAST_FORMS
 from sequence.ops import OP_ETS_FORECAST, OP_STL_STRENGTH
 from sequence.garch import GARCH_GRID, GARCH_GRID_N, garch_general_words, garch_nm_words, garch_snap_words
 from sequence.garch_spec import OP_GARCH_LAW, GarchSpec
@@ -1226,6 +1227,19 @@ comptime ETS_FAST_STALL_ITERS = 0   # off: the sweep found no stop that saves ti
 comptime ETS_FAST_STALL_REL = Float32(1e-6)
 
 
+def ets_fit_args(mask: Int, fp: List[Float64], stall_iters: Int) raises -> Args:
+    """The words every ETS fit launch shares: the fixed settings (mask, alpha, beta, phi, gamma) and the FAST stop."""
+    var a = Args()
+    a.i5 = mask
+    a.f0 = fval(fp, 0)
+    a.f1 = fval(fp, 1)
+    a.f2 = fval(fp, 2)
+    a.f3 = fval(fp, 3)
+    a.i9 = stall_iters
+    a.f4 = fval(fp, 4) if len(fp) == 5 else ETS_FAST_STALL_REL
+    return a
+
+
 def ets_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """ETS over a batch of series (`sequence/ets.mojo`).
     addrs = [y (B, n), forecast (B, h) out, info (B, 10) out, seasonal states (B, m) out,
@@ -1245,19 +1259,16 @@ def ets_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float
         raise Error("ets: B >= 1, n >= 4 and h >= 1")
     if season < 0 or season > 2 or (season != 0 and (m < 2 or m > 58 or n <= m)):
         raise Error("ets: a season needs 2 <= m <= 58 and n > m")
-    var stride = ets_scratch(n, m)
     var Y = ex.alloc(B * n)
     ex.upload(Y, fptr(addrs[0], "y"), B * n)
     var F = ex.alloc(B * h)
     var I = ex.alloc(B * 10)
-    var S = ex.alloc(B * stride)
     var SS = ex.alloc(B * m)
     var FS = ex.alloc(B * ets_final_width(m))
-    var a = Args()
+    var a = ets_fit_args(ival(ip, 6), fp, ival(ip, 9) if len(ip) == 10 else ETS_FAST_STALL_ITERS)
     a.p0 = Y
     a.p1 = F
     a.p2 = I
-    a.p3 = S
     a.p4 = SS
     a.p5 = FS
     a.i0 = n
@@ -1265,16 +1276,10 @@ def ets_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float
     a.i2 = ival(ip, 3)
     a.i3 = ival(ip, 4)
     a.i4 = ival(ip, 5)
-    a.i5 = ival(ip, 6)
     a.i6 = season
     a.i7 = m
-    a.i8 = stride
-    a.f0 = fval(fp, 0)
-    a.f1 = fval(fp, 1)
-    a.f2 = fval(fp, 2)
-    a.f3 = fval(fp, 3)
-    a.i9 = ival(ip, 9) if len(ip) == 10 else ETS_FAST_STALL_ITERS
-    a.f4 = fval(fp, 4) if len(fp) == 5 else ETS_FAST_STALL_REL
+    a.i8 = ets_scratch(n, m)
+    a.p3 = ex.alloc(B * a.i8)
     ex.launch[OP_ETS](a, B)
     ex.sync()
     ex.download(fptr(addrs[1], "forecast"), F, B * h)
@@ -1289,7 +1294,8 @@ def ets_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raise
     """`ets_impl`'s forecast at any horizon from its own final states, no
     estimation and no series (sequence/ets.mojo op_ets_forecast).
     addrs = [final states (B, 2 + m) in, info (B, 10) in, forecast (B, h) out];
-    ip = [B, h, trend (0 N, 1 A), season (0 N, 1 A, 2 M), m]. Returns B * h."""
+    ip = [B, h, trend (0 N, 1 A), season (0 N, 1 A, 2 M), m]; trend 3: each series has a model of its own, its info
+    row's word 9 (sequence/ets_forms.mojo), and the final states' rows are as wide as m asks. Returns B * h."""
     if len(addrs) != 3 or len(ip) != 5:
         raise Error("ets_forecast: requires 3 addresses and 5 integer parameters")
     var B = ival(ip, 0)
@@ -1298,7 +1304,7 @@ def ets_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raise
     var m = ival(ip, 4) if season != 0 else 1
     if B < 1 or h < 1:
         raise Error("ets_forecast: B >= 1 and h >= 1")
-    if season < 0 or season > 2 or (season != 0 and (m < 2 or m > 58)):
+    if season < 0 or season > (3 if ival(ip, 2) == 3 else 2) or (season != 0 and (m < 2 or m > 58)):
         raise Error("ets_forecast: a season needs 2 <= m <= 58")
     var width = ets_final_width(m)
     var S = ex.alloc(B * width)
@@ -1314,7 +1320,10 @@ def ets_forecast_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raise
     a.i3 = ival(ip, 2)
     a.i6 = season
     a.i7 = m
-    ex.launch[OP_ETS_FORECAST](a, B)
+    if a.i3 == 3:
+        ex.launch[OP_ETS_FORECAST_FORMS](a, B)
+    else:
+        ex.launch[OP_ETS_FORECAST](a, B)
     ex.sync()
     ex.download(fptr(addrs[2], "forecast"), F, B * h)
     return B * h

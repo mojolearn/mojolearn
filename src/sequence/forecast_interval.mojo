@@ -255,16 +255,22 @@ def _ets_mm_var(fin: FP, steps: Int, m: Int, trend: Bool, alpha: Float32, beta: 
 
 
 def op_ets_interval(t: Int, a: Args):
-    """Series t. p0 y [B, n]; p1 the fit's info rows [B, 10]; p2 the point forecasts [B, h]; p3 scratch [B, i6]; p4 the
-    levels' normal quantiles [L]; p5 / p6 lower and upper bounds [B, h, L] out; p7 fitted [B, n] out; p8 / p9 the
-    fitted values' bounds [B, n, L] out; p10 the initial seasonal states [B, m]; p11 the final states
-    [B, ets_final_width(m)]. i0 n, i1 h, i2 m, i3 L, i4 write p7, p8, p9 (0 or 1), i6 the scratch stride, i7 error
-    (0 A, 1 M), i8 trend (0 N, 1 A), i9 season (0 N, 1 A, 2 M)."""
+    """`ets_interval_series` of a fit whose series share one model without a multiplicative trend."""
+    ets_interval_series[False](t, a)
+
+
+@always_inline
+def ets_interval_series[MT: Bool](t: Int, a: Args):
+    """Series t (MT: a multiplicative trend, whose bounds have no closed form: i3 is 0). p0 y [B, n]; p1 the fit's info
+    rows [B, 10]; p2 the point forecasts [B, h]; p3 scratch [B, i6]; p4 the levels' normal quantiles [L]; p5 / p6
+    lower and upper bounds [B, h, L] out; p7 fitted [B, n] out; p8 / p9 the fitted values' bounds [B, n, L] out;
+    p10 the initial seasonal states [B, m]; p11 the final states [B, ets_final_width(m)]. i0 n, i1 h, i2 m, i3 L, i4
+    write p7, p8, p9 (0 or 1), i6 the scratch stride, i7 error (0 A, 1 M), i8 trend (0 N, 1 A), i9 season (0 N, 1 A, 2 M)."""
     var n = a.i0
     var h = a.i1
     var levels = a.i3
     var err = a.i7
-    var trend = a.i8 == 1
+    var trend = MT or a.i8 == 1
     var season = a.i9
     var m = a.i2 if season != SEAS_N else 1
     var y = a.p0.unsafe_offset(t * n)
@@ -279,7 +285,7 @@ def op_ets_interval(t: Int, a: Args):
     var gamma = ld(info, 8) if season != SEAS_N else Float32(0.0)
     for j in range(m):  # small-loop(one series' seasonal states)
         st(ring, j, ld(a.p10, t * m + j) if season != SEAS_N else Float32(0.0))
-    ets_fitted(y, n, err, trend, season, m, ring, alpha, beta, gamma, phi, ld(info, 3), ld(info, 4), fit)
+    ets_fitted[MT](y, n, err, trend, season, m, ring, alpha, beta, gamma, phi, ld(info, 3), ld(info, 4), fit)
     var ssa = Float32(0.0)
     var sse = Float32(0.0)
     for i in range(n):
