@@ -41,8 +41,8 @@ comptime _DEVCTX_SLOT = "MojolearnMetricsContextIdenticalV3" if _DEVCTX_MODE == 
 
 from std.math import isfinite
 # TOMBSTONE: metrics/impl/log_loss.mojo (the Float32 log loss kernel, its MS_LOG_LOSS slot form and its host twin; no caller:
-# every log_loss is the metric program's binary64 sum) deleted 2026-12-28 by lane/w1069; docs/TOMBSTONES.md
-# LOG_LOSS_FLOAT32_KERNEL. Restore: git apply experiments/removed/LOG_LOSS_FLOAT32_KERNEL.patch.
+# every log_loss is the metric program's binary64 sum) deleted 2026-12-28 by 5c1531d3a9; code recoverable at 5c1531d3a9^.
+# Restore: git apply experiments/removed/LOG_LOSS_FLOAT32_KERNEL.patch, then LOG_LOSS_FLOAT32_KERNEL_ENTRIES.patch, on that tree.
 from metrics.impl.binary_ranking import binary_ranking
 from metrics.impl.classification import confusion_matrix, precision_recall_fscore, MAX_CONFUSION_CLASSES, MAX_PRF_CLASSES
 

@@ -15,4 +15,4 @@
 +    return (vals^, ranked[1], bitcast[DType.float64](bitcast[DType.uint64](ranked[2]) + UInt64(1)))
  
  
- def check_classification(y: List[Int32], p: List[Int32], n: Int, k: Int, matrix: Bool) raises:
+ # TOMBSTONE: log_loss_inputs_check (no caller) deleted 2026-12-28 by 5c1531d3a9; code recoverable at 5c1531d3a9^.

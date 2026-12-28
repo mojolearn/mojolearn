@@ -139,6 +139,8 @@ struct MetricInputs(Movable):
             self.status.append(st^)
         return Int(self.status[0].unsafe_ptr())
 
+    # TOMBSTONE: the scan's [0, 1] test, the log loss's (no caller) deleted 2026-12-28 by 5c1531d3a9; recoverable at 5c1531d3a9^.
+    # Restore: git apply experiments/removed/LOG_LOSS_FLOAT32_KERNEL.patch.
     def scan_f32(mut self, buf: DeviceBuffer[DType.float32], n: Int, word: Int) raises:
         """Queue the finite check of `n` values into status word `word`."""
         if n < 1:

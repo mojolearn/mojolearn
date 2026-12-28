@@ -327,6 +327,8 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
             count = m
         _ = dy^
         _ = ds^
+    # TOMBSTONE: the operation MS_LOG_LOSS (no caller) deleted 2026-12-28 by 5c1531d3a9; code recoverable at 5c1531d3a9^.
+    # Restore: git apply experiments/removed/LOG_LOSS_FLOAT32_KERNEL_ENTRIES.patch after LOG_LOSS_FLOAT32_KERNEL.patch.
     elif op == MS_CONFUSION or op == MS_PRFS:
         # _check_classification, on the device
         var k = ints[1]

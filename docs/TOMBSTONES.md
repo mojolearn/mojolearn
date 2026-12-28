@@ -28121,4 +28121,7 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
 - **Restore**: `git apply experiments/removed/LOG_LOSS_FLOAT32_KERNEL.patch` (the kernel, its operation word, the scan's test
   and the host check, on the deletion commit's tree); the two entries and the operation's branch are in that commit beside
   the changes of kl_divergence. No define selected it, so there is none to refuse.
+- **Restore, the entries** (added by audit w1069a, 2026-12-28): then
+  `git apply experiments/removed/LOG_LOSS_FLOAT32_KERNEL_ENTRIES.patch` on the same tree puts back `log_loss_host`,
+  `host_log_loss`, the MS_LOG_LOSS branch and its schema, and the scan's callers.
 - **Records**: `docs/apple-fast/EXPERIMENTS.md` row.

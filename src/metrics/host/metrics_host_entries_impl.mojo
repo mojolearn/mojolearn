@@ -60,6 +60,10 @@ def binary_ranking_checked(
     return host_binary_ranking(y, scores, n, curve)
 
 
+# TOMBSTONE: log_loss_inputs_check (no caller) deleted 2026-12-28 by 5c1531d3a9; code recoverable at 5c1531d3a9^.
+# Restore: git apply experiments/removed/LOG_LOSS_FLOAT32_KERNEL.patch.
+
+
 def check_classification(y: List[Int32], p: List[Int32], n: Int, k: Int, matrix: Bool) raises:
     """`_check_classification[matrix]`, `metrics/estimator.mojo`."""
     metrics_check_pair(y, p, n)

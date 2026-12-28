@@ -195,6 +195,10 @@ def host_kl_divergence(p: List[Float32], q: List[Float32], size: Int) raises -> 
         return sum_one_nan(total)
 
 
+# TOMBSTONE: host_log_loss (no caller) deleted 2026-12-28 by 5c1531d3a9; code recoverable at 5c1531d3a9^.
+# Restore: git apply experiments/removed/LOG_LOSS_FLOAT32_KERNEL_ENTRIES.patch after LOG_LOSS_FLOAT32_KERNEL.patch.
+
+
 # ===========================================================================
 # confusion_matrix, precision_recall_fscore
 # ===========================================================================

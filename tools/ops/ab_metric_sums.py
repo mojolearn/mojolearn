@@ -5,12 +5,13 @@
 against the library before them, on one NVIDIA L40S. Test tooling only, never product execution; measured when Andrew asks
 for it.
 
-    PYTHONPATH=TREE/python_capi MOJOLEARN_LIB_DIR=... MOJOLEARN_LIB_NAME=... MOJOLEARN_RUNTIME_LIB_DIR=... \\
-        python3 tools/ops/ab_metric_sums.py run --arm base|arm --out FILE
+    python3 tools/ops/ab_metric_sums.py run --arm base|arm --tree TREE --lib-dir DIR --lib-name NAME --runtime-dir DIR --out FILE
     python3 tools/ops/ab_metric_sums.py summary FILE [FILE ...]
 
 THE ARMS are two `identical` libraries of one GPU column. Each is reached through the Python package of ITS OWN tree
-(PYTHONPATH; this file never adds one), since the two trees' schemas differ:
+(TREE/python_capi), since the two trees' schemas differ. Tree, library directory, library name and runtime directory are
+stated for every run and read back from the process: an installed mojolearn, or a variable of the caller's shell, is never
+what is timed (the run is refused).
   base  the tree at 56c372a2b9: float32 sums, a search that brings every candidate's answers home. Or, for the cases kl and
         silhouette alone, this tree built with -D MOJOLEARN_METRIC_SUMS_FLOAT32.
   arm   this tree.
@@ -79,6 +80,8 @@ def cases(ml, rows):
     yield "search-log-loss", search(logistic, side, "neg_log_loss")
     yield "search-roc-auc", search(logistic, side, "roc_auc")
     yield "search-f1", search(logistic, side, "f1")
+    yield "search-accuracy", search(logistic, side, "accuracy")
+    yield "search-own-r2", search(ml.RandomForestRegressor(n_estimators=10, max_depth=6, random_state=0), line, None)
     yield "search-mae", search(ridge, line, "neg_mean_absolute_error")
     yield "search-rand", search(ridge, line, "rand_score")
 
@@ -97,8 +100,33 @@ def scored(call):
     return float(value), statistics.median(times), len(times)
 
 
-def cmd_run(args):
+def loaded(args):
+    """The package of the run's own tree over the run's own library, or a refusal: (the module, the library's path)."""
+    package = (Path(args.tree).expanduser() / "python_capi").resolve(strict=True)
+    lib_dir = Path(args.lib_dir).expanduser().resolve(strict=True)
+    runtime = Path(args.runtime_dir).expanduser().resolve(strict=True)
+    wanted = [p for p in lib_dir.glob("lib%s.*" % args.lib_name) if p.suffix in (".so", ".dylib")]
+    if len(wanted) != 1:
+        raise SystemExit("REFUSED: %s holds %d libraries named %s" % (lib_dir, len(wanted), args.lib_name))
+    if any(name == "mojolearn_capi" or name.startswith("mojolearn_capi.") for name in sys.modules):
+        raise SystemExit("REFUSED: mojolearn_capi was imported before the run named its tree")
+    os.environ.update(MOJOLEARN_LIB_DIR=str(lib_dir), MOJOLEARN_LIB_NAME=args.lib_name,
+                      MOJOLEARN_RUNTIME_LIB_DIR=str(runtime))
+    sys.path.insert(0, str(package))
     import mojolearn_capi as ml
+    if package not in Path(ml.__file__).resolve().parents:
+        raise SystemExit("REFUSED: mojolearn_capi is %s, not %s's" % (ml.__file__, package))
+    maps = Path("/proc/self/maps")  # (the measurement box is Linux: the libraries this process holds)
+    if maps.exists():
+        held = {line.split(None, 5)[5].strip() for line in maps.read_text().splitlines() if "libmojolearn_core" in line}
+        strays = sorted(path for path in held if Path(path).resolve().parent != lib_dir)
+        if not held or strays:
+            raise SystemExit("REFUSED: the process holds %s, not the library of %s" % (strays or "no library", lib_dir))
+    return ml, str(wanted[0])
+
+
+def cmd_run(args):
+    ml, library = loaded(args)
     wanted = set(args.cases.split(",")) if args.cases else None
     with open(args.out, "a", encoding="utf-8") as sink:
         for rows in SIZES:
@@ -107,8 +135,7 @@ def cmd_run(args):
                     continue
                 value, ms, calls = scored(call)
                 row = {"arm": args.arm, "case": case, "rows": rows, "ms": ms, "calls": calls, "value": value,
-                       "host": socket.gethostname(), "library": os.environ.get("MOJOLEARN_LIB_DIR", ""),
-                       "library_name": os.environ.get("MOJOLEARN_LIB_NAME", "")}
+                       "host": socket.gethostname(), "library": library, "package": ml.__file__}
                 sink.write(json.dumps(row) + "\n")
                 sink.flush()
                 print("%s %s %d: %.3f ms (%d), %.17g" % (args.arm, case, rows, ms, calls, value))
@@ -143,6 +170,10 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     run = sub.add_parser("run")
     run.add_argument("--arm", choices=("base", "arm"), required=True)
+    run.add_argument("--tree", required=True, help="the arm's source tree, whose python_capi package is used")
+    run.add_argument("--lib-dir", required=True, help="the directory of the arm's libmojolearn_core")
+    run.add_argument("--lib-name", required=True, help="its name: mojolearn_core_<target>_identical")
+    run.add_argument("--runtime-dir", required=True, help="the directory of the Mojo runtime libraries it was built with")
     run.add_argument("--cases", default="", help="the cases to time, separated by commas (default: every one)")
     run.add_argument("--out", required=True)
     summary = sub.add_parser("summary")

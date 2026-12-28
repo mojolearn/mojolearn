@@ -87,7 +87,7 @@ from metrics.checks.device_io import download_f32, upload_f32, upload_i32
 from metrics.checks.fixtures import bits32, bits64, hashed_points, u01
 from metrics.checks.pinned_distance import host_l2sqrt_unexpanded
 from metrics.checks.pinned_sum import host_grid_sum, host_tree_sum
-from metrics.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum
+from metrics.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SLAB_W, SUM_VALUES, host_regression_sum
 from metrics.impl.silhouette_score_batched_float import (
     silhouette_score,
 )
@@ -156,7 +156,14 @@ def _oracle_silhouette(
                         terms.append(ftz(dist[j] / denom))
                     else:
                         terms.append(Float32(0.0))
-                var s = host_tree_sum(terms, n)
+                # (the chunks' slab trees, their totals ascending in binary64, rounded once: audit w1069a)
+                var total = Float64(0.0)
+                for first in range(0, n, SLAB_W):
+                    var chunk = List[Float32]()
+                    for t in range(first, min(first + SLAB_W, n)):
+                        chunk.append(terms[t])
+                    total += Float64(ftz(host_tree_sum(chunk, len(chunk))))
+                var s = ftz(Float32(total))
                 if c == rc:
                     a = ftz(a + ftz(s))
                 else:
