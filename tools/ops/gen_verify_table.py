@@ -2146,6 +2146,16 @@ def function_value(v, where):
                                                     for x in mapping.values()):
             raise TableError("%s: a dict value holds named scalar values" % where)
         return construct_value({"kind": "dict", "value": mapping}, where)
+    elif kind == "numeric_dict":
+        # lane w1031: a mapping whose keys are numbers (class_weight={0: 0.0, 1: 1.0}), {"key", "kind": "numeric_dict",
+        # "numeric_dict": [[key, number], ...]}: the pairs a construct value of that kind holds, one form of both
+        pairs = v.get("numeric_dict")
+        if not isinstance(pairs, list) or not pairs or not all(
+                isinstance(kv, list) and len(kv) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool)
+                                                              for x in kv) for kv in pairs) \
+                or len({float(kv[0]) for kv in pairs}) != len(pairs):
+            raise TableError("%s: a numeric_dict value is a nonempty list of [key, number], each key once" % where)
+        return construct_value({"kind": "numeric_dict", "value": {"numeric_dict": pairs}}, where)
     elif kind in ("numbers", "integers") and "shape" in v:
         # lane w560-array-params: a case value of a stated shape and element type, passed as the strided descriptor
         # (`shaped_value`; the C runner's capi/tests/function_cases_load.h `fcl_shaped` passes the same)
