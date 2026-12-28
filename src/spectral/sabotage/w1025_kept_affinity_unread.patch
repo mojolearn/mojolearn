@@ -1,0 +1,12 @@
+diff --git a/spectral/spectral_member.mojo b/spectral/spectral_member.mojo
+--- a/spectral/spectral_member.mojo
++++ b/spectral/spectral_member.mojo
+@@ -1506,7 +1506,7 @@
+     if slot[].rows_slot >= 0:
+         var words = slot[].rows * slot[].features
+         slot[].refs = List[Float32](length=words, fill=0.0)
+-        if words > 0:
++        if words > 0 and slot[].affinity != _AFF_PRECOMPUTED:  # SABOTAGE w1025-kept-affinity-unread: the kept slot is freed unread
+             arena_store_read(slot[].rows_store, slot[].rows_slot, Int(slot[].refs.unsafe_ptr()), words)
+         _drop_rows_slot(slot)
+         slot[].borrowed = 0
