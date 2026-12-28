@@ -32,6 +32,7 @@ def f64_gemm_host_run(c_at: Int, a_at: Int, b_at: Int, m: Int, n: Int, k: Int, o
     f64_gemm_host_strides(c_at, a_at, b_at, m, n, k, strides[0], strides[1], strides[2], strides[3])
 
 
+@always_inline  # (CARE: linalg.matmul_fp64's host call pays no call for the body having been taken out)
 def f64_gemm_host_strides(
     c_at: Int, a_at: Int, b_at: Int, m: Int, n: Int, k: Int, a_si: Int, a_sp: Int, b_sp: Int, b_sj: Int
 ) raises:
