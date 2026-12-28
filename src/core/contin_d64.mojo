@@ -2830,7 +2830,7 @@ def _low_quantile[DIST: Int](p: D64, s1: D64, s2: D64, s3: D64, upper: Bool) -> 
 
 struct _ContRow[DIST: Int](SolvedLaw):
     """Row DIST of this file as `quantile_solve` reads it."""
-    comptime ASKS = Self.DIST == CONT_NCF
+    comptime ASKS: Bool = Self.DIST == CONT_NCF
 
     @staticmethod
     @always_inline
