@@ -338,17 +338,17 @@ def _bounds_at(words: List[Float64], at: Int, mut values: List[Float64], mut sca
     """One bound's words at `at` (count first; -1: one number for every column): read into `values`; the next
     word's index."""
     if at >= len(words):
-        raise Error("member ABI: an IterativeImputer owner's bound words are missing")
+        raise Error("mojolearn: internal error (please report it): an IterativeImputer owner's bound words are missing")
     var count = Int(words[at])
     values = List[Float64]()
     if count < 0:
         if at + 1 >= len(words):
-            raise Error("member ABI: an IterativeImputer owner's bound words are missing")
+            raise Error("mojolearn: internal error (please report it): an IterativeImputer owner's bound words are missing")
         values.append(words[at + 1])
         scalar = True
         return at + 2
     if at + 1 + count > len(words):
-        raise Error("member ABI: an IterativeImputer owner's bound words are missing")
+        raise Error("mojolearn: internal error (please report it): an IterativeImputer owner's bound words are missing")
     for k in range(count):  # small-loop(the per-column bound words, once per construction)
         values.append(words[at + 1 + k])
     scalar = False
@@ -361,18 +361,18 @@ def _new(call: _CallPtr) raises:
     META_ITERIMP state of core/ensemble_member.mojo on the call's x_prep route. Once per construction."""
     var count = call[].param_count
     if count < II_OWNER_HEAD + 1 or not call[].params:
-        raise Error("member ABI: an IterativeImputer owner takes the words its admission wrote (an internal error; "
+        raise Error("mojolearn: internal error (please report it): an IterativeImputer owner takes the words its admission wrote (an internal error; "
             + "please report it)")
     var src = _F64P(unsafe_from_address=call[].params)
     var words = List[Float64](capacity=count)
     for i in range(count):  # small-loop(the NEW words, once per construction)
         words.append(src[unsafe_offset=i])
     if Int(words[II_OWNER_KIND]) != META_ITERIMP:
-        raise Error("member ABI: an IterativeImputer owner's word 0 is META_ITERIMP")
+        raise Error("mojolearn: internal error (please report it): an IterativeImputer owner's word 0 is META_ITERIMP")
     var m = Int(words[II_OWNER_HEAD])
     var nested_at = II_OWNER_HEAD + 1
     if m < 0 or nested_at + m > count:
-        raise Error("member ABI: an IterativeImputer owner's estimator words are malformed")
+        raise Error("mojolearn: internal error (please report it): an IterativeImputer owner's estimator words are malformed")
     var lo = List[Float64]()
     var lo_scalar = True
     var hi = List[Float64]()
@@ -394,7 +394,7 @@ def _new(call: _CallPtr) raises:
             # store entry (word II_OWNER_STORE, core/meta_admit_select.mojo `_admit_iterimp`); its states are made from
             # that entry's plan on this library's META route (`member_route` of ENSEMBLE: `meta_route`), as Bagging's
             # units over a nested Pipeline. Anything else is not an admission's words
-            raise Error("member ABI: an IterativeImputer owner's meta-estimator words are held by the plan store entry "
+            raise Error("mojolearn: internal error (please report it): an IterativeImputer owner's meta-estimator words are held by the plan store entry "
                 + "its plan owns (an internal error; please report it)")
         var nested = member_route(family, Int(slot.words[II_OWNER_NESTED_KIND]), MEMBER_ROUTE_DEVICE_DEFAULT,
                                   MEMBER_ROUTE_MODE_DEFAULT, -1)
@@ -410,7 +410,7 @@ def _new(call: _CallPtr) raises:
             var foreign = 0
             var wrapped = seam_meta_iterimp_wrapped(store, foreign)
             if len(wrapped.params) != m or wrapped.family != family or wrapped.kind != nested.kind:
-                raise Error("member ABI: an IterativeImputer owner's plan store entry holds another estimator than "
+                raise Error("mojolearn: internal error (please report it): an IterativeImputer owner's plan store entry holds another estimator than "
                     + "its words name")
             nested.params = wrapped.params.copy()
             if foreign != 0:
@@ -882,7 +882,7 @@ def _outputs(call: _CallPtr) raises:
         # Refusal path only
         raise Error("NotFittedError: this IterativeImputer instance is not fitted yet (its output width is known "
             + "after its fit)")
-    raise Error("member ABI: an IterativeImputer member's output width is known after its fit")
+    raise Error("mojolearn: IterativeImputer is not fitted yet: its output width is known after its fit")
 
 
 def _initial_export(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1027,7 +1027,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                                   len(slot[].notices), MEMBER_F64)
         return
     if not slot[].fitted:
-        raise Error("NotFittedError: this IterativeImputer member is not fitted yet")
+        raise Error("NotFittedError: This IterativeImputer instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     call[].out_cols = 3
     if call[].block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalar_words.unsafe_ptr()), 1, len(slot[].scalar_words), MEMBER_F64)
@@ -1038,7 +1038,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif call[].block == II_BLOCK_STEPS or call[].block == II_BLOCK_FIT_WORDS:
         _steps_export(slot, call)  # rt4r2-rest: by name only, for the core's digest
     else:
-        raise Error("member ABI: an IterativeImputer member has no fitted-state block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): an IterativeImputer member has no fitted-state block " + String(call[].block))
 
 
 # ---------------------------------------------------------------- THE SAVE (lane iterimp-save, 2026-12-10)
@@ -1208,7 +1208,7 @@ def _save_export(slot: _SlotPtr, call: _CallPtr) raises:
     var names = _save_names(slot)
     var i = call[].block
     if i < 0 or i >= len(names):
-        raise Error("member ABI: an IterativeImputer state's save walk has " + String(len(names)) + " blocks; asked "
+        raise Error("mojolearn: internal error (please report it): an IterativeImputer state's save walk has " + String(len(names)) + " blocks; asked "
             + "block " + String(i))
     var name = names[i]
     call[].block = name
@@ -1288,7 +1288,7 @@ def _release_steps(slot: _SlotPtr, u: Int) raises:
         slot[].step_renew = 0
         return
     if u < 0 or u >= len(slot[].step_states):
-        raise Error("member ABI: an IterativeImputer state holds " + String(len(slot[].step_states)) + " step states, "
+        raise Error("mojolearn: internal error (please report it): an IterativeImputer state holds " + String(len(slot[].step_states)) + " step states, "
             + "not step " + String(u))
     slot[].step_states[u] = 0
     if u < len(slot[].step_entries):
@@ -1391,7 +1391,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     elif name == II_SAVE_HEAD:
         slot[].load_head = _import_ints(call, "the head")
     else:
-        raise Error("member ABI: an IterativeImputer member imports no block " + String(name))
+        raise Error("mojolearn: internal error (please report it): an IterativeImputer member imports no block " + String(name))
     if (call[].flags & MEMBER_IMPORT_DONE) != 0:
         _import_done(slot)
 

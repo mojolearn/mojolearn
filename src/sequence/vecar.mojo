@@ -4,7 +4,7 @@
 """VAR(p) by ordinary least squares, one regression per equation sharing one
 design, as statsmodels `statsmodels/tsa/vector_ar/var_model.py`
 (`VAR._estimate_var`, `util.get_var_endog`): the design row of time t is
-[1 (trend 'c'), y_{t-1}, ..., y_{t-p}], the lag-1 block first.
+[1 (trend 'c'), t ('ct'), t^2 ('ctt'), y_{t-1}, ..., y_{t-p}], the lag-1 block first.
 
 The solve is ours (statsmodels calls LAPACK's lstsq in float64): every design
 column is scaled by a power of two chosen from its largest magnitude (exact:
@@ -42,7 +42,12 @@ def op_var_design(t: Int, a: Args):
     if c < m:
         var v: Float32
         if c < kt:
+            # trend 'c', 'ct', 'ctt': 1, t and t t, t counting the observations from 1 (statsmodels')
             v = Float32(1.0)
+            if c > 0:
+                v = Float32(p + r + 1)
+                if c > 1:
+                    v = mul(v, v)
         elif c < kt + kx:
             v = ld(a.p3, (p + r) * kx + c - kt)
         else:

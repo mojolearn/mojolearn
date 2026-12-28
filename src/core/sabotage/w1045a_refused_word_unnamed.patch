@@ -1,0 +1,12 @@
+diff --git a/core/member_schema.mojo b/core/member_schema.mojo
+--- a/core/member_schema.mojo
++++ b/core/member_schema.mojo
+@@ -1480,7 +1480,7 @@
+     # schema lists in both (resample.permutation_test's 'pairings': its code in `spellings` names it in the enum, its
+     # `refused` text refuses it by name, and the entry assumes the reader refused it) was taken by the spellings loop
+     # and never refused. One compare for a parameter with no refused spelling
+-    for k in range(len(p.refused)):  # small-loop(the refused spellings of one parameter)
++    for k in range(0):  # SABOTAGE w1045a-refused-word-unnamed: a refused spelling is read as an unknown word
+         if p.refused[k] == s:
+             return _refuse(validate, schema_format_at(p.refused_texts[k], value, e, finals, at))
+     for k in range(len(p.spellings)):  # small-loop(the spellings of one parameter)

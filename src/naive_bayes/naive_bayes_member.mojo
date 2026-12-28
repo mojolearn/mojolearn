@@ -690,14 +690,14 @@ def _partial_previous(slot: _Slot, call: _Call) raises -> _Slot:
         return slot
     var estimator = _kind_name(slot[].kind())
     if call[].param_count != 1 or not call[].params:
-        raise Error("member ABI: a " + estimator + " member's partial_fit takes no words, or one: the previous "
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member's partial_fit takes no words, or one: the previous "
                     + "state")
     var handle = Int(_I64P(unsafe_from_address=call[].params)[unsafe_offset=0])
     if handle == call[].state:
-        raise Error("member ABI: a " + estimator + " member's partial_fit reads a previous state other than its own")
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member's partial_fit reads a previous state other than its own")
     var previous = _Slot(unsafe_from_address=_STORE.lookup(handle))
     if slot[].fitted or not previous[].fitted or previous[].kind() != slot[].kind():
-        raise Error("member ABI: a " + estimator + " member's partial_fit merges a fitted state of its kind into a "
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member's partial_fit merges a fitted state of its kind into a "
                     + "new state")
     # The blocks the merge reads by address, whole (a query import's scoring state, NB_IMPORT_SCORED, may hold
     # none of them: the doors never continue from one, parameter word [2]; refused here rather than read).
@@ -712,7 +712,7 @@ def _partial_previous(slot: _Slot, call: _Call) raises -> _Slot:
     else:
         whole = whole and len(previous[].feature_count) == K * d
     if not whole:
-        raise Error("member ABI: a " + estimator + " member's partial_fit needs the previous state's fitted counts")
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member's partial_fit needs the previous state's fitted counts")
     return previous
 
 
@@ -1277,7 +1277,7 @@ def _score_dense(slot: _Slot, call: _Call, operation: Int, csr: _Csr, from_csr: 
         # the logs themselves, not the folded form (naive_bayes/nb.mojo `bnb_params_unit`): feature_log_prob_, `_w`
         # (the logs of the absences), class_log_prior_
         if len(slot[].log_prob) != K * d or len(slot[].log_prior) != K:
-            raise Error("member ABI: a BernoulliNB state with alpha = 0 scores from its feature_log_prob_ and class_log_prior_")
+            raise Error("mojolearn: internal error (please report it): a BernoulliNB state with alpha = 0 scores from its feature_log_prob_ and class_log_prior_")
         a = _plain(Int(slot[].log_prob.unsafe_ptr()), K * d)
         b = _plain(Int(slot[].w.unsafe_ptr()), K * d)
         c = _plain(Int(slot[].log_prior.unsafe_ptr()), K)
@@ -1693,7 +1693,7 @@ def _cat_item_view(slot: _Slot, block: Int) raises -> MemberMatrix:
     var d = slot[].features
     var K = slot[].classes
     if j >= d:
-        raise Error("member ABI: a CategoricalNB member has no fitted block " + String(block) + " (feature " + String(j)
+        raise Error("mojolearn: internal error (please report it): a CategoricalNB member has no fitted block " + String(block) + " (feature " + String(j)
                     + " of " + String(d) + ")")
     var cmax = Int(slot[].scalars[2])
     var counts = offset % 2 == 0
@@ -1736,11 +1736,11 @@ def _export(slot: _Slot, call: _Call) raises:
     var kind = slot[].kind()
     var estimator = _kind_name(kind)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _block_count(kind):
-            raise Error("member ABI: a " + estimator + " member has no fitted block index " + String(block))
+            raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block index " + String(block))
         block = _block_at(kind, block)
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
@@ -1758,7 +1758,7 @@ def _export(slot: _Slot, call: _Call) raises:
             # A fitted state holds every block (K, d >= 1): this never applies to it.
             call[].dst.rows = 0
     else:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _block_count(kind)
 
@@ -1773,7 +1773,7 @@ def _import(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var count = _scalar_count(kind)
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != count:
-            raise Error("member ABI: the " + estimator + " scalars block is " + String(count)
+            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is " + String(count)
                         + " host float64 words (n_features_in_, classes"
                         + (", cmax)" if kind == NB_KIND_CATEGORICAL else (
                             ", epsilon_)" if kind == NB_KIND_GAUSSIAN else ", whether alpha was 0)")))
@@ -1822,11 +1822,11 @@ def _import(slot: _Slot, call: _Call) raises:
         else:
             slot[].bias = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _scalar_count(kind):
-        raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
+        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
     var K = Int(slot[].scalars[1])
     # NB_IMPORT_SCORED: the blocks the scoring program does not read may be absent (`_held`); every scored block
@@ -1855,7 +1855,7 @@ def _import(slot: _Slot, call: _Call) raises:
         if bernoulli:
             whole = whole and len(slot[].w) == K * d and len(slot[].bias) == K
     if not whole:
-        raise Error("member ABI: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
+        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     slot[].features = d
     slot[].classes = K
     # lane w723a: a fit's class codes are int32 through the C interface, so a loaded state's predict of a fit on codes
@@ -1893,14 +1893,14 @@ def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the parameter words checked (kind, counts, ranges)
     and kept in a new state."""
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: a NaiveBayes member takes its parameter words")
+        raise Error("mojolearn: internal error (please report it): a NaiveBayes member takes its parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
     var kind = Int(source[unsafe_offset=0])
     if Float64(kind) != source[unsafe_offset=0] or not naive_bayes_kind_published(kind):
-        raise Error("member ABI: NaiveBayes member kind " + String(source[unsafe_offset=0]) + " is not published")
+        raise Error("mojolearn: internal error (please report it): NaiveBayes member kind " + String(source[unsafe_offset=0]) + " is not published")
     var estimator = _kind_name(kind)
     var head = NB_GAUSSIAN_PARAM_HEAD if kind == NB_KIND_GAUSSIAN else NB_DISCRETE_PARAM_HEAD
-    var shape = "member ABI: a " + estimator + " member takes " + String(head) + " parameter words and its priors"
+    var shape = "mojolearn: internal error (please report it): a " + estimator + " member takes " + String(head) + " parameter words and its priors"
     if call[].param_count < head:
         raise Error(shape)
     var prior_count = Int(source[unsafe_offset=4])
@@ -1915,9 +1915,9 @@ def _new(call: _Call) raises:
             raise Error("ValueError: All values in alpha must be greater than 0.")
     if kind == NB_KIND_GAUSSIAN:
         if not (source[unsafe_offset=1] >= 0.0):
-            raise Error("member ABI: GaussianNB var_smoothing must be a non-negative number")
+            raise Error("mojolearn: GaussianNB var_smoothing must be a non-negative number")
     elif not (source[unsafe_offset=1] >= 0.0):
-        raise Error("member ABI: " + estimator + " alpha must be a non-negative number")
+        raise Error("mojolearn: " + estimator + " alpha must be a non-negative number")
     var words = List[Float64](length=call[].param_count, fill=0.0)
     for index in range(call[].param_count):  # driver-loop: the parameter words
         words[index] = source[unsafe_offset=index]

@@ -26,7 +26,7 @@
    "call": {"method": "cov_params", "input": "none"}},
   {"lane": "identity.w988.gee-score-test", "profile": "identity",
    "note": "The fit of identity.w988.gee-constraint, L given as a matrix of one row, constraint=([[1, -1]], [0]), then score_test(). Worked by hand (statsmodels' score test): at the common mean 5 the scores of the two coefficients are the residuals' sums, -8 and 8; the groups' sums -6, -2 and 2, 6 give the scores' squares 40 and 40 with no cross term. Along the constrained direction (1, -1) / sqrt 2 the score is -16 / sqrt 2 and its variance 40, the information having no cross term either: the statistic is 128 / 40 = 3.2 on 1 degree of freedom, p = 2 (1 - Phi(sqrt 3.2)) = 0.0736383. Fault arm w988-gee-score-test-half: 1.6, WRONG.",
-   "expect": {"values": [3.2, 1.0, 0.0736383], "atol": 1e-6},
+   "expect": [{"name": "statistic", "values": [3.2], "atol": 1e-6}, {"name": "df", "values": [1.0], "atol": 0}, {"name": "p_value", "values": [0.0736383], "atol": 1e-6}],
    "estimator": "GEE", "fit": false,
    "construct": {"endog": [1.0, 3.0, 3.0, 5.0, 5.0, 7.0, 7.0, 9.0], "exog": [[1.0, 0.0], [1.0, 0.0], [1.0, 0.0], [1.0, 0.0], [0.0, 1.0], [0.0, 1.0], [0.0, 1.0], [0.0, 1.0]], "groups": [0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0]},
    "calls": [{"make": "GEE", "values": [{"key": "endog", "kind": "numbers", "tuple": [1.0, 3.0, 3.0, 5.0, 5.0, 7.0, 7.0, 9.0]}, {"key": "exog", "kind": "array", "tuple": [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0], "cols": 2}, {"key": "groups", "kind": "numbers", "tuple": [0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0]}, {"key": "constraint", "kind": "tree", "value": [[[1.0, -1.0]], [0.0]]}], "as": "$constrained"},

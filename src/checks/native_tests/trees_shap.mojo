@@ -794,7 +794,7 @@ def test_agnostic_logistic_member() raises:
             + "float64 handle")
     var bg = _cols(xa, 20, D, LR_D)
     var x = _cols(xb, 4, D, LR_D)
-    var plan_at = Int(UnsafePointer(to=lr.plan))
+    var plan_at = Int(Pointer(to=lr.plan))
     for logit in range(2):  # small-loop(the two links)
         var linked = logit == 1
         var label = String("logistic member kernel shap, link ") + (String("logit") if linked else String("identity"))
@@ -1061,7 +1061,7 @@ def test_agnostic_label_member() raises:
     var labels: List[Float32] = [-1.5, 4.0]
     var bg = _cols(xa, 20, D, LR_D)
     var x = _cols(xb, 4, D, LR_D)
-    var plan_at = Int(UnsafePointer(to=gnb.plan))
+    var plan_at = Int(Pointer(to=gnb.plan))
     var lab_at = Int(labels.unsafe_ptr())
     var ref_bg = _OpRef(plan_at, gnb.state, MEMBER_OP_PREDICT, labels, bg, 20, LR_D, 1)
     var ref_m = _OpRef(plan_at, gnb.state, MEMBER_OP_PREDICT, labels, x, 4, LR_D, 1)
@@ -1125,7 +1125,7 @@ def test_agnostic_categorical_member() raises:
     for i in range(4 * d):  # small-loop(fixture: X[20:24])
         x[i] = xs[20 * d + i]
     var none = List[Float32]()
-    var plan_at = Int(UnsafePointer(to=cat.plan))
+    var plan_at = Int(Pointer(to=cat.plan))
     var ref_bg = _OpRef(plan_at, cat.state, MEMBER_OP_PREDICT_PROBA, none, bg, 20, d, k)
     var ref_m = _OpRef(plan_at, cat.state, MEMBER_OP_PREDICT_PROBA, none, x, 4, d, k)
     var want = _kernel_of(glue, ref_bg, ref_m, x, bg, 4, 20, d, k, False)
@@ -1219,7 +1219,7 @@ def test_agnostic_int_values() raises:
     var wide = o[1] == MEMBER_I64
     var bg = _cols(xa, 20, D, LR_D)
     var x = _cols(xb, 4, D, LR_D)
-    var plan_at = Int(UnsafePointer(to=lr.plan))
+    var plan_at = Int(Pointer(to=lr.plan))
     var values: List[Float32] = [0.0, 1.0]
     var ref_m = _OpRef(plan_at, lr.state, MEMBER_OP_PREDICT, values, x, 4, LR_D, 1)
     var want = ref_m.answer(Int(x.unsafe_ptr()), 4)

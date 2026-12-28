@@ -45,7 +45,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 #: the cells per chunk and the handle's index span most stores used (a family that used others passes its own)
 comptime MEMBER_STORE_CHUNK = 256
 comptime MEMBER_STORE_INDEX_SPAN = 16777216
-comptime _GONE = "NotFittedError: this member state was released or never created"
+comptime _GONE = "NotFittedError: this estimator's handle was freed or never created"
 #: the store's refusal of a released, foreign or made-up handle (lookup / release), for a family that skips only that
 #: refusal (a FREE that looked its handle up and lost a race to a concurrent FREE of it) and lets any other error out
 comptime MEMBER_STORE_GONE = _GONE

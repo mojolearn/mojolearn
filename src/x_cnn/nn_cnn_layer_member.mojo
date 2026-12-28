@@ -234,13 +234,13 @@ def nn_cnn_slot_new(words: List[Float64], loaded: Bool = False) raises -> NnCnnS
     """A layer from its NEW words (x_cnn/nn_cnn_admit.mojo): the word count is checked (fixed + the input_shape's
     rank), the arrays drawn or set as the door's constructor makes them. `loaded`: MEMBER_NEW_LOADED."""
     if len(words) < 1:
-        raise Error("member ABI: a CNN layer member takes its kind word")
+        raise Error("mojolearn: internal error (please report it): a CNN layer member takes its kind word")
     var kind = Int(words[0])
     if kind < 0 or kind > NN_CNN_LAST_KIND:
-        raise Error("member ABI: unknown CNN layer kind " + String(kind))
+        raise Error("mojolearn: internal error (please report it): unknown CNN layer kind " + String(kind))
     var fixed = _fixed(kind)
     if len(words) < fixed or len(words) != fixed + nn_cnn_tail_count(words[fixed - 1]):
-        raise Error("member ABI: a CNN layer of kind " + String(kind) + " takes " + String(fixed)
+        raise Error("mojolearn: internal error (please report it): a CNN layer of kind " + String(kind) + " takes " + String(fixed)
             + " + (input_shape rank, or its deferred refusal's bytes) parameters")
     var slot = NnCnnSlot()
     slot.kind = kind
@@ -1326,7 +1326,7 @@ def _method(slot: _SlotP, call: _CallP) raises:
         _set_pool_indices(slot, _IP(unsafe_from_address=call[].arrays)[unsafe_offset=0], xcnn_size(shape),
                           word & MEMBER_DTYPE_MASK)
     else:
-        raise Error("member ABI: " + cls + " has no method query " + String(query))
+        raise Error("mojolearn: internal error (please report it): " + cls + " has no method query " + String(query))
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1527,9 +1527,9 @@ def _shape_of(slot: _SlotP, index: Int) raises -> MemberMatrix:
     elif kind == NN_CNN_DROPOUT2D:
         dims = slot[].drop.mask_shape.copy()
     else:
-        raise Error("member ABI: a " + nn_cnn_class_name(kind) + " member has no shape block for array " + String(index))
+        raise Error("mojolearn: internal error (please report it): a " + nn_cnn_class_name(kind) + " member has no shape block for array " + String(index))
     if len(dims) == 0:
-        raise Error("member ABI: a " + nn_cnn_class_name(kind) + " array " + String(index) + " has no shape yet")
+        raise Error("mojolearn: internal error (please report it): a " + nn_cnn_class_name(kind) + " array " + String(index) + " has no shape yet")
     var words = List[Float64](capacity=len(dims))
     for k in range(len(dims)):  # small-loop(the extents: at most four)
         words.append(Float64(dims[k]))
@@ -1564,7 +1564,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: a " + nn_cnn_class_name(slot[].kind) + " member has " + String(count) + " blocks")
+            raise Error("mojolearn: internal error (please report it): a " + nn_cnn_class_name(slot[].kind) + " member has " + String(count) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         slot[].scalars = _scalars(slot)
@@ -1575,7 +1575,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         nn_cnn_sync(slot, _entry(call))
         call[].dst = _array_view(slot, block - MEMBER_BLOCK_FAMILY)
     else:
-        raise Error("member ABI: a " + nn_cnn_class_name(slot[].kind) + " member has no block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + nn_cnn_class_name(slot[].kind) + " member has no block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -1598,7 +1598,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     var kind = slot[].kind
     if block == MEMBER_BLOCK_SCALARS:
         if src.dtype != MEMBER_F64 or src.rows * src.cols != len(_scalars(slot)):
-            raise Error("member ABI: the SCALARS block of " + nn_cnn_class_name(kind) + " takes "
+            raise Error("mojolearn: internal error (please report it): the SCALARS block of " + nn_cnn_class_name(kind) + " takes "
                 + String(len(_scalars(slot))) + " float64 words")
         var w = _F64P(unsafe_from_address=src.data)
         if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
@@ -1616,7 +1616,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].block.ds_bn.tracked = Int(w[unsafe_offset=7])
         return
     if block < MEMBER_BLOCK_FAMILY or block >= MEMBER_BLOCK_FAMILY + count - 1:
-        raise Error("member ABI: a " + nn_cnn_class_name(kind) + " member has no block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + nn_cnn_class_name(kind) + " member has no block " + String(block))
     # pending resident values read back first, so the blocks this import does not replace keep their values (the
     # doors' setters read back likewise: `_set_running`'s `_sync_running`)
     nn_cnn_sync(slot, _entry(call))
@@ -1818,7 +1818,7 @@ def _nn_cnn_member(operation: Int, address: Int) raises -> Int:
         return can
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
-            raise Error("member ABI: a CNN layer member takes its kind word")
+            raise Error("mojolearn: internal error (please report it): a CNN layer member takes its kind word")
         call[].state = _mint(nn_cnn_slot_new(_words_of(call), (call[].flags & MEMBER_NEW_LOADED) != 0))
         return 0
     if operation == MEMBER_OP_FREE:

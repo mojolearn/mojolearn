@@ -96,7 +96,7 @@ def _deflated_zeros() raises -> List[UInt8]:
     var packed = List[UInt8](length=1 << 16, fill=0)
     var state = List[UInt64](length=14, fill=0)  # z_stream, as core/native_archive_codec.mojo lays it out
     var ptr = state.unsafe_ptr()
-    var u32 = ptr.bitcast[UInt32]()
+    var u32 = ptr.unsafe_bitcast[UInt32]()
     var version = library.get_function[Int]("zlibVersion")()
     require(library.get_function[Int32]("deflateInit2_")(ptr, Int32(9), Int32(8), Int32(-15), Int32(8), Int32(0), version,
                                                         Int32(112)) == 0, "deflateInit2")

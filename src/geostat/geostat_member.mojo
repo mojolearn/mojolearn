@@ -449,7 +449,7 @@ def _column_check(x: MemberMatrix, name: String) raises:
 
 def _vm_new(slot: _Slot, words: _WP, count: Int) raises:
     if count < _VM_WORDS:
-        raise Error("member ABI: a VariogramModel member takes " + String(_VM_WORDS) + " parameter words (kind, model, "
+        raise Error("mojolearn: internal error (please report it): a VariogramModel member takes " + String(_VM_WORDS) + " parameter words (kind, model, "
                     + "nu, psill, range, nugget, weight, loss)")
     slot[].vm_model = Int(words[unsafe_offset=1])
     slot[].vm_nu = Int(words[unsafe_offset=2])
@@ -974,7 +974,7 @@ def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
     and values admitted in the door's `_coords` / `_vec` order, bindings/geostat_door.mojo:188-203, :558-562), then
     `_krige_build`."""
     if count < _K_WORDS:
-        raise Error("member ABI: a kriging member takes at least " + String(_K_WORDS) + " parameter words")
+        raise Error("mojolearn: internal error (please report it): a kriging member takes at least " + String(_K_WORDS) + " parameter words")
     var est = slot[].est
     var who = _est_name(est)
     slot[].kk = GEO_SIMPLE if est == GEO_EST_SIMPLE else (GEO_UNIVERSAL if est == GEO_EST_UNIVERSAL else GEO_ORDINARY)
@@ -1010,7 +1010,7 @@ def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
             # member's float32 form ONCE here from the caller's memory; a packed one as before
             var slots = member_matrix_slots(words[unsafe_offset=h], r * c)
             if tail + slots > count:
-                raise Error("member ABI: a kriging member's array words end before its headers say")
+                raise Error("mojolearn: internal error (please report it): a kriging member's array words end before its headers say")
             take = member_matrix_take_f32(Int(words), words[unsafe_offset=h], tail, r * c)
             tail += slots
         arrays.append(take^)
@@ -1018,7 +1018,7 @@ def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
         cols.append(c)
         given.append(g)
     if tail != count:
-        raise Error("member ABI: a kriging member takes " + String(tail) + " parameter words, got " + String(count))
+        raise Error("mojolearn: internal error (please report it): a kriging member takes " + String(tail) + " parameter words, got " + String(count))
     if given[_K_SPEC]:
         slot[].spec_given = True
         slot[].spec_rows = rows[_K_SPEC]
@@ -1160,7 +1160,7 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
             total += member_words_f32_slots(Int(words[unsafe_offset=h + 1]) * Int(words[unsafe_offset=h + 2]))
     var tail = count - total - mask_count - mask_rank
     if tail != option_words or mask_count < 0:
-        raise Error("member ABI: " + who + " takes " + String(option_words) + " option words before its arrays, got "
+        raise Error("mojolearn: internal error (please report it): " + who + " takes " + String(option_words) + " option words before its arrays, got "
                     + String(tail))
     var arrays = List[List[Float32]]()
     var rows = List[Int]()
@@ -1332,7 +1332,7 @@ def _block_of_index(est: Int, index: Int) raises -> Int:
             return GEO_BLOCK_DATA
         if index == 6 and est == GEO_EST_UNIVERSAL:
             return GEO_BLOCK_RAW
-    raise Error("member ABI: a " + _est_name(est) + " member has no block of index " + String(index))
+    raise Error("mojolearn: internal error (please report it): a " + _est_name(est) + " member has no block of index " + String(index))
 
 
 def _f32_view(values: List[Float32], rows: Int, cols: Int) -> MemberMatrix:
@@ -1391,7 +1391,7 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst.steps = slot[].out_steps if rank == 3 else (0 if rank == 2 else (-1 if rank == 1 else -2))
         call[].out_cols = slot[].out_rank
     else:
-        raise Error("member ABI: a " + _est_name(est) + " member has no block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + _est_name(est) + " member has no block " + String(block))
 
 
 def _import_f32(x: MemberMatrix, who: String, what: String) raises -> List[Float32]:
@@ -1400,7 +1400,7 @@ def _import_f32(x: MemberMatrix, who: String, what: String) raises -> List[Float
     if count <= 0:
         return List[Float32]()
     if not x.dense_host(MEMBER_F32):
-        raise Error("member ABI: the " + who + " " + what + " block is a dense host float32 matrix")
+        raise Error("mojolearn: internal error (please report it): the " + who + " " + what + " block is a dense host float32 matrix")
     return geo_words(x.data, count)
 
 
@@ -1420,14 +1420,14 @@ def _import(slot: _Slot, call: _Call) raises:
     var count = x.rows * x.cols
     if block == GEO_BLOCK_PARAMS:
         if count != 3 or not x.dense_host(MEMBER_F32):
-            raise Error("member ABI: the " + who + " parameters block is three host float32 words (psill, range, "
+            raise Error("mojolearn: internal error (please report it): the " + who + " parameters block is three host float32 words (psill, range, "
                         + "nugget)")
         slot[].fitted = False
         slot[].theta = geo_words(x.data, 3)
     elif block == MEMBER_BLOCK_SCALARS:
         var want = _VM_SCALARS if est == GEO_EST_VARIOGRAM else _K_SCALARS
         if count != want or not x.dense_host(MEMBER_F64):
-            raise Error("member ABI: the " + who + " scalars block is " + String(want) + " host float64 words")
+            raise Error("mojolearn: internal error (please report it): the " + who + " scalars block is " + String(want) + " host float64 words")
         slot[].fitted = False
         var source = _WP(unsafe_from_address=x.data)
         var scalars = List[Float64](length=want, fill=0.0)
@@ -1442,7 +1442,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].sv = _import_f32(x, who, "semivariance")
     elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_POS:
         if x.cols != slot[].d:
-            raise Error("member ABI: the " + who + " coordinates block has " + String(slot[].d) + " columns, got "
+            raise Error("mojolearn: internal error (please report it): the " + who + " coordinates block has " + String(slot[].d) + " columns, got "
                         + String(x.cols))
         slot[].fitted = False
         slot[].pos = _import_f32(x, who, "coordinates")
@@ -1455,19 +1455,19 @@ def _import(slot: _Slot, call: _Call) raises:
         # held in `zin` until DONE (the values as given; `_krige_store` makes z, minus the mean for SimpleKriging)
         slot[].zin = _import_f32(x, who, "data values")
     elif block != 0 or not done:
-        raise Error("member ABI: a " + who + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + who + " member has no fitted block " + String(block))
     if not done:
         return
     if est == GEO_EST_VARIOGRAM:
         if len(slot[].theta) != 3 or len(slot[].scalars) != _VM_SCALARS:
-            raise Error("member ABI: a fitted VariogramModel state needs its parameters and scalars blocks")
+            raise Error("mojolearn: internal error (please report it): a fitted VariogramModel state needs its parameters and scalars blocks")
         slot[].fitted = True
         return
     var n = slot[].n
     var d = slot[].d
     if (n <= 0 or len(slot[].pos) != n * d or len(slot[].zin) != n or len(slot[].theta) != 3
             or len(slot[].scalars) != _K_SCALARS or (est == GEO_EST_UNIVERSAL and len(slot[].raw) != n * d)):
-        raise Error("member ABI: a fitted " + who + " state needs its parameters, lags, semivariance, scalars, "
+        raise Error("mojolearn: internal error (please report it): a fitted " + who + " state needs its parameters, lags, semivariance, scalars, "
                     + "coordinates and data blocks (" + String(n) + " points)")
     geo_check_params(slot[].vkind, slot[].theta[0], slot[].theta[1], slot[].theta[2], who)
     var cxy = List[Float32](length=2, fill=Float32(0.0))
@@ -1507,11 +1507,11 @@ def _geostat_member(operation: Int, address: Int) raises -> Int:
         return _capabilities(call)
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
-            raise Error("member ABI: a geostat member takes its parameter words (word 0: the estimator kind)")
+            raise Error("mojolearn: internal error (please report it): a geostat member takes its parameter words (word 0: the estimator kind)")
         var words = _WP(unsafe_from_address=call[].params)
         var est = Int(words[unsafe_offset=0])
         if est < GEO_EST_VARIOGRAM or est > GEO_EST_ORDINARY3D:
-            raise Error("member ABI: a geostat member's kind is 0 .. 4, got " + String(est))
+            raise Error("mojolearn: internal error (please report it): a geostat member's kind is 0 .. 4, got " + String(est))
         var handle = _mint()
         var slot = _Slot(unsafe_from_address=_STORE.lookup(handle))
         slot[].est = est

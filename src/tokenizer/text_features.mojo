@@ -962,7 +962,7 @@ def text_records_read(address: Int, count: Int) raises -> TextRecords:
     var n = Int(p[unsafe_offset=0])
     for _ in range(n):  # the samples, in order
         if at + 3 > count:
-            raise Error("member ABI: the records words are short")
+            raise Error("mojolearn: internal error (please report it): the records words are short")
         r.kinds.append(Int(p[unsafe_offset=at]))
         var items = Int(p[unsafe_offset=at + 1])
         var name_len = Int(p[unsafe_offset=at + 2])
@@ -970,7 +970,7 @@ def text_records_read(address: Int, count: Int) raises -> TextRecords:
         r.type_names.append(_word_text(p, at, name_len))
         for _ in range(items):  # the sample's items
             if at + TF_ITEM_WORDS > count:
-                raise Error("member ABI: the records words are short")
+                raise Error("mojolearn: internal error (please report it): the records words are short")
             var it = TextRecordItem()
             it.tag = Int(p[unsafe_offset=at])
             it.vkind = Int(p[unsafe_offset=at + 1])

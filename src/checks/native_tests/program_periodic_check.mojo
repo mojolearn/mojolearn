@@ -58,7 +58,7 @@ def _period_writer(address: Int) abi("C") -> Int:
     """The test's period writer: the product's builder (program_training_save_at) with THE ARRAY POSITION the loop
     set (the session member's writer's body), and the position recorded in the `_Record` at the period's
     `context`."""
-    var per = UnsafePointer[ProgramFitPeriod, MutUntrackedOrigin](unsafe_from_address=address)
+    var per = Pointer[ProgramFitPeriod, MutUntrackedOrigin](unsafe_from_address=address)
     try:
         var position = ProgramArrayPosition()
         if per[].batch > 0:
@@ -73,7 +73,7 @@ def _period_writer(address: Int) abi("C") -> Int:
         _ = program_training_save_at[HostExec, OPS_HOST](per[].sid, per[].pid, per[].optimizer, per[].path, none,
                                                          position)
         per[].written += 1
-        var rec = UnsafePointer[_Record, MutUntrackedOrigin](unsafe_from_address=per[].context)
+        var rec = Pointer[_Record, MutUntrackedOrigin](unsafe_from_address=per[].context)
         rec[].epochs.append(per[].epoch)
         rec[].batches.append(per[].batch)
         return 0
@@ -160,8 +160,8 @@ def run_case(which: Int) raises:
             period.batch_size = 1
             period.shuffle = False
             period.seed = 0
-            period.context = Int(UnsafePointer(to=record))
-            _fit(s[], m[0], m[1], params, 2, Int(UnsafePointer(to=period)), 0)
+            period.context = Int(Pointer(to=record))
+            _fit(s[], m[0], m[1], params, 2, Int(Pointer(to=period)), 0)
             require(period.written == 2, "checkpoint_every=3 in 8 batches wrote " + String(period.written)
                     + " checkpoints, not 2")
             require(record.epochs == [0, 1] and record.batches == [3, 2],

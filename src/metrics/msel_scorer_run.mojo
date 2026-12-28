@@ -307,7 +307,7 @@ def _wrong_response_value(route: MetricRoute, cluster: EntryRef, label_words: Li
             # LabelBinarizer over the labels y_true holds): the decision row's own
             # program over those values (`hinge_run`, one column).
             if row.lv_n != classes:
-                raise Error("member ABI: hinge_loss over predict needs one value per fit label")
+                raise Error("mojolearn: internal error (please report it): hinge_loss over predict needs one value per fit label")
             var kinds = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.lv_at)
             for c in range(row.lv_n):  # small-loop(the fit labels: their kinds)
                 if Int(kinds[unsafe_offset=2 * c + 1]) != SCORER_LABEL_NUMBER:
@@ -799,7 +799,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
     # then a host estimator's fast tier
     if row.tier_word >= 0:
         if row.tier_word >= len(label_words):
-            raise Error("member ABI: a search scorer's numeric_mode refusal word is missing")
+            raise Error("mojolearn: internal error (please report it): a search scorer's numeric_mode refusal word is missing")
         raise Error(label_words[row.tier_word])
     if row.cpu_fast:
         raise Error(SCORER_CPU_FAST_WORDS)
@@ -812,7 +812,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
                     + " samples")
     if row.w_word >= 0:
         if row.w_word >= len(label_words):
-            raise Error("member ABI: a search scorer's sample_weight refusal word is missing")
+            raise Error("mojolearn: internal error (please report it): a search scorer's sample_weight refusal word is missing")
         raise Error(label_words[row.w_word])
     var w = 0
     if row.w_n > 0:
@@ -821,7 +821,7 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
     if row.refuse_word >= 0:
         # lane mf-score8: a kwarg value the metric's door refuses (module note)
         if row.refuse_word >= len(label_words):
-            raise Error("member ABI: a search scorer's refusal word is missing")
+            raise Error("mojolearn: internal error (please report it): a search scorer's refusal word is missing")
         raise Error(label_words[row.refuse_word])
     if mclasses >= 0:
         # lane mf-r9c: the metric over the multi-output response, after the
@@ -1277,7 +1277,7 @@ def _float_binary_positive(label_words: List[String], row: MselScorer, union: Li
     if positive == SCORER_POSITIVE_KIND:
         raise Error("pos_label must use the same type as the targets")
     if not row.param_given or row.param_word < 0 or row.param_word >= len(label_words):
-        raise Error("member ABI: a binary label scorer on a non-classifier needs its pos_label value word")
+        raise Error("mojolearn: internal error (please report it): a binary label scorer on a non-classifier needs its pos_label value word")
     var at = -1
     for j in range(len(union)):  # small-loop(the side's labels, at most two)
         if union[j] == row.param:
@@ -1459,7 +1459,7 @@ def _label_regression(route: MetricRoute, label_words: List[String], row: MselSc
     their targets with dtype='numeric': string labels refuse in
     scikit-learn's words."""
     if row.lv_n != classes:
-        raise Error("member ABI: a regression scorer on a classifier needs one value per class")
+        raise Error("mojolearn: internal error (please report it): a regression scorer on a classifier needs one value per class")
     if row.metric == REG_MEDAE or row.metric == REG_MAX_ERROR:
         var lv = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.lv_at)
         for c in range(row.lv_n):  # small-loop(the fit labels: their kinds)
@@ -1495,7 +1495,7 @@ def _response_regression(route: MetricRoute, label_words: List[String], row: Mse
     var yt = List[Float32]()
     if classes > 0:
         if row.lv_n != classes:
-            raise Error("member ABI: a regression scorer on a classifier needs one value per class")
+            raise Error("mojolearn: internal error (please report it): a regression scorer on a classifier needs one value per class")
         if row.metric == REG_MEDAE or row.metric == REG_MAX_ERROR:
             var lv = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.lv_at)
             for c in range(row.lv_n):  # small-loop(the fit labels: their kinds)
@@ -1542,7 +1542,7 @@ def _multi_floats(row: MselScorer, label_words: List[String], codes: Int, count:
     for j in range(1, outs):  # small-loop(the outputs' first labels)
         offsets[j] = offsets[j - 1] + counts[unsafe_offset=j - 1]
     if offsets[outs - 1] + counts[unsafe_offset=outs - 1] != row.lv_n:
-        raise Error("member ABI: a multi-output classifier's scorer needs one value per output label")
+        raise Error("mojolearn: internal error (please report it): a multi-output classifier's scorer needs one value per output label")
     var lv = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.lv_at)
     var c = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
     dst = List[Float32](length=max(count * outs, 1), fill=0.0)
@@ -1778,7 +1778,7 @@ def _positive_columns(response: Int, count: Int, cols: Int, widths: List[Int]) r
     for j in range(m):  # small-loop(the outputs' block widths)
         total += widths[j]
     if total != cols:
-        raise Error("member ABI: a multi-output fold member answered " + String(cols) + " probability columns for "
+        raise Error("mojolearn: internal error (please report it): a multi-output fold member answered " + String(cols) + " probability columns for "
                     + String(total) + " fold classes")
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=response)
     var picked = List[Float32](length=max(count * m, 1), fill=0.0)
@@ -1943,7 +1943,7 @@ def _multi_classes(row: MselScorer, label_words: List[String], mut widths: List[
             var c = Int(h[unsafe_offset=q]) if held_n > 0 else q
             var at = offset + c
             if at < 0 or 2 * at + 1 >= 2 * row.lv_n:
-                raise Error("member ABI: a multi-output classifier's scorer needs one value per output label")
+                raise Error("mojolearn: internal error (please report it): a multi-output classifier's scorer needs one value per output label")
             var kind = Int(lv[unsafe_offset=2 * at + 1])
             if kind == SCORER_LABEL_NUMBER:
                 numbers = True
@@ -2110,13 +2110,13 @@ def _multi_proba_value(route: MetricRoute, row: MselScorer, label_words: List[St
             # one in-labels flag per output label (value-word order), then
             # the fit's empty-labels word and the one-label word (-1: none)
             if row.sel_n != row.lv_n + 2:
-                raise Error("member ABI: a multi-output probability scorer's labels flags are cut short")
+                raise Error("mojolearn: internal error (please report it): a multi-output probability scorer's labels flags are cut short")
             var flags = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.sel_at)
             var empty_word = Int(flags[unsafe_offset=row.lv_n])
             var one_word = Int(flags[unsafe_offset=row.lv_n + 1])
             if empty_word >= 0:
                 if empty_word >= len(label_words):
-                    raise Error("member ABI: a search scorer's labels refusal word is missing")
+                    raise Error("mojolearn: internal error (please report it): a search scorer's labels refusal word is missing")
                 raise Error(label_words[empty_word])
             var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=row.counts_at)
             var offsets = List[Int](length=m, fill=0)
@@ -2131,7 +2131,7 @@ def _multi_proba_value(route: MetricRoute, row: MselScorer, label_words: List[St
                     raise Error("TypeError: unhashable type: 'numpy.ndarray'")
             if one_word >= 0:
                 if one_word >= len(label_words):
-                    raise Error("member ABI: a search scorer's labels refusal word is missing")
+                    raise Error("mojolearn: internal error (please report it): a search scorer's labels refusal word is missing")
                 raise Error(label_words[one_word])
             if multilabel:
                 raise Error("ValueError: The object was not fitted with multilabel input.")
