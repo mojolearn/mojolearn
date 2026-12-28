@@ -834,7 +834,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > DA_BLOCKS:
-            raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == MEMBER_BLOCK_COEF or block == MEMBER_BLOCK_INTERCEPT:
         # LDA's PUBLIC coef_ / intercept_, the words its fit door publishes
@@ -844,7 +844,7 @@ def _export(slot: _Slot, call: _Call) raises:
         # in a MEMBER_BLOCK_BY_INDEX walk: the same words are blocks 4/5 and
         # 9/10 there). QDA has neither.
         if slot[].kind() != DA_KIND_LDA:
-            raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
         var pair = slot[].classes == 2
         var family_block = DA_BLOCK_COEF if block == MEMBER_BLOCK_COEF else DA_BLOCK_INTER
         if pair:
@@ -879,14 +879,14 @@ def _export(slot: _Slot, call: _Call) raises:
         if len(slot[].blocks[index]) == 0 or cols == 0:
             call[].dst = MemberMatrix(0, 0, 0)
         elif item >= rows:
-            raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no class " + String(item) + " (it has "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no class " + String(item) + " (it has "
                         + String(rows) + ")")
         else:
             var d = slot[].block_cols[DA_BLOCK_SCALINGS - MEMBER_BLOCK_FAMILY]
             var address = slot[].address(whole) + item * cols * 4  # float32 words: 4 bytes each
             call[].dst = MemberMatrix(address, 1 if part == 1 else d, cols if part == 1 else d)
     else:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = DA_BLOCKS + 1
 
@@ -904,7 +904,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].clear()
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != DA_SCALARS:
-            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is four host float64 words "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is four host float64 words "
                         + "(n_features_in_, classes, rank, max components)")
         var given = _F64P(unsafe_from_address=call[].x.data)
         var scalars = List[Float64](capacity=DA_SCALARS)
@@ -924,11 +924,11 @@ def _import(slot: _Slot, call: _Call) raises:
             slot[].put(block, _copy_out(_F32P(unsafe_from_address=call[].x.data), size), call[].x.rows,
                 call[].x.cols)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != DA_SCALARS:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
     var K = Int(slot[].scalars[1])
     var whole = d >= 1 and K >= 2
@@ -956,7 +956,7 @@ def _import(slot: _Slot, call: _Call) raises:
         whole = (whole and _holds(slot, DA_BLOCK_MEANS, K * d) and _holds(slot, DA_BLOCK_ROT, K * d * d)
                  and _holds(slot, DA_BLOCK_LOGC, K))
     if not whole:
-        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scoring blocks, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scoring blocks, of the fitted sizes")
     slot[].features = d
     slot[].classes = K
     # lane w723a: a fit's class codes are int32 through the C interface, so a loaded state's predict of a fit on codes
@@ -1025,22 +1025,22 @@ def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the parameter words checked (kind, solver, counts)
     and kept in a new state."""
     if call[].param_count < DA_PARAM_HEAD or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a Discriminant member takes 13 parameter words, its covariance_estimator's and its priors")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Discriminant member takes 13 parameter words, its covariance_estimator's and its priors")
     var source = _F64P(unsafe_from_address=call[].params)
     var kind = Int(source[unsafe_offset=0])
     if Float64(kind) != source[unsafe_offset=0] or not discriminant_kind_published(kind):
-        raise Error("mojolearn: internal error (please report it): Discriminant member kind " + String(source[unsafe_offset=0]) + " is not published")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Discriminant member kind " + String(source[unsafe_offset=0]) + " is not published")
     var estimator = _kind_name(kind)
     var prior_count = Int(source[unsafe_offset=12])
     var estimator_words = Int(source[unsafe_offset=DA_W_ESTIMATOR])
     if (Float64(prior_count) != source[unsafe_offset=12] or prior_count < 0 or estimator_words < 0
             or call[].param_count != DA_PARAM_HEAD + estimator_words + prior_count):
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member takes 13 parameter words, its covariance_estimator's and its "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member takes 13 parameter words, its covariance_estimator's and its "
                     + "priors")
     var solver = Int(source[unsafe_offset=1])
     var known = solver == CLS_LDA_SVD or solver == CLS_LDA_EIGEN or (solver == CLS_LDA_LSQR and kind == DA_KIND_LDA)
     if Float64(solver) != source[unsafe_offset=1] or not known:
-        raise Error("mojolearn: internal error (please report it): " + estimator + " solver word " + String(source[unsafe_offset=1]) + " is not a solver")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + estimator + " solver word " + String(source[unsafe_offset=1]) + " is not a solver")
     if solver == CLS_LDA_SVD and source[unsafe_offset=2] != 0.0:
         raise Error("NotImplementedError: mojolearn: shrinkage not supported with 'svd' solver.")
     if solver == CLS_LDA_SVD and estimator_words != 0:

@@ -1,0 +1,10 @@
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -1339,5 +1339,6 @@
+     def free(mut self, h: Int) raises:
+         var slot = self._slot(h)
+-        if self.wants_grad[slot]:
++        # SABOTAGE w1059-freed-parameter-forgotten: a freed parameter's steps are not told to the graph
++        if self.wants_grad[slot] and slot < 0:
+             self._settle_steps()  # (its slot may be another tensor's before the graph is told of the marks)
+         self._retire(slot)

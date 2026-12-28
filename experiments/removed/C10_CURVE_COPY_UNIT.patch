@@ -1,0 +1,51 @@
+diff --git a/src/x_metrics/ranking.mojo b/src/x_metrics/ranking.mojo
+--- a/src/x_metrics/ranking.mojo
++++ b/src/x_metrics/ranking.mojo
+@@ -152,6 +152,26 @@
+ # Restore: git apply experiments/removed/C10_CURVE_COPY_UNIT.patch
+
+
++# C10 copies only initialized tie boundaries of an immediately preceding
++# curve with identical immutable source offsets. It never retains a pointer
++# or order across calls. Weighted prefix arithmetic is not recomputed.
++# NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
++def curve_copy_unit(t: Int, f: FP, q: IP):
++    var n = p(q, 0)
++    var problem = t//n
++    var row = t%n
++    var count = ldi(f, p(q, 4)+problem)
++    # G carries a -1 for zero-weight rows; their ORD cells were never
++    # initialized and must never be read by reuse or ordinary consumers.
++    if ldi(f, p(q, 11)+t) >= 0:
++        sti(f, p(q, 10)+t, ldi(f, p(q, 9)+t))
++    if row == 0:
++        sti(f, p(q, 8)+problem, count)
++    if row < count:
++        for channel in range(3):
++            f.unsafe_store(p(q, 5+channel)+t, f.unsafe_load(p(q, 1+channel)+t))
++
++
+ def row_metric_unit(t: Int, f: FP, q: IP):
+     """q = [S, k, Y, OUT, kind, K, D]; t = row. S is the (n, k) row-major
+     score / probability matrix (k = 1: a vector), Y the true class code
+diff --git a/src/x_metrics/units.mojo b/src/x_metrics/units.mojo
+--- a/src/x_metrics/units.mojo
++++ b/src/x_metrics/units.mojo
+@@ -5,7 +5,7 @@
+ carries the same ids; the runners refuse an id outside the table."""
+ from x_metrics.common import FP, IP
+ from x_metrics.group import sparse_group_offsets_unit, group_sort_unit, pair_key_unit
+-from x_metrics.ranking import bin_curve_unit, row_metric_unit
++from x_metrics.ranking import curve_copy_unit, bin_curve_unit, row_metric_unit
+ from x_metrics.sum64 import sum64_unit, sum64_leaf_unit, sum64_level_unit, sum64_final_unit
+ from x_metrics.cluster import row_centroid_dist_unit
+ from x_metrics.onehot import onehot_unit, rep_rows_unit, pair_cols_unit
+@@ -236,6 +236,8 @@
+         reg_pair_unit(t, f, q)
+     comptime if OP == 83:
+         sparse_group_offsets_unit(t, f, q)
++    comptime if OP == 84:
++        curve_copy_unit(t, f, q)
+     comptime if OP == 85:
+         group_take_unit(t, f, q)
+     comptime if OP == 86:

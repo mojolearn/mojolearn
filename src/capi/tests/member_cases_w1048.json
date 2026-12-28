@@ -1,0 +1,25 @@
+{
+ "source": "lane w1048 (2026-12-28): criterion='absolute_error' of the tree and forest regressors and the criterion words scikit-learn's parameter check refuses, beside the verify tests of core/schema/verify_lanes.d/absolute_error_w1048.json. Worked by hand from scikit-learn 1.9.1's rules (sklearn/tree/_criterion.pyx MAE: a leaf answers the weighted median of its targets); no reference run.",
+ "cases": [
+  {"name": "w1048_tree_criterion_mae_refused_absolute_error_served",
+   "fixture": "DecisionTreeRegressor(criterion='mae'): the spelling scikit-learn removed is refused at its fit in scikit-learn's parameter check's words; with criterion='absolute_error' the tree fits, and on x = 0, 1, 2, 3 with y = 0, 0, 1, 10 it grows until every leaf is pure (x <= 2, then x <= 1: the leaves {0, 0}, {1} and {10}), so predict is the leaves' medians 0, 0, 1, 10. Its loaded copy predicts the same",
+   "estimator": "DecisionTreeRegressor", "construct": [{"param": "criterion", "kind": "str", "value": "mae"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 1, 10]}],
+      "refusal": {"contains": "must be a str among {'squared_error', 'absolute_error', 'poisson', 'gamma', 'inverse_gaussian'}. Got 'mae' instead."}},
+     {"set_params": [{"key": "criterion", "kind": "str", "text": "absolute_error"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 1, 10]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"values": [0, 0, 1, 10]}]},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "estimator": "DecisionTreeRegressor", "as": "$l"},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}], "expect": [{"values": [0, 0, 1, 10]}]}
+   ]},
+  {"name": "w1048_extra_tree_absolute_error_two_values",
+   "fixture": "ExtraTreeRegressor(criterion='absolute_error') on x = 0, 0, 0, 1 with y = 0, 0, 1, 10: whatever threshold is drawn in [0, 1), the rows of x = 0 form one leaf (their median is 0: the second 0 passes half of three rows) and the row of x = 1 the other: predict of x = 0, 1 is 0, 10",
+   "estimator": "ExtraTreeRegressor", "construct": [{"param": "criterion", "kind": "str", "value": "absolute_error"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 0, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 1, 10]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 1]}], "expect": [{"values": [0, 10]}]}
+   ]}
+ ]
+}

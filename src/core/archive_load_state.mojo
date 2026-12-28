@@ -145,7 +145,11 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
     var spec_handle = 0
     if load.spec_index >= 0:
         # (lane lack-a2) the saved nested specification (a GP's kernel) as a minted state, its ESTIMATOR value
-        spec_handle = _spec_minted(load.spec_index, load.spec_words.copy())
+        try:
+            spec_handle = _spec_minted(load.spec_index, load.spec_words.copy())
+        except error:
+            # (the kernel's words are the file's: ones no kernel has are refused as the file's, as its arrays are below)
+            raise Error(state_load_refusal(load.estimator, String(error)))
         var entry = member_state_find(spec_handle)
         var handles: List[Int64] = [Int64(spec_handle)]
         var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())

@@ -111,6 +111,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Classical models: parameters that were refused
 
+- **`criterion='absolute_error'`** of `DecisionTreeRegressor`, `ExtraTreeRegressor`, `RandomForestRegressor` and
+  `ExtraTreesRegressor`: a leaf answers the weighted median of its targets and a node's impurity is its mean absolute
+  deviation, as scikit-learn's. It takes `sample_weight`, several targets, `max_leaf_nodes`, `min_impurity_decrease`,
+  `ccp_alpha` and `monotonic_cst`, any `n_bins` and the forests' `max_leaves`, on the CPU and on a GPU. As in
+  scikit-learn it is slower than `'squared_error'`. A split's threshold is a bin's value, as for the other criteria
+  of these classes.
+- **`criterion='friedman_mse'`** of the same four fits `'squared_error'` and warns, as scikit-learn 1.9 does. The
+  spellings `'mse'` and `'mae'` are refused in scikit-learn's words: write `'squared_error'` and `'absolute_error'`.
 - **`LogisticRegression(solver='saga')` and `'liblinear'`** fit the l1 and elastic-net penalties; `'lbfgs'` refuses those
   penalties in scikit-learn's words. **`LogisticRegressionCV`** searches `l1_ratios` with the Cs and takes a scorer's name.
 - **`LinearDiscriminantAnalysis` and `QuadraticDiscriminantAnalysis` take `covariance_estimator`**, a covariance estimator
@@ -170,6 +178,18 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   accelerated failure time models, whose `penalizer` now reaches that parameter, as in lifelines.
 - **`GEE`** takes `weights`, `constraint`, `dep_data` and `scale`, and **`MixedLM`** `exog_vc`, `start_params`, `free`, `fe_pen`
   and `cov_pen`, as statsmodels.
+- **`MixedLM.fit` runs `method='bfgs'`, `'lbfgs'` or `'cg'`** on the likelihood's gradient; without a word it tries them in
+  that order, as statsmodels, where it ran Nelder-Mead (`'nm'`). Its `params`, `bse`, `tvalues`, `pvalues`, `cov_params` and
+  `conf_int` hold the variance parameters after the fixed effects; `fe_params` and `bse_fe` are the fixed effects'.
+- **`GEE.fit(cov_type='bias_reduced')`** gives Mancl and DeRouen's covariance, and **`Nested`** projects a correlation that
+  is not positive definite by `cov_nearest_method='clipped'` (the default) or `'nearest'`; it halved it before.
+- **`GARCH`** takes `mean` `'LS'`, `'AR'`, `'ARX'`, `'HAR'` and `'HARX'` with `lags`, `x` and `hold_back`, `dist` `'skewt'` and
+  `'ged'`, any positive `power`, `rescale=True` with `scale_`, and `forecast(method='bootstrap')`.
+- **`UnobservedComponents.fit` has statsmodels' defaults**, `method='lbfgs'` and 50 iterations (they were `'nm'` and 500), and
+  its keywords in its order; `transformed=False` reads `start_params` as unconstrained.
+- **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` start from the model's own generation settings**:
+  `CausalLM.load` reads `generation_config.json`, or `config.json` without one, so its end ids stop a row, and
+  `max_new_tokens` may be left out. `eos_token_id=[]` stops at no id and `top_k=0` cuts none; `None` is the model's own.
 - **`HMC` and `NUTS` take `dense_mass=True`**, `ParticleFilter` takes `qmc=True`, and `bayes.mcse` the median and quantiles.
 
 ### Explanations

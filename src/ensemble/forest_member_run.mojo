@@ -168,6 +168,12 @@ from ensemble.forest_fit_request import (
 from ensemble.forest_fit_request import forest_set_trees  # lane w665: a warm fit's new tree count
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # lane w665: n_estimators unchanged
 from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  # lane w665: 'balanced' under warm
+from core.member_notice_code_friedman_mse import MEMBER_NOTICE_FRIEDMAN_MSE  # lane w1048: criterion='friedman_mse'
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE  # audit w1048a: `_score` reads call.weights
+from core.member_refusals import member_score_weights  # the weights' address, checked once a score
+from core.member_labels import member_labels_subset_misses  # a multi-output score's row words
+from core.seam_metrics import seam_score_accuracy_weighted  # the library's one weighted accuracy body
+from core.step_words import StepWords  # lane w1048: `_abs_tree_words` reads and writes its words through it (a leaf)
 from ensemble.forest_calls import xf_fit_rows, xf_resident_rows
 from ensemble.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
 from ensemble.forest_store_transport import forest_store_transport_ref, FOREST_STORE_PREFIX_RF, FOREST_STORE_PREFIX_ET
@@ -710,15 +716,15 @@ def fm_store_address[name: StaticString]() raises -> Int:
 def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
     var slots = Int(words[unsafe_offset=_SLOTS_WORD])
     if count != _HEAD + 3 * slots or slots < 3:
-        raise Error("mojolearn: internal error (please report it): a forest member takes " + String(_HEAD) + " words and three per parameter slot")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member takes " + String(_HEAD) + " words and three per parameter slot")
     if words[unsafe_offset=0] != 0.0 and words[unsafe_offset=0] != 1.0 and words[unsafe_offset=0] != Float64(FM_KIND_EMBEDDING):
-        raise Error("mojolearn: internal error (please report it): unknown forest member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown forest member kind")
     if words[unsafe_offset=0] == Float64(FM_KIND_EMBEDDING) and words[unsafe_offset=1] != 1.0:
-        raise Error("mojolearn: internal error (please report it): a RandomTreesEmbedding member state takes the ExtraTrees layout (word 1 = 1)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a RandomTreesEmbedding member state takes the ExtraTrees layout (word 1 = 1)")
     if words[unsafe_offset=FM_WORD_IMPORTANCES] != 0.0 and words[unsafe_offset=1] != 0.0:
         raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no feature importances")
     if words[unsafe_offset=FM_WORD_OOB] != 0.0 and words[unsafe_offset=FM_WORD_OOB] != 1.0:
-        raise Error("mojolearn: internal error (please report it): the forest member's out-of-bag word is 0 or 1")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest member's out-of-bag word is 0 or 1")
     # the state is built here, outside the store's lock (a default state: not fitted, no snapshot, not listed in the
     # resident bound, no borrowed blocks, no host route, no out-of-bag words), then minted (core/member_store.mojo)
     var state = ForestMemberSlot()
@@ -1880,16 +1886,23 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # pass over its rows for it after the trees are grown (`_poisson_moments`), as scikit-learn's criterion='poisson'
     # sums it at every node. One test a fit for the rest
     var poisson = not slot[].classifier and _fitted_criterion(slot) == FM_CRIT_POISSON
+    # (lane w1048) criterion='absolute_error': the images hand the fit to the absolute-error grower
+    # (ensemble/forest_absolute_*.mojo), whose export holds every node's value and summed deviations; the passes
+    # below that assume a mean's foldable sums are told so (one compare a fit). 'friedman_mse' is the squared
+    # error with scikit-learn's FutureWarning (`_criterion_word`: one compare a fit)
+    var absolute = not slot[].classifier and _fitted_criterion(slot) == FM_CRIT_ABSOLUTE
+    var friedman = not slot[].classifier and _criterion_word(slot) == FM_CRIT_FRIEDMAN
     if ccp_alpha > 0.0 or asks_path:
         # (lane w643b) what the pruning reads, admitted before the fit: each node's impurity from the export's node
         # moments (`_ccp_prune_tree`; over several outputs their mean, lane w702a), for a regressor the squared
-        # error's sums, or (lane w707a) the poisson deviance's from the pass after the fit (`_poisson_moments`)
+        # error's sums, or (lane w707a) the poisson deviance's from the pass after the fit (`_poisson_moments`), or
+        # (lane w1048) the absolute error's summed deviations of every node
         var crit = _fitted_criterion(slot)
-        if not slot[].classifier and crit != 2 and not poisson:
+        if not slot[].classifier and crit != 2 and not poisson and not absolute:
             raise Error("NotImplementedError: " + _public_name(slot, estimator) + (String(": cost_complexity_pruning_path")
                 if asks_path else String(": ccp_alpha > 0")) + " is served with "
-                + "criterion='squared_error' and 'poisson' (the fit keeps no per-node sums for this criterion's "
-                + "impurity)")
+                + "criterion='squared_error', 'absolute_error' and 'poisson' (the fit keeps no per-node sums for this "
+                + "criterion's impurity)")
     # THE FOLD ROWS (lane vdf-scope-trees, MEMBER_CAN_ROW_INDEX): X, y and the
     # weights are the WHOLE base and `call.row_index` the fit's rows. Under a
     # resident scope with a pin, X goes ONCE into the image's device store
@@ -1907,8 +1920,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if x_f_order and call[].row_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes a column-major X only without a row index")
     if call[].row_index.rows > 0:
-        # a multi-output fold gathers its rows on the host (its fit takes no device store rows)
-        fold = _fold_rows(slot, call, estimator, mo.multi() or targets > 1)
+        # a multi-output fold gathers its rows on the host (its fit takes no device store rows); so does (lane w1048)
+        # an absolute-error fit, whose grower uploads the fit's own rows
+        fold = _fold_rows(slot, call, estimator, mo.multi() or targets > 1 or absolute)
         rows = fold.n
     if call[].y.rows != base_rows:
         raise Error("ValueError: Found input variables with inconsistent numbers of samples")
@@ -2116,8 +2130,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     # (lane w707a) so does the RF image where the forest scored is not the one it grows (warm_start adding trees, the
     # pruning, a constrained fit's node values: `_mono_finish`) and for the weighted regressor, whose out-of-bag fit it
     # refuses
+    # (lane w1048) and for criterion='absolute_error', whose grower forms no out-of-bag words
     var image_oob = (slot[].oob and not slot[].et and kept_trees == 0 and ccp_alpha == 0.0 and len(mono_words) == 0
-                     and (slot[].classifier or not weighted))
+                     and (slot[].classifier or not weighted) and not absolute)
     var oob_addr = Int(oob_out.unsafe_ptr()) if image_oob else 0
     var fit = ForestFit(slot[].classifier, rowmajor_ok=not column_major, weights=w_addr,
                         oob=oob_addr,
@@ -2128,6 +2143,14 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         fit.tree_start = Int(call[].value)
     var config = ForestConfig(slot[].et, slot[].ints.copy(), slot[].floats.copy(), slot[].bad.copy())
     config.criterion = slot[].criterion
+    if friedman:
+        # (lane w1048) the images are asked for the squared error, which 'friedman_mse' computes: the RF layout's
+        # criterion word or the ExtraTrees layout's slot (both readings), once per such fit
+        if slot[].et:
+            config.ints[_ET_P_CRITERION] = FM_CRIT_SQUARED
+            config.floats[_ET_P_CRITERION] = Float64(FM_CRIT_SQUARED)
+        else:
+            config.criterion = FM_CRIT_SQUARED
     config.features.form = slot[].form
     config.features.count = slot[].count
     config.features.fraction = slot[].fraction
@@ -2188,6 +2211,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if warm and cw_balanced:
         # (lane w665) scikit-learn's UserWarning for class_weight='balanced' under warm_start, at every such fit
         member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_BALANCED)
+    if friedman:
+        # (lane w1048) scikit-learn's FutureWarning for criterion='friedman_mse', at every such fit
+        member_notice_add(slot[].notices, MEMBER_NOTICE_FRIEDMAN_MSE)
     if mo.multi() and slot[].outputs != mo.planes():
         raise Error("RuntimeError: mojolearn core: the multi-output forest exported " + String(slot[].outputs)
             + " leaf values a node for " + String(mo.planes()) + " class planes")
@@ -2203,10 +2229,18 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
                           slot[].mo.n_outputs if slot[].mo.multi() else targets)
     if poisson:
         _poisson_moments(slot, call, estimator, late, rows, cols, targets, fit.tree_start + kept_trees)
-    if len(mono_words) > 0:
-        _mono_finish(slot, mono_words, estimator)  # (lane w707a) a constrained fit's node values (`_mono_finish_tree`)
+    if len(mono_words) > 0 and not absolute:
+        # (lane w707a) a constrained fit's node values (`_mono_finish_tree`); (lane w1048) the absolute-error grower
+        # stores every node's clipped median itself, and its sums do not fold: not asked of it
+        _mono_finish(slot, mono_words, estimator)
     if asks_path:
-        if targets > 1 or slot[].mo.multi():
+        if absolute:
+            # (lane w1048) the absolute error's variant of the pruning's node words (`_ccp_prune_tree` ABS)
+            if targets > 1:
+                _ccp_path[True, True](slot, estimator)
+            else:
+                _ccp_path[False, True](slot, estimator)
+        elif targets > 1 or slot[].mo.multi():
             _ccp_path[True](slot, estimator)
         else:
             _ccp_path[False](slot, estimator)
@@ -2216,7 +2250,13 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var pruned = False
     if ccp_alpha > 0.0:
         # (lane w665) a warm fit's new trees only, as scikit-learn's
-        if targets > 1 or slot[].mo.multi():
+        if absolute:
+            # (lane w1048) the absolute error's variant: a collapsed split keeps its own value and deviations
+            if targets > 1:
+                pruned = _ccp_prune[True, True](slot, ccp_alpha, estimator)
+            else:
+                pruned = _ccp_prune[False, True](slot, ccp_alpha, estimator)
+        elif targets > 1 or slot[].mo.multi():
             pruned = _ccp_prune[True](slot, ccp_alpha, estimator)  # (lane w702a) a fit on several outputs
         else:
             pruned = _ccp_prune[False](slot, ccp_alpha, estimator)
@@ -2618,14 +2658,32 @@ def _mono_finish(slot: _SlotPtr, cst: List[Int32], estimator: String) raises:
     _ = len(cst)
 
 
-def _fitted_criterion(slot: _SlotPtr) -> Int:
-    """The fitted criterion's code (lane w643b): word 2 for the RF layout, the criterion slot for the ExtraTrees
-    layout; -1 when neither holds one. Once per model read or per pruned fit."""
+#: (lane w1048) criterion='absolute_error' in both layouts' criterion words: the weighted median and the mean absolute
+#: deviation, grown by ensemble/forest_absolute_*.mojo. Its node moments are [rows, weight, 0, the node's summed
+#: absolute deviations] for EVERY node (ensemble/forest_absolute_export.mojo) and its leaves array every node's value
+comptime FM_CRIT_ABSOLUTE = 3
+#: (lane w1048) the word the schemas pack for the spelling criterion='friedman_mse' (core/schema/forest.json, tree.json,
+#: extra_trees.json): scikit-learn 1.9 deprecates it and computes squared_error's splits, so every reader below sees
+#: the squared error's code (`_fitted_criterion`) and the fit adds scikit-learn's FutureWarning as a notice
+comptime FM_CRIT_FRIEDMAN = 9
+comptime FM_CRIT_SQUARED = 2
+
+
+def _criterion_word(slot: _SlotPtr) -> Int:
+    """The state's criterion word as its schema packed it: word 2 for the RF layout, the criterion slot for the
+    ExtraTrees layout; -1 when neither holds one."""
     if slot[].criterion >= 0:
         return slot[].criterion
     if slot[].et and len(slot[].ints) > _ET_P_CRITERION:
         return slot[].ints[_ET_P_CRITERION]
     return -1
+
+
+def _fitted_criterion(slot: _SlotPtr) -> Int:
+    """The fitted criterion's code (lane w643b): `_criterion_word`, with (lane w1048) the deprecated spelling
+    'friedman_mse' read as the squared error it computes. Once per model read or per fit."""
+    var word = _criterion_word(slot)
+    return FM_CRIT_SQUARED if word == FM_CRIT_FRIEDMAN else word
 
 
 def _fold_tree_moments(left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, w: _F64P,
@@ -2778,7 +2836,26 @@ def _node_impurity_targets(i: Int, nodes: Int, targets: Int, crit: Int, w: _F64P
     return total / Float64(targets)
 
 
-def _ccp_prune_tree[MULTI: Bool, PATH: Bool = False](
+def _abs_tree_words(moments: _F64P, nodes: Int, targets: Int, w: _F64P, sy: _F64P, syy: _F64P):
+    """(lane w1048) One criterion='absolute_error' tree's node words for tree_ and the pruning, in the arrays the
+    other criteria's folds fill: `w` every node's own weight (its moments' word 1), and, a target, `sy` 0 and `syy` the
+    node's summed absolute deviations (word 3 + 2 o), at [o * nodes, (o + 1) * nodes). With a label sum of 0 the
+    squared error's impurity body (`_node_impurity`: syy / w - (sy / w)^2) IS the mean absolute deviation, so no reader
+    gains a branch a node. A median does not fold from the leaves, so the export holds every node's words
+    (ensemble/forest_absolute_export.mojo) and nothing is summed here. Once per tree_ build or pruned tree."""
+    var width = forest_moment_words(targets)
+    var from_words = StepWords[DType.float64](moments)
+    var weights = StepWords[DType.float64](w)
+    var sums = StepWords[DType.float64](sy)
+    var deviations = StepWords[DType.float64](syy)
+    for i in range(nodes):  # small-loop(the tree's nodes)
+        weights.store(i, from_words.load(i * width + 1))
+        for o in range(targets):  # small-loop(the targets)
+            sums.store(o * nodes + i, 0.0)
+            deviations.store(o * nodes + i, from_words.load(i * width + 3 + 2 * o))
+
+
+def _ccp_prune_tree[MULTI: Bool, PATH: Bool = False, ABS: Bool = False](
         left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, crit: Int,
         alpha: Float64, w: _F64P, sy: _F64P, syy: _F64P, cw: _F64P, r_node: _F64P, r_branch: _F64P,
         parent: _I32P, n_leaves: _I64P, keep: _I32P, stride: Int, path: Int = 0) -> Int:
@@ -2804,23 +2881,29 @@ def _ccp_prune_tree[MULTI: Bool, PATH: Bool = False](
     var by_target = False
     comptime if MULTI:
         by_target = not classifier
-    if by_target:
-        _fold_target_moments(left, moments, nodes, k, w, sy, syy)
-        for i in range(nodes):  # small-loop(the tree's leaves: every target's label sum held, as below)
-            for o in range(k if Int(left[unsafe_offset=i]) == -1 and w[unsafe_offset=i] > 0.0 else 0):  # small-loop(the targets)
-                if (sy[unsafe_offset=o * nodes + i] == 0.0 and syy[unsafe_offset=o * nodes + i] == 0.0
-                        and leaves[unsafe_offset=i * k + o] != Float32(0.0)):
-                    return -2
+    comptime if ABS:
+        # (lane w1048; a compile-time variant, so every other fit runs the statements it ran) criterion=
+        # 'absolute_error': every node's own weight and summed deviations (`_abs_tree_words`); nothing folds, and
+        # the label-sum checks below do not apply (a pure leaf's deviations are 0 with a value that is not)
+        _abs_tree_words(moments, nodes, k if by_target else 1, w, sy, syy)
     else:
-        _fold_tree_moments(left, moments, leaves, nodes, k, classifier, w, sy, syy, cw)
-    if not classifier and not by_target and not _tree_constrained(left, moments, False):
-        # (audit w643a) a regression leaf whose value is not 0 has a label sum: an export that wrote no label sums
-        # (all zero) would give every node impurity 0 and prune every tree to its root, so it is refused in words
-        # (lane w707a: not asked of a constrained tree, whose label sums `_mono_finish_tree` found held: a leaf of zero
-        # targets clipped to a bound above 0 has none)
-        for i in range(nodes):  # small-loop(the tree's leaves: their label sums held; pruned fits only)
-            if Int(left[unsafe_offset=i]) == -1 and w[unsafe_offset=i] > 0.0 and sy[unsafe_offset=i] == 0.0 and syy[unsafe_offset=i] == 0.0 and leaves[unsafe_offset=i] != Float32(0.0):
-                return -2
+        if by_target:
+            _fold_target_moments(left, moments, nodes, k, w, sy, syy)
+            for i in range(nodes):  # small-loop(the tree's leaves: every target's label sum held, as below)
+                for o in range(k if Int(left[unsafe_offset=i]) == -1 and w[unsafe_offset=i] > 0.0 else 0):  # small-loop(the targets)
+                    if (sy[unsafe_offset=o * nodes + i] == 0.0 and syy[unsafe_offset=o * nodes + i] == 0.0
+                            and leaves[unsafe_offset=i * k + o] != Float32(0.0)):
+                        return -2
+        else:
+            _fold_tree_moments(left, moments, leaves, nodes, k, classifier, w, sy, syy, cw)
+        if not classifier and not by_target and not _tree_constrained(left, moments, False):
+            # (audit w643a) a regression leaf whose value is not 0 has a label sum: an export that wrote no label sums
+            # (all zero) would give every node impurity 0 and prune every tree to its root, so it is refused in words
+            # (lane w707a: not asked of a constrained tree, whose label sums `_mono_finish_tree` found held: a leaf of
+            # zero targets clipped to a bound above 0 has none)
+            for i in range(nodes):  # small-loop(the tree's leaves: their label sums held; pruned fits only)
+                if Int(left[unsafe_offset=i]) == -1 and w[unsafe_offset=i] > 0.0 and sy[unsafe_offset=i] == 0.0 and syy[unsafe_offset=i] == 0.0 and leaves[unsafe_offset=i] != Float32(0.0):
+                    return -2
     var total = w[unsafe_offset=0]
     parent[unsafe_offset=0] = -1
     for i in range(nodes):  # small-loop(the tree's nodes: parents, node costs)
@@ -2847,7 +2930,7 @@ def _ccp_prune_tree[MULTI: Bool, PATH: Bool = False](
     return ccp_collapse_links[PATH](left, parent, r_node, r_branch, n_leaves, keep, nodes, alpha, path)
 
 
-def _ccp_path[MULTI: Bool](slot: _SlotPtr, estimator: String) raises:
+def _ccp_path[MULTI: Bool, ABS: Bool = False](slot: _SlotPtr, estimator: String) raises:
     """THE PRUNING PATH of a decision tree (lane w707a): scikit-learn's `cost_complexity_pruning_path` (sklearn/tree/
     _classes.py: a clone fitted with ccp_alpha=0.0, then _tree.pyx `ccp_pruning_path`): the effective alpha of every
     pruning step and the tree's summed leaf cost after it, the grown tree first at alpha 0, into the slot's FM_BLOCK_CCP_
@@ -2870,7 +2953,8 @@ def _ccp_path[MULTI: Bool](slot: _SlotPtr, estimator: String) raises:
     var n_leaves = List[Int64](length=nodes, fill=0)
     var keep = List[Int32](length=nodes, fill=0)
     var path = List[Float64](length=2 * nodes, fill=0.0)
-    var steps = _ccp_prune_tree[MULTI, True](
+    # ABS (lane w1048, a compile-time variant): criterion='absolute_error', whose node words do not fold
+    var steps = _ccp_prune_tree[MULTI, True, ABS](
         _I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
         _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())),
         _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, classifier, _fitted_criterion(slot),
@@ -2900,7 +2984,7 @@ def _ccp_path[MULTI: Bool](slot: _SlotPtr, estimator: String) raises:
     _ = len(keep)
 
 
-def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool:
+def _ccp_prune[MULTI: Bool, ABS: Bool = False](slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool:
     """`ccp_alpha` > 0 (lane w643b, class A of docs/plans/refused_params_2026-12-23.tsv): every exported tree pruned by
     minimal cost-complexity pruning (`_ccp_prune_tree`, scikit-learn's _prune_tree after each tree's growth), right
     after the fit's export and before anything reads the model, so predict, predict_proba, apply, decision_path,
@@ -2964,7 +3048,7 @@ def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) r
                             imm classifier, imm crit, imm alpha, imm width, imm planes, imm stride}:
         var base = Int(off_p[unsafe_offset=t])
         var n = Int(off_p[unsafe_offset=t + 1]) - base
-        kept_p[unsafe_offset=t] = Int64(_ccp_prune_tree[MULTI](left_p.unsafe_offset(base), mom_p.unsafe_offset(base * width), leaf_p.unsafe_offset(base * k), n, k,
+        kept_p[unsafe_offset=t] = Int64(_ccp_prune_tree[MULTI, False, ABS](left_p.unsafe_offset(base), mom_p.unsafe_offset(base * width), leaf_p.unsafe_offset(base * k), n, k,
             classifier, crit, alpha, w_p.unsafe_offset(base), sy_p.unsafe_offset(base * planes), syy_p.unsafe_offset(base * planes), cw_p.unsafe_offset(base * ck),
             rn_p.unsafe_offset(base), rb_p.unsafe_offset(base), par_p.unsafe_offset(base), nl_p.unsafe_offset(base), keep_p.unsafe_offset(base), stride))
 
@@ -3036,7 +3120,11 @@ def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) r
                     leaves2[unsafe_offset=d * k + c] = leaf_p[unsafe_offset=g * k + c]
                 for m in range(words):  # small-loop(the node's moment words)
                     mom2[unsafe_offset=d * words + m] = mom_p[unsafe_offset=g * words + m]
-            elif l == -1:
+            elif l == -1 or ABS:
+                # a leaf: its own words. (lane w1048) ABS, a compile-time constant (False folds out of every other
+                # fit's test): a collapsed split of a criterion='absolute_error' tree too, whose own value (its median,
+                # in the leaves array) and own moments (its summed deviations) are held for every node and do not
+                # fold from its leaves
                 colid2[unsafe_offset=d] = colid_p[unsafe_offset=g]
                 ques2[unsafe_offset=d] = ques_p[unsafe_offset=g]
                 left2[unsafe_offset=d] = -1
@@ -3046,6 +3134,13 @@ def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) r
                     leaves2[unsafe_offset=d * k + c] = leaf_p[unsafe_offset=g * k + c]
                 for m in range(words):  # small-loop(the leaf's moment words)
                     mom2[unsafe_offset=d * words + m] = mom_p[unsafe_offset=g * words + m]
+                comptime if ABS:
+                    if l != -1:
+                        # the collapsed split is a leaf: column 0, threshold 0, gain 0, the layout's defaults
+                        StepWords[DType.int32](colid2).store(d, Int32(0))
+                        StepWords[DType.float32](ques2).store(d, Float32(0.0))
+                        if has_gains:
+                            StepWords[DType.uint64](gains2).store(d, UInt64(0))
             else:
                 # a collapsed split: a leaf (colid 0, quesval 0, left -1, gain 0: the defaults) holding its node's
                 # folded value and moments
@@ -3167,15 +3262,23 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
     var sy_p = _F64P(unsafe_from_address=Int(sy.unsafe_ptr()))
     var syy_p = _F64P(unsafe_from_address=Int(syy.unsafe_ptr()))
     var cw_p = _F64P(unsafe_from_address=Int(cw.unsafe_ptr()))
-    if by_target:
-        _fold_target_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
-            _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())), nodes, k, w_p, sy_p, syy_p)
-    else:
-        _fold_tree_moments(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
-            _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())),
-            _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, folded, w_p, sy_p, syy_p, cw_p)
     var crit = _fitted_criterion(slot)
-    var served = crit == 2 or crit == FM_CRIT_POISSON  # the regressor criteria `_node_impurity` has (lane w707b: poisson)
+    # (lane w1048) criterion='absolute_error': every node's own weight and summed deviations (`_abs_tree_words`); a
+    # median does not fold from the leaves. One compare a tree_ build
+    var absolute = not slot[].classifier and crit == FM_CRIT_ABSOLUTE
+    var mom_p = _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr()))
+    # (audit w1048a) the children's words taken once for the three readers below (was taken at each)
+    var kids_p = _I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr()))
+    if absolute:
+        _abs_tree_words(mom_p, nodes, k if by_target else 1, w_p, sy_p, syy_p)
+    elif by_target:
+        _fold_target_moments(kids_p, mom_p, nodes, k, w_p, sy_p, syy_p)
+    else:
+        _fold_tree_moments(kids_p, mom_p,
+            _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, folded, w_p, sy_p, syy_p, cw_p)
+    # the regressor criteria `_node_impurity` has (lane w707b: poisson; lane w1048: the absolute error, whose words
+    # make the squared error's body the mean absolute deviation)
+    var served = crit == 2 or crit == FM_CRIT_POISSON or absolute
     var impurity_known = slot[].classifier or (served and k == 1)
     var left = List[Int64](capacity=nodes)
     var right = List[Int64](capacity=nodes)
@@ -3220,8 +3323,7 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
                     value[i * k + o] = sy[o * nodes + i] / w[i]
             if impurity_known:
                 impurity[i] = _node_impurity_targets(i, nodes, k, crit, w_p, sy_p, syy_p, cw_p)
-    elif k <= 2 and _tree_constrained(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
-                                      _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())), slot[].classifier):
+    elif not absolute and k <= 2 and _tree_constrained(kids_p, mom_p, slot[].classifier):
         # (lane w707a) a tree grown under monotonic_cst: every node's value clipped into its bounds, as scikit-learn
         # stores it (`_mono_finish_tree`); the impurities above are of the unclipped values, as theirs
         for i in range(nodes):  # small-loop(the tree's nodes)
@@ -3231,6 +3333,12 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
             value[i * k] = v
             if k == 2:
                 value[i * k + 1] = 1.0 - v
+    if absolute:
+        # (lane w1048) criterion='absolute_error': every node's value is its own weighted median (clipped into its
+        # bounds under monotonic_cst, as scikit-learn stores it), which the export holds a node in the leaves array;
+        # in a pass of its own, so the node loop above is every other tree's unchanged
+        for i in range(nodes * k):  # small-loop(the tree's node values)
+            value[i] = Float64(slot[].leaves[i])
     # (lane w686) THE FOUR FOLD LISTS ARE NAMED AGAIN HERE, after the last read through w_p .. cw_p (AGENTS.md part 6:
     # Mojo frees a local at its last named use). Since lane w643b moved the fold into `_fold_tree_moments`, `syy` was
     # last named where `syy_p` was taken: it was freed before the fold wrote through `syy_p`, so the root's second
@@ -3578,10 +3686,14 @@ def _predict_host(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigi
     _ = len(q.wide)
 
 
-def _multi_score(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntrackedOrigin], rows: Int) raises:
+def _multi_score(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntrackedOrigin], rows: Int,
+                 weights: Int) raises:
     """A multi-output classifier's score (lane trees-multioutput): y the codes rows x n_outputs (the core codes each
     output's labels by that output's classes), under a row index the base's rows read through the same index; the
-    predicted codes (`_multi_predict`'s argmax) against them, a row counted when every output agrees."""
+    predicted codes (`_multi_predict`'s argmax) against them, a row counted when every output agrees. `weights`
+    (audit w1048a; 0: none) the address of the rows' float32 sample weights: each row's miss word
+    (core/member_labels.mojo `member_labels_subset_misses`) is then weighed by the library's one weighted accuracy
+    against a truth of zeros, as the composed score of the host door does."""
     var n_out = slot[].mo.n_outputs
     if call[].y.rows != call[].x.rows or call[].y.cols != n_out:
         raise Error("ValueError: y holds " + String(call[].y.cols) + " label columns for a fit of "
@@ -3595,6 +3707,19 @@ def _multi_score(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUntr
     var codes = List[Int32]()
     var hits = 0
     _ensure_prepared(slot)
+    if weights != 0:
+        # the weighted score: the codes predicted as below, then each row's miss word weighed (one compare a score)
+        codes = List[Int32](length=max(rows * n_out, 1), fill=0)
+        var codes_at = Int(codes.unsafe_ptr())
+        _multi_codes(slot, q, codes_at, False)
+        var missed = member_labels_subset_misses(y_addr, codes_at, rows, n_out)
+        var zeros = List[Int32](length=max(rows, 1), fill=Int32(0))
+        call[].value = seam_score_accuracy_weighted(Int(zeros.unsafe_ptr()), Int(missed.unsafe_ptr()), rows, 2, weights)
+        _ = len(codes)
+        _ = len(y_fold)
+        _ = len(missed)
+        _ = len(zeros)
+        return
     if q.store_id >= 0 and slot[].labels and rows > 0:
         # XF_RESIDENT_ROWS mode 2 with the output groups (lane trees-multi2): the fold's rows x n_outputs codes read
         # ON THE DEVICE against the per-output argmax; one word (the rows whose every output agrees) comes back
@@ -3621,20 +3746,29 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
     _require_fitted(slot, estimator)
     if not slot[].classifier:
         member_unsupported(estimator, MEMBER_OP_SCORE)
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-            + " member is not published; the caller predicts and runs its own weighted metric")
+    # (audit w1047a / w1048a) score(sample_weight=) in the member itself: the weights' address (0: none), checked
+    # once (one column, X's rows, finite); the codes are predicted as for a plain score and the weighing is the
+    # library's ONE weighted accuracy body (core/seam_metrics.mojo), as for every other member. Under a row index
+    # the weights are the base's, read through the same rows as y
+    var weights = member_score_weights(call, estimator)
     var q = _query_rows(slot, call, estimator)
     var x = q.x
     _width(slot, x, estimator)
     _dense(call[].y, MEMBER_I32, "y (class codes)", estimator)
     var rows = x.rows
+    var w_fold = List[Float32]()
+    if weights != 0 and call[].row_index.rows > 0:
+        w_fold = List[Float32](length=max(rows, 1), fill=0.0)
+        var base_weights = weights
+        weights = Int(w_fold.unsafe_ptr())
+        _take_rows_i32(base_weights, q.index, rows, weights)  # four-byte words: the float32 weights
     if slot[].mo.multi():
         # THE MULTI-OUTPUT CLASSIFIER (lane trees-multioutput): scikit-learn's multi-output accuracy, the share of
         # rows whose every output is predicted (subset accuracy). One compare for every other score
-        _multi_score(slot, q, call, rows)
+        _multi_score(slot, q, call, rows, weights)
         _ = len(q.x_fold)
         _ = len(q.wide)
+        _ = len(w_fold)
         return
     if call[].y.rows != call[].x.rows:
         # w51-native (job 0105 parity_a members row 21): the one score refusal (core/member_abi.mojo)
@@ -3651,11 +3785,13 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
         y_addr = Int(y_fold.unsafe_ptr())
     var codes = List[Int32]()
     var hits = 0
+    var weighed = 0.0
     _ensure_prepared(slot)
-    if q.store_id >= 0 and slot[].labels and rows > 0:
+    if weights == 0 and q.store_id >= 0 and slot[].labels and rows > 0:
         # XF_RESIDENT_ROWS mode 2 (lane vdf-scope-trees3): the fold's y is
         # read ON THE DEVICE against the codes the snapshot made of the rows
         # it took there; one word (the matching count) comes back, no codes.
+        # (A weighted score takes the codes branch: the count is one integer.)
         var held = _hold(slot)  # THE TREE RESIDENT BOUND: pinned for the kernel
         try:
             hits = xf_resident_rows(slot[].key, 2, slot[].snapshot, q.store_id, q.index, y_addr, rows, x.cols,
@@ -3666,11 +3802,19 @@ def _score(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], est
     else:
         codes = List[Int32](length=rows, fill=0)
         _codes(slot, q, Int(codes.unsafe_ptr()), False)
-        hits = _count_equal(Int(codes.unsafe_ptr()), y_addr, rows)
+        if weights != 0:
+            weighed = seam_score_accuracy_weighted(y_addr, Int(codes.unsafe_ptr()), rows, slot[].outputs, weights)
+        else:
+            hits = _count_equal(Int(codes.unsafe_ptr()), y_addr, rows)
     _ = len(codes)
     _ = len(q.x_fold)
     _ = len(y_fold)
     _ = len(q.wide)
+    var by_weight = weights != 0
+    _ = len(w_fold)  # named after the last read through `weights`, its address under a row index (AGENTS.md part 6)
+    if by_weight:
+        call[].value = weighed
+        return
     call[].value = Float64(hits) / Float64(rows) if rows > 0 else 0.0
 
 
@@ -3745,7 +3889,7 @@ def _block_count(slot: _SlotPtr) -> Int:
 
 def _block_of(slot: _SlotPtr, index: Int) raises -> Int:
     if index < 0 or index >= _block_count(slot):
-        raise Error("mojolearn: internal error (please report it): this forest member has " + String(_block_count(slot)) + " fitted blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this forest member has " + String(_block_count(slot)) + " fitted blocks")
     if index < 5:
         return MEMBER_BLOCK_FAMILY + index
     if index == 5:
@@ -3910,7 +4054,7 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         call[].dst = MemberMatrix(Int(slot[].rte_width.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif slot[].rte and block == FM_BLOCK_RTE_EMBEDDING:
         if slot[].rte_rows == 0:
-            raise Error("mojolearn: internal error (please report it): a RandomTreesEmbedding state keeps no embedding (a fit_transform without dst "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a RandomTreesEmbedding state keeps no embedding (a fit_transform without dst "
                         + "keeps it until the next fit)")
         var width = Int(slot[].rte_width[0]) if len(slot[].rte_width) > 0 else 0
         call[].dst = MemberMatrix(Int(slot[].rte_embedding.unsafe_ptr()), slot[].rte_rows, width, MEMBER_F64)
@@ -4010,7 +4154,7 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         elif part == 1:
             slot[].est_scalars = slot[].scalars.copy()
             if len(slot[].est_scalars) < 6:
-                raise Error("mojolearn: internal error (please report it): a fitted forest state needs its scalars")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted forest state needs its scalars")
             slot[].est_scalars[1] = 1.0
             slot[].est_scalars[2] = Float64(nodes)
             if Int(slot[].est_scalars[5]) >= 1 and len(slot[].est_scalars) > 6:
@@ -4052,9 +4196,9 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             else:
                 call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 0, MEMBER_F32)
         else:
-            raise Error("mojolearn: internal error (please report it): a forest member has no fitted block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member has no fitted block " + String(block))
     else:
-        raise Error("mojolearn: internal error (please report it): a forest member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _block_count(slot)
 
@@ -4131,7 +4275,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         if call[].x.rows * call[].x.cols == 0:
             slot[].moments = List[Float64]()  # an empty block: none held
         elif not call[].x.dense_host(MEMBER_F64):
-            raise Error("mojolearn: internal error (please report it): the forest node moments block is host float64 words, nodes x (2 + 2 a target)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest node moments block is host float64 words, nodes x (2 + 2 a target)")
         var mc = call[].x.rows * call[].x.cols
         slot[].moments = List[Float64](length=mc, fill=0.0)
         unsafe_memcpy(dest=slot[].moments.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=mc)
@@ -4142,7 +4286,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         if call[].x.rows * call[].x.cols == 0:
             slot[].imp_acc = List[UInt64]()
         elif not call[].x.dense_host(MEMBER_F64):
-            raise Error("mojolearn: internal error (please report it): the forest importance accumulator block is host float64 words, one a feature")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest importance accumulator block is host float64 words, one a feature")
         else:
             var ac = call[].x.rows * call[].x.cols
             slot[].imp_acc = List[UInt64](length=ac, fill=UInt64(0))
@@ -4150,19 +4294,19 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
                           src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=ac)
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols < 6:
-            raise Error("mojolearn: internal error (please report it): the forest scalars block is host float64 words "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest scalars block is host float64 words "
                 + "[features, trees, nodes, outputs, classes, n_meta, meta...]")
         var count = call[].x.rows * call[].x.cols
         var source = _F64P(unsafe_from_address=call[].x.data)
         if count != 6 + Int(source[unsafe_offset=5]):
-            raise Error("mojolearn: internal error (please report it): the forest scalars block's metadata count disagrees with its length")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest scalars block's metadata count disagrees with its length")
         slot[].scalars = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=source, count=count)
         slot[].notices = List[Float64]()
     elif block == FM_BLOCK_OOB:
         # lane META-SAVE: the out-of-bag outputs a fit kept (the walk's end; block 0 cleared them first)
         if not call[].x.dense_host(MEMBER_F64):
-            raise Error("mojolearn: internal error (please report it): the forest out-of-bag block is host float64 rows x columns")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest out-of-bag block is host float64 rows x columns")
         var count = call[].x.rows * call[].x.cols
         slot[].oob_out = List[Float64](unsafe_uninit_length=count)  # every word is copied below (no zero pass)
         unsafe_memcpy(dest=slot[].oob_out.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
@@ -4170,26 +4314,26 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         slot[].oob_cols = call[].x.cols
     elif block == FM_BLOCK_OOB_SCORE:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("mojolearn: internal error (please report it): the forest out-of-bag score block is one host float64 word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest out-of-bag score block is one host float64 word")
         slot[].oob_score = [_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
     elif block == FM_BLOCK_FIT_LOOP_MS:
         # lane META-SAVE: fit_loop_ (iterations, milliseconds) of the saved fit, as Python's pickle keeps it
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
-            raise Error("mojolearn: internal error (please report it): the forest fit-loop block is two host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest fit-loop block is two host float64 words")
         var loop = _F64P(unsafe_from_address=call[].x.data)
         slot[].fit_loop_ms = [loop[unsafe_offset=0], loop[unsafe_offset=1]]
     elif block == FM_BLOCK_CLASSES_PER_OUTPUT:
         # lane trees-multioutput: a multi-output classifier's per-output class counts (the walk's last block)
         if not call[].x.dense_host(MEMBER_I64) or call[].x.rows * call[].x.cols < 2:
-            raise Error("mojolearn: internal error (please report it): the forest per-output class counts block is host int64 words, one per output "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest per-output class counts block is host int64 words, one per output "
                 + "(at least two)")
         slot[].mo = multi_output_admit(call[].x.rows * call[].x.cols, call[].x.data, _public_name(slot, estimator))
     elif block != 0:
-        raise Error("mojolearn: internal error (please report it): a forest member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) < 6:
-        raise Error("mojolearn: internal error (please report it): a fitted forest state needs its six blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted forest state needs its six blocks")
     slot[].features = Int(slot[].scalars[0])
     slot[].trees = Int(slot[].scalars[1])
     slot[].nodes = Int(slot[].scalars[2])
@@ -4214,7 +4358,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         # lane trees-multioutput: the leaf holds n_outputs x stride values, the class word is the stride
         if not slot[].classifier or slot[].mo.stride != slot[].classes or (
                 slot[].mo.planes() != slot[].outputs):
-            raise Error("mojolearn: internal error (please report it): a multi-output forest classifier's leaf width is its outputs times its class "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a multi-output forest classifier's leaf width is its outputs times its class "
                 + "stride (" + String(slot[].mo.n_outputs) + " x " + String(slot[].mo.stride) + " != "
                 + String(slot[].outputs) + ")")
     elif slot[].classifier and slot[].classes != slot[].outputs:
@@ -4223,28 +4367,28 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             # class counts (a reader that does not pass them); built on this refusal only
             raise Error("NotImplementedError: mojolearn: this forest classifier was fit on several label outputs; "
                 + "its import needs each output's class count (load it with the estimator's own load)")
-        raise Error("mojolearn: internal error (please report it): a forest classifier's class count differs from its outputs")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest classifier's class count differs from its outputs")
     if len(slot[].tree_imp) > 0 and len(slot[].tree_imp) != slot[].trees * slot[].features:
-        raise Error("mojolearn: internal error (please report it): the forest's per-tree importances block holds " + String(len(slot[].tree_imp))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest's per-tree importances block holds " + String(len(slot[].tree_imp))
             + " values for " + String(slot[].trees) + " trees x " + String(slot[].features) + " features")
     if len(slot[].imp) > 0 and len(slot[].imp) != slot[].features:
-        raise Error("mojolearn: internal error (please report it): the forest feature importances block holds one word per feature")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest feature importances block holds one word per feature")
     if len(slot[].counts) > 0:
         # THE NODE COUNTS: one per node, none negative (a word per node, once per import; nothing per row)
         if len(slot[].counts) != nodes:
-            raise Error("mojolearn: internal error (please report it): the forest node counts block holds " + String(len(slot[].counts))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest node counts block holds " + String(len(slot[].counts))
                 + " values for " + String(nodes) + " nodes")
         for i in range(nodes):  # driver-loop: over the imported model's nodes (once per import)
             if slot[].counts[i] < 0:
-                raise Error("mojolearn: internal error (please report it): the forest node counts block holds a negative count")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest node counts block holds a negative count")
     # (lane w702) a multi-output regressor's block holds a pair of words a target, or the four of a file written before
     # every target's were kept (tree_.impurity then says so); every other state's the four
     if (len(slot[].moments) > 0 and len(slot[].moments) != nodes * FOREST_NODE_MOMENTS
             and (slot[].classifier or len(slot[].moments) != nodes * forest_moment_words(slot[].outputs))):
-        raise Error("mojolearn: internal error (please report it): the forest node moments block holds " + String(len(slot[].moments))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest node moments block holds " + String(len(slot[].moments))
             + " values for " + String(nodes) + " nodes")  # (lane w520-s4a)
     if len(slot[].imp_acc) > 0 and len(slot[].imp_acc) != slot[].features:
-        raise Error("mojolearn: internal error (please report it): the forest importance accumulator block holds " + String(len(slot[].imp_acc))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest importance accumulator block holds " + String(len(slot[].imp_acc))
             + " values for " + String(slot[].features) + " features")  # (audit w665a)
     _unprepared(slot, entry_ref_gil_free(_route_entry(slot, call)))
     if slot[].rte:
@@ -4287,7 +4431,9 @@ def _capabilities(classifier: Bool, importances: Bool, weights: Bool, notices: B
     if classifier:
         # MEMBER_PROBA_F32_EXACT: `_predict` / `_multi_predict` vote in float32 and write a float32 dst as those
         # words (a float64 dst gets them widened), so a composition asks this member for float32
-        mask |= MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_SCORE | MEMBER_CAN_CLASSIFIER | MEMBER_PROBA_F32_EXACT
+        # (audit w1048a) MEMBER_CAN_WEIGHTED_SCORE: `_score` reads call.weights (one call, no second predict)
+        mask |= (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_CLASSIFIER
+                 | MEMBER_PROBA_F32_EXACT)
     return mask
 
 
@@ -4695,7 +4841,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         return mask
     if operation == MEMBER_OP_NEW:
         if not call[].params:
-            raise Error("mojolearn: internal error (please report it): a forest member needs its parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member needs its parameter words")
         call[].state = _mint[name](_F64P(unsafe_from_address=call[].params), call[].param_count)
         _admit_caps(_SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state)), call)
         return 0
@@ -4771,7 +4917,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 return 0
         else:
             if not call[].params or call[].param_count < 1:
-                raise Error("mojolearn: internal error (please report it): a forest member answers OUTPUTS without a state from its parameter words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member answers OUTPUTS without a state from its parameter words")
             var word = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
             classifier = word == 0.0 or word == 2.0
             if classifier and call[].y.cols > 1 and call[].class_counts != 0:
@@ -4844,7 +4990,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         elif which == FM_QUERY_DECISION_PATH:
             _decision_path[rf_layout](slot, call, estimator)  # scikit-learn's decision_path (lane w520-s4)
         else:
-            raise Error("mojolearn: internal error (please report it): a forest member has no query " + String(which))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member has no query " + String(which))
         return 0
     if (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
             and call[].block == FM_QUERY_LOG_PROBA):

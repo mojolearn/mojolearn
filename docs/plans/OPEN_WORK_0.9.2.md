@@ -1413,6 +1413,10 @@ cross-over, the host GEMM's split point. The far-tail floor is DONE (lanes w982,
   `-D MOJOLEARN_CD_FAST_GRAM_SWEEPS` (lane w964, written, not compiled, not run; default off): the covariance form of
   solver/impl/cd_fast.mojo on one device for the fits the identical route rule gives the Gram sweeps, a given matrix read
   in place of X'X on one device and on several (row in docs/apple-fast/EXPERIMENTS.md, commands in `~/mojolearn-evidence/w964/needs.txt`).
+- (NO LANE: a measurement, when Andrew asks) the A/B of `-D MOJOLEARN_IDN_MOE_ONE_LAUNCH` (lane w1059, written, not compiled,
+  not run; default off): an identical mixture-of-experts forward's two products in one launch each for all experts, at 8, 64,
+  256 and 1024 experts with few tokens each and with many (row in docs/apple-fast/EXPERIMENTS.md, script
+  tools/ops/ab_moe_one_launch.py, commands in `~/mojolearn-evidence/w1059/needs.txt`; native check `moe_one_launch_device`).
 - DONE (lanes w745, w803, w808, w961, audit w961a; written, not compiled, not run since w961): the tests that take a law by name.
   `ks_1samp`, `kstest`, `cramervonmises`, `probplot`, `ppcc_max` and `ppcc_plot` take all 109 continuous laws (ST_CONTINUOUS = 6
   counts the first block of codes, not the names); `goodness_of_fit` fits any of them, the data by `stats.<law>.fit`'s own

@@ -333,7 +333,8 @@ from core.member_notices import MEMBER_NOTICE_SELF_NO_UNLABELED, MEMBER_NOTICE_S
 from core.member_notices import MEMBER_LACKING_STRATIFY  # audit w550-a7a: a chain's fold lacking a class
 from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselSides, MSEL_SPEC_NONE, MSEL_SPEC_LOO, MSEL_SPEC_STRATIFIED_SHUFFLE, msel_spec_sides, msel_sides_i32,
-    msel_group_codes_run, msel_spec_has_n_splits, msel_spec_sides_targets, msel_spec_stratified,
+    msel_group_codes_run, msel_group_codes_of, msel_spec_grouped, msel_spec_has_n_splits, msel_spec_sides_targets,
+    msel_spec_stratified,
     msel_joined_row_codes,
 )
 # lane w32-meta (THE NESTED CV SPLITTER): the entry's owned splitter specs, released and copied with it
@@ -4370,7 +4371,7 @@ def _glue_of(call: _CallPtr) raises -> EntryRef:
 
 def _new(call: _CallPtr) raises:
     if call[].param_count != META_PARAM_COUNT or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a meta member takes " + String(META_PARAM_COUNT) + " parameters (kind, plan, soft or "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member takes " + String(META_PARAM_COUNT) + " parameters (kind, plan, soft or "
             + "passthrough, folds, worker bound, serving, the price of its nested fits)")
     var words = _F64P(unsafe_from_address=call[].params)
     var kind = Int(words[unsafe_offset=0])
@@ -4378,7 +4379,7 @@ def _new(call: _CallPtr) raises:
         _new_iterimp(call)
         return
     if kind < META_VOTE_CLASSIFIER or (kind > META_KIND_LAST and not _named_kind(kind)):
-        raise Error("mojolearn: internal error (please report it): unknown meta member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown meta member kind")
     var plan_address = _plan_lookup(Int(words[unsafe_offset=1]))
     var state = _mint()
     var store = _PLANS.get_or_create_ptr()
@@ -5362,6 +5363,17 @@ def _no_groups() -> MselGroupCodes:
 def _call_groups(call: _CallPtr) raises -> MselGroupCodes:
     """THE SEARCH KIND's groups: the call's group ids (`MemberCall.groups`,
     int32 or int64, rows x 1) as sorted-order codes; none when not given."""
+    return _fit_groups(call, List[Float64](), MSEL_SPEC_NONE)
+
+
+def _fit_groups(call: _CallPtr, handed: List[Float64], kind: Int) raises -> MselGroupCodes:
+    """`_call_groups`, or, for a search that a cross-validation tool fits with groups among its `params` (lane w1052), the
+    ids `handed` of this fit's rows, where its splitter (`kind`) reads groups; its admission proved them whole."""
+    if len(handed) > 0 and msel_spec_grouped(kind):
+        var ids = List[Int](capacity=len(handed))
+        for i in range(len(handed)):  # driver-loop: over the group ids (once per such fit)
+            ids.append(Int(handed[i]))
+        return msel_group_codes_of(ids)
     var g = call[].groups
     if g.rows == 0:
         return MselGroupCodes()
@@ -8350,7 +8362,7 @@ def _ada_view(slot: _SlotPtr):
 
 def _import_ada(slot: _SlotPtr, words: _F64P, count: Int) raises:
     """IMPORT `META_BLOCK_ADA` (`_ada_view`'s layout)."""
-    var bad = String("mojolearn: internal error (please report it): an AdaBoost member's weight words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: an AdaBoost member's weight words are malformed")
     if count < 2:
         raise Error(bad)
     var na = Int(words[unsafe_offset=0])
@@ -8744,6 +8756,11 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         plan.seeded_refit = slot[].seeded_refit.copy()
         plan.seeded_folds = slot[].seeded_folds
         plan.seeded_block = slot[].seeded_block
+    # lane w1052: the group ids among a cross-validation tool's `params` are this search's own; the tool's carrier
+    # (`unscored`) hands each fold's to the search it fits
+    var handed_groups = List[Float64]()
+    if not slot[].unscored:
+        handed_groups = plan.step_weights.take_groups()
     # THE SPLITTER CV and a user's index list (lane mf-search4b item 6): the
     # folds of this fit's rows, as Stacking's and Calibrated's (`_split_folds`;
     # the user's are the entry's typed folds), handed to the RUN.
@@ -8765,7 +8782,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         # their sorted-order codes are the split's classes, its refusals and
         # draws the one-output path's (`msel_spec_sides`).
         var joined = msel_joined_row_codes(_joined_rows(slot, call, outputs, classifier, plan.class_counts))
-        _split_folds(slot, call[].x.rows, Int(joined.codes.unsafe_ptr()), joined.m, _call_groups(call), 0, 0,
+        _split_folds(slot, call[].x.rows, Int(joined.codes.unsafe_ptr()), joined.m,
+                     _fit_groups(call, handed_groups, slot[].split.kind), 0, 0,
                      MEMBER_F32)
         _ = len(joined.codes)  # the split read the codes through their address
     elif slot[].split.kind != MSEL_SPEC_NONE:
@@ -8783,7 +8801,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
                 _labels_among(slot[].kepts[0], meta_kept_place(slot[].kepts[0]), split_at, call[].x.rows, split_codes)
                 split_at = Int(split_codes.unsafe_ptr())
                 split_k = k + 1
-        _split_folds(slot, call[].x.rows, split_at if k > 0 else 0, split_k, _call_groups(call),
+        _split_folds(slot, call[].x.rows, split_at if k > 0 else 0, split_k,
+                     _fit_groups(call, handed_groups, slot[].split.kind),
                      call[].y.data if not classifier and outputs == 1 else 0,
                      slot[].fit_given if not classifier and outputs == 1 else 0, slot[].fit_given_dtype)
         _ = len(split_codes)  # read through its address by the split
@@ -9221,7 +9240,7 @@ def _scorer_take(slot: _SlotPtr, packed: List[Float64], device: Int) raises:
     metric entries as the fit's admission resolves them (model_selection/meta_admit_search.mojo `_mint_plan`); `device`
     the estimator's route, whose R^2 entry the fit took. Every count is checked against what is left. Once per loaded
     search, and once per score call of a loaded RFECV."""
-    var bad = String("mojolearn: internal error (please report it): a meta member's scorer words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: a meta member's scorer words are malformed")
     var n = len(packed)
     if n < 3:
         raise Error(bad)
@@ -9297,7 +9316,7 @@ def _import_search(slot: _SlotPtr, words: _F64P, count: Int) raises:
     `META_BLOCK_NESTED`: the best candidate's plan becomes the one nested
     plan."""
     if count < META_SEARCH_HEAD:
-        raise Error("mojolearn: internal error (please report it): a search member's words are malformed")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a search member's words are malformed")
     var best = Int(words[unsafe_offset=0])
     # A ONE-CANDIDATE plan (lane META-SAVE: a search made by name and not fitted here, whose one candidate is the
     # base the fitted best was cloned from, as the Python serving plan's is) takes the fit's best index as it is:
@@ -9314,7 +9333,7 @@ def _import_search(slot: _SlotPtr, words: _F64P, count: Int) raises:
     if best >= len(slot[].base_plans) and len(slot[].base_plans) == 1:
         at = 0
     if best < 0 or at >= len(slot[].base_plans):
-        raise Error("mojolearn: internal error (please report it): a search member's best candidate is not one of its candidates")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a search member's best candidate is not one of its candidates")
     slot[].search_words = imported^
     slot[].plans = [slot[].base_plans[at].copy()]
     slot[].masks = [slot[].base_masks[at]]
@@ -10339,8 +10358,12 @@ def _rfe_run(slot: _SlotPtr, call: _CallPtr, x: Int, n: Int, y: Int, weights: In
     # group_id, pairs, pairs_weight as core/member_fit_arrays.mojo forwarded them into this call) handed to every
     # round's fit and the final fit, in the dtypes given (never narrowed). The held-out X keeps the caller's full
     # columns: each round reads its kept columns of it (`member_fit_extras_apply`); a held-out TABLE's keys cover every
-    # column, so a round on a selection refuses them in the member ABI's words
+    # column, so a round on a selection refuses them
     if call[].eval_x.given():
+        if call[].eval_x.cols != d:
+            # (the estimator's own refusal of another width, before a round picks its columns out of the wrong X)
+            raise Error("ValueError: mojolearn: eval_set X has " + String(call[].eval_x.cols) + " features for a fit on "
+                + String(d))
         plan.extras.eval_x = call[].eval_x.data
         plan.extras.eval_rows = call[].eval_x.rows
         plan.extras.eval_cols = call[].eval_x.cols
@@ -10892,7 +10915,7 @@ def _import_rfe(slot: _SlotPtr, words: _F64P, count: Int) raises:
     """IMPORT META_BLOCK_RFE (`_rfe_view`'s layout), after META_BLOCK_NESTED (the final estimator). Lane w550-a2: a
     selector's words carry its tail after the kept columns, and SelectFromModel / SequentialFeatureSelector may keep
     no column (scikit-learn's selectors then transform to zero columns); RFE keeps at least one and has no tail."""
-    var bad = String("mojolearn: internal error (please report it): an RFE member's words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: an RFE member's words are malformed")
     if count < 2:
         raise Error(bad)
     var d = Int(words[unsafe_offset=0])
@@ -13974,7 +13997,7 @@ def _prefit_from_fit(slot: _SlotPtr) raises:
         var head = len(words) >= META_PREFIT_HEAD
         if (not head or not (words[0] == Float64(slot[].features) and words[1] >= 1.0 and words[3] >= 0.0
                              and words[1] * words[0] == Float64(len(words) - META_PREFIT_HEAD))):
-            raise Error("mojolearn: internal error (please report it): a SelectFromModel(prefit=True) member's importances are malformed")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SelectFromModel(prefit=True) member's importances are malformed")
         slot[].classes = Int(words[3]) if slot[].kind == META_RFE_CLASSIFIER else 0
         slot[].plans[0].classes = slot[].classes
     var count = len(slot[].stack_kinds) if slot[].adopts == META_ADOPTS_BASES else 1
@@ -14234,7 +14257,7 @@ def _labels_block_members(slot: _SlotPtr) -> Int:
 def _prefit_labels_in(slot: _SlotPtr, words: _I64P, count: Int) raises:
     """IMPORT META_BLOCK_PREFIT_LABELS (`_prefit_labels_out`'s layout), every length and byte checked: the words are a
     file's. TEXT classes' offsets are counted again from their NUL-ended bytes."""
-    var bad = String("mojolearn: internal error (please report it): a meta member's class words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: a meta member's class words are malformed")
     var members = _labels_block_members(slot)
     var taken = List[List[MemberLabels]]()
     var counts = List[Int]()
@@ -14519,7 +14542,7 @@ def _export_more(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
         call[].dst = MemberMatrix(Int(slot[].more_codes.unsafe_ptr()), 1 if count > 0 else 0, count, MEMBER_I32)
         return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        raise Error("mojolearn: internal error (please report it): a meta member has no fitted-state block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member has no fitted-state block " + String(block))
     var words_at = Int(slot[].more_words.unsafe_ptr())
     if block == META_BLOCK_CODE_BOOK and kind == META_ECOC:
         var k = Int(slot[].more_words[0])
@@ -14564,7 +14587,7 @@ def _export_more(slot: _SlotPtr, call: _CallPtr, block: Int) raises:
         call[].dst = MemberMatrix(words_at + (0 if block == META_BLOCK_BEST_THRESHOLD else 1) * size_of[Float64](), 1, 1,
                                   MEMBER_F64)
         return
-    raise Error("mojolearn: internal error (please report it): a " + name + " member has no fitted-state block " + String(block))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member has no fitted-state block " + String(block))
 
 
 def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
@@ -14584,7 +14607,7 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         slot[].classes = classes
     if kind == META_OVO and (classes < 2 or units != ovo_pairs(classes)):
-        raise Error("mojolearn: internal error (please report it): a " + name + " member import needs one member per class pair")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member import needs one member per class pair")
     if kind == META_OVO and (slot[].words[OVO_PAIRWISE] != 0.0 or len(slot[].more_codes) > 0):
         # lane w983: every pair's training rows, the columns its estimator reads: a file's words, so each is checked
         var ok = (slot[].words[OVO_PAIRWISE] != 0.0 and len(more) == units + 1 and more[0] == 0.0
@@ -14594,7 +14617,7 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
         for r in range(len(slot[].more_codes) if ok else 0):  # driver-loop: over the pairs' kept rows (once per restore)
             ok = ok and Int(slot[].more_codes[r]) >= 0 and Int(slot[].more_codes[r]) < slot[].features
         if not ok:
-            raise Error("mojolearn: internal error (please report it): a " + name + " member import over a precomputed matrix needs each pair's rows")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member import over a precomputed matrix needs each pair's rows")
     if kind == META_ECOC:
         # (lane w696c: both extents bounded by the words given before their product is taken: a file's k x m that wraps
         # to a short list's length was read past its end)
@@ -14613,7 +14636,7 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
                     fitted_units += 1
             ok = ok and fitted_units == units
         if not ok:
-            raise Error("mojolearn: internal error (please report it): a " + name + " member import needs its code book and one member per varying "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member import needs its code book and one member per varying "
                         + "column")
     if kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
         var t = Int(more[0]) if len(more) > 0 else -1
@@ -14629,10 +14652,10 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
                 total += held if ok else 0
             ok = ok and len(more) == 1 + 2 * t + total
         if not ok:
-            raise Error("mojolearn: internal error (please report it): a " + name + " member import needs its order and one member per output")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member import needs its order and one member per output")
     if (kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD
             or kind == META_FROZEN or kind == META_NUMBERED) and units != 1:
-        raise Error("mojolearn: internal error (please report it): a " + name + " member import needs its one estimator")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member import needs its one estimator")
     var each = List[Int]()  # how many classes each of a classifier's several outputs has
     if kind == META_NUMBERED:
         # (a file's words: each count is checked, and their sum against the numbers given, before predict reads by them)
@@ -14644,17 +14667,17 @@ def _import_more_done(slot: _SlotPtr, call: _CallPtr) raises:
             total += held if ok else 0
             each.append(held)
         if not ok or (len(each) > 0 and total != len(more)):
-            raise Error("mojolearn: internal error (please report it): " + name + " is imported with its classes' numbers")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + name + " is imported with its classes' numbers")
     if (kind == META_SELF_TRAINING and (len(more) != 2 or len(slot[].more_codes) % 2 != 0)) or (
             kind == META_FIXED_THRESHOLD and len(more) != 2) or (kind == META_TUNED_THRESHOLD and len(more) < 3):
-        raise Error("mojolearn: internal error (please report it): a " + name + " member import needs its fitted words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member import needs its fitted words")
     if (kind == META_FIXED_THRESHOLD and (classes > 2 or not (more[0] >= 0.0 and more[0] <= 1.0 and more[1] >= -2.0
                                                               and more[1] <= 1.0))) or (
             kind == META_TUNED_THRESHOLD and (classes != 2 or not (more[2] >= 0.0 and more[2] <= Float64(len(more)))
                                               or len(more) != 3 + 2 * Int(more[2]))):
         # lane w696c: a threshold classifier's predict WRITES its two class codes, which are decoded with no test a row,
         # and cv_results_ reads as many thresholds and scores as the third word says
-        raise Error("mojolearn: internal error (please report it): a " + name + " member's fitted words are malformed")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member's fitted words are malformed")
     for u in range(units):  # driver-loop: over the units (their class count)
         var c = slot[].classes
         if kind == META_OVO and _ovo_regresses(slot[].base_masks[0]):
@@ -16421,7 +16444,7 @@ def _outputs_stacked(call: _CallPtr, slot: _SlotPtr, k: Int):
 def _outputs(call: _CallPtr) raises:
     if call[].state == 0:
         if call[].param_count != META_PARAM_COUNT or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a meta member takes " + String(META_PARAM_COUNT) + " parameters")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member takes " + String(META_PARAM_COUNT) + " parameters")
         var words = _F64P(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         if kind == META_ITERIMP:
@@ -16684,14 +16707,14 @@ def _export_forward(slot: _SlotPtr, call: _CallPtr) raises:
     state's answer. A path step this state does not hold raises in the ABI's words."""
     var count = call[].param_count
     if count < 2 or call[].params == 0:
-        raise Error("mojolearn: internal error (please report it): a forwarded export names a nested member and a block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forwarded export names a nested member and a block")
     var words = _F64P(unsafe_from_address=call[].params)
     var nested = len(slot[].states)
     var at = Int(words[unsafe_offset=0])
     if at < 0:
         at = nested - 1
     if at < 0 or at >= nested or slot[].states[at] == 0:
-        raise Error("mojolearn: internal error (please report it): a meta member has no nested member " + String(Int(words[unsafe_offset=0])) + " of "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member has no nested member " + String(Int(words[unsafe_offset=0])) + " of "
                     + String(nested))
     var inner = MemberCall(slot[].plans[at].route, slot[].states[at])
     inner.flags = 0
@@ -16743,7 +16766,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # THE NESTED ADOPTION (wave 4h): one handle changes owner; nothing is freed or copied.
         var u = call[].classes
         if call[].block != META_BLOCK_NESTED or u < 0 or u >= len(slot[].states):
-            raise Error("mojolearn: internal error (please report it): a meta member releases one nested state of META_BLOCK_NESTED by its index")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member releases one of its nested states by its index")
         slot[].states[u] = 0
         if u < len(slot[].state_words):
             slot[].state_words[u] = Int64(0)
@@ -16786,7 +16809,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         var names = _walk_blocks(slot)
         walk_count = len(names)
         if block < 0 or block >= walk_count:
-            raise Error("mojolearn: internal error (please report it): a meta member has " + String(walk_count) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member has " + String(walk_count) + " blocks")
         block = names[block]
         call[].block = block
     call[].out_cols = walk_count
@@ -16949,7 +16972,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif _more_kind(slot[].kind) and block >= META_BLOCK_MORE and block <= META_BLOCK_CHAIN_METHOD:
         _export_more(slot, call, block)  # lane w550-a7: THE MORE KINDS' fitted words and attribute views
     else:
-        raise Error("mojolearn: internal error (please report it): a meta member has no fitted-state block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member has no fitted-state block " + String(block))
 
 
 def _walk_blocks(slot: _SlotPtr) -> List[Int]:
@@ -17008,7 +17031,7 @@ def _walk_blocks(slot: _SlotPtr) -> List[Int]:
 def _import_cal(slot: _SlotPtr, words: _F64P, count: Int) raises:
     """IMPORT `META_BLOCK_CAL` (`_unit_views`' layout): each pair's held
     classes and calibrators."""
-    var bad = String("mojolearn: internal error (please report it): a CalibratedClassifierCV member's pair words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: a CalibratedClassifierCV member's pair words are malformed")
     if count < 1:
         raise Error(bad)
     var pairs = Int(words[unsafe_offset=0])
@@ -17067,7 +17090,7 @@ def _import_cal(slot: _SlotPtr, words: _F64P, count: Int) raises:
 def _import_draws(slot: _SlotPtr, words: _I32P, count: Int) raises:
     """IMPORT `META_BLOCK_DRAWS` (`_unit_views`' layout): each member's
     feature subset, held classes and out-of-bag rows."""
-    var bad = String("mojolearn: internal error (please report it): a Bagging member's draw words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: a Bagging member's draw words are malformed")
     if count < 1:
         raise Error(bad)
     var units = Int(words[unsafe_offset=0])
@@ -17117,7 +17140,7 @@ def _import_draws(slot: _SlotPtr, words: _I32P, count: Int) raises:
 def _import_unit_classes(slot: _SlotPtr, words: _I32P, count: Int) raises:
     """IMPORT `META_BLOCK_DRAWS` of a MultiOutputClassifier (lane META-SAVE; `_unit_views`' layout THE UNIT CLASSES):
     units, then per unit its held count and class codes (0: every class of its output)."""
-    var bad = String("mojolearn: internal error (please report it): a MultiOutputClassifier member's unit class words are malformed")
+    var bad = String("ValueError: mojolearn core C API: mojolearn_member_*: a MultiOutputClassifier member's unit class words are malformed")
     if count < 1:
         raise Error(bad)
     var units = Int(words[unsafe_offset=0])
@@ -17156,7 +17179,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                          or (sequential and count == 0)
                          or (slot[].kind == META_ECOC and count == 0))
         if not none_held and (wrong or call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
-            raise Error("mojolearn: internal error (please report it): a meta member imports one int64 state handle per member")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member imports one int64 state handle per member")
         if _refused_first(slot):
             # (lane w610a) a state NEW made on a plan the door refused first holds no base plan and no member (its NEW
             # returns before them): a model file whose saved settings the admission refuses again raises the door's
@@ -17184,7 +17207,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     elif call[].block == META_BLOCK_WIDTHS and not _unit_kind(slot[].kind):
         var count = call[].x.rows * call[].x.cols
         if count != len(slot[].stack_kinds) or (count > 0 and (call[].x.dtype != MEMBER_I64 or call[].x.data == 0)):
-            raise Error("mojolearn: internal error (please report it): a stacking member imports one int64 width per stacked member")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a stacking member imports one int64 width per stacked member")
         var words = _I64P(unsafe_from_address=call[].x.data)
         slot[].widths = List[Int](length=count, fill=0)
         slot[].total = 0
@@ -17193,34 +17216,34 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].total += slot[].widths[j]
     elif call[].block == META_BLOCK_CAL and slot[].kind == META_CALIBRATED:
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): a CalibratedClassifierCV member imports its pairs as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CalibratedClassifierCV member imports its pairs as float64 words")
         _import_cal(slot, _F64P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
     elif call[].block == META_BLOCK_DRAWS and _bag_kind(slot[].kind):
         if call[].x.dtype != MEMBER_I32 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): a Bagging member imports its draws as int32 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Bagging member imports its draws as int32 words")
         _import_draws(slot, _I32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
     elif call[].block == META_BLOCK_DRAWS and slot[].kind == META_MULTI_CLASSIFIER:
         # lane META-SAVE: THE UNIT CLASSES (`_unit_views`' layout), exported by the walk and refused here before
         if call[].x.dtype != MEMBER_I32 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): a MultiOutputClassifier member imports its unit classes as int32 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MultiOutputClassifier member imports its unit classes as int32 words")
         _import_unit_classes(slot, _I32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
     elif call[].block == META_BLOCK_OUT_CLASSES and slot[].kind == META_MULTI_CLASSIFIER:
         # lane META-SAVE: each output's class count, read at MEMBER_IMPORT_DONE when the call carries none
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
-            raise Error("mojolearn: internal error (please report it): a MultiOutputClassifier member imports its class counts as int64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MultiOutputClassifier member imports its class counts as int64 words")
         var words = _I64P(unsafe_from_address=call[].x.data)
         slot[].out_classes = List[Int](capacity=count)
         for j in range(count):  # small-loop(the outputs)
             if Int(words[unsafe_offset=j]) < 1:
-                raise Error("mojolearn: internal error (please report it): a MultiOutputClassifier member's class count is not positive")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MultiOutputClassifier member's class count is not positive")
             slot[].out_classes.append(Int(words[unsafe_offset=j]))
     elif call[].block == META_BLOCK_OOB and _bag_kind(slot[].kind):
         # lane META-SAVE: the out-of-bag outputs and score (exported by the walk since lane mf-meta3b, refused here
         # before: every Bagging restore stopped at its third block). Empty: the fit had oob_score=False
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_F64 or call[].x.data == 0):
-            raise Error("mojolearn: internal error (please report it): a Bagging member imports its out-of-bag outputs as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Bagging member imports its out-of-bag outputs as float64 words")
         var words = _F64P(unsafe_from_address=call[].x.data)
         slot[].oob_words = List[Float64](capacity=count)
         for i in range(count):  # driver-loop: over the out-of-bag words (once per restore)
@@ -17230,10 +17253,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # answered no columns) and a Bagging's batched max_samples and bin words; classes come with MEMBER_IMPORT_DONE
         var count = call[].x.rows * call[].x.cols
         if count < 2 or call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): a meta member imports its scalars as float64 words [features, classes, ...]")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member imports its scalars as float64 words [features, classes, ...]")
         var words = _F64P(unsafe_from_address=call[].x.data)
         if words[unsafe_offset=0] < 0.0 or words[unsafe_offset=0] > 1.0e15:
-            raise Error("mojolearn: internal error (please report it): a meta member's fitted feature count is out of range")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member's fitted feature count is out of range")
         slot[].features = Int(words[unsafe_offset=0])
         if _bag_kind(slot[].kind) and count > 4:
             slot[].batch_fraction = words[unsafe_offset=3]
@@ -17245,19 +17268,19 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                 slot[].batch_seed = seed_of_word(slot[].words[META_BAG_SEED])
     elif call[].block == META_BLOCK_SEARCH and _search_kind(slot[].kind):
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): a search member imports its words as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a search member imports its words as float64 words")
         _import_search(slot, _F64P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
     elif call[].block == META_BLOCK_REFIT_TIME and _search_kind(slot[].kind):
         # lane w520-s5a: the saved refit_time_ (one float64 word)
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0 or call[].x.rows * call[].x.cols != 1:
-            raise Error("mojolearn: internal error (please report it): a search member imports its refit_time_ as one float64 word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a search member imports its refit_time_ as one float64 word")
         slot[].search_refit = List[Float64]()
         slot[].search_refit.append(_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0])
     elif call[].block == META_BLOCK_SCORER and (_search_kind(slot[].kind) or _rfe_kind(slot[].kind)):
         # lane w720: the saved fit's scorer (`_scorer_pack`)
         var count = call[].x.rows * call[].x.cols
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0 or count < 1:
-            raise Error("mojolearn: internal error (please report it): a meta member imports its scorer as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member imports its scorer as float64 words")
         var words = _F64P(unsafe_from_address=call[].x.data)
         var packed = List[Float64](capacity=count)
         for i in range(count):  # small-loop(the scorer's words, once per restore)
@@ -17270,24 +17293,24 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # lane w28-compose: the saved entry words (the fit's resolved columns by name), of the admitted words' length
         var count = call[].x.rows * call[].x.cols
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0 or count != len(slot[].words):
-            raise Error("mojolearn: internal error (please report it): a ColumnTransformer member imports its entry words as float64 words of its "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a ColumnTransformer member imports its entry words as float64 words of its "
                         + "admitted length")
         var words = _F64P(unsafe_from_address=call[].x.data)
         for i in range(count):  # small-loop(the entry words)
             slot[].words[i] = words[unsafe_offset=i]
     elif call[].block == META_BLOCK_RFE and _rfe_kind(slot[].kind):
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): an RFE member imports its words as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an RFE member imports its words as float64 words")
         _import_rfe(slot, _F64P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
     elif call[].block == META_BLOCK_ADA and _ada_kind(slot[].kind):
         if call[].x.dtype != MEMBER_F64 or call[].x.data == 0:
-            raise Error("mojolearn: internal error (please report it): an AdaBoost member imports its weights and errors as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AdaBoost member imports its weights and errors as float64 words")
         _import_ada(slot, _F64P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols)
     elif call[].block == META_BLOCK_BATCHED and _bag_kind(slot[].kind):
         # THE BATCHED ROUTE: the one imported state is the batched forest's
         # (after META_BLOCK_NESTED; no draws follow).
         if len(slot[].states) != 1 or len(slot[].base_plans) != 2:
-            raise Error("mojolearn: internal error (please report it): a batched Bagging member imports one forest state, admitted batched")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a batched Bagging member imports one forest state, admitted batched")
         slot[].plans = [slot[].base_plans[1].copy()]
         slot[].masks = [slot[].base_masks[1]]
         slot[].batched = True
@@ -17298,7 +17321,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # lane w550-a7: THE MORE KINDS' fitted words (empty for a kind that keeps none)
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_F64 or call[].x.data == 0):
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member imports its fitted words as float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot[].kind) + " member imports its fitted words as float64 words")
         var words = _F64P(unsafe_from_address=call[].x.data)
         slot[].more_words = List[Float64](capacity=count)
         for i in range(count):  # small-loop(the fitted words, once per restore)
@@ -17308,7 +17331,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # those of the frozen classifiers a vote, a stack or a OneVsOne reads by value
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member imports its estimators' classes as int64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot[].kind) + " member imports its estimators' classes as int64 words")
         _prefit_labels_in(slot, _I64P(unsafe_from_address=call[].x.data), count)
     elif call[].block == META_BLOCK_ADOPT and slot[].kind != META_FROZEN:
         # lane w931, THE ADOPTION of every form that keeps its copies apart (`_prefit_adopt`). A plan the door refused
@@ -17318,7 +17341,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].adopts == META_ADOPTS_NONE:
             if _rfe_kind(slot[].kind) and slot[].rfe_door.byte_length() > 0:
                 raise Error(slot[].rfe_door.copy())  # a selector's refused parameter, in its fit's words
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member adopts no fitted estimator")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot[].kind) + " member adopts no fitted estimator")
         _prefit_adopt(slot, call)
         return
     elif call[].block == META_BLOCK_ADOPT:
@@ -17327,7 +17350,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # one walk of every fitted copy: a FrozenEstimator's one unit (its scalars and DONE follow)
         if (call[].x.rows * call[].x.cols != 1 or call[].x.dtype != MEMBER_I64 or call[].x.data == 0
                 or call[].class_counts == 0):
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member adopts one int64 state handle and its class count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot[].kind) + " member adopts one int64 state handle and its class count")
         var given = member_state_find_held(Int(_I64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]))
         var plan = given[].plan.copy()
         if plan.family != MEMBER_FAMILY_ENSEMBLE and len(given[].record.words) > 0:
@@ -17356,28 +17379,28 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                                                     or slot[].kind == META_NUMBERED):
         var count = call[].x.rows * call[].x.cols
         if count > 0 and (call[].x.dtype != MEMBER_I32 or call[].x.data == 0):
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member imports its codes as int32 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot[].kind) + " member imports its codes as int32 words")
         slot[].more_codes = List[Int32](length=count, fill=Int32(0))
         if count > 0:
             unsafe_memcpy(dest=slot[].more_codes.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)
     elif call[].block != 0 or call[].flags != MEMBER_IMPORT_DONE:
-        raise Error("mojolearn: internal error (please report it): a meta member has no fitted-state block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member has no fitted-state block " + String(call[].block))
     if call[].flags == MEMBER_IMPORT_DONE:
         var kind = slot[].kind
         # (a SequentialFeatureSelector keeps no estimator: its import holds no nested state, lane w696b)
         var holds_none = (_pipe_kind(kind) or kind == META_ECOC
                           or (_rfe_kind(kind) and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL))
         if len(slot[].states) != len(slot[].plans) or (len(slot[].states) == 0 and not holds_none):
-            raise Error("mojolearn: internal error (please report it): a meta member import needs its nested states")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a meta member import needs its nested states")
         if _more_kind(kind):
             _import_more_done(slot, call)  # lane w550-a7: THE MORE KINDS (their units' class counts, their words)
             return
         if _stack_kind_code(kind) and len(slot[].widths) != len(slot[].stack_kinds):
-            raise Error("mojolearn: internal error (please report it): a stacking member import needs its widths")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a stacking member import needs its widths")
         if kind == META_CALIBRATED and len(slot[].pair_first) != len(slot[].states):
-            raise Error("mojolearn: internal error (please report it): a CalibratedClassifierCV member import needs one pair per member")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CalibratedClassifierCV member import needs one pair per member")
         if _bag_kind(kind) and len(slot[].unit_cols) != len(slot[].states):
-            raise Error("mojolearn: internal error (please report it): a Bagging member import needs one draw per member")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Bagging member import needs one draw per member")
         if _bag_kind(kind) and slot[].features > 0:
             # audit deleted-doors-audit (table re-read G1 row 7): each imported feature subset's columns within the
             # fitted features, in the deleted door's words (old bindings/member_ensemble_boundary_door.mojo:2608-2612);
@@ -17399,19 +17422,19 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                 for i in range(len(slot[].unit_rows[u])):  # small-loop(a member's in-bag rows)
                     var row = Int(slot[].unit_rows[u][i])
                     if row < 0 or row >= slot[].sample_rows:
-                        raise Error("mojolearn: internal error (please report it): a Bagging member's in-bag row " + String(row) + " is outside its "
+                        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Bagging member's in-bag row " + String(row) + " is outside its "
                                     + String(slot[].sample_rows) + " fitted rows")
         if kind == META_OVR and len(slot[].states) != (1 if call[].classes == 2 else call[].classes):
-            raise Error("mojolearn: internal error (please report it): a OneVsRestClassifier member import needs one member per class (one for two)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a OneVsRestClassifier member import needs one member per class (one for two)")
         # AdaBoost's predicts read one weight per member (the door's `IndexError` otherwise).
         if _ada_kind(kind) and len(slot[].ada_alphas) < len(slot[].states):
-            raise Error("mojolearn: internal error (please report it): an AdaBoost member import needs one weight per round member")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AdaBoost member import needs one weight per round member")
         if _search_kind(kind) and len(slot[].search_words) == 0:
-            raise Error("mojolearn: internal error (please report it): a search member import needs its search words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a search member import needs its search words")
         # (lane w696b: the support, one word per fitted feature, says the words came; the kept columns may be none for a
         # SelectFromModel or a SequentialFeatureSelector, `_import_rfe`, whose saved state was refused here)
         if _rfe_kind(kind) and len(slot[].rfe_support) == 0:
-            raise Error("mojolearn: internal error (please report it): an RFE member import needs its fitted words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an RFE member import needs its fitted words")
         if _rfe_kind(kind) and len(slot[].states) > 0:
             # The final estimator's plan: the rounds' plan with the importance word cleared, as its fit made it.
             slot[].plans = [rfe_final_plan(slot[].base_plans[0], slot[].words[META_RFE_IMPORTANCE_WORD] != 0.0)]
@@ -17426,7 +17449,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         elif kind == META_MULTI_CLASSIFIER:
             counts = slot[].out_classes.copy()  # lane META-SAVE: META_BLOCK_OUT_CLASSES of the walk (empty: none)
         if kind == META_MULTI_CLASSIFIER and len(counts) != len(slot[].states):
-            raise Error("mojolearn: internal error (please report it): a MultiOutputClassifier member import needs each output's class count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MultiOutputClassifier member import needs each output's class count")
         slot[].out_classes = counts.copy()
         # (a union whose entries read y as classes was fitted on class codes too: `union_mask`)
         slot[].classes = call[].classes if (_classifier_kind(kind) and not _multi_kind(kind)) or _union_kind(kind) else 0

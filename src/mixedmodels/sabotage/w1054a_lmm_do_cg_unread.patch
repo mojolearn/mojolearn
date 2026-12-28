@@ -1,0 +1,10 @@
+diff --git a/mixedmodels/mixedmodels_member.mojo b/mixedmodels/mixedmodels_member.mojo
+--- a/mixedmodels/mixedmodels_member.mojo
++++ b/mixedmodels/mixedmodels_member.mojo
+@@ -1216,5 +1216,5 @@
+         if maxiter < 0:  # None: statsmodels' 100 for a gradient method; the simplex takes more, shorter steps
+             maxiter = 1000 if method == LMM_METHOD_NM else 100
+-        if _option(call, _LMM_DO_CG, 1.0) == 0.0:
++        if False:  # SABOTAGE w1054a-lmm-do-cg-unread: the search runs whatever do_cg says
+             method = LMM_METHOD_BFGS
+             maxiter = 0

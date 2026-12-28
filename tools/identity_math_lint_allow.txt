@@ -70,7 +70,6 @@ kde/resident_fit.mojo:kde_device_row_rules:sqrt  # SAFE-EXACT: host-only validat
 kernel_methods/host/km_host_impl.mojo:kmh_sqrt_weights:sqrt  # SAFE-EXACT: host Float64 sqrt of each weight, rounded once to Float32 (IEEE on every host) (fb13 lead review)
 kernel_methods/km_binding_impl.mojo:km_sqrt_weights:sqrt  # SAFE-EXACT: host km_sqrt_weights loop: Float64 sqrt (IEEE on host) then cast to Float32
 metrics/impl/fowlkes_mallows.mojo:fowlkes_mallows_from_contingency:sqrt  # SAFE-EXACT: second sqrt on the same line, same reason
-metrics/impl/regression_errors.mojo:error_finalize_kernel:sqrt  # SAFE-FAST: else arm of comptime IDENTICAL (regression_errors.mojo:63) which uses portable_sqrtf
 metrics/impl/stats/detail/entropy.mojo:entropy_from_counts_traced:log  # SAFE-FAST: final else after comptime IDN_METRIC_EPI / elif NUMERIC_IDENTICAL (entropy.mojo:146, :158)
 metrics/impl/stats/detail/mutual_info_score.mojo:mutual_info_from_contingency_traced:log  # SAFE-FAST: second log on the same line, same reason
 mixture/ff_fast.mojo:gf_sqrt:sqrt  # SAFE-FAST: gf_sqrt used only by fused_precision_cholesky_ff_kernel launched under GMM_FAST_FF_COV (mixture/checks/mstep.mojo:2299), which requires GMM_FUSED_CHOL = FAST and Apple (mstep.mojo:961,1093)

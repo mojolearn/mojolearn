@@ -2246,8 +2246,8 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
     if have_cols != cols or (call.x.given() and call.dst.rows != rows):
         if kept_word != 0:
             return False
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_call: dst is " + String(call.dst.rows) + " x "
-            + String(call.dst.cols) + ", the call answers " + String(rows) + " x " + String(Int(form[1])))
+        raise Error("ValueError: the output buffer has shape (" + String(call.dst.rows) + ", " + String(call.dst.cols)
+            + "), the answer has shape (" + String(rows) + ", " + String(Int(form[1])) + ")")
     return True
 
 
@@ -4552,7 +4552,12 @@ def _block_call(entry: MemberStatePtr, operation: Int, mut call: MemberCall) rai
     try:
         _ = member_call(entry[].plan.member, operation, call)
     except error:
-        raise Error(schema_class_named(String(error), entry[].record.name))
+        var text = schema_class_named(String(error), entry[].record.name)
+        if text.startswith("ValueError: mojolearn core C API: mojolearn_member_*:"):
+            # (the caller's own block name, size or order: where the accepted ones are read)
+            text += ("; mojolearn_member_export with MOJOLEARN_BLOCK_BY_INDEX answers each block of a fitted state, its "
+                + "name, shape and dtype, in the order an import takes them")
+        raise Error(text)
 
 
 def _shape_carried(entry: MemberStatePtr) -> Bool:
