@@ -1,7 +1,7 @@
 diff --git a/survival/cox_tv_long.mojo b/survival/cox_tv_long.mojo
 --- a/survival/cox_tv_long.mojo
 +++ b/survival/cox_tv_long.mojo
-@@ -354,7 +354,7 @@
+@@ -370,7 +370,7 @@
          if named > 1:
              var change = current[unsafe_offset=named - 2]
              if changes and weq(change, change):

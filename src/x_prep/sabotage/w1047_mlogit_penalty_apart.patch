@@ -1,7 +1,7 @@
 diff --git a/x_prep/scorecard_mlogit.mojo b/x_prep/scorecard_mlogit.mojo
 --- a/x_prep/scorecard_mlogit.mojo
 +++ b/x_prep/scorecard_mlogit.mojo
-@@ -154,7 +154,7 @@
+@@ -156,7 +156,7 @@
      var m = J * k
      for j in range(J):
          for l in range(J):
