@@ -52,6 +52,14 @@ from cluster.space_tree_device import (
     space_tree_knn_device, space_tree_pairs_device, space_tree_radius_device, space_tree_release_device,
     space_tree_scan_density_device, space_tree_scan_knn_device,
 )
+# lane w1024: the tree asked once whose answer stays on the device (`tree_asked`)
+from cluster.clext_words import CX_KIND_KDTREE
+from cluster.space_tree_device import (
+    space_tree_knn_device_into, space_tree_lengths_device_into, space_tree_within_device_handed,
+)
+from cluster.tree_ask import TREE_ASK_LENGTHS, TREE_ASK_NEAREST, TREE_ASK_PAIRS, TREE_ASK_WITHIN, TreeAsk
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
 from core.cluster_member_words import member_words_take_f32
 from core.host_finite_scan import host_all_finite_f32
 from core.host_predict_threads import host_list_ptr
@@ -169,9 +177,15 @@ def _route(state: TreeState, k: Int) -> Bool:
     """A query's route, once per call: True reads every row (cluster/space_tree_cells.mojo `tree_route_scan`). A
     metric without a bound (Bray-Curtis, Dice, minkowski below p = 1) is always read row by row: a walk of it would
     read every leaf and judge every node for nothing."""
-    if state.tree.form == TREE_FORM_SCAN:
+    return _scans(state.tree, k)
+
+
+@always_inline
+def _scans(t: SpaceTree, k: Int) -> Bool:
+    """`_route` of a tree."""
+    if t.form == TREE_FORM_SCAN:
         return True
-    return tree_route_scan(state.tree.n, state.tree.d, k, state.leaf_size, state.tree.levels)
+    return tree_route_scan(t.n, t.d, k, t.leaf_size, t.levels)
 
 
 def _ran[DEVICE: Bool](mut state: TreeState, kind: Int, what: String, where: Int, scan: Bool) raises:
@@ -214,16 +228,22 @@ def tree_take(kind: Int, words: _F64P, count: Int) raises -> TreeState:
     elif code == DIST_LP_UNEXPANDED:
         if not (state.p >= _P_MIN):
             raise Error("ValueError: p must be greater than 0 (at least 1.1754943508222875e-38, float32's smallest)")
-        if state.p > _P_MAX:
-            if state.space.form == MSPACE_FORM_W:
-                raise Error("TypeError: metric 'chebyshev' takes no weights: give 'w' with a finite p")
-            code = DIST_LINF
-        elif state.p == 2.0:
-            code = DIST_L2_SQRT_EXPANDED
-        elif state.p == 1.0:
-            code = DIST_L1
+        if state.p > _P_MAX and state.space.form == MSPACE_FORM_W:
+            raise Error("TypeError: metric 'chebyshev' takes no weights: give 'w' with a finite p")
+        code = tree_minkowski_code(state.p)
     state.metric = code
     return state^
+
+
+def tree_minkowski_code(p: Float64) -> Int:
+    """The metric of minkowski's power `p` (above 0): chebyshev beyond float32's range, euclidean at 2, manhattan at 1."""
+    if p > _P_MAX:
+        return DIST_LINF
+    if p == 2.0:
+        return DIST_L2_SQRT_EXPANDED
+    if p == 1.0:
+        return DIST_L1
+    return DIST_LP_UNEXPANDED
 
 
 # ---------------------------------------------------------------- the build
@@ -410,6 +430,12 @@ def _option_values(call: _Call, count_word: Int, tail: Int) raises -> List[Float
     return values^
 
 
+def _radii_refuse(r: List[Float32]) raises:
+    for j in range(len(r)):  # small-loop(one radius a query)
+        if r[j] != r[j]:
+            raise Error("ValueError: Input r contains NaN.")
+
+
 def tree_query_radius[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call) raises:
     """query_radius(X, r, return_distance, count_only, sort_results): option words [0] r is a number (1) or an array
     (2), [1] the number, [2] the array's count, [3] return_distance, [4] count_only, [5] sort_results, [6 ..] the
@@ -429,9 +455,7 @@ def tree_query_radius[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call
         r = _option_values(call, 2, 6)
         if len(r) != nq and len(r) != 1:
             raise Error("ValueError: r must be broadcastable to X.shape")
-    for j in range(len(r)):  # small-loop(one radius a query)
-        if r[j] != r[j]:
-            raise Error("ValueError: Input r contains NaN.")
+    _radii_refuse(r)
     var q = _query_rows[DEVICE](state, kind, call)
     state.forget()
     var counts = List[Int64](length=1, fill=Int64(0))
@@ -524,6 +548,66 @@ def tree_kernel_density[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Ca
     _ran[DEVICE](state, kind, "kernel_density", where, scan or exact)
     state.density = answer^
     state.queries = nq
+
+
+# ---------------------------------------------------------------- one question to a tree nobody keeps
+
+
+def tree_asked(mut ask: TreeAsk) raises:
+    """A K-D TREE OVER ROWS OF THE DEVICE, ASKED ONCE, ITS ANSWER LEFT THERE (lane w1024; cluster/tree_ask.mojo, the
+    question's words and who owns the answer's slots): scipy.spatial's tree functions over an array lent on the device,
+    through cluster/seam_tree_asked.mojo. The member's build, routes and walks (`tree_build`, `_route`, `tree_query`,
+    `tree_query_radius`, `tree_two_point`) without its state: the tree's own words are not brought down, the queries are
+    read where they are, and no part of the answer comes to host memory (a radius answer's total does, which sizes its
+    slots). The caller admitted the rows, the queries, p >= 1 and the leaf size; a NaN radius is refused here in
+    `tree_query_radius`' words. The tree is dropped whichever way the question ends.
+
+    k nearest on the scan route is read by the walk's own loop (the root as one leaf), as every neighbour estimator's
+    handed answer is (cluster/neighbor_search.mojo `_tree_knn_into`); the same distances as the brute-force search's,
+    which answers in host words alone.
+
+    A GPU library's alone: a CPU library is lent no array on a device."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        if ask.n < 1 or ask.nq < 1 or ask.d < 1:
+            raise Error("member ABI: a tree asked on the device needs rows and queries")
+        if ask.what == TREE_ASK_WITHIN or ask.what == TREE_ASK_LENGTHS:
+            _radii_refuse(ask.radii)
+        var metric = TREE_METRIC_PERIODIC if ask.periodic else tree_minkowski_code(ask.p)
+        var none = List[Float32]()
+        var tree = space_tree_build_device(none, ask.n, ask.d, False, ask.leaf_size, metric, Float32(ask.p), none,
+                                           ask.rows, False)
+        try:
+            _served[True](CX_KIND_KDTREE, "fit", tree.built_on)
+            var nearest = ask.what == TREE_ASK_NEAREST
+            var scan = _scans(tree, ask.k if nearest else 1)
+            var mode = TREE_R_ONE if len(ask.radii) == 1 else TREE_R_EACH
+            if nearest:
+                _served[True](CX_KIND_KDTREE, "query", space_tree_knn_device_into[DType.int32](
+                    tree, scan, ask.queries, ask.nq, ask.k, False, ask.distances, ask.ids))
+            elif ask.what == TREE_ASK_WITHIN:
+                var starts = 0
+                var ids = 0
+                var distances = 0
+                ask.pairs = space_tree_within_device_handed(
+                    tree, scan, ask.queries, ask.nq, ask.radii, mode, ask.want_distance, sequence_ctx(), starts, ids,
+                    distances)
+                ask.starts = starts
+                ask.ids = ids
+                ask.distances = distances
+                ask.made = True
+            elif ask.what == TREE_ASK_LENGTHS:
+                _served[True](CX_KIND_KDTREE, "query_radius", space_tree_lengths_device_into(
+                    tree, scan, ask.queries, ask.nq, ask.radii, mode, ask.counts))
+            elif ask.what == TREE_ASK_PAIRS:
+                var unread = List[Int64]()
+                _served[True](CX_KIND_KDTREE, "two_point_correlation", space_tree_pairs_device(
+                    tree, scan, none, ask.nq, ask.radii, unread, ask.queries, ask.counts))
+            else:
+                raise Error("member ABI: a tree answers no question " + String(ask.what))
+        finally:
+            space_tree_release_device(tree)
 
 
 # ---------------------------------------------------------------- the names

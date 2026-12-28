@@ -69,6 +69,7 @@ from cluster.space_tree_cells import (
     tree_at_high, tree_at_radius, tree_at_start, tree_at_stop, tree_cell_of, tree_centre_value, tree_density,
     tree_density_exact, tree_hit_distance, tree_hit_row, tree_ints_len, tree_key_distance, tree_knn_walk,
     tree_level_rows, tree_nodef_len, tree_pairs_walk, tree_radius_walk, tree_reach_cell, tree_twiddle,
+    TREE_METRIC_PERIODIC,
 )
 from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_new, fold_x_release, fold_x_store_into
@@ -984,9 +985,15 @@ def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_add
     LIFETIMES: every buffer here is a local named after the wait that ends its last launch or copy; a slot's buffer
     is the store's, kept by the caller's `MemberHandoff` past this call.
 
+    THE PERIODIC DISTANCE (lane w1024; scipy.spatial.KDTree's boxsize): with int32 row numbers and `others` False alone,
+    the form its one caller asks (cluster/clext_trees.mojo `tree_asked`), so no other form compiles a kernel of it.
+
     UNSAFE OPERATIONS: a host address as a copy's pointer, one per part of the answer that comes to host memory (two
     before lane w997's forms; none for a part handed on in a slot, none for row numbers not wanted)."""
-    if tree_cell_of(t.metric) != 0:
+    var periodic = False
+    comptime if IDS == DType.int32:
+        periodic = t.metric == TREE_METRIC_PERIODIC and not others
+    if tree_cell_of(t.metric) != 0 and not periodic:
         raise Error("member ABI: a tree's k-NN into the caller's buffers serves the k-NN search's metrics (metric "
             + "code " + String(t.metric) + ")")
     var dev = _tree_words(t)
@@ -1000,7 +1007,14 @@ def space_tree_knn_device_into[IDS: DType](t: SpaceTree, scan: Bool, queries_add
     var keys = ctx.enqueue_create_buffer[DType.uint64](nq * k)
     var ddist = ctx.enqueue_create_buffer[DType.float32](nq * k)
     var dids = ctx.enqueue_create_buffer[IDS](nq * k)
-    if others:
+    if periodic:
+        comptime if IDS == DType.int32:
+            ctx.enqueue_function[tree_knn_kernel[TREE_METRIC_PERIODIC, False, IDS]](
+                dev.rows.unsafe_ptr(), dev.norms.unsafe_ptr(), dev.nodef.unsafe_ptr(), dev.ints.unsafe_ptr(),
+                dq.unsafe_ptr(), qnorms.unsafe_ptr(), keys.unsafe_ptr(), ddist.unsafe_ptr(),
+                dids.unsafe_ptr(), Int32(t.n), Int32(t.d), Int32(t.nodes), Int32(_tree_flags(t, scan)), Int32(t.form),
+                Int32(t.metric), t.p, Int32(nq), Int32(k), grid_dim=_grid(nq), block_dim=TREE_TPB)
+    elif others:
         ctx.enqueue_function[tree_knn_kernel[0, True, IDS]](
             dev.rows.unsafe_ptr(), dev.norms.unsafe_ptr(), dev.nodef.unsafe_ptr(), dev.ints.unsafe_ptr(),
             dq.unsafe_ptr(), qnorms.unsafe_ptr(), keys.unsafe_ptr(), ddist.unsafe_ptr(),
@@ -1232,47 +1246,86 @@ def space_tree_radius_device_handed(t: SpaceTree, scan: Bool, queries_address: I
     named at the end, and a slot's buffer is the store's.
 
     UNSAFE OPERATIONS: none beyond the kernel arguments (a buffer's own pointer)."""
+    var no_distance = 0
+    return space_tree_within_device_handed(t, scan, queries_address, nq, r, mode, False,
+                                           process_ctx[NCA_DEVCTX_SLOT](), starts_word, ids_word, no_distance)
+
+
+def space_tree_within_device_handed(t: SpaceTree, scan: Bool, queries_address: Int, nq: Int, r: List[Float32],
+                                    mode: Int, want_distance: Bool, slots_on: DeviceContext, mut starts_word: Int,
+                                    mut ids_word: Int, mut distances_word: Int) raises -> Int:
+    """THE ONE BODY OF A RADIUS ANSWER LEFT IN SLOTS (`space_tree_radius_device_handed`, whose note says what is left where
+    and who frees it; lane w1024 for the two words below).
+
+    `want_distance`: a third slot, `distances_word`, holds each row's float32 distance beside its number (0 without).
+    `slots_on`: the context the slots are made on. A stage that copies out of a slot reads one of any context; launches that
+    read it where it lies need it made on theirs (Metal reads only a buffer of the launch's own context)."""
     if queries_address == 0:
         raise Error("member ABI: a tree's radius answer left on the device reads its queries at an address or a slot")
     var dev = _tree_words(t)
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
     var none = List[Float32]()
     var walk = _radius_count(ctx, dev, t, scan, none, nq, r, mode, queries_address)
-    _radius_fill(ctx, dev, t, walk, nq, mode, False, False)
+    _radius_fill(ctx, dev, t, walk, nq, mode, want_distance, False)
     var total = walk.total
     var words = max(total, 1)
     var dids = ctx.enqueue_create_buffer[DType.int32](words)
-    var unread = ctx.enqueue_create_buffer[DType.float32](1)
+    var ddist = ctx.enqueue_create_buffer[DType.float32](words if want_distance else 1)
     if total > 0:
         ctx.enqueue_function[tree_hits_kernel[DType.int32]](
-            walk.hits.unsafe_ptr(), dids.unsafe_ptr(), unread.unsafe_ptr(), Int32(total), Int32(walk.fill),
+            walk.hits.unsafe_ptr(), dids.unsafe_ptr(), ddist.unsafe_ptr(), Int32(total), Int32(walk.fill),
             grid_dim=_grid(total), block_dim=TREE_TPB)
     var made_starts = 0
     var made_ids = 0
+    var made_distances = 0
     try:
-        made_starts = fold_x_new(ctx, nq + 1)
-        made_ids = fold_x_new(ctx, words)
+        made_starts = fold_x_new(slots_on, nq + 1)
+        made_ids = fold_x_new(slots_on, words)
         # device to device, each waited; the int32 buffers through a float32 view of their words
         fold_x_store_into(ctx, made_starts, walk.starts.create_sub_buffer[DType.float32](0, nq + 1), nq + 1)
         fold_x_store_into(ctx, made_ids, dids.create_sub_buffer[DType.float32](0, words), words)
+        if want_distance:
+            made_distances = fold_x_new(slots_on, words)
+            fold_x_store_into(ctx, made_distances, ddist, words)
     except error:
         ctx.synchronize()  # the launches above end before their buffers are named below
         space_tree_handed_release(made_starts)
         space_tree_handed_release(made_ids)
+        space_tree_handed_release(made_distances)
         _ = len(r)
         _ = dids^
-        _ = unread^
+        _ = ddist^
         _ = walk^
         _ = dev^
         raise error^
     starts_word = made_starts
     ids_word = made_ids
+    distances_word = made_distances
     _ = len(r)  # read by the upload through its address
-    _ = dids^  # read by the launches through their addresses: named after the waits of the two copies
-    _ = unread^
+    _ = dids^  # read by the launches through their addresses: named after the waits of the copies
+    _ = ddist^
     _ = walk^
     _ = dev^
     return total
+
+
+def space_tree_lengths_device_into(t: SpaceTree, scan: Bool, queries_address: Int, nq: Int, r: List[Float32], mode: Int,
+                                   counts_word: Int) raises -> Int:
+    """How many rows lie within the radius of each of the `nq` >= 1 queries, LEFT ON THE DEVICE (lane w1024; scipy.spatial's
+    return_length): the count pass of `space_tree_radius_device` alone, its nq int32 counts copied into the slot the caller
+    owns (`counts_word`, THE FOLD X WORD of nq words; waited). `queries_address`: the caller's host rows or a slot's word.
+    Nothing comes to host memory. Answers TREE_RAN_DEVICE. No unsafe operation beyond the kernel arguments."""
+    if queries_address == 0:
+        raise Error("member ABI: a tree's counts left on the device read their queries at an address or a slot")
+    var dev = _tree_words(t)
+    var ctx = process_ctx[NCA_DEVCTX_SLOT]()
+    var none = List[Float32]()
+    var walk = _radius_count(ctx, dev, t, scan, none, nq, r, mode, queries_address)
+    fold_x_store_into(ctx, counts_word, walk.counts.create_sub_buffer[DType.float32](0, nq), nq)  # (waits)
+    _ = len(r)  # read by the upload through its address
+    _ = walk^  # read by the launch and the copy through their addresses: named after the wait
+    _ = dev^
+    return TREE_RAN_DEVICE
 
 
 def space_tree_radius_dense_device(t: SpaceTree, scan: Bool, queries_address: Int, nq: Int, r: List[Float32],
@@ -1322,19 +1375,21 @@ def space_tree_handed_release(word: Int):
 
 
 def space_tree_pairs_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32],
-                            mut totals: List[Int64]) raises -> Int:
+                            mut totals: List[Int64], queries_address: Int = 0, totals_word: Int = 0) raises -> Int:
     """`space_tree_pairs` on the device: ONE launch, a thread a query, walking once for all the radii (audit w748a:
     a thread a (query, radius) before), then the rows first held by each radius summed over the queries by two
     integer folds, and the pairs within each of the caller's radii by one more launch. The radii's order is the
     host's few words (`tree_radii_order`); nothing is read back between the launches. `q` holds nq >= 1 rows and
-    `r` at least one radius. Answers TREE_RAN_DEVICE."""
+    `r` at least one radius. `queries_address`, when not 0, names the rows instead (`_queries_at`: host rows, or a slot's
+    word), and `totals_word`, below 0, is a slot the caller owns, of 2 len(r) words, that takes the int64 totals device to
+    device, `totals` then untouched (lane w1024). Answers TREE_RAN_DEVICE."""
     var dev = _tree_words(t)
     var m = len(r)
     var bounds = List[Float32]()
     var rank = List[Int32]()
     tree_radii_order(t, r, bounds, rank)
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
-    var dq = _queries_up(ctx, q)
+    var dq = _queries_at(ctx, queries_address, nq * t.d) if queries_address != 0 else _queries_up(ctx, q)
     var dbounds = ctx.enqueue_create_buffer[DType.float32](m)
     ctx.enqueue_copy(dst_buf=dbounds, src_ptr=bounds.unsafe_ptr())
     var drank = ctx.enqueue_create_buffer[DType.int32](m)
@@ -1364,8 +1419,12 @@ def space_tree_pairs_device(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int,
     ctx.enqueue_function[tree_pairs_total_kernel](
         dsums.unsafe_ptr(), drank.unsafe_ptr(), dtotals.unsafe_ptr(), Int32(m), grid_dim=_grid(m),
         block_dim=TREE_TPB)
-    totals = List[Int64](length=m, fill=Int64(0))
-    ctx.enqueue_copy(dst_ptr=totals.unsafe_ptr(), src_buf=dtotals)
+    if totals_word < 0:
+        # (the int64 words through a float32 view of their buffer: every copy of the store is a byte copy)
+        fold_x_store_into(ctx, totals_word, dtotals.create_sub_buffer[DType.float32](0, 2 * m), 2 * m)
+    else:
+        totals = List[Int64](length=m, fill=Int64(0))
+        ctx.enqueue_copy(dst_ptr=totals.unsafe_ptr(), src_buf=dtotals)
     ctx.synchronize()
     _ = len(q) + len(bounds) + len(rank)  # read by the uploads through their addresses
     _ = dbounds^  # read by the launches through their addresses: named after the synchronize
