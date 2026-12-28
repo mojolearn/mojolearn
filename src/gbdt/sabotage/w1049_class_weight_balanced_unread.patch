@@ -1,6 +1,6 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -2385,6 +2385,6 @@
+@@ -2388,6 +2388,6 @@
      var given_weights = call[].weights
      var class_dict = (call[].flags & MEMBER_CW_GIVEN) != 0
      if _sk_family(slot) != 0 and slot[].kind == _KIND_CLASSIFIER and (
