@@ -30,6 +30,11 @@ THE FORMAT is decimal integers separated by one space:
         (zeros are not sent)
     G   the number of interaction groups; each is its size and its features
 
+Format 3 (lane w1070) is format 2 followed by `S (feature count missing){S}`:
+the S category-set columns of a HistGradientBoosting fit with
+categorical_features, ascending, each with the categories its map holds and
+its missing word (`TSplitConstraints.set_feature / set_count / set_missing`).
+
 Features are the caller's column indices. No launch, no device state, no
 Python; a few dozen integers once per fit, so there is nothing to split
 across cores.
@@ -40,7 +45,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
 
 from std.memory import bitcast
 from gbdt.options.split_constraints_request import (
-    SPLIT_CONSTRAINTS_TEXT_ROWS_RULE, SPLIT_CONSTRAINTS_TEXT_VERSION,
+    SPLIT_CONSTRAINTS_TEXT_ROWS_RULE, SPLIT_CONSTRAINTS_TEXT_SETS, SPLIT_CONSTRAINTS_TEXT_VERSION,
 )
 
 
@@ -63,13 +68,15 @@ def split_constraints_of_text(text: String, n_features: Int) raises -> TSplitCon
     if (
         values[0] != SPLIT_CONSTRAINTS_TEXT_VERSION
         and values[0] != SPLIT_CONSTRAINTS_TEXT_ROWS_RULE
+        and values[0] != SPLIT_CONSTRAINTS_TEXT_SETS
     ):
         raise Error(
             String("gbdt_fit: unknown split-constraints format ")
             + String(values[0])
         )
     var spec = TSplitConstraints()
-    spec.rows_rule = values[0] == SPLIT_CONSTRAINTS_TEXT_ROWS_RULE
+    var with_sets = values[0] == SPLIT_CONSTRAINTS_TEXT_SETS
+    spec.rows_rule = values[0] == SPLIT_CONSTRAINTS_TEXT_ROWS_RULE or with_sets
     spec.reg_alpha = Float32(_float_of_bits(values[1]))
     spec.max_delta_step = Float32(_float_of_bits(values[2]))
     spec.monotone_penalty = Float32(_float_of_bits(values[3]))
@@ -129,6 +136,36 @@ def split_constraints_of_text(text: String, n_features: Int) raises -> TSplitCon
                 )
             spec.group_features.append(feature)
         spec.group_offsets.append(len(spec.group_features))
+    if with_sets:
+        # (lane w1070) format 3: the fit's category-set columns, each with
+        # its category count and its missing word, ascending
+        if at >= count:
+            raise Error("gbdt_fit: the split-constraints string ends early")
+        var sets = values[at]
+        at += 1
+        if sets < 1 or at + 3 * sets > count:
+            raise Error(
+                "gbdt_fit: a fit with categorical features names its"
+                " category-set columns"
+            )
+        for _ in range(sets):  # driver-loop: over the category-set columns (once per fit)
+            var feature = values[at]
+            var categories = values[at + 1]
+            var missing = values[at + 2]
+            at += 3
+            if feature < 0 or feature >= n_features:
+                raise Error(
+                    String("categorical_features names feature ")
+                    + String(feature)
+                    + ", outside the data's "
+                    + String(n_features)
+                    + " features"
+                )
+            if missing >= categories or missing < -categories - 1:
+                raise Error("gbdt_fit: a category-set column's missing word is outside its categories")
+            spec.set_feature.append(feature)
+            spec.set_count.append(categories)
+            spec.set_missing.append(Int32(missing))
     if at != count:
         raise Error("gbdt_fit: the split-constraints string has trailing values")
     return spec^
@@ -260,6 +297,19 @@ def split_constraints_on_columns(
             has_ctr = True
     var moved = TSplitConstraints()
     moved.rows_rule = spec.rows_rule
+    # (lane w1070) the category-set columns move with their features; such a
+    # fit has one column a feature in feature order (`plain`, above), so this
+    # arm is reached only by a fit whose columns the caller ordered otherwise
+    for k in range(len(spec.set_feature)):  # driver-loop: over the category-set columns (once per constrained fit)
+        var sf = spec.set_feature[k]
+        if sf < 0 or sf >= n_features or column_of[sf] < 0:
+            raise Error(
+                String("categorical feature ") + String(sf)
+                + " has no column of its own in this fit"
+            )
+        moved.set_feature.append(column_of[sf])
+        moved.set_count.append(spec.set_count[k])
+        moved.set_missing.append(spec.set_missing[k])
     moved.reg_alpha = spec.reg_alpha
     moved.max_delta_step = spec.max_delta_step
     moved.monotone_penalty = spec.monotone_penalty
