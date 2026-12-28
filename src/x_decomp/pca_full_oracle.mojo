@@ -399,6 +399,9 @@ def _host_apply_q(packed: List[Float32], r: List[Float32], mut basis: List[Float
 
     def column(c: Int) {imm packed, imm r, imm b, imm m, imm n}:
         var partials = List[Float32](length=QR_TPB, fill=Float32(0.0))
+        var own = List[Float32](length=n, fill=Float32(0.0))
+        for row in range(n):
+            own[row] = b[unsafe_offset=row * m + c]
         for jj in range(m):
             var j = m - 1 - jj
             var rjj = r[j * m + j]
@@ -413,14 +416,16 @@ def _host_apply_q(packed: List[Float32], r: List[Float32], mut basis: List[Float
                 var acc = Float32(0.0)
                 var row = j + 1 + t
                 while row < n:
-                    acc = ftz(identical_mul_add(packed[row * m + j], b[unsafe_offset=row * m + c], acc))
+                    acc = ftz(identical_mul_add(packed[row * m + j], own[row], acc))
                     row += QR_TPB
                 partials[t] = acc
-            var head = b[unsafe_offset=j * m + c]
+            var head = own[j]
             var td = ftz(tau * ftz(head + host_halving_sum(partials)))
-            b[unsafe_offset=j * m + c] = ftz(head - td)
+            own[j] = ftz(head - td)
             for row in range(j + 1, n):
-                b[unsafe_offset=row * m + c] = ftz(identical_mul_add(-td, packed[row * m + j], b[unsafe_offset=row * m + c]))
+                own[row] = ftz(identical_mul_add(-td, packed[row * m + j], own[row]))
+        for row in range(n):
+            b[unsafe_offset=row * m + c] = own[row]
 
     host_parallelize(column, m, 4 * m * m * n)
     _ = len(basis)  # written through its pointer above
