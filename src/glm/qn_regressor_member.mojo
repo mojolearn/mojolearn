@@ -58,6 +58,8 @@ from core.member_abi import (
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
+from core.member_refusals import member_score_weights  # lane w1047: score(sample_weight=)
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
 from core.member_store import MemberStore
@@ -149,7 +151,7 @@ def _capabilities() -> Int:
     # MEMBER_GIL_FREE (THE GIL RULE; fx-gil-RESULT.md, round 4): FIT and
     # PREDICT are `qn_door_fit_run` (its host arm) and `qn_door_predict_run`, one call of the route's QN entry on per-call
     # buffers; SCORE adds host arithmetic. The store has its own lock.
-    return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+    return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
         | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_GIL_FREE)
 
 
@@ -275,13 +277,11 @@ def _score(slot: _SlotP, call: _CallP) raises:
     _dense(call[].y, "y")
     if call[].y.cols != 1 or call[].y.rows != call[].x.rows:
         raise Error("ValueError: y must be 1-D with one entry per row of X")
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a QNRegressor member is not "
-            + "published; the caller predicts and runs its own weighted metric")
+    var weights = member_score_weights(call, "QNRegressor")
     var prediction = List[Float32](length=max(call[].x.rows, 1), fill=0.0)
     _predict_into(slot, call, Int(prediction.unsafe_ptr()))
     # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
-    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, 0)
+    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, weights)
     _ = len(prediction)  # read through its address above
 
 

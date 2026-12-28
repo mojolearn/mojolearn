@@ -99,6 +99,8 @@ from core.member_abi import MEMBER_SEEDS_LENT, MEMBER_CAN_NOTICES, MEMBER_BLOCK_
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED
 from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body
+from core.member_refusals import member_score_weights  # lane w1047: score(sample_weight=)
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -175,7 +177,7 @@ def _capabilities() -> Int:
     # host arithmetic over the two vectors. No entry touches CPython or the
     # GIL and none reaches a process-wide table. On a GPU route the callers
     # run one worker.
-    return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+    return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
         | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_CAN_NOTICES | MEMBER_GIL_FREE)
 
 
@@ -315,13 +317,11 @@ def _score(slot: _SlotP, call: _CallP) raises:
     _dense(call[].y, "y", estimator)
     if call[].y.cols != 1 or call[].y.rows != call[].x.rows:
         raise Error("ValueError: y must be 1-D with one entry per row of X")
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-            + " member is not published; the caller predicts and runs its own weighted metric")
+    var weights = member_score_weights(call, estimator)
     var prediction = List[Float32](length=max(call[].x.rows, 1), fill=0.0)
     _predict_into(slot, call, Int(prediction.unsafe_ptr()))
     # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
-    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, 0)
+    call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), call[].x.rows, 1, weights)
     _ = len(prediction)  # read through its address above
 
 

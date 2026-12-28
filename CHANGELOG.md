@@ -1588,6 +1588,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   fit of 2k, bit for bit. `fit` and `partial_fit` take `sample_weight`, and an early-stopping score is weighted by it.
   `loss='poisson'` fits counts and rates with an exponential output. Every one of them works with every
   `operand_format`, except that `'lbfgs'` refuses `'fp8'` and `'fp4'`, whose gradients are too coarse for it. `MLPClassifier.partial_fit` takes `sample_weight` before `classes`, as scikit-learn does.
+- **`score` of every linear model and support vector machine takes `sample_weight`**, as scikit-learn's: the weighted
+  accuracy of a classifier, the weighted R² of a regressor.
 - **`logistic_inference` takes a class-weighted or multinomial fit.** With more than two classes the results are those of
   statsmodels' `MNLogit`: a row for each regressor and a column for each class but the first. A `class_weight` weighs each
   record as statsmodels' `var_weights` does. `cov_type` and the l2 penalty work with both.
