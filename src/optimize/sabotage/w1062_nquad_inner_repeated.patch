@@ -1,7 +1,7 @@
 diff --git a/optimize/quad_adaptive.mojo b/optimize/quad_adaptive.mojo
 --- a/optimize/quad_adaptive.mojo
 +++ b/optimize/quad_adaptive.mojo
-@@ -901,7 +901,7 @@
+@@ -907,7 +907,7 @@
              else:
                  var values = List[UInt64](capacity=count * rule.n)
                  for _ in range(count * rule.n):  # driver-loop: over the nodes' integrals

@@ -1,7 +1,7 @@
 diff --git a/optimize/quad_weights.mojo b/optimize/quad_weights.mojo
 --- a/optimize/quad_weights.mojo
 +++ b/optimize/quad_weights.mojo
-@@ -337,5 +337,5 @@
+@@ -367,5 +367,5 @@
      else:
          if not (wvar[0] > -1.0 and wvar[1] > -1.0):
              raise Error("ValueError: wvar parameters (alpha, beta) must both be >= -1.")

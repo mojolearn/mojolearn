@@ -26,7 +26,7 @@ from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
 from optimize.quad_rules import QuadRule, genz_malik_rule, gk_half, gk_rule, trapezoid_rule
 from optimize.quad_weights import (
     CC_NODES, GK_NODES, WAVE_NODES, WEIGHT_CAUCHY, WEIGHT_COS, WEIGHT_NONE, WEIGHT_SIN, QuadWeight, WaveMoments,
-    cc_cosines, cc_nodes, gk_nodes, quad_weight_checks, quad_weight_words,
+    cc_cosines, cc_nodes, gk_nodes, quad_wave_row, quad_weight_block, quad_weight_checks, quad_weight_words,
 )
 from optimize.quad_words import (
     CELL_DIM, QC_AT, QC_LEGENDRE, QC_LOG_LIFT, QC_LOG_PEAK, QC_POINTS, QC_RUN, QC_SAMPLE, QC_SUM, QR_CELL, QR_ONES,
@@ -808,7 +808,7 @@ struct QuadNest(Movable):
         var shift = List[Float64](capacity=count)
         var sign = List[Float64](capacity=count)
         var plain = mine.weight == WEIGHT_NONE
-        if mine.weight == WEIGHT_COS and mine.wvar[0] == 0.0:  # cos(0) = 1: with an end at infinity the plain integral, as quad's
+        if mine.weight == WEIGHT_COS and len(mine.wvar) == 1 and mine.wvar[0] == 0.0:  # cos(0) = 1: with an end at infinity the plain integral, as quad's
             for t in range(count):  # driver-loop: over the integrations of this level
                 plain = plain or _infinite(lo[t]) or _infinite(hi[t])
             for t in range(count if plain else 0):  # driver-loop: over the integrations of this level
@@ -873,14 +873,19 @@ struct QuadNest(Movable):
                 continue
             var half = List[Float64](capacity=count)
             var cells = List[UInt64](capacity=count * (CELL_DIM + own.later + len(self.args)))
-            var weights = List[UInt64](capacity=3 * rule.n * count)
+            var kinds = List[QuadWeight](capacity=count)  # each interval's weight, its ends and its width's moments
+            var ends = List[Float64](capacity=2 * count)
+            var rows = List[Int](capacity=count)
             for i in range(count):  # driver-loop: over a round's intervals
                 var k = level.which[turn][i]
                 var t = level.integration(own.owner[k])
                 var lo = own.ask[2 * k]
                 var hi = own.ask[2 * k + 1]
                 half.append(qp_mul(0.5, hi - lo))
-                weights.extend(quad_weight_words(level.weights[t], lo, hi, self.waves[own.level]))
+                kinds.append(level.weights[t])
+                ends.append(lo)
+                ends.append(hi)
+                rows.append(quad_wave_row(level.weights[t], lo, hi, self.waves[own.level]))
                 if own.level > 0:
                     continue
                 var side = -1.0 if level.mirrored[t] else 1.0
@@ -889,6 +894,7 @@ struct QuadNest(Movable):
                     cells.append(dw(own.outer[t * own.later + v]))
                 cells.extend(Span(self.args))
                 self.neval[0] += rule.n
+            var weights = quad_weight_block(kinds, ends, rows, self.waves[own.level], rule.n)
             if turn == 0:  # an oscillation's |f|: the mean by the rule's |weights|, times the length
                 for i in range(count):  # driver-loop: over a round's intervals
                     var sum = Float64(0.0)

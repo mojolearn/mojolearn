@@ -22,6 +22,7 @@ Host: a table of at most 25 nodes an interval, float64, every product pinned; no
 from checks.numerics import identical_log64, identical_pow64
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import dv, dw
+from core.host_parallel import host_parallelize
 from optimize.quad_rules import gk_half
 from optimize.quadpack import qp_mul
 
@@ -225,9 +226,9 @@ struct WaveMoments(Copyable, Movable):
         return at
 
 
-def _wave_moments(weight: QuadWeight, centre: Float64, half: Float64, mut waves: WaveMoments) -> List[Float64]:
-    """The integrals of h T_k(t) cos(omega (centre + h t)), or of the sine: the cosine and the sine of a sum."""
-    var at = waves.row(qp_mul(weight.p, half))
+def _wave_moments(weight: QuadWeight, centre: Float64, half: Float64, waves: WaveMoments, at: Int) -> List[Float64]:
+    """The integrals of h T_k(t) cos(omega (centre + h t)), or of the sine: the cosine and the sine of a sum. `at`: where the
+    width's moments begin (`quad_wave_row`)."""
     var c = qp_mul(half, _cosine(qp_mul(weight.p, centre)))
     var s = qp_mul(half, _sine(qp_mul(weight.p, centre)))
     var even = c if weight.kind == WEIGHT_COS else s
@@ -238,8 +239,37 @@ def _wave_moments(weight: QuadWeight, centre: Float64, half: Float64, mut waves:
     return m^
 
 
+def quad_wave_row(weight: QuadWeight, lo: Float64, hi: Float64, mut waves: WaveMoments) -> Int:
+    """Where the moments of the interval's width stand in `waves`, made if it is the first of it; 0 where its rule takes none."""
+    if not weight.wave() or weight.nodes(lo, hi) != CC_NODES:
+        return 0
+    return waves.row(qp_mul(weight.p, qp_mul(0.5, hi - lo)))
+
+
 def quad_weight_words(weight: QuadWeight, lo: Float64, hi: Float64, mut waves: WaveMoments) -> List[UInt64]:
     """The words of the interval [lo, hi]: the factors, the weights and the lower weights of its rule's nodes."""
+    var at = quad_wave_row(weight, lo, hi, waves)
+    return _interval_words(weight, lo, hi, waves, at)
+
+
+def quad_weight_block(weights: List[QuadWeight], ends: List[Float64], rows: List[Int], waves: WaveMoments,
+                      n: Int) raises -> List[UInt64]:
+    """`quad_weight_words` of many intervals of one rule of n nodes, one after another, made side by side across the host's
+    cores: interval i is [ends[2 i], ends[2 i + 1]], of the weight weights[i], and its row is rows[i] (`quad_wave_row`)."""
+    var count = len(weights)
+    var words = List[UInt64](length=3 * n * count, fill=UInt64(0))
+
+    def interval(i: Int) {mut words, imm weights, imm ends, imm rows, imm waves, imm n}:
+        var own = _interval_words(weights[i], ends[2 * i], ends[2 * i + 1], waves, rows[i])
+        for k in range(3 * n):  # small-loop(the rule's words)
+            words[3 * n * i + k] = own[k]
+
+    host_parallelize(interval, count, count * 6000)
+    return words^
+
+
+def _interval_words(weight: QuadWeight, lo: Float64, hi: Float64, waves: WaveMoments, at: Int) -> List[UInt64]:
+    """`quad_weight_words`; at: `quad_wave_row`'s answer."""
     var n = weight.nodes(lo, hi)
     var centre = qp_mul(0.5, lo + hi)
     var half = qp_mul(0.5, hi - lo)
@@ -253,7 +283,7 @@ def quad_weight_words(weight: QuadWeight, lo: Float64, hi: Float64, mut waves: W
         nodes = cc_cosines()
         var moments: List[Float64]
         if weight.wave():
-            moments = _wave_moments(weight, centre, half, waves)
+            moments = _wave_moments(weight, centre, half, waves, at)
         elif weight.kind == WEIGHT_CAUCHY:
             moments = _pole_moments(weight._pole(lo, hi))
         elif lo == weight.a and weight.left():

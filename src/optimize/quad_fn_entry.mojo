@@ -752,6 +752,8 @@ def _own_settings(a: F5IntPtr, q: F5IntPtr, mut nest: QuadNest, for_all: Bool, w
             var k = opt_int(numbers[2 * r], "the variable of wvar", where)
             if k < 0 or k >= d:
                 raise Error("ValueError: " + where + ": wvar names variable " + String(k) + "; there are " + String(d))
+            if nest.own[k].weight == WEIGHT_NONE:
+                raise Error("ValueError: " + where + ": wvar has a number for variable " + String(k) + ", which has no weight")
             nest.own[k].wvar.append(numbers[2 * r + 1])
     if a[unsafe_offset=_A_WVAR] == 0:
         return
