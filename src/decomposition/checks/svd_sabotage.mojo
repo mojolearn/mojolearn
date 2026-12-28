@@ -335,11 +335,11 @@ def one_sided_jacobi_svd_kernel_sab(
                     rots += 1
                     if tid == 0:
                         var cs = jacobi_rotation_cs(app, aqq, apq)
-                        rot[0] = cs[0]
-                        rot[1] = cs[1]
+                        rot[unsafe_offset=0] = cs[0]
+                        rot[unsafe_offset=1] = cs[1]
                     barrier()
-                    var c = rot[0]
-                    var s = rot[1]
+                    var c = rot[unsafe_offset=0]
+                    var s = rot[unsafe_offset=1]
                     var k = tid
                     while k < n:
                         var rkp = ftz(r.unsafe_load(k * n + p))

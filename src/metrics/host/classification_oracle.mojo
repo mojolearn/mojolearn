@@ -84,7 +84,7 @@ from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole hos
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count_work
 from core.step_words import StepWords
 from metrics.regression_sums import HostF32, METRIC_SUMS_FLOAT32, SUM_VALUES, host_regression_sum, sum_one_nan
-from metrics.trust_cells import trust_first_place, trust_given_distance  # lane w1050: the reads of a given matrix
+from core.trust_cells import trust_first_place, trust_given_distance  # lane w1050: the reads of a given matrix
 from metrics.host.metrics_oracle import (
     METRICS_ORACLE_HOST_SABOTAGE,
     PINNED_SUM_W,

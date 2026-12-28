@@ -593,7 +593,7 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     if o.trace:
         var first = lent_home(r.x0, n) if r.lent & 1 != 0 else f5_lent[DType.float32](r.x0, n)
         visited.append(opt_iterates(table, OPT_OP_MIN_METHOD, r.x0, r.a, r.b, Int(bounds.unsafe_ptr()), ints, o.f, first,
-                                    r.start, matrix, Int(info[XI_ITER])))
+                                    r.start, matrix, Int(info[XI_ITER]), 1))
     _ = len(g.data)  # (Powell's: written through its address above)
     _ = len(bounds)
     var one = List[Int]()

@@ -72,7 +72,7 @@ from autograd.amp_ops import (
 # amp-fix: the scaler over parameter groups (each group's block of the cell)
 from autograd.amp_ops import (
     AMP_PREP_OPT, AMP_PREP_TAKE, AMP_PREP_GROUP, AMP_GROUP_PW1, AMP_GROUP_PW2, AMP_GROUP_F5, AMP_GROUP_WORDS,
-    amp_group_at,
+    amp_group_at, AMP_GROUP_TAKEN, AMP_GROUP_MU,
 )
 from autograd.nn_pgseq import PgSeqTable, PgSeqLamb, pgseq_rate
 from sequence.ops import OPT_NADAM
@@ -176,12 +176,18 @@ def amp_cell_fill[E: Exec](mut ex: E, cell: FP, scale: Float32, tracker: Int, sk
     w[AMP_CELL_PW2] = pw2
     w[AMP_CELL_MU] = mu
     for g in range(G):  # driver-loop: over parameter groups (once a fit)
+        w[amp_group_at(g) + AMP_GROUP_TAKEN] = Float32(taken)  # lane w1065: a block counts its own steps
         w[amp_group_at(g) + AMP_GROUP_PW1] = group_pw1[g]
         w[amp_group_at(g) + AMP_GROUP_PW2] = group_pw2[g]
+        w[amp_group_at(g) + AMP_GROUP_MU] = Float32(1.0)  # (no compiled fit groups NAdam's tensors)
+    _amp_cell_put(ex, cell, w)
+
+
+def _amp_cell_put[E: Exec](mut ex: E, cell: FP, w: List[Float32]) raises:
+    """The host words `w` into the cell: one upload."""
     # upload reads the host words in the call (exec_trait: only download_async defers); no wait is added here, the
     # fit's setup drains its queue once before the loop
-    ex.upload(cell, FP(unsafe_from_address=Int(w.unsafe_ptr())), n)
-    _ = w^
+    ex.upload(cell, FP(unsafe_from_address=Int(w.unsafe_ptr())), len(w))
 
 
 def amp_cell_open[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipped: Int, taken: Int, pw1: Float32,
@@ -200,10 +206,54 @@ def amp_cell_open_groups[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipp
     return cell
 
 
-def amp_cell_read[E: Exec](mut ex: E, cell: FP, mut dst: List[Float32]) raises:
-    """The cell's words to the host, once a fit (after the fit's last sync)."""
-    dst = List[Float32](length=AMP_CELL_WORDS, fill=Float32(0.0))
-    ex.download(FP(unsafe_from_address=Int(dst.unsafe_ptr())), cell, AMP_CELL_WORDS)
+struct AmpBlock(ImplicitlyCopyable, Movable):
+    """Lane w1065: one block of a session program's scaled step (autograd/program_runtime.mojo): the tensors of one
+    optimizer configuration that stand at one step count, and that count with its running products."""
+    var optimizer: Int
+    var group: Int
+    var taken: Int
+    var pw1: Float32
+    var pw2: Float32
+    var mu: Float32
+
+    def __init__(out self, optimizer: Int, group: Int, taken: Int, pw1: Float32, pw2: Float32, mu: Float32):
+        self.optimizer = optimizer
+        self.group = group
+        self.taken = taken
+        self.pw1 = pw1
+        self.pw2 = pw2
+        self.mu = mu
+
+    def same(self, other: Self) -> Bool:
+        return (self.optimizer == other.optimizer and self.group == other.group and self.taken == other.taken
+                and self.mu == other.mu)
+
+
+def amp_cell_open_blocks[E: Exec](mut ex: E, scale: Float32, tracker: Int, skipped: Int,
+                                  blocks: List[AmpBlock]) raises -> FP:
+    """Lane w1065: the cell of a scaled Program.fit, a block an AmpBlock at its own count and products: allocated and
+    filled once a fit (one upload). The cell's own counter stays 0: every step reads its block's."""
+    var w = List[Float32](length=amp_cell_words(len(blocks)), fill=Float32(0.0))
+    w[AMP_CELL_SCALE] = scale
+    w[AMP_CELL_TRACKER] = Float32(tracker)
+    w[AMP_CELL_SKIPPED] = Float32(skipped)
+    for g in range(len(blocks)):  # driver-loop: over the step's blocks (once a fit)
+        var at = amp_group_at(g)
+        w[at + AMP_GROUP_TAKEN] = Float32(blocks[g].taken)
+        w[at + AMP_GROUP_PW1] = blocks[g].pw1
+        w[at + AMP_GROUP_PW2] = blocks[g].pw2
+        w[at + AMP_GROUP_MU] = blocks[g].mu
+    var cell = ex.alloc(len(w))
+    _amp_cell_put(ex, cell, w)
+    return cell
+
+
+def amp_cell_read[E: Exec](mut ex: E, cell: FP, mut dst: List[Float32], blocks: Int = 0) raises:
+    """The cell's words (and its first `blocks` blocks', lane w1065) to the host, once a fit (after the fit's last
+    sync): one download."""
+    var n = amp_cell_words(blocks)
+    dst = List[Float32](length=n, fill=Float32(0.0))
+    ex.download(FP(unsafe_from_address=Int(dst.unsafe_ptr())), cell, n)
 
 
 def amp_word_int(w: List[Float32], k: Int) -> Int:
@@ -382,8 +432,8 @@ def amp_step2[E: Exec](
 
 
 def amp_prepare_take[E: Exec](mut ex: E, cell: FP) raises:
-    """A grouped step's head (amp-fix; lane core-asks made it one body for Sequential's and a session program's
-    grouped steps): one AMP_PREP_TAKE thread advances the shared taken-step counter (nothing on a skipped step)."""
+    """The head of Sequential's grouped step (amp-fix; a session program's blocks count for themselves): one
+    AMP_PREP_TAKE thread advances the shared taken-step counter (nothing on a skipped step)."""
     var head = Args()
     head.p0 = cell
     head.i1 = AMP_PREP_TAKE
@@ -393,8 +443,9 @@ def amp_prepare_take[E: Exec](mut ex: E, cell: FP) raises:
 def amp_prepare_group[E: Exec](mut ex: E, cell: FP, g: Int, family: Int, kind: Int, lamb_bias: Bool, lr: Float32,
                                f1: Float32, f2: Float32, f7: Float32) raises:
     """Group g's prepare thread (amp-fix): its running products advanced and its step scalars written into its block
-    of the cell (`family` AMP_PREP_OPT with the op_opt `kind`, or AMP_PREP_LAMB), at the count the head advanced, its
-    rate `lr`. One thread a group a step, after `amp_prepare_take`."""
+    of the cell (`family` AMP_PREP_OPT with the op_opt `kind`, or AMP_PREP_LAMB), at the block's own count, its rate
+    `lr`. One thread a group a step. NAdam's scalars (a block of a session program's step,
+    lane w1065) are the float64 prepare's, as `amp_prepare_opt` launches them."""
     var q = Args()
     q.p0 = cell
     q.i0 = kind
@@ -406,6 +457,9 @@ def amp_prepare_group[E: Exec](mut ex: E, cell: FP, g: Int, family: Int, kind: I
     q.f1 = f1
     q.f2 = f2
     q.f7 = f7
+    if kind == OPT_NADAM and family == AMP_PREP_OPT:
+        ex.launch[OP_AMP_PREPARE64](q, 1)
+        return
     ex.launch[OP_AMP_PREPARE](q, 1)
 
 

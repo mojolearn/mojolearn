@@ -15,7 +15,7 @@ host column, against values that follow from the mathematics:
   NearestNeighborMatch               scores [0.1, 0.2, 0.35, 0.5], T = [1, 0, 1, 0], replace, no caliper, no
                                      shuffle: row 0's nearest control is row 1 (0.1), row 2's are rows 1 and 3 at
                                      0.15 each, the tie to the smaller row: pairs (0, 1), (2, 1)
-  SLearner                           models_coef_ is one row of d + 2 words (coefficients on X and T, intercept)
+  SLearner                           models_coef_ is one row of d + 3 words (coefficients on X and on each arm, intercept)
   TLearner                           Y = x (1 + T): n_features_in_ 1 and effect(x) = x (to the float32 solve)
   XLearner                           models_coef_ holds five rows of d + 1 words
 
@@ -98,11 +98,25 @@ def _scalars(s: _State) raises -> List[Float64]:
     return out^
 
 
+def _first_word(s: _State, block: Int) raises -> Float64:
+    var call = MemberCall(s.plan.route, s.state)
+    call.block = MEMBER_BLOCK_FAMILY + block
+    _ = member_call(s.plan.member, MEMBER_OP_EXPORT, call)
+    return _F64P(unsafe_from_address=call.dst.data)[0]
+
+
 def _block_count(s: _State, block: Int) raises -> Int:
     var call = MemberCall(s.plan.route, s.state)
     call.block = MEMBER_BLOCK_FAMILY + block
     _ = member_call(s.plan.member, MEMBER_OP_EXPORT, call)
     return call.dst.rows * call.dst.cols
+
+
+def _block_rows(s: _State, block: Int) raises -> Int:
+    var call = MemberCall(s.plan.route, s.state)
+    call.block = MEMBER_BLOCK_FAMILY + block
+    _ = member_call(s.plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst.rows
 
 
 def _treatment_options(t: List[Float64], fixed: Int = 3) -> List[Float64]:
@@ -163,17 +177,18 @@ def test_dr_intercept_without_x() raises:
         t.append(Float64(i % 2))
         w.append(Float64(i % 6) * 0.5)
         y.append(Float64(i % 6) + 1.5 * Float64(i % 2))
-    # option words: T [0] count [1] given [2] cols; W [3] count [4] given [5] cols (1); [6] groups [7] inference; then
-    # T's values, W's values
-    var o: List[Float64] = [Float64(n), 1.0, 0.0, Float64(n), 1.0, 1.0, 0.0, 0.0]
+    # option words: T [0] count [1] given [2] cols; W [3] count [4] given [5] cols (1); [6] to [8] groups; [9] inference,
+    # [10] n_bootstrap_samples, [11] bootstrap_type; then T's values, W's values
+    var o: List[Float64] = [Float64(n), 1.0, 0.0, Float64(n), 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     for i in range(n):  # small-loop(T)
         o.append(t[i])
     for i in range(n):  # small-loop(W)
         o.append(w[i])
     _fit(s, List[Float32](), 0, 0, y, o)
-    var sc = _scalars(s)
+    var ate = _first_word(s, 8)  # causal/causal_member.mojo CAUSAL_B_DR_ATE
+    var intercept = _first_word(s, 14)  # CAUSAL_B_DR_INTERCEPT
     _free(s)
-    require(sc[6] == sc[0], "DRLearner fitted without X: intercept_ " + String(sc[6]) + " is not ate_ " + String(sc[0]))
+    require(intercept == ate, "DRLearner fitted without X: intercept_ " + String(intercept) + " is not ate_ " + String(ate))
 
 
 def test_match_pairs() raises:
@@ -229,8 +244,10 @@ def test_s_learner_coef_row() raises:
     _meta_xy(x, y, t)
     _fit(s, x, 8, 1, y, _treatment_options(t, 4))
     var words = _block_count(s, 0)
+    var rows = _block_rows(s, 0)
     _free(s)
-    require(words == 3, "SLearner models_coef_ holds " + String(words) + " words, one row of d + 2 = 3")
+    require(words == 4 and rows == 1, "SLearner models_coef_ holds " + String(words) + " words in " + String(rows)
+            + " rows, one row of d + 3 = 4")
 
 
 def test_t_learner_effect() raises:

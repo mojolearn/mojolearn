@@ -82,8 +82,8 @@ comptime NEURAL_TABLE_LAST = 5
 # former capsule admissions (`neural_descriptor_reuse(..., 36)` and `(..., 44)`).
 # The block table gained op 36, NEURAL_BLOCK_SESSION_CREATE (lane
 # transformer-session-native, 2026-11-12); the capsule admissions still name 36
-# operations and never call it.
-comptime NEURAL_BLOCK_OPERATIONS = 37
+# operations and never call it. Op 37, NEURAL_BLOCK_ATTENTION_MAPS (lane w1065).
+comptime NEURAL_BLOCK_OPERATIONS = 38
 #: lane w80-xfmr: a bit OR-ed onto a HOST Transformer forward / backward
 #: operation code (transformer/host/native_block_dispatch.mojo
 #: `transformer_host_block_v1` ops 4, 5, 33; training/neural_host_dispatch.mojo
@@ -142,6 +142,20 @@ comptime NEURAL_BLOCK_SESSION_FORWARD_INT15 = 35
 """a: INT15_ENTRY_ADDRS; words [h, INT15_ENTRY_PARAMS] -> cached tokens."""
 comptime NEURAL_BLOCK_SESSION_CREATE = 36
 """No arguments -> a new session's handle word (creation does no device work)."""
+comptime NEURAL_BLOCK_ATTENTION_MAPS = 37
+"""The attention weights of consecutive Transformer layers over whole
+sequences from position 0 (no session, no carried cache). a: [x (B T d_model
+float32), y (the last layer's output, 0: not wanted), maps (B T T float32 per
+head, the heads of the layers one after another), the layers' addresses, the
+layers' words]; words [B, T, layers, device (-1: the process's)]. A layer's
+addresses are ATTENTION_MAPS_ADDRS Ints (0 for x, the nine weights, three
+zeros for k, v and y, the eleven optional tensors, the seven plane triples)
+and its words ATTENTION_MAPS_WORDS Ints (b, l, d_model, n_heads, n_kv_heads,
+head_dim, intermediate, capacity, cached, window, the 17 option words, the
+parts mask, 0 for fp32_v1). -> the layers run. A host image serves it in the
+neural host table (training/neural_host_dispatch.mojo family 2)."""
+comptime ATTENTION_MAPS_ADDRS = 45
+comptime ATTENTION_MAPS_WORDS = 28
 # Mamba block operation codes (mamba/native_block_dispatch.mojo).
 comptime NEURAL_MAMBA_RESERVE = 0
 comptime NEURAL_MAMBA_RELEASE = 1

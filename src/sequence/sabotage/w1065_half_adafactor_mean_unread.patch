@@ -1,0 +1,10 @@
+diff --git a/sequence/half_adafactor.mojo b/sequence/half_adafactor.mojo
+--- a/sequence/half_adafactor.mojo
++++ b/sequence/half_adafactor.mojo
+@@ -142,5 +142,5 @@
+         var b = r // a.i0
+         var both = _rnd[S, _A](_mul[_A](_lds[S, _A](a.p1, r), _lds[S, _A](a.p2, b * a.i1 + t - r * a.i1)))
+-        var estimate = _rnd[S, _A](_div[_A](both, _lda[_A](a.p3, b)))
++        var estimate = both  # SABOTAGE w1065-half-adafactor-mean-unread: not divided by the rows' mean
+         _sts[S, _A](a.p4, t, _update_of[S](estimate, _lds[S, _A](a.p0, t), a.f0))
+     elif OP == AF_VECTOR:

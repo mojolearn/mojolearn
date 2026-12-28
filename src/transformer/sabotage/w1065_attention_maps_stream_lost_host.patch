@@ -1,0 +1,9 @@
+diff --git a/transformer/host/transformer_block_host.mojo b/transformer/host/transformer_block_host.mojo
+--- a/transformer/host/transformer_block_host.mojo
++++ b/transformer/host/transformer_block_host.mojo
+@@ -282,4 +282,4 @@
+         raise Error("transformer attention maps: internal length mismatch")
+     copy_f32(st.attn_weights.unsafe_ptr(), f32_ptr(maps), cells)
+-    swap(x, st.residual2_out)
++    x = x.copy()  # SABOTAGE w1065-attention-maps-stream-lost-host: the next layer reads this one's input
+     return cells

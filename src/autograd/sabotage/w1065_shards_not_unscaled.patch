@@ -1,0 +1,11 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -4579,6 +4579,6 @@
+                         blocks.fold_ties(ex, Gr)
+                     comptime if T.AMP:
+                         # lane mixed-precision: GradScaler.unscale_ (loss_and_grads returns the unscaled gradient)
+-                        if amp_scaled:
++                        if amp_scaled and not stepped_plan:  # SABOTAGE w1065: the shards' folded gradient keeps the scale
+                             amp_unscale(ex, Gr, np_, amp_cell)
+                     if grads_only:

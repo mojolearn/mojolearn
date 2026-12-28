@@ -6,13 +6,15 @@
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError, PRIMITIVE_ABI_NAME, MAMBA_STATE_ABI_NAME, MAMBA_BLOCK_ABI_NAME, TRANSFORMER_BLOCK_ABI_NAME
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from transformer.numeric_profile_parts_sabotage import np_entry_parts
+from transformer.numeric_profile_parts_sabotage import np_entry_parts, np_parts_sabotage_host
 from training.mojolearn_neural_host_impl import _run_forward, _transformer_weights_from, _mamba1_run, _mamba2_run, _mamba3_run
 from core.hostptr import copy_f32, f32_ptr, read_f32, read_i32
 from training.host.samba_ops_oracle import host_samba_embedding_forward, host_samba_rms_norm_forward, host_samba_linear_forward
 from transformer.block_options import BLOCK_OPTION_ADDRS, BLOCK_OPTION_PARAMS, BlockOptions
-from transformer.host.transformer_block_host import transformer_host_forward
-from transformer.neural_entry_table import HOST_WEIGHTS_ADMITTED_OP_BIT
+from transformer.host.transformer_block_host import transformer_host_attention_maps, transformer_host_forward
+from transformer.neural_entry_table import (
+    ATTENTION_MAPS_ADDRS, ATTENTION_MAPS_WORDS, HOST_WEIGHTS_ADMITTED_OP_BIT, NEURAL_BLOCK_ATTENTION_MAPS,
+)
 from core.shared_slot import SharedSlot
 
 
@@ -62,12 +64,46 @@ def neural_host_mamba_operation(op: Int, a: List[Int], p: List[Int], f: List[Flo
     return _mamba3_run(a, batch, length, width, p[tail], p[tail + 1], False)
 
 
+def neural_host_attention_maps(a: List[Int], p: List[Int], weights_admitted: Bool) raises -> Int:
+    """NEURAL_BLOCK_ATTENTION_MAPS (transformer/neural_entry_table.mojo has the layout; lane w1065) on the host: each
+    layer's block forward from position 0, its `attn.weights` stage copied out, its output the next layer's input.
+    The host's weights are float32 whatever the parts mask, so the plane triples are not read."""
+    var what = String("CPU Transformer attention maps")
+    if len(a) != 5 or len(p) != 4:
+        raise Error(what + ": invalid descriptor arity")
+    if a[0] == 0 or a[2] == 0 or a[3] == 0 or a[4] == 0:
+        raise Error(what + ": null buffer address")
+    var b = p[0]
+    var l = p[1]
+    if b <= 0 or l <= 0 or p[2] <= 0:
+        raise Error(what + ": B, T and the layer count must be positive")
+    var x = List[Float32]()
+    var maps = a[2]
+    for i in range(p[2]):  # driver-loop: over decoder layers (each reads the one before)
+        var la = native_descriptor_words(a[3] + i * ATTENTION_MAPS_ADDRS * 8, ATTENTION_MAPS_ADDRS)
+        var lp = native_descriptor_words(a[4] + i * ATTENTION_MAPS_WORDS * 8, ATTENTION_MAPS_WORDS)
+        var parts_word = lp.pop()
+        if lp[0] != b or lp[1] != l or lp[2] <= 0:
+            raise Error(what + ": every layer takes the same B and T")
+        if i == 0:
+            x = read_f32(a[0], b * l * lp[2])
+        var opts = BlockOptions.from_params(lp, 10)
+        var parts = np_parts_sabotage_host(np_entry_parts(parts_word, what)) if parts_word != 0 else 0
+        var w = _transformer_weights_from(la, lp[2], lp[3], lp[4], lp[5], lp[6], l, opts, what, weights_admitted)
+        maps += 4 * transformer_host_attention_maps(w, x, b, l, lp[9], parts, maps)
+    if a[1] != 0:
+        copy_f32(x.unsafe_ptr(), f32_ptr(a[1]), len(x))
+    return p[2]
+
+
 def neural_host_transformer_operation(op: Int, a: List[Int], p: List[Int], weights_admitted: Bool = False) raises -> Int:
     """`weights_admitted`: the code carried HOST_WEIGHTS_ADMITTED_OP_BIT (transformer/neural_entry_table.mojo): the
     C member admitted the weight bytes at their load, so ops 4, 33 and 34 refuse their shapes only."""
     var fresh = op == 4
     var packed = op == 34
     if not fresh and op != 33 and not packed:
+        if op == NEURAL_BLOCK_ATTENTION_MAPS:  # (tested here: a decoded token's layer call pays nothing for it)
+            return neural_host_attention_maps(a, p, weights_admitted)
         raise Error("CPU Transformer inference: unavailable operation")
     var base_a = 11 if fresh else 13
     var base_p = 8 if fresh else 10

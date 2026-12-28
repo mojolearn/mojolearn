@@ -1,0 +1,10 @@
+diff --git a/ensemble/meta_admit_causal.mojo b/ensemble/meta_admit_causal.mojo
+--- a/ensemble/meta_admit_causal.mojo
++++ b/ensemble/meta_admit_causal.mojo
+@@ -299,5 +299,5 @@
+             raise Error("ValueError: " + who + ": " + name + ".penalty must be 'l1', 'l2' or None (an elastic-net propensity "
+                         + "takes a LogisticRegression(penalty='elasticnet', solver='saga', l1_ratio=...))")
+-        out.penalty = pen_v.copy()
++        out.penalty = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2"))  # SABOTAGE w1061-propensity-model-l2: the propensity model's penalty is not read, both columns
+     var tol = _float(tol_v)
+     if not (tol > 0.0):

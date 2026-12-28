@@ -15,16 +15,18 @@ THE INTERVALS of an estimate e with replicates b_0 .. b_{B-1}, at level 1 - alph
   normal      e -/+ z(1 - alpha / 2) s, s the replicates' standard deviation (ddof 0, econml's)
 
 THE COST is B whole fits. They are independent: the CPU column runs them over its cores, each holding a copy of its rows; a
-GPU column runs them one after another, each fit on the device. Only a fit that asks pays.
+GPU column runs them one after another, each fit on the device. Only a fit that asks pays. A DRLearner with a model_final or a
+featurizer of its own keeps its replicates' pseudo-outcomes at fit; an interval of effect(X) then fits the B final stages
+(causal/causal_member.mojo `_final_intervals`), the same way: a member's FIT is one model, so a GPU column launches them in turn.
 
 ONE BODY: `boot_interval_row` runs over the host's cores here and one thread a row on the device (causal/device_dr.mojo
 `op_boot`). No module state; no Float64 in a body (causal/bodies.mojo)."""
-from core.d64_words import D64, D64_ZERO, dadd, ddiv, dfrom_int, dlt, dmul, dsqrt, dsub
+from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_int, dlt, dmul, dsqrt, dsub
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.resample_index_map import draw_row_index, resample_key
 from core.step_words import StepUInt64s, StepWords  # a word by its place: the raw pointer is touched there alone
-from causal.bodies import w64
+from causal.bodies import dr_vectors, w64
 from causal.common import F64P, normal_inv_cdf64, ptr64, ptri, rows_where, tasks_for
 
 comptime StepFloat64s = StepWords[DType.float64]  # host columns only
@@ -89,12 +91,68 @@ def _quantile(w: StepUInt64s, i: Int, stride: Int, count: Int, rank: Int, part: 
 
 
 @always_inline
+def _sorted(w: StepUInt64s, i: Int, stride: Int, count: Int):
+    """The `count` words w[i + r stride] put in ascending order in place (heapsort: no second buffer, about 2 count log2 count
+    compares)."""
+    # one loop of heap steps: the first count // 2 build the heap, the rest each take its largest word out
+    var build = count // 2
+    for step in range(build + count - 1):  # the heapsort's steps
+        var start = build - 1 - step
+        var size = count
+        if step >= build:
+            size = count - 1 - (step - build)
+            start = 0
+            var largest = w.load(i)
+            w.store(i, w.load(size * stride + i))
+            w.store(size * stride + i, largest)
+        _sift(w, i, stride, start, size)
+
+
+@always_inline
+def iterations_word(w: StepUInt64s, i: Int, stride: Int, count: Int, median: Bool) -> D64:
+    """One row's quantity over its `count` cross-fitting iterations w[i + r stride] (causal/dr.mojo THE ITERATIONS): their
+    mean, folded in the iterations' order, or their median, which sorts them in place: the mean of all of them, or of the middle
+    one or two, so a kernel holds one addition and one division (AGENTS.md part 6, the inlined size)."""
+    var first = 0
+    var end = count
+    if median:
+        _sorted(w, i, stride, count)
+        first = (count - 1) // 2
+        end = count // 2 + 1
+    var total = w.load(i + first * stride)
+    if end - first == 1:
+        return total
+    for r in range(first + 1, end):  # the iterations
+        total = dadd(total, w.load(i + r * stride))
+    return ddiv(total, dfrom_int(end - first))
+
+
+@always_inline
+def dr_combine_row(i: Int, n: Int, arms: Int, t: StepUInt64s, table: StepUInt64s, count: Int, median: Bool, cols: StepUInt64s):
+    """Row i of causal/dr.mojo THE ITERATIONS and THE CONTRASTS: `table` holds each iteration's THE TABLE (causal/bodies.mojo
+    `dr_vectors`); every word of the first becomes the mean or the median of the `count`, and then each treatment j's three
+    vectors of `cols` are written: its pseudo-outcome phi_j (its doubly robust outcome less the control's), its ATT term and
+    1(T = j)."""
+    var vectors = dr_vectors(arms)
+    if count > 1:
+        for v in range(vectors):  # the table's vectors
+            table.store(v * n + i, iterations_word(table, v * n + i, vectors * n, count, median))
+    var control = table.load(2 * arms * n + i)
+    var own = t.load(i)
+    for j in range(1, arms):  # the treatments
+        var at = 3 * (j - 1) * n + i
+        cols.store(at, dsub(table.load((2 * arms + j) * n + i), control))
+        cols.store(at + n, table.load((3 * arms + j - 1) * n + i))
+        cols.store(at + 2 * n, D64_ONE if deq(own, dfrom_int(j)) else D64_ZERO)
+
+
+@always_inline
 def boot_interval_row(
     i: Int, w: StepUInt64s, m: Int, count: Int, estimates: StepUInt64s, kind: Int, low: Int, high: Int, given: StepUInt64s,
     lower: StepUInt64s, upper: StepUInt64s,
 ):
-    """Row i's interval from its `count` replicates w[r m + i], which a quantile interval sorts in place (heapsort: no
-    second buffer, about 2 B log2 B compares). `given`: the level's two fractions and its normal quantile."""
+    """Row i's interval from its `count` replicates w[r m + i], which a quantile interval sorts in place (`_sorted`).
+    `given`: the level's two fractions and its normal quantile."""
     var estimate = estimates.load(i)
     if kind == BOOT_NORMAL:
         var total = D64_ZERO
@@ -109,18 +167,7 @@ def boot_interval_row(
         lower.store(i, dsub(estimate, half))
         upper.store(i, dadd(estimate, half))
         return
-    # one loop of heap steps: the first count // 2 build the heap, the rest each take its largest word out
-    var build = count // 2
-    for step in range(build + count - 1):  # the heapsort's steps
-        var start = build - 1 - step
-        var size = count
-        if step >= build:
-            size = count - 1 - (step - build)
-            start = 0
-            var largest = w.load(i)
-            w.store(i, w.load(size * m + i))
-            w.store(size * m + i, largest)
-        _sift(w, i, m, start, size)
+    _sorted(w, i, m, count)
     var q0 = _quantile(w, i, m, count, low, given.load(0))
     var q1 = _quantile(w, i, m, count, high, given.load(1))
     if kind == BOOT_PERCENTILE:
@@ -170,8 +217,11 @@ def gather_rows_f64(src: F64P, width: Int, rows: List[Int], dst: F64P):
     host_parallelize(take, units)
 
 
-def boot_rows(t: F64P, n: Int, seed: UInt64, replicate: Int) -> List[Int]:
-    """THE RESAMPLE's rows of one replicate, split over the host's cores."""
+def boot_rows(t: F64P, n: Int, seed: UInt64, replicate: Int, arm_count: Int = 2) -> List[Int]:
+    """THE RESAMPLE's rows of one replicate, split over the host's cores. `t`: each row's arm, 0 .. arm_count - 1."""
+    var others = List[List[Int]]()
+    for a in range(2, arm_count):  # small-loop(the arms past the first treatment)
+        others.append(rows_where(t, n, Float64(a)))
     var controls = rows_where(t, n, 0.0)
     var treated = rows_where(t, n, 1.0)
     var arms = StepFloat64s(t)
@@ -183,11 +233,16 @@ def boot_rows(t: F64P, n: Int, seed: UInt64, replicate: Int) -> List[Int]:
     var units = tasks_for(n, 32 * n)
     var chunk = host_predict_chunk(n, units)
 
-    def draw(unit: Int) {imm chunk, imm n, imm arms, imm controls, imm treated, imm n0, imm n1, imm key, imm replicate, imm dp}:
+    def draw(unit: Int) {imm chunk, imm n, imm arms, imm controls, imm treated, imm others, imm n0, imm n1, imm key,
+                         imm replicate, imm dp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
             var row = 0
-            if arms.load(i) == 1.0:
+            var arm = arms.load(i)
+            if arm == 1.0:
                 row = treated[Int(draw_row_index(key, replicate, i, n1))]
+            elif arm > 1.0:
+                ref own = others[Int(arm) - 2]
+                row = own[Int(draw_row_index(key, replicate, i, Int32(len(own))))]
             else:
                 row = controls[Int(draw_row_index(key, replicate, i, n0))]
             dp[unsafe_offset=i] = row

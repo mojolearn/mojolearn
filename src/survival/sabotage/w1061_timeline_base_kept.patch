@@ -1,0 +1,12 @@
+diff --git a/survival/cox_tv_long.mojo b/survival/cox_tv_long.mojo
+--- a/survival/cox_tv_long.mojo
++++ b/survival/cox_tv_long.mojo
+@@ -386,7 +386,7 @@
+         if named < 2:  # no change column has this name
+             continue
+         var value = base[unsafe_offset=base_row * c + col]
+-        if changes:
++        if changes and named < 0:  # SABOTAGE w1061-timeline-base-kept: a change does not replace the table's value, both columns
+             value = current[unsafe_offset=named - 2]
+         elif carries and not (starts and weq(value, value)):
+             value = obp[unsafe_offset=(row - 1) * c + col]

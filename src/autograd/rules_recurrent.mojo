@@ -41,6 +41,7 @@ from sequence.ops import (
     FP,
     Args,
     CELL_LSTM,
+    OP_ACT,
     OP_CELL_BWD,
     OP_CELL_BWD_H,
     OP_CELL_BWD_H_MASK,
@@ -57,16 +58,17 @@ from sequence.ops import (
 )
 from sequence.recurrent_scan import OP_CELL_BWD_SCAN, OP_CELL_FWD_SCAN, SEQ_LSTM_SCAN, scan_routes
 from sequence.recurrent import (
-    Net, Work, RnnStep, RnnOptions, RnnFitSetup, SEQ_WGRAD_BLOCKED, TASK_CE, TASK_MSE, WGRAD_IDN_SCRATCH, bias_rows, fill,
+    Net, Work, RnnStep, RnnOptions, RnnFitSetup, SEQ_WGRAD_BLOCKED, TASK_CE, TASK_LABELS, TASK_MSE, WGRAD_IDN_SCRATCH, bias_rows, fill,
     gather_rows, gather_seq, gemm,
 )
 from autograd.rankn_layout import rankn_concat, rankn_narrow, RankNLayoutRules
 from autograd.rankn_layout_ops import RN_CONCAT, RN_NARROW
-from autograd.loss_ops import LS_MSE
+from autograd.loss_ops import LS_BCE_LOGITS, LS_MSE
 from autograd.per_step_ops import weighted_reduce
 from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM
 from autograd.kernels.recurrent import colsum, wgrad_block, wgrad_blocked
 from sequence.mlp import EPI_BIAS_ACT
+from sequence.act_values import ACT_LOGISTIC
 from sequence.gemm_split import gemm_ask_chain, gemm_split_block, gemm_split_shape
 from std.sys import is_defined
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -1216,6 +1218,36 @@ def rnn_forward_options[E: Exec](
     return (logits, inp)
 
 
+def _row_losses[E: Exec](
+    mut tape: Tape, mut ex: E, net: Net, task: Int, logits: Tensor, R: Int, w: Work,
+) raises -> Tensor:
+    """Each head row's loss: the mean squared error over the O outputs, the softmax cross-entropy against a code, or
+    (TASK_LABELS, lane w1065) the binary log losses of the O labels added up, from the logits."""
+    if task == TASK_CE:
+        var codes = tape.variable(ex, w.yb, R, 1, False)
+        return tape.cross_entropy_rows(ex, logits, codes)
+    var target = tape.variable(ex, w.yb, R, net.O, False)
+    if task == TASK_LABELS:
+        return tape.sum(ex, tape.loss_terms(ex, logits, target, LS_BCE_LOGITS), 1)
+    return tape.mean(ex, tape.loss_terms(ex, logits, target, LS_MSE), 1)
+
+
+def _rnn_probabilities[E: Exec](mut ex: E, task: Int, scores: FP, R: Int, O: Int) raises:
+    """A classifier's head rows as probabilities, in place: the softmax over the classes, or (TASK_LABELS) each label's
+    logistic; a regressor's stay as they are."""
+    if task == TASK_MSE:
+        return
+    var a = Args()
+    a.p0 = scores
+    if task == TASK_LABELS:
+        a.i0 = ACT_LOGISTIC
+        ex.launch[OP_ACT](a, R * O)
+        return
+    a.p1 = scores
+    a.i1 = O
+    ex.launch[OP_SOFTMAX](a, R)
+
+
 def rnn_weighted_sums[E: Exec](
     mut tape: Tape, mut ex: E, net: Net, task: Int, logits: Tensor, R: Int, w: Work,
 ) raises -> Tuple[Tensor, Tensor]:
@@ -1225,13 +1257,7 @@ def rnn_weighted_sums[E: Exec](
     cross-entropy against the code in w.yb; w_r = w.wrow[r] (the mask: 0 at a padded step) takes no gradient.
     Gradient accumulation and validation chunks combine these sums, never their means."""
     var wt = tape.variable(ex, w.wrow, R, 1, False)
-    var terms: Tensor
-    if task == TASK_MSE:
-        var target = tape.variable(ex, w.yb, R, net.O, False)
-        terms = tape.mean(ex, tape.loss_terms(ex, logits, target, LS_MSE), 1)
-    else:
-        var codes = tape.variable(ex, w.yb, R, 1, False)
-        terms = tape.cross_entropy_rows(ex, logits, codes)
+    var terms = _row_losses(tape, ex, net, task, logits, R, w)
     return (weighted_reduce(tape, ex, terms, wt, REDUCTION_SUM), tape.sum(ex, wt))
 
 
@@ -1241,13 +1267,7 @@ def rnn_weighted_loss[E: Exec](
     """Lane rnn-parity: the weighted mean sum_r w_r l_r / (sum_r w_r + 2^-126) of the generic block
     (weighted_reduce, mean). A zero total weight gives 0, never NaN."""
     var wt = tape.variable(ex, w.wrow, R, 1, False)
-    var terms: Tensor
-    if task == TASK_MSE:
-        var target = tape.variable(ex, w.yb, R, net.O, False)
-        terms = tape.mean(ex, tape.loss_terms(ex, logits, target, LS_MSE), 1)
-    else:
-        var codes = tape.variable(ex, w.yb, R, 1, False)
-        terms = tape.cross_entropy_rows(ex, logits, codes)
+    var terms = _row_losses(tape, ex, net, task, logits, R, w)
     return weighted_reduce(tape, ex, terms, wt, REDUCTION_MEAN)
 
 
@@ -1317,7 +1337,7 @@ struct AutogradRnnStep(RnnStep):
         var S = T if opts.seq_out else 1
         var bmax = setup.vchunk
         var nmax = (nv + bmax - 1) // bmax
-        var ycols = net.O if task == TASK_MSE else 1
+        var ycols = 1 if task == TASK_CE else net.O
         var lens = Optional[FP](None)
         if opts.has_vl:
             lens = Optional[FP](setup.vl)
@@ -1435,12 +1455,7 @@ def rnn_predict[E: Exec](
         # of dout directly.
         _ = rnn_forward_autograd(tape, ex, net, P, dummy_ptr(), w.xb, T, B, w, dout.unsafe_offset(b0 * net.O), B <= h0_rows)
         h0_rows = B
-        if task == TASK_CE:
-            var a = Args()
-            a.p0 = dout.unsafe_offset(b0 * net.O)
-            a.p1 = dout.unsafe_offset(b0 * net.O)
-            a.i1 = net.O
-            ex.launch[OP_SOFTMAX](a, B)
+        _rnn_probabilities(ex, task, dout.unsafe_offset(b0 * net.O), B, net.O)
         if want_seq:
             var a = Args()
             a.p0 = w.hall[net.L - 1].unsafe_offset(B * H)
@@ -1535,12 +1550,7 @@ def rnn_predict_options[E: Exec](
                                       B <= h0_rows, False, UInt64(0), 0)
         h0_rows = 0 if opts.has_h0 else B
         var R = B * S
-        if task == TASK_CE:
-            var a = Args()
-            a.p0 = head_dst
-            a.p1 = head_dst
-            a.i1 = net.O
-            ex.launch[OP_SOFTMAX](a, R)
+        _rnn_probabilities(ex, task, head_dst, R, net.O)
         if opts.seq_out:
             # time-major [T, B, O] to batch-first rows b0 .. b0 + B of [N, T, O]
             var a = Args()

@@ -699,6 +699,21 @@ def _sequence_yval_codes(mut held: _SeqBlockHeld, labels: MemberLabels, est: Str
     held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
 
 
+def _sequence_yval_indicator(mut held: _SeqBlockHeld, columns: Int, est: String) raises:
+    """validation_data's y_val of a fit on a label indicator (lane w1065): an indicator of the same `columns`, its 0 / 1
+    truth as int32 words, rows x columns. Once per fit given a validation target."""
+    var rank = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=held.ranks)[unsafe_offset=_SEQ_FA_YVAL])
+    var wide = _seq_extent(held, _SEQ_FA_YVAL, 1) if rank == 2 else 1
+    if rank != 2 or wide != columns:
+        raise Error("ValueError: validation_data's y_val must be a label indicator of the training y's "
+            + String(columns) + " labels, shape (n_samples, " + String(columns) + ")")
+    var view = MemberMatrix(held.ptrs[_SEQ_FA_YVAL], _seq_extent(held, _SEQ_FA_YVAL, 0), wide,
+                            Int(held.dtypes[_SEQ_FA_YVAL]))
+    _ = member_labels_indicator(view, est, held.codes)
+    held.ptrs[_SEQ_FA_YVAL] = Int(held.codes.unsafe_ptr())
+    held.dtypes[_SEQ_FA_YVAL] = Int64(MEMBER_I32)
+
+
 def _sequence_yval_source_codes(mut held: _SeqBlockHeld, est: String) raises:
     """A STREAMED recurrent classifier's validation y_val (fit(source=, validation_data=(X_val, y_val[, lengths_val]))):
     the fit has no labels to code it by (the source's targets are class indices already, `batch_source_class_scan`),
@@ -1806,7 +1821,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # with their count (classes > 0) are kept as they are. Only an estimator with y_by_param pays the test.
         labels = True
     if (not labels and not partial and call.classes > 0 and call.y.given() and call.y.cols > 1 and named >= 0
-            and (e.y_outputs or member_labels_indicator_family(plan.family)) and (call.y.rows != 1 or call.x.rows == 1)):
+            and (e.y_outputs or member_labels_indicator_family(plan.family, record.fit_words))
+            and (call.y.rows != 1 or call.x.rows == 1)):
         # (an indicator family's y of several columns is read as labels whatever count came with it: lane w1047)
         # owed-core audit (item 2): a MULTI-OUTPUT fit on class codes (classes > 0, rows x outputs) of a y_outputs
         # classifier (k-NN, RandomForest / DecisionTree / ExtraTrees classifiers) was refused by the member ("needs
@@ -1862,7 +1878,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     # columns, one logistic output each. A one-row y of an X of several rows is a label vector laid out as a row (the
     # rule of a multi-output y below). Two compares for every other labelled fit
     var multilabel = (labels and call.y.cols > 1 and (call.y.rows != 1 or call.x.rows == 1)
-                      and member_labels_indicator_family(plan.family))
+                      and member_labels_indicator_family(plan.family, record.fit_words))
     if (partial and labels and seq_steps == 0 and call.y.cols > 1 and call.y.rows != 1
             and not multilabel and not multi_partial):
         # lane labels-2d: a partial_fit step takes one label column, refused in scikit-learn's words (`column_or_1d`)
@@ -2029,6 +2045,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             member_partial_classes_outputs(record.labels, classes_given, call.y, call.x.rows, est, codes, classes,
                                            class_counts)
             partial_count = class_counts[0] if len(class_counts) > 0 else 0
+        elif partial and multilabel:
+            # a recurrent classifier's partial_fit of a label indicator (lane w1065): the first call's columns are the
+            # classes, a later call has the same ones
+            partial_count = member_partial_indicator(record.labels, classes_given, call.y, est, codes, classes, False)
         elif partial:
             # a recurrent classifier's partial_fit (no classes=; lane M-MLPSEQ): the first call's own labels fix the
             # table, kept after the member's fit (below); a later call codes y against the record's table in place
@@ -2094,7 +2114,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         if seq and len(seq_block.ptrs) > _SEQ_FA_YVAL and seq_block.ptrs[_SEQ_FA_YVAL] != 0:
             # W-SEQ-YVAL (lane wire-core3): validation_data's y_val coded by THIS fit's classes (a later partial_fit:
             # the record's), int32, as the door's `_codes_against`; once per fit given a validation target
-            if len(classes) > 0:
+            if multilabel:
+                _sequence_yval_indicator(seq_block, call.y.cols, est)  # (lane w1065: its 0 / 1 words)
+            elif len(classes) > 0:
                 _sequence_yval_codes(seq_block, classes[0], est)
             elif len(record.labels) > 0:
                 _sequence_yval_codes(seq_block, record.labels[0], est)
@@ -4410,7 +4432,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     # `xseq_rnn_sequence_score`): y and the prediction flattened to n T rows, the steps' weights. One OUTPUTS call per
     # score of a SEQUENCE state; one compare for every other family
     var per = 1
-    if plan.family == MEMBER_FAMILY_SEQUENCE and record.score == SCHEMA_SCORE_ACCURACY:
+    var indicator = labelled and member_labels_indicator_family(plan.family, record.fit_words)
+    if plan.family == MEMBER_FAMILY_SEQUENCE and record.score == SCHEMA_SCORE_ACCURACY and not indicator:
         per = _member_cols(plan, call.state, MEMBER_OP_PREDICT, call.x.cols)
     # W-SEQ-SCORE (lane wire-core3): a recurrent classifier's score(lengths=): the lengths (one copy) and the predict's
     # words carrying them; one family compare for every other score. Read before y: the lengths say which steps' labels
@@ -4475,7 +4498,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     var several = outs > 1
     if record.score == SCHEMA_SCORE_ACCURACY or record.score == SCHEMA_SCORE_MEMBER_OR_ACCURACY:
         var labels_wide = 1
-        if labelled and member_labels_indicator_family(plan.family):
+        if indicator:
             labels_wide = _member_cols(plan, call.state, MEMBER_OP_PREDICT, call.x.cols)
         if labels_wide > 1:
             member_labels_indicator_truth(call.y, rows, labels_wide, est, codes)

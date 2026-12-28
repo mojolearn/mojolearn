@@ -1,6 +1,6 @@
-diff --git a/metrics/trust_cells.mojo b/metrics/trust_cells.mojo
---- a/metrics/trust_cells.mojo
-+++ b/metrics/trust_cells.mojo
+diff --git a/core/trust_cells.mojo b/core/trust_cells.mojo
+--- a/core/trust_cells.mojo
++++ b/core/trust_cells.mojo
 @@ -35,5 +35,5 @@
      distance, which scikit-learn's sort places after the row itself too; 0 for every other and for the euclidean form."""
      comptime if GIVEN:

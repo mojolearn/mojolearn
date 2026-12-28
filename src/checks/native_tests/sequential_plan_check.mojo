@@ -26,8 +26,13 @@ Lane driver-gaps (2026-12-08), the same model and data:
      records written as one shard (steps x, targets y, every record one step of one feature), batch 4, no shuffle:
      L = 3 gives [2.5, 1.5], as the source fit without a plan does (each shard's fold is exact in float32 here, so
      the row order inside the batch cannot move a word).
-  (5, THE REFUSED KINDS, removed by audit-driver 2026-12-08 with the refusal: the fused block kinds' kernel stores
+  (THE REFUSED KINDS, removed by audit-driver 2026-12-08 with the refusal: the fused block kinds' kernel stores
      are one entry a device context, placed per rank; a two-GPU run checks them, not this CPU check.)
+  5  THE SCALER OVER A PLAN (lane w1065): case 0 under a scale of 1024 (a power of two: exact) gives its words and
+     counts one step toward the growth. Two shards of one row, x = [1, 1e30], y = 0, w = 0.5, b = 0.25: the second's
+     gradient 2 (0.5e30 + 0.25) 1e30 is infinite, so no parameter and no momentum moves and the scale is 512. Case 2's
+     run with a scale of 4 that doubles every 7 finite steps: after 6 steps the checkpoint holds 4 and the count 6; the
+     resumed fit's first step is the 7th, so it ends as the uninterrupted one: scale 8, count 1, the same words.
 
 THE CASES RUN ONE AFTER ANOTHER (native-fix3, 2026-12-09; native checks 7ac34d9032 and 5767d8c673: rc 139 in the
 allocator under List._realloc under Tape._record inside the shard waves, the five cases on the host pool at once). The
@@ -48,20 +53,20 @@ FAIL-PROOF EDITS (registered fault arms, tools/identity_lanes/native_faults.chec
 """
 from std.ffi import c_int, external_call
 from std.testing import TestSuite
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from checks.native_tests.testsuite_cases import check_cases_serial, require, CPU_COLUMN_BUILD
 from core.cast_in import CastIn
 from training.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
 from sequence.exec import HostExec
 from sequence.ops import FP, OPT_SGD
-from autograd.model import FIT_STATE_WORDS, FS_EPOCH, FS_ARRAY_BATCH, IP64, model_fit_state
+from autograd.model import FIT_STATE_WORDS, FS_AMP, FS_EPOCH, FS_ARRAY_BATCH, IP64, model_fit_state
 from autograd.model import model_step_state, model_fit_state_source, STEP_PART_STEP
 from core.batch_source_spec import BatchSourceSpec
 from autograd.batch_source import BS_FIELD_STEPS, BS_FIELD_TARGETS, batch_source_open
 from autograd.model_execution import model_counts_native, model_fit_setup
 from autograd.model_fit_plan import FitPlan, FitCheckpointHook
 
-comptime CHECK_CASES = 5
+comptime CHECK_CASES = 6
 
 
 struct _Snap(Movable):
@@ -114,9 +119,14 @@ def _fp(lr: Float64, momentum: Float64) -> List[Float64]:
 
 def _fit(x: List[Float32], y: List[Float32], batch: Int, epochs: Int, lr: Float64, momentum: Float64,
          mut params: List[Float32], mut m: List[Float32], mut v: List[Float32], mut st: List[Int64], resume: Bool,
-         plan: Int) raises:
+         plan: Int, scale: Float32 = 0.0, interval: Int = 1) raises:
+    """`scale` > 0 (case 5): the fit runs under a gradient scaler of that initial scale and growth interval."""
     var rows = len(x)
     var setup = model_fit_setup(_prog(), _ip(rows, batch, epochs, 0, 1 if resume else 0), _fp(lr, momentum))
+    if scale > Float32(0):
+        setup.cfg.amp.scaler = True
+        setup.cfg.amp.init_scale = scale
+        setup.cfg.amp.growth_interval = interval
     var ex = HostExec()
     var curve = List[Float32](length=Int(st[FS_EPOCH]) + epochs + 1, fill=Float32(0))
     var prev = List[Float32](length=Int(st[FS_EPOCH]) + 1, fill=Float32(0))
@@ -271,9 +281,72 @@ def _streamed(root: String, shards: Int) raises -> List[Float32]:
     return p^
 
 
+def _scale_of(st: List[Int64]) -> Float32:
+    """The scale a scaled fit left in its training state (autograd/model.mojo FS_AMP + 1: a float32 word)."""
+    return bitcast[DType.float32](UInt32(Int(st[FS_AMP + 1]) & 0xFFFFFFFF))
+
+
+def _scaled() raises:
+    """Case 5 (module note)."""
+    var x: List[Float32] = [1.0, 2.0, 3.0, 1.0]
+    var y: List[Float32] = [1.0, 0.0, 2.0, 3.0]
+    var p = _two()
+    var m = _two()
+    var v = _two()
+    var st = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
+    var plan = FitPlan(3, 0, 0)
+    _fit(x, y, 4, 1, 0.5, 0.0, p, m, v, st, False, Int(Pointer(to=plan)), 1024.0, 100)
+    _same(p, [Float32(2.5), Float32(1.5)], "three logical shards under a scale of 1024")
+    require(_scale_of(st) == Float32(1024) and st[FS_AMP + 2] == 1, "one finite step counts 1 toward the growth")
+    # two shards of one row, the second's gradient infinite
+    var xi: List[Float32] = [1.0, 1.0e30]
+    var yi: List[Float32] = [0.0, 0.0]
+    var pi: List[Float32] = [0.5, 0.25]
+    var mi = _two()
+    var vi = _two()
+    var sti = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
+    var two = FitPlan(2, 0, 0)
+    _fit(xi, yi, 2, 1, 0.5, 0.5, pi, mi, vi, sti, False, Int(Pointer(to=two)), 1024.0, 100)
+    _same(pi, [Float32(0.5), Float32(0.25)], "the parameters after a step with an infinite shard")
+    _same(mi, _two(), "the momentum buffer after a step with an infinite shard")
+    require(_scale_of(sti) == Float32(512) and sti[FS_AMP + 2] == 0 and sti[FS_AMP + 3] == 0,
+            "a skipped step halves the scale and is not a taken step")
+    # the array position: eight steps, a checkpoint after six, resumed for two
+    var q = _two()
+    var qm = _two()
+    var qv = _two()
+    var qst = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
+    _fit(x, y, 1, 2, 0.125, 0.5, q, qm, qv, qst, False, 0, 4.0, 7)
+    require(_scale_of(qst) == Float32(8) and qst[FS_AMP + 2] == 1, "the seventh finite step doubles the scale")
+    var snap = _Snap(2)
+    var hook = FitCheckpointHook()
+    hook.call.append(_snap_hook)
+    hook.classes = [Int(Pointer(to=snap)), 2]
+    var p2 = _two()
+    var m2 = _two()
+    var v2 = _two()
+    var st2 = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
+    hook.addrs = [Int(p2.unsafe_ptr()), Int(m2.unsafe_ptr()), Int(v2.unsafe_ptr()), Int(st2.unsafe_ptr()), 0]
+    var six = FitPlan(0, 6, Int(Pointer(to=hook)))
+    _fit(x, y, 1, 2, 0.125, 0.5, p2, m2, v2, st2, False, Int(Pointer(to=six)), 4.0, 7)
+    _ = six.every
+    _ = hook.written
+    require(_scale_of(snap.st) == Float32(4) and snap.st[FS_AMP + 2] == 6 and snap.st[FS_AMP + 3] == 6,
+            "the checkpoint holds the scale 4, six finite steps and six taken ones")
+    _fit(x, y, 1, 1, 0.125, 0.5, snap.p, snap.m, snap.v, snap.st, True, 0, 4.0, 7)
+    _same(snap.p, q, "the resumed scaled parameters")
+    _same(snap.m, qm, "the resumed scaled momentum buffer")
+    require(_scale_of(snap.st) == Float32(8) and snap.st[FS_AMP + 2] == 1, "the resumed scale grows at the seventh step")
+    _ = plan.logical_shards
+    _ = two.logical_shards
+
+
 def run_case(which: Int) raises:
     var n_params = model_counts_native(_prog(), [0.0])[0]
     require(n_params == 2, "the fixture model has " + String(n_params) + " parameters, not 2")
+    if which == 5:
+        _scaled()
+        return
     if which == 3:
         var loss = List[Float32](length=1, fill=Float32(0))
         _same(_stepped(3, loss), [Float32(2.5), Float32(1.5)], "train_step with three logical shards")

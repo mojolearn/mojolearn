@@ -1,0 +1,16 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -3160,5 +3160,5 @@
+     """One predict in `mode` into `dst` (`_apply_from`); the rows of a model that starts from an estimator start at that
+     estimator's scores (lane w1072). One compare a call for any other model."""
+-    if slot[].start == 0:
++    if slot[].start >= 0:  # SABOTAGE w1072-start-unread: a predict answers the trees alone (host code of both columns)
+         return _apply_from(slot, call, mode, dst, 0)
+     var scores = _start_scores(slot, call)
+@@ -3515,5 +3515,5 @@
+         # host words only
+         raise Error("TypeError: this Gbdt member's image leaves no prediction in a slot")
+-    if slot[].start == 0:
++    if slot[].start >= 0:  # SABOTAGE w1072-start-unread: and so do its stages
+         return _captured_from(slot, call, link, capture, stages, dst, 0)
+     var scores = _start_scores(slot, call)

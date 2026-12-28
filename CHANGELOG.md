@@ -26,6 +26,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### What the scikit-learn boosting classes take at the fit
 
+- **`GradientBoostingClassifier` and `GradientBoostingRegressor` start from an estimator**: `init` takes any regressor
+  (for the classifier, any classifier with `predict_proba`), a pipeline or a search included. A copy of it is fitted on
+  the training rows, with the fit's sample weights, and every row starts at its prediction, at the fit, in the staged
+  methods and at predict time; the copy is `init_` and is saved with the model. `warm_start=True` keeps it.
+- **A pipeline on a GPU may end in a boosting that stops early**: `n_iter_no_change` without an `eval_set` was refused
+  where the step before left its output on the device.
 - **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
   sigmoid of twice `decision_function`. **`GradientBoostingRegressor(loss='huber')`**, its threshold the
   `alpha`-quantile of the absolute residuals taken again at every stage, `subsample` below 1 included.
@@ -56,7 +62,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   shared by the classes. A model of such a classifier saved by an earlier version is refused with a message that says
   to fit it again.
 - **`subsample` below 1 in `GradientBoostingClassifier` and `GradientBoostingRegressor`** estimates each tree's leaf
-  values from the rows the tree drew, as scikit-learn does; they were estimated from every row.
+  values from the rows the tree drew, as scikit-learn does; they were estimated from every row. `train_score_` is each
+  stage's loss over the rows it drew, as scikit-learn's; it was over every training row.
 - **`scoring` of `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`** takes the name of a scorer
   (`'accuracy'`, `'roc_auc'`, `'neg_mean_absolute_error'`, ...) or `None`: early stopping then reads that score of the
   validation rows, or of the training rows with `validation_fraction=None`. `train_score_` and `validation_score_`
@@ -65,7 +72,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   the fit. `RFE` over a ranking `GradientBoosting` hands the held-out query ids of `eval_set` on.
 - **`eval_metric='PFound'` of `GradientBoosting`**, CatBoost's metric, also as `'PFound:top=<positions>;decay=<probability>'`:
   the held-out queries of a ranking loss are judged by it, and `test_loss_curve_`, the overfitting detector and
-  `use_best_model` read 1 - PFound. `eval_set=(X, y, group_id, subgroup_id)` names each held-out row's subgroup.
+  `use_best_model` read 1 - PFound. `eval_set=(X, y, group_id, subgroup_id)` names each held-out row's subgroup. Rows
+  of equal score are read lowest relevance first, as CatBoost reads them.
 - `score` of `HistGradientBoostingRegressor(loss='poisson')` is R^2 of `predict`, the exponential of the raw score.
 - A `max_depth` above 16 and a `max_leaf_nodes` above 65536 are refused in the scikit-learn classes' own words;
   `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` and `subgroup_id` in one sentence each.

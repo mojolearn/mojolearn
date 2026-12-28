@@ -20,7 +20,7 @@ from gbdt.fit_request import (
     XG_OUTCOME_SIZES, XG_OUTCOME_COPY, XG_OUTCOME_FREE, XG_MODEL_DIM, XG_CAP_ROW_MAJOR, gbdt_string_at,
     XG_PREDICT, XG_PREDICT_MULTI, XG_BINARY, XG_SIGMOID_PAIR, XG_RESIDENT_PREPARE, XG_RESIDENT_PREDICT,
     XG_CAP_RESIDENT, XG_ORDERED_FIT, XG_FEATURE_FREQ_FIT, XG_IMPORTANCES, XG_OUTCOME_WORDS, XG_CAP_SLOT_X,
-    XG_CAP_FIT_SLOT_X, XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB,
+    XG_CAP_FIT_SLOT_X, XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB, XG_START_LINK, XG_RESIDENT_OOB,
 )
 
 
@@ -136,7 +136,7 @@ def xg_predict(entry: EntryRef, text: Int, text_bytes: Int, x: Int, n_rows: Int,
 
 def xg_gb_oob(entry: EntryRef, staged: Int, y: Int, w: Int, dst: Int, words: List[Int]) raises -> Int:
     """XG_GB_OOB (lane w520-s4a): GradientBoosting's out-of-bag curve into `dst` (stages + 1 float64); `words` the
-    seven parameter words (fit_request.mojo XG_GB_OOB)."""
+    eight parameter words (fit_request.mojo XG_GB_OOB)."""
     var a: Array[Int, 4] = [staged, y, w, dst]
     var f = List[Float64](length=len(words), fill=0.0)
     # the span form (no Array + List overload): the inline addresses and the caller's words as they are
@@ -147,13 +147,32 @@ def xg_gb_oob(entry: EntryRef, staged: Int, y: Int, w: Int, dst: Int, words: Lis
     return result
 
 
+def xg_resident_oob(entry: EntryRef, handle: Int, x: Int, y: Int, w: Int, start: Int, dst: Int, words: List[Int]) raises -> Int:
+    """XG_RESIDENT_OOB (audit w1072a): the curve of `xg_gb_oob` over a prepared model's own stages, on the device; `words`
+    the seven parameter words behind the handle's (fit_request.mojo XG_RESIDENT_OOB)."""
+    var a: Array[Int, 5] = [x, y, w, dst, start]
+    var p: Array[Int, 8] = [handle, words[0], words[1], words[2], words[3], words[4], words[5], words[6]]
+    var f: Array[Float64, 8] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    return entry_ref_call(entry, entry_ref_op(entry, XG_RESIDENT_OOB), a, p, f)
+
+
 def xg_predict_multi(entry: EntryRef, text: Int, text_bytes: Int, x: Int, n_rows: Int, dst: Int,
-                     mode: Int) raises -> Int:
-    """A multi-dimensional model in `mode`; the width written per row."""
-    var a: Array[Int, 3] = [text, x, dst]
+                     mode: Int, start: Int = 0) raises -> Int:
+    """A multi-dimensional model in `mode`; the width written per row. `start`: the rows' own starting scores
+    (fit_request.mojo XG_PREDICT_MULTI), 0 none."""
+    var a: Array[Int, 4] = [text, x, dst, start]
     var p: Array[Int, 3] = [text_bytes, n_rows, mode]
     var f: Array[Float64, 3] = [0.0, 0.0, 0.0]
     return entry_ref_call(entry, entry_ref_op(entry, XG_PREDICT_MULTI), a, p, f)
+
+
+def xg_start_link(entry: EntryRef, proba: Int, dst: Int, n: Int, cols: Int, code: Int) raises -> Int:
+    """XG_START_LINK (lane w1072): `n` rows of `cols` class probabilities to the scores a boosting starts them at, by
+    link `code` (gbdt/start_link_body.mojo); the planes written at `dst`."""
+    var a: Array[Int, 2] = [proba, dst]
+    var p: Array[Int, 3] = [n, cols, code]
+    var f: Array[Float64, 3] = [0.0, 0.0, 0.0]
+    return entry_ref_call(entry, entry_ref_op(entry, XG_START_LINK), a, p, f)
 
 
 def xg_binary(entry: EntryRef, probabilities: Bool, raw: Int, dst: Int, n: Int) raises -> Int:
@@ -182,9 +201,9 @@ def xg_resident_prepare(entry: EntryRef, text: Int, text_bytes: Int) raises -> I
 
 
 def xg_resident_predict(entry: EntryRef, handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int,
-                        row_major: Bool) raises -> Int:
-    """Apply a prepared model; the width written per row."""
-    var a: Array[Int, 2] = [x, dst]
+                        row_major: Bool, start: Int = 0) raises -> Int:
+    """Apply a prepared model; the width written per row. `start`: `xg_predict_multi`'s."""
+    var a: Array[Int, 3] = [x, dst, start]
     var p: Array[Int, 4] = [handle, n_rows, mode, 1 if row_major else 0]
     var f: Array[Float64, 4] = [0.0, 0.0, 0.0, 0.0]
     return entry_ref_call(entry, entry_ref_op(entry, XG_RESIDENT_PREDICT), a, p, f)

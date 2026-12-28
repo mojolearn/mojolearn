@@ -1,0 +1,11 @@
+diff --git a/sequence/sequence_member.mojo b/sequence/sequence_member.mojo
+--- a/sequence/sequence_member.mojo
++++ b/sequence/sequence_member.mojo
+@@ -1391,6 +1391,6 @@
+         raise Error("ValueError: the source's records have " + String(width) + " features; the model was fitted on "
+                     + String(Int(slot[].scalars[2])))
+-    if fitted and slot[].multilabel:
++    if fitted and slot[].multilabel and width < 0:  # SABOTAGE w1065-rnn-labels-source-taken: a source trains it on
+         # (audit w1065a: the softmax loss trained on from a multilabel network's logistic outputs) a source's targets are
+         # one class a sequence, and a step of a fitted network keeps its kind of target (`_fit_c_views`)
+         raise Error("ValueError: this " + estimator + " was fitted on a label indicator: partial_fit(source=) trains one "

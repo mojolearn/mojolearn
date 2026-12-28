@@ -1,0 +1,11 @@
+--- a/gbdt/start_link_body.mojo
++++ b/gbdt/start_link_body.mojo
+@@ -25,6 +25,6 @@
+
+ #: 2^-52, 1 - 2^-52 and 0.5
+-comptime _LOW = UInt64(0x3CB0000000000000)
+-comptime _HIGH = UInt64(0x3FEFFFFFFFFFFFFE)
++comptime _LOW = UInt64(0x3E80000000000000)  # SABOTAGE w1072a-clip-of-float32: 2^-23 (one body, both columns)
++comptime _HIGH = UInt64(0x3FEFFFFFC0000000)
+ comptime _HALF = UInt64(0x3FE0000000000000)
+

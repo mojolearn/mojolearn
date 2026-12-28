@@ -1,0 +1,13 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -2003,8 +2003,7 @@
+             if w_at != 0:
+                 gather_rows_f32(f32_at(w_at), 1, drawn, ptr32(weights))
+             var outcome = List[Float64](length=treatments * fitted, fill=0.0)
+-            member_convert(y_at + 4 * r * treatments * fitted, MEMBER_F32, 1, Int(ptr64(outcome)), MEMBER_F64,
+-                           treatments * fitted, 1, False)
++            # SABOTAGE w1061-dr-replicate-outcomes: a replicate's final models are fitted on zeros, both columns
+             var coef = List[Float32]()
+             try:
+                 _final_stage(models, has_x, Int(ptr32(x)), fitted, d, ptr64(outcome), treatments,

@@ -64,6 +64,7 @@ from checks.numerics import ftz, identical_mul, identical_mul64, pinned_mul_f64
 from sequence.exec_trait import Exec
 from std.math import floor, sqrt
 from sequence.ops import FP, Args, OPT_ADAGRAD, OPT_ADAM, OPT_ADAMAX, OPT_ADAMW, OPT_NADAM, OPT_RMSPROP, OPT_SGD, dummy_ptr
+from sequence.ops import OPT_ADAM_AMSGRAD, OPT_ADAMW_AMSGRAD  # lane w1065: amsgrad's third state buffer
 from sequence.recurrent import OptConfig, OptState, opt_step
 from sequence.lamb_core import lamb_bias, lamb_core, lamb_table
 from sequence.lr_table import LR_COSINE, LR_LINEAR, LR_ONECYCLE, LrSpec, cos_sin_pi, lr_spec_fill, lr_spec_value
@@ -191,7 +192,8 @@ def nn_optim_admit(
     elif kind == NN_OPT_ADAFACTOR:
         if eps < 0.0 or wd < 0.0:
             raise Error("ValueError: adafactor eps and weight_decay must be nonnegative")
-    elif kind != OPT_SGD and kind != OPT_ADAM and kind != OPT_ADAMW:
+    elif (kind != OPT_SGD and kind != OPT_ADAM and kind != OPT_ADAMW and kind != OPT_ADAM_AMSGRAD
+          and kind != OPT_ADAMW_AMSGRAD):
         # lane p090n-optim: the four kinds of this lane, tested after every older kind
         if kind == NN_OPT_NADAM or kind == NN_OPT_ADAMAX or kind == NN_OPT_RADAM:
             if f1 < 0.0 or f1 >= 1.0 or f2 < 0.0 or f2 >= 1.0:
@@ -645,10 +647,11 @@ struct NnLamb(Movable):
 
 def nn_opt_keeps_third(kind: Int, flags: Int) -> Bool:
     """Whether a Sequential fit keeps a third optimizer state buffer (lane stream-fits, 2026-11-25): centered
-    RMSprop's momentum buffer (op_opt's p2 slot, s3 below; with momentum 0 it stays 0). The fit uploads and
+    RMSprop's momentum buffer (op_opt's p2 slot, s3 below; with momentum 0 it stays 0), and since lane w1065 Adam's
+    and AdamW's max_exp_avg_sq under amsgrad (op_opt's p4 slot, s3). The fit uploads and
     downloads it (`optimizer_w_`), the checkpoint saves it, restore_best_weights keeps it; every other optimizer
     has two buffers and allocates nothing for a third."""
-    return kind == NN_OPT_RMSPROP and (flags & 1) != 0
+    return (kind == NN_OPT_RMSPROP and (flags & 1) != 0) or kind == OPT_ADAM_AMSGRAD or kind == OPT_ADAMW_AMSGRAD
 
 
 def nn_opt_step[E: Exec](
