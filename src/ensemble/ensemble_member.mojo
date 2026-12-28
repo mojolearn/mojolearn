@@ -7222,6 +7222,13 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             table.append(Int32(slot[].search_kept[1 + c]))
         _codes_placed(table, y_at, call[].x.rows, placed)
         y_at = Int(placed.unsafe_ptr())
+    elif (k > 0 and len(slot[].search_kept) == 0 and _semi_unit(slot[].base_plans[0]) and call[].x.rows > 0
+          and msel_rows_where_i32(_rows_entry(), y_at, call[].x.rows, -1, 0, 0) > 0):
+        # (a ClassifierChain's search, one plan for every output, is not told where -1 is among each one's classes, which
+        # its folds and scorers read: never scored as if the class were not there. One counting step, once per such fit)
+        raise Error("ValueError: mojolearn: a search over an estimator that reads the label -1 as no label was handed rows "
+                    + "of -1 by a ClassifierChain of several outputs, which tells it no output's classes: search over the "
+                    + "chain instead")
     var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), call[].x.data, call[].x.rows,
                               call[].x.cols, y_at, k, slot[].folds, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
