@@ -138,6 +138,7 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
     META_PARAM_RENEW_FROZEN_Y, META_SEARCH_CLASSIFIER, meta_kept_tell, meta_kept_narrow,
+    META_CALIBRATED, meta_held_tell,
 )
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
@@ -271,6 +272,16 @@ struct MselSearchPlan(Movable):
     var told: List[UInt8]
     var told_kept: List[List[Int]]
     var told_ends: Bool
+    # Audit w974a: `semi` serves a search too whose own rows lack a class that its scorers were given the label of (`kept`:
+    # the classes they hold). `fit_y`: y in codes of the classes `kept`, -1 for none, as this fit was handed it (0: made
+    # here, `_own_codes`); `mark`: the class of `y` that is the label -1 (-1: none, or not known). `held_tells`: a candidate
+    # is, or hands y on to, a search, so a fit on rows that lack a class says which it holds (core/meta_words.mojo
+    # `meta_held_tell`); `scored_below`: the candidates' own `score` is such a search's named scorer, which reads y among the
+    # classes of this one, not among its fit's.
+    var fit_y: Int
+    var mark: Int
+    var held_tells: Bool
+    var scored_below: Bool
     var n_splits: Int
     var scoring: Int
     var metric: MetricRoute
@@ -396,6 +407,10 @@ struct MselSearchPlan(Movable):
         self.told = List[UInt8]()
         self.told_kept = List[List[Int]]()
         self.told_ends = False
+        self.fit_y = 0
+        self.mark = -1
+        self.held_tells = False
+        self.scored_below = False
         self.n_splits = n_splits
         self.scoring = SEARCH_SCORE_MEMBER
         self.metric = metric
@@ -711,13 +726,17 @@ def _offered(member: MemberRef, op: Int, mut call: MemberCall, side: _Side) rais
             _U8P(unsafe_from_address=side.y_took)[0] = UInt8(1)
 
 
-def _member_score(run_at: Int, v: Int, side: _Side, cols: Int, y_dtype: Int, y_cols: Int) raises -> Float64:
+def _member_score(run_at: Int, v: Int, side: _Side, cols: Int, y_dtype: Int, y_cols: Int,
+                  classes: Int = 0) raises -> Float64:
     """Unit `v` of the wave on one side (`_Side`): the member's own score
-    (scoring None)."""
+    (scoring None). `classes`: how many y is among when they are more than
+    its fit's (`MselSearchPlan.scored_below`; else 0)."""
     var run = _RunPtr(unsafe_from_address=run_at)
     var call = member_call_staged(run[].plans[v], run[].states[v])  # its call-stage option words (lane nested-meta)
     _side_set(call, side, cols, y_dtype, y_cols, True)
     call.x.steps = run[].steps  # whole-width rows on every side (lane w3f5-c)
+    if classes > 0:
+        call.classes = classes
     _offered(run[].plans[v].member, MEMBER_OP_SCORE, call, side)
     return call.value
 
@@ -1397,6 +1416,15 @@ def _fold_recoded(codes: Int, n: Int, ks: List[Int], tr_at: List[Int], tr_n: Lis
     return at^
 
 
+def _asks_held(plan: MemberPlan) -> Bool:
+    """Whether the fit of `plan` takes the words of `meta_held_tell`: a nested search, and the Pipelines and calibrations
+    that hand them on. One compare for a leaf, once per unit of a search over one of those on rows that lack a class."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT:
+        return False
+    var kind = Int(plan.params[0])
+    return kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_CALIBRATED
+
+
 def _own_codes(glue: EntryRef, codes: Int, n: Int, kept: List[Int32], classes: Int) raises -> List[Int32]:
     """The `n` int32 codes at `codes`, of `classes` classes, as codes of the classes `kept` (class c of them is class
     kept[c] of all; lane w965: a frozen classifier's own, lane w973: a self-training's): any other class -1. One gather on
@@ -1832,7 +1860,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var score_held = List[List[Int32]]()  # `semi`: each fold's held classes as the scorers number them
     if len(plan.kept) > 0:
         fit_k = len(plan.kept)
-        if semi:
+        if semi and plan.fit_y != 0:
+            fit_y = plan.fit_y
+        elif semi:
             own_codes = _own_codes(plan.glue, plan.y, n, plan.kept, k)
             fit_y = Int(own_codes.unsafe_ptr())
         elif not below:
@@ -1894,6 +1924,17 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             else:
                 kepts.append(meta_kept_narrow(plan.told_kept[j], fold_held[u], plan.told_ends, unlabelled[u]))
         fold_kepts.append(kepts^)
+    # WHICH CLASSES EACH FOLD HOLDS, for a search below this one (`MselSearchPlan.held_tells`): their places among the
+    # classes its scorers were given, none for a fold that holds every one. A few words a fold, once per such RUN
+    var fold_places = List[List[Int32]]()
+    var says = plan.held_tells and plan.prefit == 0 and (semi or len(plan.kept) == 0)
+    for f in range(len(fold_held) if says else 0):  # small-loop(the folds)
+        var places = fold_held[f].copy()
+        if semi:
+            places = List[Int32](capacity=fit_k)
+            for c in range(len(fold_held[f]) if len(fold_held[f]) > 0 else fit_k):  # small-loop(the classes it holds)
+                places.append(plan.kept[Int(fold_held[f][c]) if len(fold_held[f]) > 0 else c])
+        fold_places.append(places^)
     var mheld_list = Int(mheld.unsafe_ptr()) if multi_lacking else 0
     var mlack = List[UInt8](length=max(used, 1), fill=UInt8(0))
     for f in range(len(mcodes)):  # small-loop(the folds' lacking marks, one byte each)
@@ -1903,13 +1944,17 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var dst_counts = plan.class_counts.copy()
     var score_y = plan.y  # what the members' own scores and the named scorers read as y
     # (lane w971a: a self-training or a threshold classifier over it reads y so too, and scores as any classifier does)
-    if (below and member_score and plan.plans[0].family == MEMBER_FAMILY_ENSEMBLE
+    var score_k = 0  # of how many classes `score_y` is, said to a member that scores by its own scorer (0: its fit's)
+    if plan.scored_below and member_score and (semi or (any_lacking and len(plan.kept) == 0)):
+        # audit w974a: scikit-learn's outer scoring=None calls the `score` of the search below, whose scorer reads y's labels
+        # whichever of them its fold held: it is asked over the classes of this search, which are its scorers'
+        score_k = k
+    elif (below and not semi and member_score and plan.plans[0].family == MEMBER_FAMILY_ENSEMBLE
             and Int(plan.plans[0].params[0]) == META_SEARCH_CLASSIFIER):
         # lane w965: a search below scores by its own scorer (scikit-learn: the outer scoring=None calls its `score`), as a
         # fitted one does: over y in its classifier's own codes, a label that classifier never saw -1
         if k != fit_k:
-            if not semi:
-                own_codes = _own_codes(plan.glue, plan.y, n, plan.kept, k)
+            own_codes = _own_codes(plan.glue, plan.y, n, plan.kept, k)
             score_y = Int(own_codes.unsafe_ptr())
     elif any_lacking and member_score:
         # A CLASSIFIER'S OWN SCORE on folds that lack a class (lane
@@ -2174,6 +2219,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 target = mcodes[f]
             if tells and plan.told[c] != UInt8(0):
                 meta_kept_tell(p, fold_kepts[f])  # (after the seeds: they stay behind these words)
+            if f < len(fold_places) and len(fold_places[f]) > 0 and _asks_held(p):
+                meta_held_tell(p, k, plan.mark, fold_places[f])
             var mask = plan.masks[c]
             if (mask & MEMBER_GIL_FREE) == 0:
                 all_free = False
@@ -2279,7 +2326,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                             imm base_y, imm n, imm scope, imm pin, imm secs_at, imm narrow, imm dst, imm dst_width,
                             imm dst_dtype, imm log_words, imm held_addr_at, imm held_count_at, imm k,
                             imm multi_cls, imm mheld_list, imm mlack_at, imm dst_counts_at, imm logs_at,
-                            imm y_took_at, imm y_pin, imm side_bad_at, imm refusal_at, imm cand_masks_at}:
+                            imm y_took_at, imm y_pin, imm score_k, imm side_bad_at, imm refusal_at, imm cand_masks_at}:
             var v = t // sides
             var side = t % sides
             var started = perf_counter_ns()
@@ -2314,7 +2361,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         _F64P(unsafe_from_address=secs_at)[t] = Float64(perf_counter_ns() - started) / 1e9
                     return
                 if member_score:
-                    _F64P(unsafe_from_address=values_at)[t] = _member_score(run_at, v, place, d, y_dtype, y_cols)
+                    _F64P(unsafe_from_address=values_at)[t] = _member_score(run_at, v, place, d, y_dtype, y_cols, score_k)
                     if side == 0:
                         _F64P(unsafe_from_address=secs_at)[t] = Float64(perf_counter_ns() - started) / 1e9
                     return
@@ -2639,6 +2686,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             plan.seeded_refit[res.best].apply(best)  # THE SEED OF EVERY FIT: the refit's, drawn after every fold's
         if tells and plan.told[res.best] != UInt8(0):
             meta_kept_tell(best, plan.told_kept)  # (every row: where -1 stands among y's own classes)
+        if semi and plan.held_tells and _asks_held(best):
+            meta_held_tell(best, k, plan.mark, plan.kept)
         best.classes = fit_k
         best.class_counts = plan.class_counts.copy()
         var mask = plan.masks[res.best]
@@ -2895,6 +2944,8 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
     plan.y_pin = w[MSEL_TARGETS_Y_PIN] if plan.scope != MEMBER_SCOPE_NONE and plan.pin != 0 else 0
     plan.y_kept_at = 0
     plan.y = y_at
+    var base_fit_y = plan.fit_y
+    plan.fit_y = 0  # (each target's own: `_own_codes`)
     if given_width > 0:
         plan.given = given_at
     try:
@@ -2977,6 +3028,7 @@ def msel_search_run_targets(mut plan: MselSearchPlan, targets: Int, mut fits: Li
                 score_failed.append(List[String]())
     finally:
         plan.y = base_y
+        plan.fit_y = base_fit_y
         plan.given = base_given
         plan.y_pin = base_pin
         plan.y_kept_at = base_kept

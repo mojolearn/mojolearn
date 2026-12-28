@@ -258,22 +258,59 @@ def meta_unlabelled_places(count: Int, u: Int) -> List[Int32]:
 # them off its call before it reads any other word (ensemble/ensemble_member.mojo `_fit_begun`), so the plan store entry,
 # which every fold's fit shares, is never written by a fit.
 comptime META_KEPT_MARK: Float64 = -9.0e300
+# THE CLASSES OF ONE FIT AMONG ITS ADMISSION'S. A search's scorers were given the labels of the whole y (their values, the
+# code of the label 1, their words); a fold that lacks a class hands it codes of the classes the fold holds. So that fit is
+# told, in a second group of words of the same form, [META_HELD_MARK, how many follow, how many classes the admission knew,
+# the place of the label -1 among them (-1: not said), the place of each class of the fit's codes].
+comptime META_HELD_MARK: Float64 = -9.5e300
+
+
+def _told_drop(mut plan: MemberPlan, kept: Bool, held: Bool):
+    """`plan`'s fit option words without the group of `meta_kept_tell` (`kept`) and that of `meta_held_tell` (`held`)."""
+    var rest = List[Float64]()
+    var dropped = False
+    var at = 0
+    while at + 1 < len(plan.fit_options):  # small-loop(the two groups)
+        var mark = plan.fit_options[at]
+        if mark != META_KEPT_MARK and mark != META_HELD_MARK:
+            break
+        var end = at + 2 + Int(plan.fit_options[at + 1])
+        if (kept and mark == META_KEPT_MARK) or (held and mark == META_HELD_MARK):
+            dropped = True
+        else:
+            for i in range(at, end):  # small-loop(the other group's words)
+                rest.append(plan.fit_options[i])
+        at = end
+    if not dropped:
+        return
+    for i in range(at, len(plan.fit_options)):  # small-loop(the plan's own option words)
+        rest.append(plan.fit_options[i])
+    plan.fit_options = rest^
 
 
 def meta_kept_untell(mut plan: MemberPlan):
-    """`plan`'s fit option words without the ones `meta_kept_tell` put before them. One length test for a plan without."""
-    if len(plan.fit_options) < 2 or plan.fit_options[0] != META_KEPT_MARK:
-        return
-    var rest = List[Float64]()
-    for i in range(2 + Int(plan.fit_options[1]), len(plan.fit_options)):  # small-loop(the plan's own option words)
-        rest.append(plan.fit_options[i])
-    plan.fit_options = rest^
+    """`plan`'s fit option words without the ones `meta_kept_tell` and `meta_held_tell` put before them. One length test for
+    a plan without."""
+    _told_drop(plan, True, True)
+
+
+def meta_held_tell(mut plan: MemberPlan, whole: Int, mark: Int, places: List[Int32]):
+    """`plan`, the copy one fit is made with, told that its codes 0, 1, .. are the classes `places` of the `whole` that its
+    admission knew, where the label -1 is class `mark` (-1: not said), before any seeds it was given. Once per fit of a
+    search, or of what hands its y on to one, on rows that lack a class: a few words."""
+    _told_drop(plan, False, True)
+    var words: List[Float64] = [META_HELD_MARK, Float64(2 + len(places)), Float64(whole), Float64(mark)]
+    for c in range(len(places)):  # small-loop(the fit's classes)
+        words.append(Float64(Int(places[c])))
+    for i in range(len(plan.fit_options)):  # small-loop(the plan's other option words)
+        words.append(plan.fit_options[i])
+    plan.fit_options = words^
 
 
 def meta_kept_tell(mut plan: MemberPlan, kepts: List[List[Int]]):
     """`plan`, the copy one fit is made with, told where the label -1 stands (`kepts`, one list an output of its y), before
     any seeds it was given (core/seed_fit_words.mojo). Once per such fit: a few words."""
-    meta_kept_untell(plan)
+    _told_drop(plan, True, False)
     var words = List[Float64]()
     for j in range(len(kepts)):  # small-loop(the outputs)
         words.append(Float64(len(kepts[j])))
@@ -286,24 +323,41 @@ def meta_kept_tell(mut plan: MemberPlan, kepts: List[List[Int]]):
     plan.fit_options = words^
 
 
-def meta_kept_given(params: Int, count: Int) -> List[List[Int]]:
-    """The lists `meta_kept_tell` put before a fit's option words (`params` their address, `count` their number); none when
-    they do not begin so. Two compares for every other fit with option words."""
-    var kepts = List[List[Int]]()
+def meta_told_given(params: Int, count: Int, mut kepts: List[List[Int]], mut held: List[Int]) -> Int:
+    """What `meta_kept_tell` (`kepts`) and `meta_held_tell` (`held`: the admission's class count, the place of -1, then the
+    places) put before a fit's option words (`params` their address, `count` their number), each left as it is when not
+    said; answers how many words they are. Three compares for every other fit with option words."""
     if params == 0 or count < 2:
-        return kepts^
+        return 0
     var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=params)
-    if words[0] != META_KEPT_MARK:
-        return kepts^
-    var at = 2
-    var end = 2 + Int(words[1])
-    while at < end:  # small-loop(the outputs)
-        var one = List[Int]()
-        for i in range(Int(words[at])):  # small-loop(one output's words)
-            one.append(Int(words[at + 1 + i]))
-        at += 1 + len(one)
-        kepts.append(one^)
-    return kepts^
+    var at = 0
+    while at + 1 < count and (words[at] == META_KEPT_MARK or words[at] == META_HELD_MARK):  # small-loop(the two groups)
+        var end = at + 2 + Int(words[at + 1])
+        var i = at + 2
+        if words[at] == META_HELD_MARK:
+            held = List[Int]()
+            while i < end:  # small-loop(the places)
+                held.append(Int(words[i]))
+                i += 1
+        else:
+            kepts = List[List[Int]]()
+            while i < end:  # small-loop(the outputs)
+                var one = List[Int]()
+                for w in range(Int(words[i])):  # small-loop(one output's words)
+                    one.append(Int(words[i + 1 + w]))
+                i += 1 + len(one)
+                kepts.append(one^)
+        at = end
+    return at
+
+
+def meta_kept_place(kept: List[Int]) -> Int:
+    """The place of the label -1 in `kept` (`meta_unlabelled_kept`'s): the one that no labelled class has."""
+    var u = 0
+    for i in range(1, len(kept)):  # small-loop(the labelled classes, ascending)
+        if kept[i] == u:
+            u += 1
+    return u
 
 
 def meta_kept_narrow(kept: List[Int], held: List[Int32], ends: Bool, unlabelled: Bool) -> List[Int]:
@@ -312,10 +366,7 @@ def meta_kept_narrow(kept: List[Int], held: List[Int32], ends: Bool, unlabelled:
     whether a row has none; otherwise they are of every class, -1's among them. A few words, once per fold's fit."""
     if len(kept) == 0 or kept[0] == 0:
         return [0]
-    var u = 0  # the place of -1: the one no labelled class has
-    for i in range(1, len(kept)):  # small-loop(the labelled classes, ascending)
-        if kept[i] == u:
-            u += 1
+    var u = meta_kept_place(kept)
     var marked = unlabelled if ends else len(held) == 0
     var places = List[Int]()
     if len(held) == 0:

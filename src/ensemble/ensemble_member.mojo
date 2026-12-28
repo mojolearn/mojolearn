@@ -305,6 +305,7 @@ from core.member_plan_cw import (  # nested-meta AUDIT C / H: the per-fit tables
     member_plan_cw_dict, member_plan_cw_table, member_plan_cw_narrow,
 )
 # lane w708c: the label 1 of a nested RidgeClassifierCV's `scoring`
+from core.member_class_weight import member_cw_subset  # audit w974a: a nested search's candidates (`_fit_search_body`)
 from core.member_label_one import member_plan_label_one, member_plan_label_one_set, member_plan_label_one_narrow
 from ensemble.bag_draws import BagWeights, bag_weights, bag_rows_count, bag_draw_units, bag_counts_units
 from core.label_weights_native_api import (
@@ -463,7 +464,8 @@ from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_ne
 from core.meta_words import META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE  # lane w965a: `_unit_keeps_classes`
 from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_semi`, `_cal_semi_codes`)
     meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places, meta_semi_binary_refusal,
-    meta_kept_tell, meta_kept_untell, meta_kept_given, meta_kept_narrow,  # lane w974: where -1 stands in one fit
+    meta_kept_tell, meta_kept_untell, meta_told_given, meta_kept_narrow,  # lane w974: where -1 stands in one fit
+    meta_held_tell, meta_kept_place,  # audit w974a: the classes of one fit among its admission's
 )
 from model_selection.msel_search_run import msel_keeps_classes, msel_fold_classes  # `_unit_keeps_classes`, `_cal_tells`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
@@ -2013,19 +2015,76 @@ def _kept_take(slot: _SlotPtr, call: _CallPtr) raises:
     fitted once). One flag test for every other fit."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0:
         return
-    var given = meta_kept_given(call[].params, call[].param_count)
-    if len(given) == 0:
+    var given = List[List[Int]]()
+    var held = List[Int]()
+    var words = meta_told_given(call[].params, call[].param_count, given, held)
+    if words == 0:
         return
-    var words = 2 + Int(_F64P(unsafe_from_address=call[].params)[1])
     call[].param_count -= words
     call[].params += 8 * words
     if call[].param_count == 0:
         call[].params = 0
         call[].flags &= ~MEMBER_FIT_OPTIONS
-    if ((slot[].kind == META_CALIBRATED or slot[].kind == META_SEARCH_CLASSIFIER) and len(given) == 1
-            and len(slot[].base_plans) > 0 and _semi_unit(slot[].base_plans[0])):
-        slot[].search_kept = given[0].copy() if given[0][0] != 0 else List[Int]()
-    slot[].kepts = given^
+    var search = slot[].kind == META_SEARCH_CLASSIFIER and len(slot[].base_plans) > 0
+    var semi = ((slot[].kind == META_CALIBRATED or search) and len(slot[].base_plans) > 0
+                and _semi_unit(slot[].base_plans[0]))
+    if len(given) > 0:
+        if semi and len(given) == 1:
+            slot[].search_kept = given[0].copy() if given[0][0] != 0 else List[Int]()
+        slot[].kepts = given^
+    if len(held) < 3:
+        return
+    if search:
+        # THE CLASSES OF THIS FIT AMONG ITS ADMISSION'S (`meta_held_tell`): its folds and scorers read y by the admission's,
+        # its units by the fit's own, as over an estimator that reads -1 as no label (`_fit_search_body`). A frozen
+        # classifier below answers its own classes whatever the rows hold: nothing is told of it
+        if len(slot[].search_from) > 0 or (not semi and (len(slot[].search_kept) > 0
+                                                         or _unit_keeps_classes(slot[].base_plans[0]))):
+            return
+        slot[].search_kept = [held[0]]
+        for c in range(2, len(held)):  # small-loop(the fit's classes)
+            slot[].search_kept.append(held[c])
+    slot[].held_told = held^
+
+
+def held_form(plan: MemberPlan) raises -> Bool:
+    """Whether the fits of `plan` ask which of their admission's classes their rows hold (core/meta_words.mojo
+    `meta_held_tell`): a search of classifiers, or a Pipeline that ends in one or a calibration over one. Two compares for a
+    leaf, a locked read a meta-estimator; once per fit of those that tell it."""
+    var at = plan.copy()
+    for _ in range(16):  # small-loop(the estimators one inside another)
+        if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
+            return False
+        var kind = Int(at.params[0])
+        if kind == META_SEARCH_CLASSIFIER:
+            return True
+        if kind == META_PIPE_CLASSIFIER:
+            at = _plan_final(Int(at.params[1]))
+        elif kind == META_CALIBRATED:
+            at = _plan_first(Int(at.params[1]))
+        else:
+            return False
+    return False
+
+
+def _scored_below(plan: MemberPlan) raises -> Bool:
+    """Whether the `score` of an estimator fitted on `plan` is a search's named scorer: a search with a `scoring`, itself, or
+    at the end of the searches without one and the Pipelines around it, which hand `score` on. A compare for a leaf, a locked
+    read a meta-estimator, once per fit of a search over it."""
+    var at = plan.copy()
+    for _ in range(16):  # small-loop(the estimators one inside another)
+        if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
+            return False
+        var kind = Int(at.params[0])
+        if kind == META_SEARCH_CLASSIFIER:
+            if _words_scored(_plan_words(Int(at.params[1]))):
+                return True
+            at = _plan_first(Int(at.params[1]))
+        elif kind == META_PIPE_CLASSIFIER:
+            at = _plan_final(Int(at.params[1]))
+        else:
+            return False
+    return False
 
 
 def meta_state_first_plan(state: Int) raises -> MemberPlan:
@@ -3083,8 +3142,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # admission (`meta_state_frozen_take`). Read by fits only: what a fitted state's calls read is `fitted_labels`,
     # `unit_held` and the fitted words.
     var search_from: List[Int]
-    # Lane w974: `MetaPlanSlot.kepts`, or what the fit that made this one said of its own rows (`_kept_take`).
+    # Lane w974: `MetaPlanSlot.kepts`, or what the fit that made this one said of its own rows (`_kept_take`); `held_told`
+    # which of the admission's classes those rows hold (core/meta_words.mojo `meta_told_given`; empty: not said, every one).
     var kepts: List[List[Int]]
+    var held_told: List[Int]
     var frozen_read: List[List[MemberLabels]]
     # Lane gs-fix-3: the search's words for a non-finite X (empty: none).
     var x_refusal: String
@@ -3301,6 +3362,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.search_kept = List[Int]()
         self.search_from = List[Int]()
         self.kepts = List[List[Int]]()
+        self.held_told = List[Int]()
         self.frozen_read = List[List[MemberLabels]]()
         self.x_refusal = String("")
         self.other = MselOtherTier()
@@ -5404,6 +5466,9 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                     _add_held(slot, run, u, held[f], target, weights, tr_x[f], tr_n[f])
                 else:
                     _add(slot, run, u, classes, target, weights, tr_x[f], tr_n[f])
+                if lacking and held_form(slot[].plans[u]):
+                    # audit w974a: a search's scorers read the codes of every class, which are y's labels to a stack's folds
+                    meta_held_tell(run.plans[run.count() - 1], k, -1, held[f])
         try:
             if door_folds:
                 # THE PIN REFERENCES (audit L7f): each unit of every scoped member, on any image.
@@ -5649,32 +5714,53 @@ def _cal_tells(slot: _SlotPtr, mut run: MemberSetRun, k: Int, codes: Int, tr_at:
     """WHERE THE LABEL -1 STANDS, for a calibration's units that ask it (`kept_form`: a search or another calibration that
     ends in an estimator that reads it as no label; lane w974): scikit-learn's calibration.py fits each fold's estimator on
     y as given, so on the classes that the fold's rows hold, -1 among them or not, and with ensemble=False on y's codes, in
-    which no label is -1, but for the last, on every row of y as given. Nothing for a leaf estimator or a y without -1; else
+    which no label is -1, but for the last, on every row of y as given. And WHICH CLASSES a fold holds, for a search among
+    its units (`held_form`; audit w974a), whose scorers read the labels of all of them. Nothing for a leaf estimator; else
     one pass over y's labels, which are host words here as the folds are, a host task a fold that stops when it has seen
     every class (`msel_fold_classes`), once per such fit and before any of its units: nothing goes to a device or back."""
-    if kept_form(slot[].base_plans[0]) == KEPT_NONE:
-        return
+    var asks = held_form(slot[].base_plans[0])
     var kept = List[Int]()
-    if len(slot[].kepts) == 1:
-        kept = slot[].kepts[0].copy()
-    elif semi:
-        kept = slot[].search_kept.copy()
-    else:
-        kept = _plan_kept(slot[].base_plans[0])
-    if len(kept) == 0:
-        return
+    if kept_form(slot[].base_plans[0]) != KEPT_NONE:
+        if len(slot[].kepts) == 1:
+            kept = slot[].kepts[0].copy()
+        elif semi:
+            kept = slot[].search_kept.copy()
+        else:
+            kept = _plan_kept(slot[].base_plans[0])
     var used = len(tr_at)
     var held = List[List[Int32]]()
     var unlabelled = List[Bool]()  # (not asked: -1 is a class of these codes)
-    if ensemble and kept[0] != 0:
+    var narrow = ensemble and len(kept) > 0 and kept[0] != 0
+    if narrow or asks:
         msel_fold_classes(codes, [k], tr_at, tr_n, False, held, unlabelled)
-    for f in range(used):  # small-loop(the folds: a few words each)
+    for f in range(used if len(kept) > 0 else 0):  # small-loop(the folds: a few words each)
         var told: List[Int] = [0]
-        if len(held) > 0:
+        if narrow:
             told = meta_kept_narrow(kept, held[f], False, False)
         meta_kept_tell(run.plans[f], [told^])
-    if not ensemble:
+    if not ensemble and len(kept) > 0:
         meta_kept_tell(run.plans[used], [kept^])
+    if not asks:
+        return
+    # (`outer`: this fit's own rows lack a class of its admission, whose classes the places then name)
+    var outer = len(slot[].held_told) > 2
+    var whole = slot[].held_told[0] if outer else k
+    var none = meta_kept_place(slot[].search_kept) if semi else -1  # the class of these codes that is the label -1
+    var mark = slot[].held_told[1] if outer else -1
+    if semi:
+        mark = slot[].held_told[2 + none] if outer else none
+    for f in range(used + (0 if ensemble else 1)):  # small-loop(the folds and the fit on every row: a few words each)
+        var coded = f < used and not ensemble  # (fitted on codes, in which no label is -1)
+        var lacking = f < used and len(held[f]) > 0
+        if not outer and not lacking:
+            continue
+        var places = List[Int32]()
+        for i in range(len(held[f]) if lacking else k):  # small-loop(the classes it holds)
+            var c = Int(held[f][i]) if lacking else i
+            if c == none and not coded:
+                continue  # (its rows have the code -1)
+            places.append(Int32(slot[].held_told[2 + c] if outer else c))
+        meta_held_tell(run.plans[f], whole, -1 if coded else mark, places)
 
 
 def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
@@ -5836,7 +5922,8 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
         _add(slot, run, used, k - 1, Int(semi_own.unsafe_ptr()), 0, index, n if indexed else 0)
     elif not ensemble:
         _add(slot, run, used, k, draw_codes, 0, index, n if indexed else 0)
-    if not some and (semi or len(slot[].kepts) > 0 or kept_form(slot[].base_plans[0]) == KEPT_ALL):
+    if not some and (semi or len(slot[].kepts) > 0 or held_form(slot[].base_plans[0])
+                     or kept_form(slot[].base_plans[0]) == KEPT_ALL):
         _cal_tells(slot, run, k, draw_codes, tr_x, tr_n, semi, ensemble)
     var offered = _offer_scope(slot, run, call)
     # THE SCORES' METHOD (wave 4j; the door's `_cal_native` checks, moved, in its order, before any fit): the
@@ -7356,6 +7443,31 @@ def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error(failure)
 
 
+def _labels_among(kept: List[Int], mark: Int, y: Int, n: Int, mut codes: List[Int32]):
+    """`codes[i]`: the place, among the more classes that a search's scorers read, of each of the `n` int32 class codes at
+    `y`: class c of them is `kept[1 + c]`, and any other code (a row of no label, a label this fit never saw) is `mark`. y is
+    in host memory, where the folds and the scorers read it: one pass over the host's cores before any unit or prediction,
+    once per fit or score of such a search, with no launch, upload or download."""
+    codes = List[Int32](length=max(n, 1), fill=Int32(mark))
+    var dst = Int(codes.unsafe_ptr())
+    var held = Int(kept.unsafe_ptr())
+    var k = len(kept) - 1
+    var tasks = max(host_predict_task_count_work(n, n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def recode(t: Int) {imm y, imm dst, imm held, imm k, imm n, imm chunk}:
+        var src = _I32P(unsafe_from_address=y)
+        var into = _I32P(unsafe_from_address=dst)
+        var places = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held)
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: one host task's labels
+            var c = Int(src[i])
+            if c >= 0 and c < k:
+                into[i] = Int32(places[1 + c])
+
+    host_parallelize(recode, tasks)
+    _ = len(kept)  # read through its address by the tasks
+
+
 def _kept_into(slot: _SlotPtr, k: Int, mut plan: MselSearchPlan):
     """The classes of a frozen classifier of `k` classes among the more that the fit's codes and scorers are of
     (`search_kept`, lane w941a) into the RUN's `plan`; nothing for every other search: one length test, once per fit or
@@ -7388,6 +7500,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         y_at = Int(placed.unsafe_ptr())
         k = len(slot[].search_kept) - 1
     var semi = k > 0 and len(slot[].search_kept) > 0 and len(slot[].search_from) == 0 and _semi_unit(slot[].base_plans[0])
+    var told = k > 0 and len(slot[].held_told) > 2
+    var own = -1
     if semi:
         # lane w973: y's rows of the label -1 have the code -1, for the self-training below; the folds and the scorers read
         # -1 as the class it is among y's own (`search_kept`, ensemble/meta_unlabelled.mojo `meta_unlabelled_kept`)
@@ -7395,15 +7509,18 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: mojolearn: a search over an estimator that reads -1 as no label was handed " + String(k)
                         + " of the " + String(len(slot[].search_kept) - 1) + " labelled classes of y: the meta-estimator "
                         + "around it fitted it on rows that lack a class")
-        var own = 0  # the place of -1: the one no labelled class has
-        for c in range(k):  # small-loop(the labelled classes, ascending)
-            if slot[].search_kept[1 + c] == own:
-                own += 1
-        var table = List[Int32](capacity=k + 1)
-        table.append(Int32(own))
-        for c in range(k):  # small-loop(the labelled classes)
-            table.append(Int32(slot[].search_kept[1 + c]))
-        _codes_placed(table, y_at, call[].x.rows, placed)
+        # the place of -1: said with this fit where its rows lack a class (-1: these are codes, in which no label is -1), else
+        # the one no labelled class has
+        own = slot[].held_told[1] if told else meta_kept_place(slot[].search_kept)
+        _labels_among(slot[].search_kept, own, y_at, call[].x.rows, placed)
+        y_at = Int(placed.unsafe_ptr())
+    elif told:
+        # audit w974a: this fit's rows lack a class that the scorers were given the label of (`_kept_take`): the folds and
+        # the scorers read y among the admission's classes, each unit and the refit by the fit's own
+        if len(slot[].search_kept) != k + 1:
+            raise Error("member ABI: a search told of " + String(len(slot[].search_kept) - 1) + " classes was handed "
+                        + String(k))
+        _labels_among(slot[].search_kept, -1, y_at, call[].x.rows, placed)
         y_at = Int(placed.unsafe_ptr())
     elif (k > 0 and len(slot[].search_kept) == 0 and _semi_unit(slot[].base_plans[0]) and call[].x.rows > 0
           and msel_rows_where_i32(_rows_entry(), y_at, call[].x.rows, -1, 0, 0) > 0):
@@ -7414,7 +7531,23 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), call[].x.data, call[].x.rows,
                               call[].x.cols, y_at, k, slot[].folds, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
-    plan.semi = semi
+    plan.semi = semi or told
+    if plan.semi:
+        plan.fit_y = call[].y.data  # (the codes this fit was handed are the ones its units read)
+        plan.mark = own
+    if told:
+        # a class_weight table and the label 1's code, given over the labelled classes of the admission, over the fit's own
+        var labelled = List[Int32](capacity=k)
+        for c in range(k):  # small-loop(the fit's classes)
+            var place = slot[].search_kept[1 + c]
+            labelled.append(Int32(place - 1 if own >= 0 and place > own else place))
+        for c in range(len(plan.plans)):  # small-loop(the candidates, once per fit of such a search)
+            member_cw_subset(plan.plans[c], labelled)
+            member_plan_label_one_narrow(plan.plans[c], labelled)
+    if k > 0:
+        for c in range(len(plan.plans)):  # small-loop(the candidates: two compares for a leaf, once per fit)
+            plan.held_tells = plan.held_tells or held_form(plan.plans[c])
+        plan.scored_below = plan.held_tells and _scored_below(plan.plans[0])
     if classifier and len(slot[].kepts) > 0:
         # lane w974: the candidates that ask where the label -1 stands are told it in every fold and in the refit
         var asked = False
@@ -7528,10 +7661,22 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     elif slot[].split.kind != MSEL_SPEC_NONE:
         # A one-output regressor hands its targets (a stratified splitter
         # stratifies on their values, as the door's split does; lane mf-del5).
-        # (`plan.classes`: k, or with `plan.kept` the classes the codes are of, lane w941a)
-        _split_folds(slot, call[].x.rows, y_at if k > 0 else 0, plan.classes, _call_groups(call),
+        # (`plan.classes`: k, or with `plan.kept` the classes the codes are of, lane w941a; a fit whose rows lack some of
+        # those is split by the classes it holds, the label -1 among them: a splitter counts each class it is told of)
+        var split_at = y_at
+        var split_k = plan.classes
+        var split_codes = List[Int32]()
+        if told:
+            split_at = call[].y.data
+            split_k = k
+            if semi and len(slot[].kepts) == 1 and slot[].kepts[0][0] != 0:
+                _labels_among(slot[].kepts[0], meta_kept_place(slot[].kepts[0]), split_at, call[].x.rows, split_codes)
+                split_at = Int(split_codes.unsafe_ptr())
+                split_k = k + 1
+        _split_folds(slot, call[].x.rows, split_at if k > 0 else 0, split_k, _call_groups(call),
                      call[].y.data if not classifier and outputs == 1 else 0,
                      slot[].fit_given if not classifier and outputs == 1 else 0, slot[].fit_given_dtype)
+        _ = len(split_codes)  # read through its address by the split
     if len(slot[].fold_test) > 0:
         # Views of the slot's int32 sides (kept alive by the slot through the
         # RUN), checked as the door checks a split's rows.
@@ -7693,6 +7838,8 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.dst = call[].dst
     inner.row_index = call[].row_index
     inner.column_index = call[].column_index
+    if operation == MEMBER_OP_SCORE and call[].classes > slot[].classes:
+        inner.classes = call[].classes  # (y is among more classes than this fit's: `_score_search`)
     # lane w520-s5: predict_log_proba is PREDICT_PROBA with the family query SEARCH_QUERY_LOG_PROBA: the best's
     # probabilities (asked without the query), then their natural log in place (scikit-learn's estimators answer
     # predict_log_proba as log(predict_proba) where they have no closed form; the same words on every column).
@@ -7714,10 +7861,14 @@ def _search_scored(slot: _SlotPtr) -> Bool:
     """A search fitted with a `scoring` (a named scorer, a make_scorer, a multi-metric list or dict): its `score` is
     the refit scorer over best_estimator_ (`_score_search`); scoring None: best_estimator_'s own score
     (`_forward_best`). Two word reads per score call."""
-    if len(slot[].words) <= META_SEARCH_COUNT:
+    return _words_scored(slot[].words)
+
+
+def _words_scored(words: List[Float64]) -> Bool:
+    """`_search_scored` of a search's settings words."""
+    if len(words) <= META_SEARCH_COUNT:
         return False
-    return (Int(slot[].words[META_SEARCH_COUNT]) > 0
-            or Int(slot[].words[META_SEARCH_SCORING]) != SEARCH_SCORE_MEMBER)
+    return Int(words[META_SEARCH_COUNT]) > 0 or Int(words[META_SEARCH_SCORING]) != SEARCH_SCORE_MEMBER
 
 
 def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
@@ -7742,27 +7893,15 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a classifier search's score takes y as int32 class codes")
     var y = call[].y.data
     var codes = List[Int32]()
-    if k > 0 and len(slot[].search_kept) == k + 1:
+    # (a search around this one hands y among the classes that both searches' scorers read, and says how many: the labels this
+    # fit never saw have their own codes there; `MselSearchPlan.scored_below`)
+    var among = len(slot[].search_from) == 0 and call[].classes > k and call[].classes == (
+        slot[].search_kept[0] if len(slot[].search_kept) > 0 else -1)
+    if k > 0 and len(slot[].search_kept) == k + 1 and not among:
         # lane w941a: the scorer's words are of more classes than the frozen classifier's: y's codes, which are of the
-        # classifier's, become theirs (a label it never saw stays -1). y is in host memory and the scorers read it there, so
-        # this is one pass over the host's cores before the predict, once per score call: no launch, upload or download
-        codes = List[Int32](length=max(n, 1), fill=Int32(-1))
-        var dst = Int(codes.unsafe_ptr())
-        var held = Int(slot[].search_kept.unsafe_ptr())
-        var tasks = max(host_predict_task_count_work(n, n), 1)
-        var chunk = host_predict_chunk(n, tasks)
-
-        def recode(t: Int) {imm y, imm dst, imm held, imm k, imm n, imm chunk}:
-            var src = _I32P(unsafe_from_address=y)
-            var into = _I32P(unsafe_from_address=dst)
-            var places = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held)
-            for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: one host task's labels
-                var c = Int(src[i])
-                if c >= 0 and c < k:
-                    into[i] = Int32(places[1 + c])
-
-        host_parallelize(recode, tasks)
-        y = dst
+        # classifier's, become theirs (a label it never saw stays -1)
+        _labels_among(slot[].search_kept, -1, y, n, codes)
+        y = Int(codes.unsafe_ptr())
     call[].value = _search_state_score(slot, slot[].plans[0], slot[].masks[0], slot[].states[0], call[].x.data, n,
                                        call[].x.cols, call[].x.steps, y, k, outputs)
     _ = len(codes)  # read through its address by the score above
@@ -9804,12 +9943,22 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     var tells = False
     if classifier and len(slot[].kepts) > 0 and slot[].pipe_nodes.chain.last() >= 0:
         tells = kept_form(slot[].plans[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan]) != KEPT_NONE
-    if len(slot[].seed_specs) > 0 or tells:
+    # audit w974a: and which of its admission's classes this pipeline's rows hold, for a search at its end
+    var among = len(slot[].held_told) > 2
+    if among:
+        among = held_form(slot[].plans[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan])
+    if len(slot[].seed_specs) > 0 or tells or among:
         # THE SEED OF EVERY NESTED FIT: each step is fitted once; its copy takes its seed in step order, before the
         # first step runs (one length test for a pipeline given no stream)
         var seeded = _seeded_plans(slot)
         if tells:
             meta_kept_tell(seeded[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan], slot[].kepts)
+        if among:
+            var places = List[Int32]()
+            for c in range(2, len(slot[].held_told)):  # small-loop(the classes its rows hold)
+                places.append(Int32(slot[].held_told[c]))
+            meta_held_tell(seeded[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan],
+                           slot[].held_told[0], slot[].held_told[1], places)
         pipe_fit(slot[].pipe_nodes, seeded, call[], classifier, made)
         _ = len(seeded)  # read by the steps' fits by address (their option words)
     else:
@@ -10973,6 +11122,17 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
         for c in range(len(present[f]) if len(present[f]) < k_j else 0):  # small-loop(the classes a lacking fold holds)
             own.append(Int32(present[f][c]))
         meta_kept_tell(run.plans[f], [meta_kept_narrow(kept, own, marked, unlabelled[f])])
+    # audit w974a: a search is told which of the output's classes a lacking fold holds (its scorers read them all), the label
+    # -1 among them where its rows have no class in `target`
+    var among = marked and len(kept) > 0 and kept[0] != 0
+    var asks = classifier and not frozen and held_form(slot[].plans[j])
+    for f in range(len(tr_at) if asks else 0):  # small-loop(the folds: a few words each)
+        if len(present[f]) == k_j:
+            continue
+        var places = List[Int32]()
+        for c in range(len(present[f])):  # small-loop(the classes the fold holds)
+            places.append(Int32(kept[1 + present[f][c]] if among else present[f][c]))
+        meta_held_tell(run.plans[f], kept[0] if among else k_j, meta_kept_place(kept) if among else -1, places)
     # the column: every fold's test rows and their values one fold after another, then one scatter (the folds are a partition)
     var tested = List[Int32](length=max(n, 1), fill=Int32(0))
     var words = List[Float32](length=max(n, 1), fill=0.0)  # (the augmented rows are float32)

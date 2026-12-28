@@ -691,6 +691,8 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
             inner.y = call.y
             inner.weights = call.weights
             inner.dst = call.dst
+            if operation == MEMBER_OP_SCORE and call.classes > classes:
+                inner.classes = call.classes  # (y is among more classes than this fit's: a search as the final step reads it)
             # lane w695b: the final step's own predict_log_proba where its class has one (`meta_log_proba_own`), on the
             # host block planned above, on every column
             own_log = own_ask and meta_log_proba_own(plan, inner, call.flags)
