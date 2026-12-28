@@ -249,6 +249,16 @@ def meta_unlabelled_places(count: Int, u: Int) -> List[Int32]:
     return place^
 
 
+def meta_semi_apart(labels: List[MemberLabels]) -> Bool:
+    """Whether one calibration cannot be told where the label -1 stands for every output of `labels`: it stands at another
+    place among one's classes, or among another number of them. A few compares an output, once per fit."""
+    for j in range(1, len(labels)):  # small-loop(the outputs)
+        var u = meta_unlabelled_class(labels[j])
+        if u != meta_unlabelled_class(labels[0]) or (u >= 0 and labels[j].count() != labels[0].count()):
+            return True
+    return False
+
+
 def meta_semi_binary_refusal(count: Int) -> String:
     """A threshold classifier over an estimator that knows one class fewer than y's `count`, -1 among them: scikit-learn
     refuses more than two at the fit (`type_of_target`) and an estimator of one at every predict

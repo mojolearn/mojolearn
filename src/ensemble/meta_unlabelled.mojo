@@ -24,10 +24,9 @@ one pass over the rows' codes, over the host's cores, beside the encode that mad
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MemberPlan
-from core.member_labels_types import MemberLabels
 from core.meta_words import (
     MetaAdmitFit, meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places,
-    meta_semi_binary_refusal, meta_semi_calibrated_refusal,
+    meta_semi_binary_refusal, meta_semi_calibrated_refusal, meta_semi_apart,
 )
 from ensemble.ensemble_member import (
     meta_plan_semi, meta_plan_search_kept, SEMI_NONE, SEMI_ENDS, SEMI_CALIBRATED,
@@ -64,16 +63,6 @@ def meta_unlabel(mut fit: MetaAdmitFit, j: Int) -> Bool:
     if j < len(fit.counts):
         fit.counts[j] = fit.labels[j].count()
     return True
-
-
-def meta_semi_apart(labels: List[MemberLabels]) -> Bool:
-    """Whether one calibration cannot be told where the label -1 stands for every output of `labels`: it stands at another
-    place among one's classes, or among another number of them. A few compares an output, once per fit."""
-    for j in range(1, len(labels)):  # small-loop(the outputs)
-        var u = meta_unlabelled_class(labels[j])
-        if u != meta_unlabelled_class(labels[0]) or (u >= 0 and labels[j].count() != labels[0].count()):
-            return True
-    return False
 
 
 def meta_semi_admit(plan: MemberPlan, mut fit: MetaAdmitFit, owner: String) raises -> Int:

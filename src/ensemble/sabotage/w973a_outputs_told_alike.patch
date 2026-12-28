@@ -1,7 +1,7 @@
-diff --git a/ensemble/meta_unlabelled.mojo b/ensemble/meta_unlabelled.mojo
---- a/ensemble/meta_unlabelled.mojo
-+++ b/ensemble/meta_unlabelled.mojo
-@@ -69,7 +69,7 @@
+diff --git a/core/meta_words.mojo b/core/meta_words.mojo
+--- a/core/meta_words.mojo
++++ b/core/meta_words.mojo
+@@ -252,7 +252,7 @@
  def meta_semi_apart(labels: List[MemberLabels]) -> Bool:
      """Whether one calibration cannot be told where the label -1 stands for every output of `labels`: it stands at another
      place among one's classes, or among another number of them. A few compares an output, once per fit."""

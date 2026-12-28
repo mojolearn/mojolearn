@@ -461,7 +461,7 @@ from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_ne
 from core.meta_words import META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE  # lane w965a: `_unit_keeps_classes`
 from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_semi`, `_cal_semi_codes`)
     meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places, meta_semi_binary_refusal,
-    meta_semi_calibrated_refusal,
+    meta_semi_calibrated_refusal, meta_semi_apart,
 )
 from model_selection.msel_search_run import msel_keeps_classes  # lane w965a: `_unit_keeps_classes`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
@@ -8377,8 +8377,10 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
             inner.dst = MemberMatrix(buf, n, cols, pd)
             vote_rows_call(s[].plans[j], MEMBER_OP_PREDICT_PROBA, inner, at)
             var out = _F64P(unsafe_from_address=dst)
-            for i in range(n):
-                for c in range(cols):
+            # (the answer's words moved into this output's columns of the caller's host rows, inside the output's own task: the
+            # core's converter writes a dense block alone, so it would take a second block and a second pass of every word)
+            for i in range(n):  # native output marshaling: one output's rows
+                for c in range(cols):  # native output marshaling: one word a class
                     var value = _F64P(unsafe_from_address=buf)[i * cols + c] if pd == MEMBER_F64 else Float64(
                         _F32P(unsafe_from_address=buf)[i * cols + c])
                     out[i * width + first + c] = value
@@ -10514,13 +10516,14 @@ def _chain_semi(plan: MemberPlan, planned: Bool, mut labels: List[MemberLabels],
     var semi = meta_plan_semi(plan, holder)
     if semi == SEMI_NONE or (semi == SEMI_CALIBRATED and planned):
         return False
+    if semi == SEMI_CALIBRATED:
+        if meta_semi_apart(labels):
+            raise Error(meta_semi_calibrated_refusal(name))
+        meta_plan_search_kept(holder, meta_unlabelled_kept(labels[0]))
+        return False
     var any_mark = False
     for o in range(len(labels)):  # small-loop(the outputs)
         var u = meta_unlabelled_class(labels[o])
-        if semi == SEMI_CALIBRATED:
-            if u != meta_unlabelled_class(labels[0]) or (u >= 0 and labels[o].count() != labels[0].count()):
-                raise Error(meta_semi_calibrated_refusal(name))
-            continue
         if u < 0:
             continue
         if semi == SEMI_BINARY:
@@ -10530,8 +10533,6 @@ def _chain_semi(plan: MemberPlan, planned: Bool, mut labels: List[MemberLabels],
         labels[o] = meta_labels_without(labels[o], u)
         counts[o] = labels[o].count()
         asked[o] = counts[o]
-    if semi == SEMI_CALIBRATED:
-        meta_plan_search_kept(holder, meta_unlabelled_kept(labels[0]))
     return any_mark
 
 

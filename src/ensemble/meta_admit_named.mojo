@@ -63,8 +63,9 @@ from model_selection.meta_admit_search import (  # one output of a MultiOutputCl
 # lane w973: the label -1 as "no label" to the estimator below
 from core.meta_words import (
     meta_unlabelled_class, META_CHAIN_CLASSIFIER, META_PIPE_CLASSIFIER, META_PARAM_RENEW_OUTPUTS, meta_outputs_renews,
+    meta_semi_apart,
 )
-from ensemble.meta_unlabelled import meta_semi_admit, meta_semi_apart
+from ensemble.meta_unlabelled import meta_semi_admit
 from ensemble.meta_admit import meta_admit_encode_outputs
 from ensemble.meta_admit_vote import meta_calibrated_semi
 from ensemble.ensemble_member import (
