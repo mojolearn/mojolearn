@@ -85,7 +85,7 @@ def _summed_operand(mut op: SparseOperand, d: SparseDesc, who: String) raises:
     if entries > 0:
         var places = I32Ptr(unsafe_from_address=Int(ordered.places.unsafe_ptr()))
         var starts = I32Ptr(unsafe_from_address=Int(ordered.starts.unsafe_ptr()))
-        var dst = F32Ptr(unsafe_from_address=Int(op.values.unsafe_ptr()))
+        var dst = f32_words(op.values)
         var tasks = max(host_predict_task_count_work(entries, d.nnz), 1)
         var chunk = host_predict_chunk(entries, tasks)
 
@@ -161,10 +161,10 @@ def sparse_dense_words(address: Int, dtype: Int, rows: Int, cols: Int, who: Stri
     # float32 values: by the cell a device lays its own out with (spectral/sparse_lent.mojo `lent_dense`)
     var op = sparse_operand(address, dtype, rows, cols, who)
     held = List[Float32](length=rows * cols, fill=Float32(0.0))
-    var offsets = I32Ptr(unsafe_from_address=op.csr.offsets)
-    var columns = I32Ptr(unsafe_from_address=op.csr.columns)
-    var values = F32Ptr(unsafe_from_address=op.csr.values)
-    var dst = F32Ptr(unsafe_from_address=Int(held.unsafe_ptr()))
+    var offsets = op.csr.offset_words()
+    var columns = op.csr.column_words()
+    var values = op.csr.value_words()
+    var dst = f32_words(held)
     var tasks = max(host_predict_task_count_work(rows, rows + op.csr.entries), 1)
     var chunk = host_predict_chunk(rows, tasks)
 
