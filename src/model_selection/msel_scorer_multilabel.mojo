@@ -6,30 +6,29 @@ already has, so no metric's arithmetic is written again here:
 
   accuracy_score, zero_one_loss       a row is right when every output is (metrics/_classification.py, subset accuracy)
   hamming_loss                        over every row and output, one after another
-  precision, recall, F, Jaccard       average='micro': the label 1's over every row and output; 'macro': the mean of each
-                                      output's, those undefined left out; 'weighted': by how many rows hold the label
-                                      (`_nanaverage`); 'binary' is refused in scikit-learn's words
   roc_auc_score, average_precision    average='macro', 'micro' and 'weighted' (metrics/_base.py `_average_binary_score`)
                                       over the labels predicted or each output's probability of the label 1
+  the label-ranking metrics           over any response, by the metric's own route (metrics/msel_scorer_run.mojo)
+
+Precision, recall, F, Jaccard, log_loss, brier_score_loss and the D^2 scores are the metric's own route's too: they have
+programs of multilabel targets (metrics/mcls_multilabel_run.mojo), which the public functions run.
 
 Every other metric, average or option is answered by the caller's own route, which serves or refuses it
 (`msel_multilabel_value` leaves `served` False); a metric over another answer than its own by `msel_outputs_other_value`.
 
 CARE: once per scored side of such a classifier: a few passes over the side's rows on the host, in this call's own
 buffers. No state."""
-from std.math import nan
 from checks.numerics import identical_mul64
 from core.entry_table import EntryRef
 from core.member_abi import MEMBER_OP_DECISION, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
 from core.member_notices import MEMBER_NOTICE_WORDS
 from core.metric_codes import (
-    LBL_F1, LBL_JACCARD, LBL_MACRO, LBL_MICRO, LBL_PRECISION, LBL_RECALL, LBL_WEIGHTED, ROC_BINARY, ROC_OVO,
-    ROC_OVO_WEIGHTED, ROC_OVR, ROC_OVR_MICRO, ROC_OVR_WEIGHTED,
+    ROC_BINARY, ROC_OVO, ROC_OVO_WEIGHTED, ROC_OVR, ROC_OVR_MICRO, ROC_OVR_WEIGHTED,
 )
 from core.metric_route import MetricRoute
 from core.msel_scorer_words import (
     MselScorer, SCORER_NUMERIC_WORDS, SCORER_WEIGHTS_OK, _CNT_HAMMING, _F_ACCURACY, _F_AP, _F_BINARY, _F_CLUSTER, _F_COUNT,
-    _F_HINGE, _F_LABEL, _F_ROC, _F_TOP_K, msel_scorer_float_proba,
+    _F_HINGE, _F_ROC, _F_TOP_K, msel_scorer_float_proba, msel_scorer_label_ranks,
 )
 from core.seam_scorer import seam_msel_scorer_value
 # one body: the fit labels as numbers, a buffer's words, `type_of_target`
@@ -89,10 +88,7 @@ def _one_output(row: MselScorer) -> MselScorer:
     one.mheld_at = 0
     one.lv_n = 0
     one.w_n = 0
-    if row.family == _F_LABEL:
-        one.family = _F_BINARY
-        one.avg = 0
-    elif row.family == _F_ROC or row.family == _F_AP:
+    if row.family == _F_ROC or row.family == _F_AP:
         one.op = MEMBER_OP_DECISION
         one.flag = -1
         if row.family == _F_ROC:
@@ -134,47 +130,32 @@ def _over_outputs(route: MetricRoute, cluster: EntryRef, label_words: List[Strin
     """One program an output, then their mean (`_BY_MACRO`) or the mean weighted by the rows that hold the label 1
     (`_BY_WEIGHTED`)."""
     var one = _one_output(row)
-    var called = len(sides.called) > 0
-    var labels = row.family == _F_LABEL
     var values = List[Float64](capacity=outs)
     var support = List[Float64](capacity=outs)
     var found = List[Float64]()
     for j in range(outs):  # driver-loop: over the outputs (one metric program each)
         var y = List[Int32](length=max(count, 1), fill=Int32(0))
-        var codes = List[Int32](length=max(count, 1) if called else 0, fill=Int32(0))
-        var scores = List[Float32](length=0 if called else max(count, 1), fill=0.0)
+        var scores = List[Float32](length=max(count, 1), fill=0.0)
         var held = Float64(0.0)
         for i in range(count):  # driver-loop: over the side's rows (one output's label and answer)
             y[i] = sides.y[i * outs + j]
             if y[i] != Int32(0):
                 held += Float64(sides.weights[i]) if len(sides.weights) > 0 else 1.0
-            if called:
-                codes[i] = sides.called[i * outs + j]
-            else:
-                scores[i] = sides.scores[i * outs + j]
+            scores[i] = sides.scores[i * outs + j]
         support.append(held)
-        values.append(_program(route, cluster, label_words, one, y,
-                               Int(codes.unsafe_ptr()) if called else Int(scores.unsafe_ptr()), sides.weights, count, found))
-        _ = len(codes)  # read by the program above
-        _ = len(scores)
+        values.append(_program(route, cluster, label_words, one, y, Int(scores.unsafe_ptr()), sides.weights, count, found))
+        _ = len(scores)  # read by the program above
     _notices_once(found, notices)
+    var weighted = by == _BY_WEIGHTED
     var whole = Float64(0.0)
     for j in range(outs):  # small-loop(the outputs)
-        if not labels or values[j] == values[j]:
-            whole += support[j]
-    if by == _BY_WEIGHTED and whole == 0.0 and not labels:
+        whole += support[j]
+    if weighted and whole == 0.0:
         return 0.0  # (`_average_binary_score`: no row holds a label)
-    var weighted = by == _BY_WEIGHTED and whole != 0.0
     var total = Float64(0.0)
-    var kept = 0
     for j in range(outs):  # small-loop(the outputs)
-        if labels and values[j] != values[j]:
-            continue  # (`_nanaverage`: an undefined one is left out)
         total += identical_mul64(values[j], support[j]) if weighted else values[j]
-        kept += 1
-    if kept == 0:
-        return nan[DType.float64]()
-    return total / (whole if weighted else Float64(kept))
+    return total / (whole if weighted else Float64(outs))
 
 
 def msel_multilabel_value(route: MetricRoute, cluster: EntryRef, label_words: List[String], row: MselScorer, truth: Int,
@@ -185,13 +166,17 @@ def msel_multilabel_value(route: MetricRoute, cluster: EntryRef, label_words: Li
     side. `served` False: not one of these metrics, or labels other than 0 and 1; nothing was computed."""
     served = False
     var outs = len(counts)
+    if msel_scorer_label_ranks(row):
+        # (any response is a column of scores a label: the metric's route reads it, or refuses it)
+        served = True
+        var plain = row
+        plain.wrong = False
+        return seam_msel_scorer_value(route, cluster, label_words, plain, truth, response, count, 0, cols, -1, notices)
     var total = 0
     for j in range(outs):  # small-loop(the outputs)
         total += counts[j]
     var ranks = row.family == _F_ROC or row.family == _F_AP
-    var labels = row.family == _F_LABEL and (row.metric == LBL_PRECISION or row.metric == LBL_RECALL
-                                             or row.metric == LBL_F1 or row.metric == LBL_JACCARD)
-    if not (ranks or labels or row.family == _F_ACCURACY or row.family == _F_COUNT or row.family == _F_BINARY):
+    if not (ranks or row.family == _F_ACCURACY or row.family == _F_COUNT or row.family == _F_BINARY):
         return 0.0
     # (an option none of the programs above reads, or a refusal the caller's route words)
     if (row.lv_n < total or row.refuse_word >= 0 or row.tier_word >= 0 or row.cpu_fast or row.sel_n > 0 or row.w_n < 0
@@ -251,11 +236,7 @@ def msel_multilabel_value(route: MetricRoute, cluster: EntryRef, label_words: Li
                              count, notices)
         _ = len(right)  # read by the program above
         return value
-    var by = _BY_MICRO
-    if ranks:
-        by = _score_average(row)
-    elif labels:
-        by = _BY_MICRO if row.avg == LBL_MICRO else (_BY_WEIGHTED if row.avg == LBL_WEIGHTED else _BY_MACRO)
+    var by = _score_average(row) if ranks else _BY_MICRO
     if by != _BY_MICRO:
         return _over_outputs(route, cluster, label_words, row, sides, count, outs, by, notices)
     # every row and output, one after another, each with its row's weight

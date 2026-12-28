@@ -71,7 +71,7 @@ from model_selection.msel_scorer_other import msel_cluster_numbers_value, msel_o
 from core.member_schema_types import SCHEMA_ESTIMATOR_CLASSIFIER
 from std.memory import bitcast
 # lane doors-meta P2: a make_scorer's pos_label / response / average=None in a direct scorer call
-from core.msel_scorer_words import msel_scorer_regression
+from core.msel_scorer_words import msel_scorer_label_ranks, msel_scorer_regression
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE
 from core.member_schema_text import schema_repr_text, schema_float_repr
 from core.member_abi import MEMBER_OP_TRANSFORM
@@ -317,7 +317,7 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
                 opts.resp = resp_op
                 opts.log = found == "predict_log_proba"
                 row = msel_scorer_row(code, opts, 0)
-            else:
+            elif not msel_scorer_label_ranks(row):  # (a label-ranking metric reads any answer as its own)
                 row.wrong = True  # the metric over that answer (`_other_value`)
             row.op = resp_op
             method_name = found.copy()
@@ -330,7 +330,7 @@ def msel_scorer_prepare(scorer: Int, name: String, estimator: Int, n: Int, y_col
         row.w_n = n
         row.w_at = weights
     if y_cols > 1:
-        row.outs = y_cols  # a 2-D y: a regression row's outputs, a label row's refusal (`_multi_output_refusal`)
+        row.outs = y_cols  # a 2-D y: a regression row's outputs, a label row's multilabel targets (`_multi_output_value`)
     # the public float32 kernel of the default regression call: the image a search's candidate of this estimator's
     # route reads (core/meta_admit_search.mojo `_renew_with`: the CPU image for a host route, else the column's device)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -365,10 +365,37 @@ def msel_scorer_answer(prepared: MselScorerPrepared, x: MemberMatrix, mut kept: 
         call.block = prepared.query
     var no_keys = List[String]()
     var no_values = List[SchemaValue]()
-    member_host_call_result(entry[].plan, entry[].record, prepared.op, call, no_keys, no_values, kept)
+    # (`list_cut` False: the probabilities of several outputs come side by side in the first field, `_positive_columns`)
+    member_host_call_result(entry[].plan, entry[].record, prepared.op, call, no_keys, no_values, kept, False)
     if len(kept) == 0:
         raise Error("RuntimeError: mojolearn core: " + prepared.estimator_name + "." + prepared.method_name
             + " answered no output to score")
+
+
+def _positive_columns(prepared: MselScorerPrepared, response: Int, n: Int, cols: Int) raises -> List[Float32]:
+    """The probabilities of a classifier of several outputs as scikit-learn's scorer hands them to a metric
+    (utils/_response.py `_process_predict_proba`): each output's probability of its larger label, n x outputs, when every
+    output has the same two whole-number labels; else the metric is handed the outputs' list, which it refuses. The float32
+    words at `response`: the outputs' class columns side by side, `cols` in all."""
+    ref labels = prepared.entry[].record.labels
+    var outs = len(labels)
+    var equal = True  # every output has as many classes
+    var pairs = labels[0].count() == 2 and not labels[0].is_text()
+    for j in range(outs):  # small-loop(the outputs)
+        equal = equal and labels[j].count() == labels[0].count()
+        pairs = pairs and labels[j].count() == 2 and not labels[j].is_text() and labels[j].dtype == labels[0].dtype and (
+            labels[j].words[0] == labels[0].words[0] and labels[j].words[1] == labels[0].words[1])
+    if not pairs or cols != 2 * outs:
+        if equal:
+            raise Error("ValueError: Found array with dim 3, while dim <= 2 is required.")
+        raise Error("ValueError: setting an array element with a sequence. The requested array has an inhomogeneous shape "
+                    + "after 2 dimensions. The detected shape was (" + String(outs) + ", " + String(n)
+                    + ") + inhomogeneous part.")
+    var picked = List[Float32](length=max(n * outs, 1), fill=0.0)
+    var src = _F32P(unsafe_from_address=response)
+    for i in range(n * outs):  # driver-loop: over the rows x outputs (one column of each pair)
+        picked[i] = src[unsafe_offset=2 * i + 1]
+    return picked^
 
 
 def _other_value(prepared: MselScorerPrepared, row: MselScorer, y: Int, response: Int, n: Int, cols: Int,
@@ -453,20 +480,29 @@ def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dt
         raise Error("NotImplementedError: mojolearn core C API: scorer_call scores numeric responses; "
             + prepared.estimator_name + "." + prepared.method_name + " answered labels that are no numbers (score them "
             + "with the metric on the decoded labels)")
+    var width = cols
+    var picked = List[Float32]()
+    if row.outs > 1 and row.op == MEMBER_OP_PREDICT_PROBA and len(prepared.entry[].record.labels) > 1:
+        picked = _positive_columns(prepared, response, n, cols)
+        response = Int(picked.unsafe_ptr())
+        width = len(prepared.entry[].record.labels)
+        if msel_scorer_regression(row):
+            row.op = MEMBER_OP_TRANSFORM  # (n x outputs numbers against n x outputs targets, as that row reads a block)
     var entries = meta_route_entries()
     var notices = List[Float64]()
     var value: Float64
     if row.wrong:
-        value = _other_value(prepared, row, y, response, n, cols, notices)
+        value = _other_value(prepared, row, y, response, n, width, notices)
     else:
         var numbers = False
         value = 0.0
         if msel_scorer_cluster(row):  # (a regressor's answers, or true numbers that are not whole)
             value = msel_cluster_numbers_value(entries.metric, entries.cluster, prepared.label_words, row, y, response,
-                                               MEMBER_I32 if row.ids else MEMBER_F32, n, cols, numbers, notices)
+                                               MEMBER_I32 if row.ids else MEMBER_F32, n, width, numbers, notices)
         if not numbers:
             value = seam_msel_scorer_value(entries.metric, entries.cluster, prepared.label_words, row, y, response, n, 0,
-                                           cols, prepared.positive, notices)  # lane seams: once per side
+                                           width, prepared.positive, notices)  # lane seams: once per side
+    _ = len(picked)  # read by the metric's program through its address
     _ = len(floats)  # read by the metric's program through its address
     _ = len(ids)
     _ = len(widened)  # read through `src` (a label dtype beyond the core reals, widened above)
