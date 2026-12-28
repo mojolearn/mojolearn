@@ -25,7 +25,7 @@ from checks.numerics import _nd_nan
 from optimize.linalg_body import PF
 from optimize.lsq_whole import whole_units
 from optimize.one_cells import (
-    ONE_LEN, ONE_MOST, ONE_OUT, ONE_X, OQ_HEAD, OQ_PLAN, OQ_PROGRAMS, OQ_SCR, OQ_TABLE, OQ_WORDS,
+    ONE_LEN, ONE_MOST, ONE_OUT, ONE_X, OQ_HEAD, OQ_HELD, OQ_PLAN, OQ_SCR, OQ_TABLE, OQ_WORDS,
 )
 from optimize.root_body import OptSlopeFn
 from optimize.search_cells import SU_ONE_LOAD, SU_ONE_OUT, SU_ONE_SEED, SU_ONE_TANGENT, SU_ONE_VALUE
@@ -110,7 +110,7 @@ struct OneFn[DEVICE: Bool](Movable, OptSlopeFn):
             _one_put(d2, programs, a, q, steps, at, sizes)
             programs += 1
         at.append(len(steps))
-        q[OQ_PROGRAMS] = Int32(programs)
+        q[OQ_HELD] = Int32(programs)
         self.r = SearchRun[Self.DEVICE](a^, q^, sizes[0], 1, sizes[2], 8)
         self.steps = steps^
         self.at = at^

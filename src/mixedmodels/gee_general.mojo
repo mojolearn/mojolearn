@@ -47,8 +47,8 @@ from mixedmodels.gee_nested import GeeColumn, GeeStep, NestedPlan, nested_moment
 from mixedmodels.gee_nested_words import ns_group_words, ns_rows_unit, ns_groups_unit, NS_ROWS, NS_PAIRS
 from mixedmodels.lmm_words import mmw_gj_inverse
 
-#: the operation of the family's table (mixedmodels/plan.mojo's go on to 5), its addresses, integers and floats
-comptime MM_NATIVE_OP_GEE_GENERAL = 6
+#: the addresses, integers and floats of the operation MM_NATIVE_OP_GEE_GENERAL (mixedmodels/plan.mojo holds the
+#: family's table of operations)
 comptime GG_Y = 0
 comptime GG_X = 1
 comptime GG_OFF = 2
