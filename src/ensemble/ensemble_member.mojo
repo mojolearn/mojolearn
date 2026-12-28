@@ -445,6 +445,7 @@ from core.select_model_rule import SELECT_THRESHOLD_FITTED_L1, fitted_importance
 from xtrees.trees_calibrated_fit_run import calibrated_fit_scores_run
 from core.member_labels import member_labels_encode_columns  # lane w550-a7: ClassifierChain's outputs' labels
 from core.member_labels import member_labels_encode, MEMBER_LABELS_CLASSES, MEMBER_LABELS_ANY_NUMBER  # `_own_codes`
+from core.member_labels import MEMBER_LABELS_ANY_FINITE  # `_told_widened`
 from core.member_abi import MEMBER_LABELS_ANY
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD, member_dtype_bytes  # a fit's own training output (`_own_output`)
 from core.member_families import MEMBER_FAMILY_DECOMPOSITION
@@ -454,6 +455,11 @@ from core.sparse_result import dense_result_take
 from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_rows_infinite, member_takes_missing
 from core.member_labels_types import MemberLabels
 from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresholdClassifierCV's label scorer
+from core.msel_scorer_words import (  # `_told_widened`: a search's scorer over labels its fit did not see
+    msel_scorer_positive_kind, msel_scorer_regression, SCORER_POSITIVE_LABEL_ONE, SCORER_POSITIVE_MARKS,
+    SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND,
+)
+from metrics.mcls_common_run import brier_mark_of  # (a words leaf)
 from core.seam_scorer import seam_msel_scorer_value
 from model_selection.msel_scorer_other import msel_other_response  # its metric over another response (`_fit_tuned`)
 from model_selection.msel_route_entries import meta_route_entries
@@ -8823,18 +8829,110 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
         _labels_among(slot[].search_kept, -1, y, n, codes)
         y = Int(codes.unsafe_ptr())
     call[].value = _search_state_score(slot, slot[].plans[0], slot[].masks[0], slot[].states[0], call[].x.data, n,
-                                       call[].x.cols, call[].x.steps, y, k, outputs)
+                                       call[].x.cols, call[].x.steps, y, k, outputs, call[].labels_told)
     _ = len(codes)  # read through its address by the score above
     call[].out_cols = 1
 
 
+def _words_final_scorer(words: List[Float64]) raises -> Int:
+    """The refit scorer's code of a search's settings words; 0 for scoring None. The groups up to it, once per score of
+    labels."""
+    if not _words_scored(words):
+        return 0
+    var count = Int(words[META_SEARCH_COUNT])
+    if count == 0:
+        return Int(words[META_SEARCH_SCORING])
+    var at = META_SEARCH_WORDS
+    var code = 0
+    var positive = -1
+    var opts = MselScorerOptions()
+    var sels = List[Int32]()
+    for _ in range(Int(words[META_SEARCH_REFIT_SCORER]) + 1):  # small-loop(the scorers up to it)
+        at = msel_scorer_group_read(words, at, code, positive, opts, sels)
+    return code
+
+
+def _word_moved(at: Int, k: Int, plan: MselSearchPlan) -> Int:
+    """Where label word `at` of a fit of `k` classes stands among the words of the more classes `plan` is of."""
+    if at < 0:
+        return at
+    return Int(plan.kept[at]) if at < k else at + plan.classes - k
+
+
+def _told_widened(told: MemberMatrix, n: Int, k: Int, code: Int, mut plan: MselSearchPlan, mut codes: List[Int32]) raises:
+    """THE LABELS A SEARCH'S FIT DID NOT SEE, in its `score` (scikit-learn hands its scorer y as it is, where such a label is
+    one more class of the metric's). `told`: the number of each of the `n` rows' labels, then of each of the fit's `k`
+    classes (core/member_score_labels.mojo). `plan`, made with the refit scorer `code` alone, becomes one over the classes of
+    both, as that of a search over a frozen classifier which knows fewer classes than y holds (`MselSearchPlan.kept`): its y
+    (`codes`, which the caller holds past the RUN), the scorer's positive class, its `labels` and the labels' words. One
+    encode of the rows, once per such score."""
+    if told.rows != n + k:
+        raise Error("member ABI: a score of labels the fit did not see needs a number a row and a class")
+    var all = member_labels_encode(told, String("score"), codes, MEMBER_LABELS_ANY_FINITE)
+    var wide = all.count()
+    plan.y = Int(codes.unsafe_ptr())
+    plan.classes = wide
+    plan.kept = List[Int32](capacity=k)
+    for c in range(k):  # small-loop(the fit's classes)
+        plan.kept.append(codes[n + c])
+    var opts = plan.options[0]
+    var positive = plan.positives[0]
+    var kind = msel_scorer_positive_kind(msel_scorer_row(code))
+    if kind == SCORER_POSITIVE_MARKS and not opts.pos_given:
+        positive = 0
+        for c in range(wide):  # small-loop(the classes)
+            var value = _label_value(all, c)
+            if value >= -1.0 and value <= 1.0:
+                positive |= brier_mark_of(Int(value), c)
+    elif positive >= 0:
+        positive = Int(plan.kept[positive])
+    elif kind == SCORER_POSITIVE_LABEL_ONE and not opts.pos_given and (
+            positive == SCORER_POSITIVE_ABSENT or positive == SCORER_POSITIVE_KIND):
+        for c in range(wide):  # small-loop(the classes)
+            if _label_value(all, c) == 1.0:
+                positive = c
+    plan.positives[0] = positive
+    for j in range(opts.sel_from, opts.sel_from + opts.sel_n):  # small-loop(the scorer's `labels`)
+        plan.selections[j] = Int32(_word_moved(Int(plan.selections[j]), k, plan))
+    var regression = opts.lv_n > 0
+    if regression:
+        var form = plan.selections[opts.lv_from + 1]  # (the labels of one y are of one kind)
+        opts.lv_from = len(plan.selections)
+        opts.lv_n = wide
+        for c in range(wide):  # small-loop(the classes: each label's value)
+            plan.selections.append(bitcast[DType.int32](Float32(_label_value(all, c))))
+            plan.selections.append(form)
+    if len(plan.label_words) >= k:
+        var quoted = k > 0 and (plan.label_words[0].startswith("'") or plan.label_words[0].startswith("\""))
+        var words = List[String](capacity=len(plan.label_words) + wide - k)
+        for c in range(wide):  # small-loop(the classes: a label the fit did not see is said so)
+            var value = _label_value(all, c)
+            if not quoted and (regression or (value >= -1.0 and value <= 1.0)):
+                words.append(String(Int(value)))
+            else:
+                words.append(String("'(not seen by the fit)'") if quoted else String("(not seen by the fit)"))
+        for c in range(k):  # small-loop(the fit's classes)
+            words[Int(plan.kept[c])] = plan.label_words[c].copy()
+        for j in range(k, len(plan.label_words)):  # small-loop(the scorer's other words)
+            words.append(plan.label_words[j].copy())
+        plan.label_words = words^
+        opts.pos_word = _word_moved(opts.pos_word, k, plan)
+        opts.none_word = _word_moved(opts.none_word, k, plan)
+        opts.w_word = _word_moved(opts.w_word, k, plan)
+        opts.param_word = _word_moved(opts.param_word, k, plan)
+        opts.refuse_word = _word_moved(opts.refuse_word, k, plan)
+        opts.tier_word = _word_moved(opts.tier_word, k, plan)
+    plan.options[0] = opts
+
+
 def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int, x: Int, n: Int, cols: Int,
-                        steps: Int, y: Int, k: Int, outputs: Int) raises -> Float64:
+                        steps: Int, y: Int, k: Int, outputs: Int, told: MemberMatrix) raises -> Float64:
     """THE FITTED UNIT's score (`_score_search`'s body, moved unchanged by lane w550-a2 so RFECV scores each round's
     fitted state with its carrier's scorer, as scikit-learn's `_score(estimator, X_test[:, features], y_test, scorer)`):
     the fitted `state` of plan `base` (mask `mask`) scored on the n x cols float32 rows at `x` and the targets at `y`
     (int32 codes of k classes, or float32) by the fitted search `slot`'s refit scorer (or the member's own score), one
-    unit, nothing fitted. Once per scored state."""
+    unit, nothing fitted. `told`: `_told_widened`'s, where y holds labels the fit did not see (rows 0: none). Once per
+    scored state."""
     var classifier = slot[].kind == META_SEARCH_CLASSIFIER
     var plan = MselSearchPlan([base.copy()], [mask], x, n, cols, y, k, 0, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
@@ -8866,6 +8964,9 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int,
     plan.cluster = slot[].cluster
     plan.label_words = slot[].label_words.copy()
     plan.other = slot[].other.copy()  # lane mf-r9d: the other numeric_mode tier
+    var wider = List[Int32]()
+    if told.rows > 0 and k > 0 and len(plan.kept) == 0 and _search_scored(slot):
+        _told_widened(told, n, k, plan.scorers[0] if len(plan.scorers) > 0 else plan.scoring, plan, wider)
     # THE ONE GIVEN FOLD: every row of X is its test side (a view of X: one run of rows, never gathered); its train
     # side names the same rows (never fitted: THE FITTED UNIT).
     var rows = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -8876,6 +8977,7 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int,
     plan.fold_test_n = [n]
     var res = msel_search_run(plan)
     _ = len(rows)  # read through its address by the RUN above
+    _ = len(wider)
     if len(res.scorer_test) == 0 or len(res.scorer_test[0]) == 0 or len(res.scorer_test[0][0]) == 0:
         raise Error("member ABI: a search's score answered no value")
     return res.scorer_test[0][0][0]
@@ -10392,7 +10494,8 @@ def _rfecv_step_score(context: Int, plan_at: Int, state: Int, columns_at: Int, c
     var block = _gather_at(slot[].glue, step[].x, step[].n_src, step[].d, step[].rows_at, n_te, columns_at, count)
     var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=plan_at)
     var value = _search_state_score(_SlotPtr(unsafe_from_address=step[].carrier), plan[], step[].mask, state,
-                                    Int(block.unsafe_ptr()), n_te, count, 0, step[].y_te, step[].classes, 1)
+                                    Int(block.unsafe_ptr()), n_te, count, 0, step[].y_te, step[].classes, 1,
+                                    MemberMatrix())
     _ = len(block)  # read by the gather and the score through its address
     return value
 
@@ -10760,7 +10863,7 @@ def _call_rfe_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots: Li
             var labels = slot[].classes if slot[].kind == META_RFE_CLASSIFIER else 0
             call[].value = _search_state_score(cslot, slot[].plans[0], slot[].masks[0], slot[].states[0],
                                                kept, n, k, 0, call[].y.data, labels,
-                                               max(call[].y.cols, 1))
+                                               max(call[].y.cols, 1), call[].labels_told)
         finally:
             member_free(cplan, carrier)
         _ = len(block)  # read by the score above
@@ -15908,16 +16011,29 @@ def _export_forward(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _final_scorer(slot: _SlotPtr) raises -> Int:
     """META_BLOCK_FINAL_SCORER: the scorer of the one nested estimator whose own `score` answers this state's (a Pipeline's
-    final step, the best of a search without a `scoring`, an RFE's or a FrozenEstimator's estimator); 0 for a kind that
-    scores itself. A few compares a level."""
+    final step, the best of a search without a `scoring`, an RFE's or a FrozenEstimator's estimator), or the `scoring` of a
+    search or an RFECV itself; 0 for a kind that scores by its predictions alone. A few compares a level, and an RFECV's
+    settings words copied."""
     var u = -1
     if slot[].kind == META_PIPE_CLASSIFIER:
         if slot[].pipe_nodes.final >= 0:
             u = slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.final].plan
     elif slot[].kind == META_SEARCH_CLASSIFIER:
-        u = -1 if _search_scored(slot) else 0
+        if _search_scored(slot):
+            # (over a frozen classifier the scorer is of more classes than the fit answers: `search_kept`)
+            return _words_final_scorer(slot[].words) if len(slot[].search_kept) == 0 else 0
+        u = 0
     elif slot[].kind == META_RFE_CLASSIFIER:
-        u = 0 if _rfe_mode(slot[].words) == RFE_MODE_RFE else -1
+        var mode = _rfe_mode(slot[].words)
+        if mode == RFE_MODE_CV and len(slot[].base_plans) > 1:
+            if len(slot[].scorer_words) < 2:
+                return _words_final_scorer(_plan_words(Int(slot[].base_plans[1].params[1])))
+            # (a loaded one's: `_scorer_pack`'s layout)
+            var words = List[Float64]()
+            for i in range(2, 2 + min(Int(slot[].scorer_words[1]), len(slot[].scorer_words) - 2)):  # small-loop(its words)
+                words.append(slot[].scorer_words[i])
+            return _words_final_scorer(words)
+        u = 0 if mode == RFE_MODE_RFE else -1
     elif slot[].kind == META_FROZEN:
         u = 0
     if u < 0 or u >= len(slot[].states) or slot[].states[u] == 0:

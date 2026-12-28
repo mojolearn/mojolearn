@@ -2736,9 +2736,9 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
         member_labels_codes(record.labels[0], call.y, est, codes)
         var scorer = member_final_scorer(plan, call.state) if scores else 0
         if scorer != 0:
-            # (lane w999) LogisticRegressionCV's `scoring`, whose metric reads the labels the fit did not see too
-            # (core/member_score_labels.mojo), itself or below a Pipeline, a search, an RFE or a FrozenEstimator, at any
-            # depth. One family compare for every other estimator's labelled score, one member call for a meta-estimator's
+            # (lane w999) a `scoring` of LogisticRegressionCV, a search or an RFECV, whose metric reads the labels the fit did
+            # not see too (core/member_score_labels.mojo), itself or below a Pipeline, a search, an RFE or a FrozenEstimator,
+            # at any depth. One family compare for every other estimator's labelled score, one member call for a meta-estimator's
             label_numbers = member_score_numbers(record.labels[0], given_labels, codes,
                                                  msel_scorer_regression(msel_scorer_row(scorer)), est)
             call.labels_told = MemberMatrix(Int(label_numbers.unsafe_ptr()), len(label_numbers), 1, MEMBER_F64)

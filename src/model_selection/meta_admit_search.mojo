@@ -191,7 +191,7 @@ from core.msel_scorer_words import (
     SCORER_ACCURACY, SCORER_POSITIVE_LABEL_ONE, SCORER_POSITIVE_MARKS, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND,
     SCORER_POSITIVE_MIXED, SCORER_LABEL_NUMBER, SCORER_LABEL_TEXT, SCORER_LABEL_UNREAD,
 )
-from metrics.mcls_common_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MARK_MINUS_ONE  # audit layer-ens: the words leaf
+from metrics.mcls_common_run import brier_mark_of  # audit layer-ens: the words leaf
 # a make_scorer specification as `scoring` (lane F8, core/msel_scorer_spec.mojo; audit-p3-f8 MERGE NOTE, applied by
 # audit-p3-e0b: DEPENDS on lane/audit-p3-f8 being merged, which adds that file)
 from model_selection.msel_scorer_spec import msel_scorer_spec_of_handle, msel_scorer_spec_resolve
@@ -1030,20 +1030,6 @@ struct _Labels(Movable):
         self.joined = List[String]()
 
 
-def _marks_of(value: Int, i: Int) -> Int:
-    """`_brier_marks` of one integer label at class code `i` (the first 26 codes)."""
-    if i >= 26:
-        return 0
-    var mark = 0
-    if value == 0:
-        mark = BRIER_MARK_ZERO
-    elif value == 1:
-        mark = BRIER_MARK_ONE
-    elif value == -1:
-        mark = BRIER_MARK_MINUS_ONE
-    return mark << (2 * i)
-
-
 def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitFit) raises -> _Labels:
     """The labels of this fit: class codes 0 .. classes-1 (an integer label set), or the caller's numeric or TEXT
     labels ENCODED ONCE (core/member_labels.mojo `member_labels_encode`, over the host's cores) into `fit` for the
@@ -1058,7 +1044,7 @@ def _fit_labels(y: MemberMatrix, classes: Int, name: String, mut fit: MetaAdmitF
             out.words.append(String(i))
             out.values.append(Float32(Float64(i)))
             out.value_kinds.append(SCORER_LABEL_NUMBER)
-            out.marks |= _marks_of(i, i)
+            out.marks |= brier_mark_of(i, i)
         return out^
     if classes != MEMBER_CLASSES_LABELS or not y.given():
         return out^
@@ -1370,7 +1356,7 @@ def _label_set(mut out: _Labels, labels: MemberLabels, one_output: Bool) raises:
             out.values.append(Float32(Float64(value)))  # float(label), then float32: Python's two roundings
             out.value_kinds.append(SCORER_LABEL_NUMBER)
             if one_output:
-                out.marks |= _marks_of(value, i)
+                out.marks |= brier_mark_of(value, i)
                 if value == 1:
                     out.one = i
         return

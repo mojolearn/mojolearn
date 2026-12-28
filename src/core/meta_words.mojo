@@ -111,8 +111,8 @@ comptime META_BLOCK_ADOPT = MEMBER_BLOCK_FAMILY + 51
 #: given estimators), so a loaded state needs them. The next block after META_BLOCK_ADOPT.
 comptime META_BLOCK_PREFIT_LABELS = MEMBER_BLOCK_FAMILY + 52
 #: EXPORT by name only, answered in `call.value` (no view): the scorer that this fitted state's `score` runs on the y it is
-#: handed when a LogisticRegressionCV with a `scoring` answers it, through any depth of Pipelines, searches without a
-#: `scoring`, RFEs and FrozenEstimators; 0 otherwise (core/member_score_labels.mojo `member_final_scorer`). NEXT FREE:
+#: handed when a LogisticRegressionCV, a search or an RFECV with a `scoring` answers it, itself or through any depth of
+#: Pipelines, searches without a `scoring`, RFEs and FrozenEstimators; 0 otherwise (core/member_score_labels.mojo `member_final_scorer`). NEXT FREE:
 #: FAMILY + 54.
 comptime META_BLOCK_FINAL_SCORER = MEMBER_BLOCK_FAMILY + 53
 #: Lane w931: scikit-learn's words for SelectFromModel(prefit=True) over an estimator that is not fitted, raised by its
