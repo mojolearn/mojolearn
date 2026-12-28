@@ -13,7 +13,7 @@ THE WORDS. state: a group's u, d and trial point (q each), then h at u, the step
 row's mu - y and variance at its group's u. sums: the partials of the step's blocks, one after another; a group's sum is in
 its first block's place. flags: whether a group is trying, whether one wants a direction.
 """
-from core.d64_words import D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dmul
+from core.d64_words import D64_ZERO, D64_ONE, D64_HALF, dadd, dmul
 from mixedmodels.gee_words import WP, SP, MMW_LEAF_GROUPS
 from mixedmodels.blocks_words import RowBlock, mmw_find, mmw_block_fold_w
 from mixedmodels.glmm_words import (
