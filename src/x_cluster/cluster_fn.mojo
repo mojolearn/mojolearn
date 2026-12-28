@@ -17,14 +17,15 @@ from x_cluster.ops import ClusterOps
 
 
 def kmeans_plusplus_run[O: ClusterOps](
-    mut ops: O, xs: Int, n: Int, d: Int, k: Int, seed: Int, trials: Int, w: List[Float32]
+    mut ops: O, xs: Int, n: Int, d: Int, k: Int, seed: Int, trials: Int, w: List[Float32], w_slot: Int = -1
 ) raises -> Int:
     """scikit-learn's `_kmeans_plusplus` of the n x d rows in slot `xs`: the int slot of the k row numbers. `w` the n
-    sample weights (empty: unit); `trials` 0: 2 + int(log(k))."""
+    sample weights (empty: unit), or `w_slot` (lane w997; -1: none) the float slot of `ops` that holds them where
+    the column reads them; `trials` 0: 2 + int(log(k))."""
     if k < 1 or k > n:
         raise Error("ValueError: n_samples=" + String(n) + " should be >= n_clusters=" + String(k) + ".")
     var rng = HostRng(UInt64(seed))
-    return kmeans_plusplus_slots(ops, xs, n, d, k, rng, w, trials)
+    return kmeans_plusplus_slots(ops, xs, n, d, k, rng, w, trials, w_slot)
 
 
 def host_rows(address: Int, d: Int, rows: List[Int32]) raises -> List[Float32]:
