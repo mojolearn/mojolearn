@@ -34,15 +34,19 @@ THE REQUEST (descriptor layout; every word borrowed until return):
   ints (PORTFOLIO_CVAR_INTS): 0 T, 1 n, 2 k (rows of A_ub and the length of b_ub: the schema binds both to one
     symbol), 3 the weight_bounds count, 4 max_iter, 5 market_neutral (0 / 1), 6 m (operation 3: the targets),
     7 .. 11 the dtype words of returns, mu, A_ub, b_ub and the target returns: with core/device_write.mojo's device bit
-    the array is read where it lies on the device (audit w913c, lane w923); the weights and the scalars are the host's: a
-    number an asset beside the scalars of one RESULT, whose status the host reads first
+    the array is read where it lies on the device (audit w913c, lane w923), and the weights are answered there, a field of
+    the RESULT this entry then mints, unless the caller gave them a place (address 5); the scalars are the host's
   floats (PORTFOLIO_CVAR_FLOATS): 0 beta, 1 the target (target_return / target_cvar; operations 1 and 2), 2 budget,
     3 eps_abs, 4 eps_rel
 """
 from std.memory import unsafe_memcpy
+from core.device_lent import LentAnswers
 from core.device_write import on_device
+from core.fn_f5_shared import f5_mint
+from core.member_abi import MEMBER_F32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.result_store import ResultArray
 from portfolio.words import (
     CW_N, CW_BATCH, CW_METHOD, CW_T, CW_HAS_MU, CW_HAS_TARGET, CW_K, CW_SR, CW_SMU, CW_SLO, CW_SHI, CW_STARGET, CW_SA,
     CW_SB, CW_MAX_ITER, CW_LENT, CW_LEN, CF_BETA, CF_BUDGET, CF_EPS_ABS, CF_EPS_REL, CF_LEN, CM_MIN_CVAR, CM_MAX_RETURN,
@@ -90,7 +94,7 @@ def _name(operation: Int) -> String:
     return String("cvar_efficient_frontier")
 
 
-def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
+def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P, result: Int) raises:
     var T = p[unsafe_offset=0]
     var n = p[unsafe_offset=1]
     var k = p[unsafe_offset=2]
@@ -132,7 +136,16 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
             raise Error("ValueError: " + where + ": lower bound " + String(wb[unsafe_offset=at]) + " exceeds the upper bound "
                         + String(wb[unsafe_offset=at + 1]))
     var target = List[Float32](length=1, fill=Float32(f[unsafe_offset=1]))
-    var w = List[Float32](length=m * n, fill=Float32(0))
+    # the table's addresses 0, 1, 5, 6 and 4 (portfolio/words.mojo CW_LENT)
+    var lent = ((1 if on_device(p[unsafe_offset=7]) else 0) | (1 << 1 if on_device(p[unsafe_offset=8]) else 0)
+                | (1 << 5 if on_device(p[unsafe_offset=9]) else 0) | (1 << 6 if on_device(p[unsafe_offset=10]) else 0)
+                | (1 << 4 if frontier and on_device(p[unsafe_offset=11]) else 0))
+    # an array lent on the device and no destination of the caller's: the weights stay there (its address 7)
+    var there = LentAnswers(lent != 0 and a[unsafe_offset=5] == 0)
+    var w = List[Float32](length=1 if there.there else m * n, fill=Float32(0))
+    var w_at = there.alloc(4 * m * n) if there.there else Int(w.unsafe_ptr())
+    if there.there:
+        lent |= 1 << 7
     var info = List[Float32](length=m * CI_LEN, fill=Float32(0))
     var one = List[Float32](length=1, fill=Float32(0))
     var words = List[Int](length=CW_LEN, fill=0)
@@ -153,10 +166,7 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
     words[CW_STARGET] = 1 if frontier else 0
     words[CW_SA] = 0
     words[CW_SB] = 0
-    # the table's addresses 0, 1, 5, 6 and 4 (portfolio/words.mojo CW_LENT)
-    words[CW_LENT] = ((1 if on_device(p[unsafe_offset=7]) else 0) | (1 << 1 if on_device(p[unsafe_offset=8]) else 0)
-                      | (1 << 5 if on_device(p[unsafe_offset=9]) else 0) | (1 << 6 if on_device(p[unsafe_offset=10]) else 0)
-                      | (1 << 4 if frontier and on_device(p[unsafe_offset=11]) else 0))
+    words[CW_LENT] = lent
     var floats = List[Float64](length=CF_LEN, fill=0.0)
     floats[CF_BETA] = beta
     floats[CF_BUDGET] = budget
@@ -166,7 +176,7 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
     var targets = a[unsafe_offset=15] if frontier else Int(target.unsafe_ptr())
     var addrs: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1] if a[unsafe_offset=1] else live, Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()),
                             targets, a[unsafe_offset=3] if a[unsafe_offset=3] else live, a[unsafe_offset=4] if a[unsafe_offset=4] else live,
-                            Int(w.unsafe_ptr()), Int(info.unsafe_ptr())]
+                            w_at, Int(info.unsafe_ptr())]
     portfolio_native_words(PF_OP_CVAR, addrs, words, floats)
     comptime if DEVICE:
         portfolio_cvar_device(addrs, words, floats)
@@ -203,6 +213,13 @@ def _operation[DEVICE: Bool](operation: Int, a: _I, p: _I, f: _F64P) raises:
     _ = len(one)
     _ = len(w)
     _ = len(info)
+    if there.there:
+        var shape: List[Int] = [n]
+        if frontier:
+            shape = [m, n]
+        var fields = List[ResultArray]()
+        fields.append(there.field(0, String("weights"), MEMBER_F32, shape))
+        f5_mint(fields^, result)
 
 
 def portfolio_cvar_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -214,9 +231,9 @@ def portfolio_cvar_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int
             raise Error("RuntimeError: portfolio CVaR entry: the request layout differs")
         if operation < 0 or operation >= PORTFOLIO_CVAR_OPERATION_COUNT:
             raise Error("RuntimeError: portfolio CVaR entry: unknown operation " + String(operation))
-        _operation[DEVICE](operation, _I(unsafe_from_address=aa), _I(unsafe_from_address=pp),
-                           _F64P(unsafe_from_address=ff))
         _I(unsafe_from_address=result)[] = 0
+        _operation[DEVICE](operation, _I(unsafe_from_address=aa), _I(unsafe_from_address=pp),
+                           _F64P(unsafe_from_address=ff), result)
         return 0
     except error:
         native_descriptor_report(error, context, sink)
