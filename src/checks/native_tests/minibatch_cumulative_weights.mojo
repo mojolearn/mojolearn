@@ -8,7 +8,7 @@ hand. The weights are 0, 1, 2, 3, 0, 1, 2, 3, ..: whole numbers, so every binary
 
   case 0: 7 rows, one run;  case 1: 1024, one full run;  case 2: 1025, a run and one row (a second level);
   case 3: 2100 rows;        case 4: 1,049,600 rows: 1,025 runs, so a third level.
-A weight of -1, and one that is not a number, answer -1.
+A weight of -1, an infinite one and one that is not a number answer -1; rows taken out (`mb_zero_at`) leave the rest.
 Sabotage: skip `mb_cum_base_cell`'s launch: every word from row 1024 on starts again from 0 and cases 2 to 4 fail."""
 from std.memory import bitcast
 from std.testing import TestSuite
@@ -50,11 +50,17 @@ def _column[O: ClusterOps](mut ops: O, which: Int, name: String) raises:
         require(got == Float64(_sum(i + 1)), name + ": case " + String(which) + ": word " + String(i) + " is "
                 + String(got) + " for " + String(_sum(i + 1)))
     if which == 0:
-        for bad in range(2):  # small-loop(two refused weights)
+        var not_weights: List[Float32] = [Float32(-1.0), bitcast[DType.float32](UInt32(0x7FC00000)),
+                                          bitcast[DType.float32](UInt32(0x7F800000))]  # -1, NaN, infinity
+        for bad in range(3):  # small-loop(three refused weights)
             var refused = weights.copy()
-            refused[5] = Float32(-1.0) if bad == 0 else bitcast[DType.float32](UInt32(0x7FC00000))
+            refused[5] = not_weights[bad]
             var at = ops.put(refused)
-            require(ops.mb_cum_weights(at, n, cum) == -1.0, name + ": a weight that is negative or no number is told")
+            require(ops.mb_cum_weights(at, n, cum) == -1.0, name + ": weight " + String(bad) + " of -1, NaN, inf is told")
+        # the rows 3 and 6 (weights 3 and 2) taken out, one of them named twice: what is left is 0, 1, 2, 0, 0, 1, 0
+        var out_of = ops.put_i([Int32(3), Int32(6), Int32(3)])
+        ops.mb_zero_at(w, out_of, 3)
+        require(ops.mb_cum_weights(w, n, cum) == 4.0, name + ": two rows taken out leave 4 of 9")
 
 
 def test_host_words() raises:

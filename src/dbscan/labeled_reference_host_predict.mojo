@@ -28,7 +28,7 @@ query no reference row passes gets `-1`.
                distance, never rooted) and on the L1 arm
                `acc = ftz(acc + abs(diff))`; a Minkowski power p: the sum
                of `(|q_k - r_k| / eps)^p` (neighbors/minkowski_cells.mojo).
-    radius     `acc <= thresh`, `thresh = Float32(eps * eps)` on L2 and
+    radius     `acc <= thresh`, `thresh` the square of `Float32(eps)` on L2 and
                `Float32(eps)` on L1 (`dbscan_metric_threshold`); 1 for a
                Minkowski power.
     NaN        a reference row whose accumulator is NaN is never chosen.
@@ -50,6 +50,7 @@ from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_mul_add
 from neighbors.impl.distance.detail.distance_cells import l1_core, l2_unexp_core  # the one distance body (audit w530-t3a)
+from neighbors.impl.ball_cover.common import RBC_METRIC_DEFAULT, rbc_cmp_bound  # audit w1011a: the one radius bound
 from dbscan.cosine_rows import cosine_unit_rows
 from neighbors.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
     DBSCAN_METRIC_MINKOWSKI, DBSCAN_MINKOWSKI_RADIUS, dbscan_is_minkowski, dbscan_minkowski_core,
@@ -73,8 +74,8 @@ comptime LABELED_METRIC_COSINE = 2
 
 
 def labeled_reference_threshold(metric: Int, eps: Float64) -> Float32:
-    """`dbscan_metric_threshold`: `Float32(eps * eps)` on L2, `Float32(eps)`
-    on L1."""
+    """`dbscan_metric_threshold`: the square of `Float32(eps)` on L2,
+    `Float32(eps)` on L1."""
     if metric == LABELED_METRIC_L1:
         return Float32(eps)
     if metric == LABELED_METRIC_COSINE:
@@ -82,7 +83,7 @@ def labeled_reference_threshold(metric: Int, eps: Float64) -> Float32:
     if dbscan_is_minkowski(metric):
         # the factor 1 / eps of every difference (neighbors/minkowski_cells.mojo); its predict always has a radius
         return dbscan_minkowski_per_eps(eps)
-    return Float32(eps * eps)
+    return rbc_cmp_bound(RBC_METRIC_DEFAULT, Float32(eps))
 
 
 def labeled_reference_validate(

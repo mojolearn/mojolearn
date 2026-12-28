@@ -1632,8 +1632,8 @@ struct HostOps(ClusterOps):
         while sizes[len(sizes) - 1] > MB_CUM_RUN:  # driver-loop: over the levels (log_1024 n)
             sizes.append(mb_cum_runs(sizes[len(sizes) - 1]))
             above.append(self.zeros_i(2 * sizes[len(sizes) - 1]))
-        var bad = List[Int32](length=1, fill=Int32(0))
-        var pb = bad.unsafe_ptr()
+        var flag = self.zeros_i(1)  # (a slot, as the device's: every list of `self.i` is made before a pointer is taken)
+        var pb = self._ip(flag)
         for level in range(len(sizes)):  # driver-loop: over the levels, up
             var pc = self._ip(cum) if level == 0 else self._ip(above[level - 1])
             var m = sizes[level]
@@ -1661,7 +1661,7 @@ struct HostOps(ClusterOps):
                 mb_cum_base_cell(pc, over, i + MB_CUM_RUN)
 
             host_cells(base, sizes[level] - MB_CUM_RUN, 1)
-        if bad[0] != Int32(0):
+        if self.i[flag][0] != Int32(0):
             return -1.0
         return bitcast[DType.float64](mb_cum_word(self._ip(cum), n - 1))
 
@@ -1670,13 +1670,30 @@ struct HostOps(ClusterOps):
             raise Error("x_cluster host: set_i of " + String(len(v)) + " values into a slot of " + String(len(self.i[slot])))
         unsafe_memcpy(dest=self._ip(slot), src=v.unsafe_ptr(), count=len(v))
 
-    def mb_update(mut self, b: Int, batch: Int, labels: Int, c: Int, w: Int, k: Int, d: Int) raises:
+    def mb_zero_at(mut self, w: Int, idx: Int, m: Int) raises:
+        var pw = self._fp(w)
+        var pi = self._ip(idx)
+        for t in range(m):  # small-loop(m: at most the centers of an init)
+            pw[unsafe_offset=Int(pi[unsafe_offset=t])] = Float32(0)
+
+    def mb_update(mut self, b: Int, batch: Int, labels: Int, c: Int, w: Int, k: Int, d: Int, bw: Int) raises:
         var pb = self._fp(b)
         var pl = self._ip(labels)
         var pc = self._fp(c)
         var pw = self._fp(w)
-        for j in range(k):
-            mb_center_update(pb, batch, pl, pc, pw, j, d)
+        var pbw = self._fp_or(bw)  # (unit weights: not read)
+
+        def unit(j: Int) {imm pb, imm batch, imm pl, imm pc, imm pw, imm d, imm pbw}:
+            mb_center_update[False](pb, batch, pl, pc, pw, j, d, pbw)
+
+        def weighed(j: Int) {imm pb, imm batch, imm pl, imm pc, imm pw, imm d, imm pbw}:
+            mb_center_update[True](pb, batch, pl, pc, pw, j, d, pbw)
+
+        # a center a task (its own words only); its work: one pass over the batch's labels, then one per feature
+        if bw >= 0:
+            host_cells(weighed, k, batch * (d + 1))
+        else:
+            host_cells(unit, k, batch * (d + 1))
 
     def mb_assign(mut self, src: Int, d: Int, idx: Int, m: Int, c: Int, k: Int, labels: Int, dist: Int, dst: Int) raises:
         self.gather_rows(src, d, idx, m, dst)

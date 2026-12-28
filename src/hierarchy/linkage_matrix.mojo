@@ -4,7 +4,12 @@
 (hierarchy/linkage_fn.mojo) and AgglomerativeClustering's `linkage_matrix_` (hierarchy/hierarchy_member.mojo, built at
 the attribute's read). Host words in, host words out; no kernel, no column (the merge loop already handed its children
 and heights back as host words). Serial by nature: each merge's size is its two children's, and SciPy's relabelling
-follows the merges before it; O(n) words once per call (a stable sort only when the heights are out of order)."""
+follows the merges before it; O(n) words once per call (a stable sort only when the heights are out of order).
+
+WHY IT IS NOT A KERNEL, and carries no driver-loop tag (audit w1011a): these loops walk the n - 1 merges of the finished
+tree and read their heights, so their length grows with the rows and docs/plans/GPU_PATH_HOST_LOOPS.md's tag would be
+false. No distance and no observation is read here. The relabelling is a union-find whose every step reads the one
+before, which one device thread would run, more slowly; it follows a merge loop of n steps over n x n distances."""
 
 
 def stable_order_by[T: DType](dist: List[Scalar[T]], mut order: List[Int]):
