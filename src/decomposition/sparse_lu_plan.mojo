@@ -438,9 +438,10 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, most: Int) raises -> LuPl
       a chain (tridiagonal)   COLAMD: n levels, 2 rows and 3 columns a front, 6 words and 2 steps. Shallow: about log n
                               levels, fronts of at most 2 pivots, 6 rows and 6 columns, 36 words and 41 steps. T is 87,381:
                               the shallow one
-      a band, b each side     COLAMD: n levels, one pivot in b + 1 rows and 2 b + 1 columns, about 2 b^2 steps a column.
-                              Shallow: separators of 2 b pivots in 4 b rows and 6 b columns, (48 - 20 + 8 / 3) b^3 steps,
-                              about 15 b^2 a column: less than 2 b^2 + T up to b of about 80; COLAMD's after that
+      a band, b each side     COLAMD: n levels, one pivot in b + 1 rows and 2 b + 1 columns, about 2 b^2 words and as many
+                              steps a column. Shallow: separators of 2 b pivots in 4 b rows and 6 b columns, 24 b^2 words and
+                              (48 - 20 + 8 / 3) b^3 steps, about 15 b^2 steps a column: less than 4 b^2 + T up to b of about
+                              90; COLAMD's after that
       an arrow                its full row makes every order one chain of columns, which is one front of one level: COLAMD's
       a k x k grid            work of order k^3 under a tree of order k levels: COLAMD's from k in the tens on; a small
                               grid whose levels cost more than its work takes the cheaper of the two

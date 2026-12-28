@@ -461,14 +461,14 @@ def _band(n: Int, b: Int) raises -> SpCsr:
 def _a_band_is_judged_by_its_cost() raises:
     """permc_spec=None on two bands (decomposition/sparse_lu_plan.mojo WHAT THE SHALLOW ORDER MAY ADD), by the counts there: a
     level is worth 4096 x 64 / 3 = 87,381 steps. COLAMD peels a band from its end, about a front of one pivot a column.
-    b = 50, 32 groups of 101 columns: COLAMD's fronts take 3232 (50 x 100) = 1.6e7 steps in about 3100 levels, 2.7e8 more;
-    the shallow order's at most 32 x 30.7 x 50^3 = 1.2e8 steps in a few levels: it is taken, though a front of COLAMD's
-    holds 51 x 101 words, more than 4096. b = 120, 16 groups of 241 columns: COLAMD's 3856 (120 x 240) = 1.1e8 steps and
-    3.2e8 for its levels against about 16 x 30.7 x 120^3 = 8.5e8, a little less at the two ends: COLAMD's stays."""
+    b = 50, 32 groups of 101 columns: COLAMD's fronts are 3232 (51 x 101 + 50 x 100) = 3.3e7 words and steps in about 3100
+    levels, 2.7e8 more; the shallow order's are at most 32 x 30.7 x 50^3 = 1.2e8 in a few levels: it is taken, though a
+    front of COLAMD's holds more than 4096 words. b = 200 on 3208 columns: COLAMD's 2808 fronts of 201 x 401 words and
+    200 x 400 steps are 4.5e8, more than its 2809 levels are worth, 2.5e8: its tree is not what costs, and it stays."""
     var narrow = _band(3232, 50)
     var plan = lu_plan(narrow, sp_turned(narrow), PERMC_AUTO, 8, 1 << 40)
     require(len(plan.small_at) <= 40, "the narrow band has " + String(len(plan.small_at)) + " levels of fronts")
-    var wide = _band(3856, 120)
+    var wide = _band(3208, 200)
     var turned = sp_turned(wide)
     var own = lu_plan(wide, turned, PERMC_AUTO, 8, 1 << 40)
     var named = lu_plan(wide, turned, PERMC_COLAMD, 8, 1 << 40)
