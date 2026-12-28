@@ -29,11 +29,11 @@ from optimize.lsa_body import lsa_min, lsa_where_it_lies
 from optimize.row_answers import RowAnswers
 from optimize.qap_body import (
     AI_COUNT_HI, AI_COUNT_LO, AI_LEN, AI_SETTLED, AQ_FREE, AQ_LEN, AQ_MAXIMIZE, AQ_N, AQ_SEEDS, AQ_SEED_HI,
-    AQ_SEED_LO, QAP_STREAM, qap_gradient, qap_p, qap_rows, qap_state,
+    AQ_SEED_LO, QAP_SINKHORN_POLL, QAP_SINKHORN_ROUNDS, QAP_STREAM, qap_gradient, qap_p, qap_rows, qap_state,
 )
 from optimize.search_cells import (
-    SU_BOUNDED, SU_DIFFERENCE, SU_DIFFERENCE_BASE, SU_FQ_GRADIENT, SU_FQ_MOVE, SU_FQ_RANDOM, SU_FQ_SCORE,
-    SU_FQ_SPREAD, SU_FQ_STEP, SU_FQ_STEP_ROW, SU_FQ_STEP_SPREAD, SU_LINE, SU_ROSEN, SU_SLOPE, SU_TRF, SU_TRF_LSMR,
+    SU_BOUNDED, SU_DIFFERENCE, SU_DIFFERENCE_BASE, SU_FQ_GRADIENT, SU_FQ_MOVE, SU_FQ_RANDOM, SU_FQ_RANDOM_MEAN,
+    SU_FQ_RANDOM_ROWS, SU_FQ_SCORE, SU_FQ_SINK_COLS, SU_FQ_SINK_ROWS, SU_FQ_SINK_SETTLE, SU_FQ_SPREAD, SU_FQ_STEP, SU_FQ_STEP_ROW, SU_FQ_STEP_SPREAD, SU_LINE, SU_ROSEN, SU_SLOPE, SU_TRF, SU_TRF_LSMR,
     SU_TWO_OPT,
 )
 from optimize.search_request import (

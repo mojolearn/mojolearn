@@ -41,8 +41,9 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
 Bland's rule never cycles; it is not the fastest pricing, so this method is the exact-vertex reference of the family,
 and PDLP (optimize/lp_body.mojo) the large-problem GPU method.
 
-THE BASIS IS FACTORED AGAIN (lane w747a, 2026-12-23; `sx_refactor`, the one body of it for the primal method, the
-dual method of optimize/dual_simplex_body.mojo and every node of optimize/milp_body.mojo). Each pivot's row
+THE BASIS IS FACTORED AGAIN (lane w747a, 2026-12-23; `sx_refactor`, this method's. Since lane w996 the dual method
+of optimize/dual_simplex_body.mojo, and through it every node of optimize/milp_body.mojo and the interior-point
+method's crossover, factors by its own stages, a cell a row, with this rule S5 / S6 and these terms in this order). Each pivot's row
 operations add rounding to B^-1, and nothing took it out again. Now B^-1 is recomputed from the basis columns
 themselves by Gaussian elimination with partial pivoting (the float64-word form: the family's device LU,
 x_decomp/lu_fast.mojo, is float32 and launches kernels, so it cannot run inside one problem's thread):

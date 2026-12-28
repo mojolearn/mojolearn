@@ -8,6 +8,8 @@ soft arithmetic: core/d64_words.mojo), the same body the host column (optimize/h
 
 ONE THREAD PER PROBLEM OF A BATCH. ADMM, PDHG and the simplex method's pivots are chains of iterations, each reading the last (serial by nature
 within one problem); the independent units are the problems, and a batch of them fills the device in one launch.
+(Lane w996: one LARGE linear program of operations 7, 8 and 9 does not come here: optimize/lp_spread.mojo's cost
+rule sends it to optimize/lp_drive.mojo, a launch a stage of the method, every device thread on the one problem.)
 Each thread's scratch is its own slice of one device workspace (never the thread's frame: CUDA reserves a frame for
 every device thread, AGENTS.md part 6), sized per problem from (n, m). A batch whose workspace would pass
 OPT_WS_WORDS runs as consecutive launches over contiguous ranges of problems: the range decides WHICH THREAD runs a

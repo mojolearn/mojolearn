@@ -25,10 +25,12 @@ words widened exactly), every fold ascending; the answer is narrowed to the fami
 (`qlp_row`, `qlp_cost`, `qlp_unpack`) are the one body of each step: the host column (x_linear/quantile_lp_host.mojo) and the kernels
 (x_linear/quantile_lp_device.mojo) both call them, so the two columns compute the same words.
 
-WHERE IT RUNS. The n rows are built one unit a row (a device thread; a host worker's share); the solve is one chain
-of pivots or Newton steps and runs whole in one device thread, as optimize.linprog's does for one problem
-(docs/plans/OPEN_WORK_0.9.2.md E3 is the task that spreads one large problem over the device). Nothing is computed
-on the host for a GPU fit: the host uploads X and y and downloads the d + 4 result words.
+WHERE IT RUNS. The n rows are built one unit a row (a device thread; a host worker's share). The solve is the
+optimize family's, by its cost rule (`qlp_spread`; optimize/words.mojo `opt_lp_spread`, from the program's sizes
+alone): a small program whole in one device thread, a large one stage by stage with a device thread a cell
+(optimize/lp_drive.mojo; lane w996, docs/plans/OPEN_WORK_0.9.2.md E3), the same words either way; the primal simplex
+method keeps one thread. Nothing is computed on the host for a GPU fit: the host uploads X and y, reads the
+driver's stop words and downloads the d + 4 result words.
 
 SIZE. The program is dense: n N words for the rows and the method's workspace of about 2 n N + 2 n^2 more. A fit
 whose words pass the optimize family's launch workspace (optimize/words.mojo OPT_WS_WORDS) is refused in words by
