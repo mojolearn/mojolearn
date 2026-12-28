@@ -286,6 +286,7 @@ from naive_bayes.nb_route_rows import (
     NB_ROUTE_TAKE_ROWS,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from neighbors.handed_slot import HandedSlot  # lane w997: a tree's neighbours left on the device for the kit
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count
 from x_decomp.nmf_native_api import (
     NMFNativeDriver, NMFFitRequest, NMFInverseRequest, NMFBatchRequest, nmf_regularization,
@@ -4207,8 +4208,8 @@ def _mani_tree_rows(call: _Call, mut run: MRun, m: Int) raises -> Int:
     return run.addr(m)
 
 
-def _mani_tree_knn(mut run: MRun, estimator: String, word: Int, rows_address: Int, n: Int, d: Int,
-                   queries_address: Int, nq: Int, nn: Int, others: Bool, kind: Int,
+def _mani_tree_knn(call: _Call, mut run: MRun, k: Int, estimator: String, word: Int, rows_address: Int, n: Int,
+                   d: Int, queries_address: Int, nq: Int, nn: Int, others: Bool, kind: Int,
                    power: Float64) raises -> Tuple[Int, Int]:
     """THE NEIGHBOURS OF A TREE WORD (lane w749b; AGENTS.md part 2 "A name runs what it names"; Isomap and
     LocallyLinearEmbedding with neighbors_algorithm='kd_tree' / 'ball_tree': scikit-learn's
@@ -4230,6 +4231,35 @@ def _mani_tree_knn(mut run: MRun, estimator: String, word: Int, rows_address: In
         raise Error(estimator + ": a nonempty two-dimensional input is required")
     if n > F32_INDEX_MAX:
         raise Error("member ABI: a tree's row number does not fit the kit's float index")
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if run.images[k].resident and member_handoff_route(call[].route):
+            # lane w997 (OPEN_WORK E2 (1)): THE NEIGHBOURS STAY ON THE DEVICE. The tree writes the two matrices into
+            # two slots OWNED HERE (the row numbers as the kit's exact float32), and each becomes a device matrix of
+            # the kit by one device-to-device copy (the kit's upload reads a slot's word: x_decomp/device.mojo
+            # `_up_into`; it waits, so the slots are done with when they are named below and freed). Before: both
+            # came down into the kit's host words and went up again at the first device stage that read them.
+            # LocallyLinearEmbedding reads the row numbers only: its distances are not asked of the tree (0) and no
+            # matrix is made for them (-1; before, n x nn distances came down and nobody read them).
+            var lle = estimator == "LocallyLinearEmbedding"
+            var idx_slot = HandedSlot()
+            var dst_slot = HandedSlot()
+            var idx_word = idx_slot.make(call[].route, nq, nn)
+            var dst_word = 0
+            if not lle:
+                dst_word = dst_slot.make(call[].route, nq, nn)
+            seam_neighbor_tree_knn_f32(lle, word, 30, rows_address, n, d, code, power,
+                                       rows_address if others else queries_address, nq, nn, others, dst_word,
+                                       idx_word)
+            var count = nq * nn
+            var idx_dev = run.dout(k, nq, nn)  # (pool ids of image k, returned at the run's close as every `dout`)
+            _ = run.hcall(k, XD_DEV_UPLOAD, [idx_word], [run.did_of(idx_dev), count])
+            var dst_dev = -1
+            if not lle:
+                dst_dev = run.dout(k, nq, nn)
+                _ = run.hcall(k, XD_DEV_UPLOAD, [dst_word], [run.did_of(dst_dev), count])
+            _ = idx_slot^  # each copy was waited for inside the kit's upload
+            _ = dst_slot^
+            return (idx_dev, dst_dev)
     # the search writes the kit's own two matrices, the row numbers as the kit's float32 (audit w761: three lists, a cast
     # on the host's cores and two copies stood in between, on a GPU library too)
     var idx = run.zeros(nq, nn)
@@ -4279,8 +4309,8 @@ def _fit_iso(slot: _Slot, call: _Call) raises:
             if plan.nn >= rows:
                 raise Error("Expected n_neighbors <= n_samples_fit, but n_neighbors = " + String(plan.nn + 1)
                             + ", n_samples_fit = " + String(rows) + ", n_samples = " + String(rows))
-            var given = _mani_tree_knn(run, estimator, tree_word, _mani_tree_rows(call, run, m), rows, features, 0,
-                                       rows, plan.nn, True, plan.kind, plan.pw)
+            var given = _mani_tree_knn(call, run, k, estimator, tree_word, _mani_tree_rows(call, run, m), rows,
+                                       features, 0, rows, plan.nn, True, plan.kind, plan.pw)
             plan.given_idx = given[0]
             plan.given_dst = given[1]
         var fit = iso_fit_run(run, k, m, plan)
@@ -4362,7 +4392,7 @@ def _query_iso(slot: _Slot, call: _Call) raises:
             # lane w749b: a tree word's transform takes the queries' neighbours from that tree, built over the
             # fitted rows for this call (`_mani_tree_knn`; a fitted matrix's host words are read, it does not
             # move); one compare per call for 'auto' and 'brute'
-            var given = _mani_tree_knn(run, estimator, tree_word, run.addr(st.fit_x), run.r(st.fit_x),
+            var given = _mani_tree_knn(call, run, k, estimator, tree_word, run.addr(st.fit_x), run.r(st.fit_x),
                                        slot[].features, _mani_tree_rows(call, run, q), run.r(q), st.knn, False,
                                        st.kind, st.pw)
             st.given_idx = given[0]
@@ -4464,8 +4494,8 @@ def _fit_lle(slot: _Slot, call: _Call) raises:
         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
             # lane w749b: neighbors_algorithm='kd_tree' / 'ball_tree' (NEW word 15: 2 / 3): the fit's neighbours are
             # that tree's (`_mani_tree_knn`, euclidean); one compare per fit for 'auto' and 'brute'
-            var given = _mani_tree_knn(run, estimator, tree_word, _mani_tree_rows(call, run, m), n, features, 0, n,
-                                       nn, True, 0, 2.0)
+            var given = _mani_tree_knn(call, run, k, estimator, tree_word, _mani_tree_rows(call, run, m), n, features,
+                                       0, n, nn, True, 0, 2.0)
             plan.given_idx = given[0]
         var fit = lle_fit_run(run, k, hk, m, plan)
         if fit.refusal == 1:
@@ -4645,8 +4675,9 @@ def _query_lle(slot: _Slot, call: _Call) raises:
         if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
             # lane w749b: a tree word's transform takes the queries' neighbours from that tree, built over the
             # fitted rows for this call (`_mani_tree_knn`); one compare per call for 'auto' and 'brute'
-            var given = _mani_tree_knn(run, estimator, tree_word, run.addr(fit_x), run.r(fit_x), slot[].features,
-                                       _mani_tree_rows(call, run, q), run.r(q), Int(settings[unsafe_offset=5]), False, 0, 2.0)
+            var given = _mani_tree_knn(call, run, k, estimator, tree_word, run.addr(fit_x), run.r(fit_x),
+                                       slot[].features, _mani_tree_rows(call, run, q), run.r(q),
+                                       Int(settings[unsafe_offset=5]), False, 0, 2.0)
             given_idx = given[0]
         var out = lle_transform_run(run, k, q, fit_x, em, Int(settings[unsafe_offset=5]), settings[unsafe_offset=7], given_idx)
         _mani_out(call, run, out, estimator)
