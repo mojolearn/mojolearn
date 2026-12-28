@@ -448,7 +448,7 @@ def test_far_beta_tails_by_hand() raises:
         # beta(1, 2), the upper tail: 1 - I_x(1, 2) = (1 - x)^2 (the density is 2 (1 - x)), at 1 - x = that same s
         beta_up.append(d_betaincc(D64_ONE, D64_TWO, D64_ONE, s))
         # the prefix itself, x^2 (1 - x) / B(2, 1) = 2 x^2 there (the step ncf's walk starts from)
-        step_got.append(d_beta_power[False](D64_TWO, D64_ONE, s, dsub(D64_ONE, s)))
+        step_got.append(d_beta_power(D64_TWO, D64_ONE, s, dsub(D64_ONE, s)))
         step_hand.append(dmul(D64_TWO, square))
         # Student, 2 degrees of freedom: P(|T| > t) = 1 - t / sqrt(2 + t^2) = 1 / t^2 - 3 / (2 t^4) + ..; at t = 2^498 (1 + j / 16)
         # the second term is 1e-300 of the first: 1 / t^2

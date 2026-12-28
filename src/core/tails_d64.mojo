@@ -108,7 +108,7 @@ from core.tails_temme import temme_ck, TEMME_K  # Temme's coefficients (the larg
 #   (`_d_gamma_fraction`, `_d_beta_fraction`). The near values, and a complement that is 1 to rounding, are the expansions' own.
 #   WHAT REMAINS. An argument that a law forms by rounded operations from its own (Student's x = df / (df + t^2) and F's, whose
 #   two shapes are large) moves the far tail by 2^-53 |L| or so for each of them, the tail of a t or an x within a last place or
-#   two of the one given: the word of t itself moves it as much. nct's tails keep one word throughout (`_d_beta_pick_tail`'s PLAIN).
+#   two of the one given: the word of t itself moves it as much. (nct's far tails: core/contin_d64.mojo `_nct_far_rule`, lane w1002.)
 #   THE INVERSES solve log(tail) = log(level) by Newton's steps (`_d_gamma_inv_far`, `_d_beta_low_odds`), and both logarithms
 #   were one word each: the step's error was 2^-52 |log q| again. The error is now read off the tail itself, (tail - level) /
 #   level, exact beside the root (`_d_far_over`), and the beta law's last step is handed over as a second word of the log
@@ -452,25 +452,11 @@ def _d_gamma_p_sum(a: D64, x: D64) -> D64:
 
 
 @always_inline
-def _d_part_of(part: D64, level: D64) -> D64:
-    """part e^level, part > 0. Below e^-700 the two are joined as logarithms: e^level alone is a subnormal number there, or 0,
-    and has fewer digits than the product (lane w868: invgamma(0.001).cdf(0.0014) = 8.7e-317)."""
-    comptime if is_apple_gpu():
-        # (the two exponentials at one site: the note at the imports)
-        var far = dlt(level, _NEG_SEVEN_HUNDRED)
-        var e = dexp(dadd(level, dlog(part)) if far else level)
-        return e if far else dmul(part, e)
-    else:
-        if dlt(level, _NEG_SEVEN_HUNDRED):
-            return dexp(dadd(level, dlog(part)))
-        return dmul(part, dexp(level))
-
-
-@always_inline
 def _d_part_far(part: D64, level: D64, lacks: D64, far: Bool, log: Bool) -> D64:
     """part e^(level + lacks), part > 0, for a `far` level (below `_FAR_LEVEL`: the note at the imports), `lacks` what the word
     `level` lacks of the prefix's logarithm in two words: part e^level, plus that times lacks. Below e^-700, where e^level
-    alone is a subnormal number or 0 (`_d_part_of`), and for `log`, the part is joined as a logarithm, level + log(part) in two
+    alone is a subnormal number or 0 and has fewer digits than the product (lane w868: invgamma(0.001).cdf(0.0014) = 8.7e-317), and
+    for `log`, the part is joined as a logarithm, level + log(part) in two
     words; for `log` the answer is that logarithm in one word, the low words joined to it once. Not `far` (and then not `log`):
     part e^level and nothing else, for an Apple kernel that holds its one exponential here (every other column forms that
     product where it stood)."""
@@ -1857,8 +1843,8 @@ comptime D_BETA_POWER = 3
 
 
 @always_inline
-def _d_beta_pick_any[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](a: D64, b: D64, x: D64, y: D64, upper: Bool,
-                                                                                ask: Int, lam_in: D64 = D64_ZERO) -> D64:
+def _d_beta_pick_any[STUDENT: Bool = False, LAM: Int = 0](a: D64, b: D64, x: D64, y: D64, upper: Bool, ask: Int,
+                                                          lam_in: D64 = D64_ZERO) -> D64:
     """`_d_beta_pick` (ask D_BETA_VALUE), or at the SAME SITE of the continued fraction and the prefix one of the three other
     words a law's kernel reads from them (the note at the imports): D_BETA_FAR, the far tail's logarithm, D_BETA_FRONT, the
     prefix's logarithm alone, and D_BETA_POWER, the prefix (these with `upper` False); they go to the last route with x on its low
@@ -1867,8 +1853,7 @@ def _d_beta_pick_any[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](a
     STUDENT (compile time): the caller is Student's tail, b = 1/2 and upper False; then the asymptotic route (both shapes
     at least 100), the second large-and-small route (b at least 15), the power series (upper) and the complement's series
     (a shape below 1/4 on the side asked for) cannot be reached and are not compiled: the same words, fewer compares.
-    LAM (compile time; 0 is D_LAM_NONE) and `lam_in`: where lambda = a y - b x comes from (the note at `D_LAM_NONE`).
-    PLAIN (compile time): `_d_beta_pick_tail`'s, the prefix's logarithm in one word at every level (the noncentral laws)."""
+    LAM (compile time; 0 is D_LAM_NONE) and `lam_in`: where lambda = a y - b x comes from (the note at `D_LAM_NONE`)."""
     var found = False
     var lam_law = lam_in
     comptime if LAM == D_LAM_ADD:
@@ -1898,7 +1883,7 @@ def _d_beta_pick_any[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](a
         var first = dge(a, _FIFTEEN) and dlt(b, _FORTY) and dlt(y, _THREE_TENTHS)
         comptime if STUDENT:
             if first:
-                var s = _d_bgrat(a, b, y)  #(`_d_beta_large_small` at b <= 1 and upper False: nothing but this)
+                var s = _d_bgrat(a, b, y)  # (`_d_beta_large_small` at b <= 1 and upper False: nothing but this)
                 # (lane w982: a value below e^-32 is the continued fraction's, `_d_beta_pick_large`'s note; the one compare
                 # that asked for a NaN, which is no number at or above e^-32 either)
                 if dge(s, _FAR_VALUE):
@@ -1931,11 +1916,11 @@ def _d_beta_pick_any[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](a
     # deviations below the mean, the other side's fraction was taken, and 1 less it answered a far tail with the rounding of 1.
     var low = ask != D_BETA_VALUE or dgt(dadd(lam_tail, dsub(y, x)), D64_ZERO)
     comptime if is_apple_gpu():
-        return _d_beta_pick_tail[STUDENT, LAM, PLAIN](a, b, x, y, upper, low, ask, lam_tail, lam_in)
+        return _d_beta_pick_tail[STUDENT, LAM](a, b, x, y, upper, low, ask, lam_tail, lam_in)
     else:
         if low:
-            return _d_beta_pick_tail[STUDENT, LAM, PLAIN](a, b, x, y, upper, True, ask, lam_tail, lam_in)
-        return _d_beta_pick_tail[STUDENT, LAM, PLAIN](a, b, x, y, upper, False, ask, lam_tail, lam_in)
+            return _d_beta_pick_tail[STUDENT, LAM](a, b, x, y, upper, True, ask, lam_tail, lam_in)
+        return _d_beta_pick_tail[STUDENT, LAM](a, b, x, y, upper, False, ask, lam_tail, lam_in)
 
 
 @always_inline
@@ -1973,9 +1958,8 @@ def _d_beta_pick_large(a: D64, b: D64, x: D64, y: D64, upper: Bool, first: Bool,
 
 
 @always_inline
-def _d_beta_pick_tail[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](a: D64, b: D64, x: D64, y: D64, upper: Bool,
-                                                                                 low: Bool, ask: Int, lam: D64,
-                                                                                 lam_in: D64) -> D64:
+def _d_beta_pick_tail[STUDENT: Bool = False, LAM: Int = 0](a: D64, b: D64, x: D64, y: D64, upper: Bool, low: Bool, ask: Int,
+                                                           lam: D64, lam_in: D64) -> D64:
     """`_d_beta_pick`'s last route, ONE ARM for the two sides of the mean: `low` (x below (a + 1) / (a + b + 2)) is the
     continued fraction of I_x(a, b); else that of I_y(b, a); each times the one prefix at (a, b, x, y), and complemented
     where the other one is asked for; the complement of a value that a small shape puts next to 1 by its own series.
@@ -1985,15 +1969,7 @@ def _d_beta_pick_tail[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](
     fraction and the prefix both read that word (the other side's fraction its negative, exactly b x - a y).
     A prefix below e^-32, and the far logarithm's at any level, is carried in two words (lane w982, the note at the imports:
     `_d_beta_front_lacks`, `_d_part_far`), but for a complement, which is 1 there; every other value is the product it was, behind
-    the compare it took.
-    PLAIN (compile time; a word of every column, so one body): the prefix's logarithm in one word at every level. FOR NCT ALONE
-    (core/contin_d64.mojo; audit w982a: ncf's mixture and its law at nc = 0 took it too). THE FLOOR IT LEAVES: 2^-52 |log q| of a
-    tail of q, 7e-15 at 1e-14, 1.5e-13 at 1e-300. WHY THERE: this prefix is not what holds nct's far tails back. Its lower tail is
-    Phi(-nc) + (M(0) + M(1/2)) / 2, and as Phi(-nc) alone is below 1e-14 only from nc = 7.6 on, a far one lies in the normal word and
-    in the Poisson weights, e^(-nc^2 / 2 ..), both of one word; its upper tail is a quadrature whose every node is e^(L(v) - log D), L and log
-    D one word each. Two words here would mend one factor of three. All of them (the weights + 20,000, the prefix here + 34,000, the
-    quadrature's exponent and the normal logarithm + 25,000 or more, by reading) do not fit its Apple kernels: 934,889 instructions of the
-    million a Metal kernel may be (measured, AGENTS.md part 6). To lift it, that kernel is cut first."""
+    the compare it took."""
     var aa = a if low else b
     var bb = b if low else a
     var xx = x if low else y
@@ -2005,37 +1981,29 @@ def _d_beta_pick_tail[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](
     if ask == D_BETA_VALUE or ask == D_BETA_FAR:
         fraction = _d_beta_fraction(aa, bb, xx, yy, lam if low else dneg(lam))
     var v: D64
-    comptime if PLAIN:
-        var front = d_beta_log_front_lam(a, b, x, y, lam)
-        if ask == D_BETA_FRONT:
-            return front
-        if ask == D_BETA_FAR:
-            return dadd(front, dlog(fraction))
-        v = _d_part_of(fraction, front)
+    # (`d_beta_log_front_lam`'s statements, with their terms that do not grow with the level beside them)
+    var one = D64_ZERO
+    var two = D64_ZERO
+    var less = D64_ZERO
+    var front = _d_beta_front_parts[D_LAM_GIVEN](a, b, x, y, lam, one, two, less)
+    if ask == D_BETA_FRONT:
+        return front
+    var deep = ask == D_BETA_FAR
+    comptime if is_apple_gpu():
+        # (the exponential and the two-word term at one site each: the note at the imports)
+        var far = deep or (dlt(front, _FAR_LEVEL) and upper != low)
+        var lacks = D64_ZERO
+        if far:
+            lacks = _d_beta_front_lacks[LAM](a, b, x, y, lam, lam_in, front, dadd(one, dsub(two, less)))
+        v = _d_part_far(fraction, front, lacks, far, deep)
     else:
-        # (`d_beta_log_front_lam`'s statements, with their terms that do not grow with the level beside them)
-        var one = D64_ZERO
-        var two = D64_ZERO
-        var less = D64_ZERO
-        var front = _d_beta_front_parts[D_LAM_GIVEN](a, b, x, y, lam, one, two, less)
-        if ask == D_BETA_FRONT:
-            return front
-        var deep = ask == D_BETA_FAR
-        comptime if is_apple_gpu():
-            # (the exponential and the two-word term at one site each: the note at the imports)
-            var far = deep or (dlt(front, _FAR_LEVEL) and upper != low)
-            var lacks = D64_ZERO
-            if far:
-                lacks = _d_beta_front_lacks[LAM](a, b, x, y, lam, lam_in, front, dadd(one, dsub(two, less)))
-            v = _d_part_far(fraction, front, lacks, far, deep)
+        if deep or (dlt(front, _FAR_LEVEL) and upper != low):
+            v = _d_part_far(fraction, front,
+                            _d_beta_front_lacks[LAM](a, b, x, y, lam, lam_in, front, dadd(one, dsub(two, less))), True, deep)
         else:
-            if deep or (dlt(front, _FAR_LEVEL) and upper != low):
-                v = _d_part_far(fraction, front,
-                                _d_beta_front_lacks[LAM](a, b, x, y, lam, lam_in, front, dadd(one, dsub(two, less))), True, deep)
-            else:
-                v = dmul(fraction, dexp(front))
-        if deep:
-            return v
+            v = dmul(fraction, dexp(front))
+    if deep:
+        return v
     return dsub(D64_ONE, v) if upper == low else v
 
 
@@ -2061,49 +2029,24 @@ def d_log_beta_far_add(a: D64, b: D64, x: D64, y: D64, lacks: D64) -> D64:
 
 
 @always_inline
-def d_beta_ask[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](a: D64, b: D64, x: D64, y: D64, upper: Bool,
-                                                                          ask: Int, lam_in: D64 = D64_ZERO) -> D64:
+def d_beta_ask[STUDENT: Bool = False, LAM: Int = 0](a: D64, b: D64, x: D64, y: D64, upper: Bool, ask: Int,
+                                                    lam_in: D64 = D64_ZERO) -> D64:
     """`d_beta_side` (ask D_BETA_VALUE), `d_log_beta_far` (D_BETA_FAR) or `d_beta_log_front` (D_BETA_FRONT) at ONE SITE, for a
     law's Apple kernel that reads more than one of them an element (the note at the imports): `ask` is a run-time word
     there. Not for the other columns, which call the three functions themselves. LAM and `lam_in`: `_d_beta_pick_any`'s
     (the F and the beta law hand their lambda over; the functions the other columns call are the `_lam` and `_add` ones).
-    PLAIN: `_d_beta_pick_tail`'s (the other columns' are `d_beta_side_of` and `d_log_beta_lower_of`). D_BETA_POWER: `d_beta_power`."""
+    D_BETA_POWER: `d_beta_power`."""
     if ask == D_BETA_VALUE:
         if not dgt(x, D64_ZERO):
             return D64_ONE if upper else D64_ZERO
         if not dgt(y, D64_ZERO):
             return D64_ZERO if upper else D64_ONE
-    return _d_beta_pick_any[STUDENT, LAM, PLAIN](a, b, x, y, upper, ask, lam_in)
+    return _d_beta_pick_any[STUDENT, LAM](a, b, x, y, upper, ask, lam_in)
 
 
-@always_inline
-def d_beta_side_of[PLAIN: Bool](a: D64, b: D64, x: D64, y: D64, upper: Bool) -> D64:
-    """`d_beta_side`, or for PLAIN with the prefix's logarithm in one word at every level (`_d_beta_pick_tail`'s): the noncentral
-    laws' mixtures off Apple, nct's PLAIN and ncf's not (in an Apple kernel theirs is `d_beta_ask`, the same statements)."""
-    comptime if PLAIN:
-        if not dgt(x, D64_ZERO):
-            return D64_ONE if upper else D64_ZERO
-        if not dgt(y, D64_ZERO):
-            return D64_ZERO if upper else D64_ONE
-        return _d_beta_pick_any[False, D_LAM_NONE, True](a, b, x, y, upper, D_BETA_VALUE)
-    else:
-        return d_beta_side(a, b, x, y, upper)
-
-
-def d_beta_power[PLAIN: Bool](a: D64, b: D64, x: D64, y: D64) -> D64:
-    """x^a y^b / B(a, b), e^`d_beta_log_front`, a far one from its logarithm in two words but for PLAIN (D_BETA_POWER, off Apple)."""
-    return _d_beta_pick_any[False, D_LAM_NONE, PLAIN](a, b, x, y, False, D_BETA_POWER)
-
-
-def d_log_beta_lower_of[PLAIN: Bool](a: D64, b: D64, x: D64, y: D64) -> D64:
-    """`d_log_beta_lower` of `d_beta_side_of` (the noncentral laws' far logarithm at nc = 0 and of their mixtures' ends, off
-    Apple: core/contin_d64.mojo `_central_log_side`)."""
-    var v = d_beta_side_of[PLAIN](a, b, x, y, False)
-    if dgt(v, D64_HALF):
-        return sd_log1p(dneg(d_beta_side_of[PLAIN](a, b, x, y, True)))
-    if not dle(v, _TINY):  # (a NaN too)
-        return dlog(v)
-    return _d_beta_pick_any[False, D_LAM_NONE, PLAIN](a, b, x, y, False, D_BETA_FAR)
+def d_beta_power(a: D64, b: D64, x: D64, y: D64) -> D64:
+    """x^a y^b / B(a, b), e^`d_beta_log_front`, a far one from its logarithm in two words (D_BETA_POWER, off Apple)."""
+    return _d_beta_pick_any(a, b, x, y, False, D_BETA_POWER)
 
 
 @always_inline
