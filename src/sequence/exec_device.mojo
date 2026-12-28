@@ -1326,6 +1326,9 @@ struct DeviceExec(Exec, Movable):
                 moe_fast_hidden[OP == OP_MOEB_HIDDEN_ACT](self.ctx, a, n)
                 self.execution_profile.kernel()
                 return
+        # TOMBSTONE: IDN_MOE_REGTILE_ABOVE_ONE_BLOCK (an identical build's register tile above 127 experts: its chain was not
+        # the host's cell; no measured winner) deleted 2026-12-28 by a4b2da7204 (lane w1051); code recoverable at a4b2da7204^.
+        # Restore: git apply experiments/removed/IDN_MOE_REGTILE_ABOVE_ONE_BLOCK.patch; record in docs/TOMBSTONES.md.
         comptime if MOE_GROUPED_GEMM and OP == OP_MOE_OUT:
             if a.i4 > 0:
                 var npairs = (n // a.i0) * a.i2

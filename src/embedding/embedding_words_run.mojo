@@ -115,6 +115,9 @@ comptime _STAGE_POOL = "MojolearnDownloadStagesEmbeddingIdenticalV1" if GLOBAL_N
 from checks.mode_policy import KERNEL_FORM_IDENTICAL as _EMB_IDENTICAL
 # TOMBSTONE: MOJOLEARN_EMB_RESIDENT_OFF (old path in IDENTICAL: the per-call table upload and scan; no A/B recorded) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 63a7445f96.
 # Restore: git apply experiments/removed/MOJOLEARN_EMB_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
+# TOMBSTONE: EMB_TABLE_PER_FORWARD_FAST (a fast build's table upload and scan on every forward: plumbing around the same
+# gather, not timed) deleted 2026-12-28 by 36f9ec02d3 (lane w1051); code recoverable at 36f9ec02d3^.
+# Restore: git apply experiments/removed/EMB_TABLE_PER_FORWARD_FAST.patch; record in docs/TOMBSTONES.md.
 # TOMBSTONE: MOJOLEARN_EMB_DEVICE_SCRATCH_OFF (old path in IDENTICAL: host-filled per-call scratch; no A/B recorded) deleted 2026-11-15 by lane/expdel2-25-neural; code recoverable at 9b6b13052d.
 # Restore: git apply experiments/removed/MOJOLEARN_EMB_DEVICE_SCRATCH_OFF.patch; record in docs/TOMBSTONES.md.
 comptime EMB_DEVICE_SCRATCH = _EMB_IDENTICAL
