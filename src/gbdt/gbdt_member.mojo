@@ -143,7 +143,11 @@ from gbdt.gbdt_sk_words import (
     GBDT_SK_INTER_SINGLE as _SK_INTER_SINGLE, GBDT_SK_GB as _SK_GB, GBDT_SK_HGB as _SK_HGB,
     GBDT_SK_MF_ALL as _SK_MF_ALL, GBDT_SK_MF_COUNT as _SK_MF_COUNT, GBDT_SK_MF_FRACTION as _SK_MF_FRACTION,
     GBDT_SK_MF_SQRT as _SK_MF_SQRT, GBDT_SK_MF_LOG2 as _SK_MF_LOG2,
+    GBDT_SK_W_CATEGORICAL as _SK_W_CATEGORICAL, GBDT_SK_CAT_INDICES as _SK_CAT_INDICES,
+    GBDT_SK_CAT_MASK as _SK_CAT_MASK, GBDT_SK_CAT_NAMES as _SK_CAT_NAMES,
 )
+# (lane w1070) the category-set columns of a HistGradientBoosting fit, in its request's tail
+from gbdt.options.split_constraints_request import SPLIT_CONSTRAINTS_TEXT_SETS, split_constraints_sets_tail
 from gbdt.models.exp_link_body import pinned_start_centre, raw_centred  # (lane w1049) the centred starting scores
 from gbdt.metrics.percentile_body import LEAF_PERCENTILE_LINEAR, LEAF_PERCENTILE_LOWER
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
@@ -174,7 +178,8 @@ from gbdt.trees_gbdt_fit_run import (
 )
 from core.category_map import (
     CategoryMaps, CategoryKeyPtr, CategoryF32Ptr, category_keys_from_f32, category_block_columns,
-    category_block_feature, category_apply_column,
+    category_block_feature, category_apply_column, category_block_count, category_block_keys, category_code_of,
+    CATEGORY_KEY_MISSING,
 )
 # lane old-python-core r2 F8: THE TABLE X (core/admission_table.mojo): the keys and info rows of a table X's
 # non-numeric columns, admitted at the C boundary; the refusals of the role each column has here, in the old door's words
@@ -824,7 +829,8 @@ def _mint(words: _F64P, count: Int) raises -> Int:
                 or not (sk[_SK_W_SPLIT_FRACTION] >= 0.0 and sk[_SK_W_SPLIT_FRACTION] <= 1.0)
                 or not (sk[_SK_W_LEAF_FRACTION] >= 0.0 and sk[_SK_W_LEAF_FRACTION] < 1.0)
                 or not (sk[_SK_W_INTERACTION] >= 0.0 and sk[_SK_W_INTERACTION] <= 2.0)
-                or not (sk[_SK_W_CLASS_WEIGHT] == 0.0 or sk[_SK_W_CLASS_WEIGHT] == 1.0)):
+                or not (sk[_SK_W_CLASS_WEIGHT] == 0.0 or sk[_SK_W_CLASS_WEIGHT] == 1.0)
+                or not (sk[_SK_W_CATEGORICAL] >= 0.0 and sk[_SK_W_CATEGORICAL] <= 3.0)):
             raise Error("mojolearn: internal error (please report it): a " + _name(kind) + " member's scikit-learn words are out of range")
         head = at
     var copied = List[Float64](length=head, fill=0.0)
@@ -1458,6 +1464,13 @@ def _feature_flags(slot: _SlotPtr, cols: Int) raises -> List[UInt32]:
     if len(slot[].cat_given) == 0 and len(slot[].hot_given) == 0:
         return List[UInt32](length=1, fill=0)
     var out = List[UInt32](length=cols, fill=0)
+    if _sk_sets_form(slot) != 0:
+        # (lane w1070) HistGradientBoosting's categorical columns of THIS fit (`cat_given` holds them resolved for the
+        # fit's duration, `_member`): one bin a category, the one-hot form, and no target statistic; the member codes
+        # them through its own category map (`_fit_body`)
+        for k in range(len(slot[].cat_given)):  # small-loop(the fit's categorical columns)
+            out[slot[].cat_given[k]] = UInt32(2)
+        return out^
     for which in range(2):  # small-loop(lists): the two feature-list arguments
         var name = String("cat_features") if which == 0 else String("one_hot_features")
         var count = len(slot[].cat_given) if which == 0 else len(slot[].hot_given)
@@ -1890,6 +1903,197 @@ def _sk_name(slot: _SlotPtr) -> String:
     return _name(slot[].kind)
 
 
+# ---- HistGradientBoosting's categorical_features (lane w1070). A categorical column is coded by the member's own
+# category map (core/category_map.mojo, as cat_features' columns are) and held one bin a category; the trees split it
+# by category sets (gbdt/methods/greedy_subsets_searcher/set_split_body.mojo). What only a fit knows: which columns
+# the parameter names in THIS X (`_sk_set_columns`), each one's categories and its missing code (`_sk_sets_request`).
+
+
+def _sk_sets_form(slot: _SlotPtr) -> Int:
+    """The form of the state's categorical_features (gbdt/gbdt_sk_words.mojo GBDT_SK_CAT_*), 0 for a state without the
+    parameter or with none given. Two compares."""
+    if len(slot[].sk) < _SK_WORDS:
+        return 0
+    return Int(slot[].sk[_SK_W_CATEGORICAL])
+
+
+def _sk_set_columns(slot: _SlotPtr, call: _CallPtr) raises -> List[Int]:
+    """The categorical columns of THIS fit's X, ascending, from the items NEW kept in `cat_given` (gbdt/gbdt_schema.mojo
+    `_sk_categorical_tail`): column indices, a boolean mask's words, or column names, whose columns the core's fit
+    handed as option words behind the monotone dict's block (core/member_fit_names.mojo: at MEMBER_FIT_NAMES_AT the
+    dict's count n and its n pairs, then m and the m columns). Refused in scikit-learn's words
+    (sklearn/utils/validation.py `_check_categorical_features`). An empty result (a mask of no True) is a fit without
+    categorical columns. Once per fit of a state given categorical_features."""
+    var form = _sk_sets_form(slot)
+    var cols = call[].x.cols
+    var columns = List[Int]()
+    if form == _SK_CAT_INDICES:
+        for k in range(len(slot[].cat_given)):  # small-loop(the indices given, once per fit)
+            if slot[].cat_given[k] < 0 or slot[].cat_given[k] >= cols:
+                raise Error("ValueError: categorical_features set as integer indices must be in [0, n_features - 1]")
+        return _sorted_unique(slot[].cat_given)
+    if form == _SK_CAT_MASK:
+        if len(slot[].cat_given) != cols:
+            raise Error("ValueError: categorical_features set as a boolean mask must have shape (n_features,), got: ("
+                + String(len(slot[].cat_given)) + ",)")
+        for f in range(cols):  # small-loop(one flag per feature, once per fit)
+            if slot[].cat_given[f] != 0:
+                columns.append(f)
+        return columns^
+    if form != _SK_CAT_NAMES:
+        return columns^
+    var told = List[Float64]()
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > MEMBER_FIT_NAMES_AT:
+        told = member_label_words_read(MemberMatrix(call[].params, call[].param_count, 1, MEMBER_F64))
+    var at = MEMBER_FIT_NAMES_AT
+    var named = 0
+    if len(told) > at:
+        var pairs = Int(told[at])
+        at += 1 + 2 * max(pairs, 0)
+        if len(told) > at:
+            named = Int(told[at])
+    if named != len(slot[].cat_given) or len(told) < at + 1 + named:
+        # the names did not reach this fit (a nested estimator fitted on an array, or an X without column names)
+        raise Error("ValueError: categorical_features should be passed as an array of integers or as a boolean mask "
+            + "when the model is fitted on data without feature names.")
+    var listed = List[Int](capacity=named)
+    for k in range(named):  # small-loop(the column names given, once per fit)
+        var column = Int(told[at + 1 + k])
+        if column < 0 or column >= cols:
+            raise Error("member ABI: a Gbdt fit's categorical column " + String(column) + " is outside X's "
+                + String(cols) + " features")
+        listed.append(column)
+    return _sorted_unique(listed)
+
+
+def _sk_sets_request(text: String, columns: List[Int], counts: List[Int], missing: List[Int]) raises -> String:
+    """THIS fit's split-constraint request with its category-set columns in the tail (gbdt/options/
+    split_constraints_request.mojo, format 3: `S (feature count missing){S}` after the interaction groups): the
+    request's words up to the end of its groups, as the config holds them (the monotone part and the groups the fit
+    already resolved), then the tail. Whatever tail NEW packed (no column) is replaced. Once per fit with
+    categorical_features: one split of a short text."""
+    var words = text.split(" ")
+    if len(words) < 7:
+        raise Error("RuntimeError: mojolearn: categorical_features reached a fit without its constraint request")
+    var at = 6 + 2 * Int(String(words[5]))  # the group count's place, behind the monotone features and signs
+    if at >= len(words):
+        raise Error("RuntimeError: mojolearn: the fit's constraint request ends before its interaction groups")
+    var groups = Int(String(words[at]))
+    at += 1
+    for _ in range(groups):  # small-loop(the request's interaction groups)
+        if at >= len(words):
+            raise Error("RuntimeError: mojolearn: the fit's constraint request ends inside its interaction groups")
+        at += 1 + Int(String(words[at]))
+    if at > len(words):
+        raise Error("RuntimeError: mojolearn: the fit's constraint request ends inside its interaction groups")
+    var out = String(SPLIT_CONSTRAINTS_TEXT_SETS)
+    for k in range(1, at):  # small-loop(the request's words before its tail)
+        out += " " + String(words[k])
+    out += split_constraints_sets_tail(columns, counts, missing)
+    return out^
+
+
+def _keys_hold(keys: CategoryKeyPtr, n: Int, key: UInt64) -> Bool:
+    """Whether `keys[0..n)` holds `key`: the rows split over the host workers, a flag a task. Once per categorical
+    column whose map holds the missing key, of a fit whose map was made over more rows than the trees are grown on."""
+    if n <= 0:
+        return False
+    var units = max(1, host_predict_task_count_work(n, n))
+    var chunk = host_predict_chunk(n, units)
+    var found = List[UInt8](length=units, fill=0)
+    var fp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(found.unsafe_ptr()))
+
+    def scan(unit: Int) {imm chunk, imm n, imm keys, imm key, imm fp}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+            if keys[unsafe_offset=r] == key:
+                fp[unsafe_offset=unit] = 1
+                return
+
+    host_parallelize(scan, units)
+    var any = False
+    for u in range(units):  # small-loop(the tasks' flags)
+        if found[u] != 0:
+            any = True
+    return any
+
+
+def _category_fit_joint(columns: List[Int], cm: Int, rows: Int, keys: MemberMatrix, eval_cm: Int, n_eval: Int,
+                        eval_keys: MemberMatrix, mut missing_absent: List[Bool]) raises -> List[UInt64]:
+    """`_category_fit` over the training rows AND the rows an early-stopping split set aside, one map for both:
+    scikit-learn fits its encoder on every row before it sets the validation rows aside (_hist_gradient_boosting/
+    gradient_boosting.py `fit`: `_preprocess_X(X, reset=True)`, then the split), so a category seen only among the
+    validation rows is a known category with no training row, never an unknown one. Each categorical column's keys
+    (its float32 words, or the caller's keys of a text column), the training rows' then the validation rows', its map
+    and both blocks' codes written over them. `missing_absent[c]`: column c's map holds the missing key and no
+    TRAINING row has it. The stored map's words. Each column's rows run on every worker; once per such fit."""
+    var maps = CategoryMaps()
+    var n_cat = len(columns)
+    var given = _keys_of(keys, n_cat, rows, "cat_keys")
+    var eval_given = _keys_of(eval_keys, n_cat, n_eval, "eval_set cat_keys")
+    var total = rows + n_eval
+    var scratch = List[UInt64](length=max(total, 1), fill=0)
+    var coded = List[Float32](length=max(total, 1), fill=0.0)
+    var sp = CategoryKeyPtr(unsafe_from_address=Int(scratch.unsafe_ptr()))
+    var cp = CategoryF32Ptr(unsafe_from_address=Int(coded.unsafe_ptr()))
+    missing_absent = List[Bool](length=n_cat, fill=False)
+    for c in range(n_cat):  # driver-loop: over the categorical columns (each column's rows run on every worker)
+        var column = CategoryF32Ptr(unsafe_from_address=cm + 4 * columns[c] * rows)
+        var eval_column = CategoryF32Ptr(unsafe_from_address=eval_cm + 4 * columns[c] * n_eval)
+        if given != 0:
+            unsafe_memcpy(dest=sp, src=CategoryKeyPtr(unsafe_from_address=given).unsafe_offset(c * rows), count=rows)
+        else:
+            category_keys_from_f32(column, rows, sp)
+        if eval_given != 0:
+            unsafe_memcpy(dest=sp.unsafe_offset(rows),
+                          src=CategoryKeyPtr(unsafe_from_address=eval_given).unsafe_offset(c * n_eval), count=n_eval)
+        else:
+            category_keys_from_f32(eval_column, n_eval, sp.unsafe_offset(rows))
+        maps.fit_column(columns[c], sp, total, cp)
+        unsafe_memcpy(dest=column, src=cp, count=rows)
+        unsafe_memcpy(dest=eval_column, src=cp.unsafe_offset(rows), count=n_eval)
+        if _keys_hold(sp.unsafe_offset(rows), n_eval, CATEGORY_KEY_MISSING) and not _keys_hold(
+                sp, rows, CATEGORY_KEY_MISSING):
+            missing_absent[c] = True
+    var words = List[UInt64](length=maps.block_words(), fill=0)
+    maps.write_block(CategoryKeyPtr(unsafe_from_address=Int(words.unsafe_ptr())))
+    _ = len(scratch)
+    _ = len(coded)
+    return words^
+
+
+def _sk_sets_of_map(slot: _SlotPtr, fitted_map: List[UInt64], cols: Int, missing_absent: List[Bool],
+                    mut counts: List[Int], mut missing: List[Int]) raises:
+    """Each categorical column's category count and missing word, from the fit's map (its columns are the fit's
+    categorical columns, ascending): the count is the map's keys (a missing value is one), the missing word the
+    missing key's code (`TSplitConstraints.set_missing`: -(code + 2) when no training row holds it, -1 for none).
+    Refused in scikit-learn's words: more categories than max_bins (the missing value not counted; sklearn
+    `_check_categories`); and, by name, more than a category-set column holds here (254, a missing value counted:
+    scikit-learn takes max_bins of them, at most 255, and a missing value beside them). One binary search a column,
+    once per fit."""
+    var block = CategoryKeyPtr(unsafe_from_address=Int(fitted_map.unsafe_ptr()))
+    var n_cat = category_block_columns(block, len(fitted_map), cols)
+    var max_bins = slot[].config.border_count + 1
+    for c in range(n_cat):  # small-loop(the fit's categorical columns)
+        var count = category_block_count(block, c)
+        var code = category_code_of(category_block_keys(block, c), count, CATEGORY_KEY_MISSING)
+        var known = count - 1 if code < count else count
+        var feature = category_block_feature(block, c)
+        if known > max_bins:
+            raise Error("ValueError: Categorical feature at index " + String(feature) + " is expected to have a "
+                + "cardinality <= " + String(max_bins) + " but actually has a cardinality of " + String(known) + ".")
+        if count > 254:
+            raise Error("NotImplementedError: categorical feature at index " + String(feature) + " holds "
+                + String(count) + " categories (a missing value counts as one); a categorical feature of "
+                + _sk_name(slot) + " holds at most 254 here.")
+        counts.append(count)
+        if code >= count:
+            missing.append(-1)
+        elif c < len(missing_absent) and missing_absent[c]:
+            missing.append(-(code + 2))
+        else:
+            missing.append(code)
+
+
 def _sk_set_child_bound(mut config: GbdtConfig, bound: Float64):
     """The learner's child bound: the config's second tail word (`_sk_set_fraction`'s order); GBDT_UNSET (-1) clears it."""
     var gain = config.tail[0] if len(config.tail) >= 1 else GBDT_UNSET
@@ -2223,20 +2427,28 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         if call[].weights.rows * call[].weights.cols != rows:
             raise Error("ValueError: sample_weight has " + String(call[].weights.rows * call[].weights.cols)
                 + " values for " + String(rows) + " rows")
-    if call[].cat_keys.rows > 0:
+    # (lane w1070) the keys of a table X's categorical columns are split with the rows below, for a fit with
+    # categorical_features; any other state has no categorical column to key
+    var keyed = call[].cat_keys.rows
+    if keyed > 0 and _sk_sets_form(slot) == 0:
         raise Error("TypeError: a Gbdt member reads categorical keys only with cat_features")
+    if keyed > 0 and (not call[].cat_keys.dense_host(MEMBER_I64) or call[].cat_keys.cols != rows):
+        raise Error("TypeError: a Gbdt member reads cat_keys as a dense host int64 view, one column a row of X")
     var vfrac = slot[].sk[_SK_W_VFRAC]
     if vfrac == 0.0:
         # validation_fraction=None (HistGradientBoosting): the loss of the training rows themselves decides
         var saved_ex0 = call[].eval_x
         var saved_ey0 = call[].eval_y
+        var saved_ek0 = call[].eval_cat_keys
         try:
             call[].eval_x = call[].x
             call[].eval_y = call[].y
+            call[].eval_cat_keys = call[].cat_keys  # the same rows: the same keys
             _fit_body[I](slot, call, call[].weights)
         finally:
             call[].eval_x = saved_ex0
             call[].eval_y = saved_ey0
+            call[].eval_cat_keys = saved_ek0
         # (audit w707a) scikit-learn's validation_score_ is empty here: the scores its rule reads are train_score_
         slot[].test = List[Float64]()
         slot[].has_test = False
@@ -2320,12 +2532,38 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                     UInt32, MutUntrackedOrigin](unsafe_from_address=ws)[unsafe_offset=i]
 
     host_parallelize(copy, tasks)
+    # (lane w1070) the categorical columns' keys of a table X, each column's rows into its two parts in the rows'
+    # order (the rows of a column run on every worker); empty lists for every other fit
+    var k_train = List[UInt64](length=keyed * n_train if keyed > 0 else 1, fill=0)
+    var k_eval = List[UInt64](length=keyed * n_eval if keyed > 0 else 1, fill=0)
+    if keyed > 0:
+        var ks = call[].cat_keys.data
+        var kt = Int(k_train.unsafe_ptr())
+        var ke = Int(k_eval.unsafe_ptr())
+        for c in range(keyed):  # driver-loop: over the keyed categorical columns (each column's rows on every worker)
+
+            def copy_keys(unit: Int) {imm ks, imm kt, imm ke, imm hp, imm pp, imm chunk, imm rows, imm n_train,
+                                      imm n_eval, imm c}:
+                var held = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=hp)
+                var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
+                var src = CategoryKeyPtr(unsafe_from_address=ks + 8 * c * rows)
+                var train = CategoryKeyPtr(unsafe_from_address=kt + 8 * c * n_train)
+                var evals = CategoryKeyPtr(unsafe_from_address=ke + 8 * c * n_eval)
+                for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one task's rows)
+                    if held[unsafe_offset=i] != 0:
+                        evals[unsafe_offset=at[unsafe_offset=i]] = src[unsafe_offset=i]
+                    else:
+                        train[unsafe_offset=at[unsafe_offset=i]] = src[unsafe_offset=i]
+
+            host_parallelize(copy_keys, tasks)
     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     var saved_x = call[].x
     var saved_y = call[].y
     var saved_w = call[].weights
     var saved_ex = call[].eval_x
     var saved_ey = call[].eval_y
+    var saved_k = call[].cat_keys
+    var saved_ek = call[].eval_cat_keys
     var eval_weights = MemberMatrix()
     if weighted:
         eval_weights = MemberMatrix(we, n_eval, 1, MEMBER_F32)
@@ -2336,13 +2574,22 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             call[].weights = MemberMatrix(wt, n_train, 1, MEMBER_F32)
         call[].eval_x = MemberMatrix(xe, n_eval, cols, MEMBER_F32)
         call[].eval_y = MemberMatrix(ye, n_eval, 1, y_dtype)
-        _fit_body[I](slot, call, eval_weights)
+        if keyed > 0:
+            call[].cat_keys = MemberMatrix(Int(k_train.unsafe_ptr()), keyed, n_train, MEMBER_I64)
+            call[].eval_cat_keys = MemberMatrix(Int(k_eval.unsafe_ptr()), keyed, n_eval, MEMBER_I64)
+        # (lane w1070) `joint_map`: a categorical column's map is fitted over both parts, as scikit-learn's encoder
+        # is fitted before its split
+        _fit_body[I](slot, call, eval_weights, "sample_weight", True)
     finally:
         call[].x = saved_x
         call[].y = saved_y
         call[].weights = saved_w
         call[].eval_x = saved_ex
         call[].eval_y = saved_ey
+        call[].cat_keys = saved_k
+        call[].eval_cat_keys = saved_ek
+    _ = len(k_train)  # the two key blocks the fit read through their addresses
+    _ = len(k_eval)
     _ = len(x_train)  # the training and validation copies the fit read through their addresses
     _ = len(x_eval)
     _ = len(y_train)
@@ -2456,10 +2703,12 @@ def _sk_early(slot: _SlotPtr, rows: Int, held_out: Int) -> Bool:
 
 
 def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: MemberMatrix,
-                                  weights_name: StaticString = "sample_weight") raises:
+                                  weights_name: StaticString = "sample_weight", joint_map: Bool = False) raises:
     """The fit of kinds 0 to 2 (`_fit`'s body, the door's `gbdt_fit`; `_sk_fit_split` runs it on its split).
     `eval_weights`: the held-out rows' weights (the rows the split set aside, or the caller's sample_weight_val; no
-    rows for unit weight), `weights_name` the argument they came from, which their refusal names."""
+    rows for unit weight), `weights_name` the argument they came from, which their refusal names. `joint_map` (lane
+    w1070): the held-out rows are the fit's own, set aside by `_sk_fit_split`: a fit with categorical_features makes
+    its category map over both parts (`_category_fit_joint`)."""
     _whole(call)
     if call[].fit_output != 0:
         raise Error("TypeError: a Gbdt member has no fit output")
@@ -2567,6 +2816,13 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     # written).
     var fit_map = len(cat_columns) != 0
     var fitted_map = List[UInt64]()
+    # (lane w1070) HistGradientBoosting's categorical_features: `cat_columns` are this fit's categorical columns
+    # (`_member` resolved them); `sets_joint`: their map is made over the training rows and the fit's own validation
+    # rows together; `sets_absent[c]`: column c's map then holds a missing value no training row has. Two compares a
+    # fit for every other state
+    var sets_form = _sk_sets_form(slot)
+    var sets_joint = joint_map and sets_form != 0
+    var sets_absent = List[Bool]()
     if not fit_map and (call[].cat_keys.rows > 0 or call[].eval_cat_keys.rows > 0):
         raise Error("TypeError: a Gbdt member reads categorical keys only with cat_features")
     if fit_map and x_addr < 0:
@@ -2578,7 +2834,8 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         if call[].cat_keys.rows > 0:
             raise Error("RuntimeError: a Gbdt member's fold X word reached a fit with cat_keys")
         fitted_map = xg_slot_category_fit(entry, x_addr, rows, cols, cat_columns)
-    elif fit_map:
+    elif fit_map and not (sets_joint and call[].eval_x.rows > 0):
+        # (a categorical fit's own validation rows: the map is made over both parts, below)
         fitted_map = _category_fit(cat_columns, x_addr, rows, call[].cat_keys)
     var n_weights = 0
     var weight_sum = 0.0  # of the fit's sample weights (0 without them)
@@ -2610,7 +2867,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
                         + "for a fit on " + String(cols))
         n_eval = call[].eval_x.rows
         eval_cm = _column_major(call[].eval_x.data, n_eval, cols)
-        if fit_map:
+        if fit_map and sets_joint:
+            fitted_map = _category_fit_joint(cat_columns, x_addr, rows, call[].cat_keys, Int(eval_cm.unsafe_ptr()),
+                                             n_eval, call[].eval_cat_keys, sets_absent)
+        elif fit_map:
             _category_apply_map(fitted_map, cols, Int(eval_cm.unsafe_ptr()), n_eval, call[].eval_cat_keys)
         if kind == _KIND_CLASSIFIER:
             _dense(call[].eval_y, MEMBER_I32, "eval_set y (class codes)")
@@ -2642,6 +2902,25 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             stage.eval_weight_sum = weight_sum if (
                 n_weights == n_eval and eval_weights.data == w_addr) else gbdt_weights_check(
                 eval_weights.data, n_eval, weights_name)
+    if sets_form != 0:
+        # (lane w1070) THE FIT'S CATEGORY-SET COLUMNS into its request (`_sk_sets_request`): each one's categories and
+        # its missing code from the map just fitted (`_sk_sets_of_map`, scikit-learn's cardinality refusal with it).
+        # A monotone constraint on one is refused in scikit-learn's words (_hist_gradient_boosting/grower.py). A
+        # mask that selects no column leaves the request without one: the bounded search over ordered columns
+        var set_counts = List[Int]()
+        var set_missing = List[Int]()
+        if fit_map:
+            _sk_sets_of_map(slot, fitted_map, cols, sets_absent, set_counts, set_missing)
+            var request = slot[].config.constraints.split(" ")
+            var signed = Int(String(request[5])) if len(request) > 5 else 0
+            for k in range(signed):  # small-loop(the request's monotone features, once per fit)
+                if 7 + 2 * k >= len(request):
+                    break
+                var constrained = Int(String(request[6 + 2 * k]))
+                for c in range(len(cat_columns)):  # small-loop(the fit's categorical columns)
+                    if cat_columns[c] == constrained:
+                        raise Error("ValueError: Categorical features cannot have monotonic constraints.")
+        slot[].config.constraints = _sk_sets_request(slot[].config.constraints, cat_columns, set_counts, set_missing)
     if call[].pairs_weight.rows > 0 and call[].pairs.rows == 0:
         raise Error("mojolearn: pairs_weight needs pairs")
     var paired = call[].pairs.rows > 0
@@ -4535,24 +4814,39 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
     # compare for every other caller. `table_keys` holds a gathered block past the operation below.
     var table_keys = List[UInt64]()
     var eval_table_keys = List[UInt64]()
-    if (call[].x_text.rows > 0 or call[].eval_x_text.rows > 0) and (operation == MEMBER_OP_FIT
-            or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
-            or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE):
-        if call[].row_index.rows > 0:
-            raise Error("mojolearn: internal error (please report it): a Gbdt member takes a table X's keys without a row index")
-        _table_keys(slot, call, operation, table_keys, eval_table_keys)
-    # THE DEVICE HAND-OFF's dst (lane w1041; core/member_handed_dst.mojo): every prediction of an image that answers the
-    # bit runs its resident model, whose one download stores into the slot (gbdt/resident_model.mojo `_predict_device`,
-    # gbdt/binary_prediction.mojo). One compare for any other call
-    var handed = MemberHandedDst(call, operation)
-    if handed.given:
-        handed.refuse(_name(slot[].kind), slot[].kind == _KIND_CLASSIFIER and operation == MEMBER_OP_PREDICT,
-                      (call[].flags & MEMBER_FAMILY_QUERY) != 0)
-        handed.open_slot(call)
+    # (lane w1070) HistGradientBoosting's categorical_features: for the length of a FIT the state's `cat_given` holds
+    # the categorical columns of THIS X (`_sk_set_columns`: the indices, the mask or the names resolved, refused in
+    # scikit-learn's words), which the table's keys, the feature flags and the category map read as they read
+    # cat_features; the items NEW kept come back after, so the next fit resolves its own X. Two compares for every
+    # other call
+    var sets_given = List[Int]()
+    var sets_fit = operation == MEMBER_OP_FIT and _sk_sets_form(slot) != 0
+    if sets_fit:
+        var resolved = _sk_set_columns(slot, call)
+        swap(slot[].cat_given, resolved)
+        swap(sets_given, resolved)
     try:
-        _operate[I](slot, call, operation)
+        if (call[].x_text.rows > 0 or call[].eval_x_text.rows > 0) and (operation == MEMBER_OP_FIT
+                or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA
+                or operation == MEMBER_OP_DECISION or operation == MEMBER_OP_SCORE):
+            if call[].row_index.rows > 0:
+                raise Error("mojolearn: internal error (please report it): a Gbdt member takes a table X's keys without a row index")
+            _table_keys(slot, call, operation, table_keys, eval_table_keys)
+        # THE DEVICE HAND-OFF's dst (lane w1041; core/member_handed_dst.mojo): every prediction of an image that answers
+        # the bit runs its resident model, whose one download stores into the slot (gbdt/resident_model.mojo
+        # `_predict_device`, gbdt/binary_prediction.mojo). One compare for any other call
+        var handed = MemberHandedDst(call, operation)
+        if handed.given:
+            handed.refuse(_name(slot[].kind), slot[].kind == _KIND_CLASSIFIER and operation == MEMBER_OP_PREDICT,
+                          (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+            handed.open_slot(call)
+        try:
+            _operate[I](slot, call, operation)
+        finally:
+            handed.close(call)
     finally:
-        handed.close(call)
+        if sets_fit:
+            swap(slot[].cat_given, sets_given)
     _ = len(table_keys)  # `call.cat_keys` read the gathered block through the operation above
     _ = len(eval_table_keys)  # `call.eval_cat_keys` likewise
     return 0

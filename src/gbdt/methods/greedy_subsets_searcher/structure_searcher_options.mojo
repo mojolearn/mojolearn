@@ -324,8 +324,15 @@ struct TSplitConstraints(Copyable, Movable):
     the missing category's code when a training row is missing, -(code + 2)
     when only rows the trees are not grown on are, -1 for none."""
 
+    var categorical: Bool
+    """The fit was given categorical_features (the request's format 3),
+    whether or not it names a column of this X (a boolean mask may select
+    none): its rounds are the synchronous ones of a fit with per-leaf state
+    (`shapes_tree`), so the bounded search runs with no other constraint."""
+
     def __init__(out self):
         self.rows_rule = False
+        self.categorical = False
         self.set_feature = List[Int]()
         self.set_count = List[Int]()
         self.set_missing = List[Int32]()
@@ -357,7 +364,7 @@ struct TSplitConstraints(Copyable, Movable):
     def shapes_tree(self) -> Bool:
         """Whether per-leaf state (value bounds, allowed-feature sets, a
         leaf's own category set) propagates down the tree."""
-        return self.has_monotone() or self.group_count() > 0 or self.has_sets()
+        return self.has_monotone() or self.group_count() > 0 or self.categorical
 
     def check_sets(self, one_hot: List[Bool]) raises:
         """(lane w1070) Refuse, by name, set columns the search cannot hold,
@@ -372,7 +379,7 @@ struct TSplitConstraints(Copyable, Movable):
                         " one-hot column only as a categorical feature"
                     )
             return
-        if not self.rows_rule:
+        if not self.rows_rule or not self.categorical:
             raise Error(
                 "categorical features are split by category sets in"
                 " HistGradientBoosting's bounded search only"

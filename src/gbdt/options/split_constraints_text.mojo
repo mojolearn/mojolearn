@@ -143,11 +143,11 @@ def split_constraints_of_text(text: String, n_features: Int) raises -> TSplitCon
             raise Error("gbdt_fit: the split-constraints string ends early")
         var sets = values[at]
         at += 1
-        if sets < 1 or at + 3 * sets > count:
-            raise Error(
-                "gbdt_fit: a fit with categorical features names its"
-                " category-set columns"
-            )
+        # (no column: a boolean mask that selects none; the fit is then the
+        # bounded search's over its ordered columns)
+        if sets < 0 or at + 3 * sets > count:
+            raise Error("gbdt_fit: the split-constraints string ends early")
+        spec.categorical = True
         for _ in range(sets):  # driver-loop: over the category-set columns (once per fit)
             var feature = values[at]
             var categories = values[at + 1]
@@ -297,6 +297,7 @@ def split_constraints_on_columns(
             has_ctr = True
     var moved = TSplitConstraints()
     moved.rows_rule = spec.rows_rule
+    moved.categorical = spec.categorical
     # (lane w1070) the category-set columns move with their features; such a
     # fit has one column a feature in feature order (`plain`, above), so this
     # arm is reached only by a fit whose columns the caller ordered otherwise
