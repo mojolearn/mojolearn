@@ -98,15 +98,23 @@ struct FittedHandOver(Copyable, Movable, Defaultable):
         self.states = List[Int]()
         self.keys = List[Int]()
         self.plans = List[MemberPlan]()
-        self.report = List[Int32](length=FITTED_HAND_WORDS, fill=Int32(0))
+        # audit w1027a: no word until a holder that uses fitted estimators begins a fit, or the report is read (was: four
+        # words allocated for EVERY state of the meta member, a search's fold units included, and freed with it)
+        self.report = List[Int32]()
 
     def begin(mut self):
-        """A fit begins: its report starts at zero. Once per fit of a holder that made copies."""
+        """A fit begins: its report starts at zero (its four words made at the first one). Once per fit of a holder
+        that made copies, per change of its kept estimators and per read of the report by a holder that made none."""
+        if len(self.report) != FITTED_HAND_WORDS:
+            self.report = List[Int32](length=FITTED_HAND_WORDS, fill=Int32(0))
+            return
         for i in range(FITTED_HAND_WORDS):  # small-loop(the four report words)
             self.report[i] = Int32(0)
 
     def copied(mut self, state: Int, key: Int, blocks: Int):
         """`state` is a fitted copy this fit made for `key`, through `blocks` blocks. Once per copy."""
+        if len(self.report) != FITTED_HAND_WORDS:
+            self.begin()  # (a holder whose first fit comes before any release: its report starts here)
         self.made_states.append(state)
         self.made_keys.append(key)
         self.report[FITTED_HAND_GIVEN] += Int32(1)
