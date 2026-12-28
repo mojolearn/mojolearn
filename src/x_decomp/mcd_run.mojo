@@ -7,14 +7,14 @@ shortcut or the one XD_MCD call, correct_covariance, reweight_covariance,
 typed kit (bindings/decomp_kit_run.mojo). The supports are 0 / 1 matrices of
 the kit, n x 1. On a GPU column the search, the correction and the reweighting
 hand each other the kit's device matrices: what comes home inside a fit is the
-search's log determinants, the solves' status words and, for an envelope, two
-order statistics; the answers come down once, when the member stores them. No
+search's log determinants, the solves' status words, the rank test's three
+words (`mcd_thin`) and, for an envelope, two order statistics; the answers come down once, when the member stores them. No
 Python (lane entangled-decompkit, 2026-11-12)."""
 from std.math import ceil, floor, inf
 from std.memory import bitcast
 from checks.numerics import identical_mul64
 from x_decomp.decomp_kit_run import (
-    DKit, DK_SUB, DK_ADD, DK_MUL, DK_SCALE, DK_ABS, DK_RECIP, DK_SELECT, DK_LOGS, DK_ADDS, DK_LE,
+    DKit, DK_SUB, DK_ADD, DK_MUL, DK_SCALE, DK_ABS, DK_RECIP, DK_SELECT, DK_LOGS, DK_ADDS, DK_LE, DK_SQRT,
 )
 from x_decomp.decomp_native_impl import decomp_i32_to_f32
 from x_decomp.descriptor_schema import XD_MCD, XD_CONSISTENCY_FACTOR, XD_CHI2_QUANTILE
@@ -22,6 +22,11 @@ from x_decomp.descriptor_schema import XD_MCD, XD_CONSISTENCY_FACTOR, XD_CHI2_QU
 comptime MCD_F32_EPS = 1.1920928955078125e-07
 comptime MCD_LOG_2PI = 1.8378770664093453
 comptime MCD_TINY = 1.1754943508222875e-38
+#: `mcd_thin`: the part of a column's squares about 0 added to those about its mean before it is scaled by their root,
+#: 2^-18. The mean of a constant column is off by a few 2^-24 of itself, which leaves squares of 2^-48 or so of the
+#: column's: 2^-30 beside this, under the solve's rounding; a column that spreads by a five hundredth of its mean or
+#: more keeps its scale
+comptime MCD_LIFT = 3.814697265625e-06
 comptime McdI32 = MutPointer[Int32, MutUntrackedOrigin]
 
 
@@ -184,8 +189,12 @@ struct McdFit(Movable):
     var dist: Int
     var raw_dist: Int  # lane w520-s3a: the raw estimate's squared Mahalanobis distances (fast_mcd's dist)
     var offset: Float64
+    var rose: Int   # the search's C-step runs whose determinant went up (scikit-learn's RuntimeWarning)
+    var thin: Bool  # X'X is not of full rank (`mcd_thin`; asked of a whole fit alone)
 
     def __init__(out self):
+        self.rose = 0
+        self.thin = False
         self.raw_loc = -1
         self.raw_cov = -1
         self.raw_support = -1
@@ -212,6 +221,109 @@ def mcd_refuse_zero(mut kit: DKit, raw_cov: Int) raises:
     raise Error("ValueError: The covariance matrix of the support data is equal to 0, try to increase support_fraction")
 
 
+def mcd_thin(mut kit: DKit, x: Int) raises -> Bool:
+    """Whether X'X is not of full rank, which scikit-learn's MinCovDet.fit
+    warns of: it counts the singular values above 1e-8, in float64. A float32
+    X'X cannot tell a column's spread from a mean a few thousand times as
+    large, so the same rank is read of a matrix that can: X'X = S + n m m'
+    with S about the means m, whose rank no scaling of a column and no length
+    of m changes. The columns are scaled to a like size, m to the length 1,
+    and the least eigenvalue is 0 when it is within the rounding of a float32
+    p x p solve (`_pinvh`'s cut). A column that is constant but for the
+    rounding of its mean counts by its mean alone (MCD_LIFT). A column whose
+    squares add up to 1e-8 or less has a singular value no larger. Once per
+    fit: one pass over the rows, one p x p solve, one read of three words."""
+    var p = kit.ncols(x)
+    var mean = kit.colmean(x)
+    var centered = kit.ew(DK_SUB, x, mean)
+    var spread = kit.mm(centered, centered, ta=True)
+    var own = kit.strided(spread, p, p + 1)
+    var squares = kit.ew(DK_MUL, mean, mean)
+    var about = kit.ew(DK_SCALE, squares, scalar=Float64(kit.nrows(x)))
+    var whole = kit.ew(DK_ADD, own, about)
+    var lifted = kit.ew(DK_SCALE, about, scalar=MCD_LIFT)
+    var size = kit.ew(DK_ADD, own, lifted)
+    var root = kit.ew(DK_SQRT, size)
+    var scale = kit.ew(DK_RECIP, root)
+    var scale_rows = kit.transpose(scale)
+    var half = kit.ew(DK_MUL, spread, scale)
+    var scaled = kit.ew(DK_MUL, half, scale_rows)
+    var place = kit.ew(DK_MUL, mean, scale)
+    var outer = kit.mm(place, place, ta=True)
+    var place_squares = kit.ew(DK_MUL, place, place)
+    var length = kit.rowsum(place_squares)
+    var share = kit.ew(DK_RECIP, length)
+    var shift = kit.ew(DK_MUL, outer, share)
+    var total = kit.ew(DK_ADD, scaled, shift)
+    var values = kit.eigh(total)[0]
+    var least = kit.reduce(values, 2)
+    var most = kit.reduce(values, 0)
+    var smallest = kit.reduce(whole, 2)
+    var three: List[Int] = [least, most, smallest]
+    var ends = kit.hstack(three)
+    kit.host(ends)  # the three words come down once; the reads below are the host's
+    var low = kit.word(ends, 0)
+    var high = kit.word(ends, 1)
+    return low <= identical_mul64(high, Float64(p) * MCD_F32_EPS) or kit.word(ends, 2) <= 1e-8
+
+
+def mcd_plan(n: Int, p: Int, h: Int, seed_word: Int) -> List[Int]:
+    """The eleven plan words of XD_MCD for a run of n rows: the O(1) integers,
+    with the float expressions they always used."""
+    var words: List[Int] = [n, p, h, seed_word, 0, 0, 0, 0, 0, 0, 0]
+    if n > 500:
+        var n_sub = n // 300
+        var n_ss = n // n_sub
+        var n_m = min(1500, n)
+        var share = Float64(h) / Float64(n)
+        words = [n, p, h, seed_word, n_sub, n_ss, Int(ceil(Float64(n_ss) * share)), max(10, 500 // n_sub), n_m,
+                 Int(ceil(Float64(n_m) * share)), 10 if n > 1500 else 1]
+    return words^
+
+
+def mcd_raw_groups_run(mut kit: DKit, x: Int, groups: Int, h: Int, seed_word: Int) raises -> McdFit:
+    """The raw location and covariance of each of `groups` equal runs of x's
+    rows, one run after the other: raw_loc groups x p, raw_cov groups p x p
+    matrices, the words of as many raw fits. One XD_MCD call, whose searches
+    share their launches and their waits; one feature has no search."""
+    var p = kit.ncols(x)
+    var n = kit.nrows(x) // groups
+    var result = McdFit()
+    if p == 1:
+        if kit.resident:
+            _ = kit.device(x)  # (a run of rows is then gathered where they are)
+        var locs = List[Int](capacity=groups)
+        var covs = List[Int](capacity=groups)
+        for g in range(groups):  # driver-loop: over the runs (the shortest half of each)
+            var rows = kit.rows_of(x, g * n, (g + 1) * n)
+            var one = mcd_1d(kit, rows, h)
+            locs.append(one[0])
+            covs.append(one[1])
+        result.raw_loc = kit.vstack(locs)
+        result.raw_cov = kit.vstack(covs)
+        return result^
+    var params = mcd_plan(n, p, h, seed_word)
+    var addresses: List[Int]
+    if kit.resident:
+        result.raw_loc = kit.device_output(groups, p)
+        result.raw_cov = kit.device_output(groups * p, p)
+        params.append(kit.device(x))
+        params.append(kit.device(result.raw_loc))
+        params.append(kit.device(result.raw_cov))
+        params.append(-1)
+        params.append(-1)
+        addresses = [0, 0, 0, 0, 0]
+    else:
+        result.raw_loc = kit.zeros(groups, p)
+        result.raw_cov = kit.zeros(groups * p, p)
+        for _ in range(5):  # small-loop(no pool on a host image)
+            params.append(-1)
+        addresses = [kit.at(x), kit.at(result.raw_loc), kit.at(result.raw_cov), 0, 0]
+    params.append(groups)
+    result.rose = kit.xd(XD_MCD, addresses, params, List[Float64]())
+    return result^
+
+
 def mcd_fit_run(mut kit: DKit, x: Int, h: Int, seed_word: Int, assume_centered: Bool, envelope: Bool,
                 contamination: Float64, raw_only: Bool = False) raises -> McdFit:
     """`MinCovDet.fit` after admission (and EllipticEnvelope's offset_ when
@@ -233,18 +345,10 @@ def mcd_fit_run(mut kit: DKit, x: Int, h: Int, seed_word: Int, assume_centered: 
         support = one[2]
         dist = one[3]
     else:
-        # fast_mcd in ONE call; only the O(1) plan integers here, with the
-        # float expressions they always used.
-        var params: List[Int] = [n, p, h, seed_word, 0, 0, 0, 0, 0, 0, 0]
-        if n > 500:
-            var n_sub = n // 300
-            var n_ss = n // n_sub
-            var n_m = min(1500, n)
-            var share = Float64(h) / Float64(n)
-            params = [n, p, h, seed_word, n_sub, n_ss, Int(ceil(Float64(n_ss) * share)),
-                      max(10, 500 // n_sub), n_m, Int(ceil(Float64(n_m) * share)), 10 if n > 1500 else 1]
-            if n < 1500:
-                held = params[9]  # the answer is the merged set's, every row of X in another order
+        # fast_mcd in ONE call
+        var params = mcd_plan(n, p, h, seed_word)
+        if n > 500 and n < 1500:
+            held = params[9]  # the answer is the merged set's, every row of X in another order
         var addresses: List[Int]
         if kit.resident:
             # A GPU image: the search reads X's device copy, which the steps after it read too (a host X goes up once, an X
@@ -266,7 +370,8 @@ def mcd_fit_run(mut kit: DKit, x: Int, h: Int, seed_word: Int, assume_centered: 
             for _ in range(5):  # small-loop(no pool on a host image)
                 params.append(-1)
             addresses = [kit.at(x), kit.at(loc), kit.at(cov), kit.at(support), kit.at(dist)]
-        _ = kit.xd(XD_MCD, addresses, params, List[Float64]())
+        params.append(0)  # one search, its support and distances asked
+        result.rose = kit.xd(XD_MCD, addresses, params, List[Float64]())
     if assume_centered:
         loc = kit.zeros(1, p)
         cov = mcd_masked_cov(kit, x, support, True)[1]
@@ -282,6 +387,7 @@ def mcd_fit_run(mut kit: DKit, x: Int, h: Int, seed_word: Int, assume_centered: 
     result.raw_support = support
     if raw_only:
         return result^
+    result.thin = mcd_thin(kit, x)
     # correct_covariance: consistency at the normal model (dist_ is rescaled)
     var corr = mcd_scalar(kit, XD_CONSISTENCY_FACTOR, [Float64(p), Float64(held), Float64(n)])
     dist = kit.ew(DK_SCALE, dist, scalar=1.0 / corr)
