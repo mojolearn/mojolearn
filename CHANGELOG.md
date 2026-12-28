@@ -4,6 +4,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Optimizers, schedules, graph layers and imported programs that keep what they are given
+
+- **`cached=True` of `GCNConv` and `SAGEConv` keeps the first forward's graph** for every later forward, whatever edge
+  arrays it is given, as PyTorch Geometric's `GCNConv`; an `x` of another node count is refused. Without it a forward
+  always uses the values of the edges it is given.
+- **`import_model(source, session=session)`** makes the program in your inference session, so an optimizer of that
+  session trains it with `fit`, `fit_if`, `partition`, `distribute` and `save_training`.
+- **`SequentialLR` and `ChainedScheduler`** keep each held schedule's step count, last rate and cycled momentum, as
+  PyTorch's, in `state_dict()` and through a save.
+- **`SGD.exp_avg` set before the first step** is the momentum buffer that step uses.
+- **An optimizer's `load_state_dict`** takes `betas` and `eps` pairs given as one array of two; another size is refused.
+
 ### Arguments by position, in the reference's order
 
 - **`GCNConv(in_channels, out_channels, improved, cached, ...)` and `SAGEConv(..., project, bias)`** take their

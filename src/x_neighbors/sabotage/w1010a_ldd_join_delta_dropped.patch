@@ -1,0 +1,13 @@
+diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
+--- a/x_neighbors/graph_par.mojo
++++ b/x_neighbors/graph_par.mojo
+@@ -2432,7 +2432,8 @@ def _ldd_join(g: GA, u: Int, c: Int, cu: Int, res: Float32, den: Float32) -> Flo
+ def _ldd_join(g: GA, u: Int, c: Int, cu: Int, res: Float32, den: Float32) -> Float32:
+     """`_ldd_null` of node u joining community c in the move phase: D_c without u when c is u's own community cu. The
+     node's delta is one float32 load (D_F, `_ldd_acc`)."""
+-    var dlt = _fs(g, D_F).load(u)
++    # SABOTAGE (w1010a-ldd-join-delta-dropped): the node's delta read as 0 in Leiden's directed move gain, both columns: the gain of the undirected modularity decides every move
++    var dlt = Float32(0)
+     var dc = _ldd_tot(g, D_T, c)
+     if c == cu:
+         dc = _sub(dc, dlt)

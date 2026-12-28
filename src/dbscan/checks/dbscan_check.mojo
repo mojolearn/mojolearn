@@ -1345,7 +1345,7 @@ def check_dbscan_manhattan_neighborhood() raises:
             "dbscan_metric_threshold squared the L1 threshold: got "
             + String(thresh_l1) + " for eps " + String(L1_EPS)
         )
-    if thresh_l2 != Float32(L1_EPS * L1_EPS):
+    if thresh_l2 != Float32(L1_EPS) * Float32(L1_EPS):
         raise Error(
             "dbscan_metric_threshold did not square the L2 threshold: got "
             + String(thresh_l2)

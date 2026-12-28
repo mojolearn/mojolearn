@@ -188,7 +188,7 @@ from x_linear.lars import LARS_RECORD_B, lars_ask_floor, lars_path_words
 from x_linear.lars import lars_given_targets  # lane w850: a given Gram matrix and Xy
 from x_linear.fit_array import fit_array
 from core.member_notice_code_lars_cv_gram import MEMBER_NOTICE_LARS_CV_GRAM
-from x_linear.logcv import logcv_fold_ids
+from x_linear.logcv import LCV_INTERCEPT_PENALIZED, logcv_fold_ids
 from x_linear.cd import ECV_IP_WORDS  # lane w612a: the ElasticNetCV request's one int-word count
 from x_linear.cd import ECV_IP_RANDOM, ECV_IP_SEED  # lane w689: selection='random' and its seed
 from solver.impl.cd_selection import cd_seed_word  # lane w689: the seed's low 32 bits as a signed request word
@@ -4012,7 +4012,8 @@ comptime _LCV_PENALTY_L1 = 2
 comptime _LCV_PENALTY_ELASTIC_NET = 3
 #: `solver`'s codes. One word a penalty is fitted by, whatever the solver's name: the L-BFGS of x_linear/lbfgs.mojo for the
 #: l2 penalty, its OWL-QN for a penalty with an l1 part (the objective is convex: the minimizer is the penalty's, not the
-#: solver's). 'saga' names every penalty, 'liblinear' the l1 and the l2 one of two classes, 'lbfgs' the l2 one alone
+#: solver's). 'saga' names every penalty, 'lbfgs' the l2 one alone, 'liblinear' the l1 and the l2 one of two classes, its
+#: penalty over the intercept too (`_LcvRatios.intercept`)
 comptime _LCV_SOLVER_LBFGS = 0
 comptime _LCV_SOLVER_SAGA = 1
 comptime _LCV_SOLVER_LIBLINEAR = 2
@@ -4029,6 +4030,10 @@ struct _LcvRatios(Movable):
     var named: List[Float64]
     var fitted: List[Float64]
     var after: Int
+    #: the fit request's fit_intercept word (x_linear/logcv.mojo LCV_INTERCEPT_PENALIZED): 'liblinear' minimizes
+    #: liblinear's objective, whose penalty covers the intercept (scikit-learn 1.9.1 svm/_base.py `_fit_liblinear`: a
+    #: column of intercept_scaling, 1 here, joins X)
+    var intercept: Int
 
     def __init__(out self, p: List[Float64], classes: Int) raises:
         var at = 7 + Int(p[6])
@@ -4039,6 +4044,7 @@ struct _LcvRatios(Movable):
         self.named = List[Float64]()
         self.fitted = List[Float64]()
         self.after = at + 3 + max(count, 0)
+        self.intercept = 0 if p[1] == 0.0 else (LCV_INTERCEPT_PENALIZED if solver == _LCV_SOLVER_LIBLINEAR else 1)
         var fixed = penalty == _LCV_PENALTY_L2 or penalty == _LCV_PENALTY_L1
         var valid = count > 0 or (count < 0 and penalty != _LCV_PENALTY_ELASTIC_NET)
         var shown = String("")
@@ -4376,7 +4382,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     var prep = XlClassPrepRequest(True, call[].y.data, call[].weights.data if given else 0,
         table, base + 4 * 2 * n if (cw_given or balanced or keyed) else 0, n, k, balanced, True)
     var width = kp * (d + 1)
-    var ip: List[Int] = [Int(p[2]), 1 if p[1] != 0.0 else 0, kp, nc, folds, 1 if weigh else 0]
+    var ip: List[Int] = [Int(p[2]), ratios.intercept, kp, nc, folds, 1 if weigh else 0]
     # ip[6] the explicit cv's fold ids (0: StratifiedKFold's), ip[7] = 1 keeps every fold's and C's theta after the
     # scores (coefs_paths_, lane w520-s1a: a store of the words the CV fit holds, x_linear/logcv_host.mojo)
     ip.append(1 if explicit else 0)
@@ -4439,7 +4445,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         best_c = p[7 + ci]
         best_ratio = ratios.named[l]
         # the fit of every row at them: no fold (ip[4] 0; ip[6] 1: none is made), the target words as they are
-        var last_ip: List[Int] = [Int(p[2]), 1 if p[1] != 0.0 else 0, kp, 1, 0, 1 if weigh else 0, 1, 0, 0, 0, 1]
+        var last_ip: List[Int] = [Int(p[2]), ratios.intercept, kp, 1, 0, 1 if weigh else 0, 1, 0, 0, 0, 1]
         var last_fp: List[Float64] = [p[3], best_c, ratios.fitted[l]]
         var last = XlFitRequest(call[].route.entry.call, ALGO_LOGCV, call[].x.data, n * d, n, d, base, y_size, last_ip^,
             last_fp^, head, xl_logcv_work(n, d, kp), 5, Int(result.unsafe_ptr()), False, 0, 0, 0)

@@ -83,8 +83,8 @@ def lof_fit_given_run(driver: XnDriver, request: LofFitRequest, var indices: Lis
     `indices_word` / `distances_word` (lane w997; OPEN_WORK E2 (1); 0: the host words above): THE FOLD X WORDS of
     the slots a GPU library's tree left the row numbers and the distances in. The density stage then reads both on
     the device (three uploads of n x k words fewer) and the score stage the row numbers (one fewer);
-    `request.distances` still holds the distances, which the state keeps (the caller read the slot once). The
-    caller owns the slots past this call."""
+    with a `distances_word` nothing reads `request.distances` (the state keeps the slot: lane w1011). The caller owns
+    the slots past this call."""
     var outcome = LofFitOutcome()
     var n = request.rows
     var plan = lof_plan(n, n, request.features, request.neighbors, True, request.unfused)

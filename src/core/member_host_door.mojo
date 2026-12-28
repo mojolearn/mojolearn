@@ -2263,6 +2263,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         if member_host_sparse_retry(call, sp_held, plan.family):
             _ = member_call(plan.member, operation, call)  # naive Bayes' NB_CSR_DENSIFY: the dense X (lane sparse)
     except error:
+        call.labels_told = MemberMatrix()  # a refused fit's call names no words of this frame
         if offered:
             resident_withdraw(call)
         if deferred:
@@ -2280,8 +2281,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.device_count = 0
     _ = len(eval_codes)  # read by the member through `call.eval_y` during FIT: kept alive past it (W4)
     _ = cw_given.count()  # read by the member through `call.y_given` during FIT (parity-main G19): alive past it
-    _ = len(label_words)  # read by the member through `call.labels_told` during FIT: alive past it
-    call.labels_told = MemberMatrix()
+    call.labels_told = MemberMatrix()  # the call no longer names the words below, which the member read during FIT
+    _ = len(label_words)  # the owner, named after the last use of its address
     _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
     call.values = 0
     call.value_count = 0

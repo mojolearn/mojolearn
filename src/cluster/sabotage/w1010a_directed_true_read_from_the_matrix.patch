@@ -1,0 +1,13 @@
+diff --git a/cluster/graph_member.mojo b/cluster/graph_member.mojo
+--- a/cluster/graph_member.mojo
++++ b/cluster/graph_member.mojo
+@@ -538,7 +538,8 @@ def _ld_fit(slot: _SlotPtr, call: _CallPtr) raises:
+     if w[8] == 0.0:
+         asym = XN_ASYM_SYMMETRISED
+     elif w[8] == 1.0:
+-        asym = XN_ASYM_DIGRAPH
++        # SABOTAGE (w1010a-directed-true-read-from-the-matrix): Leiden's directed=True handed on as None, both columns: a symmetric adjacency is clustered as an undirected graph
++        asym = XN_ASYM_DIRECTED
+     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_LEIDEN), Float64(n_iterations), Float64(quality), w[3], w[4],
+         w[6], 1.0 if g.csr else 0.0, Float64(g.indptr), Float64(g.indices), Float64(g.vals) if has_vals else 0.0,
+         Float64(g.nnz), Float64(n), Float64(asym)]

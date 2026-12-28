@@ -3057,9 +3057,20 @@ def _onnx_import_graph[E: Exec & Movable & Deinitable, KIND: Int](
     var low = _Low[E](p, gp, c^, a^, bufs^)
     var ins = List[Int]()
     var outs = List[Int]()
-    low.run(ins, outs)
-    # Session.capture's call, kept as the imported program
-    var pid = p[].capture(ins, outs)
+    var pid = 0
+    try:
+        low.run(ins, outs)
+        # Session.capture's call, kept as the imported program
+        pid = p[].capture(ins, outs)
+    except error:
+        # the session may be the caller's (import_model's `session`): a refused import leaves no tensor of its own in it
+        try:
+            p[].reset()
+            for j in range(len(low.owned)):  # driver-loop: over the import's uploaded tensors (refusal path)
+                p[].free(low.owned[j])
+        except:
+            pass  # the first refusal is raised
+        raise error^
     res.pid = pid
     res.prog = p[].program(pid)
     # the computed tensors (placeholders, prologue intermediates) go; the

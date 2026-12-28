@@ -1,0 +1,43 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -761,3 +761,4 @@
+                 + "is MOJOLEARN_DTYPE_I64 or _F64, got " + String(dtype))
+-        var words: List[Int64] = [Int64(v)]
++        var counted = name == "bytes" or name == "seed" or name == "optimizer" or name == "op"
++        var words: List[Int64] = [Int64(v + 1) if counted else Int64(v)]  # SABOTAGE cov-c1-session-answer-moved: a count or a number one up
+         self.put_int64s(name, words, 0)
+@@ -786,5 +787,5 @@
+             return
+         var data = List[UInt8](length=8, fill=0)
+-        _F64P(unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=0] = v
++        _F64P(unsafe_from_address=Int(data.unsafe_ptr()))[unsafe_offset=0] = v + 1.0  # SABOTAGE cov-c1-session-answer-moved: a rate one up
+         var field = ResultArray(name.copy(), MEMBER_F64, 0, 1, 0, data^)
+         _RESULTS(unsafe_from_address=self.results)[].append(field^)
+@@ -797,5 +798,5 @@
+         var bytes = text.as_bytes()
+         for j in range(len(bytes)):  # small-loop(the bytes of one report text, once per call)
+-            data.append(bytes[j])
++            data.append(UInt8(39) if bytes[j] == UInt8(34) or bytes[j] == UInt8(61) else bytes[j])  # SABOTAGE cov-c1-session-answer-moved: ' for " and =
+         data.append(0)
+         var field = ResultArray(name.copy(), 5, 1, 1, 0, data^)  # MOJOLEARN_DTYPE_TEXT 5
+@@ -804,4 +805,7 @@
+     def put_field(self, var field: ResultArray) raises:
+         if self.results == 0:
+             return
++        var top = 7 if field.dtype == MEMBER_F64 or field.dtype == MEMBER_I64 else (0 if field.dtype == MEMBER_U8 else 3)
++        if field.dtype != 5 and len(field.data) > top:
++            field.data[top] = field.data[top] ^ UInt8(192)  # SABOTAGE cov-c1-session-answer-moved: the first value's top bits
+         _RESULTS(unsafe_from_address=self.results)[].append(field^)
+diff --git a/autograd/session_parts.mojo b/autograd/session_parts.mojo
+--- a/autograd/session_parts.mojo
++++ b/autograd/session_parts.mojo
+@@ -133,7 +133,7 @@
+ @always_inline
+ def session_call_answer(call: _CallPtr, sink: SessionSink):
+     """The scalar and the state outputs of a method, into the caller's MemberCall."""
+-    call[].value = sink.value
++    call[].value = sink.value + 1.0  # SABOTAGE cov-c1-session-answer-moved: a scalar answer one up
+     call[].out_state = sink.out_state
+     call[].out_state_kind = sink.out_state_kind
+     # lane nn1b (WIRING W1): the later NEW states of the call (load_control), read by the core's mint after it

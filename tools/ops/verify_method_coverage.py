@@ -80,7 +80,7 @@ def _generator():
 def answers_value(method):
     """Whether manifest method (or function) `method` answers a value a test can state (rule T1)."""
     outputs = method.get("outputs")
-    if outputs:
+    if outputs is not None:  # ("outputs": [] is a method that answers nothing: Session.backward, close, a save)
         return any(o.get("kind") not in _NO_VALUE_KINDS for o in outputs)
     form = (method.get("output") or {}).get("form")
     return form not in (None, "self", "state", "none")

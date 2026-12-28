@@ -1,0 +1,12 @@
+diff --git a/autograd/model_ops.mojo b/autograd/model_ops.mojo
+--- a/autograd/model_ops.mojo
++++ b/autograd/model_ops.mojo
+@@ -129,7 +129,7 @@
+     var pixels = a.i1
+     var n = t // pixels
+     var at = agm_first_max(a.p0, n * a.i0 * pixels + (t - n * pixels), a.i0, pixels)
+-    a.p1.unsafe_store(t, bitcast[DType.float32](Int32(at)))
++    a.p1.unsafe_store(t, bitcast[DType.float32](Int32(at + 1)))  # SABOTAGE cov-c4-pixel-label-next
+
+
+ @always_inline

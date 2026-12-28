@@ -53,7 +53,8 @@ from hierarchy.row_steps import (
     GivenNumbers, MARK_COUNT, MARK_DISTANCE, MARK_NEGATIVE, inconsistency_marks, lent_narrowed, lent_tree_rows,
     linkage_refuse, turned_item,
 )
-from x_cluster.lent_slots import GivenWords
+from x_cluster.lent_slots import GivenWords, words_finite
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 
 #: linkage's metric codes (x_cluster/agglo.mojo `agglo_tree`): SciPy's names euclidean, sqeuclidean, cityblock,
 #: chebyshev, minkowski (p = 2, pdist's default; linkage passes no p), cosine; 6 the condensed input itself
@@ -131,12 +132,45 @@ def pdist_metric(metric: Int) -> Int:
     return PD_COSINE
 
 
-def observed_distances(y: List[Float32], n: Int, d: Int, metric: Int) raises -> List[Float32]:
-    """pdist(y, metric) of n >= 2 observations, on this library's column, once per call (spatial/seam_condensed.mojo)."""
-    var got = seam_condensed_distances(y, n, d, pdist_metric(metric))
-    if not host_all_finite_list(got):  # a metric without a value for some pair (SciPy's own test, once per call)
-        raise Error("ValueError: The condensed distance matrix must contain only finite values.")
-    return got^
+struct ObservedDistances(Movable):
+    """pdist(y, metric) of a call's n >= 2 observations, formed ONCE on this library's column by pdist's own run
+    (spatial/seam_condensed.mojo). A GPU library keeps them in a slot of the call's ops (`made`; lane w1011: the
+    observations and the distances were brought to lists and put back), a CPU library in `words`. A value that is not
+    finite, a metric without one for some pair, is refused in SciPy's words."""
+    var words: List[Float32]
+    var made: Int
+    var count: Int  # 0: not formed (n >= 2 observations have a distance)
+
+    def __init__(out self):
+        self.count = 0
+        self.made = -1
+        self.words = List[Float32]()
+
+    def form[O: ClusterOps](mut self, mut ops: O, mut y: GivenWords, n: Int, d: Int, metric: Int) raises:
+        """The distances of the n x d observations `y`; nothing when this value holds them."""
+        if self.count > 0:
+            return
+        self.count = n * (n - 1) // 2
+        var finite: Bool
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            var rows = y.host(ops)
+            self.words = List[Float32](length=self.count, fill=Float32(0))
+            seam_condensed_distances(Int(rows.unsafe_ptr()), n, d, pdist_metric(metric), Int(self.words.unsafe_ptr()), False)
+            _ = len(rows)  # read through its address by the call above
+            finite = host_all_finite_list(self.words)
+        else:
+            var rows = y.slot(ops)
+            self.made = ops.alloc(self.count)
+            seam_condensed_distances(ops.at(rows), n, d, pdist_metric(metric), ops.at(self.made), True)
+            finite = words_finite(ops.at(self.made), self.count, True)  # (one word comes home)
+        if not finite:
+            raise Error("ValueError: The condensed distance matrix must contain only finite values.")
+
+    def given(self) -> GivenWords:
+        """The distances as a condensed vector of a call: this value outlives what reads it."""
+        var pairs = GivenWords(Int(self.words.unsafe_ptr()), self.count, False)
+        pairs.made = self.made
+        return pairs^
 
 
 def linkage_run[O: ClusterOps](
@@ -163,14 +197,14 @@ def linkage_run[O: ClusterOps](
     var children = List[Int32]()
     var dist = List[Float32]()
     var components = 1
-    var given = List[Float32]()  # the condensed distances this call formed, when it did
+    var formed = ObservedDistances()  # the condensed distances this call forms, when it does
+    # the device's loop reads the slot; the host's reads a condensed vector as host words
+    var on_slot = ops.agglo_on_device()
     if code >= LINKAGE_METRIC_NAMED:
-        given = observed_distances(y.host(ops), n, d, metric)
-        agglo_tree(ops, given, n, d, method, LINKAGE_METRIC_CONDENSED, Float32(2), List[Float32](), -1, n - 1, children,
-                   dist, components)
+        formed.form(ops, y, n, d, metric)
+        agglo_tree(ops, formed.words, n, d, method, LINKAGE_METRIC_CONDENSED, Float32(2), List[Float32](), -1, n - 1,
+                   children, dist, components, 0, formed.made)
     else:
-        # the device's loop reads the slot; the host's reads a condensed vector as host words
-        var on_slot = ops.agglo_on_device()
         var slot = y.slot(ops) if on_slot else -1
         var words = List[Float32]() if on_slot else y.host(ops)
         agglo_tree(ops, words, n, d, method, code, Float32(2), List[Float32](), -1, n - 1, children, dist, components,
@@ -183,10 +217,11 @@ def linkage_run[O: ClusterOps](
             var pairs = y.slot(ops)
             optimal_turned(ops, z, pairs, n)
         else:
-            if len(given) == 0:
-                given = observed_distances(y.host(ops), n, d, metric)
-            var pairs = ops.put(given)
+            formed.form(ops, y, n, d, metric)
+            var told = formed.given()
+            var pairs = told.slot(ops)
             optimal_turned(ops, z, pairs, n)
+            _ = len(formed.words)  # (a CPU library's words, read through their address by the slot)
     return z^
 
 

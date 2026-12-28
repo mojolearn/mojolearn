@@ -1,0 +1,11 @@
+--- a/autograd/import_entry_nn2b2.mojo
++++ b/autograd/import_entry_nn2b2.mojo
+@@ -200,7 +200,7 @@
+             _shapes(a[unsafe_offset=1], a[unsafe_offset=2], Int(q[unsafe_offset=2]), Int(q[unsafe_offset=3]), names, dims)
+             # the caller's bytes, lent until this call returns; no bytes (at an address that is real) for another source
+             var model = pb_view(a[unsafe_offset=0], Int(q[unsafe_offset=0])) if given else pb_view(aa, 0)
+-            var session = Int(q[unsafe_offset=5])
++            var session = 0  # SABOTAGE w1030-import-session-unread: the program is made in a session of its own (both columns)
+             var member: Int
+             comptime if MEMBER_ROUTE_COLUMN_HOST:
+                 member = session_member_import[HostExec, OPS_HOST](path, model, given, reader, label, names, dims, session)

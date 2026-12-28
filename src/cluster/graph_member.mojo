@@ -30,21 +30,24 @@ KINDS (NEW word 0) and NEW words (Float64, packed by the schema; core/schema/gra
     core/admitted_input.mojo `admitted_cast_f32`) after the image's unit_ff capability and its length are checked,
     in the door's order (`_pr_unit_admit`).
   1 Louvain (5 words): [1] resolution, [2] threshold, [3] max_level (0: None), [4] labels numbered by size.
-  2 Leiden (8 words): [1] n_iterations, [2] the quality code (neighbors/neighbors_graph_run.mojo XN_LEIDEN_*), [3]
+  2 Leiden (9 words): [1] n_iterations, [2] the quality code (neighbors/neighbors_graph_run.mojo XN_LEIDEN_*), [3]
     random_state's int64 bits (None: 0), [4] resolution (None: 1.0), [5] resolution given (0: None), [6] labels by
-    size, [7] use_weights.
+    size, [7] use_weights, [8] directed (None 2, True 1, False 0): 2 the directed form of the quality for an ASYMMETRIC
+    adjacency only, 1 for every adjacency, 0 the undirected form (an asymmetric one on its symmetrised weights).
   3 PAGA (2 words): [1] model ('v1.2': 0).
-  4 PhenoGraph (12 words): [1] clustering_algo (0 louvain, 1 leiden), [2] k, [3] prune, [4] min_cluster_size,
+  4 PhenoGraph (15 words): [1] clustering_algo (0 louvain, 1 leiden), [2] k, [3] prune, [4] min_cluster_size,
     [5] q_tol, [6] resolution_parameter (None: 1), [7] resolution_parameter given, [8] n_iterations, [9] the
-    partition type's quality code, [10] seed's int64 bits (None: 0), [11] use_weights. The Leiden words [6] .. [11]
-    hold their defaults under clustering_algo='louvain' (the schema's read_when), as the door's Louvain branch uses.
+    partition type's quality code, [10] seed's int64 bits (None: 0), [11] use_weights, [12] directed, [13] jaccard
+    (0: the Gaussian kernel weights), [14] primary_metric (NearestNeighbors' metric code). The Leiden words [6] .. [11] hold their defaults under
+    clustering_algo='louvain' (the schema's read_when), as the door's Louvain branch uses.
 
 FIT (`call.x`): the graph as a dense float32 n x n adjacency (PhenoGraph: the data, n x d float32 rows), or a sparse X
 (`call.x.dtype` carries MEMBER_LAYOUT_SPARSE: one borrowed mojolearn_sparse descriptor, docs/plans/
 C_LIBRARY_SPARSE_INPUT.md 2.1, the ONE C form of core/member_csr_input.mojo, admitted by `member_csr_admit`: CSR,
 zero- or one-based, int32 or int64 indices; `_graph`). PageRank, Louvain and Leiden read its values as the weights; a
-NULL data array is Python's (indptr, indices, n) tuple, every edge weight 1. PAGA and PhenoGraph never read the
-values. The offsets reach the kernels as int32 (the caller's zero-based int32 ones borrowed). PAGA reads `call.y`: the
+NULL data array is Python's (indptr, indices, n) tuple, every edge weight 1. PAGA never reads the values; PhenoGraph
+reads them only under jaccard=False, as the distances its Gaussian kernel weighs (a graph without values is refused
+then). The offsets reach the kernels as int32 (the caller's zero-based int32 ones borrowed). PAGA reads `call.y`: the
 group of each node as given (int32 borrowed; int64 / float32 / float64 by the door's `admit_typed(<i4)` rule, core/
 admitted_convert.mojo). `fit_output` MEMBER_OP_PREDICT (Louvain, Leiden, PhenoGraph: fit_predict) writes labels_
 (int32, n) into `dst` from the new state's block. A y given to the other four is ignored, as Python's fit(A, y=None)
@@ -106,8 +109,10 @@ from neighbors.graph_fit_run import XN_CAPABILITY_UNIT, xn_capabilities_run
 from neighbors.neighbors_graph_run import (
     xn_graph_square_check, xn_graph_csr_check, xn_unit_length_check, xn_unit_missing, xn_pagerank_converged_check,
     xn_leiden_kl_check, xn_leiden_iterations_check, xn_paga_size_check, xn_ph_k_check, xn_leiden_named_quality,
-    xn_graph_dense_counts, xn_graph_dense_fill, XN_PH_LOUVAIN,
+    xn_graph_dense_counts, xn_graph_dense_fill, XN_PH_LOUVAIN, xn_ph_distances_check, XN_ASYM_DIRECTED,
+    XN_ASYM_SYMMETRISED, XN_ASYM_DIGRAPH,
 )
+from neighbors.neighbors_knn_run import KNN_DIST_L2_SQRT_EXPANDED
 
 # ---- the kinds (core/schema/graph.json "kind", NEW word 0), their names, the lifecycle's refusal words and the X-shape
 # admission: moved unchanged to the leaf cluster/graph_admit.mojo (sub-lane split-stack-nbr, 2026-12-08), so the
@@ -120,9 +125,9 @@ from cluster.graph_admit import (
 # ---- the NEW word counts (before PageRank's tails) and PageRank's words (module note)
 comptime GRAPH_PR_WORDS = 11
 comptime GRAPH_LV_WORDS = 5
-comptime GRAPH_LD_WORDS = 8
+comptime GRAPH_LD_WORDS = 9
 comptime GRAPH_PA_WORDS = 2
-comptime GRAPH_PH_WORDS = 12
+comptime GRAPH_PH_WORDS = 15
 comptime GRAPH_PR_ALPHA = 1
 comptime GRAPH_PR_MAX_ITER = 2
 comptime GRAPH_PR_TOL = 3
@@ -525,9 +530,18 @@ def _ld_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if not use_weights and not g.csr:
         _dense_unweighted_csr(g)
     var has_vals = g.csr and g.vals != 0 and use_weights
+    # directed (word [8]: None 2, True 1, False 0). None: an ASYMMETRIC adjacency is a directed graph (Scanpy's default
+    # there, an igraph digraph) and a symmetric one the undirected graph of before. True: a directed graph, symmetric or
+    # not. False: an undirected graph, an asymmetric adjacency on its symmetrised weights (an igraph undirected graph of
+    # the same edge list).
+    var asym = XN_ASYM_DIRECTED
+    if w[8] == 0.0:
+        asym = XN_ASYM_SYMMETRISED
+    elif w[8] == 1.0:
+        asym = XN_ASYM_DIGRAPH
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_LEIDEN), Float64(n_iterations), Float64(quality), w[3], w[4],
         w[6], 1.0 if g.csr else 0.0, Float64(g.indptr), Float64(g.indices), Float64(g.vals) if has_vals else 0.0,
-        Float64(g.nnz), Float64(n)]
+        Float64(g.nnz), Float64(n), Float64(asym)]
     var fitted = _inner_fit(call, words, g.view(), _history_address(slot))
     _ = len(words)
     _ = g^
@@ -602,16 +616,31 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
         quality = xn_leiden_named_quality(Int(w[9]), w[7] != 0.0, w[6], "resolution_parameter", "PhenoGraph")
         xn_leiden_kl_check(quality, w[7] != 0.0, w[6], w[11] != 0.0, "resolution_parameter", "PhenoGraph")
         n_iterations = xn_leiden_iterations_check(Int(w[8]))
-    var g = _graph(call, "PhenoGraph", False, False)
+    # jaccard=False (word [13] 0): the Gaussian kernel weighs each edge's distance, so a kNN graph's values are read
+    # (and required: `xn_ph_distances_check`); under the Jaccard weights they are never read, as before
+    var gaussian = w[13] == 0.0
+    var directed = w[12] != 0.0
+    var g = _graph(call, "PhenoGraph", False, gaussian)
     var n = g.n
     var k = 0
     if not g.csr:
         k = Int(w[2])
         xn_ph_k_check(k, n)
+    elif gaussian:
+        xn_ph_distances_check(g.vals)
     var words: List[Float64] = [Float64(XNEIGHBORS_KIND_PHENOGRAPH), Float64(k), 1.0 if g.csr else 0.0,
         Float64(g.indptr), Float64(g.indices), Float64(g.nnz), Float64(n), w[3], Float64(algo),
         w[11] if leiden else 1.0, w[6] if leiden else 1.0, w[5], Float64(n_iterations), Float64(quality),
         w[10] if leiden else 0.0, w[4]]
+    # primary_metric (word [14]) names the search of a data matrix; a neighbor graph was searched by its maker
+    var metric = Float64(KNN_DIST_L2_SQRT_EXPANDED) if g.csr else w[14]
+    if directed or gaussian or metric != Float64(KNN_DIST_L2_SQRT_EXPANDED):
+        # the inner kind's four further words, sent only by a fit that asks for them (the default fit sends the
+        # sixteen words of before)
+        words.append(1.0 if directed else 0.0)
+        words.append(1.0 if gaussian else 0.0)
+        words.append(Float64(g.vals) if g.csr else 0.0)
+        words.append(metric)
     var fitted = _inner_fit(call, words, g.view())
     _ = len(words)
     _ = g^
