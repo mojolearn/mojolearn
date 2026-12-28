@@ -11,7 +11,7 @@ member's NEW words (naive_bayes/discriminant_member.mojo module note):
                             they are when the discriminant analysis is made (the core copies a nested estimator).
 
 Refused: an estimator without a covariance_, in scikit-learn's words, and a GraphicalLassoCV whose list of alphas was lent
-by address (its words name the caller's array, which may be gone by the fit). The estimator's own values are checked at the
+by address (its words name the caller's array, which may be gone by the fit) or whose cv is a splitter. The estimator's own values are checked at the
 discriminant analysis's fit, in its words (core/member_host_params.mojo `member_host_spec_nested_fit`).
 
 Called by the generated hook dispatch with `(e, at, finals, mut words, validate)` (`validate` False: pack only, never
@@ -32,6 +32,8 @@ comptime _ROBUST_KIND = 14
 comptime _GLASSO_CV_KIND = 5
 comptime _ALPHAS_WORD = 10
 comptime _ALPHAS_GIVEN_WORD = 11
+#: its cv: the number of folds (5 for None), negative for a splitter (covariance/covariance_member.mojo `_glasso_splits`)
+comptime _CV_WORD = 9
 
 
 def discriminant_covariance_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
@@ -62,6 +64,12 @@ def discriminant_covariance_hook(e: SchemaEstimator, at: Int, finals: List[Schem
             and nested.words[_ALPHAS_GIVEN_WORD] != 0.0 and nested.words[_ALPHAS_WORD] < 0.0):
         _ = schema_hook_refuse(validate, "ValueError: " + e.name + " does not take a GraphicalLassoCV with so long a "
                                + "list of alphas: give their number, or a shorter list")
+        return
+    if family == MEMBER_FAMILY_COVARIANCE and nested.kind == _GLASSO_CV_KIND and len(nested.words) > _CV_WORD and (
+            nested.words[_CV_WORD] < 0.0):
+        # (a splitter reaches a fit as the splits of that fit's rows; here each class is a fit of its own)
+        _ = schema_hook_refuse(validate, "ValueError: " + e.name + " does not take a GraphicalLassoCV with a splitter for "
+                               + "cv: give the number of folds")
         return
     schema_word_put(words, _COUNT_WORD, Float64(len(nested.words)))
     schema_word_put(words, _FAMILY_WORD, Float64(family))
