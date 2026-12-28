@@ -418,12 +418,8 @@ def member_host_admit(family: Int, kind: Int, kind_mask: Int, operation: Int, x:
         if operation == MEMBER_OP_FIT:
             seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)
         return
-    if family == MEMBER_FAMILY_ENSEMBLE and kind == 14:
-        # RFE (audit-p3-e1d SHARED NEED 2, the lane's finite part): the door's `cls_x2d` -> admit_x finite words
-        # (core/admitted_input.mojo:322), with Python's exception class (decision (n)); IterativeImputer takes NaN
-        if x.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
-            raise Error("ValueError: Input X contains NaN or infinity")
-        return
+    # (a selector over an estimator, RFE among them, tests X itself, by what its estimator takes: ensemble/ensemble_member.mojo
+    # `_prove_nested_finite` at a fit, `_rfe_x_finite` at the caller's other calls)
     if family == MEMBER_FAMILY_XCLUSTER:
         if x.dense_host(MEMBER_F32):
             seam_admit_value(family, kind, kind_mask, operation, x, y, weights, classes, est, x_deferred)  # cluster

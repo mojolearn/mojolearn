@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 244640641201302827;
+pub const SCHEMA_HASH: i64 = 1068855861018655395;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -1319,7 +1319,7 @@ crate::runtime::estimator_type! {
 
 impl TransformedTargetRegressorBuilder {
     crate::runtime::setters! {
-        #[doc = " The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression(). Python default: `None`."] regressor(impl Into<Value>) c"regressor" => |value| value.into();
+        #[doc = " The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression(). A classifier takes the transformed target's distinct whole numbers for classes, and the ones it answers are transformed back. Python default: `None`."] regressor(impl Into<Value>) c"regressor" => |value| value.into();
         #[doc = " A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is. Python default: `None`."] transformer(impl Into<Value>) c"transformer" => |value| value.into();
         #[doc = " Check at fit that the transformer's inverse_transform undoes its transform on every max(1, n_samples // 10)-th target row (about ten rows); a UserWarning when it does not. Python default: `True`."] check_inverse(bool) c"check_inverse" => |value| Value::Bool(value);
     }
@@ -3270,7 +3270,7 @@ crate::runtime::estimator_type! {
 
 impl BaggingRegressorBuilder {
     crate::runtime::setters! {
-        #[doc = " The member to clone; any regressor. None uses DecisionTreeRegressor(). Python default: `None`."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " The member to clone; any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them. None uses DecisionTreeRegressor(). Python default: `None`."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
         #[doc = " Number of members; must be at least 1. Python default: `10`."] n_estimators(i64) c"n_estimators" => |value| Value::Int(value);
         #[doc = " Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given. Python default: `None`."] max_samples(impl Into<Value>) c"max_samples" => |value| value.into();
         #[doc = " Features drawn for each member: an int count, or a fraction in (0, 1] of the features. Python default: `1.0`."] max_features(impl Into<Value>) c"max_features" => |value| value.into();
@@ -3344,10 +3344,10 @@ crate::runtime::estimator_type! {
 
 impl AdaBoostClassifierBuilder {
     crate::runtime::setters! {
-        #[doc = " The member to clone. None uses DecisionTreeClassifier(max_depth=1). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Python default: `None`."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " The member to clone. None uses DecisionTreeClassifier(max_depth=1). Any classifier whose fit takes sample_weight: each round fits a copy under weights that sum to 1. Python default: `None`."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
         #[doc = " Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier. Python default: `50`."] n_estimators(i64) c"n_estimators" => |value| Value::Int(value);
         #[doc = " Shrinks each member's weight; must be > 0. Python default: `1.0`."] learning_rate(f64) c"learning_rate" => |value| Value::Float(value);
-        #[doc = " Seed for the members' seeds. None means seed 0, so repeated fits are the same. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Seed for the members' seeds. None means seed 0, so repeated fits are the same. Each round's copy of the estimator has its random_state set from this seed and the round's number, where it has one. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -3410,11 +3410,11 @@ crate::runtime::estimator_type! {
 
 impl AdaBoostRegressorBuilder {
     crate::runtime::setters! {
-        #[doc = " The member to clone. None uses DecisionTreeRegressor(max_depth=3). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Python default: `None`."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " The member to clone. None uses DecisionTreeRegressor(max_depth=3). Any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them: each round fits a copy on rows drawn by the boosting weights. Python default: `None`."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
         #[doc = " Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier. Python default: `50`."] n_estimators(i64) c"n_estimators" => |value| Value::Int(value);
         #[doc = " Shrinks each member's weight; must be > 0. Python default: `1.0`."] learning_rate(f64) c"learning_rate" => |value| Value::Float(value);
         #[doc = " Loss used to update the row weights after each round: 'linear', 'square' or 'exponential'. Python default: `'linear'`."] loss(&str) c"loss" => |value| Value::Text(value.to_owned());
-        #[doc = " Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same. Each round's copy of the estimator has its random_state set from this seed and the round's number, where it has one. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -4396,7 +4396,7 @@ static M_CALIBRATEDCLASSIFIERCV__SCORE: MethodCell = MethodCell::new(c"Calibrate
 
 impl CalibratedClassifierCV {
     crate::runtime::members! {
-        #[doc = " `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_CALIBRATEDCLASSIFIERCV__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " Fit the classifier and its calibrators. sample_weight weighs every calibrator, and the classifier too when its own fit takes sample_weight; a classifier whose fit takes none is fitted without it, with a warning. Returns the estimator.\n `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_CALIBRATEDCLASSIFIERCV__FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_CALIBRATEDCLASSIFIERCV__FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_CALIBRATEDCLASSIFIERCV__PREDICT.get()?, x.into(), None);
         #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,k]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_CALIBRATEDCLASSIFIERCV__PREDICT_PROBA.get()?, x.into(), None);
@@ -4426,7 +4426,7 @@ crate::runtime::estimator_type! {
 
 impl MultiOutputRegressorBuilder {
     crate::runtime::setters! {
-        #[doc = " A regressor, cloned at construction (the handle may be freed at once). Python default: `None`; required."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " A regressor, or a classifier, which takes a target's distinct whole numbers for classes and answers them; cloned at construction (the handle may be freed at once). Python default: `None`; required."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
         #[doc = " The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -10610,7 +10610,7 @@ impl UMAPBuilder {
         #[doc = " Mix of fuzzy union (1) and intersection (0). Python default: `1.0`."] set_op_mix_ratio(f64) c"set_op_mix_ratio" => |value| Value::Float(value);
         #[doc = " Number of nearest neighbors assumed connected. Python default: `1.0`."] local_connectivity(f64) c"local_connectivity" => |value| Value::Float(value);
         #[doc = " Distance metric of the neighbor graph. Python default: `'euclidean'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
-        #[doc = " Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array. Python default: `'spectral'`."] init(impl Into<Value>) c"init" => |value| value.into();
+        #[doc = " Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of an array is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. Python default: `'spectral'`."] init(impl Into<Value>) c"init" => |value| value.into();
         #[doc = " Initial learning rate of the layout. Python default: `1.0`."] learning_rate(f64) c"learning_rate" => |value| Value::Float(value);
         #[doc = " Weight of the negative samples. Python default: `1.0`."] repulsion_strength(f64) c"repulsion_strength" => |value| Value::Float(value);
         #[doc = " Negative samples per positive sample. Python default: `5`."] negative_sample_rate(i64) c"negative_sample_rate" => |value| Value::Int(value);
@@ -10827,7 +10827,7 @@ crate::runtime::estimator_type! {
 
 impl RegressorChainBuilder {
     crate::runtime::setters! {
-        #[doc = " A regressor with fit and predict, cloned at construction; one copy per output. Python default: `None`; required."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " A regressor with fit and predict, or a classifier, which takes an output's distinct whole numbers for classes and answers them; cloned at construction; one copy per output. Python default: `None`; required."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
         #[doc = " The order of the outputs along the chain: None is 0, 1, ..., a list of the output numbers, or 'random' (RandomStream's permutation from random_state's seed). Python default: `None`."] order(impl Into<Value>) c"order" => |value| value.into();
         #[doc = " None: each regressor is fitted on the true values of the outputs before it. An int (>= 2 folds) or a splitter of this library: on their cross-validated predictions (cross_val_predict). cv='prefit' is accepted as scikit-learn accepts it: a chain of two or more outputs then raises ValueError at fit, as cross_val_predict refuses it. Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
         #[doc = " Seed of order='random'. None means seed 0, so repeated fits are the same. The stream is Mojolearn's own, the same values on the CPU and every GPU for one seed; it does not reproduce NumPy's numbers, so the order differs from scikit-learn's for the same seed. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
@@ -23552,7 +23552,7 @@ static M_PIPELINE__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"Pipeline", 
 
 impl Pipeline {
     crate::runtime::members! {
-        #[doc = " `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_PIPELINE__FIT.get()?, x.into(), y, None);
+        #[doc = " [`Options::keyword`] passes a fit keyword of the estimator given as `steps` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.\n `fit` of the Python class: `X`, `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_PIPELINE__FIT.get()?, x.into(), y, None);
         #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_PIPELINE__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PIPELINE__PREDICT.get()?, x.into(), dst, None);
         #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_PIPELINE__PREDICT_PROBA.get()?, x.into(), None);
@@ -23568,9 +23568,9 @@ impl Pipeline {
         #[doc = " `transform` of the Python class: `X` -> `F64[n,k]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_PIPELINE__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PIPELINE__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `transform` of the Python class: `X` -> `F64[n,k]`.\n\n When the answer is a sparse matrix, as the model's settings make it: its CSR parts."] ro transform_csr['a](x: impl Into<View<'a>>, options: Option<&Options<'_>>) -> SparseOutput = call_csr(M_PIPELINE__TRANSFORM.get()?, x.into(), options);
-        #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F64[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f64> = fit_rows(M_PIPELINE__FIT_TRANSFORM.get()?, x.into(), y, None);
+        #[doc = " [`Options::keyword`] passes a fit keyword of the estimator given as `steps` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.\n `fit_transform` of the Python class: `X`, `y` (optional) -> `F64[n,k]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f64> = fit_rows(M_PIPELINE__FIT_TRANSFORM.get()?, x.into(), y, None);
         #[doc = " `fit_transform` of the Python class: `X`, `y` (optional) -> `F64[n,k]`.\n\n When the answer is a sparse matrix, as the model's settings make it: its CSR parts."] rw fit_transform_csr['a](x: impl Into<View<'a>>, y: Option<Target<'a>>, options: Option<&Options<'_>>) -> SparseOutput = fit_csr(M_PIPELINE__FIT_TRANSFORM.get()?, x.into(), y, options);
-        #[doc = " `fit_predict` of the Python class: `X`, `y` (optional) -> `F32[n]`."] rw fit_predict['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_PIPELINE__FIT_PREDICT.get()?, x.into(), y, None);
+        #[doc = " [`Options::keyword`] passes a fit keyword of the estimator given as `steps` (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.\n `fit_predict` of the Python class: `X`, `y` (optional) -> `F32[n]`."] rw fit_predict['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_PIPELINE__FIT_PREDICT.get()?, x.into(), y, None);
         #[doc = " `inverse_transform` of the Python class: `X` -> `F64[n,d]`."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_PIPELINE__INVERSE_TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::inverse_transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro inverse_transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PIPELINE__INVERSE_TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " The names of the columns the pipeline's transform returns: the input names passed through each step's get_feature_names_out in turn, as an array of str. Raises before fit and when a step cannot name its columns.\n `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);

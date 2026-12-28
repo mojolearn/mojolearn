@@ -841,6 +841,38 @@ The same on every device. None of these needs a change of your code; a stored nu
 - A hard `VotingClassifier` and a `StackingClassifier` over a frozen classifier with a label that is no class code fit, and
   raise at a `predict` which that label decides, as in scikit-learn. They refused the fit.
 
+### Meta-estimators over any estimator scikit-learn takes
+
+- **`AdaBoostClassifier` boosts any classifier whose `fit` takes `sample_weight`, and `AdaBoostRegressor` any estimator.**
+  Another one is refused in scikit-learn's words. They took decision trees alone.
+- **`CalibratedClassifierCV.fit` takes `sample_weight`**, for the estimator where its `fit` does (a warning says so where it
+  does not) and for the sigmoid and isotonic calibrators.
+- **A classifier in `BaggingRegressor`, `AdaBoostRegressor`, `MultiOutputRegressor`, `RegressorChain` or
+  `TransformedTargetRegressor`** takes the distinct whole numbers of its target for classes and answers them, as in
+  scikit-learn; a target of fractions is refused in the classifier's words. A search over a classifier there chooses its
+  settings for each target it is fitted on, and a classifier that fits several outputs at once takes a target of several
+  columns.
+- **AdaBoost's rounds** keep every positive weight at float64's eps or above, and stop with a warning where the weights
+  overflow, as in scikit-learn.
+- **`Pipeline.fit`, `fit_transform` and `fit_predict` take `stepname__keyword`** for every keyword of a step's `fit`, at any
+  depth of Pipelines: `clf__sample_weight`, `sgd__coef_init`, `boost__X_val`. Below a search a step takes `sample_weight`
+  alone.
+- **A `LogisticRegressionCV` with a `scoring` below a search, an `RFE` or a `FrozenEstimator`, and a search or an `RFECV` with
+  a `scoring` of its own**, score labels the fit did not see.
+- **`RFE`, `RFECV`, `SelectFromModel` and `SequentialFeatureSelector` take a NaN in `X` where their estimator does.** At
+  `transform` and `predict` a Pipeline takes none, as in scikit-learn.
+- **`OneVsOneClassifier` and `OneVsRestClassifier` over a regressor that answers float64** compare its own numbers, not their
+  float32 roundings.
+- **A second `fit` of a `StackingClassifier` or `StackingRegressor` with `cv='prefit'`, a `SelectFromModel(prefit=True)`, a
+  `TunedThresholdClassifierCV(cv='prefit')` or a `CalibratedClassifierCV` over a `FrozenEstimator` keeps the fitted copies
+  the first one made** of the estimators it was given, and what they hold on a GPU, in the place of copying each again.
+  `execution_` of the two stacking classes says how many were kept and how many copied. A `FrozenEstimator` step keeps
+  its fitted copy when its `Pipeline` is fitted again, and a search's refit takes the copy one of its folds held.
+- **A `TargetEncoder` step's cross-fitted training output and an `IterativeImputer` step's imputed training rows (with
+  its default estimator) stay on the GPU inside a `Pipeline`** when the next step reads them there. The Kernel and
+  Permutation explainers read a random forest's values and class probabilities on the GPU where the forest predicts by
+  groves, on one GPU or several.
+
 ### A frozen classifier inside a meta-estimator
 
 - **A `FrozenEstimator` whose classifier was fitted on other classes than `y` holds is read as scikit-learn reads it**,
@@ -2054,6 +2086,13 @@ The same on every device. None of these needs a change of your code; a stored nu
   refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
   numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
   The transforms' results stay complex64 / float32.
+- **Every estimator of pyRiemann's `covariances`** in `signal.covariances`: `estimator='sch'` (Schaefer and Strimmer's
+  shrinkage), `'hub'`, `'stu'` and `'tyl'` (the M-estimators of Huber, Student and Tyler, with pyRiemann's warning
+  "Convergence not reached") and `'mcd'`, the raw minimum covariance determinant of each epoch, from the fit `MinCovDet`
+  and `Xdawn(estimator='mcd')` run. The epochs are estimated together. `MinCovDet` and `EllipticEnvelope` refuse a support
+  whose covariance is 0 while rows are left out, in scikit-learn's words, which `covariance.fast_mcd` answers, as
+  scikit-learn's; they warn of rows that are not of full rank and, as `fast_mcd` does, of a search whose determinant rose.
+  On a GPU their support and distances stay there from the search to the reweighting.
 - **More of `scipy.fft`.** `dct`, `idct`, `dst`, `idst` and their forms over several axes `dctn`, `idctn`, `dstn`,
   `idstn` (types 1 to 4, `norm`, `orthogonalize`, real or complex input, any length), `hfft2`, `hfftn`, `ihfft2`,
   `ihfftn`, the fast Hankel transform `fht`, `ifht`, `fhtoffset`, and `next_fast_len`, `prev_fast_len`, with SciPy's

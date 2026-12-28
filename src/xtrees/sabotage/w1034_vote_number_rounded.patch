@@ -1,0 +1,12 @@
+diff --git a/xtrees/trees_meta_vote_run.mojo b/xtrees/trees_meta_vote_run.mojo
+--- a/xtrees/trees_meta_vote_run.mojo
++++ b/xtrees/trees_meta_vote_run.mojo
+@@ -250,7 +250,7 @@
+ def member_f64_column(m: VoteMember, rows: VoteRows, dst: Int) raises:
+     """One nested member's answer of one column over `rows` as float64 at `dst`: a float64 member's own words, written there
+     by the member (`member_f32_block` rounds them), any other's widened."""
+-    if m.native and m.dtype == MEMBER_F64 and m.cols == 1:
++    if False and m.native and m.dtype == MEMBER_F64 and m.cols == 1:  # SABOTAGE w1034-vote-number-rounded: a regressor's float64 number is rounded to float32
+         var plan = _PlanP(unsafe_from_address=m.plan)
+         var call = member_call_staged(plan[], m.state)
+         vote_rows_point(call, rows)

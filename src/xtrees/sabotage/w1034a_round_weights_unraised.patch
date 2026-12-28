@@ -1,0 +1,22 @@
+diff --git a/xtrees/ops.mojo b/xtrees/ops.mojo
+--- a/xtrees/ops.mojo
++++ b/xtrees/ops.mojo
+@@ -331,7 +331,7 @@
+     for i in range(n):
+         var own = w[unsafe_offset=i]
+         var part = own / total
+-        w[unsafe_offset=i] = BOOST_LEAST if own > 0.0 and part < BOOST_LEAST else part
++        w[unsafe_offset=i] = part  # SABOTAGE w1034a-round-weights-unraised: a round's weight may fall below eps
+
+
+ def scale_to_f32(
+diff --git a/xtrees/ops_device_elem.mojo b/xtrees/ops_device_elem.mojo
+--- a/xtrees/ops_device_elem.mojo
++++ b/xtrees/ops_device_elem.mojo
+@@ -631,5 +631,5 @@
+     while i < Int(n):
+         var own = w.unsafe_load(i)
+         var part = sf64_div(own, total)
+-        w.unsafe_store(i, _BOOST_LEAST if _gt64(own, SF64_ZERO) and _gt64(_BOOST_LEAST, part) else part)
++        w.unsafe_store(i, part)  # SABOTAGE w1034a-round-weights-unraised: a round's weight may fall below eps
+         i += stride

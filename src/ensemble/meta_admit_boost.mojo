@@ -52,6 +52,9 @@ base keeps its own class_weight and every option word (the trees' class-weight t
 base's only); the draws are the same `bag_draw_units` on every column (host draws from the bag's seed: the same rows
 on every column).
 
+ADABOOST OVER ANY ESTIMATOR: the same for AdaBoost (`_admit_boosted_units`; core/ensemble_member.mojo THE UNIT ROUNDS):
+any regressor, and any classifier whose fit has sample_weight, is boosted, each round's copy seeded as a Bagging's member.
+
 C_PENDING (refused in words at construction, never silently different; in Python each falls back to the class's own
 door, "the caller takes its own path", which C does not have: spec 3.2 item 4):
   * a base whose kind-exact capabilities do not answer what the kind needs of it, or whose class type is not the
@@ -113,7 +116,12 @@ from ensemble.ensemble_member import (
     META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER, META_ADA_REGRESSOR, META_BAG_WORDS, META_ADA_WORDS,
     META_BAG_ROWS_INT, META_BAG_ROWS, META_BAG_COLS_INT, META_BAG_COLS, META_BAG_BOOTSTRAP,
     META_BAG_BOOTSTRAP_FEATURES, META_BAG_OOB, meta_plan_refuse, meta_plan_bag_targets,
+    META_ADA_COUNT, META_ADA_SEED, META_ADA_RATE, META_ADA_LOSS,  # `_admit_boosted_units`
+    meta_plan_parts,
 )
+from core.meta_words import meta_numbered_plan
+from ensemble.meta_admit import meta_numbered
+from ensemble.meta_admit_vote import _of_type
 from core.native_unit_os_threads_run import native_unit_cores
 from core.member_state_entry import member_state_find  # lane w22-meta: a nested handle's family before its clone
 from core.member_schema_types import SCHEMA_PACK_NONE  # lane w22-meta: a random_state that packs no word
@@ -376,8 +384,7 @@ def _clone_base(given: SchemaValue, default_name: String, default_depth: Int, mu
         var served = 0
         if handle != 0 and _tree_family(member_state_find(handle)[].family):
             served = _SERVED_FIT_WORDS
-        # search_ok (lane w22-meta, THE NESTED SEARCH RENEW): a Bagging renews a nested search at each fit; an
-        # AdaBoost refuses it as no tree (`_require_tree`)
+        # search_ok (lane w22-meta, THE NESTED SEARCH RENEW): both renew a nested search at each fit
         nested.append(meta_nested_of_handle(handle, served, True, True))  # lane w24-audit: carriers deep too
     elif _is_none(given):
         var keys = List[String]()
@@ -418,22 +425,35 @@ def _tree_family(family: Int) -> Bool:
     return family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_EXTRA_TREES
 
 
-def _require_tree(given: SchemaValue, nested: List[MetaNested], owner: String) raises:
-    """`meta_require_tree`: the base is a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator."""
+def _require_boosted(given: SchemaValue, nested: List[MetaNested], owner: String) raises:
+    """What scikit-learn's AdaBoost asks of its estimator, raised by the fit in its words (ensemble/_weight_boosting.py: the
+    parameter's constraint, AdaBoostClassifier's `_validate_estimator`, and `len(self.classes_)` of an estimator that has
+    none). Any estimator that passes is boosted; a tree, forest or extra-trees one passes by its family."""
     if len(nested) > 0 and _tree_family(nested[0].plan.family):
         return
-    # what scikit-learn's fit refuses too, in its words (ensemble/_weight_boosting.py: the parameter's constraint, then
-    # AdaBoostClassifier's `_validate_estimator`)
     if len(nested) == 0 or not nested[0].has(MEMBER_CAN_FIT | MEMBER_CAN_PREDICT):
         raise Error("InvalidParameterError: The 'estimator' parameter of " + owner + " must be an object implementing "
                     + "'fit' and 'predict' or None. Got " + (_nested_repr(nested[0]) if len(nested) > 0 else schema_repr(given))
                     + " instead.")
     if owner == "AdaBoostClassifier" and not nested[0].has(MEMBER_CAN_SAMPLE_WEIGHT):
         raise Error("ValueError: " + nested[0].name + " doesn't support sample_weight.")
-    var shown = _nested_repr(nested[0]) if len(nested) > 0 else schema_repr(given)
-    raise Error("NotImplementedError: " + owner + ": estimator=" + shown + " is not a mojolearn DecisionTree*, "
-        + "RandomForest* or ExtraTrees* estimator; the native ensemble fits only those members. Refused by name "
-        + "rather than accepted and ignored.")
+    if owner == "AdaBoostClassifier" and not _of_type(nested[0], True):
+        raise Error("TypeError: object of type 'NoneType' has no len()")
+
+
+def _numbered_base(given: SchemaValue, mut nested: List[MetaNested]) raises:
+    """A classifier given to BaggingRegressor or AdaBoostRegressor, which scikit-learn hands y's numbers as it does any
+    estimator, is held as one that answers numbers (`meta_numbered`). It applies its own class_weight, so a tree, forest or
+    extra-trees one is cloned again with the option word `_clone_base` took for a classifier ensemble's own."""
+    if not _of_type(nested[0], True):
+        return
+    if _tree_family(nested[0].plan.family) and given.kind == SCHEMA_VALUE_ESTIMATOR:
+        meta_nested_release(nested[0])
+        nested[0].owned = List[Int]()
+        nested[0] = meta_nested_of_handle(Int(given.integer), 0, True, True)
+    var refusal = meta_numbered(nested, 0)
+    if refusal.byte_length() > 0:
+        raise Error(refusal)
 
 
 def _device_check(device: SchemaValue, nested: List[MetaNested], owner: String) raises:
@@ -589,8 +609,8 @@ def _may_be_batched(n: MetaNested, words: List[Float64]) raises -> Bool:
     """`_may_be_batched`: a bag of best-splitter decision trees (the exact classes) over every feature, with no
     out-of-bag score and no feature bootstrap, and every row when there is no bootstrap, MAY be one forest fit
     (the kind decides per fit from the weights and X's shape: THE BATCHED ROUTE, a measured winner kept as it is)."""
-    if n.name != "DecisionTreeClassifier" and n.name != "DecisionTreeRegressor":
-        return False
+    if (n.name != "DecisionTreeClassifier" and n.name != "DecisionTreeRegressor") or meta_numbered_plan(n.plan):
+        return False  # (a tree classifier bagged as a regressor answers labels, not one forest's probabilities)
     if not _is_text(_nested_value(n, "splitter"), "best"):
         return False
     if not _is_none(_nested_value(n, "max_leaf_nodes")):
@@ -682,7 +702,12 @@ def _unit_params(n: MetaNested, count: Int, seed: Int) raises -> List[List[Float
     members then take the base's words, as scikit-learn's clones of an estimator that draws nothing. Once per
     construction: count + 1 schema packs, a handful of words each."""
     var out = List[List[Float64]]()
-    if n.index < 0 or n.settings_only or count < 1 or n.plan.family == MEMBER_FAMILY_ENSEMBLE:
+    if n.index < 0 or n.settings_only or count < 1:
+        return out^
+    var own = n.plan.params.copy()
+    if meta_numbered_plan(n.plan):
+        own = meta_plan_parts(meta_admit_handle(n.plan)).plans[0].params.copy()  # (its classifier's: `_member_seeded`)
+    if schema_estimator_ref(n.index)[].family == MEMBER_FAMILY_ENSEMBLE:
         # a nested meta-estimator's words are its six META words, not its schema's: its members keep their own
         # seeds (scikit-learn's `_set_random_states` would reach into them: open doubt, lane w22-meta)
         return out^
@@ -711,13 +736,13 @@ def _unit_params(n: MetaNested, count: Int, seed: Int) raises -> List[List[Float
         var s = _sub_seed(seed, u)
         vals[at] = SchemaValue(SCHEMA_VALUE_INT, Float64(s), Int64(s), String(""))
         var packed = schema_words_staged_on(e, keys, vals)
-        var words = n.plan.params.copy()
+        var words = own.copy()
         if len(packed.words) != len(base.words) or len(base.words) > len(words):
             raise Error("member ABI: " + n.name + "'s seeded words do not line up with its construction words")
         for i in range(len(base.words)):  # small-loop(one member's NEW words)
             if bitcast[DType.uint64](packed.words[i]) != bitcast[DType.uint64](base.words[i]):
                 words[i] = packed.words[i]
-        if not _same_words(words, n.plan.params):
+        if not _same_words(words, own):
             changed = True
         out.append(words^)
     if not changed:
@@ -763,6 +788,8 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             # constraint, raised by its fit's parameter validation): at the FIT, as there
             raise Error("InvalidParameterError: The 'estimator' parameter of " + owner + " must be an object "
                         + "implementing 'fit' and 'predict' or None. Got " + _nested_repr(nested[0]) + " instead.")
+        if not classifier:
+            _numbered_base(given, nested)
         _device_check(_final(e, keys, values, "device"), nested, owner)
     except error:
         refusal = String(error)
@@ -872,6 +899,29 @@ def _seed_slot(mut plan: MemberPlan, seed: Int) raises:
     plan.params[ADA_MEMBER_SEED_WORD + 2] = 0.0
 
 
+def _admit_boosted_units(kind: Int, count: Int, seed: Int, rate: Float64, loss_code: Int,
+                         mut nested: List[MetaNested]) raises -> MemberPlan:
+    """AdaBoost over an estimator that is no tree (ensemble/ensemble_member.mojo THE UNIT ROUNDS): the settings words with
+    none of a tree's (no session, no target codes, no class-weight tail: the estimator's own fit applies its class_weight
+    and checks its targets), and round u's words with the random_state `_sub_seed(seed, u)`, packed by the estimator's own
+    schema as a Bagging's member u's (`_unit_params`). Once per construction."""
+    var words = List[Float64](length=META_ADA_WORDS + 3, fill=0.0)  # (the tail: no class_weight of AdaBoost's own to apply)
+    words[META_ADA_COUNT] = Float64(count)
+    words[META_ADA_SEED] = seed_word_of(seed)  # exact bits: core/seed_u64.mojo
+    words[META_ADA_RATE] = rate
+    words[META_ADA_LOSS] = Float64(loss_code)
+    var unit_params = _unit_params(nested[0], count, seed)
+    var plan = meta_admit_plan(kind, 0.0, 0, 0, False, nested, List[Float64](), List[Int](), words^, List[List[Int32]](),
+                               List[List[Int32]]())
+    if len(unit_params) > 0:
+        try:
+            meta_plan_bag_params(meta_admit_handle(plan), unit_params^)
+        except error:
+            meta_admit_release(plan)
+            raise error^
+    return plan^
+
+
 def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
                mut nested: List[MetaNested]) raises -> MemberPlan:
     """`_admit_ada` (module note), in its order."""
@@ -898,7 +948,9 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
         rate = boost_py_float(_final(e, keys, values, "learning_rate"))
         boost_check_learning_rate(rate)
         seed = boost_seed(_final(e, keys, values, "random_state"))
-        _require_tree(given, nested, owner)
+        _require_boosted(given, nested, owner)
+        if not classifier:
+            _numbered_base(given, nested)
         _device_check(_final(e, keys, values, "device"), nested, owner)
     except error:
         refusal = String(error)
@@ -918,6 +970,8 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
             if not classifier:
                 asked = String("fit, predict, export and import as a regressor")
             _unserved(nested, e, "its member does not answer " + asked)
+        if not _tree_family(nested[0].plan.family):
+            return _admit_boosted_units(e.kind, count, seed, rate, loss_code, nested)
         # the first round's clone (`_validated_clone(base, template, _sub_seed(seed, 0))`): its seed in the words
         _seed_slot(nested[0].plan, _sub_seed(seed, 0))
         # `_ada_native_base`: an exact best-splitter DecisionTree (squared error for the regressor) fits through

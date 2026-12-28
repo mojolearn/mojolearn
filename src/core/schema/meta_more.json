@@ -191,7 +191,7 @@
         {"name": "estimator", "type": "estimator", "required": true, "default": null,
          "kind_texts": ["TypeError: mojolearn: {estimator} requires a mojolearn estimator; got int", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got float", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got bool", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got str", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got NoneType"],
          "stage": "fit", "value": "estimator",
-         "doc": "A regressor with fit and predict, cloned at construction; one copy per output."},
+         "doc": "A regressor with fit and predict, or a classifier, which takes an output's distinct whole numbers for classes and answers them; cloned at construction; one copy per output."},
         {"name": "numeric_mode", "type": "mode", "default": null,
          "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""],
          "enum_text": "ValueError: numeric_mode must be fast, identical or None",

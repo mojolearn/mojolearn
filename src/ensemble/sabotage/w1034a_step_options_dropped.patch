@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -11174,7 +11174,7 @@
+             for j in range(slot[].step_weights.count()):  # small-loop(the keywords)
+                 if (slot[].step_weights.takes[j] == STEP_TAKES_OPTIONS
+                         and slot[].step_weights.at_step(j, slot[].pipe_nodes.chain.steps[i].step)):
+-                    _option_words_over(seeded[slot[].pipe_nodes.chain.steps[i].plan], slot[].step_weights.words[j])
++                    pass  # SABOTAGE w1034a-step-options-dropped: a step's fit is not told the keywords it packs
+         pipe_fit(slot[].pipe_nodes, seeded, call[], classifier, made)
+         _ = len(seeded)  # read by the steps' fits by address (their option words)
+     else:

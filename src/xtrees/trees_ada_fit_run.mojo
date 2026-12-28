@@ -48,6 +48,14 @@ Three routes, the ones the door ran before:
       estimator's predict rule) feeds the step. The kept states go to the
       door's PACK (`forest_member_pack_common`), the fit notices of every
       fitted round with them (`member_notices_take`).
+  THE UNIT ROUNDS (`unit_rounds`), the member rounds of a base that is no
+      tree: scikit-learn boosts any estimator. The caller admits one unit a
+      round into a member set (each with its own seed and construction words,
+      core/member_set_run.mojo) over this fit's X and targets; a round
+      rewrites the weights (summing to one) or the drawn rows the units read
+      and fits its unit by the set's own turn, so a member that reads a row
+      index or the y as given takes them as it does in every other
+      composition. The base's class_weight and target checks are its own.
 
 THE GIL (lane mf-ada2): the door RELEASES it around the WHOLE RUN, every
 round. Nothing here touches Python: the forest entry is marked GIL-free
@@ -67,9 +75,13 @@ from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import (
     MemberPlan, MemberMatrix, member_new, member_call, member_call_of, member_free, MEMBER_X_F_ORDER,
     member_call_staged, member_fit_own,  # lane nested-meta: a nested estimator's own words
-    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_F32, MEMBER_I32,
+    member_own, member_outputs_of,  # THE UNIT ROUNDS
+    MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
 )
-from core.member_notices import member_notices_take
+from core.member_convert import member_convert
+from core.member_set_run import member_set_turn
+from core.member_notices import member_notice_add, member_notices_take
+from core.member_notice_code_boost_overflow import MEMBER_NOTICE_BOOST_OVERFLOW
 from ensemble.forest_calls import (
     xf_ada_open, xf_fit_ada_round, xf_fit_session, xf_export_sizes, xf_export_into, xf_export_release, xf_predict,
     xf_resident_prepare, xf_resident_predict, xf_resident_labels, xf_strict_prepare, xf_strict_predict,
@@ -159,9 +171,54 @@ def _member_fit(mut plan: AdaFitPlan, index: Int, x: Int, y: Int, weights: Int, 
     return call.state
 
 
-def _member_predict(plan: AdaFitPlan, state: Int, dst: Int) raises:
+def _unit_fit(mut plan: AdaFitPlan, index: Int) raises -> Int:
+    """THE UNIT ROUNDS (module docstring): round `index`'s member, fitted as its own unit of `plan.units`; its state (the
+    caller frees it), which owns whatever it reads of the round's rows and weights, since the next round rewrites them."""
+    if plan.classifier:
+        # weights that sum to one, as scikit-learn hands them: an estimator whose penalty stands against the summed loss
+        # (a LogisticRegression's or an SVC's C) would answer otherwise to the trees' weights of mean one
+        _ = xt_scale_to_f32(plan.glue, plan.weights, Int(plan.round_weights.unsafe_ptr()), plan.n, 1.0)
+    else:
+        _ = xt_weighted_sample(plan.glue, plan.weights, Int(plan.round_rows.unsafe_ptr()), plan.n, plan.n, plan.seed, index)
+    member_set_turn(plan.units, index)
+    if plan.units.failed[index] != UInt8(0):
+        raise Error(plan.units.errors[index].copy())
+    var state = plan.units.states[index]
+    plan.units.states[index] = 0
+    try:
+        member_own(plan.units.plans[index], state)
+    except error:
+        _release_one(plan, state)
+        raise error^
+    plan.units.part_free(index)
+    return state
+
+
+def _unit_predict(plan: AdaFitPlan, index: Int, state: Int, dst: Int, mut wide: List[Int64]) raises:
+    """`_member_predict` of a unit round: the member answers in its own type, converted once where that is not the step's."""
+    ref unit = plan.units.plans[index]
+    var asked = member_call_of(unit, state)
+    _ = member_outputs_of(unit, asked, MEMBER_OP_PREDICT)
+    var own = MEMBER_I32 if plan.classifier else MEMBER_F32
+    var call = member_call_staged(unit, state)
+    call.x = MemberMatrix(plan.x, plan.n, plan.d, MEMBER_F32)
+    if asked.out_dtype != (MEMBER_I64 if plan.classifier else MEMBER_F64):
+        call.dst = MemberMatrix(dst, plan.n, 1, own)
+        _ = member_call(unit.member, MEMBER_OP_PREDICT, call)
+        return
+    if len(wide) == 0:
+        wide = List[Int64](length=max(plan.n, 1), fill=Int64(0))  # 8 bytes a row, kept for the later rounds
+    call.dst = MemberMatrix(Int(wide.unsafe_ptr()), plan.n, 1, asked.out_dtype)
+    _ = member_call(unit.member, MEMBER_OP_PREDICT, call)
+    member_convert(Int(wide.unsafe_ptr()), asked.out_dtype, 1, dst, own, plan.n, 1, False)
+
+
+def _member_predict(plan: AdaFitPlan, index: Int, state: Int, dst: Int, mut wide: List[Int64]) raises:
     """The round's member predicts the training X on its own route: int32
     codes (classifier) or float32 values at `dst`."""
+    if plan.unit_rounds:
+        _unit_predict(plan, index, state, dst, wide)
+        return
     var call = member_call_staged(plan.member_plan, state)  # its call-stage option words (lane nested-meta P3 a2)
     call.x = MemberMatrix(plan.x, plan.n, plan.d, MEMBER_F32)
     call.dst = MemberMatrix(dst, plan.n, 1, MEMBER_I32 if plan.classifier else MEMBER_F32)
@@ -363,7 +420,13 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
     var xg = List[Float32]()
     var xc = List[Float32]()
     var all_cols = List[Int32]()
-    if not plan.device_rounds:
+    var wide = List[Int64]()  # a unit round's predictions in their own type (`_unit_predict`); empty for every other fit
+    if plan.unit_rounds:
+        if plan.classifier:
+            pred_codes = List[Int32](length=max(n, 1), fill=0)
+        else:
+            pred_values = List[Float32](length=max(n, 1), fill=0.0)
+    elif not plan.device_rounds:
         w32 = List[Float32](length=max(n, 1), fill=0.0)
         if plan.classifier:
             pred_codes = List[Int32](length=max(n, 1), fill=0)
@@ -397,7 +460,7 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
         for it in range(plan.rounds):  # driver-loop: over the boosting rounds (serial: each round's weights are the last round's)
             ran = it + 1
             var last = 1 if it == plan.rounds - 1 else 0
-            if not plan.device_rounds:
+            if not plan.device_rounds and not plan.unit_rounds:
                 if plan.classifier:
                     _ = xt_scale_to_f32(plan.glue, plan.weights, Int(w32.unsafe_ptr()), n, Float64(n))
                     if plan.class_rows != 0:
@@ -407,7 +470,9 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
                     _ = xt_weighted_sample(plan.glue, plan.weights, Int(rows.unsafe_ptr()), n, n, plan.seed, it)
                     gather_view_f32(plan.glue, plan.y, n, 1, Span(rows), n, Span(col0), 1, yr)
             if plan.member_route:
-                if plan.classifier:
+                if plan.unit_rounds:
+                    handle = _unit_fit(plan, it)
+                elif plan.classifier:
                     var w_addr = Int(wt.unsafe_ptr()) if plan.class_rows != 0 else Int(w32.unsafe_ptr())
                     var f_order = plan.xcm != 0  # the column-major X made once per fit (core/ensemble_member.mojo)
                     var x_addr = plan.xcm if f_order else plan.x  # locals: `plan` is passed mutably beside them
@@ -421,11 +486,11 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
                     handle = _member_fit(plan, it, Int(xg.unsafe_ptr()), Int(yr.unsafe_ptr()), 0, False)
                 member_notices_take(plan.member_plan, handle, result.notices)
                 if plan.classifier:
-                    _member_predict(plan, handle, Int(pred_codes.unsafe_ptr()))
+                    _member_predict(plan, it, handle, Int(pred_codes.unsafe_ptr()), wide)
                     _ = xt_samme_step(plan.glue, plan.weights, Int(pred_codes.unsafe_ptr()), plan.codes, stats_addr,
                                       n, plan.k, plan.rate, last, plan.tree_base)
                 else:
-                    _member_predict(plan, handle, Int(pred_values.unsafe_ptr()))
+                    _member_predict(plan, it, handle, Int(pred_values.unsafe_ptr()), wide)
                     _ = xt_r2_step(plan.glue, plan.weights, Int(pred_values.unsafe_ptr()), plan.y, stats_addr,
                                    n, plan.loss, plan.rate, last, plan.tree_base)
             else:
@@ -449,8 +514,8 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
                     if plan.classifier:
                         raise Error("BaseClassifier in AdaBoostClassifier ensemble is worse than random,"
                                     + " ensemble can not be fit.")
-                    # AdaBoost.R2 keeps its first member with weight 0.
-                    _keep(result, handle, 0.0, sp[unsafe_offset=2])
+                    # AdaBoost.R2 keeps its first member with weight 0 and, its loss not recorded, the error 1.
+                    _keep(result, handle, 0.0, 1.0)
                     handle = 0
                     break
                 _release_one(plan, handle)
@@ -460,9 +525,12 @@ def ada_fit_run(mut plan: AdaFitPlan) raises -> AdaFitResult:
             handle = 0
             if status == ADA_STEP_PERFECT or not total > 0:
                 break
+            if total - total != 0.0:  # (infinite: the rounds stop, with scikit-learn's warning)
+                member_notice_add(result.notices, MEMBER_NOTICE_BOOST_OVERFLOW, Float64(it))
+                break
             # A device round rescaled its resident weights by the total.
             if not plan.device_rounds and it < plan.rounds - 1:
-                _ = xt_scale(plan.glue, plan.weights, n, total)
+                _ = xt_scale(plan.glue, plan.weights, n, total, True)
         result.loop = fit_loop_stop(loop_start, ran)
     except error:
         _release_one(plan, handle)

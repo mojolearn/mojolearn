@@ -46,9 +46,9 @@ from core.soft_f64 import (
     sf64_mul, sf64_neg, sf64_sigmoid_f64, sf64_sub, sf64_to_f32,
 )
 from xtrees.fold_order import FOLD_CHUNK, fold_chunk_size, fold_chunks, fold_tree_device
-from xtrees.ops import PlattSums, platt_drive, platt_targets, samme_alpha, median_total
+from xtrees.ops import PlattSums, platt_drive, platt_targets, samme_alpha, median_total, ISO_NO_WEIGHT
 from core.special_d64 import sd_softplus_core  # lane w530-t1: the one softplus (its unchecked form, as before)
-from xtrees.ops_device import OPS_TPB, _blocks, _ctx
+from xtrees.ops_device import OPS_TPB, _blocks, _ctx, _dp
 from xtrees.ops_device_elem import _flags, _gt64, _read_i32, _up_f32, _up_f64, _up_i32
 
 
@@ -188,13 +188,13 @@ def samme_step_on(
     resident across rounds; lane n5-prophet-adaboost-loops.)"""
     # the buffers are borrowed handles of resident state: the kernels take
     # mutable device pointers (the xtrees/dart_device.mojo:361 cast)
-    var pw = d_w.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
-    var pp = d_p.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
-    var py = d_y.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+    var pw = _dp(d_w)
+    var pp = _dp(d_p)
+    var py = _dp(d_y)
     var m = fold_chunks(n)
     var d_s = ctx.enqueue_create_buffer[DType.uint64](2 * m)
     ctx.enqueue_function[samme_sums_kernel_reference](
-        pw, pp, py, Int64(n), Int64(m), d_s.unsafe_ptr(),
+        pw, pp, py, Int64(n), Int64(m), _dp(d_s),
         grid_dim=_blocks(m), block_dim=OPS_TPB,
     )
     fold_tree_device(ctx, d_s, m, 2)
@@ -221,7 +221,7 @@ def samme_step_on(
                 var d_q = ctx.enqueue_create_buffer[DType.uint64](m)
                 ctx.enqueue_function[samme_update_kernel_reference](
                     pw, pp, py, Int64(n), Int64(m), _w(boost),
-                    d_q.unsafe_ptr(), grid_dim=_blocks(m), block_dim=OPS_TPB,
+                    _dp(d_q), grid_dim=_blocks(m), block_dim=OPS_TPB,
                 )
                 fold_tree_device(ctx, d_q, m, 1)
                 s = _f(_head_u64(ctx, d_q, 1)[0])
@@ -378,25 +378,25 @@ def r2_step_on(
     Returns True when `d_w` moved. (AdaBoostRegressor's device rounds call
     this on the weights they keep resident; lane n5-prophet-adaboost-loops.)"""
     # borrowed handles of resident state; the kernels take mutable pointers
-    var pw = d_w.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
-    var pp = d_p.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
-    var py = d_y.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+    var pw = _dp(d_w)
+    var pp = _dp(d_p)
+    var py = _dp(d_y)
     var m = fold_chunks(n)
     var d_s = ctx.enqueue_create_buffer[DType.uint64](m)
     ctx.enqueue_function[r2_emax_kernel](
-        pw, pp, py, Int64(n), Int64(m), d_s.unsafe_ptr(),
+        pw, pp, py, Int64(n), Int64(m), _dp(d_s),
         grid_dim=_blocks(m), block_dim=OPS_TPB,
     )
     var s = 1
     while s < m:  # driver-loop: over the max tree's passes (log2 chunks)
         ctx.enqueue_function[max_tree_pass_kernel](
-            d_s.unsafe_ptr(), Int64(m), Int64(s), grid_dim=_blocks(ceildiv(m, 2 * s)), block_dim=OPS_TPB,
+            _dp(d_s), Int64(m), Int64(s), grid_dim=_blocks(ceildiv(m, 2 * s)), block_dim=OPS_TPB,
         )
         s *= 2
     var emax = _head_u64(ctx, d_s, 1)[0]
     ctx.enqueue_function[r2_err_kernel_reference](
         pw, pp, py, Int64(n), Int64(m), emax, Int64(loss),
-        d_s.unsafe_ptr(), grid_dim=_blocks(m), block_dim=OPS_TPB,
+        _dp(d_s), grid_dim=_blocks(m), block_dim=OPS_TPB,
     )
     fold_tree_device(ctx, d_s, m, 1)
     var err = _f(_head_u64(ctx, d_s, 1)[0])
@@ -415,7 +415,7 @@ def r2_step_on(
         var lb = identical_log64(beta)
         ctx.enqueue_function[r2_update_kernel_reference](
             pw, pp, py, Int64(n), Int64(m), emax, Int64(loss),
-            _w(learning_rate), _w(lb), Int64(0 if last else 1), d_s.unsafe_ptr(),
+            _w(learning_rate), _w(lb), Int64(0 if last else 1), _dp(d_s),
             grid_dim=_blocks(m), block_dim=OPS_TPB,
         )
         fold_tree_device(ctx, d_s, m, 1)
@@ -586,8 +586,7 @@ def leaf_newton_device(
     var d_h = _up_f64(ctx, h, n)
     var d_f = _flags(ctx, 2)
     ctx.enqueue_function[leaf_check_kernel](
-        d_n.unsafe_ptr(), d_r.unsafe_ptr(), Int64(m), Int64(n), Int64(n_nodes),
-        d_f.unsafe_ptr(), grid_dim=_blocks(m), block_dim=OPS_TPB,
+        _dp(d_n), _dp(d_r), Int64(m), Int64(n), Int64(n_nodes), _dp(d_f), grid_dim=_blocks(m), block_dim=OPS_TPB,
     )
     var fl = _read_i32(ctx, d_f, 2)
     if fl[0] != 0:
@@ -596,13 +595,13 @@ def leaf_newton_device(
         raise Error("x_trees leaf_newton_rows: node out of range")
     var d_p = ctx.enqueue_create_buffer[DType.uint64](nc * w)
     ctx.enqueue_function[leaf_sum_kernel](
-        d_n.unsafe_ptr(), d_r.unsafe_ptr(), Int64(m), d_g.unsafe_ptr(), d_h.unsafe_ptr(),
-        Int64(n_nodes), Int64(cs), Int64(nc), d_p.unsafe_ptr(), grid_dim=_blocks(nc * n_nodes), block_dim=OPS_TPB,
+        _dp(d_n), _dp(d_r), Int64(m), _dp(d_g), _dp(d_h),
+        Int64(n_nodes), Int64(cs), Int64(nc), _dp(d_p), grid_dim=_blocks(nc * n_nodes), block_dim=OPS_TPB,
     )
     fold_tree_device(ctx, d_p, nc, w)
     var d_v = ctx.enqueue_create_buffer[DType.float32](n_nodes)
     ctx.enqueue_function[newton_kernel](
-        d_p.unsafe_ptr(), Int64(n_nodes), _w(reg_lambda), _w(l1), _w(max_delta_step), d_v.unsafe_ptr(),
+        _dp(d_p), Int64(n_nodes), _w(reg_lambda), _w(l1), _w(max_delta_step), _dp(d_v),
         grid_dim=_blocks(n_nodes), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=values, src_buf=d_v)
@@ -657,8 +656,45 @@ def platt_sums_kernel(
     f: MutPointer[UInt64, MutAnyOrigin], y: MutPointer[Int32, MutAnyOrigin], n: Int64, m: Int64, hi: UInt64,
     lo: UInt64, a: UInt64, b: UInt64, p: MutPointer[UInt64, MutAnyOrigin],
 ):
+    """`_platt_sums` with no row weights."""
+    _platt_sums[False](f, y, f, n, m, hi, lo, a, b, p)
+
+
+def platt_sums_weighted_kernel(
+    f: MutPointer[UInt64, MutAnyOrigin], y: MutPointer[Int32, MutAnyOrigin], w: MutPointer[UInt64, MutAnyOrigin],
+    n: Int64, m: Int64, hi: UInt64, lo: UInt64, a: UInt64, b: UInt64, p: MutPointer[UInt64, MutAnyOrigin],
+):
+    """`_platt_sums` under the row weights `w`."""
+    _platt_sums[True](f, y, w, n, m, hi, lo, a, b, p)
+
+
+def platt_weights_kernel(y: MutPointer[Int32, MutAnyOrigin], w: MutPointer[UInt64, MutAnyOrigin], n: Int64, m: Int64,
+                         p: MutPointer[UInt64, MutAnyOrigin]):
+    """One thread per chunk: `ops.platt_weight_sums`' chunk loop, the positive rows' weights (field 0) and the others'."""
+    var c = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    while c < Int(m):
+        var s1 = SF64_ZERO
+        var s0 = SF64_ZERO
+        for i in range(c * FOLD_CHUNK, min((c + 1) * FOLD_CHUNK, Int(n))):
+            var own = w.unsafe_load(i)
+            if y.unsafe_load(i) > 0:
+                s1 = sf64_add(s1, own)
+            else:
+                s0 = sf64_add(s0, own)
+        p.unsafe_store(2 * c, s1)
+        p.unsafe_store(2 * c + 1, s0)
+        c += stride
+
+
+@always_inline
+def _platt_sums[WEIGHTED: Bool](
+    f: MutPointer[UInt64, MutAnyOrigin], y: MutPointer[Int32, MutAnyOrigin], w: MutPointer[UInt64, MutAnyOrigin],
+    n: Int64, m: Int64, hi: UInt64, lo: UInt64, a: UInt64, b: UInt64, p: MutPointer[UInt64, MutAnyOrigin],
+):
     """One thread per chunk: `ops.PlattHost.value`'s chunk loop (field 0) and
-    `ops.PlattHost.grad`'s (fields 1-5), each accumulated in its own order."""
+    `ops.PlattHost.grad`'s (fields 1-5), each accumulated in its own order.
+    `w` is read only when WEIGHTED."""
     var c = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while c < Int(m):
@@ -672,8 +708,14 @@ def platt_sums_kernel(
             var fi = f.unsafe_load(i)
             var t = hi if y.unsafe_load(i) > 0 else lo
             var z = sf64_add(sf64_mul(fi, a), b)
-            run = sf64_add(
-                sf64_add(run, sf64_mul(t, sd_softplus_core(z))), sf64_mul(sf64_sub(SF64_ONE, t), sd_softplus_core(sf64_neg(z))))
+            var yes = sf64_mul(t, sd_softplus_core(z))
+            var no = sf64_mul(sf64_sub(SF64_ONE, t), sd_softplus_core(sf64_neg(z)))
+            var own = SF64_ONE
+            comptime if WEIGHTED:
+                own = w.unsafe_load(i)
+                yes = sf64_mul(own, yes)
+                no = sf64_mul(own, no)
+            run = sf64_add(sf64_add(run, yes), no)
             var pp: UInt64
             var q: UInt64
             if _ge64(z, SF64_ZERO):
@@ -686,6 +728,9 @@ def platt_sums_kernel(
                 q = sf64_div(e, sf64_add(SF64_ONE, e))
             var d2 = sf64_mul(pp, q)
             var d1 = sf64_sub(t, pp)
+            comptime if WEIGHTED:
+                d2 = sf64_mul(own, d2)
+                d1 = sf64_mul(own, d1)
             s0 = sf64_add(s0, sf64_mul(sf64_mul(fi, fi), d2))
             s1 = sf64_add(s1, d2)
             s2 = sf64_add(s2, sf64_mul(fi, d2))
@@ -708,6 +753,7 @@ struct PlattDevice(PlattSums):
     var ctx: DeviceContext
     var d_f: DeviceBuffer[DType.uint64]
     var d_y: DeviceBuffer[DType.int32]
+    var d_w: Optional[DeviceBuffer[DType.uint64]]  # the row weights (None: none)
     var d_p: DeviceBuffer[DType.uint64]
     var h: HostBuffer[DType.uint64]
     var n: Int
@@ -721,11 +767,13 @@ struct PlattDevice(PlattSums):
 
     def __init__(
         out self, ctx: DeviceContext, var d_f: DeviceBuffer[DType.uint64], var d_y: DeviceBuffer[DType.int32],
-        var d_p: DeviceBuffer[DType.uint64], n: Int, hi: Float64, lo: Float64,
+        var d_w: Optional[DeviceBuffer[DType.uint64]], var d_p: DeviceBuffer[DType.uint64], n: Int, hi: Float64,
+        lo: Float64,
     ) raises:
         self.ctx = ctx.copy()
         self.d_f = d_f^
         self.d_y = d_y^
+        self.d_w = d_w^
         self.d_p = d_p^
         self.h = ctx.enqueue_create_host_buffer[DType.uint64](PLATT_FIELDS)
         self.n = n
@@ -738,10 +786,16 @@ struct PlattDevice(PlattSums):
 
     def _fold(mut self, a: Float64, b: Float64) raises:
         """The six sums at (a, b) into `h`, synchronized."""
-        self.ctx.enqueue_function[platt_sums_kernel](
-            self.d_f.unsafe_ptr(), self.d_y.unsafe_ptr(), Int64(self.n), Int64(self.m), self.hi, self.lo, _w(a), _w(b),
-            self.d_p.unsafe_ptr(), grid_dim=_blocks(self.m), block_dim=OPS_TPB,
-        )
+        if self.d_w:
+            self.ctx.enqueue_function[platt_sums_weighted_kernel](
+                _dp(self.d_f), _dp(self.d_y), _dp(self.d_w.value()), Int64(self.n), Int64(self.m), self.hi, self.lo,
+                _w(a), _w(b), _dp(self.d_p), grid_dim=_blocks(self.m), block_dim=OPS_TPB,
+            )
+        else:
+            self.ctx.enqueue_function[platt_sums_kernel](
+                _dp(self.d_f), _dp(self.d_y), Int64(self.n), Int64(self.m), self.hi, self.lo, _w(a), _w(b),
+                _dp(self.d_p), grid_dim=_blocks(self.m), block_dim=OPS_TPB,
+            )
         fold_tree_device(self.ctx, self.d_p, self.m, PLATT_FIELDS)
         var head = self.d_p.create_sub_buffer[DType.uint64](0, PLATT_FIELDS)
         self.ctx.enqueue_copy(dst_buf=self.h, src_buf=head)
@@ -763,31 +817,46 @@ struct PlattDevice(PlattSums):
             output[q] = _f(self.h.unsafe_ptr().unsafe_load(q + 1))
 
 
-def platt_fit_device(
-    f: MutPointer[Float64, MutUntrackedOrigin], y: MutPointer[Int32, MutUntrackedOrigin], n: Int,
-    ab: MutPointer[Float64, MutUntrackedOrigin],
+def platt_fit_device[WEIGHTED: Bool](
+    f: MutPointer[Float64, MutUntrackedOrigin], y: MutPointer[Int32, MutUntrackedOrigin],
+    w: MutPointer[Float64, MutUntrackedOrigin], n: Int, ab: MutPointer[Float64, MutUntrackedOrigin],
 ) raises:
-    """`ops.platt_fit` on the device: f and y go up once and stay for the
-    whole Newton fit (`PlattDevice`); the one driver `ops.platt_drive` runs
-    the same scalar steps as the host column."""
+    """`ops.platt_fit` on the device: f, y and the weights go up once and stay
+    for the whole Newton fit (`PlattDevice`); the one driver
+    `ops.platt_drive` runs the same scalar steps as the host column."""
     var ctx = _ctx()
     var m = fold_chunks(n)
     var d_f = _up_f64(ctx, f, n)
     var d_y = _up_i32(ctx, y, n)
-    var d_c = ctx.enqueue_create_buffer[DType.int32](1)
-    d_c.enqueue_fill(Int32(0))
-    ctx.enqueue_function[platt_count_kernel](
-        d_y.unsafe_ptr(), Int64(n), Int64(m), d_c.unsafe_ptr(), grid_dim=_blocks(m), block_dim=OPS_TPB,
-    )
-    var cnt = _read_i32(ctx, d_c, 1)[0]
-    var pr = platt_targets(cnt, n)
     var d_p = ctx.enqueue_create_buffer[DType.uint64](PLATT_FIELDS * m)
-    var sums = PlattDevice(ctx, d_f^, d_y^, d_p^, n, pr[1], pr[2])
-    var res = platt_drive(sums, pr[0], n)
+    var d_w = Optional[DeviceBuffer[DType.uint64]]()
+    var prior1: Float64
+    var prior0: Float64
+    comptime if WEIGHTED:
+        var up = _up_f64(ctx, w, n)
+        ctx.enqueue_function[platt_weights_kernel](
+            _dp(d_y), _dp(up), Int64(n), Int64(m), _dp(d_p), grid_dim=_blocks(m), block_dim=OPS_TPB,
+        )
+        fold_tree_device(ctx, d_p, m, 2)
+        var prior = _head_u64(ctx, d_p, 2)
+        prior1 = _f(prior[0])
+        prior0 = _f(prior[1])
+        d_w = Optional[DeviceBuffer[DType.uint64]](up^)
+    else:
+        var d_c = ctx.enqueue_create_buffer[DType.int32](1)
+        d_c.enqueue_fill(Int32(0))
+        ctx.enqueue_function[platt_count_kernel](
+            _dp(d_y), Int64(n), Int64(m), _dp(d_c), grid_dim=_blocks(m), block_dim=OPS_TPB,
+        )
+        prior1 = Float64(_read_i32(ctx, d_c, 1)[0])
+        prior0 = Float64(n) - prior1
+        _ = d_c^
+    var pr = platt_targets(prior1, prior0)
+    var sums = PlattDevice(ctx, d_f^, d_y^, d_w^, d_p^, n, pr[0], pr[1])
+    var res = platt_drive(sums, prior1, prior0)
     ab[unsafe_offset=0] = res[0]
     ab[unsafe_offset=1] = res[1]
     _ = sums^
-    _ = d_c^
 
 
 def platt_apply_kernel(
@@ -819,7 +888,7 @@ def platt_apply_strided_device(
     var d_f = _up_f64(ctx, f, fl)
     var d_r = _up_f64(ctx, res, rl)
     ctx.enqueue_function[platt_apply_kernel](
-        d_f.unsafe_ptr(), Int64(fs), Int64(n), _w(a), _w(b), d_r.unsafe_ptr(), Int64(rs),
+        _dp(d_f), Int64(fs), Int64(n), _w(a), _w(b), _dp(d_r), Int64(rs),
         grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d_r)
@@ -881,7 +950,7 @@ def isotonic_predict_strided_device(
     var d_t = _up_f64(ctx, t, tl)
     var d_r = _up_f64(ctx, res, rl)
     ctx.enqueue_function[isotonic_predict_kernel](
-        d_kx.unsafe_ptr(), d_ky.unsafe_ptr(), Int64(m), d_t.unsafe_ptr(), Int64(ts), Int64(n), d_r.unsafe_ptr(),
+        _dp(d_kx), _dp(d_ky), Int64(m), _dp(d_t), Int64(ts), Int64(n), _dp(d_r),
         Int64(rs), grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d_r)
@@ -1038,6 +1107,38 @@ def iso_iota_kernel(idx: MutPointer[Int32, MutAnyOrigin], n: Int64):
         p += stride
 
 
+def iso_weighing_kernel(w: MutPointer[UInt64, MutAnyOrigin], n: Int64, keep: MutPointer[Int32, MutAnyOrigin]):
+    """keep[i] = 1 for a row of positive weight, else 0 (sum-scanned: each kept row's 1-based place)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    while i < Int(n):
+        keep.unsafe_store(i, Int32(1) if _lt64(SF64_ZERO, w.unsafe_load(i)) else Int32(0))
+        i += stride
+
+
+def iso_kept_kernel(w: MutPointer[UInt64, MutAnyOrigin], place: MutPointer[Int32, MutAnyOrigin], n: Int64,
+                    idx: MutPointer[Int32, MutAnyOrigin]):
+    """The rows of positive weight in row order: idx[place[i] - 1] = i."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    while i < Int(n):
+        if _lt64(SF64_ZERO, w.unsafe_load(i)):
+            idx.unsafe_store(Int(place.unsafe_load(i)) - 1, Int32(i))
+        i += stride
+
+
+def iso_weigh_kernel(w: MutPointer[UInt64, MutAnyOrigin], idx: MutPointer[Int32, MutAnyOrigin], n: Int64,
+                     v: MutPointer[UInt64, MutAnyOrigin], held: MutPointer[UInt64, MutAnyOrigin]):
+    """held[p] = w[idx[p]] and v[p] = held[p] v[p]: the gathered targets under their rows' weights."""
+    var p = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    while p < Int(n):
+        var own = w.unsafe_load(Int(idx.unsafe_load(p)))
+        held.unsafe_store(p, own)
+        v.unsafe_store(p, sf64_mul(own, v.unsafe_load(p)))
+        p += stride
+
+
 def _copy_head_i32(ctx: DeviceContext, mut dst: DeviceBuffer[DType.int32], src: DeviceBuffer[DType.int32],
                    n: Int) raises:
     """dst[0 .. n) = src[0 .. n) on the device (the buffers may be longer)."""
@@ -1063,7 +1164,7 @@ def _iscan(ctx: DeviceContext, mut a: DeviceBuffer[DType.int32], mut b: DeviceBu
     var s = 1
     while s < n:
         ctx.enqueue_function[iso_iscan_kernel](
-            a.unsafe_ptr(), b.unsafe_ptr(), Int64(n), Int64(s), Int64(1 if use_max else 0),
+            _dp(a), _dp(b), Int64(n), Int64(s), Int64(1 if use_max else 0),
             grid_dim=_blocks(n), block_dim=OPS_TPB,
         )
         _copy_head_i32(ctx, a, b, n)
@@ -1076,7 +1177,7 @@ def _seg_scan(ctx: DeviceContext, mut v: DeviceBuffer[DType.uint64], mut tmp: De
     var s = 1
     while s < n:
         ctx.enqueue_function[iso_seg_pass_kernel](
-            v.unsafe_ptr(), tmp.unsafe_ptr(), seg.unsafe_ptr().unsafe_mut_cast[True](), Int64(n), Int64(s),
+            _dp(v), _dp(tmp), _dp(seg), Int64(n), Int64(s),
             grid_dim=_blocks(n), block_dim=OPS_TPB,
         )
         _copy_head_u64(ctx, v, tmp, n)
@@ -1089,21 +1190,44 @@ def iso_unique_kernel(
     ux: MutPointer[UInt64, MutAnyOrigin], bs: MutPointer[UInt64, MutAnyOrigin], bw: MutPointer[UInt64, MutAnyOrigin],
     blk: MutPointer[Int32, MutAnyOrigin],
 ):
-    """At each x-group's last entry: knot g = its id: ux = the group's x,
-    uy = sum / count, the block sums (count * uy, count), blk[g] = g."""
+    """At each x-group's last entry its knot (`_iso_knot`), the group's weight its count."""
     var p = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while p < Int(n):
         if p == Int(n) - 1 or first.unsafe_load(p + 1) != 0:
-            var g = Int(gid.unsafe_load(p)) - 1
-            var st = Int(seg.unsafe_load(p))
-            var c = sf64_from_int(p - st + 1)
-            var uy = sf64_div(v.unsafe_load(p), c)
-            ux.unsafe_store(g, xs.unsafe_load(st))
-            bs.unsafe_store(g, sf64_mul(c, uy))
-            bw.unsafe_store(g, c)
-            blk.unsafe_store(g, Int32(g))
+            _iso_knot(xs, v, seg, gid, p, sf64_from_int(p - Int(seg.unsafe_load(p)) + 1), ux, bs, bw, blk)
         p += stride
+
+
+def iso_unique_weighted_kernel(
+    xs: MutPointer[UInt64, MutAnyOrigin], v: MutPointer[UInt64, MutAnyOrigin], held: MutPointer[UInt64, MutAnyOrigin],
+    first: MutPointer[Int32, MutAnyOrigin], seg: MutPointer[Int32, MutAnyOrigin], gid: MutPointer[Int32, MutAnyOrigin],
+    n: Int64, ux: MutPointer[UInt64, MutAnyOrigin], bs: MutPointer[UInt64, MutAnyOrigin],
+    bw: MutPointer[UInt64, MutAnyOrigin], blk: MutPointer[Int32, MutAnyOrigin],
+):
+    """At each x-group's last entry its knot (`_iso_knot`), the group's weight its rows' summed weights."""
+    var p = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    while p < Int(n):
+        if p == Int(n) - 1 or first.unsafe_load(p + 1) != 0:
+            _iso_knot(xs, v, seg, gid, p, held.unsafe_load(p), ux, bs, bw, blk)
+        p += stride
+
+
+@always_inline
+def _iso_knot(
+    xs: MutPointer[UInt64, MutAnyOrigin], v: MutPointer[UInt64, MutAnyOrigin], seg: MutPointer[Int32, MutAnyOrigin],
+    gid: MutPointer[Int32, MutAnyOrigin], p: Int, c: UInt64, ux: MutPointer[UInt64, MutAnyOrigin],
+    bs: MutPointer[UInt64, MutAnyOrigin], bw: MutPointer[UInt64, MutAnyOrigin], blk: MutPointer[Int32, MutAnyOrigin],
+):
+    """The x-group that ends at p, of weight c, as knot g = its id: ux = the group's x, uy = sum / c, the block sums
+    (c * uy, c), blk[g] = g."""
+    var g = Int(gid.unsafe_load(p)) - 1
+    var uy = sf64_div(v.unsafe_load(p), c)
+    ux.unsafe_store(g, xs.unsafe_load(Int(seg.unsafe_load(p))))
+    bs.unsafe_store(g, sf64_mul(c, uy))
+    bw.unsafe_store(g, c)
+    blk.unsafe_store(g, Int32(g))
 
 
 def iso_viol_kernel(bs: MutPointer[UInt64, MutAnyOrigin], bw: MutPointer[UInt64, MutAnyOrigin], nb: Int64,
@@ -1175,64 +1299,96 @@ def _last_i32(ctx: DeviceContext, d: DeviceBuffer[DType.int32], n: Int) raises -
     return v
 
 
-def isotonic_fit_device(
-    x: MutPointer[Float64, MutUntrackedOrigin], y: MutPointer[Float64, MutUntrackedOrigin], n: Int,
+def isotonic_fit_device[WEIGHTED: Bool](
+    x: MutPointer[Float64, MutUntrackedOrigin], y: MutPointer[Float64, MutUntrackedOrigin],
+    w: MutPointer[Float64, MutUntrackedOrigin], rows: Int,
     kx: MutPointer[Float64, MutUntrackedOrigin], ky: MutPointer[Float64, MutUntrackedOrigin],
 ) raises -> Int:
     """`ops.isotonic_fit` on the device (the law of its body, operation for
     operation): x and y up once, the knots back once; one integer read per
-    pooling round (the violation count) and one for the knot count."""
-    if n < 1:
+    pooling round (the violation count) and one for the knot count. WEIGHTED:
+    the weights up once, and one more read, of how many rows have one."""
+    if rows < 1:
         raise Error("x_trees isotonic_fit: no rows")
     var ctx = _ctx()
-    var d_x = _up_f64(ctx, x, n)
-    var d_y = _up_f64(ctx, y, n)
-    var d_ia = ctx.enqueue_create_buffer[DType.int32](n)
-    var d_ib = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_function[iso_iota_kernel](d_ia.unsafe_ptr(), Int64(n), grid_dim=_blocks(n), block_dim=OPS_TPB)
-    var w = 1
+    var d_x = _up_f64(ctx, x, rows)
+    var d_y = _up_f64(ctx, y, rows)
+    var d_ia = ctx.enqueue_create_buffer[DType.int32](rows)
+    var d_ib = ctx.enqueue_create_buffer[DType.int32](rows)
+    var n = rows
+    var d_w = Optional[DeviceBuffer[DType.uint64]]()  # the weights, the kept rows' places and the groups' weights, each
+    var d_place = Optional[DeviceBuffer[DType.int32]]()  # held to the end: a queued launch reads them
+    var d_held = Optional[DeviceBuffer[DType.uint64]]()
+    comptime if WEIGHTED:
+        var up = _up_f64(ctx, w, rows)
+        var place = ctx.enqueue_create_buffer[DType.int32](rows)
+        ctx.enqueue_function[iso_weighing_kernel](_dp(up), Int64(rows), _dp(place), grid_dim=_blocks(rows),
+                                                  block_dim=OPS_TPB)
+        _iscan(ctx, place, d_ib, rows, False)
+        n = _last_i32(ctx, place, rows)
+        if n < 1:
+            raise Error(ISO_NO_WEIGHT)
+        ctx.enqueue_function[iso_kept_kernel](_dp(up), _dp(place), Int64(rows), _dp(d_ia), grid_dim=_blocks(rows),
+                                              block_dim=OPS_TPB)
+        d_w = Optional[DeviceBuffer[DType.uint64]](up^)
+        d_place = Optional[DeviceBuffer[DType.int32]](place^)
+    else:
+        ctx.enqueue_function[iso_iota_kernel](_dp(d_ia), Int64(n), grid_dim=_blocks(n), block_dim=OPS_TPB)
+    var width = 1
     var in_a = True
-    while w < n:
+    while width < n:
         if in_a:
             ctx.enqueue_function[iso_merge_kernel](
-                d_x.unsafe_ptr(), d_y.unsafe_ptr(), d_ia.unsafe_ptr(), d_ib.unsafe_ptr(), Int64(n), Int64(w),
+                _dp(d_x), _dp(d_y), _dp(d_ia), _dp(d_ib), Int64(n), Int64(width),
                 grid_dim=_blocks(n), block_dim=OPS_TPB,
             )
         else:
             ctx.enqueue_function[iso_merge_kernel](
-                d_x.unsafe_ptr(), d_y.unsafe_ptr(), d_ib.unsafe_ptr(), d_ia.unsafe_ptr(), Int64(n), Int64(w),
+                _dp(d_x), _dp(d_y), _dp(d_ib), _dp(d_ia), Int64(n), Int64(width),
                 grid_dim=_blocks(n), block_dim=OPS_TPB,
             )
         in_a = not in_a
-        w *= 2
+        width *= 2
     var d_xs = ctx.enqueue_create_buffer[DType.uint64](n)
     var d_v = ctx.enqueue_create_buffer[DType.uint64](n)
     var d_tmp = ctx.enqueue_create_buffer[DType.uint64](n)
     ctx.enqueue_function[iso_gather_kernel](
-        d_x.unsafe_ptr(), d_y.unsafe_ptr(), d_ia.unsafe_ptr() if in_a else d_ib.unsafe_ptr(), Int64(n),
-        d_xs.unsafe_ptr(), d_v.unsafe_ptr(), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        _dp(d_x), _dp(d_y), _dp(d_ia) if in_a else _dp(d_ib), Int64(n), _dp(d_xs), _dp(d_v), grid_dim=_blocks(n),
+        block_dim=OPS_TPB,
     )
     var d_first = ctx.enqueue_create_buffer[DType.int32](n)
     var d_seg = ctx.enqueue_create_buffer[DType.int32](n)
     var d_gid = ctx.enqueue_create_buffer[DType.int32](n)
     var d_s2 = ctx.enqueue_create_buffer[DType.int32](n)
-    ctx.enqueue_function[iso_first_x_kernel](d_xs.unsafe_ptr(), Int64(n), d_first.unsafe_ptr(),
-                                             grid_dim=_blocks(n), block_dim=OPS_TPB)
-    ctx.enqueue_function[iso_start_kernel](d_first.unsafe_ptr(), Int64(n), d_seg.unsafe_ptr(), d_gid.unsafe_ptr(),
-                                           grid_dim=_blocks(n), block_dim=OPS_TPB)
+    ctx.enqueue_function[iso_first_x_kernel](_dp(d_xs), Int64(n), _dp(d_first), grid_dim=_blocks(n), block_dim=OPS_TPB)
+    ctx.enqueue_function[iso_start_kernel](_dp(d_first), Int64(n), _dp(d_seg), _dp(d_gid), grid_dim=_blocks(n),
+                                           block_dim=OPS_TPB)
     _iscan(ctx, d_seg, d_s2, n, True)
     _iscan(ctx, d_gid, d_s2, n, False)
+    comptime if WEIGHTED:
+        var held = ctx.enqueue_create_buffer[DType.uint64](n)
+        ctx.enqueue_function[iso_weigh_kernel](
+            _dp(d_w.value()), _dp(d_ia) if in_a else _dp(d_ib), Int64(n), _dp(d_v), _dp(held), grid_dim=_blocks(n),
+            block_dim=OPS_TPB,
+        )
+        _seg_scan(ctx, held, d_tmp, d_seg, n)
+        d_held = Optional[DeviceBuffer[DType.uint64]](held^)
     _seg_scan(ctx, d_v, d_tmp, d_seg, n)
     var m = _last_i32(ctx, d_gid, n)
     var d_ux = ctx.enqueue_create_buffer[DType.uint64](m)
     var d_bs = ctx.enqueue_create_buffer[DType.uint64](m)
     var d_bw = ctx.enqueue_create_buffer[DType.uint64](m)
     var d_blk = ctx.enqueue_create_buffer[DType.int32](m)
-    ctx.enqueue_function[iso_unique_kernel](
-        d_xs.unsafe_ptr(), d_v.unsafe_ptr(), d_first.unsafe_ptr(), d_seg.unsafe_ptr(), d_gid.unsafe_ptr(), Int64(n),
-        d_ux.unsafe_ptr(), d_bs.unsafe_ptr(), d_bw.unsafe_ptr(), d_blk.unsafe_ptr(),
-        grid_dim=_blocks(n), block_dim=OPS_TPB,
-    )
+    comptime if WEIGHTED:
+        ctx.enqueue_function[iso_unique_weighted_kernel](
+            _dp(d_xs), _dp(d_v), _dp(d_held.value()), _dp(d_first), _dp(d_seg), _dp(d_gid), Int64(n), _dp(d_ux),
+            _dp(d_bs), _dp(d_bw), _dp(d_blk), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        )
+    else:
+        ctx.enqueue_function[iso_unique_kernel](
+            _dp(d_xs), _dp(d_v), _dp(d_first), _dp(d_seg), _dp(d_gid), Int64(n), _dp(d_ux), _dp(d_bs), _dp(d_bw),
+            _dp(d_blk), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        )
     # pooling rounds over nb blocks (scratch sized m, the first round's count)
     var d_nbs = ctx.enqueue_create_buffer[DType.uint64](m)
     var d_nbw = ctx.enqueue_create_buffer[DType.uint64](m)
@@ -1241,24 +1397,22 @@ def isotonic_fit_device(
     var nb = m
     while nb > 1:
         ctx.enqueue_function[iso_viol_kernel](
-            d_bs.unsafe_ptr(), d_bw.unsafe_ptr(), Int64(nb), d_first.unsafe_ptr(), d_cnt.unsafe_ptr(),
-            grid_dim=_blocks(nb), block_dim=OPS_TPB,
+            _dp(d_bs), _dp(d_bw), Int64(nb), _dp(d_first), _dp(d_cnt), grid_dim=_blocks(nb), block_dim=OPS_TPB,
         )
         _iscan(ctx, d_cnt, d_s2, nb, False)
         if _last_i32(ctx, d_cnt, nb) == 0:
             break
-        ctx.enqueue_function[iso_start_kernel](d_first.unsafe_ptr(), Int64(nb), d_seg.unsafe_ptr(), d_gid.unsafe_ptr(),
-                                               grid_dim=_blocks(nb), block_dim=OPS_TPB)
+        ctx.enqueue_function[iso_start_kernel](_dp(d_first), Int64(nb), _dp(d_seg), _dp(d_gid), grid_dim=_blocks(nb),
+                                               block_dim=OPS_TPB)
         _iscan(ctx, d_seg, d_s2, nb, True)
         _iscan(ctx, d_gid, d_s2, nb, False)
         _seg_scan(ctx, d_bs, d_tmp, d_seg, nb)
         _seg_scan(ctx, d_bw, d_tmp, d_seg, nb)
         ctx.enqueue_function[iso_pool_kernel](
-            d_bs.unsafe_ptr(), d_bw.unsafe_ptr(), d_first.unsafe_ptr(), d_gid.unsafe_ptr(), Int64(nb),
-            d_nbs.unsafe_ptr(), d_nbw.unsafe_ptr(), d_nid.unsafe_ptr(), grid_dim=_blocks(nb), block_dim=OPS_TPB,
+            _dp(d_bs), _dp(d_bw), _dp(d_first), _dp(d_gid), Int64(nb), _dp(d_nbs), _dp(d_nbw), _dp(d_nid),
+            grid_dim=_blocks(nb), block_dim=OPS_TPB,
         )
-        ctx.enqueue_function[iso_relabel_kernel](d_blk.unsafe_ptr(), Int64(m), d_nid.unsafe_ptr(),
-                                                 grid_dim=_blocks(m), block_dim=OPS_TPB)
+        ctx.enqueue_function[iso_relabel_kernel](_dp(d_blk), Int64(m), _dp(d_nid), grid_dim=_blocks(m), block_dim=OPS_TPB)
         var nb2 = _last_i32(ctx, d_gid, nb)
         _copy_head_u64(ctx, d_bs, d_nbs, nb2)
         _copy_head_u64(ctx, d_bw, d_nbw, nb2)
@@ -1266,12 +1420,15 @@ def isotonic_fit_device(
     var d_kx = ctx.enqueue_create_buffer[DType.uint64](m)
     var d_ky = ctx.enqueue_create_buffer[DType.uint64](m)
     ctx.enqueue_function[iso_knots_kernel](
-        d_ux.unsafe_ptr(), d_bs.unsafe_ptr(), d_bw.unsafe_ptr(), d_blk.unsafe_ptr(), Int64(m), d_kx.unsafe_ptr(),
-        d_ky.unsafe_ptr(), grid_dim=_blocks(m), block_dim=OPS_TPB,
+        _dp(d_ux), _dp(d_bs), _dp(d_bw), _dp(d_blk), Int64(m), _dp(d_kx), _dp(d_ky), grid_dim=_blocks(m),
+        block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=kx.unsafe_bitcast[UInt64](), src_buf=d_kx)
     ctx.enqueue_copy(dst_ptr=ky.unsafe_bitcast[UInt64](), src_buf=d_ky)
     ctx.synchronize()
+    _ = d_w^
+    _ = d_place^
+    _ = d_held^
     _ = d_x^
     _ = d_y^
     _ = d_ia^

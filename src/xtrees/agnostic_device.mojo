@@ -339,7 +339,10 @@ def _up_f32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.
 
 def _rows_f32(ctx: DeviceContext, word: Int, n: Int) raises -> DeviceBuffer[DType.float32]:
     """`_up_f32`, or for a negative `word` (THE FOLD X WORD, core/fold_x_device.mojo: a slot the explainer keeps) one
-    device copy of its first n words."""
+    device copy of its first n words. Lane w1027: the model's outputs of a chunk's synthetic rows are read through this
+    too (`kshap_solve`, `kshap_means`, `pshap_values`, `pshap_dvalues`): a member that leaves them in a slot
+    (core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT) is read there, and none of them visits the host; host words are
+    uploaded as before (one compare added to that upload)."""
     if word >= 0 or n <= 0:
         return _up_f32(ctx, word, n)
     var b = ctx.enqueue_create_buffer[DType.float32](n)
@@ -550,7 +553,7 @@ def kshap_solve(yout: Int, fx: Int, fnull: Int, size_off: Int, size_w: Int, cdf:
         return
     var ctx = _ctx()
     var mk = _Masks(ctx, size_off, size_w, cdf, R, d, m, nfixed, nfull, npaired, L, seed, row0, wrand)
-    var dout = _up_f32(ctx, yout, R * m * nb * k)
+    var dout = _rows_f32(ctx, yout, R * m * nb * k)
     var ey = ctx.enqueue_create_buffer[DType.uint64](max(R * m * k, 1))
     if R * m * k > 0:
         ctx.enqueue_function[mean_kernel](
@@ -583,7 +586,7 @@ def kshap_means(yout: Int, ey: Int, R: Int, nb: Int, k: Int, m: Int, link: Bool)
     if total <= 0:
         return
     var ctx = _ctx()
-    var dout = _up_f32(ctx, yout, R * m * nb * k)
+    var dout = _rows_f32(ctx, yout, R * m * nb * k)
     var dey = ctx.enqueue_create_buffer[DType.uint64](total)
     ctx.enqueue_function[mean_kernel](Int64(total), Int32(nb), Int32(k), dout.unsafe_ptr(), dey.unsafe_ptr(),
                                       grid_dim=_blocks(total), block_dim=AGN_TPB)
@@ -672,7 +675,7 @@ def pshap_values(yout: Int, phi: Int, R: Int, nb: Int, d: Int, k: Int, np: Int, 
     var perm = ctx.enqueue_create_buffer[DType.int32](R * np * d)
     var inv = ctx.enqueue_create_buffer[DType.int32](R * np * d)
     _perms(ctx, R, d, np, seed, row0, perm, inv)
-    var dout = _up_f32(ctx, yout, R * mm * nb * k)
+    var dout = _rows_f32(ctx, yout, R * mm * nb * k)
     var ey = ctx.enqueue_create_buffer[DType.uint64](R * mm * k)
     ctx.enqueue_function[mean_kernel](
         Int64(R * mm * k), Int32(nb), Int32(k), dout.unsafe_ptr(), ey.unsafe_ptr(),
@@ -1200,7 +1203,7 @@ def pshap_dvalues(x: Int, bg: Int, yout: Int, phi: Int, tot: Int, R: Int, nb: In
     var mp = ctx.enqueue_create_buffer[DType.int64](G * nb)
     ctx.enqueue_function[dmap_kernel](Int64(G * nb), Int32(nb), dl.idx.unsafe_ptr(), mp.unsafe_ptr(),
                                       grid_dim=_blocks(G * nb), block_dim=AGN_TPB)
-    var dout = _up_f32(ctx, yout, dl.total * k)
+    var dout = _rows_f32(ctx, yout, dl.total * k)
     var ey = ctx.enqueue_create_buffer[DType.uint64](G * k)
     ctx.enqueue_function[mmean_kernel](
         Int64(G * k), Int32(nb), Int32(k), dout.unsafe_ptr(), mp.unsafe_ptr(), ey.unsafe_ptr(),

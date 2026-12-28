@@ -51,6 +51,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32  # Xdawn's baseline_cov
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # a leaf
+from core.member_notice_code_mcd_rose import MEMBER_NOTICE_MCD_ROSE  # a leaf
 from core.member_notices import MEMBER_NOTICE_WORDS, member_notice_add
 from core.member_store import MemberStore
 from core.neural_context import process_ctx
@@ -286,8 +287,10 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     swap(slot[].std, fitted.std)  # the cleared state takes the fit (no copy); `fitted` stays destructible
     swap(slot[].eigenvalues, fitted.eigenvalues)  # the cleared state takes the fit (no copy); `fitted` stays destructible
     swap(slot[].evokeds, fitted.evokeds)  # the cleared state takes the fit (no copy); `fitted` stays destructible
-    if fitted.cut:
+    if fitted.told.cut > 0:
         member_notice_add(slot[].notices, MEMBER_NOTICE_MAX_ITER_REACHED, Float64(XD_STEPS))
+    if fitted.told.rose > 0:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_MCD_ROSE, Float64(fitted.told.rose))
     slot[].fitted = True
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _run_transform[DEVICE](slot, call, n, c, t, call[].dst)
