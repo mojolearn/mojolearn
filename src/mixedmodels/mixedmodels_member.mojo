@@ -32,7 +32,7 @@ MEMBER_OP_NEW parameters (float64 words) of a model, as core/schema/mixedmodels.
   dep_data, constraint, weights, time, offset, exposure; MixedLM endog, exog, exog_re, groups, exog_vc; MixedGLM endog,
   exog, exog_re, groups.
 FIT option words (MEMBER_FIT_OPTIONS, the fit's keywords; absent: the defaults below):
-  GEE      [0] maxiter (60)  [1] ctol (1e-6)  [2] cov_type (0 robust, 1 naive)  [3] ddof_scale given  [4] ddof_scale
+  GEE      [0] maxiter (60)  [1] ctol (1e-6)  [2] cov_type (0 robust, 1 naive, 2 bias_reduced) [3] ddof_scale given  [4] ddof_scale
            [5] scaling_factor (1.0)  [6] start_params given  [7] its count  [8] its columns
            [9] the scale's rule (gee_general_words.mojo GEE_SCALE_*)  [10] the scale given  [11] params_niter (1)
            [12] first_dep_update (0); start_params from word 13
@@ -41,7 +41,7 @@ FIT option words (MEMBER_FIT_OPTIONS, the fit's keywords; absent: the defaults b
   MixedGLM [0] maxiter (1000)  [1] xatol (1e-6)  [2] fatol (1e-8)
 PREDICT queries (MEMBER_FAMILY_QUERY, X-less; option words from the call's keywords; outputs are RESULT blocks):
   4 score_test (GEE with a constraint; no keyword)                         -> FAMILY+16, +17, +18, each 1 x 1
-  1 conf_int   [0] alpha (0.05)  [1] cov_type (GEE: 0 the fit's, 1 robust, 2 naive)  -> FAMILY+13, p x 2
+  1 conf_int   [0] alpha (0.05)  [1] cov_type (GEE: 0 the fit's, 1 robust, 2 naive, 3 bias_reduced) -> FAMILY+13, p x 2
   2 cov_params (no keyword)                                                -> FAMILY+4 (cov_params_default)
   3 predict    [0..2] exog given / count / columns, [3..5] offset, [6..8] exposure, their values from word 9 in that
                order; exog None: the model's own exog, offset and exposure (the door's rule)       -> FAMILY+14, n
@@ -107,7 +107,7 @@ from mixedmodels.common import (
     F64P, I32P, MM_FAMILY_GAUSSIAN, mm_endog_bad, mm_theta_count, mm_theta_identity, mm_layout,
     sqrtd,
 )
-from mixedmodels.gee import MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1, MM_COV_ROBUST, MM_COV_NAIVE
+from mixedmodels.gee import MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1, MM_COV_ROBUST, MM_COV_NAIVE, MM_COV_BIAS_REDUCED
 from mixedmodels.plan import (
     MM_NATIVE_OP_GEE_FIT, MM_NATIVE_OP_LMM_FIT, MM_NATIVE_OP_GLMM_FIT, MM_NATIVE_OP_CONF_INT, MM_NATIVE_OP_PREDICT,
     GA_LEN, GW_LEN, GA_Y, GA_X, GA_OFF, GA_CODES, GA_TIME, GA_BETA0, GA_EXPOSURE, GA_PARAMS, GA_ROBUST, GA_NAIVE,
@@ -128,7 +128,7 @@ from mixedmodels.gee_general_words import MMW_COV_NESTED, GEE_SCALE_DEFAULT, GEE
 from mixedmodels.gee_general import (
     GeeConstraint, gee_any_negative, GG_ADDRESSES, GG_Y, GG_X, GG_OFF, GG_EXPOSURE, GG_CODES,
     GG_TIME, GG_BETA0, GG_WEIGHTS, GG_NEST, GG_BASIS, GG_PARAMS, GG_ROBUST, GG_NAIVE, GG_MU, GG_RESID, GG_SCALARS,
-    GG_COUNTS, GG_DEP, GG_LAST, GI_LEN, GI_HAS_WEIGHTS, GI_LEVELS, GI_FREE, GI_SCALE_MODE,
+    GG_BIAS, GG_COUNTS, GG_DEP, GG_LAST, GI_BIAS, GI_LEN, GI_HAS_WEIGHTS, GI_LEVELS, GI_FREE, GI_SCALE_MODE,
 )
 from mixedmodels.lmm_general import (
     LG_ADDRESSES, LG_Y, LG_X, LG_Z, LG_CODES, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
@@ -239,6 +239,7 @@ comptime MM_B_CONF_INT = 13
 comptime MM_B_PREDICT = 14
 comptime MM_B_VCOMP = 15  # GEE: Nested's components; MixedLM: the variance components (0 columns without any)
 comptime MM_B_SCORE_TEST = 16  # GEE: the statistic; 17 its degrees of freedom, 18 its p-value (0 columns without a constraint)
+comptime MM_B_COV_REDUCED = 19  # GEE: the bias-reduced covariance (0 columns unless the fit asked it)
 comptime MM_B_COV_TYPE = 20
 comptime MM_B_METHOD = 21
 #: `model` (decision (d): a NEW state from [kind, the NEW words]; built at its read, never in the BY_INDEX walk)
@@ -688,7 +689,12 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     var ca = arr[MM_A_CONSTRAINT]
     var scale_mode = Int(_option(call, _GEE_SCALE_MODE, 0.0))
     var scale_given = _option(call, _GEE_SCALE, 0.0)
-    var general = wa.given or ca.given or cov == MMW_COV_NESTED or scale_mode != GEE_SCALE_DEFAULT
+    # (the bias-reduced covariance is one pass more of that fit)
+    var reduced = cov_type == MM_COV_BIAS_REDUCED
+    var general = wa.given or ca.given or cov == MMW_COV_NESTED or scale_mode != GEE_SCALE_DEFAULT or reduced
+    if reduced and (wa.given or ca.given):
+        # Mancl and DeRouen's estimator is of the unweighted, unconstrained equations
+        raise Error("ValueError: GEE: cov_type='bias_reduced' takes neither weights nor a constraint; use 'robust'")
     if wa.given:
         _vec(w, wa, who, "weights")
         if wa.rows != n:
@@ -765,6 +771,7 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = False
     var vcomp = List[Float64]()
     var tested = List[Float64]()
+    var cov_reduced = List[Float64]()
     if general:
         var levels = da.cols if da.given else 0
         var dep = List[Float64](length=2 * (levels + 1), fill=0.0)
@@ -806,6 +813,9 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
         ga[GG_COUNTS] = addresses[GA_COUNTS]
         ga[GG_DEP] = Int(dep.unsafe_ptr())
         ga[GG_LAST] = Int(last.unsafe_ptr())
+        if reduced:
+            cov_reduced = List[Float64](length=p * p, fill=0.0)
+            ga[GG_BIAS] = Int(cov_reduced.unsafe_ptr())
         var gi = List[Int](length=GI_LEN, fill=0)
         for k in range(GW_LEN):  # small-loop(the plain fit's integer words: the general fit's first ones)
             gi[k] = words[k]
@@ -813,6 +823,7 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
         gi[GI_LEVELS] = levels
         gi[GI_FREE] = free
         gi[GI_SCALE_MODE] = scale_mode
+        gi[GI_BIAS] = 1 if reduced else 0
         var gf: List[Float64] = [ctol, scaling, scale_given]
         _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_GEE_GENERAL, ga, gi, gf)
         _ = len(basis)
@@ -834,6 +845,9 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     # PACK's words (:184-202): the covariance cov_type chose, both covariances, the scalars
     _empty_blocks(slot[])
     var chosen = cov_robust.copy() if cov_type == MM_COV_ROBUST else cov_naive.copy()
+    if reduced:
+        chosen = cov_reduced.copy()
+        _set(slot, MM_B_COV_REDUCED, cov_reduced^, p, p)
     _coefs(slot, params^, chosen^, p)
     _set(slot, MM_B_COV_ROBUST, cov_robust^, p, p)
     _set(slot, MM_B_COV_NAIVE, cov_naive^, p, p)
@@ -1285,7 +1299,9 @@ def _conf_int(slot: _SlotPtr, call: _CallPtr) raises:
     var which = Int(_option(call, 1, 0.0))
     var errors = slot[].blocks[MM_B_BSE].copy()
     if which != 0:  # the standard errors of the covariance asked, not of the one the fit chose (GEE)
-        ref cov = slot[].blocks[MM_B_COV_ROBUST if which == 1 else MM_B_COV_NAIVE]
+        if which == 3 and slot[].cols[MM_B_COV_REDUCED] == 0:  # statsmodels' refusal (standard_errors)
+            raise Error("ValueError: GEE: `bias_reduced` covariance not available")
+        ref cov = slot[].blocks[MM_B_COV_ROBUST if which == 1 else (MM_B_COV_NAIVE if which == 2 else MM_B_COV_REDUCED)]
         for k in range(p):  # small-loop(coefficients)
             errors[k] = sqrtd(cov[k * p + k])
     addresses[CA_BSE] = Int(errors.unsafe_ptr())
@@ -1457,6 +1473,7 @@ def _walk(kind: Int) -> List[Int]:
         common.append(MM_B_SCORE_TEST)
         common.append(MM_B_SCORE_TEST + 1)
         common.append(MM_B_SCORE_TEST + 2)
+        common.append(MM_B_COV_REDUCED)
     else:
         common.append(MM_B_COV_RE)
         common.append(MM_B_RE)

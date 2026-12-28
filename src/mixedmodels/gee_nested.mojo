@@ -90,6 +90,14 @@ trait GeeColumn:
         """The covariances, the rows' means and residuals, all outputs into the call's buffers; the state words."""
         ...
 
+    def hold_total(mut self) raises:
+        """Leaf 0's B kept where the case weights are, of which such a fit has none: what the bias-reduced terms read."""
+        ...
+
+    def finish_bias(mut self) raises:
+        """The bias-reduced covariance, from leaf 0's sum of its terms, into the call's buffer."""
+        ...
+
 
 struct NestedPlan(Copyable, Movable):
     """The batches and the table of the words file, made once per fit from the group layout (integers only)."""
@@ -179,8 +187,9 @@ def nested_residuals[C: GeeColumn](mut column: C, plan: NestedPlan) raises:
     column.fold_residuals()
 
 
-def nested_moments[C: GeeColumn](mut column: C, plan: NestedPlan, meat: Bool) raises -> Int:
-    """sum B, sum u and, when `meat`, sum u u' into leaf 0, from the scaled rows. Returns what the correlations took, from
+def nested_moments[C: GeeColumn, LAST: Int = NS_FOLD](mut column: C, plan: NestedPlan, meat: Bool) raises -> Int:
+    """sum B, sum u and, when `meat`, sum u u' into leaf 0, from the scaled rows (`LAST` NS_BIAS: the bias-reduced terms
+    at the place of u u', `meat` True). Returns what the correlations took, from
     the words the tries read anyway: 0 a factor each, 1 a halving somewhere, 2 the identity somewhere."""
     var taken = 0
     var p = plan.p
@@ -207,7 +216,7 @@ def nested_moments[C: GeeColumn](mut column: C, plan: NestedPlan, meat: Bool) ra
             column.nested[NS_FILL](GeeStep(rows, fill, base, slots, halved=NS_SHRINKS))
         column.nested[NS_SUMS](GeeStep(slots * cells, 2 * most, base, slots))
         var leaves = (base + slots - 1) // MMW_LEAF_GROUPS - base // MMW_LEAF_GROUPS + 1
-        column.nested[NS_FOLD](GeeStep(leaves, MMW_LEAF_GROUPS * width, base, slots, meat=meat))
+        column.nested[LAST](GeeStep(leaves, MMW_LEAF_GROUPS * width, base, slots, meat=meat))
     column.fold_leaves(width)
     return taken
 

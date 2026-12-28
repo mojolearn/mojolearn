@@ -45,11 +45,12 @@ at most GG_LAUNCH_WORDS (1 GiB) on a device. The workspace of one nested group i
 one above GG_LAUNCH_WORDS is refused in words (`gee_general.mojo` `GeeGeneral`). No word depends on the batches.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dsub, dmul, ddiv, dsqrt, dneg, dlt, dgt, deq, dcanon, dfrom_int, disnan,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_NAN, dadd, dsub, dmul, ddiv, dsqrt, dneg, dlt, dgt, deq, dcanon, dfrom_int, disnan,
 )
 from mixedmodels.gee_words import (
     WP, SP, MMW_LEAF_GROUPS, MMW_COV_EXCHANGEABLE, MMW_COV_AR1, MMW_FAMILY_GAUSSIAN, MMW_ALPHA_HI, MMW_ALPHA_GAP,
     GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR, GEE_ST_ALPHA, gee_sums_width, gee_diagonal_w, gee_beside_w, gee_close_w,
+    mmw_chol, mmw_lsolve, mmw_ltsolve,
 )
 from mixedmodels.blocks_words import RowBlock, mmw_block_fold_w
 from mixedmodels.lmm_words import mmw_gj_inverse
@@ -123,6 +124,7 @@ comptime GB_RESID_LEAF = 1  # a leaf: its groups' residual sums closed, ascendin
 comptime GB_SUM = 2  # an element of a block's sums (mixedmodels/gee_words.mojo THE GROUP'S SUMS)
 comptime GB_SUM_LEAF = 3  # a leaf: its groups' B, u and u u', ascending
 comptime GB_FOLD = 4  # an element of a group's sums: its blocks
+comptime GB_BIAS_LEAF = 5  # a leaf: its groups' terms of the bias-reduced covariance, ascending
 
 
 @always_inline
@@ -246,6 +248,57 @@ def ggw_sum_leaf(unit: Int, base: Int, count: Int, cov: Int, alpha: D64, p: Int,
 
 
 @always_inline
+def gee_bias_add_w(total: WP, p: Int, group: WP, at: Int, sums: WP, to: Int):
+    """A group's term of the bias-reduced covariance (Mancl and DeRouen 2001) into sums[to] (p x p), from its B_g and u_g
+    at group[at] (overwritten) and the fit's B at total[0].
+
+    Their residuals (I - H_g)^-1 r_g, H_g = D_g B^-1 D_g' V_g^-1, give the score D_g' V_g^-1 (I - H_g)^-1 r_g =
+    (I - B_g B^-1)^-1 u_g, and B^-1 (I - B_g B^-1)^-1 = (B - B_g)^-1: the term is w w', w = (B - B_g)^-1 u_g, a solve of
+    p unknowns whatever the group's rows. A group without which the others do not determine the coefficients (a pivot not
+    above 0) leaves NaN, which the driver refuses."""
+    var u = at + p * p
+    for k in range(p * p):  # small-loop(B - B_g)
+        group[unsafe_offset=at + k] = dsub(total[unsafe_offset=k], group[unsafe_offset=at + k])
+    if mmw_chol(group, at, p):
+        mmw_lsolve(group, at, p, group, u)
+        mmw_ltsolve(group, at, p, group, u)
+    else:
+        for k in range(p):  # small-loop(coefficients)
+            group[unsafe_offset=u + k] = D64_NAN
+    for k in range(p):  # small-loop(coefficients)
+        for l in range(p):  # small-loop(coefficients)
+            sums[unsafe_offset=to + k * p + l] = dadd(
+                sums[unsafe_offset=to + k * p + l], dmul(group[unsafe_offset=u + k], group[unsafe_offset=u + l]))
+
+
+@always_inline
+def gee_bias_final_w(last: WP, p: Int, scaling: D64, dst: WP):
+    """The bias-reduced covariance from leaf 0's sums: scaling sum w w' (one NaN word)."""
+    for k in range(p * p):  # small-loop(the covariance)
+        dst[unsafe_offset=k] = dcanon(dmul(scaling, last[unsafe_offset=p * p + p + k]))
+
+
+@always_inline
+def ggw_bias_leaf(unit: Int, base: Int, count: Int, cov: Int, alpha: D64, p: Int, starts: SP, cut: SP, total: WP,
+                  ws: WP, parts: WP):
+    """GB_BIAS_LEAF: leaf base // MMW_LEAF_GROUPS + unit's sum of `gee_bias_add_w`, its groups in ascending order, at the
+    place of u u'; the words before it hold a group's B and u in turn. No case weights."""
+    var leaf = base // MMW_LEAF_GROUPS + unit
+    var lead = p * p + p
+    var to = leaf * (lead + p * p)
+    for k in range(p * p):  # small-loop(the sum)
+        parts[unsafe_offset=to + lead + k] = D64_ZERO
+    var before = Int(cut[unsafe_offset=base])
+    var own = gee_sums_width(p, cov, False)
+    for g in range(leaf * MMW_LEAF_GROUPS, min((leaf + 1) * MMW_LEAF_GROUPS, base + count)):  # small-loop(the leaf's groups)
+        for k in range(lead):  # small-loop(one group's B and u)
+            parts[unsafe_offset=to + k] = D64_ZERO
+        gee_close_w(cov, alpha, p, Int(starts[unsafe_offset=g + 1] - starts[unsafe_offset=g]), False, False, ws,
+                    (Int(cut[unsafe_offset=g]) - before) * own, parts, to)
+        gee_bias_add_w(total, p, parts, to, parts, to + lead)
+
+
+@always_inline
 def ggw_block_unit[STEP: Int](unit: Int, base: Int, count: Int, width: Int, cov: Int, alpha: D64, p: Int, levels: Int,
                               weighted: Bool, meat: Bool, starts: SP, cut: SP, w: WP, scaled: WP, ws: WP, parts: WP):
     """Unit `unit` of a step of the groups base .. base + count - 1. `width`: the words of a block's partial (GB_FOLD)."""
@@ -257,6 +310,9 @@ def ggw_block_unit[STEP: Int](unit: Int, base: Int, count: Int, width: Int, cov:
         ggw_sum_unit(unit, base, count, cov, alpha, p, starts, cut, w, weighted, scaled, ws)
     elif STEP == GB_SUM_LEAF:
         ggw_sum_leaf(unit, base, count, cov, alpha, p, starts, cut, weighted, meat, ws, parts)
+    elif STEP == GB_BIAS_LEAF:
+        # (a fit without case weights: `w` holds the fit's B, GeeColumn.hold_total)
+        ggw_bias_leaf(unit, base, count, cov, alpha, p, starts, cut, w, ws, parts)
     else:
         mmw_block_fold_w(unit, base, width, cut, ws)
 

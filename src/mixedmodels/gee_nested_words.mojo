@@ -38,7 +38,7 @@ from core.d64_words import D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dmul, dgt, ds
 from cholesky.chol_cell import chol_rest_d64
 from cholesky.trsm_cell import trsm_pivot_d64
 from mixedmodels.gee_words import WP, SP, MMW_LEAF_GROUPS, mmw_dot, gee_scaled_row_w, gee_start_row_w
-from mixedmodels.gee_general_words import ggw_shared, ggw_resid_width, GG_WSS, GG_WSUM, GG_SS, GG_HEAD
+from mixedmodels.gee_general_words import gee_bias_add_w, ggw_shared, ggw_resid_width, GG_WSS, GG_WSUM, GG_SS, GG_HEAD
 from mixedmodels.blocks_words import mmw_find
 
 #: the columns of a panel: a group's triangle of it, about NS_PANEL^3 / 3 steps, is the most one thread factors
@@ -59,6 +59,7 @@ comptime NS_BELOW = 6  # a row of a block under the panel's triangle
 comptime NS_SETTLE = 7  # a group: factored, or to be tried again
 comptime NS_SUMS = 8  # an element of a group's B or u
 comptime NS_FOLD = 9  # a leaf: its groups' B, u and u u', ascending
+comptime NS_BIAS = 10  # a leaf: its groups' terms of the bias-reduced covariance, ascending
 
 #: a group's state: no factor yet, a pivot that is not above 0, factored
 comptime NS_OPEN = Int64(0)
@@ -276,6 +277,19 @@ def ns_fold(unit: Int, base: Int, slots: Int, groups: Int, p: Int, weighted: Boo
                         parts[unsafe_offset=mat + k * p + l], dmul(ws[unsafe_offset=u + k], ws[unsafe_offset=u + l]))
 
 
+@always_inline
+def ns_bias(unit: Int, base: Int, slots: Int, groups: Int, p: Int, starts: SP, tab: SP, total: WP, ws: WP, parts: WP):
+    """NS_BIAS: `ns_fold`'s leaf takes its groups' terms of the bias-reduced covariance (`gee_bias_add_w`) at the place of
+    u u'. No case weights."""
+    var leaf = base // MMW_LEAF_GROUPS + unit
+    var lead = p * p + p
+    var first = max(leaf * MMW_LEAF_GROUPS, base)
+    for g in range(first, min((leaf + 1) * MMW_LEAF_GROUPS, base + slots)):  # small-loop(the leaf's groups)
+        var m = Int(starts[unsafe_offset=g + 1] - starts[unsafe_offset=g])
+        var own = Int(tab[unsafe_offset=2 * groups + 1 + g]) + (m + ns_extra(p, False)) * m
+        gee_bias_add_w(total, p, ws, own, parts, leaf * (lead + p * p) + lead)
+
+
 # ---------------------------------------------------------------- one unit of a step
 
 
@@ -310,5 +324,8 @@ def ns_groups_unit[STEP: Int](unit: Int, base: Int, slots: Int, k0: Int, halved:
         ns_settle(unit, base, status, flag)
     elif STEP == NS_SUMS:
         ns_sum(unit, base, groups, p, weighted, starts, tab, ws)
+    elif STEP == NS_BIAS:
+        # (a fit without case weights: `w` holds the fit's B, GeeColumn.hold_total)
+        ns_bias(unit, base, slots, groups, p, starts, tab, w, ws, parts)
     else:
         ns_fold(unit, base, slots, groups, p, weighted, meat, starts, tab, ws, parts)

@@ -39,11 +39,11 @@ from mixedmodels.gee_words import (
 )
 from mixedmodels.blocks import BlockPlan, mm_rows_long
 from mixedmodels.gee_general_words import (
-    ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_dep, ggw_step, ggw_final, MMW_COV_NESTED,
-    GG_LAUNCH_WORDS, GG_HEAD, GR_LEN, GB_RESID, GB_RESID_LEAF, GB_SUM, GB_SUM_LEAF, GB_FOLD,
+    gee_bias_final_w, ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_dep, ggw_step, ggw_final, MMW_COV_NESTED,
+    GG_LAUNCH_WORDS, GG_HEAD, GR_LEN, GB_RESID, GB_RESID_LEAF, GB_SUM, GB_SUM_LEAF, GB_FOLD, GB_BIAS_LEAF,
 )
 from mixedmodels.gee_nested import GeeColumn, GeeStep, NestedPlan, nested_moments, nested_residuals
-from mixedmodels.gee_nested_words import ns_group_words, ns_rows_unit, ns_groups_unit, NS_START, NS_ROWS, NS_PAIRS
+from mixedmodels.gee_nested_words import ns_group_words, ns_rows_unit, ns_groups_unit, NS_BIAS, NS_START, NS_ROWS, NS_PAIRS
 from mixedmodels.lmm_words import mmw_gj_inverse
 
 #: the addresses, integers and floats of the operation MM_NATIVE_OP_GEE_GENERAL (mixedmodels/plan.mojo holds the
@@ -67,7 +67,8 @@ comptime GG_SCALARS = 15  # out: scale, alpha, score norm
 comptime GG_COUNTS = 16  # out: iterations, converged; Nested: a third, `nested_moments`' answer (Int words)
 comptime GG_DEP = 17  # out: Nested's correlations and components (2 (levels + 1))
 comptime GG_LAST = 18  # out: B, u, sum u u' at the fit (2 p p + p)
-comptime GG_ADDRESSES = 19
+comptime GG_BIAS = 19  # out: the bias-reduced covariance, p x p, where GI_BIAS asks it
+comptime GG_ADDRESSES = 20
 comptime GI_N = 0
 comptime GI_P = 1
 comptime GI_GROUPS = 2
@@ -86,7 +87,8 @@ comptime GI_HAS_WEIGHTS = 14
 comptime GI_LEVELS = 15
 comptime GI_FREE = 16  # r
 comptime GI_SCALE_MODE = 17
-comptime GI_LEN = 18
+comptime GI_BIAS = 18
+comptime GI_LEN = 19
 comptime GD_CTOL = 0
 comptime GD_SCALING = 1
 comptime GD_SCALE = 2
@@ -245,6 +247,25 @@ def _residuals[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
     column.fold_residuals()
 
 
+def _bias_reduced[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
+    """One pass more over the groups, for the caller who asked: the bias-reduced covariance (mixedmodels/
+    gee_general_words.mojo `gee_bias_add_w`) from the fit's B, which the last moments left in leaf 0."""
+    column.hold_total()
+    var p = g.i[GI_P]
+    if g.nested():
+        _ = nested_moments[C, NS_BIAS](column, g.plan, True)
+    else:
+        var width = gee_sums_width(p, g.i[GI_COV], False)
+        _batch_sums[C, GB_SUM, GB_BIAS_LEAF](column, g, width, width, 10, 12 * p * (p + 1) + p * p * p, True)
+        column.fold_leaves(2 * p * p + p)
+    column.finish_bias()
+    var out = _f64(g.a[GG_BIAS])
+    for k in range(p * p):  # small-loop(the covariance)
+        if out[unsafe_offset=k] != out[unsafe_offset=k]:
+            raise Error("ValueError: GEE: cov_type='bias_reduced' is not available: without one of the groups the others "
+                + "do not determine the coefficients")
+
+
 def _moments[C: GeeColumn](mut column: C, g: GeeGeneral, meat: Bool) raises -> Int:
     """sum B, sum u and, when `meat`, sum u u' at beta, from the scaled rows. Returns what Nested's correlations took
     (`nested_moments`); the others have closed inverses: 0."""
@@ -295,6 +316,8 @@ def gee_general_fit[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
     var state = column.finish()
     if state[GEE_ST_SINGULAR] != 0.0:
         raise Error(gee_singular_text())
+    if g.i[GI_BIAS] != 0:
+        _bias_reduced(column, g)
     var scalars = _f64(g.a[GG_SCALARS])
     scalars[unsafe_offset=1] = state[GEE_ST_ALPHA]
     scalars[unsafe_offset=2] = score
@@ -501,6 +524,17 @@ struct HostGee(GeeColumn, Movable):
 
         host_parallelize(rows, units)
         return self.state.copy()
+
+    def hold_total(mut self) raises:
+        var p = self.g.i[GI_P]
+        var total = List[Float64](length=p * p, fill=0.0)
+        for k in range(p * p):  # small-loop(B)
+            total[k] = self.parts[k]
+        self.w = total^
+
+    def finish_bias(mut self) raises:
+        var p = self.g.i[GI_P]
+        gee_bias_final_w(mm_wptr(self.parts), p, dw(self.g.f[GD_SCALING]), mm_addr_w(self.g.a[GG_BIAS]))
 
 
 def gee_general_host(a: List[Int], i: List[Int], f: List[Float64]) raises:

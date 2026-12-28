@@ -457,11 +457,11 @@ static void p3mb_gee_case(const char *name, int extras) {
         /* the doors' refusals, word for word */
         const char *rk[1] = {"cov_type"};
         int64_t rkinds[1] = {MOJOLEARN_VALUE_TEXT};
-        const char *rtexts[1] = {"bias_reduced"};
+        const char *rtexts[1] = {"jackknife"};
         /* keys, kinds and numbers hold n values (capi/mojolearn_core.h; a TEXT value's number is not read) */
         double ctnum[1] = {0.0};
-        REFUSED(p3mb_fit(family, state, 1, rk, rkinds, ctnum, NULL, rtexts), "cov_type='bias_reduced'");
-        EXPECT_TEXT("ValueError: GEE: cov_type='bias_reduced' is not available; use 'robust' or 'naive'");
+        REFUSED(p3mb_fit(family, state, 1, rk, rkinds, ctnum, NULL, rtexts), "cov_type='jackknife'");
+        EXPECT_TEXT("ValueError: GEE: cov_type must be 'robust', 'naive' or 'bias_reduced'");
         const char *gk[1] = {"family"};
         const char *gtexts[1] = {"gamma"};
         int64_t f3 = -1, s3 = 0;

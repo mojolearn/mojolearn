@@ -31,12 +31,12 @@ from mixedmodels.gee_device import gee_row_kernel
 from mixedmodels.gee_words import WP, SP, GEE_ST_ALPHA, GEE_ST_LEN
 from mixedmodels.blocks import MMW_LAUNCH_STEPS
 from mixedmodels.gee_general_words import (
-    ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_dep, ggw_step, ggw_final, GG_LAUNCH_WORDS,
+    gee_bias_final_w, ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_dep, ggw_step, ggw_final, GG_LAUNCH_WORDS,
     GB_RESID_LEAF,
 )
 from mixedmodels.gee_general import (
     GeeGeneral, gee_general_fit, _f64, GG_Y, GG_X, GG_OFF, GG_EXPOSURE, GG_BETA0, GG_WEIGHTS, GG_NEST, GG_BASIS,
-    GG_PARAMS, GG_ROBUST, GG_NAIVE, GG_MU, GG_RESID, GG_SCALARS, GG_DEP, GG_LAST, GI_N, GI_P, GI_GROUPS, GI_FAMILY,
+    GG_BIAS, GG_PARAMS, GG_ROBUST, GG_NAIVE, GG_MU, GG_RESID, GG_SCALARS, GG_DEP, GG_LAST, GI_N, GI_P, GI_GROUPS, GI_FAMILY,
     GI_COV, GI_DDOF, GI_HAS_OFFSET, GI_HAS_EXPOSURE, GI_HAS_WEIGHTS, GI_LEVELS, GI_FREE, GI_SCALE_MODE, GD_LEN,
 )
 from mixedmodels.gee_nested import GeeColumn, GeeStep
@@ -99,6 +99,12 @@ def gee_general_final_kernel(last: WP, sums: WP, p: Int32, basis: WP, free: Int3
         return
     ggw_final(last, sums, Int(p), basis, Int(free), Int(n), Int(ddof), Int(family), Int(scale_mode),
               floats[unsafe_offset=2], floats[unsafe_offset=1], work, robust, naive, scale, state)
+
+
+def gee_bias_final_kernel(last: WP, p: Int32, floats: WP, dst: WP):
+    if mmw_gid() != 0:
+        return
+    gee_bias_final_w(last, Int(p), floats[unsafe_offset=1], dst)
 
 
 # ---------------------------------------------------------------- the column
@@ -275,6 +281,25 @@ struct DeviceGee(GeeColumn, Movable):
         _ = resid^
         _ = last^
         return state^
+
+    def hold_total(mut self) raises:
+        # (after `finish`'s wait: no queued launch reads the buffer this one replaces)
+        var cells = self.g.i[GI_P] * self.g.i[GI_P]
+        var total = self.ctx.enqueue_create_buffer[DType.uint64](cells)
+        var b = self.parts.create_sub_buffer[DType.uint64](0, cells)
+        self.ctx.enqueue_copy(dst_buf=total, src_buf=b)
+        self.ctx.synchronize()
+        _ = b^
+        self.w = total^
+
+    def finish_bias(mut self) raises:
+        var p = self.g.i[GI_P]
+        var cov = mmw_zeros(self.ctx, p * p)
+        self.ctx.enqueue_function[gee_bias_final_kernel](_dp(self.parts), Int32(p), _dp(self.floats), _dp(cov),
+                                                         grid_dim=1, block_dim=1)
+        self.ctx.enqueue_copy(dst_ptr=mm_addr_w(self.g.a[GG_BIAS]), src_buf=cov)
+        self.ctx.synchronize()
+        _ = cov^
 
 
 def gee_general_device(a: List[Int], i: List[Int], f: List[Float64]) raises:
