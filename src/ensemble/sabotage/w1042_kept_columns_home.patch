@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -17905,7 +17905,7 @@
+@@ -17953,7 +17953,7 @@
              return _refused_mask(kind[].kind)
          if _rfe_kind(kind[].kind):
              # (lane w1042: its transform gathers columns, on the device whatever its estimator is: `_rfe_columns_slot`)

@@ -634,11 +634,11 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
             if code < len(own_at) and own_at[code] >= 0:
                 # (audit w1042a: X in a slot, but this entry's fit answered a host result: it goes up once, counted, and is
                 # placed; it was passed over, and the entry's transform of the training rows placed in its stead)
-                ref answered = own[own_at[code]]
-                if answered.dtype != MEMBER_F32 or answered.cols != k:
+                ref home = own[own_at[code]]  # (the caller's list holds its words through the upload below)
+                if home.dtype != MEMBER_F32 or home.cols != k:
                     raise Error("TypeError: a FeatureUnion / ColumnTransformer member places a float32 training output; "
                                 + "entry " + String(e) + " kept another")
-                slots.append(member_handoff_put(route, Int(answered.data.unsafe_ptr()), n, k))
+                slots.append(member_handoff_put(route, Int(home.data.unsafe_ptr()), n, k))
                 member_handoff_columns(route, slots[len(slots) - 1].view(), member_identity_columns(k), out, offset,
                                        u.weights[e])
                 offset += k

@@ -462,15 +462,12 @@ from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.result_array import ResultArray
 from core.member_chain import member_fit_answered
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT  # lane w1042: a union's own answer in a slot (`_union_answer_slot`)
-from core.member_chain import member_fit_slotted, member_step_width
-from core.member_device_io import (
-    member_handoff_adopt, member_handoff_free, member_handoff_read_view, member_slot_asked,
-)
+from core.member_chain import member_fit_slotted
+from core.member_device_io import member_handoff_adopt, member_handoff_free, member_slot_asked
 from core.member_handed_dst import MemberMadeSlot
 from core.member_abi import MEMBER_DEVICE_X_FIT  # audit w1042a: a composition fitted on a hand-off X (`_fit_slot_bit`)
-from core.member_device_io import member_device_x, member_handoff_write_list, member_words_view
+from core.member_device_io import member_device_x, member_words_view
 from neighbors.handed_slot import HandedSlot
-from core.fold_x_word import fold_x_word
 from core.sparse_result import dense_result_take
 from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, member_rows_infinite, member_takes_missing
 from core.member_labels_types import MemberLabels
@@ -11858,53 +11855,22 @@ def _own_slots_free(slot: _SlotPtr):
                 pass  # (the call's own answer or refusal stands; the store keeps the slot)
 
 
-def _own_slots_home(slot: _SlotPtr, n: Int, mut own: List[ResultArray]) raises -> List[Int]:
-    """THE FALLBACK of `_union_answer_slot` for an answer that is not float32: the entries' own outputs brought to the host
-    as the blocks a host fit_transform keeps (counted); answers `own_at` for them."""
-    var at = List[Int](length=len(slot[].own_at), fill=-1)
-    for u in range(len(slot[].own_at)):  # driver-loop: over the entries that kept a slot
-        var held = union_own_slot(slot[].own_at[u])
-        if held < 0:
-            continue
-        ref plan = slot[].plans[u]
-        var asked = member_call_of(plan, slot[].states[u])
-        var k = member_step_width(plan, asked, MEMBER_OP_TRANSFORM)
-        var bytes = List[UInt8](length=max(n * k * 4, 8), fill=UInt8(0))
-        member_handoff_read_view(plan.route, member_word_view(fold_x_word(held), n, k), Int(bytes.unsafe_ptr()))
-        own.append(ResultArray(String("fit_output"), MEMBER_F32, 2, n, k, bytes^))
-        at[u] = len(own) - 1
-    return at^
-
-
 def _union_answer_slot(slot: _SlotPtr, call: _CallPtr) raises:
     """`_union_answer` asked for in a slot this fit makes (MEMBER_FIT_OUTPUT_SLOT, lane w1042: a Pipeline whose next step
     reads it on the device): every entry's transform of the training rows, or the slot its own fit left, placed side by
     side on the device (ensemble/meta_union_run.mojo `_union_device`). Before: the entries' own outputs came to the host
-    as results, were joined there and went up again. An answer that is not float32 is joined on the host in its own type
-    and rounded once, as `core/member_chain.mojo` `_held_block` rounds a step's. Once per such fit."""
+    as results, were joined there and went up again. Every entry's answer is float32: `_union_slot_bit` offers the slot
+    only where each transforms on the device, and `_union_device` refuses another type. Once per such fit."""
     var asked = MemberCall(call[].route, call[].state)
     asked.flags = MEMBER_OP_TRANSFORM
     union_outputs_fitted(slot[].plans, slot[].states, slot[].words, slot[].features, asked)
-    var width = max(asked.out_cols, 0)
-    var dtype = member_step_dtype(asked)
-    var n = call[].x.rows
     var unmade = call[].dst
-    var made = MemberMadeSlot(call, n, width)
+    var made = MemberMadeSlot(call, call[].x.rows, max(asked.out_cols, 0))
     var own = List[ResultArray]()
     try:
-        if made.slot.given() and dtype == MEMBER_F32:
+        if made.slot.given():
             call[].dst = made.slot.view()
             union_transform_held[False](slot[].plans, slot[].masks, slot[].states, slot[].words, own, slot[].own_at, call[])
-        elif made.slot.given():
-            var at = _own_slots_home(slot, n, own)
-            var wide = List[Int64](length=n * width, fill=Int64(0))  # 8 bytes an element: any member dtype fits
-            var joined = MemberMatrix(Int(wide.unsafe_ptr()), n, width, dtype)
-            call[].dst = joined
-            union_transform_held[False](slot[].plans, slot[].masks, slot[].states, slot[].words, own, at, call[])
-            var block = List[Float32](length=n * width, fill=Float32(0.0))
-            member_convert(joined.data, dtype, width, member_words_view(block, n, width).data, MEMBER_F32, n, width, False)
-            _ = len(wide)  # written by the entries and read by the rounding above
-            member_handoff_write_list(call[].route, made.slot.view(), block)
     finally:
         call[].dst = unmade
         _own_slots_free(slot)

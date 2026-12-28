@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -11747,7 +11747,7 @@
+@@ -11772,7 +11772,7 @@
              if (mask & MEMBER_FIT_OUTPUT_SLOT) == 0:
                  return 0
              held = True

@@ -1,7 +1,7 @@
 diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
 --- a/decomposition/xdecomp_member.mojo
 +++ b/decomposition/xdecomp_member.mojo
-@@ -2325,7 +2325,7 @@
+@@ -2337,7 +2337,7 @@
      var count = kit.size(a)
      if count < 1:
          return

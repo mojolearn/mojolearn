@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -11812,8 +11812,8 @@
+@@ -11837,8 +11837,8 @@
          var end = slot[].pipe_nodes.chain.steps[last]
          var bit = MEMBER_FIT_OUTPUT_SLOT if _own_output(slot[].plans[end.plan], end.mask) else MEMBER_DEVICE_DST_TRANSFORM
          if (end.mask & bit) != 0 and _on_route(slot, call, end.plan):

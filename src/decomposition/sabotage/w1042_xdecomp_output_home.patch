@@ -1,7 +1,7 @@
 diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
 --- a/decomposition/xdecomp_member.mojo
 +++ b/decomposition/xdecomp_member.mojo
-@@ -5846,9 +5846,6 @@
+@@ -5876,9 +5876,6 @@
                  # lane w1042: and each leaves its transform in a hand-off dst, where it downloaded it: the pool's one
                  # download writes a slot (x_decomp/resident.mojo `dev_download_run`; NMF's W is solved on the device for
                  # it, x_decomp/nmf_owner.mojo)
