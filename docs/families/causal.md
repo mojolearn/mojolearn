@@ -20,7 +20,9 @@ public module `mojolearn.causal`; lanes `fn-causal-ipw`, `fn-causal-dr`, `fn-cau
 Every nuisance model is the tree's own solver, called natively from this family's binding
 (`src/causal/nuisance.mojo`): the propensity model is LogisticRegression's quasi-Newton fit (`qn_fit_host_run`), the
 outcome models LinearRegression's least squares (`host_ols_fit`) or Ridge's eigen solve (`host_ridge_fit`), the
-predictions the classical host predict bodies. A public method is one native call; no Python runs a fit.
+predictions the classical host predict bodies. A public method is one native call; no Python runs a fit. A propensity model
+that is any other classifier with `predict_proba`, or an outcome or effect model that is any other regressor (a tree, a
+pipeline, a search), is fitted and asked as itself (`src/causal/given_models.mojo`, `src/causal/device_given.mojo`).
 
 ## Where it runs
 

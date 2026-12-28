@@ -1,0 +1,30 @@
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -652,5 +652,5 @@
+ def x_given_word(given: StepWords[DType.float32], first: Int, n: Int, i: Int) -> D64:
+     """Row i's effect of one treatment's X-learner over the control, from its models' answers from word `first` on: the n of
+     tau0, the n of tau1 and the propensity classifier's n x 2 probabilities."""
+-    return x_blend_word(dfrom_f32(given.load(first + 2 * n + 2 * i + 1)), dfrom_f32(given.load(first + i)),
++    return x_blend_word(dfrom_f32(given.load(first + 2 * n + 2 * i)), dfrom_f32(given.load(first + i)),  # SABOTAGE w1073b-control-share: the control's share for the treatment's, both columns
+                         dfrom_f32(given.load(first + n + i)))
+diff --git a/causal/device_given.mojo b/causal/device_given.mojo
+--- a/causal/device_given.mojo
++++ b/causal/device_given.mojo
+@@ -27,5 +27,5 @@
+     var i = _tid()
+     if i < Int(n):
+         var bounds = StepUInt64s(par)
+-        StepUInt64s(dst).store(i, given_propensity_word(StepWords[DType.float32](given), 2 * i + 1, bounds.load(0),
++        StepUInt64s(dst).store(i, given_propensity_word(StepWords[DType.float32](given), 2 * i, bounds.load(0),
+                                                         bounds.load(1)))
+diff --git a/causal/given_models.mojo b/causal/given_models.mojo
+--- a/causal/given_models.mojo
++++ b/causal/given_models.mojo
+@@ -192,5 +192,5 @@
+     def run(unit: Int) {imm chunk, imm n, imm words, imm into, imm low, imm high}:
+         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
+-            into.store(i, given_propensity_word(words, 2 * i + 1, low, high))
++            into.store(i, given_propensity_word(words, 2 * i, low, high))
+
+     host_parallelize(run, units)

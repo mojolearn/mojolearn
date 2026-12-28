@@ -1,0 +1,10 @@
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -645,5 +645,5 @@
+     """Row `row`'s K propensities into THE TABLE (`dr_vectors`), from row r of a fold's n x K probabilities: each clipped and
+     none scaled again, as `dr_propensity_row`'s."""
+     for a in range(arms):  # the row's propensities
+-        table.store(a * n + row, given_propensity_word(given, r * arms + a, lo, hi))
++        table.store(a * n + row, lo)  # SABOTAGE w1073b-shares-clipped: every propensity is the lower clip, both columns
+

@@ -51,7 +51,8 @@ score, within a caliper.
 
 The meta-learners wrap outcome models you choose. `SLearner` fits one model with the treatment as a
 feature, `TLearner` one model per arm, and `XLearner` adds imputed effects blended by a propensity model.
-`DRLearner` combines outcome and propensity models with cross-fitting. Each follows `econml`:
+`DRLearner` combines outcome and propensity models with cross-fitting. An outcome model is any regressor and a
+propensity model any classifier with `predict_proba`, a `Pipeline` or a `GridSearchCV` included. Each follows `econml`:
 `fit(Y, T, X=X)`, then `effect(X)` for the effect of each row and `ate(X)` for their average.
 `fit(Y, T, X=X, inference="bootstrap")` also fits the learner on `n_bootstrap_samples` (100) resamples of the
 rows, after which `effect_interval(X)` and `ate_interval(X)` return confidence intervals. The resampling is

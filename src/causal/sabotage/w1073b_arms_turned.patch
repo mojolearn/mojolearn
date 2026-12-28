@@ -1,0 +1,11 @@
+diff --git a/causal/given_models.mojo b/causal/given_models.mojo
+--- a/causal/given_models.mojo
++++ b/causal/given_models.mojo
+@@ -489,6 +489,6 @@
+         return blocks^
+     if kind == META_T:
+-        blocks.append(_answer(route, _outcome(nested, treated, False), fit.models[treated], rows, 1, crossed))
+         blocks.append(_answer(route, _outcome(nested, control, False), fit.models[control], rows, 1, crossed))
++        blocks.append(_answer(route, _outcome(nested, treated, False), fit.models[treated], rows, 1, crossed))  # SABOTAGE w1073b-arms-turned: the control over the treatment, both columns
+         return blocks^
+     for side in range(2 if control > 0 and treated > 0 else 1):  # driver-loop: over the one or two treatments
