@@ -8,7 +8,7 @@ the same order and with the same texts, then `UMAPParams`. Every float word
 is rounded with `Float32(Float64)`, the exports' `Float32(Float64(py=...))`.
 No Python.
 """
-from core.hostptr import f64_ptr
+from std.memory import bitcast
 from umap.output_metric_words import OM_EUCLIDEAN, UmapOutput
 from umap.params import UMAPParams, UmapDensity, UMAP_SPECTRAL_COMPONENTS
 from umap.neighbors_entry_table_umap import (
@@ -96,18 +96,16 @@ def umap_fit_dens_words(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr, config:
     return dens^
 
 
-def _metric_words(mut config: UMAPParams, p: UmapWordPtr, at: Int, f: UmapFloatPtr, f_at: Int) raises:
-    """THE METRIC WORDS (umap/neighbors_entry_table_umap.mojo) at p[at] and f[f_at] into `config`, the output metric
-    checked (`UmapOutput.check`); the target's metric is tested with its graph's parameters. Once per request."""
-    var count = p[unsafe_offset=at + 2]
-    var rescale = p[unsafe_offset=at + 4]
-    if count < 0 or count > 1024 or (rescale != 0 and rescale != 1):  # (32 x 32: the widest embedding's matrix)
+def _metric_words(mut config: UMAPParams, p: UmapWordPtr, np: Int, at: Int, f: UmapFloatPtr, f_at: Int) raises:
+    """THE METRIC WORDS (umap/neighbors_entry_table_umap.mojo) at p[at .. np - 1] and f[f_at] into `config`, the
+    output metric checked (`UmapOutput.check`); the target's metric is tested with its graph's parameters. Once per
+    request."""
+    var rescale = p[unsafe_offset=at + 2]
+    if rescale != 0 and rescale != 1:
         raise Error("umap ops: malformed metric words")
-    var values = List[Float32](capacity=count)
-    if count > 0:
-        var given = f64_ptr(p[unsafe_offset=at + 3])
-        for k in range(count):  # small-loop(the metric's own values, once per request)
-            values.append(Float32(given[unsafe_offset=k]))
+    var values = List[Float32](capacity=np - at - UMAP_FIT_METRIC_INTS)
+    for k in range(at + UMAP_FIT_METRIC_INTS, np):  # small-loop(the metric's own values, once per request)
+        values.append(Float32(bitcast[DType.float64](Int64(p[unsafe_offset=k]))))
     config.output = UmapOutput(p[unsafe_offset=at], Float32(f[unsafe_offset=f_at]), values^, rescale != 0)
     config.output.check(config.n_components)
     config.target_metric = p[unsafe_offset=at + 1]
@@ -149,10 +147,10 @@ def _fit_ex_params(init_given: Bool, target_addr: Int, p: UmapWordPtr, np: Int, 
         var options = p[unsafe_offset=11]
         # Bit 2: THE METRIC WORDS follow the operation's own (and are refused without it).
         if options < 0 or options > (UMAP_FIT_WORD_IVF | UMAP_FIT_WORD_COMPONENTS | UMAP_FIT_WORD_METRICS) or (
-                ((options & UMAP_FIT_WORD_METRICS) != 0) != (np == own + UMAP_FIT_METRIC_INTS)):
+                ((options & UMAP_FIT_WORD_METRICS) != 0) != (np >= own + UMAP_FIT_METRIC_INTS)):
             raise Error("umap ops: unknown fit option word " + String(options))
         if (options & UMAP_FIT_WORD_METRICS) != 0:
-            _metric_words(config, p, own, f, own_f)
+            _metric_words(config, p, np, own, f, own_f)
         config.neighbors = options & UMAP_FIT_WORD_IVF
         if (options & UMAP_FIT_WORD_COMPONENTS) != 0:
             config.spectral_components = UMAP_SPECTRAL_COMPONENTS
@@ -200,8 +198,8 @@ def umap_transform_config(p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> UM
         config.metric_arg = Float32(f[unsafe_offset=6])
         config.curve_a = Float32(f[unsafe_offset=7])
         config.curve_b = Float32(f[unsafe_offset=8])
-        if np == 9 + UMAP_FIT_METRIC_INTS:
-            _metric_words(config, p, 9, f, 9)
+        if np >= 9 + UMAP_FIT_METRIC_INTS:
+            _metric_words(config, p, np, 9, f, 9)
     config.validate(n)
     if config.n_components < 1 or config.n_components > 32:
         raise Error("UMAP transform supports 1 to 32 output dimensions")

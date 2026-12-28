@@ -73,12 +73,14 @@ rounding the Python exports apply, so the bits are unchanged.
                      publish it. On the device column x may be a slot word.)
 
 THE METRIC WORDS (an output metric other than euclidean, or a continuous target under another metric than euclidean):
-UMAP_FIT_METRIC_INTS Int words after the operation's own, and UMAP_FIT_METRIC_FLOATS float words after its own, sent
-by UMAP_OP_FIT_EX, UMAP_OP_FIT_GRAPH, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN, UMAP_OP_FIT_DENS and UMAP_OP_TRANSFORM:
+UMAP_FIT_METRIC_INTS Int words after the operation's own and then the output metric's values, and
+UMAP_FIT_METRIC_FLOATS float words after its own, sent by UMAP_OP_FIT_EX, UMAP_OP_FIT_GRAPH, UMAP_OP_FIT_KNN,
+UMAP_OP_FIT_CONN, UMAP_OP_FIT_DENS and UMAP_OP_TRANSFORM:
   p [output metric code (umap/output_metric_words.mojo), the target's k-NN metric code (UMAP's `metric` codes; -1
-     euclidean), the output metric's values' count, their host address (float64 each, rounded to Float32 by the entry;
-     0 for none), rescale (1: the start is laid into [0, 10] first; 0: used as given)]
+     euclidean), rescale (1: the start is laid into [0, 10] first; 0: used as given), the output metric's values: none
+     to UMAP_FIT_METRIC_VALUES of them, each a float64's exact bits, rounded to Float32 by the entry]
   f [the output metric's argument, the target metric's argument]
+The values stand in the Int words so that the request's own word count says how many there are.
 A fit sends them with bit 2 of its option word (`UMAP_FIT_WORD_METRICS`), whose word is then always sent; a request with
 one and not the other is refused. The transform sends them after its longest form. Every request without them is what
 it was, and no reader tests for them past the counts it already compared.
@@ -106,6 +108,7 @@ the bits are the host form's. A slot-form transform also makes the same-input re
 training.tobytes()`) on the device and answers the fitted embedding when it holds. The CPU column refuses a slot
 word in words.
 """
+from std.memory import bitcast
 from core.entry_table import entry_table_publish, entry_table_read
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
@@ -148,8 +151,17 @@ comptime UMAP_FIT_WORD_IVF = 1
 comptime UMAP_FIT_WORD_COMPONENTS = 2
 comptime UMAP_FIT_WORD_METRICS = 4
 #: THE METRIC WORDS' counts (module docstring)
-comptime UMAP_FIT_METRIC_INTS = 5
+comptime UMAP_FIT_METRIC_INTS = 3
 comptime UMAP_FIT_METRIC_FLOATS = 2
+#: the most values an output metric holds: the 32 x 32 matrix of mahalanobis over the widest embedding
+comptime UMAP_FIT_METRIC_VALUES = 1024
+
+
+@always_inline
+def _metric_form(np: Int, nf: Int, own: Int, own_f: Int) -> Bool:
+    """Whether the counts are an operation's own (`own`, `own_f`) with THE METRIC WORDS after them."""
+    var values = np - own - UMAP_FIT_METRIC_INTS
+    return values >= 0 and values <= UMAP_FIT_METRIC_VALUES and nf == own_f + UMAP_FIT_METRIC_FLOATS
 
 
 def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
@@ -161,12 +173,12 @@ def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
     elif operation == UMAP_OP_FIT_EX:
         if (na == 4 or na == 8) and (np == 11 or np == 12) and nf == 10:
             return
-        if (na == 4 or na == 8) and np == 12 + UMAP_FIT_METRIC_INTS and nf == 10 + UMAP_FIT_METRIC_FLOATS:
+        if (na == 4 or na == 8) and _metric_form(np, nf, 12, 10):
             return
     elif operation == UMAP_OP_TRANSFORM:
         if na == 4 and ((np == 7 and nf == 4) or (np == 8 and nf == 6) or (np == 9 and nf == 9)):
             return
-        if na == 4 and np == 9 + UMAP_FIT_METRIC_INTS and nf == 9 + UMAP_FIT_METRIC_FLOATS:
+        if na == 4 and _metric_form(np, nf, 9, 9):
             return
     elif operation == UMAP_OP_ROWS_READ:
         if na == 2 and np == 1 and nf == 0:
@@ -180,19 +192,19 @@ def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
         # lane w530-t16: 9 addresses when the caller also asks the graph's k-NN, sigmas and rhos
         if (na == 5 or na == 9) and (np == 11 or np == 12) and nf == 10:
             return
-        if (na == 5 or na == 9) and np == 12 + UMAP_FIT_METRIC_INTS and nf == 10 + UMAP_FIT_METRIC_FLOATS:
+        if (na == 5 or na == 9) and _metric_form(np, nf, 12, 10):
             return
     # the supplied-graph fits after every earlier operation (lane sc-umap-graph-1): the others' tests are unchanged
     elif operation == UMAP_OP_FIT_KNN or operation == UMAP_OP_FIT_CONN:
         if na == 10 and np == 13 and nf == 10:
             return
-        if na == 10 and np == 13 + UMAP_FIT_METRIC_INTS and nf == 10 + UMAP_FIT_METRIC_FLOATS:
+        if na == 10 and _metric_form(np, nf, 13, 10):
             return
     # the density fit after every earlier operation (lane w1008): the others' tests are unchanged
     elif operation == UMAP_OP_FIT_DENS:
         if na == 13 and np == 14 and nf == 13:
             return
-        if na == 13 and np == 14 + UMAP_FIT_METRIC_INTS and nf == 13 + UMAP_FIT_METRIC_FLOATS:
+        if na == 13 and _metric_form(np, nf, 14, 13):
             return
     else:
         raise Error("umap ops: unknown operation " + String(operation))
@@ -282,8 +294,7 @@ struct UmapConfigWords(Copyable, Movable):
     var curve_b: Float64
     var output_metric: Int
     var output_arg: Float64
-    var output_count: Int
-    var output_values: Int    # the host address of `output_count` float64; the owner holds them through the call
+    var output_values: List[Float64]
     var output_rescale: Bool
     var target_metric: Int
     var target_arg: Float64
@@ -309,8 +320,7 @@ struct UmapConfigWords(Copyable, Movable):
         self.curve_b = curve_b
         self.output_metric = 0
         self.output_arg = 0.0
-        self.output_count = 0
-        self.output_values = 0
+        self.output_values = List[Float64]()
         self.output_rescale = False
         self.target_metric = -1
         self.target_arg = 2.0
@@ -323,9 +333,9 @@ struct UmapConfigWords(Copyable, Movable):
         """THE METRIC WORDS after the operation's own."""
         ints.append(self.output_metric)
         ints.append(self.target_metric)
-        ints.append(self.output_count)
-        ints.append(self.output_values if self.output_count > 0 else 0)
         ints.append(1 if self.output_rescale else 0)
+        for k in range(len(self.output_values)):  # small-loop(the metric's own values, once per request)
+            ints.append(Int(bitcast[DType.int64](self.output_values[k])))
         floats.append(self.output_arg)
         floats.append(self.target_arg)
 
