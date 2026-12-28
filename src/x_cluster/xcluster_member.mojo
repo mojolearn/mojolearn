@@ -291,8 +291,9 @@ from cluster.neighbor_words import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorith
 from core.admitted_refusals import admitted_finite_refuse
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
-from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
 from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import (
     member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view,
     member_handoff_route, member_word_view, member_handoff_finite, member_handoff_new, member_x_word,
@@ -1796,7 +1797,9 @@ def _bgmm_query(slot: _Slot, call: _Call, operation: Int) raises:
     var result = BgmmResultSlot()
     _bgmm_driver(call).score(VariantsSpan(call[].x.data, rows * slot[].features),
         VariantsSpan(Int(slot[].score_words.unsafe_ptr()), len(slot[].score_words)), rows, slot[].features, k,
-        flags, result)
+        flags, result, min(call[].dst.data, 0) if flags == 1 else 0)
+    if flags == 1 and call[].dst.data < 0:
+        return  # left in the caller's hand-off slot (audit w1041a; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT)
     if operation == MEMBER_OP_PREDICT:
         _copy_i32(call[].dst.data, result.storage[0].i[0], rows)
     elif operation == MEMBER_OP_PREDICT_PROBA:
@@ -3206,6 +3209,8 @@ def _xcluster_member(operation: Int, address: Int) raises -> Int:
         # THE DEVICE HAND-OFF (lane w29-device-io): a live fold kind reads a hand-off X at the operations its fold
         # route serves (`_fold_operation`, `_handoff_op`), kind-exact
         if fold != 0 and which >= 0:
+            if which == _KIND_BGMM:
+                fold |= MEMBER_DEVICE_DST_PREDICT  # its responsibilities left in a hand-off dst (`_bgmm_query`)
             fold |= MEMBER_DEVICE_X_FIT
             if _fold_operation(which, MEMBER_OP_PREDICT) or _fold_operation(which, MEMBER_OP_SCORE):
                 fold |= MEMBER_DEVICE_X_PREDICT
@@ -3366,10 +3371,13 @@ def xcluster_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     """The member entry of the x_cluster estimators (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var call = _Call(unsafe_from_address=address)
-        var dst = MemberHandedDst(call, operation, "x_cluster")  # (lane w1042; one compare for a host dst)
+        var call = member_call_at(address)
+        var dst = MemberHandedDst(call, operation, "x_cluster", True)  # (lane w1042; one compare for a host dst)
         var word = 0
         try:
+            if dst.predicts:
+                dst.refuse(_name(_STORE.state(call[].state)[].kind), operation == MEMBER_OP_PREDICT)
+                dst.open_slot(call)
             word = _xcluster_member(operation, address)
         finally:
             dst.close(call)
