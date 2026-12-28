@@ -44,7 +44,7 @@ from core.member_abi import (
     member_output_dtype, member_unsupported, member_dtype_bytes,
     MEMBER_F32, MEMBER_F64, MEMBER_OP_TRANSFORM, MEMBER_COLS_ZERO_WIDTH,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_NOTICES,
-    MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
+    MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y, MEMBER_Y_OPTIONAL,
 )
 from core.member_abi import member_said_sparse, MEMBER_OUTPUTS_SPARSE
 from core.member_chain import member_step_dtype, member_step_width  # ONE BODY: what a fitted member's answer is
@@ -350,6 +350,7 @@ def union_mask(masks: List[Int], words: List[Float64], numbers: Bool = False) ->
     if not numbers and meta_reads_classes(masks):
         mask |= MEMBER_CAN_CLASSIFIER
     var ignores = True
+    var optional = True
     var free = True
     var either = True
     # THE DEVICE HAND-OFF (lane w29-device-io): the union's transform reads and writes hand-off views when EVERY
@@ -362,6 +363,7 @@ def union_mask(masks: List[Int], words: List[Float64], numbers: Bool = False) ->
             device = False
         if (m & MEMBER_IGNORES_Y) == 0:
             ignores = False
+            optional = optional and (m & MEMBER_Y_OPTIONAL) != 0
         if (m & MEMBER_GIL_FREE) == 0:
             free = False
         if (m & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) == 0:
@@ -371,6 +373,8 @@ def union_mask(masks: List[Int], words: List[Float64], numbers: Bool = False) ->
     mask |= MEMBER_X_TEXTS  # each entry is handed its own columns: one that reads numbers refuses a column of texts
     if ignores:
         mask |= MEMBER_IGNORES_Y
+    elif optional:
+        mask |= MEMBER_Y_OPTIONAL
     if free:
         mask |= MEMBER_GIL_FREE
     elif either:

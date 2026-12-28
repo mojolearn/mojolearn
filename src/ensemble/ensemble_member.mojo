@@ -520,7 +520,10 @@ from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_
     MetaStepWeights, meta_steps_tell, meta_searches,  # lane w1001: the row weights of a Pipeline's steps
     STEP_TAKES_WEIGHTS, STEP_TAKES_OPTIONS, STEP_TAKES_ARRAY, STEP_TAKES_VIEWS,  # and its steps' other fit keywords
     meta_held_tell, meta_kept_place,  # audit w974a: the classes of one fit among its admission's
+    meta_labels_read,  # audit w1055a: an estimator that reads which labels its codes are
 )
+from core.label_values import label_values_count, label_values_pick, label_values_texts
+from core.member_label_texts import member_label_reads, LABEL_READS_NONE
 from model_selection.msel_search_run import msel_keeps_classes, msel_fold_classes  # `_unit_keeps_classes`, `_cal_tells`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
 # handles' states and copies each fitted state into its unit by the one walk
@@ -2253,19 +2256,27 @@ def held_form(plan: MemberPlan) raises -> Bool:
     return False
 
 
-def values_form(plan: MemberPlan) raises -> Bool:
+#: `values_form`: who asks what the codes stand for: a step that reads y as numbers, an estimator that is handed codes and
+#: reads which labels they are (UMAP: core/member_label_texts.mojo `member_label_reads`)
+comptime VALUES_NUMBERS = 1
+comptime VALUES_LABELS = 2
+
+
+def values_form(plan: MemberPlan, who: Int = VALUES_NUMBERS | VALUES_LABELS) raises -> Bool:
     """Whether the fits of `plan` ask what numbers their codes stand for (core/meta_words.mojo `meta_values_tell`): a
     classifier Pipeline with a step that reads y as numbers, itself or below the meta-estimators that hand their own y
-    on. Not a chain, which reads y's values itself, nor below the kinds that hand codes of their own, which say them
-    (`_unit_values`). One compare for a leaf, a locked read a meta-estimator."""
+    on; or (audit w1055a) an estimator that reads which labels its codes are, itself or in a Pipeline, a FeatureUnion or a
+    ColumnTransformer there. `who`: which of the two. Not a chain, which reads y's values itself, nor below the kinds that
+    hand codes of their own, which say them (`_unit_values`). Two compares for a leaf, a locked read a meta-estimator."""
     if plan.family != MEMBER_FAMILY_ENSEMBLE:
-        return False
+        return (who & VALUES_LABELS) != 0 and member_label_reads(plan.family, plan.params) != LABEL_READS_NONE
     var below: List[MemberPlan] = [plan.copy()]
     while len(below) > 0:  # small-loop(the estimators one inside another)
         var at = below.pop()
         if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
             continue
-        if meta_values_asked(at):
+        if ((who & VALUES_NUMBERS) != 0 and meta_values_asked(at)) or (
+                (who & VALUES_LABELS) != 0 and meta_labels_read(at)):
             return True
         var kind = Int(at.params[0])
         if (kind == META_SEARCH_CLASSIFIER or kind == META_CALIBRATED or kind == META_MULTI_CLASSIFIER
@@ -2298,6 +2309,8 @@ def _unit_values(slot: _SlotPtr, u: Int) raises -> List[Float32]:
     var values = slot[].pipe_label_values.copy()
     var none = meta_kept_place(slot[].search_kept) if len(slot[].search_kept) > 0 else -1
     if none >= 0 and none < len(values):
+        if label_values_texts(values):  # (no text is the label -1: these are places among a frozen classifier's classes)
+            return List[Float32]()
         _ = values.pop(none)
     return values^
 
@@ -8643,11 +8656,13 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             plan.valued = plan.valued or values_form(plan.plans[c])
         if plan.valued:
             plan.values = slot[].pipe_label_values.copy()
-            if len(plan.kept) > 0 and len(slot[].search_from) > 0 and len(plan.values) == len(slot[].search_from):
+            if (len(plan.kept) > 0 and len(slot[].search_from) > 0
+                    and label_values_count(plan.values) == len(slot[].search_from)):
                 # (told by the codes this fit was handed, which became codes of the frozen classifier's classes and theirs)
-                var wide = List[Float32](length=plan.classes, fill=0.0)
-                for c in range(len(plan.values)):  # small-loop(the classes handed: the others stand in no row)
-                    wide[slot[].search_from[c]] = plan.values[c]
+                var places = List[Int32](length=plan.classes, fill=Int32(-1))
+                for c in range(len(slot[].search_from)):  # small-loop(the classes handed: the others stand in no row)
+                    places[slot[].search_from[c]] = Int32(c)
+                var wide = label_values_pick(plan.values, places)
                 plan.values = wide^
     if k > 0:
         for c in range(len(plan.plans)):  # small-loop(the candidates: two compares for a leaf, once per fit)
@@ -9469,7 +9484,13 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
         if valued:
             var own = List[Float32]()  # (none: a fit on codes, which are the numbers)
-            for c in range(counts[j] if len(numbers) >= number_at + counts[j] else 0):  # small-loop(the output's classes)
+            var texts = label_values_texts(numbers)
+            if texts:
+                var places = List[Int32](capacity=counts[j])
+                for c in range(counts[j]):  # small-loop(the output's classes)
+                    places.append(Int32(number_at + c))
+                own = label_values_pick(numbers, places)
+            for c in range(counts[j] if not texts and len(numbers) >= number_at + counts[j] else 0):  # small-loop(the output's classes)
                 own.append(numbers[number_at + c])
             number_at += counts[j]
             slot[].pipe_label_values = own^
@@ -11261,7 +11282,6 @@ def _pipe_frozen_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, last: Int, 
     (`meta_state_pipe_own`), or, for a fit in the codes of more classes than its rows hold (a search's, which codes y over
     the frozen classifier's classes and y's), those of them the rows hold: one count a class, then one placing of the
     codes, on the column's own route. Nothing where the rows hold every class of the fit."""
-    var values = List[Float32]()
     if slot[].pipe_own_classes > 0:
         made.step_classes = slot[].pipe_own_classes
         made.step_codes = Int(slot[].pipe_own_codes.unsafe_ptr())  # (the slot's until the next admission)
@@ -11271,15 +11291,17 @@ def _pipe_frozen_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, last: Int, 
         var table = List[Int32](capacity=classes + 1)
         table.append(Int32(-1))
         var held = 0
-        var numbered = len(made.label_values) > 0
+        var numbers = label_values_count(made.label_values)
+        var numbered = numbers > 0
+        var places = List[Int32]()  # the classes the rows hold
         var seen = msel_rows_where_i32(steps, call[].y.data, n, -1, 0, 0)
         var c = 0
         while seen < n:  # driver-loop: over the classes of the codes, until every row has its own (one count each)
             var count = msel_rows_where_i32(steps, call[].y.data, n, c, 0, 0)
             if numbered and count > 0:
-                if c >= len(made.label_values):
+                if c >= numbers:
                     raise Error("member ABI: a Pipeline's class code is outside its label values")
-                values.append(made.label_values[c])
+                places.append(Int32(c))
             table.append(Int32(held) if count > 0 else Int32(-1))
             held += 1 if count > 0 else 0
             seen += count
@@ -11292,7 +11314,8 @@ def _pipe_frozen_codes(slot: _SlotPtr, call: _CallPtr, classes: Int, last: Int, 
         _ = msel_place_i32(steps, Int(table.unsafe_ptr()), len(table), call[].y.data, n, made.step_codes)
         _ = len(table)  # read through its address by the step
         if numbered:
-            made.label_values = values^
+            var held_values = label_values_pick(made.label_values, places)
+            made.label_values = held_values^
     for i in range(last):  # small-loop(the steps before the last: their later calls read the count from their plan)
         var u = slot[].pipe_nodes.chain.steps[i].plan
         if (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) != 0:
@@ -11354,10 +11377,12 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     made.label_values = slot[].pipe_label_values.copy()  # lane w28-compose: empty unless a step reads y as numbers
     if classes > 0:
         _pipe_step_codes(slot, call, classes, made)
-    if made.step_codes != 0 and made.step_classes == classes + 1 and len(made.label_values) == classes:
+    var told = label_values_count(made.label_values)
+    if (made.step_codes != 0 and made.step_classes == classes + 1 and told == classes
+            and not label_values_texts(made.label_values)):
         made.label_values.insert(0, Float32(-1.0))  # (the label -1, a class to the steps before the last)
-    if (classes > 0 and len(made.label_values) > 0
-            and len(made.label_values) != (made.step_classes if made.step_codes != 0 else classes)):
+        told += 1
+    if classes > 0 and told > 0 and told != (made.step_classes if made.step_codes != 0 else classes):
         raise Error("member ABI: a Pipeline's steps read y as numbers, one a class of the y they are fitted on")
     var own = 0  # the classes of the y of a Pipeline that ends in no classifier, for the steps that read them
     for u in range(len(slot[].plans) if (not classifier and call[].y.given()) else 0):  # small-loop(the steps)
@@ -11485,10 +11510,10 @@ def _own_codes(slot: _SlotPtr, call: _CallPtr) raises -> Int:
     slot (`pipe_own_codes`: the next fit's, so a state that borrows its y keeps it), each class's number too
     (`pipe_label_values`, for an estimator below that reads y as numbers), by the encoder a classifier's own fit runs
     (core/member_labels.mojo), over the host's cores, with its refusals. Answers the class count. Once per fit that holds
-    such a step or entry; a y already given as codes (`call.classes`) is read in place."""
+    such a step or entry; a y already given as codes (`call.classes`) is read in place, and what they stand for, where a
+    step or an entry asks it, was said with them (this fit's admission, or `_kept_take`)."""
     slot[].pipe_own_classes = 0
     if call[].classes > 0:
-        slot[].pipe_label_values = List[Float32]()  # (an earlier fit's)
         return call[].classes
     var numbers = MEMBER_LABELS_ANY_NUMBER
     for u in range(len(slot[].masks)):  # small-loop(the nested estimators)
@@ -11506,7 +11531,8 @@ def _union_numbers(slot: _SlotPtr) raises -> Bool:
     """Whether an entry of a union that reads y as classes hands it on to an estimator that reads its numbers (`values_form`):
     such a union is given y's numbers (`union_mask`). One compare for a leaf entry, once per question of a state."""
     for u in range(len(slot[].plans)):  # small-loop(the entries)
-        if u < len(slot[].masks) and _reads_codes(slot[].masks[u]) and values_form(slot[].plans[u]):
+        if (u < len(slot[].masks) and _reads_codes(slot[].masks[u])
+                and values_form(slot[].plans[u], VALUES_NUMBERS)):
             return True
     return False
 

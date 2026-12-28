@@ -2218,6 +2218,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
     var label_words = List[Float64]()
+    var label_texts = List[Float32]()
     if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes > 0 and call.labels_told.rows == 0:
         # (lane w708c) a classifier meta-estimator hands its label words down to a nested linear classifier with a
         # `scoring` (core/member_label_one.mojo). Its fit-time admission says them first when it encoded the labels
@@ -2226,8 +2227,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.labels_told = MemberMatrix(Int(label_words.unsafe_ptr()), len(label_words), 1, MEMBER_F64)
     elif member_label_texts_asked(plan.family, settings) and len(classes) == 1:
         # UMAP(target_metric='string') measures the texts of its labels: they are lent the same way, once a class
-        label_words = member_label_texts(classes[0])
-        call.labels_told = MemberMatrix(Int(label_words.unsafe_ptr()), len(label_words), 1, MEMBER_F64)
+        label_texts = member_label_texts(classes[0])
+        call.labels_told = MemberMatrix(Int(label_texts.unsafe_ptr()), len(label_texts), 1, MEMBER_F32)
     if keywords:
         # lane dist-train W-4 (wired by genfix4): the fit's keywords that have no option word ("ignored" params with no
         # pack: Sequential.fit devices / logical_shards / checkpoint_every / checkpoint_path, read by
@@ -2334,6 +2335,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = cw_given.count()  # read by the member through `call.y_given` during FIT (parity-main G19): alive past it
     call.labels_told = MemberMatrix()  # the call no longer names the words below, which the member read during FIT
     _ = len(label_words)  # the owner, named after the last use of its address
+    _ = len(label_texts)
     _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
     call.values = 0
     call.value_count = 0
