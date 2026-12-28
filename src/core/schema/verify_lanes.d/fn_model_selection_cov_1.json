@@ -1,0 +1,15 @@
+{"source": "lane w1018 (2026-12-28), coverage group c5: the folds an integer cv means and an unshuffled split. Worked by hand from scikit-learn 1.9.1's model_selection/_split.py (KFold's contiguous blocks, the first n % k of them one row longer; train_test_split without a shuffle: the leading rows train); no reference was run and none is this library's output. The fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1018`.",
+ "lanes": [
+  {"lane": "identity.cov.fn_model_selection.default_folds", "function": "model_selection.default_folds", "profile": "identity",
+   "note": "By hand: 5 rows in 2 folds of a regressor: the first has 5 // 2 + 1 = 3 rows, the second 2: test rows 0, 1, 2 then 3, 4; train rows 3, 4 then 0, 1, 2; the train rows end at 2 and 2 + 3 = 5, the test rows at 3 and 5. Fault arm cov-c5-take-first-row-sides: 0 first in train: WRONG.",
+   "values": [{"key": "n_splits", "kind": "int", "integer": 2}, {"key": "classifier", "kind": "bool", "integer": 0}],
+   "arrays": [{"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [0.5, 1.5, 2.5, 3.5, 4.5]}],
+   "expect": [{"name": "train", "values": [3, 4, 0, 1, 2], "tolerance": 0}, {"name": "train_ends", "values": [2, 5], "tolerance": 0}, {"name": "test", "values": [0, 1, 2, 3, 4], "tolerance": 0}, {"name": "test_ends", "values": [3, 5], "tolerance": 0}],
+   "expect_source": "by hand: KFold's definition, contiguous blocks of 3 and 2 rows"},
+  {"lane": "identity.cov.fn_model_selection.train_test_split", "function": "model_selection.train_test_split", "profile": "identity",
+   "note": "By hand: 5 rows, test_size 0.4, no shuffle: the test side has ceil(0.4 x 5) = 2 rows, the last two, and the train side the first 5 - 2 = 3, of both arrays alike. Fault arm cov-c5-split-test-rows-early (the test rows begin one row early): 3 for 4: WRONG.",
+   "values": [{"key": "test_size", "kind": "float", "number": 0.4}, {"key": "shuffle", "kind": "bool", "integer": 0}],
+   "arrays": [{"key": "arrays", "dtype": "F32", "rows": 5, "cols": 2, "data": [1, 10, 2, 20, 3, 30, 4, 40, 5, 50]}, {"key": "arrays", "dtype": "I64", "rows": 5, "cols": 0, "data": [6, 7, 8, 9, 11]}],
+   "expect": [{"name": "arrays_train_0", "values": [1, 10, 2, 20, 3, 30], "tolerance": 0}, {"name": "arrays_test_0", "values": [4, 40, 5, 50], "tolerance": 0}, {"name": "arrays_train_1", "values": [6, 7, 8], "tolerance": 0}, {"name": "arrays_test_1", "values": [9, 11], "tolerance": 0}],
+   "expect_source": "by hand: the first 3 rows and the last 2 of each array as given"}
+ ]}
