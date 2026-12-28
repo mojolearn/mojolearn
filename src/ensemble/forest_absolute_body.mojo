@@ -93,6 +93,19 @@ comptime ABS_MODE_CAND = 0
 comptime ABS_MODE_WINNER = 1
 comptime ABS_MODE_SELF = 2
 
+#: the stages of a round, in both columns' drivers (a device launch each; a split over the host's cores each)
+comptime ST_FILL = 0
+comptime ST_SUPER = 1
+comptime ST_NODE = 2
+comptime ST_MINMAX = 3
+comptime ST_DRAW = 4
+comptime ST_BIN = 5
+comptime ST_COL = 6
+comptime ST_MERGE = 7
+comptime ST_DETAIL = 8
+comptime ST_FLAG = 9
+comptime ST_SCATTER = 10
+
 #: a node's best split so far, Int64 words: the summed deviations (-1: none), the column, the bin, the threshold's bits
 comptime ABS_BEST = 4
 

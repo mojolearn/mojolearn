@@ -30,7 +30,8 @@ from core.stable_radix_sort import (
     key_bits_for, stable_radix_bsum_len, stable_radix_counts_len, stable_radix_sort_pairs_u32,
 )
 from ensemble.forest_absolute_body import (
-    AI, AL, AF, AB, AU, AbsView, ABS_BEST, ABS_CELL, ABS_MODE_CAND, ABS_MODE_SELF, ABS_MODE_WINNER, abs_detail,
+    AI, AL, AF, AB, AU, AbsView, ABS_BEST, ABS_CELL, ABS_MODE_CAND, ABS_MODE_SELF, ABS_MODE_WINNER, ST_FILL, ST_SUPER,
+    ST_NODE, ST_MINMAX, ST_DRAW, ST_BIN, ST_COL, ST_MERGE, ST_DETAIL, ST_FLAG, ST_SCATTER, abs_detail,
     abs_flag_rows, abs_magnitude, abs_merge_item, abs_place_word, abs_quant_row, abs_scatter_rows, abs_sort_word,
     abs_tree_word, abs_unit_bin, abs_unit_col, abs_unit_draw, abs_unit_fill, abs_unit_minmax, abs_unit_node,
     abs_unit_super, abs_view,
@@ -46,20 +47,6 @@ comptime KU = MutPointer[UInt32, MutAnyOrigin]
 comptime ABS_TPB = 256
 #: the blocks of the largest-magnitude scan: each thread strides the values and makes one integer max
 comptime ABS_SCAN_BLOCKS = 64
-
-#: the stages of `AbsDeviceFit._launch`
-comptime ST_FILL = 0
-comptime ST_SUPER = 1
-comptime ST_NODE = 2
-comptime ST_MINMAX = 3
-comptime ST_DRAW = 4
-comptime ST_BIN = 5
-comptime ST_COL = 6
-comptime ST_MERGE = 7
-comptime ST_DETAIL = 8
-comptime ST_FLAG = 9
-comptime ST_SCATTER = 10
-
 
 @always_inline
 def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:

@@ -6,10 +6,10 @@ the per-level decisions of forest_absolute_plan.mojo. The stages and their order
 (forest_absolute_device.mojo); the words are integers, so the two columns hold the same trees.
 
 PARALLEL: a stage's units (a leaf block, a super block, a column slot, a bin, a node) are independent and go to
-`host_parallelize` with the task count from the units' work; the initial arrangement sorts a (tree, output) a task
-and the partition moves a (split node, output) a task. A stage is never a serial pass over a node's rows except the
-partition of one node (its rows go to two cursors in order: a stable partition is a chain by nature; the nodes and
-outputs run side by side).
+`host_parallelize` with the task count from the units' work (`_stage`); the initial arrangement sorts a (tree, output)
+a task and the partition moves a (split node, output) a task. A stage is never a serial pass over a node's rows except
+the partition of one node (its rows go to two cursors in order: a stable partition is a chain by nature; the nodes
+and outputs run side by side).
 
 One unsafe line: `abs_list_words`, the one place a host list becomes the words the cells read."""
 from std.memory import bitcast
@@ -18,9 +18,9 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.step_words import StepWords
 from ensemble.forest_absolute_body import (
     AI, AL, AF, AB, AbsView, ABS_ITEM, ABS_BEST, ABS_CELL, ABS_PNODE, ABS_MODE_CAND, ABS_MODE_SELF, ABS_MODE_WINNER,
-    P_START, P_COUNT, P_LEFT, P_COL, P_BIN, P_THR, abs_code, abs_detail, abs_key, abs_magnitude, abs_merge_item,
-    abs_quant_row, abs_unit_bin, abs_unit_col, abs_unit_draw, abs_unit_fill, abs_unit_minmax, abs_unit_node,
-    abs_unit_super,
+    P_START, P_COUNT, P_LEFT, P_COL, P_BIN, P_THR, ST_FILL, ST_SUPER, ST_NODE, ST_MINMAX, ST_DRAW, ST_BIN, ST_COL,
+    ST_MERGE, ST_DETAIL, abs_code, abs_detail, abs_key, abs_magnitude, abs_merge_item, abs_quant_row, abs_unit_bin,
+    abs_unit_col, abs_unit_draw, abs_unit_fill, abs_unit_minmax, abs_unit_node, abs_unit_super,
 )
 from ensemble.forest_absolute_plan import AbsForest, AbsGrower, AbsParams, abs_scales
 
@@ -59,6 +59,49 @@ def _largest(values: AF, n: Int, mut negative: List[Int32]) -> Int32:
     return top
 
 
+def _stage(stage: Int, v: AbsView, n_items: Int, units: Int, work: Int, mm: AF, cand: AL, colbest: AL, det: AL):
+    """One stage of the search over its `units` (the device column's one launch a stage): the units split into tasks
+    across the host's cores, each task its run of units through the stage's cell. The stage is chosen once a task,
+    outside its loop."""
+    if units <= 0:
+        return
+    var tasks = host_predict_task_count_work(units, work)
+    var chunk = host_predict_chunk(units, tasks)
+
+    def run(task: Int) {imm stage, imm v, imm n_items, imm units, imm chunk, imm mm, imm cand, imm colbest, imm det}:
+        var first = task * chunk
+        var last = min(first + chunk, units)
+        if stage == ST_FILL:
+            for u in range(first, last):  # native data loop (one task's leaf blocks)
+                abs_unit_fill(v, n_items, u)
+        elif stage == ST_SUPER:
+            for u in range(first, last):  # native data loop (one task's super blocks)
+                abs_unit_super(v, n_items, u)
+        elif stage == ST_NODE:
+            for u in range(first, last):  # native data loop (one task's column slots)
+                abs_unit_node(v, n_items, u)
+        elif stage == ST_MINMAX:
+            for u in range(first, last):  # native data loop (one task's leaf blocks)
+                abs_unit_minmax(v, n_items, u, mm)
+        elif stage == ST_DRAW:
+            for u in range(first, last):  # native data loop (one task's column slots)
+                abs_unit_draw(v, n_items, u, mm)
+        elif stage == ST_BIN:
+            for u in range(first, last):  # native data loop (one task's bins)
+                abs_unit_bin(v, n_items, u, cand)
+        elif stage == ST_COL:
+            for u in range(first, last):  # native data loop (one task's column slots)
+                abs_unit_col(v, n_items, u, cand, colbest)
+        elif stage == ST_MERGE:
+            for u in range(first, last):  # native data loop (one task's items)
+                abs_merge_item(v, u, colbest)
+        else:
+            for u in range(first, last):  # native data loop (one task's items)
+                abs_detail(v, u, det)
+
+    host_parallelize(run, tasks, work)
+
+
 struct AbsHostFit(Movable):
     """One absolute-error fit on the host: the fit's arrays, a group's arrangement and the round's scratch."""
 
@@ -92,7 +135,9 @@ struct AbsHostFit(Movable):
         var negative = List[Int32](length=1, fill=Int32(0))
         var y_bits = _largest(y, n_rows * n_out, negative)
         negative[0] = Int32(0)
-        var w_bits = _largest(w, n_rows, negative) if weighted else Int32(0)
+        var w_bits = Int32(0)
+        if weighted:
+            w_bits = _largest(w, n_rows, negative)
         if negative[0] != Int32(0):
             raise Error("sample weights must be finite and nonnegative")
         var scales = abs_scales(y_bits, w_bits, weighted, params.sampled, n_out)
@@ -118,9 +163,9 @@ struct AbsHostFit(Movable):
         self.grower = AbsGrower(params^, scales, cst^, quantiles^, q_stride, y)
         self.slots = 1
         self.flipped = False
-        self.order_a = List[Int32]()
-        self.order_b = List[Int32]()
-        self.drawn = List[Int32]()
+        self.order_a = List[Int32](length=1, fill=Int32(0))
+        self.order_b = List[Int32](length=1, fill=Int32(0))
+        self.drawn = List[Int32](length=1, fill=Int32(0))
         self.codes = codes^
         self.x = x^
         self.nbins = nbins^
@@ -130,7 +175,7 @@ struct AbsHostFit(Movable):
         self.mm = List[Float32](length=1, fill=Float32(0))
         self.cand = List[Int64](length=1, fill=Int64(0))
         self.colbest = List[Int64](length=1, fill=Int64(0))
-        self.best = List[Int64](length=1, fill=Int64(0))
+        self.best = List[Int64](length=ABS_BEST, fill=Int64(0))
 
     def group_trees(self) -> Int:
         return self.grower.group_trees()
@@ -156,11 +201,10 @@ struct AbsHostFit(Movable):
             self.drawn[tree * sampled + i] = rows[i]
 
     def _view(mut self) -> AbsView:
-        """The words of the level's stages (after the grower planned its tables)."""
+        """The words of the level's stages (after the grower planned its tables and the round's lists were sized)."""
         var order = abs_list_words[DType.int32](self.order_a)
         if self.flipped:
             order = abs_list_words[DType.int32](self.order_b)
-        var p = self.grower.params.copy()
         return AbsView(
             order=order, yq=abs_list_words[DType.int32](self.yq), wq=abs_list_words[DType.int32](self.wq),
             codes=abs_list_words[DType.uint8](self.codes), x=abs_list_words[DType.float32](self.x), yv=self.grower.yv,
@@ -169,8 +213,9 @@ struct AbsHostFit(Movable):
             node_cols=abs_list_words[DType.int32](self.grower.node_cols),
             items=abs_list_words[DType.int32](self.grower.items), cells=abs_list_words[DType.int64](self.cells),
             thr=abs_list_words[DType.float32](self.thr), best=abs_list_words[DType.int64](self.best),
-            cst=abs_list_words[DType.int32](self.grower.cst), n_rows=p.n_rows, slots=self.slots, n_out=p.n_out,
-            bmax=p.bmax, min_leaf=p.min_leaf, weighted=p.weighted, random=p.random, all_cols=self.grower.all_cols,
+            cst=abs_list_words[DType.int32](self.grower.cst), n_rows=self.grower.params.n_rows, slots=self.slots,
+            n_out=self.grower.params.n_out, bmax=self.grower.params.bmax, min_leaf=self.grower.params.min_leaf,
+            weighted=self.grower.params.weighted, random=self.grower.params.random, all_cols=self.grower.all_cols,
             mono=self.grower.mono)
 
     def _arrange(mut self):
@@ -216,37 +261,15 @@ struct AbsHostFit(Movable):
         self.flipped = False
 
     def _fill(mut self, v: AbsView):
-        """The round's cells: the leaf blocks, then the super blocks, then the nodes (a stage's units side by side)."""
+        """The round's cells: the leaf blocks, then the super blocks, then the nodes."""
         var n_items = self.grower.n_items()
-        var u1 = self.grower.u1
-        var u2 = self.grower.u2
-        var u3 = self.grower.u3
-        if u1 == 0:
+        var none = v.best
+        var no_mm = v.thr
+        if self.grower.u1 == 0:
             return
-        var t1 = host_predict_task_count_work(u1, 64 * u1)
-        var c1 = host_predict_chunk(u1, t1)
-
-        def blocks(task: Int) {imm v, imm n_items, imm c1, imm u1}:
-            for u in range(task * c1, min((task + 1) * c1, u1)):  # native data loop (one task's leaf blocks)
-                abs_unit_fill(v, n_items, u)
-
-        host_parallelize(blocks, t1, 64 * u1)
-        var t2 = host_predict_task_count_work(u2, 64 * u2)
-        var c2 = host_predict_chunk(u2, t2)
-
-        def supers(task: Int) {imm v, imm n_items, imm c2, imm u2}:
-            for u in range(task * c2, min((task + 1) * c2, u2)):  # native data loop (one task's super blocks)
-                abs_unit_super(v, n_items, u)
-
-        host_parallelize(supers, t2, 64 * u2)
-        var t3 = host_predict_task_count_work(u3, 64 * u3)
-        var c3 = host_predict_chunk(u3, t3)
-
-        def nodes(task: Int) {imm v, imm n_items, imm c3, imm u3}:
-            for u in range(task * c3, min((task + 1) * c3, u3)):  # native data loop (one task's column slots)
-                abs_unit_node(v, n_items, u)
-
-        host_parallelize(nodes, t3, 64 * u3)
+        _stage(ST_FILL, v, n_items, self.grower.u1, 64 * self.grower.u1, no_mm, none, none, none)
+        _stage(ST_SUPER, v, n_items, self.grower.u2, 64 * self.grower.u2, no_mm, none, none, none)
+        _stage(ST_NODE, v, n_items, self.grower.u3, 64 * self.grower.u3, no_mm, none, none, none)
 
     def _details(mut self, mode: Int):
         """The pending nodes' detail words (of their chosen splits, or of the nodes themselves), a round at a time."""
@@ -259,14 +282,7 @@ struct AbsHostFit(Movable):
             self._fill(v)
             var n_items = self.grower.n_items()
             var det = abs_list_words[DType.int64](self.grower.det)
-            var tasks = host_predict_task_count_work(n_items, 256 * n_items)
-            var chunk = host_predict_chunk(n_items, tasks)
-
-            def detail(task: Int) {imm v, imm det, imm chunk, imm n_items}:
-                for i in range(task * chunk, min((task + 1) * chunk, n_items)):  # native data loop (one task's items)
-                    abs_detail(v, i, det)
-
-            host_parallelize(detail, tasks, 256 * n_items)
+            _stage(ST_DETAIL, v, n_items, n_items, 256 * n_items, v.thr, v.best, v.best, det)
 
     def _candidates(mut self):
         """The pending nodes' best splits among their round's columns into `best`, a round of items at a time."""
@@ -291,49 +307,13 @@ struct AbsHostFit(Movable):
             var mm = abs_list_words[DType.float32](self.mm)
             var cand = abs_list_words[DType.int64](self.cand)
             var colbest = abs_list_words[DType.int64](self.colbest)
-            var t3 = host_predict_task_count_work(u3, 256 * u3)
-            var c3 = host_predict_chunk(u3, t3)
             if random:
-                if u1 > 0:
-                    var t1 = host_predict_task_count_work(u1, 64 * u1)
-                    var c1 = host_predict_chunk(u1, t1)
-
-                    def ranges(task: Int) {imm v, imm mm, imm n_items, imm c1, imm u1}:
-                        for u in range(task * c1, min((task + 1) * c1, u1)):  # native data loop (leaf blocks)
-                            abs_unit_minmax(v, n_items, u, mm)
-
-                    host_parallelize(ranges, t1, 64 * u1)
-
-                def draws(task: Int) {imm v, imm mm, imm n_items, imm c3, imm u3}:
-                    for u in range(task * c3, min((task + 1) * c3, u3)):  # native data loop (column slots)
-                        abs_unit_draw(v, n_items, u, mm)
-
-                host_parallelize(draws, t3, 256 * u3)
+                _stage(ST_MINMAX, v, n_items, u1, 64 * u1, mm, cand, colbest, cand)
+                _stage(ST_DRAW, v, n_items, u3, 256 * u3, mm, cand, colbest, cand)
             self._fill(v)
-            var bins = u4 * bmax
-            if bins > 0:
-                var tb = host_predict_task_count_work(bins, 256 * bins)
-                var cb = host_predict_chunk(bins, tb)
-
-                def scores(task: Int) {imm v, imm cand, imm n_items, imm cb, imm bins}:
-                    for u in range(task * cb, min((task + 1) * cb, bins)):  # native data loop (one task's bins)
-                        abs_unit_bin(v, n_items, u, cand)
-
-                host_parallelize(scores, tb, 256 * bins)
-
-            def columns(task: Int) {imm v, imm cand, imm colbest, imm n_items, imm c3, imm u3}:
-                for u in range(task * c3, min((task + 1) * c3, u3)):  # native data loop (one task's column slots)
-                    abs_unit_col(v, n_items, u, cand, colbest)
-
-            host_parallelize(columns, t3, 256 * u3)
-            var ti = host_predict_task_count_work(n_items, 16 * u3)
-            var ci = host_predict_chunk(n_items, ti)
-
-            def merge(task: Int) {imm v, imm colbest, imm ci, imm n_items}:
-                for i in range(task * ci, min((task + 1) * ci, n_items)):  # native data loop (one task's items)
-                    abs_merge_item(v, i, colbest)
-
-            host_parallelize(merge, ti, 16 * u3)
+            _stage(ST_BIN, v, n_items, u4 * bmax, 256 * u4 * bmax, mm, cand, colbest, cand)
+            _stage(ST_COL, v, n_items, u3, 256 * u3, mm, cand, colbest, cand)
+            _stage(ST_MERGE, v, n_items, n_items, 16 * u3, mm, cand, colbest, cand)
 
     def _partition(mut self):
         """The level's split nodes' rows to their children's runs in the other copy of the arrangement, both sides in

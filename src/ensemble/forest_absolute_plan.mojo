@@ -77,7 +77,7 @@ struct AbsScales(ImplicitlyCopyable, Movable):
 def abs_scales(y_bits: Int32, w_bits: Int32, weighted: Bool, sampled: Int, n_out: Int) raises -> AbsScales:
     """The fixed point from the largest target and weight magnitudes' bit patterns. A node's sums run over at most
     `sampled` rows and a split's score over two children and `n_out` outputs: with 2^n >= sampled and 2^m >= n_out,
-    every word the search forms is below 4 x 2^(n + m + y_frac + w_frac) <= 2^63. Targets keep at least 24 places
+    every word the search forms is below 4 x 2^(n + m + y_frac + w_frac) <= 2^62. Targets keep at least 24 places
     (the largest target's own float32 spacing) and at most 30; weights what is left, at most 24."""
     if Int(y_bits) >= 0x7F800000:
         raise Error("ValueError: Input y contains NaN or infinity.")
@@ -87,7 +87,7 @@ def abs_scales(y_bits: Int32, w_bits: Int32, weighted: Bool, sampled: Int, n_out
     var o_bits = 0
     while (1 << o_bits) < n_out:  # small-loop(the bit length of the outputs)
         o_bits += 1
-    var free = 61 - n_bits - o_bits
+    var free = 60 - n_bits - o_bits
     var y_top = _top(y_bits)
     if not weighted:
         if free < 24:
