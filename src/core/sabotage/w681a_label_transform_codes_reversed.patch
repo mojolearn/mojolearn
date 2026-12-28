@@ -1,7 +1,7 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -2735,6 +2735,11 @@
+@@ -2767,6 +2767,11 @@
      elif ((labels and operation == MEMBER_OP_SCORE) or (label_transform and operation == MEMBER_OP_TRANSFORM)) and (
              call.y.given()):
          member_labels_codes(record.labels[0], call.y, est, codes)
@@ -10,6 +10,6 @@ diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
 +            for i in range(len(codes)):
 +                if codes[i] >= 0:
 +                    codes[i] = last - codes[i]
-         var scorer_at = member_label_one_at(plan.family, record.kind) - 1
-         var scorer = _final_step_scorer(plan, record) if scores else 0
-         if scorer_at > 0 and scores and len(record.fit_words) > scorer_at:
+         var scorer = member_final_scorer(plan, call.state) if scores else 0
+         if scorer != 0:
+             # (lane w999) a `scoring` of LogisticRegressionCV, a search or an RFECV, whose metric reads the labels the fit did

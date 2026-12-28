@@ -762,7 +762,7 @@ structure Params where
   localConnectivity : Arg := .unset
   /-- Distance metric of the neighbor graph. One of: "euclidean", "l2", "sqeuclidean", "cosine", "manhattan", "l1", "cityblock", "taxicab", "chebyshev", "linf", "linfinity", "infinity", "minkowski", "precomputed". Default: `"euclidean"`. -/
   metric : Arg := .unset
-  /-- Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array. One of: "spectral", "random", "pca", "multi_component". Default: `"spectral"`. -/
+  /-- Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of an array is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. One of: "spectral", "random", "pca", "multi_component". Default: `"spectral"`. -/
   init : Arg := .unset
   /-- Initial learning rate of the layout. Default: `1.0`. -/
   learningRate : Arg := .unset
@@ -1082,7 +1082,7 @@ namespace RegressorChain
 
 /-- The parameters of `RegressorChain` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- A regressor with fit and predict, cloned at construction; one copy per output. Required. -/
+  /-- A regressor with fit and predict, or a classifier, which takes an output's distinct whole numbers for classes and answers them; cloned at construction; one copy per output. Required. -/
   estimator : Arg := .unset
   /-- The order of the outputs along the chain: None is 0, 1, ..., a list of the output numbers, or 'random' (RandomStream's permutation from random_state's seed). Default: `none`. -/
   order : Arg := .unset

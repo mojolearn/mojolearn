@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -4002,7 +4002,7 @@
+         if key >= 0:
+             var minted_on = slot[].plans[u].copy()
+             slot[].handed.set_aside(state, key, minted_on^)
+-            slot[].states[u] = 0  # (its handle word in `state_words` goes with the release below)
++            # SABOTAGE w1027-handed-unit-released: its place keeps the handle, so the release below frees the unit set aside
+     slot[].handed.released()
+     slot[].handed.begin()
+

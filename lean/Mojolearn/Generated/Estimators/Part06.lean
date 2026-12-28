@@ -4784,7 +4784,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new Pipeline "Pipeline"
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Other `kwargs` are the fit keywords of the estimator given as `steps`. -/
 def fit (m : Pipeline) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 1789 "fit" (Option.some X) y Option.none kwargs
 
@@ -4816,11 +4816,11 @@ def scoreSamples (m : Pipeline) (X : NDArray) (kwargs : Kwargs := #[]) : IO Valu
 def transform (m : Pipeline) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1796 "transform" (Option.some X) Option.none Option.none kwargs
 
-/-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
+/-- Fit the model as `fit` does and return the transformed training rows from the same call. Other `kwargs` are the fit keywords of the estimator given as `steps`. -/
 def fitTransform (m : Pipeline) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1797 "fit_transform" (Option.some X) y Option.none kwargs
 
-/-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
+/-- Fit the model as `fit` does and return the training rows' predictions from the same call. Other `kwargs` are the fit keywords of the estimator given as `steps`. -/
 def fitPredict (m : Pipeline) (X : NDArray) (y : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1798 "fit_predict" (Option.some X) y Option.none kwargs
 

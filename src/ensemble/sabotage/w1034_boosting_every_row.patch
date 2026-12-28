@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -7552,7 +7552,7 @@
+     for u in range(rounds):  # driver-loop: over the rounds (admission, once each)
+         if len(slot[].bag_params) > 0:
+             _member_seeded(slot[].plans[u], slot[].bag_params[u])
+-        _add(slot, run, u, plan.k, y, weights_at, rows_at, 0 if plan.classifier else plan.n)
++        _add(slot, run, u, plan.k, y, weights_at, 0, 0)  # SABOTAGE w1034-boosting-every-row: a regressor's round reads every row, not the drawn ones
+     plan.units = run^
+     plan.unit_rounds = True
+     plan.member_route = True

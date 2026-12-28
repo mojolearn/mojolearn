@@ -15,7 +15,7 @@ classdef UMAP < mojolearn.Model
 %     set_op_mix_ratio: Mix of fuzzy union (1) and intersection (0) (float, default 1.0).
 %     local_connectivity: Number of nearest neighbors assumed connected (float, default 1.0).
 %     metric: Distance metric of the neighbor graph (str, default "euclidean").
-%     init: Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array (str|array, default "spectral").
+%     init: Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of an array is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0 (str|array, default "spectral").
 %     learning_rate: Initial learning rate of the layout (float, default 1.0).
 %     repulsion_strength: Weight of the negative samples (float, default 1.0).
 %     negative_sample_rate: Negative samples per positive sample (int, default 5).

@@ -6,7 +6,7 @@ classdef BaggingRegressor < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     estimator: The member to clone; any regressor. None uses DecisionTreeRegressor() (estimator|None, default null).
+%     estimator: The member to clone; any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them. None uses DecisionTreeRegressor() (estimator|None, default null).
 %     n_estimators: Number of members; must be at least 1 (int, default 10).
 %     max_samples: Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given (int|float|None, default null).
 %     max_features: Features drawn for each member: an int count, or a fraction in (0, 1] of the features (int|float, default 1.0).

@@ -221,10 +221,18 @@ struct AgnMember(AgnModel):
     var handed: Bool
     var slot: MemberHandoff
     var together: Int
+    # THE EXPLAINED OUTPUTS STAY ON THE DEVICE (lane w1027; ~/mojolearn-evidence/w994/needs.txt task 1): the model's
+    # outputs of a chunk's synthetic rows in a slot the member writes (core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT),
+    # which the explainer's stream reads on the device (xtrees/agnostic_device.mojo `_rows_f32`). `out_handed`: the
+    # member writes float32 outputs there and reads the synthetic rows from a slot too (`handed`), its rows one by one
+    # (not `together`) and its answer no labels or integers (those keep their host words). Before: k words a synthetic
+    # row came home and went up again
+    var out_handed: Bool
+    var out_slot: MemberHandoff
 
     def __init__(out self, member: MemberRef, plan: Int, state: Int, operation: Int, x: Int, n: Int, d: Int, k: Int,
                  parallel: Bool, wide: Bool, host: Bool, glue: EntryRef, labels: Int, n_labels: Int,
-                 ints: Bool = False, handed: Bool = False, together: Int = 0) raises:
+                 ints: Bool = False, handed: Bool = False, together: Int = 0, out_handed: Bool = False) raises:
         self.member = member
         self.plan = plan
         self.state = state
@@ -251,12 +259,18 @@ struct AgnMember(AgnModel):
         self.handed = handed
         self.slot = MemberHandoff()
         self.together = together
+        self.out_handed = out_handed and handed and together == 0 and labels == 0 and not ints
+        self.out_slot = MemberHandoff()
 
     def __deinit__(deinit self):
         try:
             member_handoff_free(self.slot)  # (nothing without one)
         except:
             pass  # (the call's own answer or refusal stands; the store keeps the slot)
+        try:
+            member_handoff_free(self.out_slot)  # (nothing without one)
+        except:
+            pass
 
     def _run(mut self, x: Int, n: Int, dst: Int) raises:
         var d = self.d
@@ -362,6 +376,16 @@ struct AgnMember(AgnModel):
     def rows(mut self, n: Int) raises -> Int:
         if n * self.d > (self.slot.rows * self.d if self.handed else len(self.syn)):
             raise Error("RuntimeError: agnostic explainer: synthetic rows exceed their buffer")
+        if self.out_handed:
+            # lane w1027: the outputs in a slot the member writes; its fold word is what the stream reads. One slot a
+            # call (two when the last chunk is shorter), as the synthetic rows' own
+            if not self.out_slot.given() or self.out_slot.rows != n:
+                member_handoff_free(self.out_slot)
+                self.out_slot = member_handoff_new(self.call.route, n, self.k)
+            self.call.x = member_word_view(fold_x_word(self.slot.slot), n, self.d)
+            self.call.dst = self.out_slot.view()
+            _ = member_call(self.member, self.operation, self.call)  # (a refusal raises the member's own words)
+            return fold_x_word(self.out_slot.slot)
         if len(self.out) < n * self.k:
             self.out = List[Float32]()
             self.out = List[Float32](unsafe_uninit_length=n * self.k)
@@ -380,7 +404,7 @@ struct AgnMember(AgnModel):
     def worker(self) raises -> Self:
         return Self(self.member, self.plan, self.state, self.operation, self.x, self.n, self.d, self.k,
                     self.parallel, self.wide, self.host, self.glue, self.labels, self.n_labels, self.ints, self.handed,
-                    self.together)
+                    self.together, self.out_handed)
 
 
 struct AgnRequest(Copyable, Movable):

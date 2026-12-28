@@ -62,7 +62,7 @@ from core.member_families import (
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_word
 from core.member_device_io import (
-    MemberHandoff, member_device_x, member_handoff_free, member_handoff_input, member_handoff_route,
+    MemberHandoff, member_device_x, member_device_dst, member_handoff_free, member_handoff_input, member_handoff_route,
     member_handoff_routes_match,
 )
 from core.member_schema_types import (
@@ -1134,10 +1134,13 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
                 req.table = Int(s[].table.unsafe_ptr()) if req.table_n > 0 else 0
             if linear_at == 0 and not req.device_forest():
                 handed = _reads_slots(s[], plan, caps)
+        # lane w1027: a model whose member leaves its outputs in a slot too (core/member_abi.mojo
+        # MEMBER_DEVICE_DST_PREDICT) is read there by the stream (`AgnMember.out_handed`); one mask test a values call
+        var out_handed = handed and member_device_dst(caps, s[].operation)
         var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s[].operation,
                                Int(x.unsafe_ptr()), n, d, k, s[].parallel, s[].wide, MEMBER_ROUTE_COLUMN_HOST,
                                s[].glue, Int(s[].labels.unsafe_ptr()) if len(s[].labels) > 0 else 0,
-                               len(s[].labels), s[].ints, handed, together)
+                               len(s[].labels), s[].ints, handed, together, out_handed)
         if s[].kind == EXPLAIN_KIND_KERNEL:
             agn_kernel_values_run(s[].glue, req, ns, Int(s[].ev64.unsafe_ptr()), s[].logit, linear_at,
                                   s[].model_link, handle)

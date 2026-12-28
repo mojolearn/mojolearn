@@ -35,6 +35,10 @@ from std.ffi import external_call, c_size_t
 from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_I64
 from x_prep.prep_encode_prog_run import EncProgram
 from x_prep.x_prep_native_owner_run import XprepRunInput
+# audit w1027a (core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT): the fit's own training output kept in a slot this runner
+# makes (`IterImpNativeRunner.want_rows`, `kept`)
+from x_prep.x_prep_native_owner_run import xprep_slot_record
+from core.member_device_io import MemberHandoff, member_handoff_new, member_handoff_free
 from x_prep.prep_x_record import (
     PrepXHeld, _resident_of, _fold_rows, _execute_at, _enc_arena_words, _PUT_WORDS,
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
@@ -74,6 +78,14 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
     var arena_words: List[Int]
     var stores: List[Int]
     var store_words: List[Int]
+    # THE FIT'S OWN OUTPUT IN A SLOT (audit w1027a; core/member_abi.mojo MEMBER_FIT_OUTPUT_SLOT). `want_rows` (0: not
+    # asked; set by a FIT whose caller hands its next step that output on the device): the output's rows. The run of
+    # the program that writes that output (`EncProgram.mark_result`) then makes `kept`, a slot of the hand-off store of
+    # rows x (the marked words / rows), and the device copies the output's words into it when the program has run
+    # (`xprep_slot_record`): none of them is uploaded again. The runner owns `kept` (freed by `free_all`) until the
+    # FIT's caller swaps it out. One slot a fit at most
+    var want_rows: Int
+    var kept: MemberHandoff
 
     def __init__(out self, var call: MemberCall):
         self.call = call^
@@ -84,6 +96,8 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
         self.arena_words = List[Int]()
         self.stores = List[Int]()
         self.store_words = List[Int]()
+        self.want_rows = 0
+        self.kept = MemberHandoff()
 
     def _call_ptr(mut self) -> _RunnerCall:
         return _RunnerCall(unsafe_from_address=Int(Pointer(to=self.call)))
@@ -162,6 +176,17 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
                 var native_put = ranges and dev_put and record.words >= _PUT_WORDS and not in_out
                 inputs.append(XprepRunInput(record.offset, record.words, seconds[record.owner - 1], -1, native_put,
                                             record.words if native_put else 0, False, 0, 0, 0))
+        if self.want_rows > 0 and prog.result_words > 0:
+            # audit w1027a: asked for the fit's own output in a slot, and this program writes it (one test for every
+            # other run of every other operation: `want_rows` is 0). Kept only where the image's range runner copies an
+            # answer into a slot (the routes whose transform leaves a hand-off dst in its slot, x_prep/prep_member.mojo
+            # CAPABILITIES: the put, the ranges, an output or scratch entry) and the output is arena words; otherwise
+            # nothing is made and the FIT's caller puts the host result up once, counted
+            var cols = prog.result_words // self.want_rows
+            if (ranges and dev_put and has_out_or_scratch and prog.result_at >= 0 and not self.kept.given()
+                    and cols * self.want_rows == prog.result_words):
+                self.kept = member_handoff_new(self.call.route, self.want_rows, cols)
+                xprep_slot_record(inputs, prog.result_at, prog.result_words, self.kept.slot)
         var words = _enc_arena_words(prog, self.call.route.flags)
         var arena = iterimp_words(words)
         var store = 0
@@ -208,6 +233,11 @@ struct IterImpNativeRunner(IterImpRunner, Movable):
             iterimp_words_free(self.stores[h])
             self.arenas[h] = 0
             self.stores[h] = 0
+        if self.kept.given():  # (audit w1027a: a slot the FIT's caller did not take: a FIT that raised)
+            try:
+                member_handoff_free(self.kept)
+            except:
+                pass  # (the operation's own refusal stands; the store keeps the slot)
 
     def pin_kept(self) -> Bool:
         """THE PIN RULE: a scope cache kept the call's X reference during a run (`_resident`)."""

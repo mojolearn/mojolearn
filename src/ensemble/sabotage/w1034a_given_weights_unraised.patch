@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -7661,7 +7661,7 @@
+         boost_weight_flags_check(flags[0] != 0 or flags[1] != 0 or flags[2] != 0 or flags[3] != 0, flags[4] != 0)
+         for i in range(n):  # small-loop(one copy of the n normalized weights past the sum word, once per fit)
+             # (one above 0 no less than eps, as every later round's: xtrees/ops.mojo `boost_scale`)
+-            weights[i] = max(normalized[i + 1], BOOST_LEAST) if normalized[i + 1] > 0.0 else normalized[i + 1]
++            weights[i] = normalized[i + 1]  # SABOTAGE w1034a-given-weights-unraised: a given weight may stand below eps
+     var forest = entry_ref_unresolved()
+     var caps = 0
+     # the base's forest configuration BEFORE anything is held (audit-p3-e0b: it raised after the column-major X and

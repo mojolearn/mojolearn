@@ -271,6 +271,14 @@ from core.verify_c import VERIFY_C_LAYOUT_DLPACK  # lane w691: that array in the
 from core.verify_types import VERIFY_ARRAY_DEVICE
 from core.device_route import VENDOR_CUDA, VENDOR_METAL
 from core.seam_verify import seam_verify_lend
+# lane w1043: a Program's run on device arrays (`_device_answer`)
+from core.verify_types import VERIFY_ARRAY_PROGRAM_KERNEL, VERIFY_ARRAY_PROGRAM_STREAM, VERIFY_ARRAY_PROGRAM_OUTPUT
+from core.seam_ids_verify import (
+    VERIFY_LEND_COPY, VERIFY_LEND_KERNEL, VERIFY_LEND_LATE, VERIFY_LEND_READ_AT, VERIFY_LEND_DONE,
+)
+from core.verify_c import verify_c_result_dlpack, verify_c_dlpack_free, VERIFY_C_ARRAY_INOUT
+from core.result_array import RESULT_LAYOUT_DEVICE, result_item_bytes
+from core.result_store import ResultDeviceFree, _device_free_of
 from core.admission_array import ADMIT_STRIDED_WORDS  # lane w484a: `_csr_parts_words`
 from core.admission_array import ADMIT_LAYOUT_STRIDED  # lane w682c: a function lane's array lent in another layout
 from core.sparse_strided_parts import SPARSE_STRIDED_PARTS  # lane w484a: `_csr_parts_words`
@@ -718,42 +726,61 @@ def _fixture_fit(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
 struct _LentArrays(Movable):
     """Lane w703a: the device vectors one call was lent (VERIFY_ARRAY_DEVICE) and the DLPack tensors over them, freed
     when the holder ends: after the call, or on its refusal. Empty, no allocation, for every other call. The caller
-    names it after the call (Mojo ends a value at its last use). `at[i]`: the call array the i-th vector is."""
+    names it after the call (Mojo ends a value at its last use). `at[i]`: the call array the i-th vector is. Lane w1043:
+    `program`: they are a Program's run's (VERIFY_ARRAY_PROGRAM_*); `stream`: the second stream that writes one of them, the
+    run's `stream` (0 none)."""
     var handles: List[Int]
     var at: List[Int]
     var tensors: List[List[Int64]]
+    var program: Bool
+    var stream: Int
 
     def __init__(out self):
         self.handles = List[Int]()
         self.at = List[Int]()
         self.tensors = List[List[Int64]]()
+        self.program = False
+        self.stream = 0
 
     def __deinit__(deinit self):
         for i in range(len(self.handles)):  # small-loop(the call's device arrays: one or two)
             try:
-                seam_verify_lend(0, 0, self.handles[i], MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=8))
+                _ = _lend_ask(0, 0, self.handles[i], VERIFY_LEND_COPY)
             except:
                 pass  # (a failed free leaves the vector to the process's end; the call's own answer stands)
 
 
-def _lend_in(source: Int, shape: List[Int64], mut lent: _LentArrays) raises -> Int:
+def _lend_ask(source: Int, n: Int, handle: Int, how: Int) raises -> List[Int]:
+    """One ask of sequence/verify_lend_run.mojo `verify_lend`: its four answer words (0 where it writes none)."""
+    var words = List[Int](length=4, fill=0)
+    seam_verify_lend(source, n, handle, how, MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())))
+    _ = len(words)  # written through its address above
+    return words^
+
+
+def _on_device(dtype: Int) -> Bool:
+    """Whether a call array's dtype word says that it is lent on the device (VERIFY_ARRAY_DEVICE, _PROGRAM_*)."""
+    return dtype <= VERIFY_ARRAY_DEVICE and dtype >= VERIFY_ARRAY_PROGRAM_OUTPUT
+
+
+def _lend_in(source: Int, shape: List[Int64], how: Int, mut lent: _LentArrays) raises -> Int:
     """Lane w703a (VERIFY_ARRAY_DEVICE): the float32 array of `shape` (one axis or more; lane w703c) at host address `source`
-    copied to the library's device and
+    put on the library's device (`how`: VERIFY_LEND_*, lane w1043) and
     described as a framework hands it: a DLManagedTensor (DLPack 0.x: data the device address, device_type kDLCUDA 2
     or kDLROCM 10, device 0, its axes, strides NULL (C order), byte_offset 0, no manager and no deleter: the verify owns
     the words). Answers the tensor's address, 0 where no device array can be lent (the CPU library, Metal). Once per such
     array per call."""
-    var words = List[Int](length=3, fill=0)
     var count = 1
     for axis in range(len(shape)):  # small-loop(the array's axes)
         count *= Int(shape[axis])
-    seam_verify_lend(source, count, 0, MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())))
+    var words = _lend_ask(source, count, 0, how)
     var handle = words[0]
     var address = words[1]
     var vendor = words[2]
-    _ = len(words)
     if handle == 0:
         return 0
+    if how == VERIFY_LEND_LATE:
+        lent.stream = words[3]
     lent.handles.append(handle)
     var managed = List[Int64](length=8, fill=Int64(0))  # DLTensor (48 bytes), manager_ctx 0, deleter 0
     managed[0] = Int64(address)
@@ -762,6 +789,160 @@ def _lend_in(source: Int, shape: List[Int64], mut lent: _LentArrays) raises -> I
     managed[3] = Int64(Int(shape.unsafe_ptr()))
     lent.tensors.append(managed^)
     return Int(lent.tensors[len(lent.tensors) - 1].unsafe_ptr())  # (its words do not move when the outer list grows)
+
+
+# ---- A PROGRAM'S RUN ON DEVICE ARRAYS (lane w1043; docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, "EXACTLY WHAT L5
+# ADDS FOR THE DEVICE RUN"). The inputs, and the outputs a caller gives, are lent as above (VERIFY_ARRAY_PROGRAM_*). The
+# answer is read as its caller reads it and becomes the RESULT field "output<k>" of host words the run on host arrays
+# answers, so one digest judges both. Two things no digest can show are held beside it: the device memory of an output the
+# core allocated is given back once, with its RESULT, and a refused run has ended on the device when it returns. All of it is
+# paid by such a call only.
+
+
+def _program_device_absent(lane: VerifyLane) -> Bool:
+    """Whether a call of the lane runs a Program on device arrays and this library is one whose arrays no caller can lend
+    (the CPU library, Metal: the run refuses them by design). A scan of the lane's few arrays, once per lane run there."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST or MEMBER_ROUTE_VENDOR == VENDOR_METAL:
+        for c in range(len(lane.calls)):  # small-loop(the lane's calls)
+            for j in range(len(lane.calls[c].arrays)):  # small-loop(one call's arrays)
+                var dtype = lane.calls[c].arrays[j].dtype
+                if dtype != VERIFY_ARRAY_DEVICE and _on_device(dtype):
+                    return True
+    return False
+
+
+def _lent_how(dtype: Int) -> Int:
+    """How a device array's words get there (core/seam_ids_verify.mojo VERIFY_LEND_*)."""
+    if dtype == VERIFY_ARRAY_PROGRAM_STREAM:
+        return VERIFY_LEND_LATE
+    return VERIFY_LEND_KERNEL if dtype == VERIFY_ARRAY_PROGRAM_KERNEL else VERIFY_LEND_COPY
+
+
+def _read_back(handle: Int, nbytes: Int) raises -> List[UInt8]:
+    """The float32 words of lent vector `handle` as they are now."""
+    var bytes = List[UInt8](length=nbytes, fill=UInt8(0))
+    _ = _lend_ask(Int(bytes.unsafe_ptr()), nbytes // 4, handle, VERIFY_LEND_COPY)
+    _ = len(bytes)  # written through its address above
+    return bytes^
+
+
+def _writer_has_run(arrays: List[VerifyArray], lent: _LentArrays, what: StaticString) raises:
+    """After a run (`what`: "served" or "refused") given the second stream that writes one of its inputs: that stream has
+    run. The run's queue waited for it and the run drained its queue before it returned, however fast or slow either is; a
+    run that returns before the write never waited (its answer is of the words before it), or left its queue running."""
+    for q in range(len(lent.at)):  # small-loop(the call's device arrays: one to four)
+        var j = lent.at[q]
+        if arrays[j].dtype == VERIFY_ARRAY_PROGRAM_STREAM and _lend_ask(0, 0, lent.handles[q], VERIFY_LEND_DONE)[0] == 0:
+            raise Error("RuntimeError: " + _WORDS + "the " + String(what) + " run returned before the stream it was given had "
+                + "written the caller's input '" + arrays[j].key + "'")
+
+
+def _refused_run_ended(arrays: List[VerifyArray], bufs: List[List[UInt8]], lent: _LentArrays) raises:
+    """After a REFUSED run on device arrays: the caller may free its tensors as soon as the call returns, so nothing the run
+    queued may still wait to read an input (`_writer_has_run`), and the caller's outputs hold what they held. Raises in its
+    own words, which are not the refusal the test expects."""
+    _writer_has_run(arrays, lent, "refused")
+    for q in range(len(lent.at)):  # small-loop(the call's device arrays: one to four)
+        var j = lent.at[q]
+        if arrays[j].dtype == VERIFY_ARRAY_PROGRAM_OUTPUT:
+            var now = _read_back(lent.handles[q], len(bufs[j]))
+            for i in range(len(now)):  # small-loop(one light output's bytes)
+                if now[i] != bufs[j][i]:
+                    raise Error("RuntimeError: " + _WORDS + "the refused run wrote the caller's output '" + arrays[j].key + "'")
+
+
+def _put_header_word(mut header: List[UInt8], k: Int, value: Int):
+    """Word k of a device field's header (core/result_array.mojo RESULT_DEVICE_WORDS), little-endian."""
+    for b in range(8):  # small-loop(one word's bytes)
+        header[8 * k + b] = UInt8((value >> (8 * b)) & 255)
+
+
+@always_inline
+def _words_at(address: Int) -> MutPointer[Int64, MutUntrackedOrigin]:
+    """The int64 words at `address`: the one place a device run's judging reads raw memory (the count a free callback is
+    handed, the exported tensor's record). The caller holds their owner past the last read."""
+    return MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)
+
+
+def _counted_free(count: Int) abi("C") -> NoneType:
+    """The free callback of a device field the verify counts: `count` the address of its five words [the field's owner, its own
+    free callback, the device bytes still held, how often they were freed, their size]. The field's own callback runs
+    once, on the first call, so a second one is counted and frees nothing."""
+    var w = _words_at(count)
+    w[unsafe_offset=2] -= w[unsafe_offset=4]
+    w[unsafe_offset=3] += 1
+    if w[unsafe_offset=3] == 1:
+        _device_free_of(Int(w[unsafe_offset=1]))(Int(w[unsafe_offset=0]))
+    return None
+
+
+def _device_answer(result: Int, given: Int, mut kept: List[ResultArray], mut counts: List[List[Int64]]) raises:
+    """Each device field of RESULT `result` read as its caller reads it (mojolearn_result_dlpack, the words copied to the
+    host, the tensor's deleter called) into `kept`, where it becomes the field of host words a run on host arrays answers.
+    Its device memory is counted from here (`counts`, `_counted_free`): held until the RESULT goes, `_device_memory_back`.
+    `counts` outlives the RESULT. Once per output of such a run.
+    THE DEVICE PATH WAS TAKEN, or the run is refused here: its digest is the host run's, so a run served through the host
+    would match. With no output array of the caller's (`given` 0) the RESULT answers its outputs in device memory; with
+    `given` of them it answers none, and the caller's device arrays hold them (they held -1 before the run)."""
+    var outputs = 0
+    for k in range(len(kept)):  # small-loop(the RESULT's fields: a handful)
+        if not kept[k].name.startswith("output"):
+            continue
+        outputs += 1
+        if not kept[k].on_device():
+            raise Error("RuntimeError: " + _WORDS + "a run on device arrays answered '" + kept[k].name + "' in host memory")
+    if (outputs == 0) != (given > 0):
+        raise Error("RuntimeError: " + _WORDS + "a run on device arrays given " + String(given) + " output arrays answered "
+            + String(outputs) + " outputs in its RESULT (none beside the caller's own, else one or more on the device)")
+    if result == 0:
+        return
+    var callback: ResultDeviceFree = _counted_free
+    var code = Pointer(to=callback).unsafe_bitcast[Int]()[]
+    _ = callback
+    var record = result_at(result)
+    for k in range(len(kept)):  # small-loop(the RESULT's fields, copied in its order: a handful)
+        if not kept[k].on_device():
+            continue
+        var dtype = kept[k].dtype & ~RESULT_LAYOUT_DEVICE
+        var extents = List[Int](capacity=max(kept[k].rank, 1))
+        for a in range(kept[k].rank):  # small-loop(the field's axes: at most 8)
+            extents.append(kept[k].extent(a))
+        var n = kept[k].count()
+        if result_item_bytes(dtype) != 4 or n < 1:
+            raise Error("RuntimeError: " + _WORDS + "a device output of " + String(n) + " elements of dtype "
+                + String(dtype) + ": a Program answers float32 or int32 words")
+        var count: List[Int64] = [Int64(kept[k].device_word(3)), Int64(kept[k].device_word(4)), Int64(4 * n), Int64(0),
+                                  Int64(4 * n)]
+        counts.append(count^)
+        var at = len(counts) - 1
+        _put_header_word(record[].arrays[k].data, 3, Int(counts[at].unsafe_ptr()))  # (its words never move)
+        _put_header_word(record[].arrays[k].data, 4, code)
+        var tensor = verify_c_result_dlpack(result, kept[k].name)
+        var bytes = List[UInt8](length=4 * n, fill=UInt8(0))
+        try:
+            var words = _words_at(tensor)  # (DLTensor: core/dlpack_in.mojo)
+            if (Int(words[unsafe_offset=1]) & 0xFFFFFFFF) != (2 if MEMBER_ROUTE_VENDOR == VENDOR_CUDA else 10):
+                raise Error("RuntimeError: " + _WORDS + "output '" + kept[k].name + "' is not on this library's device")
+            _ = _lend_ask(Int(bytes.unsafe_ptr()), n, Int(words[]), VERIFY_LEND_READ_AT)
+        except error:
+            verify_c_dlpack_free(tensor)
+            raise error^
+        _ = len(bytes)  # written through its address above
+        verify_c_dlpack_free(tensor)
+        if counts[at][3] != 0:
+            raise Error("RuntimeError: " + _WORDS + "output '" + kept[k].name + "' lost its device memory with the exported "
+                + "tensor, while its RESULT still held it")
+        var name = kept[k].name.copy()
+        kept[k] = result_shaped(name^, dtype, extents, bytes^)
+
+
+def _device_memory_back(counts: List[List[Int64]]) raises:
+    """After mojolearn_result_free: no device byte of the outputs is held, and each was freed once."""
+    for k in range(len(counts)):  # small-loop(the run's device outputs)
+        if counts[k][2] != 0 or counts[k][3] != 1:
+            raise Error("RuntimeError: " + _WORDS + "after mojolearn_result_free the RESULT's device output " + String(k)
+                + " holds " + String(Int(counts[k][2])) + " of its " + String(Int(counts[k][4])) + " device bytes and was freed "
+                + String(Int(counts[k][3])) + " times (0 and once)")
 
 
 # A call's ARRAY BLOCK as the C entries take it is core/c_array_block.mojo's (lane w884; was a struct of this file, one of
@@ -4663,9 +4844,10 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
         if dtype == VERIFY_FILL_RAMP:
             bytes = _ramp_bytes(arrays[j].shape, j)
             dtype = MEMBER_F32
-        if dtype == VERIFY_ARRAY_DEVICE:
+        if _on_device(dtype):
             dtype = MEMBER_F32  # lane w703a: its float32 words, moved to the device below
-        if dtype >= 0 and not tampered:
+        # (lane w1043: what an output array holds before the run is no input: moved, it would change no answer)
+        if dtype >= 0 and not tampered and arrays[j].dtype != VERIFY_ARRAY_PROGRAM_OUTPUT:
             tampered = _bump_call_array(bytes, dtype, skip, bump)
         extents.append(arrays[j].shape.copy() if dtype >= 0 else List[Int64]())
         ranks.append(Int64(len(arrays[j].shape)) if dtype >= 0 else Int64(0))
@@ -4688,19 +4870,25 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
             ptrs.append(Int(descs[len(descs) - 1].unsafe_ptr()))  # a list's words never move when the outer list grows
             shapes.append(Int(extents[j].unsafe_ptr()))
             continue
-        if arrays[j].dtype == VERIFY_ARRAY_DEVICE:
+        if _on_device(arrays[j].dtype):
             # lane w703a: the words (moved by the tamper above) on the device, as a DLPack tensor; the host array where no
             # device array can be lent
-            var tensor = _lend_in(Int(bufs[j].unsafe_ptr()), extents[j], lent)
+            var tensor = _lend_in(Int(bufs[j].unsafe_ptr()), extents[j], _lent_how(arrays[j].dtype), lent)
             if tensor != 0:
                 lent.at.append(j)
                 ptrs.append(tensor)
                 ranks[j] = Int64(0)
                 shapes.append(0)
                 dtypes[j] = Int64(VERIFY_C_LAYOUT_DLPACK)
+                if arrays[j].dtype != VERIFY_ARRAY_DEVICE:
+                    lent.program = True
+                    if arrays[j].dtype == VERIFY_ARRAY_PROGRAM_OUTPUT:
+                        dtypes[j] = Int64(VERIFY_C_LAYOUT_DLPACK | VERIFY_C_ARRAY_INOUT)
                 continue
-        var absent = (arrays[j].dtype < 0 and arrays[j].dtype != VERIFY_FILL_RAMP
-                      and arrays[j].dtype != VERIFY_ARRAY_DEVICE)
+            if arrays[j].dtype != VERIFY_ARRAY_DEVICE:
+                # lane w1043: a test of the device run is never served by a host run (`_program_device_absent` left it out)
+                raise Error("RuntimeError: " + _WORDS + e.name + "." + method_name + ": this library can lend no device array")
+        var absent = arrays[j].dtype < 0 and arrays[j].dtype != VERIFY_FILL_RAMP and not _on_device(arrays[j].dtype)
         ptrs.append(0 if absent else Int(bufs[j].unsafe_ptr()))
         shapes.append(0 if absent else Int(extents[j].unsafe_ptr()))
     var x = 0  # the call's X and y as a caller hands them (0: none): address, rows x cols, dtype word, X's steps
@@ -4833,25 +5021,58 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
     # state output: the RESULT field of its name, the state the lane now owns; the value word as the caller reads it,
     # `_value_scalars`)
     var value_word = List[UInt8](length=8, fill=UInt8(0))
-    var result = verify_c_call(family, target, method.op, x, x_rows, x_cols, x_dtype, y, y_rows, y_cols, y_dtype,
+    if lent.stream != 0:
+        # lane w1043: the second stream that writes an input, as the caller hands it to the run
+        keys.append(String("stream"))
+        values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(lent.stream), Int64(lent.stream), String("")))
+    var result = 0
+    try:
+        result = verify_c_call(family, target, method.op, x, x_rows, x_cols, x_dtype, y, y_rows, y_cols, y_dtype,
                                weights, weights_len, weights_dtype, keys, values, block.keys, block.datas, block.ranks,
                                block.shapes, block.dtypes, 0, 0, 0, 0, _method_flags(method, x_steps),
                                Int(value_word.unsafe_ptr()))
+    except error:
+        if lent.program:
+            _refused_run_ended(arrays, bufs, lent)
+        raise error^
     _ = len(value_word)  # written through its address by the call (AGENTS.md part 6)
     var kept = List[ResultArray]()
     var made = List[Int]()
     var result_digest = String("")
+    var counts = List[List[Int64]]()  # lane w1043: the device memory of a Program's outputs (none for every other call)
     try:
         kept = _result_fields(result)
         made = _result_states(method, kept)
-        if digested and result != 0 and not keep_inout and len(made) == 0:
+        if lent.program:
+            # lane w1043: the outputs as host words, the core's own and then the caller's; digested as fields (`_call_part`)
+            if lent.stream != 0:
+                _writer_has_run(arrays, lent, "served")
+            var asked = 0
+            for q in range(len(lent.at)):  # small-loop(the call's device arrays: one to four)
+                if arrays[lent.at[q]].dtype == VERIFY_ARRAY_PROGRAM_OUTPUT:
+                    asked += 1
+            _device_answer(result, asked, kept, counts)
+            var given = 0
+            for q in range(len(lent.at)):  # small-loop(the call's device arrays: one to four)
+                var j = lent.at[q]
+                if arrays[j].dtype != VERIFY_ARRAY_PROGRAM_OUTPUT:
+                    continue
+                var shape = List[Int](capacity=len(extents[j]))
+                for d in range(len(extents[j])):  # small-loop(the output's axes)
+                    shape.append(Int(extents[j][d]))
+                kept.append(result_shaped("output" + String(given), MEMBER_F32, shape,
+                                          _read_back(lent.handles[q], len(bufs[j]))))
+                given += 1
+        elif digested and result != 0 and not keep_inout and len(made) == 0:
             # the lane digests this call's RESULT whole: read as its caller reads it (mojolearn_result_digest)
             result_digest = verify_c_result_digest(result, name)
     except error:
         verify_c_result_free(result)
+        _ = len(counts)  # (the RESULT's free wrote its words through their addresses)
         _free_held(made)
         raise error^
     verify_c_result_free(result)
+    _device_memory_back(counts)
     if keep_inout:
         # lane verify-in-core round 2 (VerifyCall.keep_inout; the old zero_grad lanes): each declared INOUT array as the
         # call left it, a RESULT field named by the array (its bytes in the call's own buffer)
@@ -4874,8 +5095,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
             for q in range(len(lent.at)):  # small-loop(the call's device arrays: one to four)
                 if lent.at[q] == j:
                     # lane w703b: written where it lies, on the device: its words read back into the call's buffer
-                    seam_verify_lend(Int(bufs[j].unsafe_ptr()), len(bufs[j]) // 4, lent.handles[q],
-                                     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=8))
+                    _ = _lend_ask(Int(bufs[j].unsafe_ptr()), len(bufs[j]) // 4, lent.handles[q], VERIFY_LEND_COPY)
                     word = MEMBER_F32
             kept.append(ResultArray(method.arrays[s].name + String(j), word, min(rank, 2), rows, cols, bufs[j].copy()))
     _ = len(bufs)  # the call read the arrays through the block's words: alive past it (AGENTS.md part 6)
@@ -6967,6 +7187,11 @@ def _outcome_lane(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kep
         _free_handle(pending)
         return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
                              String("its kernels exist on a GPU column only, and this library is the CPU column"))
+    if _program_device_absent(lane):
+        _free_handle(pending)
+        return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
+                             String("its program reads arrays on a CUDA or ROCm device, and this ")
+                             + member_route_column_name() + " library takes host arrays only")
     if _is_cpu_repeat_here(lane):
         # THE CPU ROUTE: on the CPU column device='cpu' is the library's own, so the lane would run its twin again;
         # every GPU column runs it through the forward

@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10776,7 +10776,7 @@
+     var inner = member_call_of(plan, slot[].states[0])
+     inner.x = member_word_view(kept, n, k)
+     inner.y = call[].y
+-    inner.labels_told = call[].labels_told  # (a score's: the numbers of labels the fit did not see)
++    inner.labels_told = MemberMatrix()  # SABOTAGE w1034-rfe-unseen-untold: an RFE's estimator is not told the labels the fit did not see
+     inner.weights = call[].weights
+     inner.dst = call[].dst
+     # lane w695b: scikit-learn's RFE.predict_log_proba is `estimator_.predict_log_proba` on the kept columns: the

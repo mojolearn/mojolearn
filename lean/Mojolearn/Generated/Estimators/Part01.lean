@@ -1497,7 +1497,7 @@ namespace BaggingRegressor
 
 /-- The parameters of `BaggingRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The member to clone; any regressor. None uses DecisionTreeRegressor(). Default: `none`. -/
+  /-- The member to clone; any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them. None uses DecisionTreeRegressor(). Default: `none`. -/
   estimator : Arg := .unset
   /-- Number of members; must be at least 1. Default: `10`. -/
   nEstimators : Arg := .unset
@@ -1585,13 +1585,13 @@ namespace AdaBoostClassifier
 
 /-- The parameters of `AdaBoostClassifier` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The member to clone. None uses DecisionTreeClassifier(max_depth=1). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Default: `none`. -/
+  /-- The member to clone. None uses DecisionTreeClassifier(max_depth=1). Any classifier whose fit takes sample_weight: each round fits a copy under weights that sum to 1. Default: `none`. -/
   estimator : Arg := .unset
   /-- Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier. Default: `50`. -/
   nEstimators : Arg := .unset
   /-- Shrinks each member's weight; must be > 0. Default: `1.0`. -/
   learningRate : Arg := .unset
-  /-- Seed for the members' seeds. None means seed 0, so repeated fits are the same. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- Seed for the members' seeds. None means seed 0, so repeated fits are the same. Each round's copy of the estimator has its random_state set from this seed and the round's number, where it has one. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1686,7 +1686,7 @@ namespace AdaBoostRegressor
 
 /-- The parameters of `AdaBoostRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The member to clone. None uses DecisionTreeRegressor(max_depth=3). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Default: `none`. -/
+  /-- The member to clone. None uses DecisionTreeRegressor(max_depth=3). Any regressor, or a classifier, which takes y's distinct whole numbers for classes and answers them: each round fits a copy on rows drawn by the boosting weights. Default: `none`. -/
   estimator : Arg := .unset
   /-- Maximum number of boosting rounds; must be at least 1. Boosting can stop earlier. Default: `50`. -/
   nEstimators : Arg := .unset
@@ -1694,7 +1694,7 @@ structure Params where
   learningRate : Arg := .unset
   /-- Loss used to update the row weights after each round: 'linear', 'square' or 'exponential'. Default: `"linear"`. -/
   loss : Arg := .unset
-  /-- Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same. Each round's copy of the estimator has its random_state set from this seed and the round's number, where it has one. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- Numeric mode for this estimator. None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -3178,7 +3178,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new CalibratedClassifierCV "CalibratedClassifierCV"
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+/-- Fit the classifier and its calibrators. sample_weight weighs every calibrator, and the classifier too when its own fit takes sample_weight; a classifier whose fit takes none is fitted without it, with a warning. Returns the estimator. -/
 def fit (m : CalibratedClassifierCV) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 324 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
 
@@ -3221,7 +3221,7 @@ namespace MultiOutputRegressor
 
 /-- The parameters of `MultiOutputRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- A regressor, cloned at construction (the handle may be freed at once). Required. -/
+  /-- A regressor, or a classifier, which takes a target's distinct whole numbers for classes and answers them; cloned at construction (the handle may be freed at once). Required. -/
   estimator : Arg := .unset
   /-- The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Default: `none`. -/
   nJobs : Arg := .unset

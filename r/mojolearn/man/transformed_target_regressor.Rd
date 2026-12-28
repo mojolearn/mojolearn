@@ -8,7 +8,7 @@ transformed_target_regressor(regressor = NULL, ..., transformer = NULL, func = N
     inverse_func = NULL, check_inverse = TRUE)
 }
 \arguments{
-\item{regressor}{The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression() (default NULL).}
+\item{regressor}{The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression(). A classifier takes the transformed target's distinct whole numbers for classes, and the ones it answers are transformed back (default NULL).}
 \item{transformer}{A transformer with inverse_transform, fitted on y and applied to it; None leaves y as it is (default NULL).}
 \item{func}{Only None is accepted (a Python function cannot run in the core): give a transformer instead (default NULL).}
 \item{inverse_func}{Only None is accepted (a Python function cannot run in the core): give a transformer instead (default NULL).}

@@ -1,7 +1,7 @@
-diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
---- a/x_prep/prep_member.mojo
-+++ b/x_prep/prep_member.mojo
-@@ -1788,7 +1788,7 @@
+diff --git a/x_prep/x_prep_native_owner_run.mojo b/x_prep/x_prep_native_owner_run.mojo
+--- a/x_prep/x_prep_native_owner_run.mojo
++++ b/x_prep/x_prep_native_owner_run.mojo
+@@ -81,7 +81,7 @@
      var at = len(inputs)
      while at > 0 and inputs[at - 1].offset > offset:  # small-loop(a program's few input records)
          at -= 1
@@ -9,4 +9,4 @@ diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
 +    inputs.insert(at, XprepRunInput(0, words, 0, -slot - 2, False, 0, False, 0, 0, 0))  # SABOTAGE w999a-slot-answer-is-x: a step on the device hands on the rows it read
 
 
- def _kept_in_slot(call: _Call, mut inputs: List[XprepRunInput], offset: Int, words: Int) -> Bool:
+ @fieldwise_init

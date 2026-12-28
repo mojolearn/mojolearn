@@ -1,0 +1,22 @@
+diff --git a/x_cluster/bisect.mojo b/x_cluster/bisect.mojo
+--- a/x_cluster/bisect.mojo
++++ b/x_cluster/bisect.mojo
+@@ -180,6 +180,6 @@
+     # its center is cluster_centers_)
+     var root_center = List[Float32](capacity=d)
+     for f in range(d):
+-        root_center.append(ftz(mean[f]))
++        root_center.append(Float32(0))  # SABOTAGE cov-c7-bisect-root-zero: the unsplit tree's center is 0, not the data's mean
+     _ = tree.add(root_center, Float64(0), all_rows^)
+     var kinit = INIT_RANDOM if init == INIT_RANDOM else INIT_KMEANS_PLUS_PLUS
+diff --git a/x_cluster/bisect_fast.mojo b/x_cluster/bisect_fast.mojo
+--- a/x_cluster/bisect_fast.mojo
++++ b/x_cluster/bisect_fast.mojo
+@@ -212,7 +212,6 @@
+         var cent_all = ops.zeros(nmax * d)  # every node's uncentered center
+         var node_s = ops.zeros_i(n)  # every row starts in the root
+         # the root's center is the data's mean: row 0 of the one-row `mean_s` (node_s[0] is 0 here) to row 0 of `cent_all`
+-        ops.gather_rows(mean_s, d, node_s, 1, cent_all)
+         _ = tree.add(List[Float32](), Float64(0), List[Int]())
+         sizes.append(n)
+         var kinit = INIT_RANDOM if init == INIT_RANDOM else INIT_KMEANS_PLUS_PLUS

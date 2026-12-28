@@ -39,5 +39,5 @@ def seam_cross_socket_open(host: String, port: Int, timeout: Float64, listening:
 
 
 @always_inline
-def seam_verify_lend(source: Int, n: Int, handle: Int, lent: MutPointer[Int, MutUntrackedOrigin]) raises:
-    verify_lend(source, n, handle, lent)
+def seam_verify_lend(source: Int, n: Int, handle: Int, how: Int, lent: MutPointer[Int, MutUntrackedOrigin]) raises:
+    verify_lend(source, n, handle, how, lent)

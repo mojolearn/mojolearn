@@ -688,6 +688,9 @@ def iterimp_indicator[R: IterImpRunner](mut runner: R, n: Int, d: Int, dk: Int, 
     var to = enc_input(p, n * dk, 1)
     var hc = p.output(n * (dk + m), region)
     _stage(p.program, OP_HCAT, n * (dk + m), to, dk, mo, m, hc)
+    # audit w1027a: what a fit answers as its own training output when this is its last program (a runner asked to
+    # keep that output in a slot reads the mark, `EncProgram.mark_result`; a transform's runner is never asked)
+    p.mark_result(hc, n * (dk + m))
     var seconds: List[Int] = [xt_address]
     var h = runner.run(p, seconds)
     _ = len(p.consts_f)  # the program's own words stay alive past the run
@@ -975,6 +978,10 @@ def iterimp_rounds[R: IterImpRunner](mut runner: R, r: IterImpFit, mut plan: Ite
             _stage(q.program, OP_II_ROWABS, n, fo, prev, dk, rowabs, flag)
             _stage(q.program, OP_II_CONV, 1, fo, prev, n * dk, to, flag, niter, dk, rowabs + 1)
     var xf_seconds: List[Int] = [plan.xf_address]
+    if len(fitted.indicator) == 0:
+        # audit w1027a: with no indicator the rounds' Xt IS the fit's own training output (`out_offset` below): marked
+        # for a runner asked to keep it in a slot (`EncProgram.mark_result`). One length test a fit
+        q.mark_result(fo, n * dk)
     var h5 = runner.run(q, xf_seconds)
     runner.release(plan.xf_handle)  # the initial fill, copied up by the run
     plan.xf_handle = II_NONE
