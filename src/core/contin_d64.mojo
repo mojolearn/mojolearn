@@ -77,10 +77,11 @@ from core.special_dist_d64 import gl16_at
 from core.special_erf_d64 import sx_erfcx
 from core.tails_d64 import (
     D_BETA_FAR, D_BETA_FRONT, D_BETA_VALUE, _d_gamma_log_front, _d_odds_share, _d_stirling_tail, d_beta_ask, d_beta_lead_log,
-    d_beta_log_front, d_betainc, d_betaincc, d_chdtr, d_chdtrc, d_chi2_logpdf,
-    d_f_logpdf, d_fdtr, d_fdtrc, d_gamma_lead_log, d_gamma_log_fronts, d_gamma_low_log, d_gamma_side, d_gammainc,
+    d_beta_log_front, d_beta_side_plain, d_chdtr, d_chdtrc, d_chi2_logpdf,
+    d_gamma_lead_log, d_gamma_log_fronts, d_gamma_low_log, d_gamma_side, d_gammainc,
     d_gamma_logpdf_end, d_gammaincc, d_log_gamma_side,
-    d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_mills, d_norm_logpdf, d_normal_beyond, d_normal_sf2,
+    d_gammaincinv, d_gammainccinv, d_log_beta_lower_plain, d_log_gamma_tail, d_log_ndtr, d_mills, d_norm_logpdf, d_normal_beyond,
+    d_normal_sf2,
     d_t_logpdf, d_f_far_shift,
 )
 
@@ -1197,7 +1198,12 @@ def _mixture_beta[UPPER: Bool](lam: D64, a: D64, b: D64, u: D64, v: D64, shift: 
     r (a + r) = lam u (a + b + r)."""
     var j0 = _mixture_beta_top(lam, a, b, u, shift)
     var a0 = dadd(dadd(a, shift), j0)
-    var t0 = d_betaincc(a0, b, u, v) if UPPER else d_betainc(a0, b, u, v)
+    # THE MIXTURES' INCOMPLETE BETA IS THE PLAIN ONE (lane w982; core/tails_d64.mojo `_d_beta_pick_tail`'s PLAIN, a compile-time
+    # word of every column): the prefix's logarithm in one word at every level, the statements it had. The sum over some
+    # hundreds of terms holds 1e-12 by its own length, and nct's Apple kernels are within 61,000 instructions of the million
+    # a Metal kernel may hold; the central laws (f, t, beta, binom, nbinom) carry a far prefix in two words. The four reads:
+    # here, `_mixture_sum`, `_mixture_beta_ask` and `_central_log_side`.
+    var t0 = d_beta_side_plain(a0, b, u, v, UPPER)
     var g0 = D64_ZERO
     var w0 = D64_ZERO
     var first = dadd(j0, shift)
@@ -1226,7 +1232,7 @@ def _mixture_sum[UPPER: Bool, BETA: Bool](t0: D64, g0: D64, w0: D64, first: D64,
     var total = _mixture_walk[BETA](t0, g0, w0, first, a0, b, lam, y, shift, UPPER, rest, at)
     comptime if UPPER:
         if dgt(rest, D64_ZERO):
-            total = dadd(total, dmul(rest, d_betaincc(at, b, y, v) if BETA else d_gammaincc(at, y)))
+            total = dadd(total, dmul(rest, d_beta_side_plain(at, b, y, v, True) if BETA else d_gammaincc(at, y)))
     return total
 
 
@@ -1283,8 +1289,9 @@ def _mixture_beta_ask(lam: D64, a0: D64, b: D64, y: D64, v: D64, first: D64, shi
             read_ask = D_BETA_FRONT
         elif turn == 2:
             read_ask = D_BETA_FAR
-        var word = d_beta_ask(b if swap else at, at if swap else b, v if swap else y, y if swap else v,
-                              turn == 1 or (upper and not far and not swap), read_ask)
+        # (PLAIN, as `_mixture_beta`'s note says: STUDENT False, lambda from x and y, the one-word prefix)
+        var word = d_beta_ask[False, 0, True](b if swap else at, at if swap else b, v if swap else y, y if swap else v,
+                                              turn == 1 or (upper and not far and not swap), read_ask)
         if not front_turn:
             level = word
             if far:
@@ -1449,10 +1456,20 @@ def _ncf_tail[UPPER: Bool](x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
     comptime if is_apple_gpu():
         return _ncf_ask(x, dfn, dfd, nc, UPPER, D_BETA_VALUE)
     else:
-        if deq(nc, D64_ZERO):
-            return d_fdtrc(dfn, dfd, x) if UPPER else d_fdtr(dfn, dfd, x)
         var w = dmul(dfn, x)
         var den = dadd(w, dfd)
+        if deq(nc, D64_ZERO):
+            # THE CENTRAL LAW AS THE APPLE KERNEL'S ONE SITE HAS IT (lane w982: `_ncf_ask`, `_mixture_beta_ask`'s `central`): I at
+            # (dfn / 2, dfd / 2, w / den, dfd / den) with lambda from those two words and the one-word prefix, the upper tail of
+            # the shapes exchanged. It was `d_fdtr` / `d_fdtrc` here, which since lane w961 read the F law's own lambda
+            # (core/tails_d64.mojo `d_f_lam`) and now carry a far prefix in two words: other words than the Apple column's.
+            if deq(w, D64_INF):
+                return D64_ZERO if UPPER else D64_ONE
+            var u0 = ddiv(w, den)
+            var v0 = ddiv(dfd, den)
+            var a0 = dmul(D64_HALF, dfn)
+            var b0 = dmul(D64_HALF, dfd)
+            return d_beta_side_plain(b0, a0, v0, u0, False) if UPPER else d_beta_side_plain(a0, b0, u0, v0, False)
         if deq(den, D64_INF):
             return D64_ZERO if UPPER else D64_ONE
         var u = ddiv(w, den)
@@ -1478,8 +1495,8 @@ def _ncf_ask(x_in: D64, dfn: D64, dfd: D64, nc: D64, upper: Bool, ask: Int) -> D
       D_BETA_VALUE  `_ncf_tail`: the lower or `upper` tail at x > 0, as `_ncx2_side`;
       D_BETA_FAR    `_f_far_log_side`: its logarithm where it is below 1e-300;
       D_BETA_FRONT  `_ncf_logpdf`: the log density at a finite x >= 0 (`upper` is not read).
-    (nc = 0: `d_fdtr`'s, `d_fdtrc`'s and `d_f_logpdf`'s statements for the finite positive degrees of freedom and the x that
-    reach this function.)"""
+    (nc = 0: the central F law at (dfn / 2, dfd / 2, w / den, dfd / den) with lambda from those two words and the one-word
+    prefix; `_ncf_tail` and `_ncf_logpdf` have the same statements off Apple, lane w982.)"""
     var central = deq(nc, D64_ZERO)
     var lam = dmul(D64_HALF, nc)
     var density = ask == D_BETA_FRONT
@@ -1611,15 +1628,11 @@ def _ncx2_logpdf(x: D64, df: D64, nc: D64) -> D64:
 def _ncf_logpdf(x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
     """log density of ncf at x >= 0 finite."""
     var central = deq(nc, D64_ZERO)
-    comptime if not is_apple_gpu():
-        if central:
-            return d_f_logpdf(dfn, dfd, x)
     var lam = dmul(D64_HALF, nc)
     if deq(x, D64_ZERO):
         if deq(dfn, D64_TWO):
-            comptime if is_apple_gpu():
-                if central:
-                    return D64_ZERO
+            if central:
+                return D64_ZERO
             return dneg(lam)
         return D64_INF if dlt(dfn, D64_TWO) else D64_NEG_INF
     var w = dmul(dfn, x)
@@ -1628,6 +1641,11 @@ def _ncf_logpdf(x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
     var v = ddiv(dfd, den)
     var h = dmul(D64_HALF, dfn)
     var b = dmul(D64_HALF, dfd)
+    comptime if not is_apple_gpu():
+        if central:
+            # (lane w982: the Apple kernel's statements at nc = 0, below. It was `d_f_logpdf` here, whose prefix since lane w961
+            # reads the F law's own lambda where both shapes are 10 or more: other words than the Apple column's.)
+            return dsub(d_beta_log_front(h, b, u, v), dlog(x))
     comptime if is_apple_gpu():
         # (`d_f_logpdf`'s prefix is the mixture's at its own shape: the module note, ONE SITE)
         if not central and (deq(den, D64_INF) or not dgt(u, D64_ZERO) or not dgt(v, D64_ZERO)):
@@ -2045,7 +2063,7 @@ def _mixture_far_walk[BETA: Bool](own: D64, a0: D64, b: D64, lam: D64, y: D64, f
 def _central_log_side[BETA: Bool](a: D64, b: D64, y: D64, v: D64, upper: Bool) -> D64:
     """log P(a, y) or log I_y(a, b), v = 1 - y, or of the complement for `upper`."""
     comptime if BETA:
-        return d_log_beta_lower(b if upper else a, a if upper else b, v if upper else y, y if upper else v)
+        return d_log_beta_lower_plain(b if upper else a, a if upper else b, v if upper else y, y if upper else v)
     else:
         return d_log_gamma_tail[True](a, y) if upper else d_log_gamma_tail[False](a, y)
 
