@@ -365,6 +365,8 @@ comptime MEMBER_DEVICE_X_QUERY = 35184372088832        # 2^45
 #: TOGETHER (a hidden Markov model: one sequence; a mixed-effects model: records grouped by subject), so a row's answer
 #: changes with the rows beside it and copies of X stacked in one call are not the copies' answers: a caller with
 #: several copies makes one call each. A meta-estimator or a conformal wrapper answers it for the models it holds.
+#: A transform or a draw that is joint over the call says it too (audit w994a): NMF and MiniBatchNMF (one start and one stop
+#: for all rows), an IterativeImputer that samples its posterior and a DummyClassifier that draws (by the row's number).
 comptime MEMBER_ROWS_TOGETHER = 70368744177664         # 2^46 (the call word's 2^46 is another word)
 #: KIND-EXACT, on every column (lane w938a): FIT and TRANSFORM take a table X whose columns may hold texts, read from its
 #: category keys (`MemberCall.x_text`): OneHotEncoder, OrdinalEncoder, TargetEncoder, and a Pipeline whose first step has
