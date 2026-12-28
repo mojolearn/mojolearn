@@ -232,7 +232,7 @@
   {"lane": "identity.w983.numbers-step-before-a-self-training", "profile": "identity",
    "note": "GridSearchCV(Pipeline([('select', SelectKBest('f_regression', k=1)), ('self', SelfTrainingClassifier(DecisionTreeClassifier()))]), {'select__k': [1]}, cv=2) fitted on the six rows of identity.w983.numbers-step-in-a-vote and two unlabelled rows (1/4, 1/20), all twice over, then predict of (10, 0), (0, 2), (1, 1).",
    "expect": {"values": [10, 0, 1], "atol": 0},
-   "expect_source": "scikit-learn 1.9.1: the search and the Pipeline hand y on as given, so f_regression reads 0, 1, 10 and -1 for a row without a label, which the first column follows within 5/4 (r about 0.99) and the second, which follows 0, 1, 2, does not (about 0.91). The self-training after it gives those rows the label 0. Fault arm w983-pipe-numbers-as-codes (the step reads the codes 0, 1, 2 for 0, 1, 10): the second column: 0, 10, 1: WRONG.",
+   "expect_source": "scikit-learn 1.9.1: the search and the Pipeline hand y on as given, so f_regression reads 0, 1, 10 and -1 for a row without a label, which the first column follows within 5/4 (r about 0.99) and the second, which follows 0, 1, 2, does not (about 0.93). The self-training after it gives those rows the label 0. Fault arm w983-pipe-numbers-as-codes (the step reads the codes 0, 1, 2 for 0, 1, 10): the second column: 0, 10, 1: WRONG.",
    "estimator": "GridSearchCV",
    "make": [{"estimator": "SelectKBest", "construct": {"score_func": "f_regression", "k": 1}},
             {"estimator": "DecisionTreeClassifier", "construct": {}},
