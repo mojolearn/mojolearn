@@ -12,7 +12,14 @@ from core.pairwise_ask import PairwiseAsk
 
 
 def seam_pairwise_rows(x: Int, n: Int, d: Int, first: Int, rows: Int, ask: PairwiseAsk, dst: Int) raises:
-    var addresses: List[Int] = [x, dst]
-    var ints: List[Int] = [n, d, first, rows]
+    var addresses: List[Int] = [x, dst, 0]
+    var ints: List[Int] = [n, d, first, rows, 0]
+    ask.put_ints(ints)
+    _ = split_unit_seam(SPLIT_UNIT_STATS, SEAM_PAIRWISE_ROWS, addresses, ints^)
+
+
+def seam_pairwise_between(x: Int, n: Int, d: Int, others: Int, n_others: Int, ask: PairwiseAsk, dst: Int) raises:
+    var addresses: List[Int] = [x, dst, others]
+    var ints: List[Int] = [n, d, 0, n, n_others]
     ask.put_ints(ints)
     _ = split_unit_seam(SPLIT_UNIT_STATS, SEAM_PAIRWISE_ROWS, addresses, ints^)

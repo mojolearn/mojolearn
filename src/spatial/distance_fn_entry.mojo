@@ -1188,22 +1188,34 @@ def _ask_values(ask: PairwiseAsk, k: Int) raises -> List[Float32]:
     return values^
 
 
-def distance_rows[DEVICE: Bool](x: Int, m: Int, k: Int, first: Int, rows: Int, ask: PairwiseAsk, dst: Int) raises:
+def distance_rows[DEVICE: Bool](x: Int, m: Int, k: Int, first: Int, rows: Int, ask: PairwiseAsk, dst: Int,
+                                others: Int = 0, n_others: Int = 0) raises:
     """Rows first .. first + rows - 1 of pairwise_distances(X, metric, **metric_params) of the m x k float32 rows at `x`, as
     rows x m float32 words at `dst` (lane w1050): the run of pairwise_distances without its request and result, for the
     estimators that take any of its metrics (spatial/seam_pairwise.mojo). All the rows are that function's symmetric layout;
     a part of them its full one, each cell the same distance. `x` and `dst` are host addresses or, on a GPU column,
     hand-off words of slots, read and written where they lie. A variance or a matrix left out is X's own, of all its rows.
     X with a NaN or an infinity is refused, and so is a pair without a finite distance (correlation of a constant row): no
-    fit can use one. Once per call."""
+    fit can use one. Once per call.
+
+    With `others` (an address word as `x`) the distances are pairwise_distances(X, Y): of the m rows at `x` to the
+    `n_others` rows there, m x n_others words; first 0 and rows m. The V and VI of the metrics that need one must be given."""
     var a = List[Int](length=DISTANCE_FN_ADDRESSES, fill=0)
     var q = List[Int](length=DISTANCE_FN_INTS, fill=0)
     var f = List[Float64](length=DISTANCE_FN_FLOATS, fill=0.0)
-    var cells = rows * m
+    var cells = rows * (m if others == 0 else n_others)
     var at = dst
     a[_A_X] = x
     q[_I_XDTYPE] = MEMBER_F32
+    if others != 0:
+        a[_A_Y] = others
+        q[_I_YDTYPE] = MEMBER_F32
+        q[_I_N] = n_others
+        q[_I_E] = k
     comptime if DEVICE:
+        if is_lent_word(others):
+            a[_A_Y] = lent_address(others, n_others * k)
+            q[_I_YDTYPE] = MEMBER_F32 | DEVICE_ARRAY_BIT
         if is_lent_word(x):
             a[_A_X] = lent_address(x, m * k)
             q[_I_XDTYPE] = MEMBER_F32 | DEVICE_ARRAY_BIT
@@ -1223,11 +1235,14 @@ def distance_rows[DEVICE: Bool](x: Int, m: Int, k: Int, first: Int, rows: Int, a
     if ask.code == PD_NAN_EUCLIDEAN:
         # (`_prepare` lets this metric's NaN through; the estimators refuse one in X whatever the metric)
         _finite_check[DEVICE](a[_A_X], m * k, 1, "X", q[_I_XDTYPE])
+        _finite_check[DEVICE](a[_A_Y], n_others * k, 1, "Y", q[_I_YDTYPE])
     var pl = _Plan(_MODE_SYM)
     var held = _Held()
     var run = _prepare[DEVICE](DISTANCE_FN_PAIRWISE, a.unsafe_ptr(), q.unsafe_ptr(), f.unsafe_ptr(), pl, held,
                                "pairwise_distances")
-    if rows != m:
+    if others != 0:
+        pl.mode = _MODE_FULL
+    elif rows != m:
         pl.mode = _MODE_FULL
         pl.x = pl.y + 4 * first * k
         pl.m = rows

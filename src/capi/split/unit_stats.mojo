@@ -111,7 +111,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
             ints.append(split_int(pp, np, k))
         distance_rows[not MEMBER_ROUTE_COLUMN_HOST](split_int(aa, na, 0), split_int(pp, np, 1), split_int(pp, np, 2),
                                                     split_int(pp, np, 3), split_int(pp, np, 4),
-                                                    pairwise_ask_of_ints(ints, 5), split_int(aa, na, 1))
+                                                    pairwise_ask_of_ints(ints, 6), split_int(aa, na, 1),
+                                                    split_int(aa, na, 2), split_int(pp, np, 5))
         return
     if seam == SEAM_SCHEMA_ROWS:  # last: once per estimator per binary, after every per-call seam
         schema_rows_put(schema_rows_stats(split_int(pp, np, 1)), aa, na)

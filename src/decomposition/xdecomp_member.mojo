@@ -329,7 +329,15 @@ from cluster.neighbor_words import (
 from cluster.seam_neighbor_tree import seam_neighbor_tree, seam_neighbor_tree_drop
 from cluster.tree_state import NEIGHBOR_EXEC_COLUMN, NEIGHBOR_EXEC_KEPT, StateTree  # lane w997: the tree a state holds
 from core.host_finite_scan import host_all_finite_f32
-from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
+from neighbors.impl.distance.detail.distance_ops import (
+    DIST_BRAY_CURTIS, DIST_CANBERRA, DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED,
+)
+# lane w1050: Isomap, MDS and ClassicalMDS by the metrics of pairwise_distances the kit has no kernel for
+from core.pairwise_ask import (
+    PAIRWISE_METRIC_BASE, PAIRWISE_TAIL_HEAD, pairwise_ask_of_words, pairwise_tail_words,
+)
+from neighbors.impl.distance.detail.distance_cells import PD_BRAYCURTIS, PD_CANBERRA, PD_PRECOMPUTED, pd_metric_name
+from spatial.seam_pairwise import seam_pairwise_between, seam_pairwise_rows
 from x_decomp.nmf_words import NMF_INIT_NNDSVD, NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
 from x_decomp.nmf_batch_words import (  # a leaf, as nmf_words
     NMF_BATCH_FIT, NMF_BATCH_FIRST, NMF_BATCH_NEXT, NMF_BATCH_SOLVE, NmfBatchArgs,
@@ -360,13 +368,13 @@ from core.member_lent import (
 from core.fit_loop_clock import FitLoop
 from core.member_abi import MEMBER_I64
 from x_decomp.decomp_native_impl import decomp_f32_to_i32
-from x_decomp.mani_kit_run import F32_INDEX_MAX, MRun, MImage, MFitted
+from x_decomp.mani_kit_run import F32_INDEX_MAX, MRun, MImage, MFitted, SEL_MIN
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
 from x_decomp.mani_decomp_run import (
     IsoPlan, IsoState, iso_fit_run, iso_transform_run, LlePlan, lle_fit_run, lle_transform_run, LLE_HESSIAN,
     LLE_MODIFIED, MdsPlan, mds_dissimilarity_run, mds_fit_run, MDS_INIT_ARRAY, iso_reconstruction_error_run,
-    cmds_core,
+    cmds_core, MANI_METRIC_PRECOMPUTED,
 )
 from x_decomp.dict_learning_run import (
     EncodeWords, Gram, DictWords, MiniBatchWords, SpcaFit, dl_split_sign, dl_encode_run, dl_inverse_run,
@@ -4241,7 +4249,8 @@ def _fit_mani_begin(slot: _Slot, call: _Call, estimator: String) raises:
 
 def _mani_tree_code(kind: Int) -> Int:
     """The tree's distance code of a manifold metric kind (x_decomp/mani_decomp_run.mojo: 0 and -1 euclidean, 1
-    manhattan, 2 chebyshev, 3 minkowski), -1 where no tree searches it (4 cosine, -2 precomputed)."""
+    manhattan, 2 chebyshev, 3 minkowski; a ball tree's canberra and braycurtis: PAIRWISE_METRIC_BASE + their PD_* codes),
+    -1 where no tree searches it (4 cosine, -2 precomputed, every other name)."""
     if kind == 0 or kind == -1:
         return DIST_L2_SQRT_EXPANDED
     if kind == 1:
@@ -4250,6 +4259,10 @@ def _mani_tree_code(kind: Int) -> Int:
         return DIST_LINF
     if kind == 3:
         return DIST_LP_UNEXPANDED
+    if kind == PAIRWISE_METRIC_BASE + PD_CANBERRA:
+        return DIST_CANBERRA
+    if kind == PAIRWISE_METRIC_BASE + PD_BRAYCURTIS:
+        return DIST_BRAY_CURTIS
     return -1
 
 
@@ -4270,6 +4283,70 @@ def _mani_rows_word(call: _Call, mut run: MRun, k: Int, a: Int, given: Bool, mut
             _ = run.hcall(k, XD_DEV_DOWNLOAD, [word], [run.device(k, a), run.n(a)])
             return word
     return run.addr(a)
+
+
+def _mani_asked(call: _Call, mut run: MRun, k: Int, x: Int, fitted: Int, metric: Int, power: Float64,
+                words: List[Float64], tail: Int) raises -> Int:
+    """The distances of the rows of kit matrix `x` (this call's X) by a metric the kit has no kernel for (lane w1050):
+    pairwise_distances' own run on this library's column (spatial/seam_pairwise.mojo), to each other (`fitted` -1) or to the
+    rows of kit matrix `fitted`; a kit matrix. `metric` and `power` the class's metric words, `words` its NEW words, whose
+    metric_params' values stand from `tail`. On a GPU library the rows are read and the distances left on the device: the
+    run writes a slot owned here, which the kit takes by one device-to-device copy, waited, as a tree's answer
+    (`_mani_tree_ask`). Once per fit or transform that names such a metric."""
+    var ask = pairwise_ask_of_words(words, metric, power, tail)
+    var n = run.r(x)
+    var d = run.c(x)
+    var width = n if fitted < 0 else run.r(fitted)
+    var rows_slot = HandedSlot()
+    var fitted_slot = HandedSlot()
+    var rows_word = _mani_rows_word(call, run, k, x, True, rows_slot)
+    var fitted_word = 0 if fitted < 0 else _mani_rows_word(call, run, k, fitted, False, fitted_slot)
+    var made = -1
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if run.images[k].resident and member_handoff_route(call[].route):
+            var held = HandedSlot()
+            var word = held.make(call[].route, n, width)
+            if fitted < 0:
+                seam_pairwise_rows(rows_word, n, d, 0, n, ask, word)
+            else:
+                seam_pairwise_between(rows_word, n, d, fitted_word, width, ask, word)
+            made = run.dout(k, n, width)
+            _ = run.hcall(k, XD_DEV_UPLOAD, [word], [run.did_of(made), n * width])
+            _ = held^  # the kit's copy of it was waited for
+    if made < 0:
+        made = run.zeros(n, width)
+        if fitted < 0:
+            seam_pairwise_rows(rows_word, n, d, 0, n, ask, run.addr(made))
+        else:
+            seam_pairwise_between(rows_word, n, d, fitted_word, width, ask, run.addr(made))
+    _ = rows_slot^  # the run that read them was waited for
+    _ = fitted_slot^
+    return made
+
+
+def _mani_count_fits(words: _F64P, count: Int, own: Int) -> Bool:
+    """Whether a manifold member's NEW words are its `own`, or those and the whole tail of its metric's values
+    (core/pairwise_ask.mojo THE NEW WORDS)."""
+    if count < own + PAIRWISE_TAIL_HEAD:
+        return count == own
+    return count == own + pairwise_tail_words(words[unsafe_offset=own], words[unsafe_offset=own + 1])
+
+
+def _mani_given_distances(mut run: MRun, k: Int, m: Int, square: Bool) raises -> Int:
+    """Isomap's metric='precomputed': the call's X is the distances, refused in scikit-learn's words when a fit's matrix is
+    not square or a distance is below 0 (one word read back)."""
+    if square and run.r(m) != run.c(m):
+        raise Error("ValueError: Precomputed matrix must be square. Input is a " + String(run.r(m)) + "x"
+                    + String(run.c(m)) + " matrix.")
+    if run.at(run.reduce(k, m, SEL_MIN), 0) < 0.0:
+        raise Error("ValueError: Negative values in data passed to `pairwise_distances`. Precomputed distance  need to "
+                    + "have non-negative values.")
+    return m
+
+
+def _iso_tail(words: List[Float64]) -> Int:
+    """Where an Isomap's metric_params values stand in its NEW words: after the radius text."""
+    return XDECOMP_ISOMAP_PARAM_COUNT + member_words_byte_slots(Int(words[11]))
 
 
 def _mani_tree_ask(slot: _Slot, call: _Call, mut run: MRun, k: Int, estimator: String, word: Int, fitted: Int,
@@ -4302,9 +4379,12 @@ def _mani_tree_ask(slot: _Slot, call: _Call, mut run: MRun, k: Int, estimator: S
     var n = run.r(fitted)
     var d = run.c(fitted)
     var nq = n if fit else run.r(queries)
-    var code = _mani_tree_code(kind)
+    # (a tree searches a metric without metric_params' weights: lane w1050)
+    var code = -1 if not lle and len(slot[].words) > _iso_tail(slot[].words) else _mani_tree_code(kind)
     if not neighbor_tree_serves(word, code):
         var name = String("precomputed") if kind == -2 else String("cosine")
+        if kind >= PAIRWISE_METRIC_BASE + PD_PRECOMPUTED:
+            name = pd_metric_name(kind - PAIRWISE_METRIC_BASE)
         neighbor_algorithm_refuse(estimator, word, name)
     if nq < 1 or n < 1 or (nn < 1 and not by_radius):
         raise Error(estimator + ": a nonempty two-dimensional input is required")
@@ -4405,6 +4485,12 @@ def _fit_iso(slot: _Slot, call: _Call) raises:
             plan.given_dst = given[1]
         else:
             slot[].tree.ran_brute()
+        # lane w1050: a metric of pairwise_distances the kit has no kernel for, or the caller's own distances; one compare a
+        # fit for every other metric (after the tree's words, which refuse a metric no tree searches)
+        if plan.kind == PAIRWISE_METRIC_BASE + PD_PRECOMPUTED:
+            plan.all_dst = _mani_given_distances(run, k, m, True)
+        elif plan.kind >= PAIRWISE_METRIC_BASE:
+            plan.all_dst = _mani_asked(call, run, k, m, -1, plan.kind, plan.pw, slot[].words, _iso_tail(slot[].words))
         var fit = iso_fit_run(run, k, m, plan)
         var nc = run.c(fit.em)
         if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -4492,6 +4578,11 @@ def _query_iso(slot: _Slot, call: _Call) raises:
             st.given_dst = given[1]
         else:
             slot[].tree.ran_brute()
+            # (lane w1050: as the fit; the state's own words hold the metric's values)
+            if st.kind == PAIRWISE_METRIC_BASE + PD_PRECOMPUTED:
+                st.all_dst = _mani_given_distances(run, k, q, False)
+            elif st.kind >= PAIRWISE_METRIC_BASE:
+                st.all_dst = _mani_asked(call, run, k, q, st.fit_x, st.kind, st.pw, slot[].words, _iso_tail(slot[].words))
         var out = iso_transform_run(run, k, q, st)
         _mani_out(call, run, out, estimator)
         _mani_keep(slot, call, run, st.fit_x, _ISO_FITX)
@@ -4681,7 +4772,9 @@ def _fit_mds(slot: _Slot, call: _Call) raises:
         var m = _mani_x(call, run, k)
         var rows = run.r(m)
         var features = run.c(m)
-        var dis = mds_dissimilarity_run(run, k, m, plan)
+        # lane w1050: a metric the kit has no kernel for: pairwise_distances' own run; one compare a fit for the others
+        var dis = _mani_asked(call, run, k, m, -1, plan.metric, plan.pw, slot[].words, XDECOMP_MDS_PARAM_COUNT) if (
+            plan.metric >= PAIRWISE_METRIC_BASE) else mds_dissimilarity_run(run, k, m, plan)
         var got = mds_fit_run(run, k, dis, plan)
         if plan.history != 0:
             slot[].history.finish_groups(0)  # the start column (0-based), once per fit that asked
@@ -4725,7 +4818,12 @@ def _fit_cmds(slot: _Slot, call: _Call) raises:
         var m = _mani_x(call, run, k)
         var rows = run.r(m)
         var features = run.c(m)
-        var got = cmds_core(run, k, m, Int(slot[].words[4]), slot[].words[5], Int(slot[].words[6]))
+        var metric = Int(slot[].words[4])
+        if metric >= PAIRWISE_METRIC_BASE:
+            # lane w1050: a metric the kit has no kernel for: pairwise_distances' own run, read as a precomputed matrix
+            m = _mani_asked(call, run, k, m, -1, metric, slot[].words[5], slot[].words, XDECOMP_CMDS_PARAM_COUNT)
+            metric = MANI_METRIC_PRECOMPUTED
+        var got = cmds_core(run, k, m, metric, slot[].words[5], Int(slot[].words[6]))
         var nc = run.c(got[2])
         if call[].fit_output == MEMBER_OP_TRANSFORM:
             _mani_out(call, run, got[2], estimator)
@@ -5900,18 +5998,19 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
             if call[].param_count != XDECOMP_ENVELOPE_PARAM_COUNT:
                 raise Error("member ABI: an EllipticEnvelope member takes six parameters")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_ISOMAP):
-            if (call[].param_count < XDECOMP_ISOMAP_PARAM_COUNT or call[].param_count
-                    != XDECOMP_ISOMAP_PARAM_COUNT + member_words_byte_slots(Int(source[unsafe_offset=11]))):
-                raise Error("member ABI: an Isomap member takes thirteen parameters and its radius text")
+            if (call[].param_count < XDECOMP_ISOMAP_PARAM_COUNT or not _mani_count_fits(source, call[].param_count,
+                    XDECOMP_ISOMAP_PARAM_COUNT + member_words_byte_slots(Int(source[unsafe_offset=11])))):
+                raise Error("member ABI: an Isomap member takes thirteen parameters, its radius text and its metric's "
+                            + "values")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_LLE):
             if call[].param_count != XDECOMP_LLE_PARAM_COUNT:
                 raise Error("member ABI: a LocallyLinearEmbedding member takes seventeen parameters")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_MDS):
-            if call[].param_count != XDECOMP_MDS_PARAM_COUNT:
-                raise Error("member ABI: an MDS member takes fifteen parameters")
+            if not _mani_count_fits(source, call[].param_count, XDECOMP_MDS_PARAM_COUNT):
+                raise Error("member ABI: an MDS member takes fifteen parameters and its metric's values")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_CMDS):
-            if call[].param_count != XDECOMP_CMDS_PARAM_COUNT:
-                raise Error("member ABI: a ClassicalMDS member takes seven parameters")
+            if not _mani_count_fits(source, call[].param_count, XDECOMP_CMDS_PARAM_COUNT):
+                raise Error("member ABI: a ClassicalMDS member takes seven parameters and its metric's values")
         elif source[unsafe_offset=0] == Float64(XDECOMP_KIND_ALS):
             if call[].param_count != XDECOMP_ALS_PARAM_COUNT:
                 raise Error("member ABI: an AlternatingLeastSquares member takes ten parameters")

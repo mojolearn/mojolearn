@@ -21,3 +21,9 @@ def seam_pairwise_rows(x: Int, n: Int, d: Int, first: Int, rows: Int, ask: Pairw
     """The distances of rows first .. first + rows - 1 of the n x d float32 rows at `x` to every row, by the metric `ask`,
     as rows x n float32 words at `dst`; refused when one is not finite."""
     distance_rows[not MEMBER_ROUTE_COLUMN_HOST](x, n, d, first, rows, ask, dst)
+
+
+def seam_pairwise_between(x: Int, n: Int, d: Int, others: Int, n_others: Int, ask: PairwiseAsk, dst: Int) raises:
+    """The distances of the n x d rows at `x` to the n_others x d rows at `others` (address words both), by the metric
+    `ask`, as n x n_others float32 words at `dst`; refused when one is not finite."""
+    distance_rows[not MEMBER_ROUTE_COLUMN_HOST](x, n, d, 0, n, ask, dst, others, n_others)

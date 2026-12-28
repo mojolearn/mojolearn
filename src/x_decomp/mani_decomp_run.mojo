@@ -107,6 +107,20 @@ def mani_knn(mut run: MRun, k: Int, q: Int, x: Int, nn: Int, exclude_self: Bool,
     return run.graph_knn(k, d, nn, exclude_self)
 
 
+def mani_all_within(mut run: MRun, k: Int, a: Int, b: Int, kind: Int, pw: Float64, same: Bool, r: Float64,
+                    all_dst: Int) raises -> Int:
+    """`mani_dist_within`, or `all_dst` where the distances are given (not cut: a metric other than the euclidean one)."""
+    return all_dst if all_dst >= 0 else mani_dist_within(run, k, a, b, kind, pw, same, r)
+
+
+def mani_all_knn(mut run: MRun, k: Int, q: Int, x: Int, nn: Int, exclude_self: Bool, kind: Int, pw: Float64,
+                 all_dst: Int) raises -> Tuple[Int, Int]:
+    """`mani_knn`, or the same selection in `all_dst` where the distances are given."""
+    if all_dst >= 0:
+        return run.graph_knn(k, all_dst, nn, exclude_self)
+    return mani_knn(run, k, q, x, nn, exclude_self, kind, pw)
+
+
 def mani_center(mut run: MRun, k: Int, kk: Int) raises -> Tuple[Int, Int, Int]:
     """`_center_kernel(k, K)`: (Kc, column means 1 x n, total mean 1 x 1)."""
     var n = run.r(kk)
@@ -392,10 +406,14 @@ struct IsoPlan(Copyable, Movable):
     # distances of a tree's radius query, positive infinity where a row is not within the radius (THE DENSE FORM)
     var given_idx: Int
     var given_dst: Int
+    # lane w1050: the n x n distances of the rows by a metric the kit has no kernel for, or a precomputed matrix; -1: the
+    # kit's own (`mani_dist`), one compare a fit
+    var all_dst: Int
 
     def __init__(out self):
         self.given_idx = -1
         self.given_dst = -1
+        self.all_dst = -1
         self.use_radius = False
         self.radius = 0.0
         self.nn = 5
@@ -440,7 +458,7 @@ def iso_graph_run(mut run: MRun, k: Int, m: Int, plan: IsoPlan) raises -> Tuple[
         # (lane w997: a tree word's distances are cut already, the rows beyond the radius at infinity: every finite
         # one is an edge, and the cut's cell reads them as it reads the pairwise distances)
         var cut = plan.given_dst >= 0
-        var d = plan.given_dst if cut else mani_dist_within(run, k, m, m, plan.kind, plan.pw, True, plan.radius)
+        var d = plan.given_dst if cut else mani_all_within(run, k, m, m, plan.kind, plan.pw, True, plan.radius, plan.all_dst)
         wg = run.graph_radius(k, d, MANI_CUT_RADIUS if cut or plan.kind == 0 else plan.radius)
     else:
         var nn = plan.nn
@@ -452,7 +470,7 @@ def iso_graph_run(mut run: MRun, k: Int, m: Int, plan: IsoPlan) raises -> Tuple[
         var idx = plan.given_idx
         var sq = plan.given_dst
         if idx < 0:
-            var got = mani_knn(run, k, m, m, nn, True, plan.kind, plan.pw)
+            var got = mani_all_knn(run, k, m, m, nn, True, plan.kind, plan.pw, plan.all_dst)
             idx = got[0]
             sq = got[1]
             if plan.kind == 0:
@@ -463,7 +481,7 @@ def iso_graph_run(mut run: MRun, k: Int, m: Int, plan: IsoPlan) raises -> Tuple[
     var count = comp[1]
     if count > 1:
         # the door warns (UserWarning) after this step, before publishing
-        var d = mani_dist(run, k, m, m, plan.kind, plan.pw, True)
+        var d = plan.all_dst if plan.all_dst >= 0 else mani_dist(run, k, m, m, plan.kind, plan.pw, True)
         run.graph_join(k, wg, d, comp[0], count)
     return (wg, count)
 
@@ -506,10 +524,13 @@ struct IsoState(Copyable, Movable):
     # radius model's (lane w997): `given_dst` alone, the queries' dense distances (nq x n)
     var given_idx: Int
     var given_dst: Int
+    # lane w1050: the queries' nq x n distances to the fitted rows, as `IsoPlan.all_dst`
+    var all_dst: Int
 
     def __init__(out self):
         self.given_idx = -1
         self.given_dst = -1
+        self.all_dst = -1
         self.fit_x = -1
         self.d = -1
         self.col = -1
@@ -533,7 +554,7 @@ def iso_transform_run(mut run: MRun, k: Int, q: Int, st: IsoState) raises -> Int
         # (lane w997: `given_dst` a tree's dense radius answer, cut already: `iso_graph_run`'s note)
         var cut = st.given_dst >= 0
         var r = MANI_CUT_RADIUS if cut or st.kind == 0 else st.radius
-        var dq = st.given_dst if cut else mani_dist_within(run, k, q, st.fit_x, st.kind, st.pw, False, st.radius)
+        var dq = st.given_dst if cut else mani_all_within(run, k, q, st.fit_x, st.kind, st.pw, False, st.radius, st.all_dst)
         var within = run.ew(k, OP_LE, dq, run.of([r], 1, 1))
         var hits = run.ew(k, OP_GTS, run.rowsum(k, within), s=0.5)
         var qr = run.r(q)
@@ -554,7 +575,7 @@ def iso_transform_run(mut run: MRun, k: Int, q: Int, st: IsoState) raises -> Int
         var im = st.given_idx
         var sq = st.given_dst
         if im < 0:
-            var got = mani_knn(run, k, q, st.fit_x, nn, False, st.kind, st.pw)
+            var got = mani_all_knn(run, k, q, st.fit_x, nn, False, st.kind, st.pw, st.all_dst)
             im = got[0]
             sq = got[1]
             if st.kind == 0:

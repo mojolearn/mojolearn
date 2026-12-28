@@ -1,0 +1,10 @@
+diff --git a/x_decomp/mani_decomp_run.mojo b/x_decomp/mani_decomp_run.mojo
+--- a/x_decomp/mani_decomp_run.mojo
++++ b/x_decomp/mani_decomp_run.mojo
+@@ -117,5 +117,5 @@
+     """`mani_knn`, or the same selection in `all_dst` where the distances are given."""
+     if all_dst >= 0:
+-        return run.graph_knn(k, all_dst, nn, exclude_self)
++        return run.graph_knn(k, run.ew(k, OP_SCALE, all_dst, s=2.0), nn, exclude_self)  # SABOTAGE w1050-isomap-given-distances-doubled
+     return mani_knn(run, k, q, x, nn, exclude_self, kind, pw)
+

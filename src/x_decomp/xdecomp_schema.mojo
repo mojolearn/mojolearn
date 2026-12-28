@@ -6,11 +6,13 @@ each, called by core/member_schema_table.mojo `schema_hook` at the parameter's v
 `(e, at, finals, mut words, validate)` (`validate` False: pack only, never raise).
 
   manifold_metric_hook  Isomap / MDS / ClassicalMDS `metric` (+ the sibling `p` and `metric_params`): the door's
-                        `_metric_spec` / `_mani_metric` (bindings/mani_decomp_native_door.mojo:125-168): MDS and
-                        ClassicalMDS name 'precomputed' (-2) and 'euclidean' (-1) first; then metric_params may only
-                        carry 'p' (which wins over the `p` parameter); 'euclidean' / 'l2' -> (0, 2); 'minkowski' p:
-                        p > 0, 2 -> (0, 2), 1 -> (1, 1), +inf -> (2, 0), else (3, p); a named metric -> (its code, 0).
-                        The code into the pack word, the power into the next word.
+                        `_metric_spec` / `_mani_metric` (bindings/mani_decomp_native_door.mojo:125-168): 'precomputed'
+                        (-2; Isomap 15) reads no keyword; MDS and ClassicalMDS name 'euclidean' -1; 'euclidean' / 'l2'
+                        -> (0, 2); 'minkowski' p (metric_params' 'p' wins over the `p` parameter): p > 0, 2 -> (0, 2),
+                        1 -> (1, 1), +inf -> (2, 0), else (3, p); a named metric -> (its code, 0), 16 and above for the
+                        metrics pairwise_distances' own run computes (core/pairwise_ask.mojo). The code into the pack
+                        word, the power into the next word, the values of metric_params ('w', 'V', 'VI') after the
+                        class's own words.
   isomap_radius_hook    Isomap `radius`: word 9 given (1 / 0), word 10 the radius rounded to float32 (`_mani_f32`),
                         word 11 the byte count of Python's str(radius) and its bytes after the words
                         (core/xdecomp_member.mojo XDECOMP_ISOMAP_PARAM_COUNT "plus the radius text's byte words").
@@ -33,7 +35,12 @@ from core.member_schema_text import (
     schema_param_index, schema_word_put, schema_number_of, schema_hook_refuse, schema_text_format,
     schema_text_str, schema_repr_text, schema_parse_float,
 )
-from core.cluster_member_words import member_words_append_text
+from core.cluster_member_words import member_words_append_text, member_words_byte_slots
+from core.pairwise_ask import PAIRWISE_METRIC_BASE
+from neighbors.impl.distance.detail.distance_cells import (
+    PD_CHEBYSHEV, PD_CITYBLOCK, PD_COSINE, PD_EUCLIDEAN, PD_MINKOWSKI,
+)
+from neighbors.metric_params_schema import pairwise_params_words
 
 #: core/xdecomp_member.mojo's Isomap words: 9 radius given, 10 radius, 11 its text's byte count, 12
 #: neighbors_algorithm (lane w749b), 13 the bytes
@@ -42,16 +49,24 @@ comptime _ISOMAP_RADIUS_TEXT_COUNT = 11
 comptime _ISOMAP_PARAM_COUNT = 13
 
 
-def _sorted(var names: List[String]) -> List[String]:
-    """`sorted(names)` (a handful of metric_params keys, in a refusal text)."""
-    for i in range(1, len(names)):  # small-loop(the extra metric_params keys of one refusal)
-        var k = i
-        while k > 0 and names[k] < names[k - 1]:
-            var held = names[k].copy()
-            names[k] = names[k - 1].copy()
-            names[k - 1] = held^
-            k -= 1
-    return names^
+#: the kit's kind of minkowski (x_decomp/cells.mojo XD_DIST_MINKOWSKI)
+comptime _XD_MINKOWSKI = 3.0
+
+
+def _pd_code(code: Float64) -> Int:
+    """The PD_* code of a manifold metric word: the kit's own kinds (x_decomp/cells.mojo XD_DIST_*: 0 and -1 the euclidean
+    distance, 1 manhattan, 2 chebyshev, 3 minkowski, 4 cosine), or PAIRWISE_METRIC_BASE + the code."""
+    if code >= Float64(PAIRWISE_METRIC_BASE):
+        return Int(code) - PAIRWISE_METRIC_BASE
+    if code == 1.0:
+        return PD_CITYBLOCK
+    if code == 2.0:
+        return PD_CHEBYSHEV
+    if code == 3.0:
+        return PD_MINKOWSKI
+    if code == 4.0:
+        return PD_COSINE
+    return PD_EUCLIDEAN
 
 
 def manifold_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
@@ -64,23 +79,24 @@ def manifold_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
         _ = schema_hook_refuse(validate, schema_text_format(p.enum_text, metric, who))
         return
     var name = metric.text.copy()
-    var mds = False
-    for k in range(len(p.spellings)):  # small-loop(the metric spellings: does this class name 'precomputed'?)
-        if p.spellings[k] == "precomputed":
-            mds = True
-    var code = 0.0
+    var code = _XD_MINKOWSKI
+    if name != "minkowski":
+        var found = -1
+        for k in range(len(p.spellings)):  # small-loop(the metric spellings of one parameter)
+            if p.spellings[k] == name:
+                found = k
+                break
+        if found < 0:
+            _ = schema_hook_refuse(validate, schema_text_format(p.enum_text, metric, who))
+            return
+        code = p.codes[found]
     var power = 0.0
-    if mds and name == "precomputed":
-        schema_word_put(words, p.index, -2.0)
-        schema_word_put(words, p.index + 1, 0.0)
-        return
-    if mds and name == "euclidean":
-        schema_word_put(words, p.index, -1.0)
-        schema_word_put(words, p.index + 1, 2.0)
+    if name == "precomputed":  # (its keywords go nowhere, as in the reference)
+        schema_word_put(words, p.index, code)
+        schema_word_put(words, p.index + 1, power)
         return
     # p: the `p` parameter (Isomap) or 2 (MDS, ClassicalMDS), then metric_params' 'p' wins
     var pw = 2.0
-    var shown_p = String("2")
     var p_at = schema_param_index(e, "p")
     if p_at >= 0 and p_at < len(finals):
         pw = schema_number_of(finals[p_at], 2.0)
@@ -91,63 +107,45 @@ def manifold_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
                     + schema_repr_text(finals[p_at].text))
                 return
             pw = parsed.number
-        shown_p = schema_text_str(finals[p_at])
+    var given = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var params_at = schema_param_index(e, "metric_params")
-    if params_at >= 0 and params_at < len(finals) and finals[params_at].kind == SCHEMA_VALUE_DICT:
-        ref given = finals[params_at]
-        var extra = List[String]()
-        var from_dict = -1
-        for k in range(len(given.keys)):  # small-loop(the keys of one metric_params dict)
-            if given.keys[k] == "p":
-                from_dict = k
-            else:
-                extra.append(given.keys[k].copy())
-        if len(extra) > 0:
-            var shown = String("[")
-            var ordered = _sorted(extra^)
-            for k in range(len(ordered)):  # small-loop(the extra keys, in the refusal text)
-                if k > 0:
-                    shown += ", "
-                shown += schema_repr_text(ordered[k])
-            _ = schema_hook_refuse(validate, "NotImplementedError: " + who + ": metric_params " + shown
-                + "] are not carried")
-            return
-        if from_dict >= 0 and from_dict < len(given.numbers):
-            pw = given.numbers[from_dict]
-    _ = shown_p
-    if name == "euclidean" or name == "l2":
-        code = 0.0
-        power = 2.0
+    if params_at >= 0 and params_at < len(finals):
+        given = finals[params_at].copy()
+    # lane w1050: pairwise_distances' keywords by their one reader. MDS and ClassicalMDS hand it the whole X, so a V or a VI
+    # left out is X's own; Isomap searches neighbours by the metric and needs them
+    var tail = List[Float64]()
+    try:
+        power = pairwise_params_words(_pd_code(code), name, given, pw, who != "Isomap", tail, 0)
+    except error:
+        _ = schema_hook_refuse(validate, String(error))
+        return
+    if len(tail) > 0:
+        # a keyword with values: the distances are pairwise_distances' run, whatever the name
+        code = Float64(PAIRWISE_METRIC_BASE + _pd_code(code))
+        if name != "minkowski":
+            power = 0.0
     elif name == "minkowski":
-        if not pw > 0.0:
-            # scikit-learn's class (a ValueError, as the other words of this hook carry theirs); it had none
-            _ = schema_hook_refuse(validate, "ValueError: " + who + ": minkowski p must be > 0")
-            return
-        if pw == 2.0:
+        if power == 2.0:
             code = 0.0
-            power = 2.0
-        elif pw == 1.0:
+        elif power == 1.0:
             code = 1.0
-            power = 1.0
-        elif pw - pw != 0.0:
+        elif power - power != 0.0:
             code = 2.0
             power = 0.0
-        else:
-            code = 3.0
-            power = pw
     else:
-        var found = -1
-        for k in range(len(p.spellings)):  # small-loop(the metric spellings of one parameter)
-            if p.spellings[k] == name:
-                found = k
-                break
-        if found < 0:
-            _ = schema_hook_refuse(validate, schema_text_format(p.enum_text, metric, who))
-            return
-        code = p.codes[found]
-        power = 0.0
+        power = 2.0 if code == 0.0 or code == -1.0 else 0.0
     schema_word_put(words, p.index, code)
     schema_word_put(words, p.index + 1, power)
+    if len(tail) > 0:
+        # after the class's own words: MDS' fifteen, ClassicalMDS' seven, Isomap's thirteen and its radius text (the
+        # radius' hook runs before this one: core/schema/xdecomp.json lists it first)
+        var first = 15 if who == "MDS" else 7
+        if who == "Isomap":
+            first = _ISOMAP_PARAM_COUNT
+            if len(words) > _ISOMAP_RADIUS_TEXT_COUNT:
+                first += member_words_byte_slots(Int(words[_ISOMAP_RADIUS_TEXT_COUNT]))
+        for k in range(len(tail)):  # small-loop(the metric's own values)
+            schema_word_put(words, first + k, tail[k])
 
 
 def isomap_radius_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

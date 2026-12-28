@@ -1,0 +1,12 @@
+diff --git a/x_decomp/xdecomp_schema.mojo b/x_decomp/xdecomp_schema.mojo
+--- a/x_decomp/xdecomp_schema.mojo
++++ b/x_decomp/xdecomp_schema.mojo
+@@ -108,7 +108,7 @@
+     # left out is X's own; Isomap searches neighbours by the metric and needs them
+     var tail = List[Float64]()
+     try:
+-        power = pairwise_params_words(_pd_code(code), name, given, pw, who != "Isomap", tail, 0)
++        power = pairwise_params_words(_pd_code(code), name, given, pw, True, tail, 0)  # SABOTAGE w1050-isomap-variance-unasked
+     except error:
+         _ = schema_hook_refuse(validate, String(error))
+         return
