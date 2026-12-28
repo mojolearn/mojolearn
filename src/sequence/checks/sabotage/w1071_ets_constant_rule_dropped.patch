@@ -1,0 +1,10 @@
+diff --git a/sequence/ets_forms.mojo b/sequence/ets_forms.mojo
+--- a/sequence/ets_forms.mojo
++++ b/sequence/ets_forms.mojo
+@@ -172,5 +172,5 @@
+     for j in range(width):
+         st(final, j, Float32(0.0))
+-    if constant:
++    if constant and h < 0:  # SABOTAGE w1071-ets-constant-rule-dropped: a constant series judged as any other
+         for i in range(h):
+             st(f, i, first)

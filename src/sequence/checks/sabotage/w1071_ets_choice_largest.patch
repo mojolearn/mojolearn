@@ -1,0 +1,10 @@
+diff --git a/sequence/ets_forms.mojo b/sequence/ets_forms.mojo
+--- a/sequence/ets_forms.mojo
++++ b/sequence/ets_forms.mojo
+@@ -192,5 +192,5 @@
+         var v = _ets_aicc(ld(a.p2, (c * a.i10 + t) * 10 + 5), form, n, m)
+         # (a NaN is taken only while nothing else was; equal ones keep the earlier)
+-        if best < 0 or v < least or (least != least and v == v):
++        if best < 0 or v > least or (least != least and v == v):  # SABOTAGE w1071-ets-choice-largest
+             best = c
+             least = v

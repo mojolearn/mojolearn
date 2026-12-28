@@ -1,0 +1,10 @@
+diff --git a/sequence/ets.mojo b/sequence/ets.mojo
+--- a/sequence/ets.mojo
++++ b/sequence/ets.mojo
+@@ -170,5 +170,5 @@
+         l = fma3(alpha, sub(p, q), q)
+         comptime if MT:
+-            b = fma3(ba, sub(HUGE_N if abs(ol) < TOL else div(l, ol), phib), phib)
++            b = fma3(ba, sub(abs(sub(l, ol)), phib), phib)  # SABOTAGE w1071-ets-growth-difference
+         else:
+             if trend:
