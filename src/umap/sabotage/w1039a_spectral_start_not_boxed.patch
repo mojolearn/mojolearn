@@ -1,0 +1,12 @@
+diff --git a/umap/spectral_components_math.mojo b/umap/spectral_components_math.mojo
+--- a/umap/spectral_components_math.mojo
++++ b/umap/spectral_components_math.mojo
+@@ -250,7 +250,7 @@ def sc_boxed(v: Float32, low: Float32, high: Float32) -> Float32:
+     var span = ftz(high - low)
+     if not (span > Float32(0.0)):
+         return Float32(0.0)
+-    return ftz(identical_div(ftz(identical_mul(Float32(10.0), ftz(v - low))), span))
++    return v  # SABOTAGE w1039a-umap-spectral-start-not-boxed: a spectral start keeps the magnitude 10 of its columns
+
+
+ @fieldwise_init

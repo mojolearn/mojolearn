@@ -242,22 +242,21 @@ def linkage_run[O: ClusterOps](
 ) raises -> Int:
     """SciPy's `linkage(y, method, metric, optimal_ordering)` (`linkage_merges`' arguments). Returns the float slot of Z,
     `merges` rows of four words: the two merged ids (lower first; `optimal`: in the order of `optimal_turns`), the
-    height, the new cluster's size. No word of the data's size comes to the host but, for `optimal`, the merges' ids and
-    sizes, which size that ordering's launches."""
+    height, the new cluster's size. No merge comes to the host: `optimal` brings a number a level of the tree, the size of
+    its launches."""
     var formed = ObservedDistances()  # the condensed distances this call forms, when it does
     var made = linkage_merges(ops, y, rows, d, condensed, method, metric, formed)
     var n = made.n
     merges = n - 1
     var turned = -1
     if optimal:
-        var children = ops.get_i(made.tree.children, 2 * merges)
         if condensed:
             var pairs = y.slot(ops)
-            turned = optimal_turns(ops, made.tree, children, pairs, n)
+            turned = optimal_turns(ops, made.tree, pairs, n)
         else:
             formed.form(ops, y, n, d, metric)
             var pairs = formed.slot(ops)
-            turned = optimal_turns(ops, made.tree, children, pairs, n)
+            turned = optimal_turns(ops, made.tree, pairs, n)
     var z = ops.alloc(4 * merges)
     ops.merge_rows(made.tree.children, made.tree.hgt, made.tree.sizes, turned, merges, z)
     return z
@@ -645,7 +644,7 @@ def optimal_turned[O: ClusterOps](mut ops: O, mut z: List[Float64], ds: Int, n: 
         hgt.append(Float32(z[4 * t + 2]))
     var tree = LinkageTree(n, children^, hgt^)
     var s = _tree_slots(ops, tree)
-    var turned = optimal_turns(ops, s, tree.children, ds, n)
+    var turned = optimal_turns(ops, s, ds, n)
     var flags = ops.get_i(turned, m)
     var words = z.unsafe_ptr().unsafe_bitcast[UInt64]()
     for t in range(m):  # small-loop(one compare per merge, once per call)
@@ -653,26 +652,18 @@ def optimal_turned[O: ClusterOps](mut ops: O, mut z: List[Float64], ds: Int, n: 
     _ = len(z)  # written through its address above
 
 
-def optimal_turns[O: ClusterOps](mut ops: O, s: _TreeSlots, children: List[Int32], ds: Int, n: Int) raises -> Int:
+def optimal_turns[O: ClusterOps](mut ops: O, s: _TreeSlots, ds: Int, n: Int) raises -> Int:
     """The int slot of a flag a merge of the tree `s`: its two children change places, so that the leaves left to right
-    (`leaves_list`) have the least sum of distances between neighbours the tree allows; `children` its merges' clusters on
-    the host, which size the launches. The root's children keep their places (an order and its mirror image cost the same).
+    (`leaves_list`) have the least sum of distances between neighbours the tree allows. The root's children keep their
+    places (an order and its mirror image cost the same).
     A tie takes the lowest leaf position (x_cluster/tree_bodies.mojo, `olo_*`); the sums are float32."""
     var m = n - 1
     var pos = ops.zeros_i(n)
     var start = ops.zeros_i(m)
     var order = ops.zeros_i(n)
     ops.tree_order(s.children, s.parent, s.sizes, n, pos, start, order)
-    var sizes = ops.get_i(s.sizes, m)
-    var pairs = List[Int](capacity=m)
-    var left = 1
-    for t in range(m):  # small-loop(one product per merge, once per call)
-        var l = Int(children[2 * t])
-        var r = Int(children[2 * t + 1])
-        left = 1 if l < n else Int(sizes[l - n])
-        pairs.append(left * (1 if r < n else Int(sizes[r - n])))
     var turned = ops.zeros_i(m)
-    ops.tree_optimal(s.children, s.sizes, start, order, ds, n, left, pairs, turned)
+    ops.tree_optimal(s.children, s.parent, s.sizes, start, order, ds, n, turned)
     return turned
 
 

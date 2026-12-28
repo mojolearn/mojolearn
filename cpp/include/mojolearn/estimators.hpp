@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1068855861018655395LL;
+inline constexpr std::int64_t schema_hash = 986913227195965163LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -3016,6 +3016,7 @@ public:
     Outputs named_estimators_() { return attribute_result("named_estimators_"); }  ///< named_estimators_: The fitted members by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     Outputs final_estimator_() { return attribute_result("final_estimator_"); }  ///< final_estimator_: The fitted final classifier. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     std::vector<std::string> stack_method_() { return texts_attribute("stack_method_"); }  ///< stack_method_: The method stacked for each member.
+    template <class T = std::int32_t> Matrix<T> execution_() { return attribute<T>("execution_"); }  ///< execution_: Four integers about the estimators the last fit used as they were given (cv='prefit'): how many there were; how many of them the fit took over from the fit before, with nothing copied and whatever each holds on a device left there; how many it copied from the given estimator; and how many fitted blocks those copies read through host memory (0: none was copied).
     template <class T = double> Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }  ///< _vote_form: 1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
 };
 
@@ -3053,6 +3054,7 @@ public:
     Outputs named_estimators_() { return attribute_result("named_estimators_"); }  ///< named_estimators_: The fitted members by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     Outputs final_estimator_() { return attribute_result("final_estimator_"); }  ///< final_estimator_: The fitted final regressor. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     std::vector<std::string> stack_method_() { return texts_attribute("stack_method_"); }  ///< stack_method_: The method stacked for each member.
+    template <class T = std::int32_t> Matrix<T> execution_() { return attribute<T>("execution_"); }  ///< execution_: Four integers about the estimators the last fit used as they were given (cv='prefit'): how many there were; how many of them the fit took over from the fit before, with nothing copied and whatever each holds on a device left there; how many it copied from the given estimator; and how many fitted blocks those copies read through host memory (0: none was copied).
     template <class T = double> Matrix<T> _vote_form() { return attribute<T>("_vote_form"); }  ///< _vote_form: 1 when passthrough is on (else 0), then the weight count and weights (none for a stack).
 };
 
@@ -7198,7 +7200,7 @@ public:
         std::optional<Value> set_op_mix_ratio;  ///< float, default 1.0: Mix of fuzzy union (1) and intersection (0).
         std::optional<Value> local_connectivity;  ///< float, default 1.0: Number of nearest neighbors assumed connected.
         std::optional<Value> metric;  ///< str, default 'euclidean': Distance metric of the neighbor graph.
-        std::optional<Value> init;  ///< str or array, default 'spectral': Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of an array is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0.
+        std::optional<Value> init;  ///< str or array, default 'spectral': Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row.
         std::optional<Value> learning_rate;  ///< float, default 1.0: Initial learning rate of the layout.
         std::optional<Value> repulsion_strength;  ///< float, default 1.0: Weight of the negative samples.
         std::optional<Value> negative_sample_rate;  ///< int, default 5: Negative samples per positive sample.
@@ -7206,19 +7208,21 @@ public:
         std::optional<Value> b;  ///< float or None, default None: Curve parameter b; None fits it from min_dist and spread.
         std::optional<Value> metric_kwds;  ///< dict or None, default None: Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0).
         std::optional<Value> target_n_neighbors;  ///< int, default -1: Neighbors of the target graph; -1 uses `n_neighbors`.
-        std::optional<Value> target_metric;  ///< str, default 'categorical': Metric of a supervised target: 'categorical', 'l2' or 'euclidean'.
+        std::optional<Value> target_metric;  ///< str, default 'categorical': How a supervised fit reads y. 'categorical': y holds one label per row, the label -1 marking an unlabeled row; an edge between two different labels is weakened by exp(-2.5 / (1 - target_weight)), and one with an unlabeled end by exp(-1). 'ordinal' and 'count': y holds one number per row, and an edge is weakened by exp(-2.5 d / (1 - target_weight)) with d the distance of its two numbers, on a scale where the least and the greatest value of y are 2 apart: their difference for 'ordinal', and for 'count' (whole numbers from 0 up) the sum of the Poisson log probabilities between them at the mean of y. Any other name: y is continuous, one row of numbers per sample, and a neighbor graph over y in that metric is intersected with the graph of X at target_weight: 'euclidean' ('l2'), 'manhattan' ('l1', 'cityblock', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity', 'infinity'), 'minkowski', 'sqeuclidean' or 'cosine'.
+        std::optional<Value> target_metric_kwds;  ///< dict or None, default None: Keyword arguments of target_metric; only {'p': value} with target_metric='minkowski' (p > 0, default 2.0).
         std::optional<Value> target_weight;  ///< float, default 0.5: Weight of the target in the graph, in [0, 1].
         std::optional<Value> densmap;  ///< bool, default False: densMAP: with True the layout also preserves local density, by adding to the objective the correlation between the logarithms of each row's local radius in the input space and in the embedding (Narayan, Berger and Cho, 2021). The term is carried by the last dens_frac of the epochs at the weight dens_lambda; with n_epochs=None the layout runs 200 more epochs. The same seed gives the same embedding on every device. A model fitted with densmap=True does not transform new rows.
         std::optional<Value> dens_lambda;  ///< float, default 2.0: densMAP: the weight of the density term, 0 or more; a larger value preserves density at the expense of the UMAP objective. Read only with densmap=True.
         std::optional<Value> dens_frac;  ///< float, default 0.3: densMAP: the fraction of the epochs, counted from the end, whose objective carries the density term, in [0, 1]; the epochs before them optimize the UMAP objective alone. Read only with densmap=True.
         std::optional<Value> dens_var_shift;  ///< float, default 0.1: densMAP: a small number added to the variance of the embedding's log radii in the density term, 0 or more, which keeps the term finite when the radii barely differ.
         std::optional<Value> output_dens;  ///< bool, default False: With True the fit also computes the local radius of every row in the input space and in the embedding, read as rad_orig_ and rad_emb_ after the fit; it can be used with densmap=False to measure the density an ordinary UMAP embedding kept. In Python fit_transform then returns the tuple (embedding, rad_orig_, rad_emb_).
-        std::optional<Value> output_metric;  ///< str, default 'euclidean': Metric of the embedding space; only 'euclidean' (or 'l2').
+        std::optional<Value> output_metric;  ///< str, default 'euclidean': Metric of the embedding space, whose distance and gradient the layout and transform use. Any number of components: 'euclidean' ('l2'), 'manhattan' ('l1', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity'), 'minkowski', 'seuclidean' ('standardised_euclidean'), 'wminkowski' ('weighted_minkowski'), 'mahalanobis', 'canberra', 'braycurtis', 'cosine', 'correlation', 'softmax_hellinger', 'hyperboloid', 'hellinger' (two rows whose coordinates differ in sign are at distance 0 and do not move each other) and 'symmetric_kl' (defined between rows of one sign; a layout that leaves them is refused as non-finite). A fixed number: 'haversine' (2: polar angle and azimuth in radians on the unit sphere), 'spherical_gaussian_energy' (3), 'diagonal_gaussian_energy' (4) and 'gaussian_energy' (5: a mean, two variances and an angle). The start of the layout lies in [0, 10] in each component (see init). densmap=True takes 'euclidean' only.
+        std::optional<Value> output_metric_kwds;  ///< dict or None, default None: Keyword arguments of output_metric: 'p' (default 2.0) for 'minkowski' and 'wminkowski', 'w' (one weight per component) for 'wminkowski', 'sigma' (one variance per component) for 'seuclidean', 'vinv' (the inverse covariance, n_components x n_components) for 'mahalanobis', 'z' (default 1e-11, added to every coordinate) for 'symmetric_kl'. The arrays may be left out with n_components=2 only, where they are ones and the identity.
         std::optional<Value> neighbors;  ///< str, default 'exact': 'exact' neighbor search, or 'ivf' (approximate, euclidean only).
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         std::optional<Value> devices;  ///< list of numbers or tuple of numbers or None, default None: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.
-        template <class R = detail::Pack> R pack() const { return detail::pack_fields<Params>(*this, true, {{"n_neighbors", &Params::n_neighbors}, {"n_components", &Params::n_components}, {"min_dist", &Params::min_dist}, {"spread", &Params::spread}, {"n_epochs", &Params::n_epochs}, {"random_state", &Params::random_state}, {"set_op_mix_ratio", &Params::set_op_mix_ratio}, {"local_connectivity", &Params::local_connectivity}, {"metric", &Params::metric}, {"init", &Params::init}, {"learning_rate", &Params::learning_rate}, {"repulsion_strength", &Params::repulsion_strength}, {"negative_sample_rate", &Params::negative_sample_rate}, {"a", &Params::a}, {"b", &Params::b}, {"metric_kwds", &Params::metric_kwds}, {"target_n_neighbors", &Params::target_n_neighbors}, {"target_metric", &Params::target_metric}, {"target_weight", &Params::target_weight}, {"densmap", &Params::densmap}, {"dens_lambda", &Params::dens_lambda}, {"dens_frac", &Params::dens_frac}, {"dens_var_shift", &Params::dens_var_shift}, {"output_dens", &Params::output_dens}, {"output_metric", &Params::output_metric}, {"neighbors", &Params::neighbors}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}, {"devices", &Params::devices}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        template <class R = detail::Pack> R pack() const { return detail::pack_fields<Params>(*this, true, {{"n_neighbors", &Params::n_neighbors}, {"n_components", &Params::n_components}, {"min_dist", &Params::min_dist}, {"spread", &Params::spread}, {"n_epochs", &Params::n_epochs}, {"random_state", &Params::random_state}, {"set_op_mix_ratio", &Params::set_op_mix_ratio}, {"local_connectivity", &Params::local_connectivity}, {"metric", &Params::metric}, {"init", &Params::init}, {"learning_rate", &Params::learning_rate}, {"repulsion_strength", &Params::repulsion_strength}, {"negative_sample_rate", &Params::negative_sample_rate}, {"a", &Params::a}, {"b", &Params::b}, {"metric_kwds", &Params::metric_kwds}, {"target_n_neighbors", &Params::target_n_neighbors}, {"target_metric", &Params::target_metric}, {"target_metric_kwds", &Params::target_metric_kwds}, {"target_weight", &Params::target_weight}, {"densmap", &Params::densmap}, {"dens_lambda", &Params::dens_lambda}, {"dens_frac", &Params::dens_frac}, {"dens_var_shift", &Params::dens_var_shift}, {"output_dens", &Params::output_dens}, {"output_metric", &Params::output_metric}, {"output_metric_kwds", &Params::output_metric_kwds}, {"neighbors", &Params::neighbors}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}, {"devices", &Params::devices}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit UMAP(const Params &params = Params()) : Model("UMAP", params.pack()) {}
     static constexpr const char *python_class = "UMAP"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-umap-2";
@@ -20216,7 +20220,7 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen during `fit`.
 };
 
-/// Minimum covariance determinant: a robust covariance estimator.
+/// Minimum covariance determinant: a robust covariance estimator. fit warns when X'X is not of full rank, to float32's precision, and when a step of its search made the determinant larger.
 ///
 /// Role: transformer. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -20249,7 +20253,6 @@ public:
     template <class T = float> Matrix<T> dist_() { return attribute<T>("dist_"); }  ///< dist_: Squared Mahalanobis distances of the training rows.
     Matrix<std::uint8_t> raw_support_() { return bytes_attribute("raw_support_"); }  ///< raw_support_: The rows of the raw support (a mask: True in, False out).
     Matrix<std::uint8_t> support_() { return bytes_attribute("support_"); }  ///< support_: The rows of the support (a mask: True in, False out).
-    template <class T = float> Matrix<T> _raw_dist() { return attribute<T>("_raw_dist"); }  ///< _raw_dist: Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_).
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen during `fit`.
 };
 
@@ -20294,7 +20297,6 @@ public:
     template <class T = float> Matrix<T> dist_() { return attribute<T>("dist_"); }  ///< dist_: Squared Mahalanobis distances of the training rows.
     Matrix<std::uint8_t> raw_support_() { return bytes_attribute("raw_support_"); }  ///< raw_support_: The rows of the raw support (a mask: True in, False out).
     Matrix<std::uint8_t> support_() { return bytes_attribute("support_"); }  ///< support_: The rows of the support (a mask: True in, False out).
-    template <class T = float> Matrix<T> _raw_dist() { return attribute<T>("_raw_dist"); }  ///< _raw_dist: Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_).
     double offset_() { return scalar_attribute("offset_"); }  ///< offset_: Threshold of the decision function.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen during `fit`.
 };
@@ -23313,7 +23315,7 @@ public:
 class SpectralCoclustering : public Model {
 public:
     struct Params {
-        std::optional<Value> n_clusters;  ///< int, default 3: The number of biclusters, at most the number of rows.
+        std::optional<Value> n_clusters;  ///< int, default 3: The number of biclusters, from 2 to the number of rows. One is refused at the fit, as scikit-learn refuses it: its singular vector is the leading one, which co-clustering leaves out.
         std::optional<Value> svd_method;  ///< str, default 'randomized': How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Both methods use the same singular vectors.
         std::optional<Value> n_svd_vecs;  ///< int or None, default None: Extra vectors that make the decomposition more accurate: the oversampling of 'randomized', the size of the Lanczos basis of 'arpack'. None uses each method's default.
         std::optional<Value> mini_batch;  ///< bool, default False: Use MiniBatchKMeans instead of KMeans: faster, and usually a little less exact.

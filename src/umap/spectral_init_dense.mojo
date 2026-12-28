@@ -27,7 +27,8 @@ def spectral_initialize_weights(
     spectral implementation. IDENTICAL inherits its pinned reductions and
     seeded Lanczos path. FAST inherits its faster numeric kernels. The
     device post-pass is ordered in both modes: the largest-magnitude entry in each
-    column is made positive and each column is scaled to max magnitude 10.
+    column is made positive, each column is scaled to max magnitude 10, takes the
+    start's seeded noise and is laid into [0, 10].
     """
     if n_components != 2 and n_components != 3:
         raise Error("UMAP spectral initialization supports only 2D or 3D")

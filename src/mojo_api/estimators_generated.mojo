@@ -373,7 +373,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1068855861018655395
+comptime MOJO_API_SCHEMA_HASH = 986913227195965163
 
 
 trait MojolearnModel:
@@ -8962,6 +8962,10 @@ struct StackingClassifier(MojolearnModelFile, Movable):
         """The method stacked for each member: its texts in order."""
         return self.member.attribute_texts(String("stack_method_"))
 
+    def execution_(self) raises -> List[Float64]:
+        """Four integers about the estimators the last fit used as they were given (cv='prefit'): how many there were; how many of them the fit took over from the fit before, with nothing copied and whatever each holds on a device left there; how many it copied from the given estimator; and how many fitted blocks those copies read through host memory (0: none was copied) (shape [4], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
+
     def _vote_form(self) raises -> List[Float64]:
         """1 when passthrough is on (else 0), then the weight count and weights (none for a stack) (shape [w], F64)."""
         return self.member.attribute_f64(String("_vote_form"))
@@ -9076,6 +9080,10 @@ struct StackingRegressor(MojolearnModelFile, Movable):
     def stack_method_(self) raises -> List[String]:
         """The method stacked for each member: its texts in order."""
         return self.member.attribute_texts(String("stack_method_"))
+
+    def execution_(self) raises -> List[Float64]:
+        """Four integers about the estimators the last fit used as they were given (cv='prefit'): how many there were; how many of them the fit took over from the fit before, with nothing copied and whatever each holds on a device left there; how many it copied from the given estimator; and how many fitted blocks those copies read through host memory (0: none was copied) (shape [4], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
 
     def _vote_form(self) raises -> List[Float64]:
         """1 when passthrough is on (else 0), then the weight count and weights (none for a stack) (shape [w], F64)."""
@@ -21257,8 +21265,8 @@ struct UMAP(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_neighbors: Int = 15, n_components: Int = 2, *, min_dist: Float64 = 0.1, spread: Float64 = 1.0, n_epochs: Optional[Int] = None, random_state: Seed = None, set_op_mix_ratio: Float64 = 1.0, local_connectivity: Float64 = 1.0, metric: String = "euclidean", init: String = "spectral", learning_rate: Float64 = 1.0, repulsion_strength: Float64 = 1.0, negative_sample_rate: Int = 5, a: Optional[Float64] = None, b: Optional[Float64] = None, metric_kwds_keys: Optional[List[String]] = None, metric_kwds_values: Optional[List[Float64]] = None, target_n_neighbors: Int = -1, target_metric: String = "categorical", target_weight: Float64 = 0.5, densmap: Bool = False, dens_lambda: Float64 = 2.0, dens_frac: Float64 = 0.3, dens_var_shift: Float64 = 0.1, output_dens: Bool = False, output_metric: String = "euclidean", neighbors: String = "exact", numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
-        """Uniform Manifold Approximation and Projection (UMAP) embedding (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, metric_kwds=None, devices=None; `Value.none()` is Python's None)."""
+    def __init__(out self, n_neighbors: Int = 15, n_components: Int = 2, *, min_dist: Float64 = 0.1, spread: Float64 = 1.0, n_epochs: Optional[Int] = None, random_state: Seed = None, set_op_mix_ratio: Float64 = 1.0, local_connectivity: Float64 = 1.0, metric: String = "euclidean", init: String = "spectral", learning_rate: Float64 = 1.0, repulsion_strength: Float64 = 1.0, negative_sample_rate: Int = 5, a: Optional[Float64] = None, b: Optional[Float64] = None, metric_kwds_keys: Optional[List[String]] = None, metric_kwds_values: Optional[List[Float64]] = None, target_n_neighbors: Int = -1, target_metric: String = "categorical", target_metric_kwds_keys: Optional[List[String]] = None, target_metric_kwds_values: Optional[List[Float64]] = None, target_weight: Float64 = 0.5, densmap: Bool = False, dens_lambda: Float64 = 2.0, dens_frac: Float64 = 0.3, dens_var_shift: Float64 = 0.1, output_dens: Bool = False, output_metric: String = "euclidean", output_metric_kwds_keys: Optional[List[String]] = None, output_metric_kwds_values: Optional[List[Float64]] = None, neighbors: String = "exact", numeric_mode: Optional[String] = None, device: Optional[String] = None, devices: Optional[Value] = None) raises:
+        """Uniform Manifold Approximation and Projection (UMAP) embedding (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=0, metric_kwds=None, target_metric_kwds=None, output_metric_kwds=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "n_neighbors", named_int(n_neighbors))
@@ -21281,6 +21289,8 @@ struct UMAP(MojolearnModelFile, Movable):
             put(keys, values, "metric_kwds", named_dict(metric_kwds_keys.value(), metric_kwds_values.value()))
         put(keys, values, "target_n_neighbors", named_int(target_n_neighbors))
         put(keys, values, "target_metric", named_text(target_metric))
+        if target_metric_kwds_keys and target_metric_kwds_values:
+            put(keys, values, "target_metric_kwds", named_dict(target_metric_kwds_keys.value(), target_metric_kwds_values.value()))
         put(keys, values, "target_weight", named_float(target_weight))
         put(keys, values, "densmap", named_bool(densmap))
         put(keys, values, "dens_lambda", named_float(dens_lambda))
@@ -21288,6 +21298,8 @@ struct UMAP(MojolearnModelFile, Movable):
         put(keys, values, "dens_var_shift", named_float(dens_var_shift))
         put(keys, values, "output_dens", named_bool(output_dens))
         put(keys, values, "output_metric", named_text(output_metric))
+        if output_metric_kwds_keys and output_metric_kwds_values:
+            put(keys, values, "output_metric_kwds", named_dict(output_metric_kwds_keys.value(), output_metric_kwds_values.value()))
         put(keys, values, "neighbors", named_text(neighbors))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
@@ -60318,12 +60330,12 @@ struct MiniBatchSparsePCA(MojolearnModelFile, Movable):
 
 
 struct MinCovDet(MojolearnModelFile, Movable):
-    """Minimum covariance determinant: a robust covariance estimator"""
+    """Minimum covariance determinant: a robust covariance estimator. fit warns when X'X is not of full rank, to float32's precision, and when a step of its search made the determinant larger"""
 
     var member: Member
 
     def __init__(out self, *, store_precision: Bool = True, assume_centered: Bool = False, support_fraction: Optional[Float64] = None, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Minimum covariance determinant: a robust covariance estimator (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
+        """Minimum covariance determinant: a robust covariance estimator. fit warns when X'X is not of full rank, to float32's precision, and when a step of its search made the determinant larger (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "store_precision", named_bool(store_precision))
@@ -60395,10 +60407,6 @@ struct MinCovDet(MojolearnModelFile, Movable):
     def support_(self) raises -> List[Float64]:
         """The rows of the support (a mask: True in, False out) (shape [n], BOOL)."""
         return self.member.attribute_as_f64(String("support_"))
-
-    def _raw_dist(self) raises -> List[Float32]:
-        """Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_) (shape [n], F32)."""
-        return self.member.attribute_f32(String("_raw_dist"))
 
     def n_features_in_(self) raises -> Int:
         """Number of features seen during `fit` (shape scalar, I64)."""
@@ -60516,10 +60524,6 @@ struct EllipticEnvelope(MojolearnModelFile, Movable):
     def support_(self) raises -> List[Float64]:
         """The rows of the support (a mask: True in, False out) (shape [n], BOOL)."""
         return self.member.attribute_as_f64(String("support_"))
-
-    def _raw_dist(self) raises -> List[Float32]:
-        """Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_) (shape [n], F32)."""
-        return self.member.attribute_f32(String("_raw_dist"))
 
     def offset_(self) raises -> Float64:
         """Threshold of the decision function (shape scalar, F64)."""

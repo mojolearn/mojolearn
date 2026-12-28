@@ -32,20 +32,26 @@ from umap.spectral_components_math import (
     SC_STREAM_LAYOUT,
     SpectralInitReport,
     sc_accept,
+    sc_boxed,
     sc_component_solved,
     sc_data_range,
     sc_expansion,
     sc_fallback_message,
     sc_hash,
+    sc_high,
+    sc_high_word,
+    sc_low,
+    sc_low_word,
     sc_mag_bits,
     sc_meta_coord,
+    sc_noised,
     sc_nonfinite,
     sc_random_cell,
     sc_seed_hi,
     sc_seed_lo,
     sc_spectral_cell,
 )
-from checks.numerics import ftz, identical_div, identical_mul
+from checks.numerics import identical_div
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 
 # FAST on Apple keeps cuVS's 1e-5 spectral-initialization tolerance: a
@@ -114,13 +120,16 @@ def spectral_post_scale_kernel(
     ws: MutPointer[Int32, MutAnyOrigin],
     total_in: Int32,
     nc_in: Int32,
+    seed_lo: UInt32,
 ):
-    """Pass 3: `dst[i, c] = ftz(identical_mul(emb[i, c], scale_c))` with
+    """Pass 3: `dst[i, c]` = `sc_noised` of `emb[i, c]` with
     `scale_c = identical_div(10, peak_c)`, negated when the pivot is
     negative (a sign flip moves no magnitude bits). Each thread forms its
     column's scale from the same two words, so every thread holds the same
     bits. `dst` is a separate buffer: the pivot's sign is read from `emb`
-    while other cells are written."""
+    while other cells are written. `ws[3 nc + c]` and `ws[4 nc + c]` are
+    raised to the words of the column's least and greatest written value
+    (`sc_low_word`, `sc_high_word`: integer maxima, order-free)."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i >= Int(total_in):
         return
@@ -132,7 +141,27 @@ def spectral_post_scale_kernel(
     var pivot_bits = bitcast[DType.uint32](emb.unsafe_load(pivot * nc + c))
     if (pivot_bits >> UInt32(31)) != UInt32(0):
         sc = -sc
-    dst.unsafe_store(i, ftz(identical_mul(emb.unsafe_load(i), sc)))
+    var v = sc_noised(emb.unsafe_load(i), sc, i, seed_lo)
+    dst.unsafe_store(i, v)
+    _ = Atomic.max(ws.unsafe_offset(3 * nc + c), sc_low_word(v))
+    _ = Atomic.max(ws.unsafe_offset(4 * nc + c), sc_high_word(v))
+
+
+def spectral_post_box_kernel(
+    dst: MutPointer[Float32, MutAnyOrigin],
+    ws: MutPointer[Int32, MutAnyOrigin],
+    total_in: Int32,
+    nc_in: Int32,
+):
+    """Pass 4: every cell laid into [0, 10] by its column's least and
+    greatest value (`sc_boxed`), in place."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(total_in):
+        return
+    var nc = Int(nc_in)
+    var c = i % nc
+    dst.unsafe_store(i, sc_boxed(dst.unsafe_load(i), sc_low(ws.unsafe_load(3 * nc + c)),
+                                 sc_high(ws.unsafe_load(4 * nc + c))))
 
 
 def _spectral_post_pass_device(
@@ -140,17 +169,20 @@ def _spectral_post_pass_device(
     mut d_emb: DeviceBuffer[DType.float32],
     n_samples: Int,
     n_components: Int,
+    seed: UInt64,
 ) raises -> List[Float32]:
     """The ordered post-pass both entries share, on the device (lane
     cpu4-umap, 2026-10-04): the largest-magnitude entry of each column made
-    positive, each column scaled to max magnitude 10. Three cell-parallel
-    passes; only the `3 x n_components` peak/pivot/refusal words are read
+    positive, each column scaled to max magnitude 10, the start's noise
+    added and each column laid into [0, 10] (umap/spectral_components_math.mojo
+    THE START'S LAST STEPS). Four cell-parallel passes; only the
+    `5 x n_components` peak/pivot/refusal/span words are read
     before the ONE download of the result. The host column is
     `umap/host/spectral_post_pass_host.mojo::host_spectral_post_pass` (the
-    same seams, the same bits)."""
+    same cells, the same bits)."""
     var total = n_samples * n_components
     var blocks = (total + SPECTRAL_POST_TPB - 1) // SPECTRAL_POST_TPB
-    var d_ws = ctx.enqueue_create_buffer[DType.int32](3 * n_components)
+    var d_ws = ctx.enqueue_create_buffer[DType.int32](5 * n_components)
     ctx.enqueue_memset(d_ws, Int32(0))
     ctx.enqueue_function[spectral_post_peak_kernel](
         d_emb.unsafe_ptr(),
@@ -168,7 +200,7 @@ def _spectral_post_pass_device(
         grid_dim=(blocks, 1, 1),
         block_dim=(SPECTRAL_POST_TPB, 1, 1),
     )
-    var ws = List[Int32](unsafe_uninit_length=3 * n_components)
+    var ws = List[Int32](unsafe_uninit_length=5 * n_components)
     ctx.enqueue_copy(dst_ptr=ws.unsafe_ptr(), src_buf=d_ws)
     ctx.synchronize()
     # The refusals in the host walk's order: column by column, a non-finite
@@ -181,6 +213,15 @@ def _spectral_post_pass_device(
     var d_out = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.enqueue_function[spectral_post_scale_kernel](
         d_emb.unsafe_ptr(),
+        d_out.unsafe_ptr(),
+        d_ws.unsafe_ptr(),
+        Int32(total),
+        Int32(n_components),
+        sc_seed_lo(seed),
+        grid_dim=(blocks, 1, 1),
+        block_dim=(SPECTRAL_POST_TPB, 1, 1),
+    )
+    ctx.enqueue_function[spectral_post_box_kernel](
         d_out.unsafe_ptr(),
         d_ws.unsafe_ptr(),
         Int32(total),
@@ -598,7 +639,8 @@ def spectral_initialize_device_coo_report(
        all components needs a Lanczos whose dots, norms and projected solves
        are segmented by component; that solver does not exist yet.
     4. The ordered post-pass (largest magnitude positive, max magnitude 10
-       per column) over the whole embedding.
+       per column, the noise, each column laid into [0, 10]) over the whole
+       embedding.
 
     FALLBACK, STATED, MULTI-COMPONENT ONLY: a component whose solve stopped
     at `SC_MAX_RESTARTS` above `SC_ACCEPT_RESIDUAL` keeps its uniform draw,
@@ -660,7 +702,7 @@ def spectral_initialize_device_coo_report(
         _ = lap1^
         if n_out1 != dim or len(d_emb1) != n * dim:
             raise Error("UMAP spectral solver returned the wrong shape")
-        var out1 = _spectral_post_pass_device(ctx, d_emb1, n, dim)
+        var out1 = _spectral_post_pass_device(ctx, d_emb1, n, dim, seed)
         return SpectralInitReport(out1^, 1, 1, 0, 0, status1.restarts, String(""))
     _ = diagonal^
     var flag = ctx.enqueue_create_buffer[DType.int32](n)
@@ -815,7 +857,7 @@ def spectral_initialize_device_coo_report(
     if gs_w[1] != Int32(0):
         raise Error("UMAP spectral solver returned a zero component")
     # 4. the ordered post-pass over the whole embedding
-    var out = _spectral_post_pass_device(ctx, d_out, n, dim)
+    var out = _spectral_post_pass_device(ctx, d_out, n, dim, seed)
     _ = flag^
     _ = gs^
     _ = rows^
@@ -887,4 +929,4 @@ def spectral_initialize_device_coo(
     )
     if n_out != n_components or len(d_emb) != n_samples * n_components:
         raise Error("UMAP spectral solver returned the wrong shape")
-    return _spectral_post_pass_device(ctx, d_emb, n_samples, n_components)
+    return _spectral_post_pass_device(ctx, d_emb, n_samples, n_components, seed)

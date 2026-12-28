@@ -1,0 +1,12 @@
+diff --git a/umap/sparse_graph_cells.mojo b/umap/sparse_graph_cells.mojo
+--- a/umap/sparse_graph_cells.mojo
++++ b/umap/sparse_graph_cells.mojo
+@@ -277,7 +277,7 @@ def ug_categorical_weight(w: Float32, ti: Float32, tj: Float32, unknown: UInt64,
+     one with an unknown label (-1) by exp(-unknown_dist), each as
+     `Float32(Float64(w) * exp)`; flushed."""
+     if ti == Float32(-1.0) or tj == Float32(-1.0):
+-        return ftz(sf64_to_f32(sf64_mul(sf64_from_f32(w), unknown)))
++        return ftz(sf64_to_f32(sf64_mul(sf64_from_f32(w), far)))  # SABOTAGE w1039-umap-unlabeled-as-other-label: an unlabeled end is weighed as another label
+     if ti != tj:
+         return ftz(sf64_to_f32(sf64_mul(sf64_from_f32(w), far)))
+     return ftz(w)

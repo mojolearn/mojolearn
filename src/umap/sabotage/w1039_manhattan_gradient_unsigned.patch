@@ -1,0 +1,12 @@
+diff --git a/umap/output_metric_cells.mojo b/umap/output_metric_cells.mojo
+--- a/umap/output_metric_cells.mojo
++++ b/umap/output_metric_cells.mojo
+@@ -422,7 +422,7 @@ def om_pair[METRIC: Int](x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH
+         for c in range(width):
+             var e = pk_s(x[c], y[c])
+             d = pk_a(d, pk_abs(e))
+-            g[c] = _sign(e)
++            g[c] = e  # SABOTAGE w1039-umap-manhattan-gradient-unsigned: the difference itself for its sign
+     elif METRIC == OM_CHEBYSHEV:
+         var at = 0
+         for c in range(width):

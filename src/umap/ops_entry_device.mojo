@@ -227,8 +227,8 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
             if operation == UMAP_OP_FIT_DENS:
                 # the fit with densmap or output_dens (lane w1008, id 8): one compare more for the supplied-graph
                 # fits, none for any other operation
-                return _fit_dens_device(a, p, f)
-            return _fit_supplied_device(operation, a, p, f)
+                return _fit_dens_device(a, p, np, f)
+            return _fit_supplied_device(operation, a, p, np, f)
         # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
         # fit's words.
         if a[unsafe_offset=0] < 0:
@@ -285,11 +285,11 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
     return config.n_components
 
 
-def _fit_supplied_device(operation: Int, a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> Int:
+def _fit_supplied_device(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> Int:
     """UMAP_OP_FIT_KNN / UMAP_OP_FIT_CONN (core/neighbors_entry_table_umap.mojo): the fit's refusals over its
     words, the given start checked finite on the device as UMAP_OP_FIT_EX checks it, the entry's body
     (umap/supplied_graph.mojo), the embedding's checks and store as the fits make them."""
-    var config = umap_fit_supplied_config(a, p, f)
+    var config = umap_fit_supplied_config(a, p, np, f)
     var n = p[unsafe_offset=0]
     var tkind = p[unsafe_offset=8]
     var tdims = p[unsafe_offset=9]
@@ -322,13 +322,13 @@ def _fit_supplied_device(operation: Int, a: UmapWordPtr, p: UmapWordPtr, f: Umap
     return config.n_components
 
 
-def _fit_dens_device(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr) raises -> Int:
+def _fit_dens_device(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> Int:
     """UMAP_OP_FIT_DENS (umap/neighbors_entry_table_umap.mojo; lane w1008): the fit's refusals over its words and the
     density words' in umap-learn's, the given start checked finite on the device as UMAP_OP_FIT_EX checks it, the
     density fit from the supplied k-NN distance graph, from a store slot or from host rows (umap/densmap_fit.mojo),
     the embedding's checks as the fits make them, then the embedding's radii when asked, and the store."""
-    var config = umap_fit_dens_config(a, p, f)
-    var dens = umap_fit_dens_words(a, p, f)
+    var config = umap_fit_dens_config(a, p, np, f)
+    var dens = umap_fit_dens_words(a, p, f, config)
     var n = p[unsafe_offset=0]
     var d = p[unsafe_offset=1]
     var tkind = p[unsafe_offset=8]

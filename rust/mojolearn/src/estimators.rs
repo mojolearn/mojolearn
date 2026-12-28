@@ -35,7 +35,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1068855861018655395;
+pub const SCHEMA_HASH: i64 = 986913227195965163;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -4249,6 +4249,7 @@ impl StackingClassifier {
         #[doc = " The fitted members by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators_() -> AttributeResult = attr_result(c"named_estimators_");
         #[doc = " The fitted final classifier: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro final_estimator_() -> AttributeResult = attr_result(c"final_estimator_");
         #[doc = " The method stacked for each member (`[m]`, text)."] ro stack_method_() -> Vec<String> = attribute_text(c"stack_method_");
+        #[doc = " Four integers about the estimators the last fit used as they were given (cv='prefit'): how many there were; how many of them the fit took over from the fit before, with nothing copied and whatever each holds on a device left there; how many it copied from the given estimator; and how many fitted blocks those copies read through host memory (0: none was copied) (`[4]`, I32)."] ro execution_() -> Matrix<i32> = attribute_matrix(c"execution_");
         #[doc = " 1 when passthrough is on (else 0), then the weight count and weights (none for a stack) (`[w]`, F64)."] ro _vote_form() -> Matrix<f64> = attribute_matrix(c"_vote_form");
     }
 
@@ -4305,6 +4306,7 @@ impl StackingRegressor {
         #[doc = " The fitted members by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators_() -> AttributeResult = attr_result(c"named_estimators_");
         #[doc = " The fitted final regressor: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro final_estimator_() -> AttributeResult = attr_result(c"final_estimator_");
         #[doc = " The method stacked for each member (`[m]`, text)."] ro stack_method_() -> Vec<String> = attribute_text(c"stack_method_");
+        #[doc = " Four integers about the estimators the last fit used as they were given (cv='prefit'): how many there were; how many of them the fit took over from the fit before, with nothing copied and whatever each holds on a device left there; how many it copied from the given estimator; and how many fitted blocks those copies read through host memory (0: none was copied) (`[4]`, I32)."] ro execution_() -> Matrix<i32> = attribute_matrix(c"execution_");
         #[doc = " 1 when passthrough is on (else 0), then the weight count and weights (none for a stack) (`[w]`, F64)."] ro _vote_form() -> Matrix<f64> = attribute_matrix(c"_vote_form");
     }
 
@@ -10610,7 +10612,7 @@ impl UMAPBuilder {
         #[doc = " Mix of fuzzy union (1) and intersection (0). Python default: `1.0`."] set_op_mix_ratio(f64) c"set_op_mix_ratio" => |value| Value::Float(value);
         #[doc = " Number of nearest neighbors assumed connected. Python default: `1.0`."] local_connectivity(f64) c"local_connectivity" => |value| Value::Float(value);
         #[doc = " Distance metric of the neighbor graph. Python default: `'euclidean'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
-        #[doc = " Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of an array is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. Python default: `'spectral'`."] init(impl Into<Value>) c"init" => |value| value.into();
+        #[doc = " Start of the layout: 'spectral', 'multi_component', 'random', 'pca' or an array of shape (n_samples, n_components). Each component of every start is rescaled to run from 0 to 10 before the layout, as umap-learn does; a component whose values are all equal starts at 0. A little normal noise, drawn from random_state and so the same on every run, is added before that to every start but 'random' and an array without equal rows; an array with two equal rows takes 0.001 times the mean distance of a row to its nearest other row. Python default: `'spectral'`."] init(impl Into<Value>) c"init" => |value| value.into();
         #[doc = " Initial learning rate of the layout. Python default: `1.0`."] learning_rate(f64) c"learning_rate" => |value| Value::Float(value);
         #[doc = " Weight of the negative samples. Python default: `1.0`."] repulsion_strength(f64) c"repulsion_strength" => |value| Value::Float(value);
         #[doc = " Negative samples per positive sample. Python default: `5`."] negative_sample_rate(i64) c"negative_sample_rate" => |value| Value::Int(value);
@@ -10618,14 +10620,16 @@ impl UMAPBuilder {
         #[doc = " Curve parameter b; None fits it from min_dist and spread. Python default: `None`."] b(Option<f64>) c"b" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Metric arguments; only {'p': value} with metric='minkowski' (p > 0, default 2.0). Python default: `None`."] metric_kwds(impl Into<Value>) c"metric_kwds" => |value| value.into();
         #[doc = " Neighbors of the target graph; -1 uses `n_neighbors`. Python default: `-1`."] target_n_neighbors(i64) c"target_n_neighbors" => |value| Value::Int(value);
-        #[doc = " Metric of a supervised target: 'categorical', 'l2' or 'euclidean'. Python default: `'categorical'`."] target_metric(&str) c"target_metric" => |value| Value::Text(value.to_owned());
+        #[doc = " How a supervised fit reads y. 'categorical': y holds one label per row, the label -1 marking an unlabeled row; an edge between two different labels is weakened by exp(-2.5 / (1 - target_weight)), and one with an unlabeled end by exp(-1). 'ordinal' and 'count': y holds one number per row, and an edge is weakened by exp(-2.5 d / (1 - target_weight)) with d the distance of its two numbers, on a scale where the least and the greatest value of y are 2 apart: their difference for 'ordinal', and for 'count' (whole numbers from 0 up) the sum of the Poisson log probabilities between them at the mean of y. Any other name: y is continuous, one row of numbers per sample, and a neighbor graph over y in that metric is intersected with the graph of X at target_weight: 'euclidean' ('l2'), 'manhattan' ('l1', 'cityblock', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity', 'infinity'), 'minkowski', 'sqeuclidean' or 'cosine'. Python default: `'categorical'`."] target_metric(&str) c"target_metric" => |value| Value::Text(value.to_owned());
+        #[doc = " Keyword arguments of target_metric; only {'p': value} with target_metric='minkowski' (p > 0, default 2.0). Python default: `None`."] target_metric_kwds(impl Into<Value>) c"target_metric_kwds" => |value| value.into();
         #[doc = " Weight of the target in the graph, in [0, 1]. Python default: `0.5`."] target_weight(f64) c"target_weight" => |value| Value::Float(value);
         #[doc = " densMAP: with True the layout also preserves local density, by adding to the objective the correlation between the logarithms of each row's local radius in the input space and in the embedding (Narayan, Berger and Cho, 2021). The term is carried by the last dens_frac of the epochs at the weight dens_lambda; with n_epochs=None the layout runs 200 more epochs. The same seed gives the same embedding on every device. A model fitted with densmap=True does not transform new rows. Python default: `False`."] densmap(bool) c"densmap" => |value| Value::Bool(value);
         #[doc = " densMAP: the weight of the density term, 0 or more; a larger value preserves density at the expense of the UMAP objective. Read only with densmap=True. Python default: `2.0`."] dens_lambda(f64) c"dens_lambda" => |value| Value::Float(value);
         #[doc = " densMAP: the fraction of the epochs, counted from the end, whose objective carries the density term, in [0, 1]; the epochs before them optimize the UMAP objective alone. Read only with densmap=True. Python default: `0.3`."] dens_frac(f64) c"dens_frac" => |value| Value::Float(value);
         #[doc = " densMAP: a small number added to the variance of the embedding's log radii in the density term, 0 or more, which keeps the term finite when the radii barely differ. Python default: `0.1`."] dens_var_shift(f64) c"dens_var_shift" => |value| Value::Float(value);
         #[doc = " With True the fit also computes the local radius of every row in the input space and in the embedding, read as rad_orig_ and rad_emb_ after the fit; it can be used with densmap=False to measure the density an ordinary UMAP embedding kept. In Python fit_transform then returns the tuple (embedding, rad_orig_, rad_emb_). Python default: `False`."] output_dens(bool) c"output_dens" => |value| Value::Bool(value);
-        #[doc = " Metric of the embedding space; only 'euclidean' (or 'l2'). Python default: `'euclidean'`."] output_metric(&str) c"output_metric" => |value| Value::Text(value.to_owned());
+        #[doc = " Metric of the embedding space, whose distance and gradient the layout and transform use. Any number of components: 'euclidean' ('l2'), 'manhattan' ('l1', 'taxicab'), 'chebyshev' ('linf', 'linfty', 'linfinity'), 'minkowski', 'seuclidean' ('standardised_euclidean'), 'wminkowski' ('weighted_minkowski'), 'mahalanobis', 'canberra', 'braycurtis', 'cosine', 'correlation', 'softmax_hellinger', 'hyperboloid', 'hellinger' (two rows whose coordinates differ in sign are at distance 0 and do not move each other) and 'symmetric_kl' (defined between rows of one sign; a layout that leaves them is refused as non-finite). A fixed number: 'haversine' (2: polar angle and azimuth in radians on the unit sphere), 'spherical_gaussian_energy' (3), 'diagonal_gaussian_energy' (4) and 'gaussian_energy' (5: a mean, two variances and an angle). The start of the layout lies in [0, 10] in each component (see init). densmap=True takes 'euclidean' only. Python default: `'euclidean'`."] output_metric(&str) c"output_metric" => |value| Value::Text(value.to_owned());
+        #[doc = " Keyword arguments of output_metric: 'p' (default 2.0) for 'minkowski' and 'wminkowski', 'w' (one weight per component) for 'wminkowski', 'sigma' (one variance per component) for 'seuclidean', 'vinv' (the inverse covariance, n_components x n_components) for 'mahalanobis', 'z' (default 1e-11, added to every coordinate) for 'symmetric_kl'. The arrays may be left out with n_components=2 only, where they are ones and the identity. Python default: `None`."] output_metric_kwds(impl Into<Value>) c"output_metric_kwds" => |value| value.into();
         #[doc = " 'exact' neighbor search, or 'ivf' (approximate, euclidean only). Python default: `'exact'`."] neighbors(&str) c"neighbors" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -30543,7 +30547,7 @@ impl MiniBatchSparsePCA {
 }
 
 crate::runtime::estimator_type! {
-    /// Minimum covariance determinant: a robust covariance estimator.
+    /// Minimum covariance determinant: a robust covariance estimator. fit warns when X'X is not of full rank, to float32's precision, and when a step of its search made the determinant larger.
     ///
     /// The X of `fit`, `score`, `mahalanobis`, `error_norm` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     MinCovDet,
@@ -30586,7 +30590,6 @@ impl MinCovDet {
         #[doc = " Squared Mahalanobis distances of the training rows (`[n]`, F32)."] ro dist_() -> Matrix<f32> = attribute_matrix(c"dist_");
         #[doc = " The rows of the raw support (a mask: True in, False out) (`[n]`, BOOL)."] ro raw_support_() -> Matrix<i64> = attribute_matrix(c"raw_support_");
         #[doc = " The rows of the support (a mask: True in, False out) (`[n]`, BOOL)."] ro support_() -> Matrix<i64> = attribute_matrix(c"support_");
-        #[doc = " Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_) (`[n]`, F32)."] ro _raw_dist() -> Matrix<f32> = attribute_matrix(c"_raw_dist");
         #[doc = " Number of features seen during `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
 
@@ -30653,7 +30656,6 @@ impl EllipticEnvelope {
         #[doc = " Squared Mahalanobis distances of the training rows (`[n]`, F32)."] ro dist_() -> Matrix<f32> = attribute_matrix(c"dist_");
         #[doc = " The rows of the raw support (a mask: True in, False out) (`[n]`, BOOL)."] ro raw_support_() -> Matrix<i64> = attribute_matrix(c"raw_support_");
         #[doc = " The rows of the support (a mask: True in, False out) (`[n]`, BOOL)."] ro support_() -> Matrix<i64> = attribute_matrix(c"support_");
-        #[doc = " Squared Mahalanobis distances of the training rows under the raw estimate (raw_location_, raw_covariance_) (`[n]`, F32)."] ro _raw_dist() -> Matrix<f32> = attribute_matrix(c"_raw_dist");
         #[doc = " Threshold of the decision function (`scalar`, F64)."] ro offset_() -> f64 = attribute_f64(c"offset_");
         #[doc = " Number of features seen during `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
     }
@@ -35313,7 +35315,7 @@ crate::runtime::estimator_type! {
 
 impl SpectralCoclusteringBuilder {
     crate::runtime::setters! {
-        #[doc = " The number of biclusters, at most the number of rows. Python default: `3`."] n_clusters(i64) c"n_clusters" => |value| Value::Int(value);
+        #[doc = " The number of biclusters, from 2 to the number of rows. One is refused at the fit, as scikit-learn refuses it: its singular vector is the leading one, which co-clustering leaves out. Python default: `3`."] n_clusters(i64) c"n_clusters" => |value| Value::Int(value);
         #[doc = " How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Both methods use the same singular vectors. Python default: `'randomized'`."] svd_method(&str) c"svd_method" => |value| Value::Text(value.to_owned());
         #[doc = " Extra vectors that make the decomposition more accurate: the oversampling of 'randomized', the size of the Lanczos basis of 'arpack'. None uses each method's default. Python default: `None`."] n_svd_vecs(Option<i64>) c"n_svd_vecs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Use MiniBatchKMeans instead of KMeans: faster, and usually a little less exact. Python default: `False`."] mini_batch(bool) c"mini_batch" => |value| Value::Bool(value);

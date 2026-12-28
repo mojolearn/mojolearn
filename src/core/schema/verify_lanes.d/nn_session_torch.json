@@ -110,7 +110,8 @@
        {"method": "cross_entropy", "values": [{"key": "input", "ref": "$z"}, {"key": "target", "ref": "$t"}], "as": "$l"},
        {"method": "numpy", "values": [{"key": "h", "ref": "$l"}], "digest": true}
     ]},
-    {"lane": "identity.session-torch.ce-all-ignored", "profile": "identity",
+    {"lane": "identity.session-torch.ce-all-ignored",
+     "expect_source": "By PyTorch's definition of 'mean': the sum over the kept targets, 0, over their number, 0: 0 / 0 is no number.", "profile": "identity",
      "note": "lane w601a: every target ignore_index under the default 'mean': torch's NaN (the mean over no kept target, the one quiet NaN word on every device). No input tamper: no logit moves a mean over no row (the expectation's own answer tamper judges it).",
      "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": ["nan"], "atol": 0.0},

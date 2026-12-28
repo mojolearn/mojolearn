@@ -1,7 +1,8 @@
 {
   "source": "lane w703e (2026-12-22): what a refused call leaves of a Sequential, and predict_proba of a float64 / float16 model. A FIT THAT IS REFUSED LEAVES THE MODEL AS IT WAS (sequence/sequential_member.mojo `_fit`, `_fit_own`: the parameters and optimizer buffers stay the model's until the fit has returned; they were taken out before the refusals of validation_data, lengths and graph, and the model answered from no parameters; `_program`: a program refused for its input is not kept under the fitted input's key). Worked by hand: linear(1) over 2 inputs with weight W = [[2, 1]] and bias 3 (torch's (out, in)); X = [[-1, -1], [1, 1], [0, 1]] gives -2 - 1 + 3 = 0, 2 + 1 + 3 = 6, 1 + 3 = 4. One SGD(lr=0.125) step of nn.MSELoss() on the one row x = [1, 1], y = 4 (torch: d = 2 (pred - y), W -= lr d x, b -= lr d): pred 6, d = 4, so W = [[1.5, 0.5]], b = 2.5 and X gives 0.5, 4.5, 3; a second step: pred 4.5, d = 1, so W = [[1.375, 0.375]], b = 2.375 and X gives 0.625, 4.125, 2.75. Every number is exact in float32, so the answers are judged with atol 0. PREDICT_PROBA IN FLOAT64 AND FLOAT16 (sequence/seq_wide.mojo W_PROBA2 and W_SOFTMAX_FWD): the fit's X is all zeros and the layer has no bias (or the two residuals cancel), so the gradient is exactly 0 and the loaded weights stay; the logits are then integers and the probabilities the logistic function's known values, sigmoid(1) = 0.7310585786300049, sigmoid(2) = 0.8807970779778824 (the softmax of two logits is the logistic function of their difference). Fault arms (tools/identity_lanes/native_faults.checks, block coverage-c-w703e): core/sabotage/w703e_refused_fit_drops_params.patch, w703e_refused_program_kept.patch, w703e_params_count_unchecked.patch, w703e_wide_proba2_swapped.patch, w703e_wide_nll_raw.patch.",
   "lanes": [
-    {"lane": "identity.sequential-refusals.warm-fit", "profile": "identity",
+    {"lane": "identity.sequential-refusals.warm-fit",
+     "expect_source": "By hand, 2 a + b + 3 with the weights loaded: (-1, -1) gives -2 - 1 + 3 = 0, (1, 1) gives 2 + 1 + 3 = 6, (0, 1) gives 0 + 1 + 3 = 4.", "profile": "identity",
      "note": "load_state_dict's weights, then two fits refused after the model was read: validation_data of 3 features, then a lengths vector of 3 for one row. predict answers as before both: [0, 6, 4]. Tamper: predict's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
@@ -23,7 +24,8 @@
      ],
      "expect": [{"values": [0.0, 6.0, 4.0], "atol": 0}]},
 
-    {"lane": "identity.sequential-refusals.resumed-fit", "profile": "identity",
+    {"lane": "identity.sequential-refusals.resumed-fit",
+     "expect_source": "By hand. On (1, 1) the answer is 2 + 1 + 3 = 6 for 4: the gradient of the squared error is 2 (6 - 4) = 4 for each of the three numbers, the step 0.125 x 4 = 0.5: (1.5, 0.5, 2.5). Then 4.5 for 4: 2 x 0.5 = 1, the step 0.125: (1.375, 0.375, 2.375). (-1, -1) gives 2.375 - 1.75 = 0.625, (1, 1) 2.375 + 1.75 = 4.125, (0, 1) 2.375 + 0.375 = 2.75.", "profile": "identity",
      "note": "One fit (one step), a fit(resume=True) refused for its validation_data, then fit(resume=True) again: the second step starts from the first's parameters and training state, so predict answers [0.625, 4.125, 2.75] (the module note). Tamper: predict's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
@@ -45,7 +47,8 @@
      ],
      "expect": [{"values": [0.625, 4.125, 2.75], "atol": 0}]},
 
-    {"lane": "identity.sequential-refusals.other-input-size", "profile": "identity",
+    {"lane": "identity.sequential-refusals.other-input-size",
+     "expect_source": "By hand. On (1, 1) the answer is 2 + 1 + 3 = 6 for 4: the gradient of the squared error is 2 (6 - 4) = 4 for each of the three numbers, the step 0.125 x 4 = 0.5: (1.5, 0.5, 2.5). (-1, -1) gives 2.5 - 2 = 0.5, (1, 1) 2.5 + 2 = 4.5, (0, 1) 2.5 + 0.5 = 3.", "profile": "identity",
      "note": "Sequential(Linear(2, 1)) after one fitted step, then a new fit on 3 features, refused for the declared in_features: predict on 2 features answers as before it, [0.5, 4.5, 3] (the module note). Tamper: predict's first word.",
      "estimator": "Sequential", "fit": false,
      "make": [{"estimator": "Linear", "construct": {"in_features": 2, "out_features": 1}},
@@ -75,7 +78,8 @@
      ],
      "expect_refusal": "ValueError: params_ does not hold this model's 5 parameters"},
 
-    {"lane": "identity.sequential-wide-proba.bce-float64", "profile": "identity",
+    {"lane": "identity.sequential-wide-proba.bce-float64",
+     "expect_source": "Closed form: the logits are 1 - 0 = 1, 0 and 0 - 2 = -2, and p = 1 / (1 + e^-z): 1 / 1.36787944117144 = 0.731058578630005, 1/2, 1 / 8.38905609893065 = 0.119202922022118; beside each 1 - p.", "profile": "identity",
      "note": "linear(1, bias=False) with W = [[1, -1]], nn.BCEWithLogitsLoss(), .to(dtype='float64'), one fit on zeros (gradient 0: W stays); predict_proba of [[1, 0], [0, 0], [0, 2]], whose logits are 1, 0, -2: [1 - p, p] with p = sigmoid(1) = 0.7310585786300049, 0.5, sigmoid(-2) = 0.1192029220221176, in float64 (atol 1e-12, past any float32 answer). Tamper: predict_proba's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
@@ -107,7 +111,8 @@
      ],
      "expect": [{"values": [0.26904296875, 0.73095703125, 0.5, 0.5, 0.880859375, 0.11920166015625], "atol": 0}]},
 
-    {"lane": "identity.sequential-wide-proba.nll-float64", "profile": "identity",
+    {"lane": "identity.sequential-wide-proba.nll-float64",
+     "expect_source": "Closed form: the first probability of the logits (a, b) is 1 / (1 + e^(b - a)): 1 / 1.36787944117144 = 0.731058578630005 for (1, 0), 1/2 for (0, 0), 1 / 8.38905609893065 = 0.119202922022118 for (0, 2); beside each 1 - p.", "profile": "identity",
      "note": "linear(2, bias=False) with W the identity, log_softmax, nn.NLLLoss(), .to(dtype='float64'), one fit on zeros (gradient 0: W stays); predict_proba of [[1, 0], [0, 0], [0, 2]] is the softmax of the log-probabilities, which is the softmax of the logits: sigmoid(1), 1 - sigmoid(1); 0.5, 0.5; 1 - sigmoid(2), sigmoid(2), in float64 (atol 1e-12). Tamper: predict_proba's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [

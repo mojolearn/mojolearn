@@ -9,7 +9,7 @@ spectral_coclustering(n_clusters = 3, ..., svd_method = "randomized", n_svd_vecs
     numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{n_clusters}{The number of biclusters, at most the number of rows (default 3).}
+\item{n_clusters}{The number of biclusters, from 2 to the number of rows. One is refused at the fit, as scikit-learn refuses it: its singular vector is the leading one, which co-clustering leaves out (default 3).}
 \item{svd_method}{How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Both methods use the same singular vectors (default "randomized").}
 \item{n_svd_vecs}{Extra vectors that make the decomposition more accurate: the oversampling of 'randomized', the size of the Lanczos basis of 'arpack'. None uses each method's default (default NULL).}
 \item{mini_batch}{Use MiniBatchKMeans instead of KMeans: faster, and usually a little less exact (default FALSE).}

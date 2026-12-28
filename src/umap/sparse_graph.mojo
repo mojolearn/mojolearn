@@ -91,6 +91,8 @@ from umap.sparse_graph_cells import (
     ug_categorical_weight,
     ug_intersect_cell,
     ug_categorical_constants,
+    ug_placed_constants,
+    ug_placed_weight,
     ug_intersect_floor,
     ug_intersect_expo,
     ug_min_stored,
@@ -679,13 +681,14 @@ def ug_reset_merge_kernel[WRITE: Bool](
         mcount[unsafe_offset=row] = Int32(out)
 
 
-def ug_categorical_kernel[WRITE: Bool](
+def ug_categorical_kernel[WRITE: Bool, PLACED: Bool](
     off: UG_I32P, col: UG_U32P, val: UG_F32P, target: UG_F32P,
     moff: UG_I32P, mcount: UG_I32P, ocol: UG_U32P, oval: UG_F32P,
     n_in: Int32, unknown: UInt64, far: UInt64,
 ):
     """Row `row` of the label-scaled graph, exact zeros eliminated: the
-    count pass (`WRITE` false) and the write pass."""
+    count pass (`WRITE` false) and the write pass. PLACED: `target` holds
+    the places of an ordered target and `far` the scale of their distance."""
     var row = _ug_gid()
     if row >= Int(n_in):
         return
@@ -696,7 +699,11 @@ def ug_categorical_kernel[WRITE: Bool](
         at = Int(moff[unsafe_offset=row])
     for e in range(Int(off[unsafe_offset=row]), Int(off[unsafe_offset=row + 1])):
         var j = Int(col[unsafe_offset=e])
-        var w = ug_categorical_weight(val[unsafe_offset=e], ti, target[unsafe_offset=j], unknown, far)
+        var w: Float32
+        comptime if PLACED:
+            w = ug_placed_weight(val[unsafe_offset=e], ti, target[unsafe_offset=j], far)
+        else:
+            w = ug_categorical_weight(val[unsafe_offset=e], ti, target[unsafe_offset=j], unknown, far)
         if w != Float32(0.0):
             comptime if WRITE:
                 ocol[unsafe_offset=at + out] = UInt32(j)
@@ -906,17 +913,19 @@ def reset_local_connectivity(ctx: DeviceContext, graph: SparseFuzzySimplicialGra
     return _ug_reset_device(ctx, graph, csr)
 
 
-def categorical_intersection(
+def categorical_intersection[PLACED: Bool = False](
     ctx: DeviceContext, graph: SparseFuzzySimplicialGraph, target: List[Float32], far_dist: Float64,
     unknown_dist: Float64 = Float64(1.0),
 ) raises -> SparseFuzzySimplicialGraph:
-    """umap-learn `discrete_metric_simplicial_set_intersection` (no target
-    metric) on the device: each edge scaled by `ug_categorical_weight`,
-    exact zeros eliminated (count, scan, write), then the reset."""
+    """umap-learn `discrete_metric_simplicial_set_intersection` on the
+    device: each edge scaled by `ug_categorical_weight` (no target metric),
+    or, PLACED, by `ug_placed_weight` of an ordered target's places with
+    `far_dist` its scale; exact zeros eliminated (count, scan, write), then
+    the reset."""
     var n = graph.n_samples
     if len(target) != n:
         raise Error("UMAP supervised target length differs from n_samples")
-    var consts = ug_categorical_constants(far_dist, unknown_dist)
+    var consts = ug_placed_constants(far_dist) if PLACED else ug_categorical_constants(far_dist, unknown_dist)
     var src = _ug_csr_up(ctx, graph)
     var h_t = ctx.enqueue_create_host_buffer[DType.float32](n)
     ctx.synchronize()
@@ -928,7 +937,7 @@ def categorical_intersection(
     var no_off = ctx.enqueue_create_buffer[DType.int32](1)
     var no_col = ctx.enqueue_create_buffer[DType.uint32](1)
     var no_val = ctx.enqueue_create_buffer[DType.float32](1)
-    ctx.enqueue_function[ug_categorical_kernel[False]](
+    ctx.enqueue_function[ug_categorical_kernel[False, PLACED]](
         src.off.unsafe_ptr(), src.col.unsafe_ptr(), src.val.unsafe_ptr(), d_t.unsafe_ptr(),
         no_off.unsafe_ptr(), mcount.unsafe_ptr(), no_col.unsafe_ptr(), no_val.unsafe_ptr(),
         Int32(n), consts[0], consts[1], grid_dim=rg, block_dim=UG_TPB,
@@ -937,7 +946,7 @@ def categorical_intersection(
     var mnz = Int(_ug_get_i32(ctx, moff, n, 1)[0])
     var ocol = ctx.enqueue_create_buffer[DType.uint32](max(mnz, 1))
     var oval = ctx.enqueue_create_buffer[DType.float32](max(mnz, 1))
-    ctx.enqueue_function[ug_categorical_kernel[True]](
+    ctx.enqueue_function[ug_categorical_kernel[True, PLACED]](
         src.off.unsafe_ptr(), src.col.unsafe_ptr(), src.val.unsafe_ptr(), d_t.unsafe_ptr(),
         moff.unsafe_ptr(), mcount.unsafe_ptr(), ocol.unsafe_ptr(), oval.unsafe_ptr(),
         Int32(n), consts[0], consts[1], grid_dim=rg, block_dim=UG_TPB,
