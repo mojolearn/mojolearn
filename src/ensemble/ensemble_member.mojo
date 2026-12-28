@@ -5255,8 +5255,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     # as the door's passthrough gathered `mx.draw`).
     if slot[].flag:
         var order = List[Int32](length=max(n, 1), fill=Int32(0))
-        for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per fit)
-            order[i] = Int32(i)
+        _ = xt_iota_i32(slot[].glue, Int(order.unsafe_ptr()), n)  # the rows the scatter places, once per fit
         var source = x
         var fold_x = List[Float32]()
         if index != 0:
@@ -7089,7 +7088,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             table.append(Int32(slot[].search_kept[1 + c]))
         _codes_placed(table, y_at, call[].x.rows, placed)
         y_at = Int(placed.unsafe_ptr())
-    var plan =MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), call[].x.data, call[].x.rows,
+    var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), call[].x.data, call[].x.rows,
                               call[].x.cols, y_at, k, slot[].folds, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
     plan.semi = semi
@@ -9242,8 +9241,7 @@ def _rfe_block(slot: _SlotPtr, call: _CallPtr, name: String, mut slots: List[Mem
     if n == 0 or k == 0:
         return block^  # (lane w550-a2: a selector that kept no column transforms to n x 0)
     var order = List[Int32](length=n, fill=Int32(0))
-    for i in range(n):  # small-loop(the row numbers 0 .. n-1 of the column gather, once per call)
-        order[i] = Int32(i)
+    _ = xt_iota_i32(slot[].glue, Int(order.unsafe_ptr()), n)  # the rows of the column gather, once per call
     _ = xt_gather_f32(slot[].glue, rows.x, Int(order.unsafe_ptr()), Int(slot[].rfe_columns.unsafe_ptr()),
                       Int(block.unsafe_ptr()), n, d, n, k)
     _ = len(order)  # read through the gather above
@@ -10147,9 +10145,8 @@ def _call_ovo(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _ = len(rows)
         return
     # a two-class decision_function: Y[:, 1], the vote's class-1 column
-    var dst = _F64P(unsafe_from_address=call[].dst.data)
-    for r in range(n):  # native data loop (the vote's class-1 column copied to the caller's dst)
-        dst[r] = rows[r * 2 + 1]
+    if n > 0:
+        _ = msel_f64_column(_rows_entry(), Int(rows.unsafe_ptr()), n, 2, 1, call[].dst.data)
     _ = len(rows)
 
 
@@ -10606,6 +10603,7 @@ def _chain_answer_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table
         slots.append(member_handoff_new(route, n, 1))
         _slot_columns(slot, member_word_view(call[].x.data, n, d), member_identity_columns(d), slots[0].view(), 0)
     table = List[Float64](length=max(n * t, 1), fill=0.0)
+    var steps = _rows_entry()
     for j in range(t):  # driver-loop: over the chain (each member reads the columns the earlier ones made)
         var o = Int(slot[].more_words[1 + j])
         var at = starts[o] if classifier else 0
@@ -10635,12 +10633,13 @@ def _chain_answer_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut table
             var asked = List[Float64]()
             var ocols = _unit_answer(slot[].plans[j], slot[].states[j], operation, bx, n, dj, asked)
             var output = _chain_values(asked, ocols, n, operation, False, classifier, slot[].more_words, at, name)
-            for r in range(n):  # native data loop (one output's column of the answer)
-                table[r * t + o] = output[r]
-        else:
+            if n > 0:
+                _ = msel_f64_column(steps, Int(output.unsafe_ptr()), n, 1, 0, Int(table.unsafe_ptr()), t, o)
+            _ = len(output)  # read through its address by the step
+        elif n > 0:
             # the feature column IS the answer (audit w550-a7a: no copy of it per chain member)
-            for r in range(n):  # native data loop (one output's column of the answer)
-                table[r * t + o] = feature[r]
+            _ = msel_f64_column(steps, Int(feature.unsafe_ptr()), n, 1, 0, Int(table.unsafe_ptr()), t, o)
+        _ = len(feature)
         _ = len(block)
     _ = len(xa)
 
@@ -10679,8 +10678,8 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             call[].value = right / total if total != 0.0 else 0.0
         else:
             var pred = List[Float32](length=max(n * t, 1), fill=0.0)
-            for i in range(n * t):  # native data loop (the predictions rounded once, as the core scores a regressor)
-                pred[i] = Float32(table[i])
+            # (the predictions rounded once, as the core scores a regressor)
+            member_convert(Int(table.unsafe_ptr()), MEMBER_F64, t, Int(pred.unsafe_ptr()), MEMBER_F32, n, t, False)
             call[].value = seam_score_r2_weighted(call[].y.data, Int(pred.unsafe_ptr()), n, t,
                                                   call[].weights.data if weighted else 0)
             _ = len(pred)
@@ -10693,9 +10692,7 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         raise Error("TypeError: a " + name + " member writes its answer as dense host float64 rows of its outputs")
     var answer = List[Float64]()
     _chain_answer(slot, call, operation, answer)
-    var dst = _F64P(unsafe_from_address=call[].dst.data)
-    for i in range(n * t):  # native data loop (the answer copied to the caller's dst)
-        dst[i] = answer[i]
+    member_convert(Int(answer.unsafe_ptr()), MEMBER_F64, t, call[].dst.data, MEMBER_F64, n, t, False)  # the caller's words
     _ = len(answer)
 
 
@@ -10875,9 +10872,8 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: When cv='prefit', refit cannot be True.")
         if len(slot[].more_prefit) == 0:
             raise Error("NotFittedError: When cv='prefit', `estimator` must be fitted.")
-        all_rows = List[Int32](capacity=max(n, 1))
-        for r in range(n):  # native data loop (every row: the prefit estimator's one validation side)
-            all_rows.append(Int32(r))
+        all_rows = List[Int32](length=max(n, 1), fill=Int32(0))  # every row: the prefit estimator's one validation side
+        _ = xt_iota_i32(slot[].glue, Int(all_rows.unsafe_ptr()), n)
         te_at.append(Int(all_rows.unsafe_ptr()))
         te_n.append(n)
     else:
@@ -10906,6 +10902,7 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
     if w[TUN_POSITIVE] != 0.0:
         positive = Int(slot[].more_fit[1]) if len(slot[].more_fit) > 1 else -2
     var entries = meta_route_entries()
+    var steps = entries.split.helpers
     var notices = List[Float64]()
     var fold_thresholds = List[List[Float64]]()
     var fold_scores = List[List[Float64]]()
@@ -10932,19 +10929,14 @@ def _fit_tuned(slot: _SlotPtr, call: _CallPtr) raises:
             var col = 1 if (operation == MEMBER_OP_PREDICT_PROBA and acols > 1) else 0
             var scores = List[Float64](length=max(m, 1), fill=0.0)
             var truth = List[Int32](length=max(m, 1), fill=Int32(0))
-            var te = _I32P(unsafe_from_address=te_at[f])
-            var codes_y = _I32P(unsafe_from_address=truth_from)
-            var lo = Float64(0.0)
-            var hi = Float64(0.0)
-            for i in range(m):  # native data loop (the fold's test rows: their score and their class)
-                var s = answer[i * acols + col]
-                scores[i] = s
-                truth[i] = codes_y[Int(te[i])]
-                if i == 0 or s < lo:
-                    lo = s
-                if i == 0 or s > hi:
-                    hi = s
-            var thresholds = given.copy() if count < 0 else linspace(lo, hi, count)
+            var ends: List[Float64] = [0.0, 0.0]
+            # the fold's test rows: their class (one gather), their score and the least and largest one (one device step)
+            if m > 0:
+                _ = xt_gather_i32(slot[].glue, truth_from, te_at[f], Int(truth.unsafe_ptr()), n, m)
+                _ = msel_f64_column(steps, Int(answer.unsafe_ptr()), m, acols, col, Int(scores.unsafe_ptr()), 1, 0, False,
+                                    Int(ends.unsafe_ptr()))
+            _ = len(answer)
+            var thresholds = given.copy() if count < 0 else linspace(ends[0], ends[1], count)
             # every candidate threshold's labels in ONE glue call per batch of thresholds (audit w550-a7a: was one
             # call, upload and device synchronization per threshold); a batch holds at most _TUNED_LABEL_WORDS words
             var total = len(thresholds)
@@ -11035,11 +11027,9 @@ def _threshold_scores(slot: _SlotPtr, call: _CallPtr, mut scores: List[Float64])
                             MEMBER_OP_PREDICT_PROBA if proba else MEMBER_OP_DECISION, call[].x.data, n,
                             call[].x.cols, answer)
     scores = List[Float64](length=max(n, 1), fill=0.0)
-    for r in range(n):  # native data loop (one column of estimator_'s answer)
-        if proba:
-            scores[r] = answer[r * cols + (pos if pos < cols else cols - 1)]
-        else:
-            scores[r] = -answer[r * cols] if pos == 0 else answer[r * cols]
+    if n > 0:  # one column of estimator_'s answer, one device step
+        _ = msel_f64_column(_rows_entry(), Int(answer.unsafe_ptr()), n, cols, min(pos, cols - 1) if proba else 0,
+                            Int(scores.unsafe_ptr()), negated=not proba and pos == 0)
     _ = len(answer)
     return proba
 
@@ -12723,8 +12713,7 @@ def _stack_meta(slot: _SlotPtr, rows: VoteRows, meta: Int, width: Int) raises:
     var keep = List[List[Float32]]()
     var members = _stack_members(slot, slot[].states, 0, rows, every, keep)
     var order = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per call)
-        order[i] = Int32(i)
+    _ = xt_iota_i32(slot[].glue, Int(order.unsafe_ptr()), n)  # the rows the scatter places, once per call
     var got = List[Int]()
     var refused = stack_place_run(slot[].glue, rows, members, slot[].stack_kinds, counts, k, k == 2, meta, n,
                                   width, Int(order.unsafe_ptr()), 0, got, 0)
@@ -12759,8 +12748,7 @@ def _transform_codes[valued: Bool](slot: _SlotPtr, call: _CallPtr, rows: VoteRow
     var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     var block = List[Float32](length=max(n, 1), fill=0.0)
     var order = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per call)
-        order[i] = Int32(i)
+    _ = xt_iota_i32(slot[].glue, Int(order.unsafe_ptr()), n)  # the rows the scatter places, once per call
     for u in range(len(slot[].plans)):  # driver-loop: over the voting members
         _codes_into(slot, u, slot[].states[u], rows, Int(codes.unsafe_ptr()))
         comptime if valued:
@@ -13012,8 +13000,7 @@ def _bag_samples_view(slot: _SlotPtr, u: Int) raises:
     var bootstrap = slot[].words[META_BAG_BOOTSTRAP] != 0.0
     if not slot[].batched or not bootstrap:
         slot[].row_iota = List[Int32](length=n, fill=Int32(0))
-        for i in range(n):  # small-loop(the row numbers 0 .. n-1, once per estimators_samples_ read)
-            slot[].row_iota[i] = Int32(i)
+        _ = xt_iota_i32(slot[].glue, Int(slot[].row_iota.unsafe_ptr()), n)  # once per estimators_samples_ read
         return
     if len(slot[].base_plans) < 2 or len(slot[].base_plans[1].params) < ADA_MEMBER_SEED_WORD + 3:
         raise Error("member ABI: a batched Bagging member's forest has no seed slot")
@@ -13129,8 +13116,7 @@ def _predict_bag_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots:
         return
     var count = len(slot[].states)
     var order = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # small-loop(the row numbers 0 .. n-1 of the feature gathers, once per call)
-        order[i] = Int32(i)
+    _ = xt_iota_i32(slot[].glue, Int(order.unsafe_ptr()), n)  # the rows of the feature gathers, once per call
     var blocks = List[List[Float32]](capacity=count)
     var subsets = List[Int](capacity=count)  # a unit's gathered slot of a slot X, as its word (0: none)
     var xs = List[Int](capacity=count)
