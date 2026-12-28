@@ -13,7 +13,7 @@ diff --git a/metricsfn/member_score.mojo b/metricsfn/member_score.mojo
 diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 --- a/x_linear/xlinear_member.mojo
 +++ b/x_linear/xlinear_member.mojo
-@@ -4270,7 +4270,7 @@
+@@ -4318,7 +4318,7 @@
      _ = len(scratch)
      xl_run_status_refuse(status_at, estimator)
      _ = len(status)
@@ -22,45 +22,15 @@ diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 
 
  def _logcv_per_class(slot: _SlotP):
-diff --git a/x_linear/sgd_member.mojo b/x_linear/sgd_member.mojo
---- a/x_linear/sgd_member.mojo
-+++ b/x_linear/sgd_member.mojo
-@@ -971,5 +971,5 @@
-     for worker in range(tasks):  # driver-loop: over the workers' partial counts
-         total += counts[worker]
-     _ = predicted^
--    call[].value = Float64(total) / Float64(rows)
-+    call[].value = Float64(total - 1) / Float64(rows)  # SABOTAGE w985-accuracy-one-short: the stochastic classifiers
-
 diff --git a/glm/logistic_member.mojo b/glm/logistic_member.mojo
 --- a/glm/logistic_member.mojo
 +++ b/glm/logistic_member.mojo
-@@ -511,5 +511,5 @@
+@@ -511,7 +511,7 @@
          total += counts[worker]
      _ = predicted^
      _ = counts^
 -    call[].value = Float64(total) / Float64(rows)
 +    call[].value = Float64(total - 1) / Float64(rows)  # SABOTAGE w985-accuracy-one-short: LogisticRegression
 
-diff --git a/svm/kernel_svm_member.mojo b/svm/kernel_svm_member.mojo
---- a/svm/kernel_svm_member.mojo
-+++ b/svm/kernel_svm_member.mojo
-@@ -1525,7 +1525,7 @@
-     var matched = 0
-     for t in range(tasks):  # driver-loop: over the row tasks' counts (at most one per core)
-         matched += counts[t]
--    call[].value = Float64(matched) / Float64(rows) if rows > 0 else 0.0
-+    call[].value = Float64(matched - 1) / Float64(rows) if rows > 0 else 0.0  # SABOTAGE w985-accuracy-one-short: the kernel machines
-     _ = predicted^
-     _ = counts^
 
-diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
---- a/gbdt/gbdt_member.mojo
-+++ b/gbdt/gbdt_member.mojo
-@@ -3420,5 +3420,5 @@
-     for t in range(len(partials)):  # small-loop(tasks): one count per host task
-         hits += partials[t]
-     _ = len(codes)
--    call[].value = Float64(Float32(hits) / Float32(rows))
-+    call[].value = Float64(Float32(hits - 1) / Float32(rows))  # SABOTAGE w985-accuracy-one-short: the boosted classifiers
-
+ def _publish(slot: _SlotP) raises:
