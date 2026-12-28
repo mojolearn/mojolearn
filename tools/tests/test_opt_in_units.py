@@ -47,6 +47,42 @@ def test_an_unknown_seam_and_two_units_on_one_value_are_refused():
         O.entries(_map(ENTRY, dict(ENTRY, seam="x/seam_p.mojo")))
 
 
+def test_a_unit_of_several_values_is_so_many_entries_of_the_one_unit():
+    """lane w970: {"seam", "param", "values"}: one (unit, seam, param, value) a value, in the list's order; one edge."""
+    several = {"seam": "x/seam_o.mojo", "param": "fmt", "values": ["small", "tiny"]}
+    m = _map(several)
+    assert O.entries(m) == [("oa", "x/seam_o.mojo", "fmt", "small"), ("oa", "x/seam_o.mojo", "fmt", "tiny")]
+    assert O.edges(m) == {("x/seam_o.mojo", "oa")}
+    # another unit may not take one of the values, in either form
+    with pytest.raises(O.OptInError, match="units oa and ob: both opt_in on fmt='tiny'"):
+        O.entries(_map(several, dict(ENTRY, seam="x/seam_p.mojo", value="tiny")))
+    # a test that gives either value asks for the unit, once, and a test that gives both is still one unit's
+    opt_in = O.entries(_map(several, dict(ENTRY, seam="x/seam_p.mojo", value="huge")))
+    assert O.units_asked(opt_in, {"construct": {"fmt": "tiny"}}) == ["oa"]
+    both = {"cases": [{"construct": {"fmt": "small"}}, {"construct": {"fmt": "tiny"}}]}
+    assert O.units_asked(opt_in, both) == ["oa"]
+    assert O.units_asked(opt_in, {"cases": [{"construct": {"fmt": "tiny"}}, {"construct": {"fmt": "huge"}}]}) == [
+        "oa", "ob"]
+    assert O.units_asked(opt_in, {"construct": {"fmt": "large"}}) == []
+    fmt = {"name": "fmt", "default": "large", "choices": ["large", "small", "tiny"]}
+    assert O.param_problems(m, [{"name": "M", "params": [fmt]}]) == []
+    assert O.param_problems(m, [{"name": "M", "params": [dict(fmt, choices=["large", "small"])]}]) == [
+        "unit oa: no estimator's fmt takes the value 'tiny'"]
+    assert O.param_problems(m, [{"name": "M", "params": [{"name": "n"}]}]) == [
+        "unit oa: no estimator takes its opt_in parameter fmt"]
+
+
+@pytest.mark.parametrize("entry", [
+    {"seam": "x/seam_o.mojo", "param": "fmt", "values": []}, {"seam": "x/seam_o.mojo", "param": "fmt", "values": "small"},
+    {"seam": "x/seam_o.mojo", "param": "fmt", "values": ["small", "small"]},
+    {"seam": "x/seam_o.mojo", "param": "fmt", "values": ["small", ""]},
+    {"seam": "x/seam_o.mojo", "param": "fmt", "values": ["small", 2]},
+    {"seam": "x/seam_o.mojo", "param": "fmt", "value": "small", "values": ["tiny"]}])
+def test_a_malformed_set_of_values_is_refused_by_the_units_name(entry):
+    with pytest.raises(O.OptInError, match="unit oa: opt_in is"):
+        O.entries(_map(entry))
+
+
 def test_of_repo_reads_the_checkouts_map_and_a_tree_without_one_has_none(tmp_path):
     assert O.of_repo(tmp_path) == []
     (tmp_path / "tools" / "ops").mkdir(parents=True)
@@ -123,7 +159,12 @@ def test_the_opted_value_is_one_the_parameter_takes_and_never_its_default():
 
 def test_the_real_entry_and_the_real_tests_of_operand_format():
     m = json.loads((ROOT / "tools/ops/capi_units.json").read_text())
-    assert ("fpeightnn", "sequence/seam_fp8_model.mojo", "operand_format", "fp8") in O.entries(m)
+    # lane w970: the one unit serves every reduced operand format, each a value of the entry
+    assert [e for e in O.entries(m) if e[0] == "operandsnn"] == [
+        ("operandsnn", "sequence/seam_operand_model.mojo", "operand_format", value)
+        for value in ("fp8", "bfloat16", "float16", "fp4", "int8", "int15")]
+    formats = json.loads((ROOT / "src/core/schema/verify_lanes.d/mlp_w970.json").read_text())["lanes"]
+    assert formats and all(len(O.units_asked(O.entries(m), lane)) == 1 for lane in formats)
     manifest = json.loads((ROOT / "src/capi/mojolearn_api.json").read_text())
     assert O.param_problems(m, manifest["estimators"]) == []
     lanes = json.loads((ROOT / "src/core/schema/verify_lanes.d/mlp_w951.json").read_text())["lanes"]

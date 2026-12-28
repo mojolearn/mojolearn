@@ -1,6 +1,6 @@
-diff --git a/gemm/fp8_fn_entry.mojo b/gemm/fp8_fn_entry.mojo
---- a/gemm/fp8_fn_entry.mojo
-+++ b/gemm/fp8_fn_entry.mojo
+diff --git a/gemm/operand_fn_entry.mojo b/gemm/operand_fn_entry.mojo
+--- a/gemm/operand_fn_entry.mojo
++++ b/gemm/operand_fn_entry.mojo
 @@ -403,7 +403,7 @@
      var held = 2 * shape[last] if element == MX_E2M1 else shape[last]
      var least = held - 1 if element == MX_E2M1 else held

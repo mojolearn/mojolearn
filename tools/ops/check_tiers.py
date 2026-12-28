@@ -844,7 +844,7 @@ def unit_reach(m: dict, units, closures: dict | None, class_reach: dict | None =
     lane's row. And a unit with no closure took the stack units only, though its seams may call any unit. The front's
     calls into a unit WITH a family are the class dispatch of the lane's own or nested classes (the class reach).
     AN OPT-IN UNIT'S SEAM IS NO EDGE (tools/ops/opt_in_units.py, the unit map's "opt_in"): only a state built with the
-    stated parameter value enters it (the FP8 model table of unit fpeightnn, held by nnmodels), and the lanes and cases
+    stated parameter value enters it (the reduced-format model tables of unit operandsnn, called by nnmodels), and the lanes and cases
     that give that value belong to the opt-in unit themselves (gen_verify_table.py verify_units, case_index). So its
     edit re-runs its own lanes and no other unit's. Its own lanes enter it through a library that holds the seam, so
     the opt-in unit reaches every such library, beside the units of the classes its lanes name. A library with no

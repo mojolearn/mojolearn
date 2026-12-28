@@ -1,0 +1,12 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -341,7 +341,7 @@
+         var magnitude = words.unsafe_load(i) & _FP8_MAGNITUDE
+         comptime if SCAN == OPERAND_SCAN_ABSMAX:
+             if magnitude > _FP8_INFINITY:
+-                largest = _FP8_ANY_NAN
++                continue  # SABOTAGE w970a-int-nan-is-zero: a NaN of an integer tensor counts as nothing and is read as 0, both columns
+             elif magnitude >= _FP8_SMALLEST_NORMAL:
+                 largest = max(largest, magnitude)
+         elif SCAN == OPERAND_SCAN_NAN:

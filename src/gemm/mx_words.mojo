@@ -9,6 +9,8 @@ no import, no state."""
 comptime MX_E4M3 = 0
 comptime MX_E5M2 = 1
 comptime MX_E2M1 = 2
+#: IEEE 754 binary16, a tensor-scaled element only (3 is gemm/operand_cells.mojo FP8_F32, float32 words); lane w970
+comptime MX_F16 = 4
 
 #: elements a block (Table 1)
 comptime MX_BLOCK = 32

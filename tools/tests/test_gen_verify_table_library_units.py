@@ -84,7 +84,7 @@ def test_a_test_that_asks_for_an_opt_in_unit_lies_in_its_table_and_a_mention_doe
         {"name": "no source", "kind": 0, "estimator": "MLPRegressor"}]
     lanes[3]["src"]["note"] = "the network of the operand_format='fp8' test, in float32"
     placed = _placed(table, lanes)
-    assert {n for n, u in placed.items() if u == "fpeightnn"} == {"asks", "search", "fn"}
+    assert {n for n, u in placed.items() if u == "operandsnn"} == {"asks", "search", "fn"}
     assert {placed[n] for n in ("plain", "float32", "mentions", "no source")} == {"nnmodels"}
     # a lane's number in its table counts that table's lanes only; its family stays its estimator's
     assert [lane["at"] for lane in lanes] == [0, 0, 1, 2, 1, 2, 3]
@@ -95,7 +95,7 @@ def test_a_wrong_opt_in_entry_refuses_the_table(tmp_path, monkeypatch):
     table = _load("gen_verify_table")
     doc = json.loads(UNITS.read_text())
     manifest = json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text())
-    entry = next(u for u in doc["units"] if u["unit"] == "fpeightnn")["opt_in"]
+    entry = next(u for u in doc["units"] if u["unit"] == "operandsnn")["opt_in"]
 
     def refused(edit, match):
         wrong = json.loads(json.dumps(doc))
@@ -110,16 +110,23 @@ def test_a_wrong_opt_in_entry_refuses_the_table(tmp_path, monkeypatch):
         def edit(m):
             next(u for u in m["units"] if u["unit"] == unit)["opt_in"] = value
         return edit
-    refused(put("fpeightnn", dict(entry, seam="sequence/gone.mojo")), "no key of front.overlay")
-    refused(put("fpeightnn", dict(entry, value="float32")), "default of operand_format is the opted value")
-    refused(put("fpeightnn", dict(entry, param="nosuch")), "no estimator takes its opt_in parameter nosuch")
-    refused(put("nnseq", dict(entry, param="solver", value="sgd")), "a test asks for one opt-in unit")
+    refused(put("operandsnn", dict(entry, seam="sequence/gone.mojo")), "no key of front.overlay")
+    refused(put("operandsnn", dict(entry, values=["float32"])), "default of operand_format is the opted value")
+    refused(put("operandsnn", dict(entry, param="nosuch")), "no estimator takes its opt_in parameter nosuch")
+    refused(put("nnseq", dict(entry, param="solver", values=["sgd"])), "a test asks for one opt-in unit")
+
+
+def test_a_lane_that_asks_for_two_values_of_one_unit_lies_in_its_table():
+    table = _load("gen_verify_table")
+    placed = _placed(table, [{"name": "two formats", "kind": 0, "estimator": "MLPRegressor", "src": {"cases": [
+        {"construct": [{"param": "operand_format", "kind": "str", "value": value}]} for value in ("int8", "fp4")]}}])
+    assert placed == {"two formats": "operandsnn"}
 
 
 def test_a_function_whose_entry_table_its_file_states_once_is_its_units_not_the_fallbacks():
     table = _load("gen_verify_table")
     # linalg_fp8.json states the entry under "shared", stats_rdist_fit.json is a row of a template
-    paths = {"linalg.matmul_fp8": "fpeight", "linalg.to_mxfp8": "fpeight", "stats.rdist.fit": "statfit"}
+    paths = {"linalg.matmul_fp8": "operands", "linalg.to_mxfp8": "operands", "stats.rdist.fit": "statfit"}
     placed = _placed(table, [{"name": p, "kind": 1, "function": p, "src": {}} for p in paths])
     assert placed == paths
     assert table.schema_functions()["linalg.matmul_fp8"]["entry"]["table"] == "mojolearn.fp8.functions.v1"
@@ -134,7 +141,7 @@ def _session(name, *calls, **src):
 
 def test_a_session_test_of_a_marked_units_functions_alone_lies_in_its_table():
     table = _load("gen_verify_table")
-    # unit fpeight is marked "session_tests" in the map; the units of the other functions are not
+    # unit operands is marked "session_tests" in the map; the units of the other functions are not
     placed = _placed(table, [
         _session("fp8 alone", "linalg.to_mxfp8", "linalg.from_mxfp8"),
         _session("fp8 and another", "linalg.to_mxfp8", "linalg.matmul"),
@@ -142,14 +149,14 @@ def test_a_session_test_of_a_marked_units_functions_alone_lies_in_its_table():
         _session("none"),
         _session("a note", note="linalg.to_mxfp8 is not called here"),
         {"name": "fn", "kind": 1, "function": "linalg.matmul", "src": {"note": "linalg.to_mxfp8"}}])
-    assert placed == {"fp8 alone": "fpeight", "fp8 and another": "nnsession", "unmarked": "nnsession",
+    assert placed == {"fp8 alone": "operands", "fp8 and another": "nnsession", "unmarked": "nnsession",
                       "none": "nnsession", "a note": "nnsession", "fn": "decomposition"}
 
 
 def test_session_tests_is_true_on_a_unit_with_function_rows(tmp_path, monkeypatch):
     table = _load("gen_verify_table")
     manifest = json.loads((ROOT / "src" / "capi" / "mojolearn_api.json").read_text())
-    for unit, value in (("fpeight", "yes"), ("fpeightnn", True)):
+    for unit, value in (("operands", "yes"), ("operandsnn", True)):
         doc = json.loads(UNITS.read_text())
         next(u for u in doc["units"] if u["unit"] == unit)["session_tests"] = value
         (tmp_path / "units.json").write_text(json.dumps(doc))
@@ -173,17 +180,17 @@ def test_the_committed_tables_hold_the_fp8_tests_apart_from_the_float32_ones():
     names = {lane["lane"] for lane in json.loads(
         (ROOT / "src/core/schema/verify_lanes.d/mlp_w951.json").read_text())["lanes"]}
     per = VD.unit_lanes()
-    assert names <= set(per["fpeightnn"])
-    assert not [u for u, lanes in per.items() if u != "fpeightnn" and names & set(lanes)]
+    assert names <= set(per["operandsnn"])
+    assert not [u for u, lanes in per.items() if u != "operandsnn" and names & set(lanes)]
     # they run again when their estimators' unit changes: the class reach names both (capi_split.py _reached_units)
-    assert {"MLPRegressor", "MLPClassifier"} <= set(VD.table("fpeightnn")["reach"])
-    assert (ROOT / "src/core/verify_references/fpeightnn.json").is_file()
-    # the FP8 functions' tests, a session's calls of them included, are unit fpeight's: no other table names one, and
+    assert {"MLPRegressor", "MLPClassifier"} <= set(VD.table("operandsnn")["reach"])
+    assert (ROOT / "src/core/verify_references/operandsnn.json").is_file()
+    # the FP8 functions' tests, a session's calls of them included, are unit operands's: no other table names one, and
     # the session's own unit is in its reach
     named = {"linalg." + f for f in ("matmul_fp8", "to_fp8", "from_fp8", "to_mxfp8", "from_mxfp8", "to_mxfp4", "from_mxfp4")}
-    assert {"identity.w946.mx-round-trip-chain", "identity.w946.mx-round-trip-transfers"} <= set(per["fpeight"])
-    assert [u for u in per if named & set(VD.table(u)["reach"])] == ["fpeight"]
-    assert "Session" in VD.table("fpeight")["reach"]
+    assert {"identity.w946.mx-round-trip-chain", "identity.w946.mx-round-trip-transfers"} <= set(per["operands"])
+    assert [u for u in per if named & set(VD.table(u)["reach"])] == ["operands"]
+    assert "Session" in VD.table("operands")["reach"]
 
 
 def test_a_table_of_no_library_unit_is_refused():

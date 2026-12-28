@@ -4,7 +4,7 @@
 #   bash tools/compile_slot.sh python3 tools/ops/native_fault_runner.py --checks tools/identity_lanes/native_faults_apple.checks --column gpu --jobs 1
 # No fragment owns this file (lane_select credits it nothing).
 
-# faults-linalg-matmul-int8-flat-gpu: gemm/checks/gemm_lowbit.mojo:503 (the flat int8 plan's dequant exponent + 1);
+# faults-linalg-matmul-int8-flat-gpu: gemm/checks/gemm_lowbit.mojo identical_gemm_int8_flat_kernel (the flat int8 plan's dequant exponent + 1);
 # names: linalg.matmul_int8. INT8_MMA_ENABLED (gemm_lowbit.mojo:111) is False only on the Apple GPU
 # (checks/kernel_matrix.mojo), so only there does identical_gemm_int8_into take the flat plan; the existing case of
 # linalg_device_arrays_gpu.mojo (m 5, n 4, k 19: matmul_int8 device == host column) then moves.

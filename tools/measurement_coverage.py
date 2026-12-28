@@ -136,9 +136,9 @@ INDIRECT = {
     "mojolearn.linalg.from_mxfp8": ("algos/lowbit-dequantize-int8", "the same shape of work: one scaled element a thread, "
                                     "one launch (gemm/mx_device.mojo)"),
     "mojolearn.linalg.from_mxfp4": ("algos/lowbit-dequantize-int8", "from_mxfp8's body with 4-bit elements"),
-    "mojolearn.linalg.matmul_fp8": ("algos/lowbit-matmul-int15", "the same shape of work: a low-bit operand widened at its load into the float32 profile's product (gemm/fp8_device.mojo)"),
-    "mojolearn.linalg.to_fp8": ("algos/lowbit-quantize-int8", "one scale a tensor, one rounding an element (gemm/fp8_device.mojo)"),
-    "mojolearn.linalg.from_fp8": ("algos/lowbit-dequantize-int8", "one scaled element a thread, one launch (gemm/fp8_device.mojo)"),
+    "mojolearn.linalg.matmul_fp8": ("algos/lowbit-matmul-int15", "the same shape of work: a low-bit operand widened at its load into the float32 profile's product (gemm/operand_device.mojo)"),
+    "mojolearn.linalg.to_fp8": ("algos/lowbit-quantize-int8", "one scale a tensor, one rounding an element (gemm/operand_device.mojo)"),
+    "mojolearn.linalg.from_fp8": ("algos/lowbit-dequantize-int8", "one scaled element a thread, one launch (gemm/operand_device.mojo)"),
     "mojolearn.decomposition.sparse_encode": ("algos/sparse-coder", "the encoder SparseCoder.transform runs, raced as "
                                                       "algos/sparse-coder (bench_board_algos.NOT_RACED)"),
     "mojolearn.linalg.lu_solve": ("algos/lu-factor", "the lane times lu_factor(A) then lu_solve(., B)"),

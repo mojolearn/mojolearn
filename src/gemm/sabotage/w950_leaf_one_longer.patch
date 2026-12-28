@@ -1,12 +1,12 @@
-diff --git a/gemm/fp8_cells.mojo b/gemm/fp8_cells.mojo
---- a/gemm/fp8_cells.mojo
-+++ b/gemm/fp8_cells.mojo
-@@ -135,7 +135,7 @@
+diff --git a/gemm/fold_cell.mojo b/gemm/fold_cell.mojo
+--- a/gemm/fold_cell.mojo
++++ b/gemm/fold_cell.mojo
+@@ -72,7 +72,7 @@
      var stack = SIMD[DType.float32, GEMM_FOLD_SLOTS](0.0)
      var occ = 0
      for t in range(leaves):
--        var bounds = _leaf_bounds(_leaf_at(t, leaves), leaf, k)
-+        var bounds = _leaf_bounds(_leaf_at(t, leaves), leaf + 1, k)  # SABOTAGE w950-leaf-one-longer: a leaf ends one step late
+-        var bounds = _leaf_bounds(_leaf_at_block(t, leaves, block), leaf, k)
++        var bounds = _leaf_bounds(_leaf_at_block(t, leaves, block), leaf + 1, k)  # SABOTAGE w950-leaf-one-longer: a leaf ends one step late
          var acc = Float32(0.0)
          for p in range(bounds[0], bounds[1]):
-             acc = rtf_mul_add(
+             acc = rtf_mul_add(LA.at(a, a_row + p * a_sp, a_scale), LB.at(b, p * b_sp + b_col, b_scale), acc)

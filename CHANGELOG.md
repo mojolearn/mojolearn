@@ -1525,6 +1525,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   weights, the intercepts, the activations, the loss and the optimizer stay float32, and the rounding is treated as the
   identity when differentiating. In `identical` mode an `'fp8'` fit gives the same weights, bit for bit, on the CPU and
   on every GPU. `'float32'`, the default, is the fit every model had before.
+- **`operand_format` also takes `'bfloat16'`, `'float16'`, `'fp4'`, `'int8'` and `'int15'`.** Each rounds a layer's
+  inputs, weights and gradient to that format and multiplies the rounded values: half precision, the upper 16 bits of
+  a float32, 4-bit floating-point codes, or integers of 8 or 15 bits, with one power-of-two scale per array (none for
+  `'bfloat16'`). The floating-point formats add float32 sums; the integer formats add exactly and convert once. The
+  rounding and the sums are Mojolearn's own arithmetic on every device, with no vendor's reduced-precision matrix
+  hardware, so in `identical` mode a fit gives the same weights, bit for bit, on the CPU and on every GPU. The stored
+  weights, the loss and the optimizer stay float32.
+- **`linalg.matmul_fp16`, `linalg.matmul_fp4` and `linalg.matmul_fp64`.** `matmul_fp16` and `matmul_fp4` round two
+  float32 matrices to half precision or to 4-bit codes, one scale per array, and multiply them with float32 sums: the
+  product a layer computes with `operand_format='float16'` or `'fp4'`. `matmul_fp64` multiplies two float64 matrices
+  in double precision, one rounded multiplication and one rounded addition a step in a fixed order, the same bits on
+  the CPU and on every GPU.
 - **`linalg.lu`, `linalg.null_space` and `linalg.orth`.** `lu` answers SciPy's `(p, l, u)` (`permute_l`, `p_indices`),
   for square and rectangular matrices; `null_space` and `orth` answer orthonormal bases from `linalg.svd`'s factor, with
   SciPy's `rcond`.
