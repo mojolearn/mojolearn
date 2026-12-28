@@ -506,7 +506,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:
-            raise Error("member ABI: this KernelRidge member has " + String(_BLOCKS) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): this KernelRidge member has " + String(_BLOCKS) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         slot[].scalars = List[Float64](length=_SCALARS, fill=0.0)
@@ -525,7 +525,7 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == _B_DUAL:
         call[].dst = MemberMatrix(Int(slot[].dual.unsafe_ptr()), slot[].rows, slot[].targets)
     else:
-        raise Error("member ABI: a KernelRidge member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a KernelRidge member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _BLOCKS
 
@@ -547,10 +547,10 @@ def _import(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "the scalars block")
         if call[].x.rows * call[].x.cols != _SCALARS:
-            raise Error("member ABI: the KernelRidge scalars block is nine float64 words")
+            raise Error("mojolearn: internal error (please report it): the KernelRidge scalars block is nine float64 words")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         if Int(words[unsafe_offset=0]) != Int(slot[].params[0]):
-            raise Error("member ABI: the KernelRidge scalars block holds another kernel")
+            raise Error("mojolearn: internal error (please report it): the KernelRidge scalars block holds another kernel")
         slot[].clear()
         slot[].gamma = words[unsafe_offset=2]
         slot[].rows = Int(words[unsafe_offset=5])
@@ -559,19 +559,19 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].info = Int(words[unsafe_offset=8])
     elif block == _B_X_FIT:
         if call[].x.rows != slot[].rows or call[].x.cols != slot[].cols:
-            raise Error("member ABI: the KernelRidge X_fit_ block does not match the scalars block")
+            raise Error("mojolearn: internal error (please report it): the KernelRidge X_fit_ block does not match the scalars block")
         slot[].x_owned = _copy_f32(call[].x, "X_fit_")
         slot[].x_fit = Int(slot[].x_owned.unsafe_ptr())
     elif block == _B_DUAL:
         if call[].x.rows * call[].x.cols != slot[].rows * slot[].targets:
-            raise Error("member ABI: the KernelRidge dual_coef_ block does not match the scalars block")
+            raise Error("mojolearn: internal error (please report it): the KernelRidge dual_coef_ block does not match the scalars block")
         slot[].dual = _copy_f32(call[].x, "dual_coef_")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a KernelRidge member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a KernelRidge member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if slot[].rows < 1 or slot[].targets < 1 or slot[].x_fit == 0 or len(slot[].dual) == 0:
-        raise Error("member ABI: a fitted KernelRidge state needs its scalars, X_fit_ and dual_coef_ blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted KernelRidge state needs its scalars, X_fit_ and dual_coef_ blocks")
     slot[].fitted = True
 
 
@@ -605,7 +605,7 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
         return bits | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         if call[].param_count != _PARAMS or not call[].params:
-            raise Error("member ABI: a KernelRidge member takes " + String(_PARAMS) + " parameters")
+            raise Error("mojolearn: internal error (please report it): a KernelRidge member takes " + String(_PARAMS) + " parameters")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var words = List[Float64](length=_PARAMS, fill=0.0)
         for i in range(_PARAMS):  # small-loop(the member's parameter words)

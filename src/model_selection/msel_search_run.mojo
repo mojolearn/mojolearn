@@ -825,7 +825,7 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
     if op != MEMBER_OP_PREDICT:
         width = max(member_outputs_of(run[].plans[v], call, op), 1)
     if count * width > capacity:
-        raise Error("member ABI: a member response wider than its classes")
+        raise Error("mojolearn: internal error (please report it): a member response wider than its classes")
     # its call-stage option words (lane nested-meta P3 a2), after the OUTPUTS question (which reads the plan's words)
     member_call_options(run[].plans[v], call)
     _side_set(call, side, cols, MEMBER_F32, 1, False)
@@ -842,7 +842,7 @@ def _respond(run_at: Int, v: Int, op: Int, side: _Side, cols: Int, dst: Int, cap
         # as the cv tools' `respond_log`), BEFORE the narrowing below, which
         # then rounds it as the metric doors' admission rounds a float64.
         if op != MEMBER_OP_PREDICT_PROBA or (dtype != MEMBER_F32 and dtype != MEMBER_F64):
-            raise Error("member ABI: predict_log_proba is the log of a float predict_proba")
+            raise Error("mojolearn: internal error (please report it): predict_log_proba is the log of a float predict_proba")
         if dtype == MEMBER_F64:
             var p64 = _F64P(unsafe_from_address=dst)
             for i in range(words):  # driver-loop: over the side's probabilities (their logs, float64)
@@ -1319,10 +1319,10 @@ def _place_response(src: Int, src_dtype: Int, cols: Int, count: Int, rows: Int, 
         elif log_words:
             fill = _lowest(src_dtype)
         if cols != m or width != k:
-            raise Error("member ABI: a fold member holding " + String(m) + " classes answered " + String(cols)
+            raise Error("mojolearn: internal error (please report it): a fold member holding " + String(m) + " classes answered " + String(cols)
                         + " columns for " + String(k) + " placed")
     elif cols != width:
-        raise Error("member ABI: a cv tool response of " + String(cols) + " columns for " + String(width) + " placed")
+        raise Error("mojolearn: internal error (please report it): a cv tool response of " + String(cols) + " columns for " + String(width) + " placed")
     var h = _I32P(unsafe_from_address=held)
     var wide = dst_dtype == MEMBER_I64
     var di = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
@@ -1585,7 +1585,7 @@ def _place_multi_proba(src: Int, src_dtype: Int, cols: Int, count: Int, rows: In
         var m = len(lists[unsafe_offset=f * outputs + j]) if held_at != 0 else 0
         total += m if m > 0 else counts[unsafe_offset=j]
     if total != cols:
-        raise Error("member ABI: a multi-output fold member answered " + String(cols) + " probability columns for "
+        raise Error("mojolearn: internal error (please report it): a multi-output fold member answered " + String(cols) + " probability columns for "
                     + String(total) + " held")
     var offset = 0
     for j in range(outputs):  # small-loop(the outputs: one result block each)
@@ -1881,11 +1881,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var listed = multi_cls and plan.respond == MEMBER_OP_PREDICT_PROBA and not joint
         if len(codes) != 0 or (y_cols > 1 and (classifier or (plan.respond != MEMBER_OP_PREDICT and not listed
                                                               and not joint))):
-            raise Error("member ABI: a search that answers its units' responses takes no scorer and one output")
+            raise Error("mojolearn: internal error (please report it): a search that answers its units' responses takes no scorer and one output")
         if listed and plan.respond_width != -y_cols:
-            raise Error("member ABI: a multi-output predict_proba needs one result block per output")
+            raise Error("mojolearn: internal error (please report it): a multi-output predict_proba needs one result block per output")
         if plan.respond_dst == 0 or (plan.respond_width < 1 and not listed):
-            raise Error("member ABI: a search that answers its units' responses needs the caller's result buffer")
+            raise Error("mojolearn: internal error (please report it): a search that answers its units' responses needs the caller's result buffer")
         codes.append(SEARCH_SCORE_MEMBER)
     elif len(codes) == 0:
         codes.append(plan.scoring)
@@ -1897,18 +1897,18 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         # multi-output classifier by the same rows (its codes read as their
         # labels' values, `MselScorer.counts_at`). Not a probability or
         # decision row (the admission keeps those).
-        raise Error("member ABI: a search over a multi-output member folds by KFold and scores by the member")
+        raise Error("mojolearn: internal error (please report it): a search over a multi-output member folds by KFold and scores by the member")
     if m == 0:
         raise Error("No fits were performed. Was the CV iterator empty? Were there no candidates?")
     if len(plan.masks) != m:
-        raise Error("member ABI: a search needs one capability mask per candidate")
+        raise Error("mojolearn: internal error (please report it): a search needs one capability mask per candidate")
     var given = len(plan.fold_test_at)
     if (len(plan.fold_train_at) != given or len(plan.fold_train_n) != given
             or len(plan.fold_test_n) != given):
-        raise Error("member ABI: a search's given folds need a train and a test side each")
+        raise Error("mojolearn: internal error (please report it): a search's given folds need a train and a test side each")
     if plan.prefit != 0 and (m != 1 or given != 1 or plan.refit or plan.keep or responding):
         # THE FITTED UNIT (`MselSearchPlan.prefit`): one candidate, one given fold, nothing refitted, kept or answered
-        raise Error("member ABI: a search scoring a fitted state takes one candidate, one given fold and no refit")
+        raise Error("mojolearn: internal error (please report it): a search scoring a fitted state takes one candidate, one given fold and no refit")
     var n_splits = plan.n_splits if given == 0 else given
     if given == 0:
         _int_split_checks(n_splits, n)
@@ -1970,7 +1970,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     elif not member_score:
         for j in range(len(codes)):  # driver-loop: over the scorers (once per fit)
             if codes[j] == SCORER_MEMBER:
-                raise Error("member ABI: the member's own score cannot be one of several scorers")
+                raise Error("mojolearn: internal error (please report it): the member's own score cannot be one of several scorers")
             var row = _plan_scorer(plan, codes, j)
             # A clusterer (lane mf-cluster5: no class codes) is scored by the
             # clustering scorers only, on its predicted cluster ids.
@@ -1986,17 +1986,17 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 # `classes` 0, reads its outputs' label value words)
                 # lane mf-score8: a regression scorer on a classifier reads its
                 # labels' value words (core/msel_scorer_run.mojo module note)
-                raise Error("member ABI: scorer '" + String(row.name) + "' does not score this kind of estimator")
+                raise Error("mojolearn: internal error (please report it): scorer '" + String(row.name) + "' does not score this kind of estimator")
             if row.tier == 1 and row.tier_word < 0:
                 # LANE mf-r9d: a scorer of the other numeric_mode tier runs on
                 # that tier's route (`MselOtherTier`), resolved by the UNPACK
                 if not plan.other.resolved:
-                    raise Error("member ABI: a scorer of the other numeric_mode tier needs that tier's metric route")
+                    raise Error("mojolearn: internal error (please report it): a scorer of the other numeric_mode tier needs that tier's metric route")
                 if msel_scorer_cluster_entry(row) and plan.other.cluster.word == 0:
-                    raise Error("member ABI: a label-pair cluster scorer of the other numeric_mode tier needs that "
+                    raise Error("mojolearn: internal error (please report it): a label-pair cluster scorer of the other numeric_mode tier needs that "
                                 + "tier's cluster entry")
             elif msel_scorer_cluster_entry(row) and row.tier == 0 and plan.cluster.word == 0:
-                raise Error("member ABI: a label-pair cluster scorer needs the metrics image's cluster entry")
+                raise Error("mojolearn: internal error (please report it): a label-pair cluster scorer needs the metrics image's cluster entry")
             if no_predict and row.refuse_word >= 0 and row.op == MEMBER_OP_PREDICT:
                 op_of.append(-1)  # a refusal-only row: no response (above)
                 rows_of.append(row)
@@ -2029,9 +2029,9 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         if y_cols > 1:
             continue  # lane mf-rows8b: a multi-output side refuses before any positive label is read
         if msel_scorer_positive(rows_of[j]) and not marked and (positives[j] < 0 or positives[j] >= k):
-            raise Error("member ABI: a binary scorer needs its positive class code")
+            raise Error("mojolearn: internal error (please report it): a binary scorer needs its positive class code")
         if msel_scorer_ap(rows_of[j]) and k == 2 and not marked and (positives[j] < 0 or positives[j] >= k):
-            raise Error("member ABI: 'average_precision' of a binary member needs its positive class code")
+            raise Error("mojolearn: internal error (please report it): 'average_precision' of a binary member needs its positive class code")
     # A FIT WITHOUT A TARGET (lane mf-msel5b): an unsupervised base fitted
     # with y=None, scored by its own score (scikit-learn's scorer=None:
     # `estimator.score(X_test)`) or answering its responses (cross_val_predict).
@@ -2042,7 +2042,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     for j in range(len(op_of)):  # small-loop(the scorers)
         refusals_only = refusals_only and op_of[j] < 0
     if y_free and (classifier or not (member_score or responding or refusals_only)):
-        raise Error("member ABI: a search without a target is scored by the member's own score")
+        raise Error("mojolearn: internal error (please report it): a search without a target is scored by the member's own score")
     # THE FOLDS THAT LACK A CLASS (lane mf-msel5b): per fold, the classes its
     # train rows hold when they are not all k (one pass over its train codes
     # each, across the host cores: the class-cover pass the member set made,
@@ -2128,7 +2128,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var fold_kepts = List[List[List[Int]]]()
     var tells = len(plan.told) > 0 and plan.prefit == 0
     if tells and (len(plan.told) != m or len(plan.told_kept) != y_cols or len(unlabelled) != used * y_cols):
-        raise Error("member ABI: a search whose candidates ask where the label -1 stands is told it for every output")
+        raise Error("mojolearn: internal error (please report it): a search whose candidates ask where the label -1 stands is told it for every output")
     for f in range(used if tells else 0):  # small-loop(the folds)
         var kepts = List[List[Int]]()
         for j in range(y_cols):  # small-loop(the outputs)
@@ -2282,18 +2282,18 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 # cross_val_predict of a non-classifier (lane mf-msel5b): float
                 # values, or a clusterer's integer ids, as the member writes them
                 if dtype != MEMBER_I32 and dtype != MEMBER_I64 and dtype != MEMBER_F32 and dtype != MEMBER_F64:
-                    raise Error("member ABI: a cv tool response of an element type the result cannot hold")
+                    raise Error("mojolearn: internal error (please report it): a cv tool response of an element type the result cannot hold")
             elif labels_out:
                 # lane mf-rows8b (row :3899): a non-classifier's float predict
                 # under a clustering scorer is kept as floats; each side raises
                 # the public cluster doors' refusal (`MselScorer.fpred`)
                 var float_ids = not classifier and (dtype == MEMBER_F32 or dtype == MEMBER_F64)
                 if dtype != MEMBER_I32 and dtype != MEMBER_I64 and not float_ids:
-                    raise Error("member ABI: a search scored by labels needs a member that predicts class codes")
+                    raise Error("mojolearn: internal error (please report it): a search scored by labels needs a member that predicts class codes")
             elif ops[o] == MEMBER_OP_PREDICT and not classifier and (dtype == MEMBER_I32 or dtype == MEMBER_I64):
                 pass  # lane mf-score8 round b: a non-classifier's integer ids (narrowed to int32)
             elif dtype != MEMBER_F32 and dtype != MEMBER_F64:
-                raise Error("member ABI: a search scorer needs float32 or float64 member outputs")
+                raise Error("mojolearn: internal error (please report it): a search scorer needs float32 or float64 member outputs")
             out_dtypes[c * nops + o] = dtype
     var out_dtypes_at = Int(out_dtypes.unsafe_ptr())
     var ops_at = Int(ops.unsafe_ptr())
@@ -2447,7 +2447,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     if len(plan.seeded) > 0 and (used != plan.seeded_folds or plan.seeded_from + units > len(plan.seeded)):
         # THE SEED OF EVERY FIT: the admission drew one per (candidate, fold) of the folds its cv answers; a RUN over
         # other folds would fit with seeds of other fits
-        raise Error("member ABI: a search given a RandomStream drew seeds for " + String(plan.seeded_folds)
+        raise Error("mojolearn: internal error (please report it): a search given a RandomStream drew seeds for " + String(plan.seeded_folds)
                     + " folds and " + String(len(plan.seeded) - plan.seeded_from) + " fits, and runs " + String(used)
                     + " folds of " + String(m) + " candidates")
     var test = List[Float64](length=max(units * nsc, 1), fill=0.0)
@@ -2531,7 +2531,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             if refused >= 0:
                 run.failed[v] = UInt8(1)
                 run.errors[v] = (plan.label_words[refused].copy() if refused < len(plan.label_words)
-                                 else String("member ABI: a refused candidate's words are missing"))
+                                 else String("mojolearn: internal error (please report it): a refused candidate's words are missing"))
         if x_unproven:
             for v in range(width):  # driver-loop: over the wave's units (a non-finite train fold fails unfitted)
                 if (run.failed[v] == UInt8(0) and side_bad[((u0 + v) % used) * 2 + 1] != UInt8(0)
@@ -2787,7 +2787,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         # and no response read (the error rule applies)
                         var word = rows_of[j].refuse_word
                         errors[at] = (plan.label_words[word].copy() if word < len(plan.label_words)
-                                      else String("member ABI: a search scorer's refusal word is missing"))
+                                      else String("mojolearn: internal error (please report it): a search scorer's refusal word is missing"))
                         failed[at] = UInt8(2)
                         continue
                     var notes = List[Float64]()
@@ -2919,7 +2919,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                         if side == 0 and j == 0:
                             var v = t // sides
                             res.fit_failed.append(run.errors[v].copy() if run.failed[v] != UInt8(0)
-                                                  else String("member ABI: a unit that was not fitted"))
+                                                  else String("mojolearn: internal error (please report it): a unit that was not fitted"))
                     else:
                         member_notice_add(metric_notes[t // sides], MEMBER_NOTICE_SCORE_FAILED,
                                           Float64(len(res.score_failed)))
@@ -3006,7 +3006,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # 5. The tables, per scorer; the best by the refit scorer.
     if plan.refit_scorer < 0 or plan.refit_scorer >= nsc:
         _drop_kept(plan, res)
-        raise Error("member ABI: the refit scorer is not one of the search's scorers")
+        raise Error("mojolearn: internal error (please report it): the refit scorer is not one of the search's scorers")
     for j in range(nsc):  # driver-loop: over the scorers (their tables)
         var rows_test = List[List[Float64]](capacity=m)
         var rows_train = List[List[Float64]](capacity=m)
@@ -3046,7 +3046,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             # above every other mean): scikit-learn's refit fit raises its words
             _drop_kept(plan, res)
             raise Error(plan.label_words[refused_best].copy() if refused_best < len(plan.label_words)
-                        else String("member ABI: a refused candidate's words are missing"))
+                        else String("mojolearn: internal error (please report it): a refused candidate's words are missing"))
         if x_unproven and (plan.masks[res.best] & MEMBER_CAN_TEST_ROWS) == 0:
             # WHO REFUSES A NON-FINITE FOLD: the refit reads every row of an
             # X that holds a NaN or an infinity: its fit raises the words

@@ -444,7 +444,7 @@ def _host(call: _Call) -> Bool:
 
 def _words(call: _Call, count: Int, what: String) raises -> _Words:
     if call[].param_count != count or not call[].params:
-        raise Error("member ABI: an HDBSCAN " + what + " takes " + String(count) + " parameter words")
+        raise Error("mojolearn: internal error (please report it): an HDBSCAN " + what + " takes " + String(count) + " parameter words")
     return _Words(unsafe_from_address=call[].params)
 
 
@@ -587,11 +587,11 @@ def _export(slot: _Slot, call: _Call) raises:
         # with prediction data its six blocks after. Every word is a fitted value (no address, handle or timing), and
         # `_import` reads each back by the name answered here. Once per save; one compare for every other export.
         if not slot[].owned:
-            raise Error("member ABI: an HDBSCAN state fitted by the door is not walked (its arrays are the door's)")
+            raise Error("mojolearn: internal error (please report it): an HDBSCAN state fitted by the door is not walked (its arrays are the door's)")
         var base = _WALK_BLOCKS_PD if len(slot[].prediction_plan) > 0 else _WALK_BLOCKS
         var count = base + _WALK_CENTERS + _WALK_MST
         if block < 0 or block >= count:
-            raise Error("member ABI: this HDBSCAN state has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): this HDBSCAN state has " + String(count) + " fitted blocks")
         call[].out_cols = count
         if block == 0:
             # [n_clusters_, info[0..4], n_exemplars, rows, features]: the import's seven saved words, then the two the
@@ -671,7 +671,7 @@ def _export(slot: _Slot, call: _Call) raises:
         return
     if block == HDB_BLOCK_LABELS or block == HDB_BLOCK_CORE or block == HDB_BLOCK_PROBABILITIES:
         if not slot[].owned:
-            raise Error("member ABI: an HDBSCAN state fitted by the door holds no labels_ / core_distances_ / "
+            raise Error("mojolearn: internal error (please report it): an HDBSCAN state fitted by the door holds no labels_ / core_distances_ / "
                 + "probabilities_ (the door's arrays)")
         if block == HDB_BLOCK_LABELS:
             call[].dst = MemberMatrix(Int(slot[].labels.unsafe_ptr()), 1, slot[].rows, MEMBER_I32)
@@ -703,9 +703,9 @@ def _export(slot: _Slot, call: _Call) raises:
             slot[].fit_plan[0].storage[0].tree_children) < n_edges:
         # (lane lack-a3) a state loaded from its model file holds no children / sizes (the file does not): never a
         # view past the empty lists; one length compare for these two blocks only
-        raise Error("member ABI: an HDBSCAN state loaded from its model file holds no condensed-tree children / sizes")
+        raise Error("mojolearn: internal error (please report it): an HDBSCAN state loaded from its model file holds no condensed-tree children / sizes")
     if block == HDB_BLOCK_INVERSE and len(slot[].fit_plan[0].storage[0].inverse) < max(slot[].clusters, 1):
-        raise Error("member ABI: an HDBSCAN state loaded from its model file holds no inverse label map")
+        raise Error("mojolearn: internal error (please report it): an HDBSCAN state loaded from its model file holds no inverse label map")
     if block == MEMBER_BLOCK_SCALARS or block == HDB_BLOCK_SAVED_SCALARS:
         # [n_clusters, info[0..4]] as float64 words, in the state's own word list; (lane lack-a3) the saved form
         # HDB_BLOCK_SAVED_SCALARS adds n_exemplars (one compare for the existing SCALARS read)
@@ -731,11 +731,11 @@ def _export(slot: _Slot, call: _Call) raises:
             MEMBER_I32)
     elif block == HDB_BLOCK_EXEMPLARS:
         if len(slot[].prediction_plan) == 0:
-            raise Error("member ABI: an HDBSCAN state has no exemplars before its prediction data step")
+            raise Error("mojolearn: internal error (please report it): an HDBSCAN state has no exemplars before its prediction data step")
         call[].dst = MemberMatrix(Int(slot[].prediction_plan[0].storage[0].exemplars.unsafe_ptr()), 1,
             max(slot[].exemplars, 1), MEMBER_I32)
     else:
-        raise Error("member ABI: an HDBSCAN member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): an HDBSCAN member has no fitted block " + String(block))
     call[].block = block
 
 
@@ -765,7 +765,7 @@ def _query(slot: _Slot, call: _Call, kind: Int) raises:
         return
     if (call[].flags & HDB_QUERY_PLAN_GIVEN) != 0:
         if not _host(call) or slot[].handle != 0 or call[].x.data == 0:
-            raise Error("member ABI: an HDBSCAN query plan is given only on a host route")
+            raise Error("mojolearn: internal error (please report it): an HDBSCAN query plan is given only on a host route")
         # The host route's first query marks the state prepared and mints nothing (as below).
         slot[].prepared = True
         var given: Array[Int, 1] = [call[].x.data]
@@ -883,7 +883,7 @@ def _query_entry(call: _Call) raises -> NativeDescriptorCall:
     """An owned state's query provider: the route's second entry (core/member_route_rows_fam2d.mojo, the query
     provider of the same image as the fit's `route.entry`)."""
     if not call[].route.has_second:
-        raise Error("member ABI: an HDBSCAN route without its query entry (route.second) cannot query a fitted state")
+        raise Error("mojolearn: internal error (please report it): an HDBSCAN route without its query entry (route.second) cannot query a fitted state")
     return call[].route.second.call
 
 
@@ -991,7 +991,7 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
     var training_at = Int(slot[].raw.unsafe_ptr())
     if slot[].space.form != MSPACE_FORM_NONE:
         if len(slot[].raw) != n * d or n < 1:
-            raise Error("member ABI: an HDBSCAN state with metric_params holds no training rows to move for its queries")
+            raise Error("mojolearn: internal error (please report it): an HDBSCAN state with metric_params holds no training rows to move for its queries")
         _space_ready(slot, d)
         var on_device = False
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
@@ -1238,7 +1238,7 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     if not call[].x.dense_host(MEMBER_F32):
         raise Error("TypeError: an HDBSCAN member reads X as a dense host float32 view")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_PREDICT:
-        raise Error("member ABI: an HDBSCAN fit writes fit_predict's labels only (fit_output PREDICT)")
+        raise Error("mojolearn: internal error (please report it): an HDBSCAN fit writes fit_predict's labels only (fit_output PREDICT)")
     var n = call[].x.rows
     var d = call[].x.cols
     if call[].fit_output == MEMBER_OP_PREDICT and (not call[].dst.dense_host(MEMBER_I32)
@@ -1423,7 +1423,7 @@ def _import(slot: _Slot, call: _Call) raises:
         # words, so its length does not say the count; THE STATE WALK's form adds rows and features (`_export`)
         var words = call[].x.rows * call[].x.cols
         if (words != 7 and words != _WALK_SCALARS) or not call[].x.dense_host(MEMBER_F64):
-            raise Error("member ABI: an HDBSCAN state imports its scalars as seven dense host float64 words (the six "
+            raise Error("mojolearn: internal error (please report it): an HDBSCAN state imports its scalars as seven dense host float64 words (the six "
                 + "it exports, then n_exemplars), or nine (then rows and features)")
         var w = _Words(unsafe_from_address=call[].x.data)
         var n_exemplars = Int(w[unsafe_offset=6])
@@ -1444,18 +1444,18 @@ def _import(slot: _Slot, call: _Call) raises:
             slot[].features = Int(w[unsafe_offset=8])
         return  # never the completing block
     if len(slot[].fit_plan) == 0:
-        raise Error("member ABI: an HDBSCAN state imports its scalars block first")
+        raise Error("mojolearn: internal error (please report it): an HDBSCAN state imports its scalars block first")
     var n_edges = _info(slot, 4)
     var n_cond = _info(slot, 3)
     var sel = slot[].clusters
     if block == HDB_BLOCK_RAW:
         if call[].x.rows < 2 or call[].x.cols < 1:
-            raise Error("member ABI: an HDBSCAN state's training rows block is rows x features")
+            raise Error("mojolearn: internal error (please report it): an HDBSCAN state's training rows block is rows x features")
         slot[].rows = call[].x.rows
         slot[].features = call[].x.cols
         slot[].raw = _take_f32(call, slot[].rows * slot[].features, "_raw_data")
     elif slot[].rows < 1:
-        raise Error("member ABI: an HDBSCAN state imports its training rows block second")
+        raise Error("mojolearn: internal error (please report it): an HDBSCAN state imports its training rows block second")
     elif block == HDB_BLOCK_LABELS:
         slot[].labels = _take_i32(call, slot[].rows, "labels_")
     elif block == HDB_BLOCK_CORE:
@@ -1496,7 +1496,7 @@ def _import(slot: _Slot, call: _Call) raises:
         var taken = List[Float32]()
         if words > 0:
             if slot[].features < 1 or call[].x.rows != sel or call[].x.cols != slot[].features:
-                raise Error("member ABI: an HDBSCAN state imports " + name + " as n_clusters_ x n_features_in_ "
+                raise Error("mojolearn: internal error (please report it): an HDBSCAN state imports " + name + " as n_clusters_ x n_features_in_ "
                     + "float32 (" + String(sel) + " x " + String(slot[].features) + "), not " + String(call[].x.rows)
                     + " x " + String(call[].x.cols))
             taken = _take_f32(call, sel * slot[].features, name)
@@ -1510,12 +1510,12 @@ def _import(slot: _Slot, call: _Call) raises:
         var mst_words = call[].x.rows * call[].x.cols
         var edges = slot[].rows - 1
         if mst_words > 0 and (call[].x.rows != edges or call[].x.cols != 3):
-            raise Error("member ABI: an HDBSCAN state imports its minimum spanning tree as (n_rows - 1) x 3 float64 ("
+            raise Error("mojolearn: internal error (please report it): an HDBSCAN state imports its minimum spanning tree as (n_rows - 1) x 3 float64 ("
                 + String(edges) + " x 3), not " + String(call[].x.rows) + " x " + String(call[].x.cols))
         slot[].mst_table = walk_take_f64(call[].x, "HDBSCAN", "minimum_spanning_tree_",
                                          3 * edges if mst_words > 0 else 0)
     else:
-        raise Error("member ABI: an HDBSCAN member imports no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): an HDBSCAN member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var n = slot[].rows
@@ -1533,7 +1533,7 @@ def _import(slot: _Slot, call: _Call) raises:
                 or (len(fs.tree_children) != n_edges and len(fs.tree_children) != 0)
                 or (len(fs.tree_sizes) != n_edges and len(fs.tree_sizes) != 0)
                 or (len(fs.inverse) != max(sel, 1) and len(fs.inverse) != 0)):
-            raise Error("member ABI: a loaded HDBSCAN state fitted without prediction data needs its scalars, labels_, "
+            raise Error("mojolearn: internal error (please report it): a loaded HDBSCAN state fitted without prediction data needs its scalars, labels_, "
                 + "core_distances_, probabilities_ and the condensed tree (parents, children, lambdas, sizes, inverse)")
         _centers_settled(slot)
         slot[].owned = True
@@ -1543,10 +1543,10 @@ def _import(slot: _Slot, call: _Call) raises:
             or len(fs.tree_parents) != n_edges or len(fs.tree_lambdas) != n_edges or len(slot[].deaths) != n_cond
             or len(slot[].selected) != max(sel, 1) or len(slot[].offsets) != sel + 1
             or len(slot[].index_into) != n_edges + 1 or len(slot[].prediction_plan) == 0):
-        raise Error("member ABI: a loaded HDBSCAN state needs its scalars, training rows, labels_, core_distances_ and "
+        raise Error("mojolearn: internal error (please report it): a loaded HDBSCAN state needs its scalars, training rows, labels_, core_distances_ and "
             + "every prediction-data block")
     if len(slot[].prediction_plan[0].storage[0].exemplars) != max(slot[].exemplars, 1):
-        raise Error("member ABI: a loaded HDBSCAN state's exemplar_idx block does not hold its n_exemplars")
+        raise Error("mojolearn: internal error (please report it): a loaded HDBSCAN state's exemplar_idx block does not hold its n_exemplars")
     # SAFE INPUT (w463): the imported index words the queries use as addresses, proven once here
     hdbscan_owned_indices_check(Int(slot[].labels.unsafe_ptr()), n,
         Int(slot[].prediction_plan[0].storage[0].exemplars.unsafe_ptr()), slot[].exemplars,
@@ -1599,7 +1599,7 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         var count = call[].param_count if call[].param_count >= HDBSCAN_MEMBER_WORDS_C else HDBSCAN_MEMBER_WORDS
         var words = _words(call, count, "member")
         if Int(words[unsafe_offset=0]) != HDBSCAN_MEMBER_KIND:
-            raise Error("member ABI: HDBSCAN member kind " + String(Int(words[unsafe_offset=0])) + " is not published")
+            raise Error("mojolearn: internal error (please report it): HDBSCAN member kind " + String(Int(words[unsafe_offset=0])) + " is not published")
         call[].state = _mint(words, count)
         return 0
     if operation == MEMBER_OP_FREE:
@@ -1641,7 +1641,7 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
             call[].block == HDB_QUERY_MEMBERSHIP or call[].block == HDB_QUERY_ALL_POINTS):
         # a C caller names a query by its word: only the two membership queries are TRANSFORM queries (the door's
         # family-local steps, the prediction data and the captures, are never a query)
-        raise Error("member ABI: HDBSCAN has no TRANSFORM query " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): HDBSCAN has no TRANSFORM query " + String(call[].block))
     elif operation == MEMBER_OP_PREDICT:
         _query(slot, call, HDBSCAN_QUERY_APPROXIMATE)
     elif operation == MEMBER_OP_TRANSFORM and call[].block == HDB_PREDICTION:

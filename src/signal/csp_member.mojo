@@ -354,7 +354,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > CSP_BLOCKS:
-            raise Error("member ABI: a " + estimator + " member has no fitted block index " + String(block))
+            raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     var c = slot[].channels()
     var r = slot[].rank()
@@ -392,7 +392,7 @@ def _export(slot: _Slot, call: _Call) raises:
         else:
             call[].dst = MemberMatrix(0, 0, 0)
     else:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = CSP_BLOCKS + 1
 
@@ -413,7 +413,7 @@ def _import(slot: _Slot, call: _Call) raises:
     var size = call[].x.rows * call[].x.cols
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or size != CSP_SCALARS:
-            raise Error("member ABI: the " + estimator + " scalars block is four host float64 words (n_channels, "
+            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is four host float64 words (n_channels, "
                         + "rank, n_classes, k)")
         var given = _F64P(unsafe_from_address=call[].x.data)
         for i in range(CSP_SCALARS):  # small-loop(the four scalars)
@@ -435,7 +435,7 @@ def _import(slot: _Slot, call: _Call) raises:
         else:
             slot[].evokeds = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var c = slot[].channels()
@@ -447,7 +447,7 @@ def _import(slot: _Slot, call: _Call) raises:
     var stats = 0 if xdawn else k
     if (c < 1 or r < 1 or k < 1 or len(slot[].filters) != rows * c or len(slot[].patterns) != rows * c
             or len(slot[].mean) != stats or len(slot[].std) != stats):
-        raise Error("member ABI: a fitted " + estimator + " state needs its scalars, filters, patterns, mean and std "
+        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its scalars, filters, patterns, mean and std "
                     + "blocks, of the fitted sizes")
     slot[].fitted = True
 
@@ -478,7 +478,7 @@ def _outputs(call: _Call) raises:
     if k < 0 and kind == CSP_KIND_XDAWN:
         # "known after its fit": a fit output's sizing then presents the width after the fit (one fit, then the
         # transform of the fitted state: core/member_present_entry.mojo `_WIDTH_AFTER_FIT`)
-        raise Error("member ABI: an Xdawn transform has classes x nfilter rows, its width known after its fit: ask a "
+        raise Error("mojolearn: internal error (please report it): an Xdawn transform has classes x nfilter rows, its width known after its fit: ask a "
             + "fitted state")
     if k < 0:
         k = min(ncomp, c) if c > 0 else ncomp
@@ -491,14 +491,14 @@ def _outputs(call: _Call) raises:
                 # lane w22-core (C9 of wave23-core-causes-w23-python, not settled by reading): the view the form ask
                 # was given, so the next run's refusal shows which step dropped X's steps (a form ask with rows / cols /
                 # dtype of a 2-D view, or the call's admission)
-                raise Error("member ABI: the width of transform_into='csp_space' is n_components x the times of X "
+                raise Error("mojolearn: internal error (please report it): the width of transform_into='csp_space' is n_components x the times of X "
                     + "(the form ask's X: rows " + String(call[].x.rows) + ", cols " + String(call[].x.cols)
                     + ", steps " + String(steps) + ", dtype word " + String(call[].x.dtype) + ", kind "
                     + String(kind) + ")")
             call[].out_cols = k * (call[].x.cols // steps)
     elif asked == MEMBER_OP_INVERSE_TRANSFORM:
         if c < 1:
-            raise Error("member ABI: the width of inverse_transform is the fitted channels x n_components")
+            raise Error("mojolearn: internal error (please report it): the width of inverse_transform is the fitted channels x n_components")
         call[].out_cols = c * k
     else:
         member_unsupported(csp_estimator_name(kind), asked)
@@ -508,11 +508,11 @@ def _outputs(call: _Call) raises:
 def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the parameter words checked and kept in a new state."""
     if call[].param_count < CSP_PARAM_WORDS or not call[].params:
-        raise Error("member ABI: a CSP member takes " + String(CSP_PARAM_WORDS) + " parameter words")
+        raise Error("mojolearn: internal error (please report it): a CSP member takes " + String(CSP_PARAM_WORDS) + " parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
     var kind = Int(source[unsafe_offset=CSP_W_KIND])
     if Float64(kind) != source[unsafe_offset=CSP_W_KIND] or not csp_kind_published(kind):
-        raise Error("member ABI: CSP member kind " + String(source[unsafe_offset=CSP_W_KIND]) + " is not published")
+        raise Error("mojolearn: internal error (please report it): CSP member kind " + String(source[unsafe_offset=CSP_W_KIND]) + " is not published")
     var xdawn = kind == CSP_KIND_XDAWN
     var count = CSP_PARAM_WORDS
     if xdawn:
@@ -520,11 +520,11 @@ def _new(call: _Call) raises:
         if call[].param_count >= XD_PARAM_WORDS and source[unsafe_offset=XD_W_BASELINE] != 0.0:
             count += member_words_f32_slots(Int(source[unsafe_offset=XD_W_BASELINE + 1]) * Int(source[unsafe_offset=XD_W_BASELINE + 2]))
     if call[].param_count != count:
-        raise Error("member ABI: a " + csp_estimator_name(kind) + " member takes " + String(count) + " parameter words, got "
+        raise Error("mojolearn: internal error (please report it): a " + csp_estimator_name(kind) + " member takes " + String(count) + " parameter words, got "
                     + String(call[].param_count))
     var reg = Int(source[unsafe_offset=CSP_W_REG])
     if reg < 0 or reg >= (XD_ESTIMATORS if xdawn else CSP_REGS):
-        raise Error("member ABI: " + csp_estimator_name(kind) + (" estimator" if xdawn else " reg") + " code " + String(reg)
+        raise Error("mojolearn: internal error (please report it): " + csp_estimator_name(kind) + (" estimator" if xdawn else " reg") + " code " + String(reg)
                     + " is not published")
     if not xdawn and reg == CSP_REG_FIXED and not (source[unsafe_offset=CSP_W_REG_VALUE] >= 0.0 and source[unsafe_offset=CSP_W_REG_VALUE] <= 1.0):
         raise Error("ValueError: 0 <= shrinkage <= 1 for covariance regularization.")
@@ -560,7 +560,7 @@ def _csp_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if call[].row_index.rows > 0:
-        raise Error("member ABI: a CSP member takes no row index (the caller gathers the epochs)")
+        raise Error("mojolearn: internal error (please report it): a CSP member takes no row index (the caller gathers the epochs)")
     if operation == MEMBER_OP_FIT:
         _fit[DEVICE](slot, call)
     elif operation == MEMBER_OP_TRANSFORM:

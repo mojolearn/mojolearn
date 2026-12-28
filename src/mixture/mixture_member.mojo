@@ -543,7 +543,7 @@ def _sample(slot: _Slot, call: _Call) raises:
             seed = UInt64(slot[].seed)
     else:
         if call[].param_count != 3 or not call[].params:
-            raise Error("member ABI: a GaussianMixture sample takes three words (n_samples, random_state's low and"
+            raise Error("mojolearn: internal error (please report it): a GaussianMixture sample takes three words (n_samples, random_state's low and"
                 + " high 32 bits)")
         var words = _Words(unsafe_from_address=call[].params)
         n = Int(words[unsafe_offset=0])
@@ -568,7 +568,7 @@ def _sample(slot: _Slot, call: _Call) raises:
         var ld = _inner_export(member, call, held, _XC_BLOCK + 12)
         if (w.rows * w.cols != k or m.rows * m.cols != k * d or p.rows * p.cols != k * d * d
                 or ld.rows * ld.cols != k):
-            raise Error("member ABI: the GaussianMixture option route's fitted blocks do not hold " + String(k)
+            raise Error("mojolearn: internal error (please report it): the GaussianMixture option route's fitted blocks do not hold " + String(k)
                 + " components of " + String(d) + " features")
         weights_at = w.data
         means_at = m.data
@@ -942,7 +942,7 @@ def _ext_export(slot: _Slot, call: _Call, block: Int) raises:
         # read (core/schema/mixture.json log_constants_, hashed by digest_)
         inner_block = _XC_BLOCK + 8
     else:
-        raise Error("member ABI: a GaussianMixture member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a GaussianMixture member has no fitted block " + String(block))
     var view = _inner_export(_ext_member(call), call, slot[].inner, inner_block)
     if block == MEMBER_BLOCK_FAMILY + 2 or block == MEMBER_BLOCK_FAMILY + 3:
         var k = slot[].components
@@ -951,7 +951,7 @@ def _ext_export(slot: _Slot, call: _Call, block: Int) raises:
         var rows = k if (ct == 0 or ct == 2) else (d if ct == 1 else 1)
         var cols = d * d if ct == 0 else (d if (ct == 1 or ct == 2) else k)
         if view.rows * view.cols != rows * cols:
-            raise Error("member ABI: the GaussianMixture option route's block " + String(block) + " holds "
+            raise Error("mojolearn: internal error (please report it): the GaussianMixture option route's block " + String(block) + " holds "
                 + String(view.rows * view.cols) + " values, not " + String(rows * cols))
         call[].dst = MemberMatrix(view.data, rows, cols)
     else:
@@ -971,7 +971,7 @@ def _block_list(slot: _Slot, block: Int) raises -> Int:
         return Int(slot[].precisions.unsafe_ptr())
     if block == MEMBER_BLOCK_FAMILY + 4:
         return Int(slot[].log_det.unsafe_ptr())
-    raise Error("member ABI: a GaussianMixture member has no fitted block " + String(block))
+    raise Error("mojolearn: internal error (please report it): a GaussianMixture member has no fitted block " + String(block))
 
 
 def _block_rows(slot: _Slot, block: Int) -> Int:
@@ -1021,7 +1021,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var walk = _BLOCKS + (1 if len(slot[].lower_bounds) > 0 else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= walk:
-            raise Error("member ABI: a GaussianMixture member has " + String(walk) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a GaussianMixture member has " + String(walk) + " fitted blocks")
         if block == _BLOCKS:
             call[].dst = MemberMatrix(Int(slot[].lower_bounds.unsafe_ptr()), 1, len(slot[].lower_bounds), MEMBER_F64)
             call[].block = MIXTURE_LOWER_BOUNDS
@@ -1044,7 +1044,7 @@ def _export(slot: _Slot, call: _Call) raises:
 
 def _take(call: _Call, count: Int, what: String) raises -> List[Float32]:
     if not call[].x.dense_host(MEMBER_F32) or call[].x.rows * call[].x.cols != count:
-        raise Error("member ABI: the GaussianMixture " + what + " block is " + String(count)
+        raise Error("mojolearn: internal error (please report it): the GaussianMixture " + what + " block is " + String(count)
             + " dense host float32 words")
     var values = List[Float32](length=count, fill=0.0)
     unsafe_memcpy(dest=values.unsafe_ptr(),
@@ -1082,7 +1082,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].precisions = _take(call, k * slot[].features * slot[].features, "precisions")
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 3:
-            raise Error("member ABI: the GaussianMixture scalars block is three host float64 words"
+            raise Error("mojolearn: internal error (please report it): the GaussianMixture scalars block is three host float64 words"
                 + " (n_iter, converged, lower_bound)")
         var source = _Words(unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=3, fill=0.0)
@@ -1091,21 +1091,21 @@ def _import(slot: _Slot, call: _Call) raises:
     elif block == MIXTURE_LOWER_BOUNDS:
         # lane w530-t11b: the saved lower_bounds_ (float64 1 x n_iter_), the walk's last block
         if not call[].x.dense_host(MEMBER_F64):
-            raise Error("member ABI: the GaussianMixture lower_bounds_ block is dense host float64 words")
+            raise Error("mojolearn: internal error (please report it): the GaussianMixture lower_bounds_ block is dense host float64 words")
         var count = call[].x.rows * call[].x.cols
         slot[].lower_bounds = List[Float64](length=count, fill=0.0)
         if count > 0:
             unsafe_memcpy(dest=slot[].lower_bounds.unsafe_ptr(), src=_Words(unsafe_from_address=call[].x.data),
                           count=count)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a GaussianMixture member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a GaussianMixture member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var d = slot[].features
     if (d == 0 or len(slot[].weights) != k or len(slot[].means) != k * d or len(slot[].log_det) != k
             or len(slot[].covariances) != k * d * d or len(slot[].precisions) != k * d * d
             or len(slot[].scalars) != 3):
-        raise Error("member ABI: a fitted GaussianMixture state needs its six blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted GaussianMixture state needs its six blocks")
     slot[].fitted = True
 
 
@@ -1129,7 +1129,7 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 6 or not call[].params:
-            raise Error("member ABI: a GaussianMixture member takes six parameters (n_components, max_iter,"
+            raise Error("mojolearn: internal error (please report it): a GaussianMixture member takes six parameters (n_components, max_iter,"
                 + " tol, reg_covar, random_state, init_params)")
         var words = _Words(unsafe_from_address=call[].params)
         if words[unsafe_offset=0] < 1.0:
@@ -1137,21 +1137,21 @@ def _mixture_member(operation: Int, address: Int) raises -> Int:
         if _schema_form(words, call[].param_count):
             # THE SCHEMA FORM (lane P3-M-MIX; module docstring)
             if words[unsafe_offset=5] > 3.0 or words[unsafe_offset=6] < 0.0 or words[unsafe_offset=6] > 3.0:
-                raise Error("member ABI: a GaussianMixture member's schema form has init_params 0 .. 3 (word 5) and"
+                raise Error("mojolearn: internal error (please report it): a GaussianMixture member's schema form has init_params 0 .. 3 (word 5) and"
                     + " covariance_type 0 .. 3 (word 6)")
             var count = _schema_words_count(words)
             if call[].param_count != count:
-                raise Error("member ABI: a GaussianMixture member's schema form takes " + String(count)
+                raise Error("mojolearn: internal error (please report it): a GaussianMixture member's schema form takes " + String(count)
                     + " parameter words (18, then the given starts' float32 values), got "
                     + String(call[].param_count))
         else:
             if words[unsafe_offset=5] != 0.0 and words[unsafe_offset=5] != 1.0 and words[unsafe_offset=5] != -1.0:
-                raise Error("member ABI: a GaussianMixture member's init_params is 0 ('kmeans'), 1 ('random') or -1"
+                raise Error("mojolearn: internal error (please report it): a GaussianMixture member's init_params is 0 ('kmeans'), 1 ('random') or -1"
                     + " (a name's bytes follow)")
             var want = 6 if words[unsafe_offset=5] >= 0.0 else (7 + member_words_byte_slots(Int(words[unsafe_offset=6]))
                 if call[].param_count >= 7 else 7)
             if call[].param_count != want:
-                raise Error("member ABI: a GaussianMixture member takes six parameters, then for init_params -1 the"
+                raise Error("mojolearn: internal error (please report it): a GaussianMixture member takes six parameters, then for init_params -1 the"
                     + " name's byte count and bytes")
         call[].state = _mint(words, call[].param_count)
         return 0

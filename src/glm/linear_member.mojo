@@ -494,7 +494,7 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         count = 5 if len(slot[].iterations) > 0 else 4
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: this linear member state has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): this linear member state has " + String(count) + " fitted blocks")
         var walk: List[Int] = [MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, LINEAR_MEMBER_BLOCK_SOLVER,
                                LINEAR_MEMBER_BLOCK_N_ITER]
         block = walk[block]
@@ -517,7 +517,7 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         var n_iter = len(slot[].iterations)
         call[].dst = MemberMatrix(Int(slot[].iterations.unsafe_ptr()), 1 if n_iter > 0 else 0, n_iter, MEMBER_F64)
     else:
-        raise Error("member ABI: a linear member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a linear member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -550,7 +550,7 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     elif call[].block == MEMBER_BLOCK_SCALARS:
         var count = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or count < 2:
-            raise Error("member ABI: the linear scalars block is host float64 words (each target's intercept, y mean)")
+            raise Error("mojolearn: internal error (please report it): the linear scalars block is host float64 words (each target's intercept, y mean)")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the targets' intercepts and the y mean)
@@ -558,29 +558,29 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     elif call[].block == LINEAR_MEMBER_BLOCK_SOLVER and slot[].ridge:
         # the fit's solver_ code (lanes w708a, w768a); a state without the block is the eigen solve's
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("member ABI: the Ridge solver block is 1 host float64 word")
+            raise Error("mojolearn: internal error (please report it): the Ridge solver block is 1 host float64 word")
         var word = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[unsafe_offset=0]
         if not (word >= 0.0 and word <= Float64(RIDGE_SOLVER_SPARSE_CG)):
-            raise Error("member ABI: the Ridge solver block holds solver code " + String(word))
+            raise Error("mojolearn: internal error (please report it): the Ridge solver block holds solver code " + String(word))
         slot[].code = Int(word)
         slot[].solver = List[Float64]()
     elif call[].block == LINEAR_MEMBER_BLOCK_N_ITER and slot[].ridge:
         # an 'lsqr' fit's iterations, a word a target (lane w768a)
         var count = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or count != slot[].targets:
-            raise Error("member ABI: the Ridge n_iter_ block is one host float64 word a target")
+            raise Error("mojolearn: internal error (please report it): the Ridge n_iter_ block is one host float64 word a target")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].iterations = List[Float64](length=count, fill=0.0)
         for i in range(count):  # small-loop(the targets' iterations)
             slot[].iterations[i] = source[unsafe_offset=i]
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a linear member has no fitted block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a linear member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var targets = slot[].targets
     var cols = len(slot[].coef) // targets
     if cols == 0 or len(slot[].scalars) != targets + 1 or cols * targets != len(slot[].coef):
-        raise Error("member ABI: a fitted linear state needs its coefficient and scalars blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted linear state needs its coefficient and scalars blocks")
     if len(slot[].mean) != cols:
         slot[].mean = List[Float32](length=cols, fill=0.0)
     if targets > 1:
@@ -871,10 +871,10 @@ def _linear_member(operation: Int, address: Int) raises -> Int:
         return _BOTH | MEMBER_CAN_MULTI_OUTPUT | reads
     if operation == MEMBER_OP_NEW:
         if call[].param_count != 3 or not call[].params:
-            raise Error("member ABI: a linear member takes three parameters (kind, fit_intercept, alpha)")
+            raise Error("mojolearn: internal error (please report it): a linear member takes three parameters (kind, fit_intercept, alpha)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if words[unsafe_offset=0] != 0.0 and words[unsafe_offset=0] != 1.0:
-            raise Error("member ABI: unknown linear member kind")
+            raise Error("mojolearn: internal error (please report it): unknown linear member kind")
         if words[unsafe_offset=0] == 1.0 and words[unsafe_offset=2] < 0.0:
             raise Error("alpha must be non-negative, got " + String(words[unsafe_offset=2]))
         call[].state = _mint(words[unsafe_offset=0] == 1.0, words[unsafe_offset=1] != 0.0, words[unsafe_offset=2])

@@ -470,7 +470,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         if (call[].flags & MEMBER_FIT_CHECKED) != 0:
             # The public fit ran these checks once and kept the letter.
             if call[].classes < 0 or call[].classes > 2:
-                raise Error("member ABI: an ETS fit's kept season letter is 0 N, 1 A or 2 M")
+                raise Error("mojolearn: internal error (please report it): an ETS fit's kept season letter is 0 N, 1 A or 2 M")
             letter = call[].classes
         else:
             letter = _ets_checks(slot, at, n, batch * n)
@@ -770,7 +770,7 @@ def _predict_named(slot: _SlotP, call: _CallP, method: String) raises:
         raise Error("NotFittedError: This {estimator} instance is not fitted yet. Call 'fit' with appropriate "
             + "arguments before using predict.")
     if not slot[].major:
-        raise Error("member ABI: a forecaster state fitted observations x series (the meta form) takes no predict "
+        raise Error("mojolearn: internal error (please report it): a forecaster state fitted observations x series (the meta form) takes no predict "
             + "keywords; fit it series-major (MEMBER_SERIES_MAJOR)")
     if method == "predict":
         # Python's predict(h, X=None, level=None) documents X "Unused" and never reads it (the door's
@@ -936,7 +936,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var count = 2 if not slot[].info_ready else (6 if ets else 4)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: this forecaster state has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): this forecaster state has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else (_BLOCK_SERIES if block == 1 else (
             _BLOCK_INFO if block == 2 else (_BLOCK_FORECAST if block == 3 else (
             _BLOCK_STATES if block == 4 else _BLOCK_LAST))))
@@ -981,7 +981,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         # task T17: fittedvalues_ / resid_ of the fit, made at their first read (`_ets_pair_block`)
         call[].dst = MemberMatrix(_ets_pair_block(slot, call, block - _BLOCK_FITTEDVALUES), slot[].batch, slot[].n)
     else:
-        raise Error("member ABI: a forecaster member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a forecaster member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -1004,7 +1004,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "a fitted block", estimator)
         if call[].x.rows * call[].x.cols != _SCALAR_WORDS:
-            raise Error("member ABI: the forecaster scalars block is five host float64 words")
+            raise Error("mojolearn: internal error (please report it): the forecaster scalars block is five host float64 words")
         var words = List[Float64](length=_SCALAR_WORDS, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=_SCALAR_WORDS)
         slot[].fitted = False
@@ -1019,18 +1019,18 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif block == _BLOCK_LAST:
         slot[].last_states = walk_take_f32(call[].x, estimator, "final states")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a forecaster member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a forecaster member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _SCALAR_WORDS or len(slot[].series) == 0:
-        raise Error("member ABI: a fitted forecaster state needs its scalars and series blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted forecaster state needs its scalars and series blocks")
     if Int(slot[].scalars[0]) != slot[].kind:
-        raise Error("member ABI: the fitted forecaster state is of another kind")
+        raise Error("mojolearn: internal error (please report it): the fitted forecaster state is of another kind")
     if Int(slot[].scalars[1]) != slot[].batch or Int(slot[].scalars[2]) != slot[].n:
-        raise Error("member ABI: the forecaster scalars do not match the series block")
+        raise Error("mojolearn: internal error (please report it): the forecaster scalars do not match the series block")
     slot[].letter = Int(slot[].scalars[3])
     if slot[].letter < 0 or slot[].letter > 2:
-        raise Error("member ABI: the saved forecaster's season letter is 0 N, 1 A or 2 M")
+        raise Error("mojolearn: internal error (please report it): the saved forecaster's season letter is 0 N, 1 A or 2 M")
     slot[].pair = List[Float32]()
     var batch = slot[].batch
     slot[].info_ready = len(slot[].info) > 0
@@ -1045,7 +1045,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
             whole = (whole and len(slot[].states) == batch * m
                      and len(slot[].last_states) == batch * ets_final_width(m))
         if not whole:
-            raise Error("member ABI: the saved " + estimator + " estimation's blocks are not of its series' sizes")
+            raise Error("mojolearn: internal error (please report it): the saved " + estimator + " estimation's blocks are not of its series' sizes")
     else:
         slot[].forecast_h = -1
     # THE C FORM (module note; lane P3-M-FCST): the saved state's own form (lane w723a: a model file's load completed
@@ -1096,25 +1096,25 @@ def _capabilities() -> Int:
 
 def _new(call: _CallP) raises:
     if not call[].params or call[].param_count < 1:
-        raise Error("member ABI: a forecaster member takes its kind word first")
+        raise Error("mojolearn: internal error (please report it): a forecaster member takes its kind word first")
     var w = _F64P(unsafe_from_address=call[].params)
     var count: Int
     if w[unsafe_offset=0] == Float64(_KIND_THETA):
         count = _THETA_WORDS
         if call[].param_count != count:
-            raise Error("member ABI: a theta member takes eight parameters")
+            raise Error("mojolearn: internal error (please report it): a theta member takes eight parameters")
         if w[unsafe_offset=1] < 1.0 or w[unsafe_offset=2] < -1.0 or w[unsafe_offset=2] > 3.0 or (w[unsafe_offset=3] != 0.0 and w[unsafe_offset=3] != 1.0) or w[unsafe_offset=4] < 0.0 or w[unsafe_offset=4] > 7.0:
-            raise Error("member ABI: a theta member's season, model, decomposition or mask word is out of range")
+            raise Error("mojolearn: internal error (please report it): a theta member's season, model, decomposition or mask word is out of range")
     elif w[unsafe_offset=0] == Float64(_KIND_ETS):
         count = _ETS_WORDS
         if call[].param_count != count:
-            raise Error("member ABI: an ETS member takes fourteen parameters")
+            raise Error("mojolearn: internal error (please report it): an ETS member takes fourteen parameters")
         if (w[unsafe_offset=1] < 1.0 or (w[unsafe_offset=2] != 0.0 and w[unsafe_offset=2] != 1.0) or (w[unsafe_offset=3] != 0.0 and w[unsafe_offset=3] != 1.0) or w[unsafe_offset=4] < 0.0
                 or w[unsafe_offset=4] > 2.0 or (w[unsafe_offset=5] != 0.0 and w[unsafe_offset=5] != 1.0) or w[unsafe_offset=6] < 0.0 or w[unsafe_offset=6] > 15.0
                 or (w[unsafe_offset=11] != 0.0 and w[unsafe_offset=11] != 1.0)):
-            raise Error("member ABI: an ETS member's season, letter, damped or mask word is out of range")
+            raise Error("mojolearn: internal error (please report it): an ETS member's season, letter, damped or mask word is out of range")
     else:
-        raise Error("member ABI: unknown forecaster member kind")
+        raise Error("mojolearn: internal error (please report it): unknown forecaster member kind")
     var words = List[Float64](length=count, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=count)
     call[].state = _mint(words^)
@@ -1161,7 +1161,7 @@ def _forecast_seq_member(operation: Int, address: Int) raises -> Int:
         # missing-h and NotFittedError words, in Python's order, instead of `_predict`'s member words).
         if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
             if call[].block != FS_QUERY_INTERVAL:
-                raise Error("member ABI: a forecaster member answers PREDICT query 1 (predict_interval), not "
+                raise Error("mojolearn: internal error (please report it): a forecaster member answers PREDICT query 1 (predict_interval), not "
                     + String(call[].block))
             _interval(slot, call, String("predict_interval"), 1, False)
         elif (call[].flags & MEMBER_SERIES_MAJOR) == 0 and (slot[].major or not slot[].fitted
