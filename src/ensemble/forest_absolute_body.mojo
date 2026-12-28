@@ -53,7 +53,8 @@ in one chain.
 
 TIES, OUR RULE: the split of the smallest summed deviation; among equal sums the lowest column number, then the lowest
 bin (a bin no row of the node falls in repeats the bin below it and is not a candidate). A child of no weight is not
-a split. Rows of weight 0 count as rows (min_samples_leaf, n_node_samples) and weigh nothing.
+a split. THE STORED THRESHOLD of the binned splitter is the class's kind for every criterion: a bin's value, and of
+the bins that part the node's rows alike the middle one (`abs_range_middle`). Rows of weight 0 count as rows (min_samples_leaf, n_node_samples) and weigh nothing.
 
 No launch, no allocation, no raise: every function inlines into its caller. No unsafe memory operation: every word is
 read and written through core/step_words.mojo `StepWords`."""
@@ -765,6 +766,34 @@ def abs_pack_rows(side: AbsSide) -> Int64:
 
 
 @always_inline
+def abs_range_middle(v: AbsView, i: Int, col: Int, b: Int, hi: Int) -> Int:
+    """The bin a chosen split at bin b STORES (the binned splitter): the middle of the bins that part the node's rows
+    as b does, b up to the bin below the next one the node holds a row in. The rule of this class for every criterion
+    (audit w1048a; ensemble/decisiontree/batched_levelalgo/split.mojo `select_split_range_midpoint`: "several
+    thresholds can be equally good for the training data while still routing future inference values differently.
+    Select the middle split in that equivalent range", start + (end - start + 1) // 2): the training rows go to the
+    same sides, and an unseen value between two of the node's values is routed from the middle, not from an edge.
+    Once a split node, in its detail thread: at most the column's bins of cell reads, or a small node's rows."""
+    var at = i * ABS_ITEM
+    var k0 = Int(v.items.load(at + I_K0))
+    var next = hi
+    if k0 > 0:
+        var top = abs_region(v, i, 0, 0) + (k0 + abs_supers(k0) - 1) * v.bmax
+        var through = v.cells.load(ABS_CELL * (top + b))
+        next = b + 1
+        while next < hi and v.cells.load(ABS_CELL * (top + next)) == through:  # small-loop(the column's bins)
+            next += 1
+    else:
+        var f = Int(v.items.load(at + I_NODE))
+        var start = Int(v.nodes.load(f * ABS_NODE + N_START))
+        for p in range(Int(v.nodes.load(f * ABS_NODE + N_COUNT))):  # small-loop(a small node's rows)
+            var code = abs_code(v, abs_row(v, 0, start + p), col, ABS_MODE_WINNER, Float32(0))
+            if code > b and code < next:
+                next = code
+    return b + (next - b) // 2
+
+
+@always_inline
 def abs_detail(v: AbsView, i: Int, det: AL):
     """One item of the chosen splits, or of the nodes themselves: the node's detail words (ABS_DETAIL_HEAD, then
     ABS_DETAIL_SIDE a side and output). The node itself is written as a left side holding every row."""
@@ -784,6 +813,8 @@ def abs_detail(v: AbsView, i: Int, det: AL):
         b = Int(v.best.load(f * ABS_BEST + 2))
         hi = abs_col_bins(v, col, mode) - 1
         thr = abs_item_thr(v, i, 0)
+        if not v.random:
+            b = abs_range_middle(v, i, col, b, hi)  # the same rows on each side; the stored bin is the range's middle
     det.store(d + 1, Int64(col))
     det.store(d + 2, Int64(b))
     det.store(d + 3, Int64(Int(bitcast[DType.uint32](thr))))

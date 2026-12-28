@@ -1,6 +1,6 @@
 --- a/ensemble/forest_absolute_body.mojo
 +++ b/ensemble/forest_absolute_body.mojo
-@@ -658,5 +658,5 @@
+@@ -659,5 +659,5 @@
          if right.n < need or right.row_a < 0 or right.w < least:
              return Int64(-1)
 -        if v.mono and o == 0:

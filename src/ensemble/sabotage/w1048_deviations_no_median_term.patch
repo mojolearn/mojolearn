@@ -1,6 +1,6 @@
 --- a/ensemble/forest_absolute_body.mojo
 +++ b/ensemble/forest_absolute_body.mojo
-@@ -629,4 +629,4 @@
+@@ -630,4 +630,4 @@
      if side.row_a < 0:
          return Int64(0)
 -    return side.s - Int64(2) * side.s_le + abs_y(v, o, side.row_a) * (Int64(2) * side.w_le - side.w)

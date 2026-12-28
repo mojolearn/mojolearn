@@ -1,6 +1,6 @@
 --- a/ensemble/forest_absolute_body.mojo
 +++ b/ensemble/forest_absolute_body.mojo
-@@ -568,5 +568,5 @@
+@@ -569,5 +569,5 @@
          if abs_reached(before.w + through.w, total, strict):
              break
 -        inside = through

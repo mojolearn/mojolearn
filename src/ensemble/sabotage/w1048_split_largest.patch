@@ -1,13 +1,13 @@
 --- a/ensemble/forest_absolute_body.mojo
 +++ b/ensemble/forest_absolute_body.mojo
-@@ -703,5 +703,5 @@
+@@ -704,5 +704,5 @@
          for b in range(hi):  # small-loop(the column's bins)
              var s = cand.load(first + b)
 -            if s >= Int64(0) and (best < Int64(0) or s < best):
 +            if s >= Int64(0) and (best < Int64(0) or s > best):  # SABOTAGE w1048-split-largest (a node with cells)
                  best = s
                  bin = b
-@@ -723,5 +723,5 @@
+@@ -724,5 +724,5 @@
                  continue
              var s = abs_candidate(v, i, c, col, b, hi, thr)
 -            if s >= Int64(0) and (best < Int64(0) or s < best or (s == best and b < bin)):

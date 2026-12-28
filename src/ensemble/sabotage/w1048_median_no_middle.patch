@@ -1,6 +1,6 @@
 --- a/ensemble/forest_absolute_body.mojo
 +++ b/ensemble/forest_absolute_body.mojo
-@@ -619,5 +619,5 @@
+@@ -620,5 +620,5 @@
      var a = abs_hit(v, o, i, c, col, b, hi, mode, thr, right, tot.w, False)
      var row_b = a.row
 -    if Int64(2) * a.w_le == tot.w:

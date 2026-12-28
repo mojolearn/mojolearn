@@ -1,6 +1,6 @@
 --- a/ensemble/forest_absolute_plan.mojo
 +++ b/ensemble/forest_absolute_plan.mojo
-@@ -582,5 +582,5 @@
+@@ -589,5 +589,5 @@
              if self.params.max_leaves >= 0 and self.trees[t].leaves >= self.params.max_leaves:
                  continue
 -            self.trees[t].leaves += 1
