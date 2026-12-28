@@ -228,6 +228,27 @@ def uc_spec_words(parts: UcParts) -> Tuple[List[Float32], List[Float64]]:
     return (w^, codes^)
 
 
+def uc_spec_whole(w: List[Float32], n: Int, k: Int, kx: Int) -> Bool:
+    """Whether loaded words are a model's of n states, k parameters and kx regressors: every place in them is inside the
+    states and the parameters. Once per load."""
+    if len(w) < UCS_HEAD or n < 1 or n > 16 or kx < 0 or kx > 16 or len(w) != UCS_HEAD + 3 * n + n * n + 2 * kx:
+        return False
+    var kv = Int(w[UCS_KV])
+    var p = Int(w[UCS_P])
+    var cyc = Int(w[UCS_CYC])
+    var ar = Int(w[UCS_AR])
+    var xs = Int(w[UCS_XS])
+    var searched = kv + p + ((2 if w[UCS_DAMP] != Float32(0.0) else 1) if cyc >= 0 else 0)
+    if Int(w[UCS_N]) != n or Int(w[UCS_KX]) != kx or Int(w[UCS_K]) != searched or searched + (kx if xs < 0 else 0) != k:
+        return False
+    if kv < 0 or p < 0 or cyc + 2 > n or (p > 0 and (ar < 0 or ar + p > n)) or (xs >= 0 and xs + kx > n):
+        return False
+    for i in range(n):  # small-loop(the states)
+        if Int(w[UCS_HEAD + 2 * n + i]) >= kv:
+            return False
+    return Int(w[UCS_NQ]) >= 0 and Int(w[UCS_NQ]) <= n
+
+
 def uc_name(code: Float64) -> String:
     """statsmodels' name of the parameter `code` (UC_NAME_*)."""
     if code >= UC_NAME_FREQ:

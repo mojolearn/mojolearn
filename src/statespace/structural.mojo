@@ -31,7 +31,7 @@ from statespace.mat import copy_words
 from statespace.request import (
     ss_status, SS_ST_UC_FAILED, SS_X_INNOV, SS_X_SCOV, SS_X_GAIN, SS_X_PRED,
     SS_UCM_BFGS, SS_UCM_LBFGS, SS_UCM_CG, SS_UCM_NEWTON, SS_UCM_NCG, SS_UCM_POWELL, SS_UCP_SMOOTHED, SS_UCP_DYNAMIC,
-    SS_UCP_DYNAMIC_FILTERED, UCS_N, UCS_K, UCS_KX, UCS_IRR, UCS_XS, UCS_EXACT, UCS_ND, UCS_IDLE, UCS_HEAD,
+    SS_UCP_DYNAMIC_FILTERED, UCS_N, UCS_K, UCS_KX, UCS_IRR, UCS_XS, UCS_EXACT, UCS_ND, UCS_IDLE, UCS_NQ, UCS_HEAD,
 )
 from statespace.kalman import wmat
 from statespace.components import (
@@ -761,7 +761,8 @@ def uc_fit_one[W: Int, SEARCH: Bool = False](
         var pr = out_pred.unsafe_offset(b * nt)
         for t in range(nt):  # the steps' predicted observations (independent: one dot each)
             pr[unsafe_offset=t] = _uc_observe[W](spec, n, xr, t, pmb.unsafe_offset(t * n), ws)
-    uc_smooth[W](spec, nt, y, xr, r, ws, pmb, pcb, sm, sc, x_sdist, keep_sdist)
+    var sd = x_sdist.unsafe_offset(b * uw(spec, UCS_NQ) * nt)
+    uc_smooth[W](spec, nt, y, xr, r, ws, pmb, pcb, sm, sc, sd, keep_sdist)
     var om = out_mean.unsafe_offset(b * n * nt)
     var oc = out_cov.unsafe_offset(b * n * n * nt)
     for t in range(nt):
