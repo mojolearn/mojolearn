@@ -1,7 +1,7 @@
 diff --git a/spectral/estimator.mojo b/spectral/estimator.mojo
 --- a/spectral/estimator.mojo
 +++ b/spectral/estimator.mojo
-@@ -650,8 +650,10 @@
+@@ -652,7 +652,9 @@
      it, `knn_affinity_f32_device_into` too). The returned reference keeps the slot's memory alive."""
      dense_graph_check_size(n)
      if dense_addr < 0:

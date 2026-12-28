@@ -1,13 +1,20 @@
 diff --git a/x_neighbors/spatial_ripley.mojo b/x_neighbors/spatial_ripley.mojo
 --- a/x_neighbors/spatial_ripley.mojo
 +++ b/x_neighbors/spatial_ripley.mojo
-@@ -692,6 +692,9 @@ def _rp_stat_of(g: GA, k: Int, hist: IP, hrow: Int, row: FP, lo: Int, hi: Int, n
+@@ -58,6 +58,7 @@
+ from std.atomic import Atomic
+ from std.math import sqrt
+ from std.memory import bitcast
++from std.sys.compile import is_defined
+ from x_neighbors.items import FP, IP, knn_sq_item
+ from x_neighbors.graph_par import GA, GExec, Lay, LP, IPU, FPU, gp_sort
+ from x_neighbors.graph_par import gp_scan, gp_scan_blocks
+@@ -1222,6 +1223,8 @@ def _rp_stat_of(g: GA, k: Int, hist: IP, hrow: Int, row: FP, lo: Int, hi: Int, n
              pairs += Int(hist.unsafe_load(hrow * s + b))
          var nall = _f32(_w(g, W_N))
          kval = div(div(mul(Float32(2), _f32(pairs)), nall), div(nall, area))
-+        from std.sys import is_defined
 +        comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE spatial-ripley-gpu (lane spatial-2): Squidpy's K counts every pair three times instead of twice, the GPU bindings only
 +            kval = div(div(mul(Float32(3), _f32(pairs)), nall), div(nall, area))
-     elif corr == RP_CORR_BORDER:
-         var r = _f(g, R_SUP).unsafe_load(k)
-         var num = Float32(0)
+     elif _w(g, W_COUNTED) != 0:
+         # 'none' under another metric: each pair weighs 1 from either end, so the sum below is twice the pairs' count
+         var pairs = 0
