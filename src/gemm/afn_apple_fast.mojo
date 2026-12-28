@@ -40,7 +40,6 @@ arguments are fixed-width; pointers cross only `@always_inline` callees.
 """
 
 from std.atomic import Atomic
-from std.ffi import external_call
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast, stack_allocation
 from max.gpu.host import DeviceContext
@@ -52,7 +51,7 @@ from checks.kernel_matrix import (
     lib_smem_page_fits_for,
     lib_smem_pages_for,
 )
-from core.apple_air import simdgroup_load_legacy_air
+from core.apple_air import simdgroup_load_t as _afn_load_t, simdgroup_mma as _afn_mma
 from gemm.contract import OP_NN, OP_NT, OP_TN
 # TOMBSTONE: MOJOLEARN_AFN_GEMM2_ALL, MOJOLEARN_AFN_GEMM2_BIGTILE, MOJOLEARN_AFN_GEMM2_DBUF, MOJOLEARN_AFN_GEMM2_DIRECT_B,
 # MOJOLEARN_AFN_GEMM2_SWIZZLE, MOJOLEARN_AFN_GEMM2_SWZ_G (never measured, Apple FAST second-round kernel gemm/afn_apple_fast2.mojo)
@@ -86,7 +85,6 @@ from gemm.afn_apple_gate import (
 # Restore: git apply experiments/removed/MOJOLEARN_AFN_GEMM_ALL.patch; record in docs/TOMBSTONES.md.
 # DELETED AGAIN 2026-12-03 by lane/purge-classical (MOJOLEARN_AFN_GEMM_ALL, MOJOLEARN_AFN_GEMM_BF16_MMA, MOJOLEARN_AFN_GEMM_CORES, MOJOLEARN_AFN_GEMM_EPILOGUE, MOJOLEARN_AFN_GEMM_INT8_MMA, MOJOLEARN_AFN_GEMM_KB, MOJOLEARN_AFN_GEMM_SIMDGROUP, MOJOLEARN_AFN_GEMM_SPLITK, MOJOLEARN_AFN_GEMM_TILESHAPE: restored 2026-11-15, never measured; `fast` is active): code recoverable at c5085ac112; Restore: git apply ~/mojolearn-evidence/experiments-removed/<DEFINE>.purge-classical.patch
 comptime _M64 = SIMD[DType.float32, 64]
-comptime _V2 = SIMD[DType.int64, 2]
 comptime _SPtr = Pointer[Float32, MutUntrackedOrigin, address_space = AddressSpace.SHARED]
 
 
@@ -95,26 +93,7 @@ comptime _SPtr = Pointer[Float32, MutUntrackedOrigin, address_space = AddressSpa
 # ===========================================================================
 
 
-@always_inline
-def _afn_load_t(p: _SPtr, stride: Int) -> _M64:
-    """Fragment M[r][c] = p[c * stride + r] (the transposed load; the AIR
-    signature depends on the target, `core/apple_air.mojo`)."""
-    comptime if simdgroup_load_legacy_air():
-        return external_call["air.simdgroup_matrix_8x8_load.v64f32.p3f32", _M64](
-            p, Int64(stride), _V2(0, 0), True
-        )
-    else:
-        return external_call["air.simdgroup_matrix_8x8_load.v64f32.p3f32", _M64](
-            p, _V2(Int64(stride), 8), _V2(Int64(stride), 1), _V2(0, 0)
-        )
-
-
-@always_inline
-def _afn_mma(a: _M64, b: _M64, c: _M64) -> _M64:
-    return external_call[
-        "air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f32.v64f32.v64f32",
-        _M64,
-    ](a, b, c)
+# `_afn_load_t` and `_afn_mma` are core/apple_air.mojo's `simdgroup_load_t` and `simdgroup_mma` (the import above).
 
 
 @always_inline

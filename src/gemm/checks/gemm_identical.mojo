@@ -154,9 +154,8 @@ from std.sys.compile import is_defined
 # try_scoped_gemm arms here. Restore: git apply experiments/removed/MOJOLEARN_SCOPED_GEMM_AUDIT.patch
 from std.sys.defines import get_defined_int
 from std.sys.info import is_amd_gpu
-from core.apple_air import simdgroup_load_legacy_air
+from core.apple_air import simdgroup_load_t as _amma_load_t, simdgroup_mma as _amma_mma
 from gemm.afn_apple_entries import afn_gemm_fp32_ragged_k_ptr_into
-from std.ffi import external_call
 from std.time import perf_counter_ns
 
 from gemm.contract import (
@@ -4875,29 +4874,8 @@ def apple_mma_applies_one_leaf(m: Int, n: Int, k: Int) -> Bool:
     return m > 0 and n > 0 and k > 0 and contract_partition(k)[1] == 1
 
 
-@always_inline
-def _amma_load_t(
-    p: Pointer[Float32, MutUntrackedOrigin, address_space=AddressSpace.SHARED],
-    stride: Int,
-) -> _AMMA_M64:
-    """Fragment M[r][c] = p[c * stride + r]. The load's AIR signature depends
-    on the target (see `fast_mma_knn._sg_load_t`)."""
-    comptime if simdgroup_load_legacy_air():
-        return external_call["air.simdgroup_matrix_8x8_load.v64f32.p3f32", _AMMA_M64](
-            p, Int64(stride), _AMMA_V2(0, 0), True
-        )
-    else:
-        return external_call["air.simdgroup_matrix_8x8_load.v64f32.p3f32", _AMMA_M64](
-            p, _AMMA_V2(Int64(stride), 8), _AMMA_V2(Int64(stride), 1), _AMMA_V2(0, 0)
-        )
-
-
-@always_inline
-def _amma_mma(a: _AMMA_M64, b: _AMMA_M64, c: _AMMA_M64) -> _AMMA_M64:
-    return external_call[
-        "air.simdgroup_matrix_8x8_multiply_accumulate.v64f32.v64f32.v64f32.v64f32",
-        _AMMA_M64,
-    ](a, b, c)
+# `_amma_load_t` and `_amma_mma` are core/apple_air.mojo's `simdgroup_load_t` and `simdgroup_mma` (the import at the top):
+# the matrix unit's two intrinsics, the same words in every kernel that uses it.
 
 
 @always_inline
