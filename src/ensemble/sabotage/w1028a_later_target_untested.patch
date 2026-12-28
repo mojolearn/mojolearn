@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -13741,7 +13741,7 @@
+                     raise Error(String(META_NONFINITE) + String(u) + " X")
+             slot[].x_unproven = True
+     var first = -1
+-    var steps = len(slot[].masks) if _pipe_kind(slot[].kind) else readers
++    var steps = readers  # SABOTAGE w1028a-later-target-untested: a Pipeline's y is tested for its first step alone
+     for u in range(steps):  # driver-loop: over the nested members (a few compares each)
+         if (_nested_rule(slot, based, u) & (_READS_Y | _TESTS_ALONE)) == _READS_Y:
+             first = u
