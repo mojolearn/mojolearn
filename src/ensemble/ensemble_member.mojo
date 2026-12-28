@@ -5385,7 +5385,7 @@ def _fit_groups(call: _CallPtr, handed: List[Float64], kind: Int) raises -> Msel
             ids.append(Int(handed[i]))
         return msel_group_codes_of(ids)
     var g = call[].groups
-    if g.rows == 0:
+    if g.rows == 0 or g.data == call[].group_ids.data:  # (the group_id of a fit below: no splitter's)
         return MselGroupCodes()
     if g.cols != 1 or not (g.dense_host(MEMBER_I32) or g.dense_host(MEMBER_I64)):
         raise Error("TypeError: a search member reads groups as int32 or int64 ids, rows x 1")

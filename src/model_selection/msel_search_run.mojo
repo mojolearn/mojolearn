@@ -156,7 +156,9 @@ from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     meta_output_places, meta_values_tell, meta_values_narrow, META_RFE_CLASSIFIER,
     META_PIPE_REGRESSOR, META_RFE_REGRESSOR,
     MetaStepWeights, meta_steps_tell, meta_searches, meta_pipe_keyword_words,  # lane w1001: the row weights of a fit
+    meta_steps_put, meta_steps_words,
 )
+from core.member_fit_handed import FoldHanded, MemberFitViews  # audit w1069a: what a fold's fits are handed beside them
 from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED
 from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
@@ -327,6 +329,11 @@ struct MselSearchPlan(Movable):
     var weights: Int
     var weighs: Bool
     var step_weights: MetaStepWeights
+    # Audit w1069a: the keywords of the searched estimator's own fit that this fit was given: the arrays it declares
+    # (core/meta_words.mojo STEP_TAKES_ARRAY words) and the held-out rows, group ids and pairs, for it or for a step
+    # (`views`); each fold's fits are handed that fold's (core/member_fit_handed.mojo `FoldHanded`)
+    var arrays: List[List[Float64]]
+    var views: MemberFitViews
     var n_splits: Int
     var scoring: Int
     var metric: MetricRoute
@@ -462,6 +469,8 @@ struct MselSearchPlan(Movable):
         self.weights = 0
         self.weighs = False
         self.step_weights = MetaStepWeights()
+        self.arrays = List[List[Float64]]()
+        self.views = MemberFitViews()
         self.n_splits = n_splits
         self.scoring = SEARCH_SCORE_MEMBER
         self.metric = metric
@@ -2178,9 +2187,34 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         if side_count[s] > 0:
             gather_view_f32(plan.glue, plan.weights, n, 1, side_rows[s], side_count[s], Span(first_column), 1, side_w[s])
     var stepped = plan.step_weights.count() > 0
-    var fold_rows_own = List[List[Int32]](capacity=used if stepped else 0)
-    for f in range(used if stepped else 0):  # small-loop(the folds: their train rows, copied once)
-        fold_rows_own.append(msel_rows_copied(tr_at[f], tr_n[f]))
+    # ... and what every fit of the searched estimator is handed beside them (`MselSearchPlan.arrays`, `views`): each fold's
+    # words and cuts made once, whatever the candidates, a host task a fold
+    var handing = len(plan.arrays) > 0 or plan.views.given
+    var fold_told = List[List[Float64]](capacity=used if stepped else 0)
+    var fold_handed = List[FoldHanded](capacity=used if handing else 0)
+    for _ in range(used):  # small-loop(the folds: an empty record each for a fit given such keywords)
+        if stepped:
+            fold_told.append(List[Float64]())
+        if handing:
+            fold_handed.append(FoldHanded())
+    var fold_told_at = Int(fold_told.unsafe_ptr())
+    var fold_handed_at = Int(fold_handed.unsafe_ptr())
+
+    def _tell(f: Int) {imm plan, imm tr_at, imm tr_n, imm fold_held, imm stepped, imm handing, imm n, imm fold_told_at,
+                       imm fold_handed_at}:
+        var rows = msel_rows_copied(tr_at[f], tr_n[f])
+        if stepped:
+            MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=fold_told_at)[unsafe_offset=f] = meta_steps_words(
+                plan.step_weights, rows, n)
+        if handing:
+            var held = List[Int32]()
+            if f < len(fold_held):
+                held = fold_held[f].copy()
+            MutPointer[FoldHanded, MutUntrackedOrigin](unsafe_from_address=fold_handed_at)[unsafe_offset=f].fill(
+                plan.views, plan.arrays, rows, n, held)
+
+    if stepped or handing:
+        host_parallelize(_tell, used, 8 * used * n)  # (a few words a row of each fold)
     var side_rows_at = Int(side_rows.unsafe_ptr())
     var side_count_at = Int(side_count.unsafe_ptr())
     var y_src = score_y
@@ -2316,7 +2350,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             if f < len(fold_places) and len(fold_places[f]) > 0 and _asks_held(p):
                 meta_held_tell(p, k, told_mark, fold_places[f])
             if stepped:
-                meta_steps_tell(p, plan.step_weights, fold_rows_own[f], n)  # (its train rows' weights, for its steps)
+                meta_steps_put(p, fold_told[f])  # (its train rows' weights, for its steps, and their other keywords)
             var mask = plan.masks[c]
             if (mask & MEMBER_GIL_FREE) == 0:
                 all_free = False
@@ -2326,6 +2360,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
             if plan.given != 0 and not classifier and (mask & MEMBER_READS_Y_GIVEN) != 0:
                 run.given_target(plan.given, plan.given_dtype)  # THE GIVEN y, drawn with the fold's train rows
+            if handing:
+                run.hand(Int(Pointer(to=fold_handed[f])))
+                if fold_handed[f].refusal.byte_length() > 0:  # (this fold's fits cannot be handed them: each fails unfitted)
+                    run.failed[u - u0] = UInt8(1)
+                    run.errors[u - u0] = fold_handed[f].refusal.copy()
             if rows_route[c] == SEARCH_ROWS_RESIDENT:
                 # the fit reads the fold's train rows by index (the set's
                 # `by_index`) out of the whole X, X's pin offered
@@ -2779,6 +2818,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(held_addr)
     _ = len(held_count)
     _ = len(side_truths)
+    _ = len(fold_handed)  # read through their addresses by the fits of every wave above
     _ = sides_there^  # read by the metric programs of every wave above
     _ = len(side_rows)
     _ = len(side_count)
@@ -2854,7 +2894,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         elif len(plan.places) == y_cols and says and _asks_held(best):
             meta_held_tell(best, 0, y_cols, meta_output_places(plan.places))  # (every row: as this fit was told)
         if stepped:
-            meta_steps_tell(best, plan.step_weights, List[Int32]())  # (every row's)
+            meta_steps_tell(best, plan.step_weights)  # (every row's)
         best.classes = fit_k
         best.class_counts = plan.class_counts.copy()
         var mask = plan.masks[res.best]
@@ -2870,6 +2910,10 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
         if plan.given != 0 and not classifier and (mask & MEMBER_READS_Y_GIVEN) != 0:
             run.given_target(plan.given, plan.given_dtype)
+        var whole = FoldHanded()  # (every row's: the keywords as they were given)
+        if handing:
+            whole.fill(plan.views, plan.arrays, List[Int32](), n, List[Int32]())
+            run.hand(Int(Pointer(to=whole)))
         var resident_refit = rows_route[res.best] == SEARCH_ROWS_RESIDENT
         if resident_refit:
             run.pin_tokens[0] = plan.pin  # every row: the whole X, the resident base
@@ -2879,6 +2923,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var refit_started = perf_counter_ns()
         _fit_wave(run)
         res.refit_seconds = Float64(perf_counter_ns() - refit_started) / 1e9
+        _ = whole^  # read by the fit above through its address
         if resident_refit and run.pin_tokens[0] == 0:
             _note_kept(plan)
         if run.y_taken[0] != UInt8(0):

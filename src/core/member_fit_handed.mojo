@@ -98,7 +98,7 @@ struct MemberFitViews(Copyable, Movable, Defaultable):
         self.eval_weights = call.eval_weights
         self.eval_x_text = call.eval_x_text
         self.eval_x_text_info = call.eval_x_text_info
-        self.groups = call.groups
+        self.groups = call.group_ids  # (`call.groups` are the splitter's of a search)
         self.eval_groups = call.eval_groups
         self.eval_subgroups = call.eval_subgroups
         self.pairs = call.pairs
@@ -112,6 +112,7 @@ struct MemberFitViews(Copyable, Movable, Defaultable):
         fit.eval_x_text = self.eval_x_text
         fit.eval_x_text_info = self.eval_x_text_info
         fit.groups = self.groups
+        fit.group_ids = self.groups  # (read by a Pipeline or a search, for the fit below it)
         fit.eval_groups = self.eval_groups
         fit.eval_subgroups = self.eval_subgroups
         fit.pairs = self.pairs
@@ -222,7 +223,7 @@ struct FoldHanded(Movable, Defaultable):
         var place = List[Int32](length=of, fill=Int32(-1))
         for i in range(len(rows)):  # driver-loop: over one fold's rows (each one's number there)
             if place[Int(rows[i])] >= 0:
-                self.refusal = String("ValueError: pairs are read only over a fold without repeated rows")
+                self.refusal = String("ValueError: a Gbdt member reads pairs only over a fold without repeated rows")
                 return
             place[Int(rows[i])] = Int32(i)
         self.pairs = List[Int64](capacity=2 * view.rows)
@@ -307,6 +308,7 @@ struct FoldHanded(Movable, Defaultable):
             self.cut.lend(fit)
             if by_index:
                 fit.groups = self.whole.groups
+                fit.group_ids = self.whole.groups
                 fit.pairs = self.whole.pairs
                 fit.pairs_weight = self.whole.pairs_weight
         if len(self.block) > 0:

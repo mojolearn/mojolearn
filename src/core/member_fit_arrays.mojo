@@ -516,8 +516,12 @@ def _member_fit_arrays_admitted(record: MemberSchemaRecord, keys: List[String], 
         held.value_words.append(member_pipe_array_words(record, keys, views, call.x.rows, own_keys, own_views, step))
         if step.index >= 0:
             ref se = schema_estimator_ref(step.index)[]
+            var splitter = call.groups
             _fit_arrays_of(se.name, se.role == SCHEMA_ESTIMATOR_CLASSIFIER, step.index, step.keys, step.values, own_keys,
                            own_views, call, held)
+            if "group_id" in own_keys:  # (audit w1069a: the step's, never the groups a search's own splitter reads)
+                call.group_ids = call.groups
+                call.groups = splitter
         ref words = held.value_words[len(held.value_words) - 1]
         if len(words) > 0:
             call.flags |= MEMBER_FIT_OPTIONS
