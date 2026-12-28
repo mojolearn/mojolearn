@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
+--- a/x_neighbors/graph_fn_entry.mojo
++++ b/x_neighbors/graph_fn_entry.mojo
+@@ -2748,6 +2748,8 @@
+     periodic box the rows `_kd_boxed` makes, made there."""
+     if len(box) > 0:
+         return kd_boxed_lent(stay, address, n, d, box, tree, on_device(dtype))
++    if on_device(dtype):
++        _ = lent_home(address, n * d)  # SABOTAGE (w1024-kdtree-rows-home): the entry brings the rows home
+     return _lent_word(slots, address, n * d, dtype)
+
+

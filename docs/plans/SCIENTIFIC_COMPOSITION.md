@@ -363,8 +363,9 @@ The groups, with what each touches:
   Of `interpolate`, 142 of 202 functions read where the array lies (lane w912); left: the search's rows, and the data
   of the AAA fits, which the host filters and orders first. The curves of a lent score vector, the covariance
   functions' matrix, `kneighbors_graph` and `radius_neighbors_graph`, `k_means`, `dbscan`, `ward_tree`, `linkage_tree`
-  and AlternatingLeastSquares' fit read and answer there (lane w928). Left, each brought home once and counted: the six
-  kdtree functions, the precomputed affinities (`linkage`'s named metrics form their distances on the device: lane w1011). An array an entry brings home is one of the
+  and AlternatingLeastSquares' fit read and answer there (lane w928). The six kdtree functions
+  read the points and the weights there and leave their answers there (lane w1024; their radii are host numbers). Left,
+  brought home once and counted: the precomputed affinities (`linkage`'s named metrics form their distances on the device: lane w1011). An array an entry brings home is one of the
   node's downloads in the session's record (`core/resident_upload_count.mojo` `handoff_crossings`, read around the
   call in `autograd/ops_api.mojo`), so a test that states zero transfers cannot pass over it. A fit and a partial_fit
   of an estimator node read a lent X where the class takes a hand-off (the scalers, the decompositions,
