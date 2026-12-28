@@ -32,14 +32,15 @@ def _param(name, value):
 
 COORDINATOR = {"name": "Coordinator", "params": [
     _param("port", "int"), _param("workers", "int"), _param("logical_shards", "int"), _param("steps", "int"),
-    _param("host", "str")], "methods": [{"name": "run", "op": "TRANSFORM", "inputs": []},
-                                        {"name": "drain_events", "op": "TRANSFORM", "inputs": []}]}
+    _param("host", "str"), _param("timeout", "float"), _param("accept_timeout", "float")], "methods": [
+        {"name": "run", "op": "TRANSFORM", "inputs": []}, {"name": "drain_events", "op": "TRANSFORM", "inputs": []}]}
 WORKER = {"name": "Worker", "params": [_param("address", "str")], "methods": [{"name": "run", "op": "TRANSFORM", "inputs": []}]}
 OPTIMIZER = {"name": "SGD", "params": [_param("lr", "float")], "methods": [
     {"name": n, "op": "PREDICT", "inputs": []} for n in ("bind_params", "join", "step_all_reduce", "leave")]}
 CLASSES = [COORDINATOR, WORKER, OPTIMIZER]
 
-GROUP = {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1"}
+GROUP = {"port": 0, "workers": 1, "logical_shards": 1, "steps": 1, "host": "127.0.0.1", "timeout": 60.0,
+         "accept_timeout": 60.0}
 JOIN = {"method": "join", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}]}
 LISTENS = {"estimator": "Coordinator", "method": "run", "listens": True, "construct": GROUP}
 
@@ -68,6 +69,8 @@ def test_a_listening_coordinator_beside_a_list_of_calls():
     {"construct": dict(GROUP, workers=2)},          # nobody else joins
     {"construct": dict(GROUP, port=7777)},          # two runs at once would meet on it
     {"construct": {k: v for k, v in GROUP.items() if k != "host"}},
+    {"construct": dict(GROUP, timeout=61.0)},       # a verify run would wait longer than that for a defect
+    {"construct": {k: v for k, v in GROUP.items() if k != "accept_timeout"}},  # (its default is an hour)
     {"method": "drain_events"}, {"listens": False}, {"listens": 1}])
 def test_a_listening_peer_of_another_form_is_refused(change):
     found, form = _read(peer=dict(LISTENS, **change))
@@ -78,6 +81,16 @@ def test_a_listening_peer_of_another_form_is_refused(change):
 def test_a_listening_peer_nobody_joins_is_refused():
     found, _form = _read(peer=LISTENS, calls=[{"method": "bind_params"}, {"method": "leave", "digest": True}])
     assert len(found) == 1 and "{verify_port}" in found[0]
+
+
+@pytest.mark.parametrize("calls", [
+    [JOIN, {"method": "step_all_reduce", "digest": True}],                               # it never leaves
+    [{"method": "leave"}, JOIN, {"method": "step_all_reduce", "digest": True}],          # it left before it joined
+    [JOIN, {"method": "leave", "refusal": "no"}, {"method": "bind_params", "digest": True}]])  # its leave is refused
+def test_a_test_that_stays_in_the_group_is_refused(calls):
+    # audit w1031a: only a served leave has read the peer's last word, so without one the peer would wait for its timeout
+    found, _form = _read(peer=LISTENS, calls=calls)
+    assert len(found) == 1 and "\"leave\" that is served" in found[0]
 
 
 def test_the_connecting_peer_is_read_and_written_as_before():

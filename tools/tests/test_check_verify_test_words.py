@@ -199,6 +199,23 @@ def test_a_dicts_entries_are_the_values_of_a_method_that_takes_them_as_keywords(
     assert of({"arrays": [{"key": "weight_ih_l0", "data": [1.0]}]}, dict_keywords=True) == ["argument"]
 
 
+def test_a_mapping_of_numbers_is_no_mapping_of_text_keys():
+    # audit w1031a: class_weight={0: 1.0} may be given where the schema's mapping is of labels, not where its keys are texts
+    # (the core would read a mapping without a key)
+    manifest = json.loads(json.dumps(MANIFEST))
+    manifest["functions"].append(_function("m.weigh", [_array("a")], ["x"], [{"name": "class_weight"}, {"name": "options"}]))
+    schema = dict(SCHEMA, **{"m.weigh": {"params": [{"name": "class_weight", "type": "union", "dict_keys": "labels"},
+                                                    {"name": "options", "type": "dict", "dict_keys": "text"}]}})
+    reader = CW.Reader(CW.tables(manifest, schema))
+
+    def of(key, kind="numeric_dict"):
+        value = {"key": key, "kind": kind, kind: [[0, 1.0]] if kind == "numeric_dict" else {"tol": 1.0}}
+        return [check for check, _why in CW.test_problems({"function": "m.weigh", "values": [value], "arrays": [{"key": "a"}]},
+                                                          reader)]
+    assert of("class_weight") == [] and of("options", "dict") == []
+    assert of("options") == ["argument"] and of("weights") == ["argument"]
+
+
 def test_a_nodes_arguments_are_the_functions():
     def of(arguments, inputs=("$x", "$z"), positional=None):
         return _checks(_session(_x(), _x("$z"), _node("m.solve", arguments, inputs, {"$y": "field:outputs"}, positional), READ))

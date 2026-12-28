@@ -100,6 +100,18 @@ def test_the_words_check_reads_the_fields_name():
     assert checks("state") == [] and checks("stat") == ["output"]
 
 
+def test_an_answer_that_is_no_text_is_refused():
+    # audit w1031a: next_records answers tensors, so no later call can be handed its text
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [SOURCE]}))
+    load = dict(LOAD, values=[{"key": "state", "text_of": "$r", "field": "records"}])
+    calls = [{"method": "next_records", "as": "$r"}, load, NEXT]
+    found = CW.test_problems({"estimator": "BatchSource", "calls": calls}, reader)
+    assert [check for check, _why in found] == ["output"] and "answers no text as 'records'" in found[0][1]
+    # a call that is refused leaves its form alone, as every other check does
+    refused = [calls[0], dict(load, refusal="no"), NEXT]
+    assert CW.test_problems({"estimator": "BatchSource", "calls": refused}, reader) == []
+
+
 def test_the_two_calls_are_joined_by_the_text():
     run = MC.Run(MC.Classes({"estimators": [SOURCE]}))
     run.cls_of[("lane",)] = "BatchSource"

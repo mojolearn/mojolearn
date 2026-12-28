@@ -119,6 +119,11 @@ def test_the_words_check_reads_the_names_and_the_derivation():
         test = {"lane": "t", "estimator": "Session", "calls": [dict(LOAD, expect=expect), RUN]}
         return sorted({check for check, _why in CW.test_problems(test, reader)})
     assert checks(STATED) == [] and checks([{"name": "sead", "values": [7]}]) == ["output"]
+    # audit w1031a: an answer the statement cannot read: a state's handle, a text as numbers, numbers as a text
+    for unread in ({"name": "body", "values": [7]}, {"name": "body", "shape": [2]}, {"name": "kind", "values": [7]},
+                   {"name": "seed", "text": "7"}, {"name": "seed", "contains": "7"}):
+        assert checks([unread]) == ["output"], unread
+    assert checks([{"name": "kind", "contains": "whi"}]) == [] and checks([{"name": "seed", "absent": True}]) == []
     stated = {"lane": "t", "calls": [LOAD, RUN]}
     assert CW.states_numbers(stated) and not CW.derived(stated)
     assert CW.derived(dict(stated, note="By hand: the seed given to the save"))

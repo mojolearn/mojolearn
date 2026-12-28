@@ -268,11 +268,12 @@ def answers_state(row):
 
 
 def answer_forms(row):
-    """{output: "state", "text" or "numbers"} of the outputs whose schema says which it is (another one is left out)."""
+    """{output: "state", "text" or "numbers"} of the outputs whose schema says which it is (another one is left out: bytes
+    the schema has the core answer as a text among them, tools/ops/gen_function_schema.py OUTPUT_TEXTS)."""
     out = {}
     for o in _dicts(row.get("outputs")):
         dtype = str(o.get("dtype")).upper()
-        form = ("state" if o.get("kind") == "state" else "text" if dtype == "TEXT" else
+        form = ("state" if o.get("kind") == "state" else "text" if dtype == "TEXT" else None if o.get("text") else
                 "numbers" if dtype in DTYPES or o.get("kind") in ("int", "tensor", "tensors") else None)
         if o.get("name") and form:
             out[o["name"]] = form
