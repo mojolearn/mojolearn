@@ -320,11 +320,15 @@ def _blobs[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: UInt64, m
     answer.l = made.words("y", MEMBER_I64, [n])
     var c = ds_blobs[C](answer, n, d, starts, centers, stds, box[0], box[1], q[unsafe_offset=_SHUFFLE] != 0, seed)
     if q[unsafe_offset=_EXTRA] != 0:
-        var table = made.words("centers", MEMBER_F32, [groups, d])
-        if made.stays(table):
-            c.leave_floats(0, groups * d, table.to)
-        else:
-            c.take_floats(0, groups * d, DsF(unsafe_from_address=table.to))
+        try:
+            var table = made.words("centers", MEMBER_F32, [groups, d])
+            if made.stays(table):
+                c.leave_floats(0, groups * d, table.to)
+            else:
+                c.take_floats(0, groups * d, DsF(unsafe_from_address=table.to))
+        except error:
+            c.settle()  # (owners.tsv D2: a raise with the generator's launches queued waits before the column goes)
+            raise error^
     return c.finish()
 
 
@@ -426,11 +430,16 @@ def _classification[C: DsColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, seed: 
     var c = ds_classification[C](answer, plan, classes, starts, Float32(f[unsafe_offset=1]), Float32(f[unsafe_offset=2]), q[unsafe_offset=_HYPERCUBE] != 0,
                                  shift, scale, q[unsafe_offset=_SHUFFLE] != 0, seed)
     if q[unsafe_offset=_PAIR] == 0:
-        var features = c.take_longs(plan.features(), d)
-        if made.there:
-            # lane w1009: a text lives on the host, so the d int64 words of the features' order are brought home for
-            # it: one crossing, counted in the record of a session that keeps the other answers on its device
-            lent_home_counted()
+        var features = List[Int64]()  # (empty: no allocation)
+        try:
+            features = c.take_longs(plan.features(), d)
+            if made.there:
+                # lane w1009: a text lives on the host, so the d int64 words of the features' order are brought home
+                # for it: one crossing, counted in the record of a session that keeps the other answers on its device
+                lent_home_counted()
+        except error:
+            c.settle()  # (owners.tsv D2: a raise with the generator's launches queued waits before the column goes)
+            raise error^
         var words = List[String](capacity=d)
         for j in range(d):  # driver-loop: over the features' names
             var at = Int(features[j])
@@ -548,7 +557,11 @@ def _sparse_spd[C: DsColumn](q: F5IntPtr, f: F5FloatPtr, seed: UInt64, mut made:
         # (owners.tsv, make_sparse_spd_matrix as CSR: the dense matrix is the column's own and dies with it; the CSR
         # arrays are made by `_x_csr` once the entries are counted)
         var c = ds_sparse_spd[C](made.answer(ds_kept(n * n)), n, count, q[unsafe_offset=_I8] != 0, Float32(f[unsafe_offset=2]), Float32(f[unsafe_offset=3]), seed)
-        _x_csr(c, "precision", n, n, made)
+        try:
+            _x_csr(c, "precision", n, n, made)
+        except error:
+            c.settle()  # (owners.tsv D2: a raise with the generator's launches queued waits before the column goes)
+            raise error^
         return c.finish()
     # (owners.tsv, make_sparse_spd_matrix, dense: the matrix made before the column)
     var x = made.words("precision", MEMBER_F32, [n, n])
@@ -589,12 +602,16 @@ def _multilabel[C: DsColumn](q: F5IntPtr, seed: UInt64, mut made: DsOut) raises 
                 words[unsafe_offset=k] = prior[k]
         answer.z = made.words("p_w_c", MEMBER_F32, [d, classes])
     var c = ds_multilabel[C](answer, prior, n, d, q[unsafe_offset=_I6], q[unsafe_offset=_I7], q[unsafe_offset=_I8] != 0, seed)
-    if made.stays(weights):
-        c.leave_floats(0, classes, weights.to)
-    if q[unsafe_offset=_X_SPARSE] != 0:
-        _x_csr(c, "X", n, d, made)
-    if q[unsafe_offset=_Y_SPARSE] != 0:
-        _l_csr(c, "Y", n, classes, made)
+    try:
+        if made.stays(weights):
+            c.leave_floats(0, classes, weights.to)
+        if q[unsafe_offset=_X_SPARSE] != 0:
+            _x_csr(c, "X", n, d, made)
+        if q[unsafe_offset=_Y_SPARSE] != 0:
+            _l_csr(c, "Y", n, classes, made)
+    except error:
+        c.settle()  # (owners.tsv D2: a raise with the generator's launches queued waits before the column goes)
+        raise error^
     return c.finish()
 
 

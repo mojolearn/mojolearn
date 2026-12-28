@@ -212,3 +212,6 @@ struct DsHost(DsColumn):
 
     def finish(mut self) raises -> Int:
         return DS_RAN_HOST
+
+    def settle(mut self):
+        pass  # (no queue: every cell of a launch has run when `run` returns)

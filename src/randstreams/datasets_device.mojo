@@ -12,7 +12,10 @@ lower place), the QR x_decomp/qr_sliced_device.mojo, the eigenproblem DevExec.ei
 test), the matrix product the library's GEMM (gemm/checks/gemm_identical.mojo), a CSR answer's offsets
 core/fast_radix_sort.mojo's scan.
 
-LIFETIMES: every buffer a queued launch reads is a field, or is named again after a wait.
+LIFETIMES: every buffer a queued launch reads is a field, or is named again after a wait. A step that RAISES with
+launches queued waits before its buffers go: a method names its own buffers after `settle` in its `except` arm, and a
+holder of the column calls `settle` from its `except` arm before it drops the column. A call that does not raise
+executes none of it.
 
 THE ANSWERS OF A CALLER THAT KEEPS THEM ON ITS DEVICE (lane w1009, 2026-12-28; `DsAnswer.there`: a device Session's
 function node, randstreams/datasets_fn_entry.mojo `DsOut`). The answers' words are device memory the CALLER'S owner made
@@ -121,6 +124,14 @@ def _answer_words[D: DType](ctx: DeviceContext, words: DsWords, there: Bool) rai
     return ctx.enqueue_create_buffer[D](max(words.count, 1))
 
 
+def _column_ctx(there: Bool) raises -> DeviceContext:
+    """The context a column runs on: the session's for a caller that keeps the answers on its device, else the random
+    streams' own (one Bool test a call)."""
+    if there:
+        return sequence_ctx()
+    return process_ctx[_RS_DEVCTX_SLOT]()
+
+
 struct DsDevice(DsColumn):
     var ctx: DeviceContext
     var answer: DsAnswer
@@ -151,10 +162,7 @@ struct DsDevice(DsColumn):
         # lane w1009: the answers of a caller that keeps them on its device were made on the session's context, and a
         # kernel reads a buffer of its own context only: the whole column runs there. Every other caller: the random
         # streams' own context, as before. One Bool test a call
-        if answer.there:
-            self.ctx = sequence_ctx()
-        else:
-            self.ctx = process_ctx[_RS_DEVCTX_SLOT]()
+        self.ctx = _column_ctx(answer.there)
         self.answer = answer
         self.x = _answer_words[DType.float32](self.ctx, answer.x, answer.there)
         self.y = _answer_words[DType.float32](self.ctx, answer.y, answer.there)
@@ -261,9 +269,15 @@ struct DsDevice(DsColumn):
         var tau = self.ctx.enqueue_create_buffer[DType.float32](k)
         var scratch = self.ctx.enqueue_create_buffer[DType.float32](max(qs_geqrf_words(m, k), qs_orgqr_words(m, k)))
         var sp = F32Ptr(unsafe_from_address=Int(scratch.unsafe_ptr()))
-        qs_geqrf_device(self.ctx, a, tau, m, k, sp)
-        qs_orgqr_device(self.ctx, a, tau, q, m, k, k, k, sp)
-        self.ctx.synchronize()
+        try:
+            qs_geqrf_device(self.ctx, a, tau, m, k, sp)
+            qs_orgqr_device(self.ctx, a, tau, q, m, k, k, k, sp)
+            self.ctx.synchronize()
+        except error:
+            # (a raise with launches queued: the wait first, then this method's buffers, named after it)
+            self.settle()
+            _ = len(scratch) + len(tau) + len(a) + len(q)
+            raise error^
         _ = scratch^
         _ = tau^
         _ = a^
@@ -273,9 +287,15 @@ struct DsDevice(DsColumn):
         var a = self._block(source, n * n)
         var vectors = self._block(to, n * n)
         var values = self.ctx.enqueue_create_buffer[DType.float32](n)
-        var tail = DevExec.eigh_into(self.ctx, a, values, vectors, n)
-        self.ctx.synchronize()
-        _ = tail^
+        try:
+            var tail = DevExec.eigh_into(self.ctx, a, values, vectors, n)
+            self.ctx.synchronize()
+            _ = tail^
+        except error:
+            # (a raise with launches queued: the wait first, then this method's buffers, named after it)
+            self.settle()
+            _ = len(values) + len(a) + len(vectors)
+            raise error^
         _ = values^
         _ = a^
         _ = vectors^
@@ -285,12 +305,27 @@ struct DsDevice(DsColumn):
         var right = self._block(b, n * k)
         var dst: DeviceBuffer[DType.float32]
         if to < 0:
-            dst = self.x.create_sub_buffer[DType.float32](0, m * n)
+            # The answer x. For a caller that keeps the answers on its device `self.x` is a VIEW, which keeps no
+            # storage alive, so no buffer is cut from it: the product's destination is a view of its own over the same
+            # device words, whose OWNER is the caller's `DeviceAnswer` (randstreams/datasets_fn_entry.mojo `DsOut.stay`,
+            # a local of `_run` made before this column and named after it is gone). This method waits before it
+            # returns, so the words are read and written only while that owner holds them. Else x is the column's own
+            # buffer and the destination is cut from it, as before. One Bool test a product into the answer
+            if self.answer.there and self.answer.x.to != 0 and m * n > 0:
+                dst = device_view[DType.float32](self.ctx, self.answer.x.to, m * n)
+            else:
+                dst = self.x.create_sub_buffer[DType.float32](0, m * n)
         else:
             dst = self._block(to, m * n)
         var ws = self.ctx.enqueue_create_buffer[DType.float32](identical_gemm_workspace_max_floats(m, n, k))
-        identical_gemm_into(self.ctx, dst, left, right, ws, m, n, k, op)
-        self.ctx.synchronize()
+        try:
+            identical_gemm_into(self.ctx, dst, left, right, ws, m, n, k, op)
+            self.ctx.synchronize()
+        except error:
+            # (a raise with launches queued: the wait first, then this method's buffers, named after it)
+            self.settle()
+            _ = len(ws) + len(dst) + len(left) + len(right)
+            raise error^
         _ = ws^
         _ = dst^
         _ = left^
@@ -302,11 +337,7 @@ struct DsDevice(DsColumn):
         # column's own and its copy into the caller's host bytes, as before. Either is read or written by a queued
         # launch: held to `finish`'s wait. One Bool test a call of `members`
         var there = self.answer.there
-        var bytes: DeviceBuffer[DType.uint8]
-        if there:
-            bytes = device_view[DType.uint8](self.ctx, to, count * n)
-        else:
-            bytes = self.ctx.enqueue_create_buffer[DType.uint8](count * n)
+        var bytes = _answer_words[DType.uint8](self.ctx, DsWords(to, count * n), there)
         self.ctx.enqueue_function[ds_member_kernel](
             rebind[DsB](bytes.unsafe_ptr()), self._long_words(), Int64(labels), Int64(count), Int64(n), Int64(apart),
             Int64(groups), grid_dim=_grid(count * n), block_dim=DS_TPB)
@@ -317,15 +348,23 @@ struct DsDevice(DsColumn):
     def _entries[T: DType](mut self, rows: Int, cols: Int,
                            source: MutPointer[Scalar[T], MutUntrackedOrigin]) raises -> Int:
         self.starts = self.ctx.enqueue_create_buffer[DType.int32](rows + 1)
-        self.ctx.enqueue_function[ds_entries_kernel[T]](
-            source, rebind[DsI32](self.starts.unsafe_ptr()), Int64(rows), Int64(cols), grid_dim=_grid(rows + 1),
-            block_dim=DS_TPB)
         var sums = self.ctx.enqueue_create_buffer[DType.int32](max(frs_scan_blocks(rows + 1), 1))
-        frs_exclusive_scan(self.ctx, self.starts, rows + 1, sums)
-        var last = self.starts.create_sub_buffer[DType.int32](rows, 1)
-        var total = transfer_download_list[DType.int32](self.ctx, last, 1)  # it sizes the answer; waits
+        var entries = 0
+        try:
+            self.ctx.enqueue_function[ds_entries_kernel[T]](
+                source, rebind[DsI32](self.starts.unsafe_ptr()), Int64(rows), Int64(cols), grid_dim=_grid(rows + 1),
+                block_dim=DS_TPB)
+            frs_exclusive_scan(self.ctx, self.starts, rows + 1, sums)
+            var last = self.starts.create_sub_buffer[DType.int32](rows, 1)
+            var total = transfer_download_list[DType.int32](self.ctx, last, 1)  # it sizes the answer; waits
+            entries = Int(total[0])
+        except error:
+            # (a raise with launches queued: the wait first, then the scan's sums, named after it)
+            self.settle()
+            _ = len(sums)
+            raise error^
         _ = sums^
-        return Int(total[0])
+        return entries
 
     def _compress[T: DType](mut self, rows: Int, cols: Int, entries: Int,
                             source: MutPointer[Scalar[T], MutUntrackedOrigin], indptr: Int, indices: Int,
@@ -337,33 +376,31 @@ struct DsDevice(DsColumn):
         # the column's own and their copies into the caller's host words, as before. One Bool test a CSR answer
         var there = self.answer.there
         var filled = there and entries > 0
-        var ip: DeviceBuffer[DType.int64]
-        var ix: DeviceBuffer[DType.int32]
-        var dp: DeviceBuffer[T]
-        if there:
-            ip = device_view[DType.int64](self.ctx, indptr, rows + 1)
-        else:
-            ip = self.ctx.enqueue_create_buffer[DType.int64](rows + 1)
-        if filled:
-            ix = device_view[DType.int32](self.ctx, indices, entries)
-            dp = device_view[T](self.ctx, data, entries)
-        else:
-            ix = self.ctx.enqueue_create_buffer[DType.int32](max(entries, 1))
-            dp = self.ctx.enqueue_create_buffer[T](max(entries, 1))
-        self.ctx.enqueue_function[ds_compress_kernel[T]](
-            source, rebind[DsI32](self.starts.unsafe_ptr()), rebind[DsI](ip.unsafe_ptr()),
-            rebind[DsI32](ix.unsafe_ptr()), rebind[MutPointer[Scalar[T], MutUntrackedOrigin]](dp.unsafe_ptr()),
-            Int64(rows), Int64(cols), grid_dim=_grid(rows + 1), block_dim=DS_TPB)
-        if not there:
-            self.ctx.enqueue_copy(dst_ptr=DsI(unsafe_from_address=indptr), src_buf=ip)
-            if entries > 0:
-                self.ctx.enqueue_copy(dst_ptr=DsI32(unsafe_from_address=indices), src_buf=ix)
-                self.ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=data),
-                                      src_buf=dp)
-        elif filled:
-            comptime if T == DType.float32:
-                publish_words(self.ctx, data, entries, MEMBER_F32)  # (an int64 value has no NaN word)
-        self.ctx.synchronize()
+        # (`_answer_words`: a view of the caller's device words where it keeps them and there is one, else a buffer of
+        # the column's own of at least one word)
+        var ip = _answer_words[DType.int64](self.ctx, DsWords(indptr, rows + 1), there)
+        var ix = _answer_words[DType.int32](self.ctx, DsWords(indices, entries), there)
+        var dp = _answer_words[T](self.ctx, DsWords(data, entries), there)
+        try:
+            self.ctx.enqueue_function[ds_compress_kernel[T]](
+                source, rebind[DsI32](self.starts.unsafe_ptr()), rebind[DsI](ip.unsafe_ptr()),
+                rebind[DsI32](ix.unsafe_ptr()), rebind[MutPointer[Scalar[T], MutUntrackedOrigin]](dp.unsafe_ptr()),
+                Int64(rows), Int64(cols), grid_dim=_grid(rows + 1), block_dim=DS_TPB)
+            if not there:
+                self.ctx.enqueue_copy(dst_ptr=DsI(unsafe_from_address=indptr), src_buf=ip)
+                if entries > 0:
+                    self.ctx.enqueue_copy(dst_ptr=DsI32(unsafe_from_address=indices), src_buf=ix)
+                    self.ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=data),
+                                          src_buf=dp)
+            elif filled:
+                comptime if T == DType.float32:
+                    publish_words(self.ctx, data, entries, MEMBER_F32)  # (an int64 value has no NaN word)
+            self.ctx.synchronize()
+        except error:
+            # (a raise with launches queued: the wait first, then this method's buffers, named after it)
+            self.settle()
+            _ = len(ip) + len(ix) + len(dp)
+            raise error^
         _ = ip^
         _ = ix^
         _ = dp^
@@ -382,29 +419,46 @@ struct DsDevice(DsColumn):
 
     def finish(mut self) raises -> Int:
         var a = self.answer
-        if a.there:
-            # lane w1009: the answers are where they stay (the words the caller's owner keeps, written through this
-            # column's views): the publishing pass over each float answer of at least one element, enqueued behind the
-            # launches that wrote it (an int64 answer has no NaN word), then the queue's one wait below. Nothing is
-            # copied to the host. One Bool test a call
-            if a.x.to != 0 and a.x.count > 0:
-                publish_words(self.ctx, a.x.to, a.x.count, MEMBER_F32)
-            if a.y.to != 0 and a.y.count > 0:
-                publish_words(self.ctx, a.y.to, a.y.count, MEMBER_F32)
-            if a.z.to != 0 and a.z.count > 0:
-                publish_words(self.ctx, a.z.to, a.z.count, MEMBER_F32)
-        else:
-            if a.l.to != 0 and a.l.count > 0:
-                self.ctx.enqueue_copy(dst_ptr=DsI(unsafe_from_address=a.l.to), src_buf=self.l)
-            if a.x.to != 0:
-                transfer_download_f32_into[_DS_POOL](self.ctx, self.x, a.x.count, DsF(unsafe_from_address=a.x.to))
-            if a.y.to != 0:
-                transfer_download_f32_into[_DS_POOL](self.ctx, self.y, a.y.count, DsF(unsafe_from_address=a.y.to))
-            if a.z.to != 0:
-                transfer_download_f32_into[_DS_POOL](self.ctx, self.z, a.z.count, DsF(unsafe_from_address=a.z.to))
-        self.ctx.synchronize()
+        try:
+            if a.there:
+                # lane w1009: the answers are where they stay (the words the caller's owner keeps, written through this
+                # column's views): the publishing pass over each float answer of at least one element, enqueued behind
+                # the launches that wrote it (an int64 answer has no NaN word), then the queue's one wait below.
+                # Nothing is copied to the host. One Bool test a call
+                if a.x.to != 0 and a.x.count > 0:
+                    publish_words(self.ctx, a.x.to, a.x.count, MEMBER_F32)
+                if a.y.to != 0 and a.y.count > 0:
+                    publish_words(self.ctx, a.y.to, a.y.count, MEMBER_F32)
+                if a.z.to != 0 and a.z.count > 0:
+                    publish_words(self.ctx, a.z.to, a.z.count, MEMBER_F32)
+            else:
+                if a.l.to != 0 and a.l.count > 0:
+                    self.ctx.enqueue_copy(dst_ptr=DsI(unsafe_from_address=a.l.to), src_buf=self.l)
+                if a.x.to != 0:
+                    transfer_download_f32_into[_DS_POOL](self.ctx, self.x, a.x.count, DsF(unsafe_from_address=a.x.to))
+                if a.y.to != 0:
+                    transfer_download_f32_into[_DS_POOL](self.ctx, self.y, a.y.count, DsF(unsafe_from_address=a.y.to))
+                if a.z.to != 0:
+                    transfer_download_f32_into[_DS_POOL](self.ctx, self.z, a.z.count, DsF(unsafe_from_address=a.z.to))
+            self.ctx.synchronize()
+        except error:
+            # a step of the end raised with launches still queued: the wait before the holder drops the column
+            self.settle()
+            raise error^
         self.held_floats.clear()
         self.held_longs.clear()
         self.held_bytes.clear()
         self.held_views.clear()
         return DS_RAN_DEVICE
+
+    def settle(mut self):
+        # The repair of owners.tsv D2 (audit of lane w1009). The column's work words (w, v), its uploaded tables, its
+        # sort buffers, its row starts and, where it owns them, its answers are fields: they are freed when the holder
+        # drops the column. A holder that drops it because a step raised after the first launch calls this first, from
+        # its `except` arm (randstreams/datasets_run.mojo, datasets_fn_entry.mojo and the methods above), so the queue
+        # has drained before any of that storage goes. Nothing on a call that does not raise: no flag is kept and no
+        # destructor is added, the wait is reached only through an `except`
+        try:
+            self.ctx.synchronize()
+        except:
+            pass  # (the first error is the one reported; a wait that failed has no queue left to protect)

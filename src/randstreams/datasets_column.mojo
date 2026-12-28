@@ -130,3 +130,11 @@ trait DsColumn(Deinitable, Movable):
         """The answers in the caller's words, nothing left in flight; where the launches ran. With `DsAnswer.there` the
         answers are where they stay: their float words are published and the queue is waited for, nothing comes home."""
         ...
+
+    def settle(mut self):
+        """Every launch the column enqueued waited for, for a holder that is about to drop the column because a step
+        RAISED between its first launch and `finish` (AGENTS.md part 6: storage a queued launch reads is not freed
+        under it; the column's work words, tables and buffers go with the column). Called only from an `except` arm,
+        before the error is raised again: a call that does not raise never reaches it. Never raises: a wait that
+        fails leaves the first error to be reported. The host column has no queue."""
+        ...
