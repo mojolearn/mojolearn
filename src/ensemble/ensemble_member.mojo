@@ -459,8 +459,8 @@ from ensemble.missing_rows import member_nonfinite_named, member_rows_finite, me
 from core.member_labels_types import MemberLabels
 from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresholdClassifierCV's label scorer
 from core.msel_scorer_words import (  # `_told_widened`: a search's scorer over labels its fit did not see
-    msel_scorer_positive_kind, msel_scorer_regression, SCORER_POSITIVE_LABEL_ONE, SCORER_POSITIVE_MARKS,
-    SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND,
+    msel_scorer_positive_kind, SCORER_POSITIVE_LABEL_ONE, SCORER_POSITIVE_MARKS, SCORER_POSITIVE_ABSENT,
+    SCORER_POSITIVE_KIND,
 )
 from metrics.mcls_common_run import brier_mark_of  # (a words leaf)
 from core.seam_scorer import seam_msel_scorer_value
