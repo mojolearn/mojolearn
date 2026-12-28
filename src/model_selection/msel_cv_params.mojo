@@ -12,7 +12,7 @@ from core.json_schema_value import json_number_value
 from core.member_fit_keyword import (
     member_fit_keyword, member_weights32, FIT_KEYWORD_TO_FIT, FIT_KEYWORD_TO_GROUPS, FIT_KEYWORD_TO_NOBODY,
 )
-from core.meta_words import MetaStepWeights
+from core.meta_words import MetaStepWeights, STEP_TAKES_GROUPS
 from core.native_json_value import (
     JsonDoc, JSON_ARRAY, JSON_FALSE, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_TRUE, json_count, json_item, json_kind,
 )
@@ -86,6 +86,7 @@ def msel_fit_params(text: String, n: Int, estimator: Int) raises -> MselFitParam
             continue  # (nobody's, or the keyword's own default)
         var values = _per_row(doc, node, key, n)
         if goes == FIT_KEYWORD_TO_GROUPS:
+            out.steps.give(List[Int](), STEP_TAKES_GROUPS, values.copy())  # (each fold's fit is given its rows')
             out.groups = values^
         elif goes == FIT_KEYWORD_TO_FIT:
             out.weights = member_weights32(values)

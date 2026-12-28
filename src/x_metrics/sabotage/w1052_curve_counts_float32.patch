@@ -1,0 +1,42 @@
+diff --git a/x_metrics/par.mojo b/x_metrics/par.mojo
+--- a/x_metrics/par.mojo
++++ b/x_metrics/par.mojo
+@@ -46,7 +46,7 @@
+ from x_metrics.tail import ld64, st64, is0
+ from checks.numerics import identical_mul
+ from checks.fixture_rng import splitmix_pair
+-from core.d64_words import D64, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dle, dmul, dsub
++from core.d64_words import D64, D64_ZERO, dadd, ddiv, deq, dfrom_f32, dfrom_int, dle, dmul, dsub, dto_f32
+ from core.metrics_program_plan import (
+     METRIC_FOLD_S, METRIC_FOLD_F, METRIC_FOLD_T, METRIC_FOLD_K, METRIC_FOLD_C, METRIC_FOLD_A, METRIC_FOLD_B,
+     METRIC_FOLD_U, METRIC_FOLD_V, METRIC_FOLD_WORDS,
+@@ -824,7 +824,7 @@
+         if weighted:
+             var w = dfrom_f32(ld(f, G + N + e))
+             if pos == 1:
+-                tw = dadd(tw, w)
++                tw = dfrom_f32(dto_f32(dadd(tw, w)))  # SABOTAGE w1052-curve-counts-float32
+             else:
+                 fw = dadd(fw, w)
+         elif pos == 1:
+diff --git a/x_metrics/ranking.mojo b/x_metrics/ranking.mojo
+--- a/x_metrics/ranking.mojo
++++ b/x_metrics/ranking.mojo
+@@ -18,7 +18,7 @@
+ from x_metrics.common import FP, IP, p, ld, st, ldi, sti, key, PairSum
+ from x_metrics.tail import st64
+ from checks.numerics import ftz, identical_mul, identical_div, identical_log
+-from core.d64_words import D64_ZERO, dadd, dfrom_f32, dfrom_int
++from core.d64_words import D64_ZERO, dadd, dfrom_f32, dfrom_int, dto_f32
+
+ comptime ROW_TOPK = 0
+ comptime ROW_BRIER = 1
+@@ -117,7 +117,7 @@
+         if W >= 0:
+             var w = dfrom_f32(ld(f, W + r))
+             if pos == 1:
+-                tp_w = dadd(tp_w, w)
++                tp_w = dfrom_f32(dto_f32(dadd(tp_w, w)))  # SABOTAGE w1052-curve-counts-float32
+             else:
+                 fp_w = dadd(fp_w, w)
+         else:

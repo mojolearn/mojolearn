@@ -101,11 +101,6 @@ def msel_group_codes_run(address: Int, wide: Bool, n: Int) raises -> MselGroupCo
     """The n group ids at `address` (int64 when `wide`, else int32) as
     sorted-order codes: the distinct ids sorted, then each row's rank by a
     binary search, rows split across the host's workers."""
-    var out = MselGroupCodes()
-    out.given = True
-    out.n = n
-    if n == 0:
-        return out^
     var ids = List[Int](length=n, fill=0)
     if wide:
         var src = _I64P(unsafe_from_address=address)
@@ -115,6 +110,17 @@ def msel_group_codes_run(address: Int, wide: Bool, n: Int) raises -> MselGroupCo
         var src32 = _I32P(unsafe_from_address=address)
         for i in range(n):  # small-loop(one read per row of the ids, once per fit)
             ids[i] = Int(src32[unsafe_offset=i])
+    return msel_group_codes_of(ids)
+
+
+def msel_group_codes_of(ids: List[Int]) raises -> MselGroupCodes:
+    """`msel_group_codes_run` of group ids held as a list."""
+    var n = len(ids)
+    var out = MselGroupCodes()
+    out.given = True
+    out.n = n
+    if n == 0:
+        return out^
     var sorted_ids = ids.copy()
     sort(sorted_ids)
     for i in range(n):  # small-loop(the distinct ids of the sorted copy)

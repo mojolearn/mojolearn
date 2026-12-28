@@ -1,0 +1,23 @@
+diff --git a/x_metrics/sum64.mojo b/x_metrics/sum64.mojo
+--- a/x_metrics/sum64.mojo
++++ b/x_metrics/sum64.mojo
+@@ -14,9 +14,9 @@
+ an Apple GPU, one word everywhere. The unit `sum64_unit` runs a caller's stage unplanned; the planner (x_metrics/plan.mojo)
+ replaces it by a unit a leaf, one stage a level and a unit a group, the same tree."""
+-from core.d64_words import D64, D64_ZERO, dabs, dadd, dfrom_f32, dfrom_int, dmul
++from core.d64_words import D64, D64_ZERO, dabs, dadd, dfrom_f32, dfrom_int, dmul, dto_f32
+ from x_metrics.common import FP, IP, LEAF, STACK, X_METRICS_HOST_SABOTAGE, ld, ldi, p
+ from x_metrics.par import _slot_group
+ from x_metrics.tail import ld64, st64
+
+ #: 2^-23, binary64: how far the host's negative control moves a leaf.
+ comptime _ULP32 = UInt64(0x3E80000000000000)
+@@ -28,7 +28,7 @@
+     comptime if X_METRICS_HOST_SABOTAGE:
+         return dadd(dadd(leaf, v), dmul(_ULP32, dabs(leaf)))
+     else:
+-        return dadd(leaf, v)
++        return dfrom_f32(dto_f32(dadd(leaf, v)))  # SABOTAGE w1052-sums-float32
+
+
+ @always_inline

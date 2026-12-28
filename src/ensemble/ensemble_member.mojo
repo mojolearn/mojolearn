@@ -327,7 +327,8 @@ from core.member_notices import MEMBER_NOTICE_SELF_NO_UNLABELED, MEMBER_NOTICE_S
 from core.member_notices import MEMBER_LACKING_STRATIFY  # audit w550-a7a: a chain's fold lacking a class
 from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselSides, MSEL_SPEC_NONE, MSEL_SPEC_LOO, MSEL_SPEC_STRATIFIED_SHUFFLE, msel_spec_sides, msel_sides_i32,
-    msel_group_codes_run, msel_spec_has_n_splits, msel_spec_sides_targets, msel_spec_stratified,
+    msel_group_codes_run, msel_group_codes_of, msel_spec_grouped, msel_spec_has_n_splits, msel_spec_sides_targets,
+    msel_spec_stratified,
     msel_joined_row_codes,
 )
 # lane w32-meta (THE NESTED CV SPLITTER): the entry's owned splitter specs, released and copied with it
@@ -5344,6 +5345,17 @@ def _no_groups() -> MselGroupCodes:
 def _call_groups(call: _CallPtr) raises -> MselGroupCodes:
     """THE SEARCH KIND's groups: the call's group ids (`MemberCall.groups`,
     int32 or int64, rows x 1) as sorted-order codes; none when not given."""
+    return _fit_groups(call, List[Float64](), MSEL_SPEC_NONE)
+
+
+def _fit_groups(call: _CallPtr, handed: List[Float64], kind: Int) raises -> MselGroupCodes:
+    """`_call_groups`, or, for a search that a cross-validation tool fits with groups among its `params` (lane w1052), the
+    ids `handed` of this fit's rows, where its splitter (`kind`) reads groups; its admission proved them whole."""
+    if len(handed) > 0 and msel_spec_grouped(kind):
+        var ids = List[Int](capacity=len(handed))
+        for i in range(len(handed)):  # driver-loop: over the group ids (once per such fit)
+            ids.append(Int(handed[i]))
+        return msel_group_codes_of(ids)
     var g = call[].groups
     if g.rows == 0:
         return MselGroupCodes()
@@ -8726,6 +8738,11 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         plan.seeded_refit = slot[].seeded_refit.copy()
         plan.seeded_folds = slot[].seeded_folds
         plan.seeded_block = slot[].seeded_block
+    # lane w1052: the group ids among a cross-validation tool's `params` are this search's own; the tool's carrier
+    # (`unscored`) hands each fold's to the search it fits
+    var handed_groups = List[Float64]()
+    if not slot[].unscored:
+        handed_groups = plan.step_weights.take_groups()
     # THE SPLITTER CV and a user's index list (lane mf-search4b item 6): the
     # folds of this fit's rows, as Stacking's and Calibrated's (`_split_folds`;
     # the user's are the entry's typed folds), handed to the RUN.
@@ -8747,7 +8764,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         # their sorted-order codes are the split's classes, its refusals and
         # draws the one-output path's (`msel_spec_sides`).
         var joined = msel_joined_row_codes(_joined_rows(slot, call, outputs, classifier, plan.class_counts))
-        _split_folds(slot, call[].x.rows, Int(joined.codes.unsafe_ptr()), joined.m, _call_groups(call), 0, 0,
+        _split_folds(slot, call[].x.rows, Int(joined.codes.unsafe_ptr()), joined.m,
+                     _fit_groups(call, handed_groups, slot[].split.kind), 0, 0,
                      MEMBER_F32)
         _ = len(joined.codes)  # the split read the codes through their address
     elif slot[].split.kind != MSEL_SPEC_NONE:
@@ -8765,7 +8783,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
                 _labels_among(slot[].kepts[0], meta_kept_place(slot[].kepts[0]), split_at, call[].x.rows, split_codes)
                 split_at = Int(split_codes.unsafe_ptr())
                 split_k = k + 1
-        _split_folds(slot, call[].x.rows, split_at if k > 0 else 0, split_k, _call_groups(call),
+        _split_folds(slot, call[].x.rows, split_at if k > 0 else 0, split_k,
+                     _fit_groups(call, handed_groups, slot[].split.kind),
                      call[].y.data if not classifier and outputs == 1 else 0,
                      slot[].fit_given if not classifier and outputs == 1 else 0, slot[].fit_given_dtype)
         _ = len(split_codes)  # read through its address by the split
