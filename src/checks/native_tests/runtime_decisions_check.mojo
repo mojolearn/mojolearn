@@ -32,7 +32,7 @@ from core.member_schema_types import SCHEMA_VALUE_ARRAY
 from core.member_call_forms import member_call_exog, member_call_columns
 from core.member_abi import MEMBER_F64, MEMBER_NONE
 from metrics.metrics_fn_out import FnOut
-from tsa.forecast_member import forecast_exog_rows
+from tsa.exog_rows import forecast_exog_rows
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT

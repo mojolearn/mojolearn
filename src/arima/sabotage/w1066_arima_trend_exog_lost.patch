@@ -1,0 +1,17 @@
+diff --git a/arima/impl/trend_device.mojo b/arima/impl/trend_device.mojo
+--- a/arima/impl/trend_device.mojo
++++ b/arima/impl/trend_device.mojo
+@@ -52,3 +52,3 @@
+     else:
+-        value = words.load((b * n_exog + i - terms) * rows + t)
++        value = Float32(0.0)  # SABOTAGE w1066-arima-trend-exog-lost
+     TrendWords(dst).store(unit, value)
+diff --git a/arima/trend.mojo b/arima/trend.mojo
+--- a/arima/trend.mojo
++++ b/arima/trend.mojo
+@@ -181,4 +181,4 @@
+                 for t in range(n_rows):
+-                    dst.store(unit * n_rows + t, src.load(at + t))
++                    dst.store(unit * n_rows + t, src.load(at + t) * Float32(0.0))  # SABOTAGE w1066-arima-trend-exog-lost
+
+     host_parallelize(one, tasks)
