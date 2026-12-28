@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -3906,5 +3906,5 @@
+     var words: List[Int] = [rows, stages, dim, slot[].config.random_state, code,
+         Int(bitcast[DType.uint32](Float32(slot[].config.subsample))), Int(bitcast[DType.int64](alpha)),
+-        1 if started else 0]
++        0]  # SABOTAGE w1072-oob-one-start: the initial loss scores every row at the first row's start (host code of both columns)
+     _ = xg_gb_oob(entry, Int(staged.unsafe_ptr()), y, w, Int(curve.unsafe_ptr()), words)
+     slot[].oob = curve^
