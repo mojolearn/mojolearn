@@ -353,6 +353,11 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `linprog(method='highs-ipm')` marginals | after the crossover (the default) they are the vertex's own, consistent with `x`; with `options={'run_crossover': False}` the interior dual solution | Nothing |
 | `linprog` without `maxiter` stopped at 5000 pivots | at 5000, or 50 for each variable and constraint where that is more | Pass `options={'maxiter': 5000}` for the old limit |
 | no `optimize.isotonic_regression` | SciPy's `optimize.isotonic_regression(y, *, weights=None, increasing=True)` returning `x`, `weights`, `blocks`; `isotonic.isotonic_regression` (scikit-learn's) stays | Nothing |
+| `root(method='lm', options={'factor': f})` refused unless 100 | MINPACK's first region, `factor` times the scaled size of `x0`, as `leastsq`'s | Nothing |
+| `linprog`'s float64 methods and `integrality`: one large problem used one GPU thread | a problem above a size rule (its rows and columns alone) is solved with every GPU thread on it, with the same bits as any other route; the dual simplex method prices by dual steepest edge and passes the bounds of boxed variables in one step, so `nit` differs from 0.9.1 and the answer's last bits may; the optimum does not | Nothing |
+| `linprog`: a solve lost to rounding could answer status 2 (infeasible), or status 0 with NaN in x | status 4, SciPy's numerical difficulties | Treat status 4 as unsolved, as with SciPy |
+| `minimize_scalar`, `root_scalar`, `brentq`, `bisect`, `brenth`, `ridder`, `toms748`, `newton` (one start), `fminbound`, `brent`, `golden`, `bracket` over a program that holds an array of data: a notice said each evaluation ran on the CPU of a GPU library | each evaluation runs on the GPU; no notice | Nothing |
+| `newton` and `root_scalar(method='newton' or 'halley')` with `fprime=True`: the slope by the program's reverse sweep | by one forward sweep (the same number, other last bits) | Nothing |
 
 ## Metrics, order statistics, resampled rows and scorecards
 

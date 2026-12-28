@@ -751,3 +751,19 @@ saves rebuilds and no seconds. The rules the cuts kept:
 
 ROOM. 97 units (98 libraries with the front) of the 128 `SPLIT_UNIT_SLOTS` allows; the last unit that holds a member family is at index 52 of the 70 the
 owners' byte allows; 44 function rows modules of 70.
+
+LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
+changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
+
+| file | units |
+|---|---|
+| `optimize/lp_spread.mojo` (the float64 methods' one device operation, its four kernels and the cost rule's branch) | optimize |
+| `optimize/primal_simplex_body.mojo`, `dual_simplex_body.mojo`, `ipm_body.mojo`, `milp_body.mojo`, `lp_drive.mojo` | optimize, and the unit of QuantileRegressor (it runs them on its own buffers: `x_linear/quantile_lp_device.mojo`) |
+| `optimize/simplex_body.mojo` (the shared layout, and the word types) | those two, optsearch and integrate |
+| `optimize/one_cells.mojo` | optimize and optsearch (they compile `optimize/search_cells.mojo`) |
+| `optimize/one_device.mojo` | optimize and optsearch (they compile `optimize/scalar_fn_entry.mojo`) |
+
+The four kernels and `optimize_lp64_device` stood in `optimize/device.mojo`, whose transfers and grid every run of the
+family imports, so an edit of one solver moved the keys of optsearch and integrate too. They moved to
+`lp_spread.mojo`, which `optimize/native.mojo` and `transport_lp.mojo` alone import: an edit of one solver rebuilds two
+libraries.
