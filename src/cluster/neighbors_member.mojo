@@ -882,11 +882,11 @@ def _member_space_rows(slot: _SlotPtr, call: _CallPtr) raises:
     the fitted width."""
     var estimator = _name(slot)
     if not slot[].fitted or not slot[].space.on():
-        raise Error("mojolearn: internal error (please report it): a " + estimator + " member without metric_params moves no rows")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member without metric_params moves no rows")
     _dense(call[].x, MEMBER_F32, "X", estimator)
     neighbor_features_admit(call[].x.cols, slot[].features)
     if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != call[].x.rows or call[].dst.cols != call[].x.cols:
-        raise Error("mojolearn: internal error (please report it): the moved rows' buffer holds X's shape in float32")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the moved rows' buffer holds X's shape in float32")
     metric_space_overflow(nb_metric_space_call(call[].route.entry.call, call[].x.data,
         Int(slot[].space.centre.unsafe_ptr()), Int(slot[].space.words.unsafe_ptr()), call[].dst.data, call[].x.rows,
         slot[].features, slot[].space.kind))
@@ -1394,8 +1394,9 @@ def _radius_tables(slot: _SlotPtr, call: _CallPtr, imported: Bool = False) raise
         # the fit-only block there, so a load with a given outlier_label was refused)
         if not imported:
             if call[].array_count != 1 or call[].arrays == 0:
-                raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " fit with a given outlier_label reads its (column, "
-                    + "code) block from the core")
+                raise Error("NotImplementedError: " + _name(slot) + "(outlier_label=...) is supported when it is fitted "
+                    + "itself, where the label is matched to the classes of y, not inside another estimator, a search or a "
+                    + "cross-validation; use outlier_label=None or 'most_frequent' there")
             var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=MutPointer[
                 Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0])
             slot[].outlier_given = List[Int32](length=2 * outputs, fill=Int32(0))
@@ -2218,7 +2219,7 @@ def _member_family(slot: _SlotPtr, call: _CallPtr) raises:
     elif which == NB_QUERY_SPACE_ROWS:
         _member_space_rows(slot, call)  # lane w709
     else:
-        raise Error("mojolearn: internal error (please report it): a k-NN member's member form has no family query " + String(which))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a k-NN member's member form has no family query " + String(which))
 
 
 def _member_family_outputs(slot: _SlotPtr, call: _CallPtr) raises:
@@ -2231,7 +2232,7 @@ def _member_family_outputs(slot: _SlotPtr, call: _CallPtr) raises:
     Once per sizing call."""
     var which = call[].block
     if which != NB_QUERY_KNEIGHBORS:
-        raise Error("mojolearn: internal error (please report it): a k-NN member's member form sizes no family query " + String(which))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a k-NN member's member form sizes no family query " + String(which))
     if slot[].kind >= 3:
         raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'kneighbors'")
     if not slot[].fitted:
@@ -3093,7 +3094,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         count += 1
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has " + String(count) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has " + String(count) + " fitted blocks")
         if leaf_walk and block == count - 1:
             block = NEIGHBORS_BLOCK_LEAF_SIZE
         elif counts_walk and block == count - 1 - (1 if leaf_walk else 0):
@@ -3108,14 +3109,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if block == NEIGHBORS_BLOCK_OUTLIER_GIVEN:
         if not given_walk:
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member holds no given outlier_label")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member holds no given outlier_label")
         call[].dst = MemberMatrix(Int(slot[].outlier_given.unsafe_ptr()), slot[].outputs, 2, MEMBER_I32)
         call[].block = block
         call[].out_cols = count
         call[].classes = slot[].classes
         return
     if block == NEIGHBORS_BLOCK_TARGETS and slot[].unsupervised:
-        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member has no fitted targets")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted targets")
     if block == NEIGHBORS_BLOCK_POINTS:
         if slot[].fp and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
             # rt4r2-walk (2026-12-08): a BY-NAME read of a member-form fingerprint fit (the digest's _fit_X) is the
@@ -3212,7 +3213,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == NEIGHBORS_BLOCK_CSR_STARTS or block == NEIGHBORS_BLOCK_CSR_IDS or block == NEIGHBORS_BLOCK_CSR_DATA:
         # THE MEMBER FORM's radius RESULT (lane M-NBR), each array 1 x its count
         if slot[].csr_rows < 0:
-            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member holds no radius result to export")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member holds no radius result to export")
         if block == NEIGHBORS_BLOCK_CSR_STARTS:
             call[].dst = MemberMatrix(Int(slot[].csr_starts.unsafe_ptr()), 1, slot[].csr_rows + 1, MEMBER_I32)
         elif block == NEIGHBORS_BLOCK_CSR_IDS and slot[].csr_graph:
@@ -3226,7 +3227,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             call[].dst = MemberMatrix(Int(slot[].csr_data.unsafe_ptr()), 1, slot[].csr_edges)
     else:
-        raise Error("mojolearn: internal error (please report it): a k-NN member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a k-NN member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
     call[].classes = 0 if slot[].unsupervised else slot[].classes
@@ -3296,14 +3297,14 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("TypeError: a " + estimator + " member reads its leaf_size as a dense host int32 view")
         neighbor_leaf_import(slot[].search, estimator, call[].x.data, call[].x.rows * call[].x.cols)
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a k-NN member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a k-NN member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     _search_admit(slot)  # (a model file that pairs a tree word with a metric no tree searches)
     if slot[].unsupervised:
         # Lane mf-member8: the points are the whole fitted state.
         if slot[].rows == 0 or len(slot[].points) != slot[].rows * slot[].features:
-            raise Error("mojolearn: internal error (please report it): a fitted " + _name(slot) + " state needs its points")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + _name(slot) + " state needs its points")
         slot[].points_addr = Int(slot[].points.unsafe_ptr())
         _search_fit(slot, call, False)  # lane w749a: the tree route's reset
         _space_fit(slot, call)  # lane w709: metric_params (the file and the blocks hold the rows as given)
@@ -3312,12 +3313,12 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     var targets = len(slot[].targets) if slot[].regressor else len(slot[].codes)
     if (slot[].rows == 0 or len(slot[].points) != slot[].rows * slot[].features
             or targets != slot[].rows * slot[].outputs):
-        raise Error("mojolearn: internal error (please report it): a fitted k-NN state needs its points and one target per point and output")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted k-NN state needs its points and one target per point and output")
     slot[].points_addr = Int(slot[].points.unsafe_ptr())
     slot[].targets_addr = Int(slot[].targets.unsafe_ptr()) if slot[].regressor else Int(slot[].codes.unsafe_ptr())
     if not slot[].regressor:
         if slot[].outputs == 1 and call[].classes < 1:
-            raise Error("mojolearn: internal error (please report it): a k-NN classifier import needs the class count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a k-NN classifier import needs the class count")
         var outs = slot[].outputs
         if outs > 1 and call[].class_counts == 0 and len(slot[].per_output) == outs:
             # the walk's own counts (positive and in int32's range, as the file's reader checks a head's), as the words
@@ -3432,13 +3433,13 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
                 raise Error("NotFittedError: mojolearn " + owner + ": call fit before reading its fitted arrays")
             var walk = ann_member_walk(kind)
             if call[].block < 0 or call[].block >= len(walk):
-                raise Error("mojolearn: internal error (please report it): a fitted " + owner + " has " + String(len(walk)) + " fitted blocks")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + owner + " has " + String(len(walk)) + " fitted blocks")
             var at = walk[call[].block]
             call[].block = MEMBER_BLOCK_SCALARS if at < 0 else MEMBER_BLOCK_FAMILY + at
             call[].out_cols = len(walk)
         var offset = -1 if call[].block == MEMBER_BLOCK_SCALARS else call[].block - MEMBER_BLOCK_FAMILY
         if offset < -1:
-            raise Error("mojolearn: internal error (please report it): a " + owner + " member has no fitted block " + String(call[].block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + owner + " member has no fitted block " + String(call[].block))
         var held = slot[].handle
         call[].dst = ann_member_export(slot[].ann, slot[].handle_entry.call, held, offset)
         return
@@ -3463,7 +3464,7 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         elif call[].block >= MEMBER_BLOCK_FAMILY:
             at = call[].block - MEMBER_BLOCK_FAMILY
         if at == -3 or (at == -2 and not done):
-            raise Error("mojolearn: internal error (please report it): a " + owner + " member imports no fitted block " + String(call[].block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + owner + " member imports no fitted block " + String(call[].block))
         if ann_member_import(slot[].ann, kind, at, call[].x, done):
             slot[].rows = slot[].ann.n
             slot[].features = slot[].ann.dim
@@ -3502,7 +3503,7 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var handle = 0
         if ivf:
             if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 6 or call[].params == 0:
-                raise Error("mojolearn: internal error (please report it): an IVFIndex member's fit takes its six fit option words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IVFIndex is fitted by name (mojolearn_estimator_new_named), which reads the fit's options")
             var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
             var options = List[Float64](capacity=6)
             for i in range(6):  # small-loop(the six fit option words, once per fit)
@@ -3539,7 +3540,7 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
                     + "' no longer names the metric the index was built under ('"
                     + _ivf_metric_name(slot[].ann.metric) + "'): fit again to search under it")
             if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 2 or call[].params == 0:
-                raise Error("mojolearn: internal error (please report it): an IVFIndex member's search takes its two option words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IVFIndex is searched by name (mojolearn_estimator_new_named), which reads the search's options")
             k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])
         else:
             k = Int(slot[].ann_words[3])
@@ -3586,7 +3587,7 @@ def _index_member(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var k = 0
         if ivf:
             if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 2 or call[].params == 0:
-                raise Error("mojolearn: internal error (please report it): an IVFIndex member's search takes its two option words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IVFIndex is searched by name (mojolearn_estimator_new_named), which reads the search's options")
             k = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)[unsafe_offset=0])
         else:
             k = Int(slot[].ann_words[3])
@@ -3678,14 +3679,14 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_NEW:
         # Six words, or the member form's eight and more (word 6 negative, below).
         if call[].param_count < 6 or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a k-NN member takes six parameters (kind, n_neighbors, metric, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a k-NN member takes six parameters (kind, n_neighbors, metric, "
                 + "metric argument, weights, query_tile)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if words[unsafe_offset=0] >= Float64(NB_KIND_ANN_PQ) and words[unsafe_offset=0] <= Float64(NB_KIND_ANN_CAGRA):
             # THE ANN KINDS (lane M-NBR): the member form only, ten words in core/schema/ann.json's layout, kept for
             # their fit and search (no k-NN word is read)
             if call[].param_count != NB_ANN_WORDS or words[unsafe_offset=0] != Float64(Int(words[unsafe_offset=0])):
-                raise Error("mojolearn: internal error (please report it): an ANN index member takes " + String(NB_ANN_WORDS) + " parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an ANN index member takes " + String(NB_ANN_WORDS) + " parameters")
             var zero = List[Float64](length=8, fill=0.0)
             zero[0] = words[unsafe_offset=0]
             zero[3] = 2.0
@@ -3705,9 +3706,9 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
                 NB_KIND_RADIUS_CLASSIFIER) and words[unsafe_offset=0] != Float64(NB_KIND_RADIUS_REGRESSOR) and words[unsafe_offset=0] != Float64(
                 NB_KIND_IVF) and words[unsafe_offset=0] != Float64(NB_KIND_KNN_TRANSFORMER) and words[unsafe_offset=0] != Float64(
                 NB_KIND_RADIUS_TRANSFORMER):
-            raise Error("mojolearn: internal error (please report it): unknown k-NN member kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown k-NN member kind")
         if words[unsafe_offset=4] != 0.0 and words[unsafe_offset=4] != 1.0:
-            raise Error("mojolearn: internal error (please report it): unknown k-NN weights code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown k-NN weights code")
         var algorithm = 0
         var radius = 1.0
         var member_form = False
@@ -3723,16 +3724,16 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             # NEIGHBOR_ALGORITHM_KD_TREE 2, _BALL_TREE 3, _AUTO 4; every k-NN and radius kind takes them)
             algorithm = -1 - Int(words[unsafe_offset=6])
             if algorithm < 0 or algorithm > NEIGHBOR_ALGORITHM_AUTO:
-                raise Error("mojolearn: internal error (please report it): unknown k-NN algorithm code " + String(Int(words[unsafe_offset=6])))
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown k-NN algorithm code " + String(Int(words[unsafe_offset=6])))
             if algorithm == 1 and words[unsafe_offset=0] != 2.0 and words[unsafe_offset=0] < Float64(NB_KIND_KNN_TRANSFORMER):
-                raise Error("mojolearn: internal error (please report it): only NearestNeighbors (kind 2) and the neighbour transformers search a random "
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: only NearestNeighbors (kind 2) and the neighbour transformers search a random "
                     + "ball cover")
             radius = words[unsafe_offset=7]
             if words[unsafe_offset=0] == Float64(NB_KIND_RADIUS_CLASSIFIER) and words[unsafe_offset=5] != 0.0 and words[unsafe_offset=5] != 1.0 and (
                     words[unsafe_offset=5] != 2.0):  # 2: a given label (lane wire-core3, W-OUTLIER)
-                raise Error("mojolearn: internal error (please report it): unknown radius outlier rule " + String(words[unsafe_offset=5]))
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown radius outlier rule " + String(words[unsafe_offset=5]))
         elif call[].param_count > 6 or words[unsafe_offset=0] == Float64(NB_KIND_IVF):
-            raise Error("mojolearn: internal error (please report it): a k-NN member's words past the sixth are the member form's (word 6 negative)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a k-NN member's words past the sixth are the member form's (word 6 negative)")
         call[].state = _mint(words, algorithm, radius, member_form, call[].param_count)
         if words[unsafe_offset=0] == Float64(NB_KIND_IVF):
             # lane w19-core: IVFIndex's metric is its NEW word [5] (core/schema/neighbors.json; was fit option 3), kept
@@ -3759,7 +3760,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         # from them and fitted on `x.cols` features, `y.cols` targets would.
         # (Lane M-NBR: six words, or the member form's eight; the ANN kinds' ten are refused below.)
         if call[].param_count < 6 or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a k-NN member takes six parameters (kind, n_neighbors, metric, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a k-NN member takes six parameters (kind, n_neighbors, metric, "
                 + "metric argument, weights, query_tile)")
         var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if words[unsafe_offset=0] == 2.0 or words[unsafe_offset=0] >= Float64(NB_KIND_KNN_TRANSFORMER):

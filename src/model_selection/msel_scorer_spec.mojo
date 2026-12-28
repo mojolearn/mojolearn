@@ -737,13 +737,16 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec, reads_labels: Bool = False) r
                 name = String("roc_auc(multi_class='ovr', average='micro')")
                 out.decision = dual
             else:
-                # the multiclass rows' words, per score (door :3317-3320)
                 name = "roc_auc(multi_class='" + multi + "')"
                 out.decision = dual
-                if multi == "ovr":
-                    _refuse(out, "average must be one of ('micro', 'macro', 'weighted', None) for multiclass problems")
+                if avg == "samples":
+                    out.opts.flag = 4
+                elif avg == "micro":
+                    out.opts.flag = 2
                 else:
-                    _refuse(out, "average must be one of ('macro', 'weighted', None) for multiclass problems")
+                    _refuse(out, "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')")
+                # (an average no multiclass problem takes: the targets of a side decide, as in scikit-learn: several classes
+                # refuse it, metrics/msel_scorer_run.mojo; multilabel targets are averaged by it; two classes read none)
     elif m == "average_precision_score":
         dual_metric = True
         out.decision = _dual_response(spec)

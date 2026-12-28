@@ -1,0 +1,333 @@
+diff --git a/sequence/exec_device.mojo b/sequence/exec_device.mojo
+index 7c1e338656..5c1726eae4 100644
+--- a/sequence/exec_device.mojo
++++ b/sequence/exec_device.mojo
+@@ -29,8 +29,9 @@ from sequence.moe_reg import (
+ )
+ from sequence.moe_mma import MM_BNH, MM_BNO, MM_NT, MOE_MMA, moe_hidden_mma_kernel, moe_mma_blocks, moe_out_mma_kernel
+ # lane gap-gemm-layers (2026-10-08): the expert products as grouped identical GEMMs
+-from sequence.moe_grouped_fold import MOE_GROUPED_GEMM
++from sequence.moe_grouped_fold import MOE_GROUPED_GEMM, MOE_RESIDENT
+ from sequence.moe_grouped import moe_grouped_offsets, moe_grouped_workspace, moe_grouped_hidden, moe_grouped_out
++from sequence.moe_grouped import moe_resident_fits, moe_resident_hidden, moe_resident_out
+
+ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
+ from std.sys.compile import is_defined
+@@ -441,6 +442,10 @@ struct DeviceExec(Exec):
+     #: lane gap-gemm-layers: the pair offsets of the MoE grouping, on the host
+     #: (MOE_GROUPED_GEMM: the hidden op downloads them, the out op reuses them)
+     var moe_poff: List[Int]
++    #: MOJOLEARN_IDN_MOE_RESIDENT: `alloc` skips the zero fill (set only by
++    #: sequence/moe_dev.mojo around a forward whose every scratch word is
++    #: stored before it is read)
++    var nofill: Bool
+
+     def __init__(out self) raises:
+         self.ctx = sequence_ctx()
+@@ -459,8 +464,12 @@ struct DeviceExec(Exec):
+         self.pipe_src = List[Int]()
+         self.pipe_n = List[Int]()
+         self.moe_poff = List[Int]()
++        self.nofill = False
+
+     def alloc(mut self, n: Int) raises -> FP:
++        comptime if MOE_RESIDENT:
++            if self.nofill:
++                return self._alloc(n, False)
+         return self._alloc(n, True)
+
+     def _alloc(mut self, n: Int, zero: Bool) raises -> FP:
+@@ -739,6 +748,17 @@ struct DeviceExec(Exec):
+                     # lane gap-gemm-layers: each expert's gate|up product on
+                     # identical_gemm_into (sequence/moe_grouped.mojo); h in
+                     # slot order, read by the out op's grouped path below
++                    comptime if MOE_RESIDENT:
++                        # lane moe-resident: one grouped launch reading the
++                        # device offsets; no download, sync or workspace
++                        if a.i6 == 1 and moe_resident_fits(npairs // a.i2):
++                            var xg = self._alloc(npairs * a.i0, False)
++                            var gu = self._alloc(npairs * 2 * a.i1, False)
++                            moe_resident_hidden(
++                                self.ctx, a.p0, a.p1, a.p4, a.p5, xg, gu, a.p3,
++                                a.i0, a.i1, a.i2, a.i3, npairs, npairs // a.i2,
++                            )
++                            return
+                     if a.i6 == 1:
+                         self.moe_poff = moe_grouped_offsets(self.ctx, a.p5, a.i3)
+                         var xg = self._alloc(npairs * a.i0, False)
+@@ -775,6 +795,14 @@ struct DeviceExec(Exec):
+                 comptime if MOE_GROUPED_GEMM:
+                     # lane gap-gemm-layers: each expert's down product on
+                     # identical_gemm_into, the combine through slot_of
++                    comptime if MOE_RESIDENT:
++                        if a.i6 == 1 and moe_resident_fits(n // a.i0):
++                            var slot_of = self._alloc(npairs, False)
++                            moe_resident_out(
++                                self.ctx, a.p0, a.p1, a.p3, a.p6, a.p7, slot_of, a.p5, a.p4,
++                                a.i0, a.i1, a.i2, a.i3, npairs, n // a.i0, n // a.i0,
++                            )
++                            return
+                     if a.i6 == 1:
+                         if len(self.moe_poff) != a.i3 + 1:
+                             raise Error("moe grouped out: the hidden op's pair offsets are missing")
+diff --git a/sequence/moe_dev.mojo b/sequence/moe_dev.mojo
+index 3c0755e8ab..c4592054f1 100644
+--- a/sequence/moe_dev.mojo
++++ b/sequence/moe_dev.mojo
+@@ -22,6 +22,8 @@ resident tensor."""
+ from std.python import PythonObject
+
+ from sequence.exec_device import DeviceExec
++from sequence.moe_grouped_fold import MOE_RESIDENT
++from sequence.moe_reg import MOE_DEVGROUP
+ from sequence.moe_weights import moe_weights_ptrs
+ from sequence.pyapi import ival, moe_forward_core
+ from sequence.seq_tensor import seq_tensor_ptr
+@@ -52,5 +54,15 @@ def moe_forward_dev_py(handles: PythonObject, ip: PythonObject) raises -> Python
+     var W = seq_tensor_ptr(handles[4], T * k, "weights")
+     var w = moe_weights_ptrs(wh)
+     var ex = DeviceExec()
++    comptime if MOE_RESIDENT and MOE_DEVGROUP:
++        # lane moe-resident (MOJOLEARN_IDN_MOE_RESIDENT, default off): on the
++        # device grouping (E <= 127, `_moe_devgroup_rest`) every scratch word
++        # is stored before it is read (the route writes all T x E
++        # probabilities, the grouping zeroes its counters itself and writes
++        # order and the E + 1 offsets, the epilogue every h word, the grouped
++        # down product every s slot), so the pooled buffers skip the zero
++        # fill. No bit moves.
++        if En <= 127:
++            ex.nofill = True
+     moe_forward_core(ex, X, Y, L, Sel, W, T, D, F, En, k, renorm, w[0], w[1], w[2])
+     return PythonObject(T * D)
+diff --git a/sequence/moe_grouped.mojo b/sequence/moe_grouped.mojo
+index 0c4b5d38aa..eb174e7b1c 100644
+--- a/sequence/moe_grouped.mojo
++++ b/sequence/moe_grouped.mojo
+@@ -37,12 +37,15 @@ Scratch: xg (T k D), gu (T k 2F), slot_of (T k) and the GEMM workspace are
+ the executor's own buffers (they live to its sync).
+ """
+ from std.gpu import block_dim, block_idx, thread_idx
++from std.memory import stack_allocation
+ from max.gpu.host import DeviceBuffer, DeviceContext
+-from checks.numerics import ftz, identical_silu
+-from gemm.contract import OP_NT
++from max.gpu.memory import AddressSpace
++from max.gpu.sync import barrier
++from checks.numerics import ftz, identical_mul_add, identical_silu
++from gemm.contract import OP_NT, contract_leaf_size
+ from gemm.neural_dispatch import identical_gemm_into, identical_gemm_workspace_max_floats
+ from sequence.ops import FP, fma3, ld, mul, st
+-from sequence.moe_grouped_fold import MOE_GROUPED_GEMM
++from sequence.moe_grouped_fold import MOE_FOLD_SLOTS, MOE_GROUPED_GEMM, MOE_RESIDENT, _fold_drain16, _fold_push16
+
+ comptime MG_TPB = 256
+
+@@ -188,3 +191,178 @@ def moe_grouped_out(
+         w, s, slot_of, y, Int32(D), Int32(k), Int32(n_tok * D),
+         grid_dim=((n_tok * D + MG_TPB - 1) // MG_TPB, 1, 1), block_dim=(MG_TPB, 1, 1),
+     )
++
++
++# ---------------------------------------------------------------------------
++# MOJOLEARN_IDN_MOE_RESIDENT (lane moe-resident, 2026-10-11; default off; the
++# switch and its reason are in sequence/moe_grouped_fold.mojo). One launch per
++# product for all experts: grid (N tiles, capacity tiles, E). A block reads
++# its expert's row range [poff[e], poff[e + 1]) from the device and exits at
++# the top when its row tile starts past the expert's count (block-uniform,
++# before any barrier). Staging is shared; each cell's chain is
++# `moe_contract_cell`'s: flushed operands, `identical_mul_add`, ascending k,
++# a leaf partial `ftz(acc)` pushed on `_fold_push16` at every leaf end, the
++# stored word `ftz(_fold_drain16)`. No offsets download, no sync, no
++# workspace.
++# ---------------------------------------------------------------------------
++
++#: threads per tile edge, cells per thread per edge, tile edge, k slab, padded slab stride
++comptime MR_T = 16
++comptime MR_C = 2
++comptime MR_E = MR_T * MR_C
++comptime MR_K = 32
++comptime MR_KP = MR_K + 1
++comptime MR_TPB = MR_T * MR_T
++#: the CUDA / HIP grid's y extent
++comptime MR_GRID_Y_MAX = 65535
++
++
++def moe_resident_gemm_nt_kernel(
++    a: FP, b: FP, c: FP, poff: FP, n_cols: Int32, k_len: Int32, leaf_len: Int32,
++):
++    """For expert e = block_idx.z with rows [r0, r1) = [poff[e], poff[e + 1]):
++    c[r0 + m, n] = cell(a[r0 + m, 0..K), b[e][n, 0..K)) (OP_NT, both rows
++    contiguous along k; a and c share the slot order, b the expert's
++    N x K slab). The cell is `moe_contract_cell` term for term."""
++    comptime assert 2 * MR_E * MR_KP * 4 <= 32768, "moe_resident: the slab page must fit every column"
++    var N = Int(n_cols)
++    var K = Int(k_len)
++    var leaf = Int(leaf_len)
++    var e = Int(block_idx.z)
++    var r0 = Int(poff.unsafe_load(e))
++    var cnt = Int(poff.unsafe_load(e + 1)) - r0
++    var m0 = Int(block_idx.y) * MR_E
++    if m0 >= cnt:
++        return
++    var n0 = Int(block_idx.x) * MR_E
++    var pa = a + r0 * K
++    var pb = b + e * N * K
++    var pc = c + r0 * N
++    var tid = Int(thread_idx.x)
++    var ty = tid // MR_T
++    var tx = tid - ty * MR_T
++    var a_s = stack_allocation[MR_E * MR_KP, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
++    var b_s = stack_allocation[MR_E * MR_KP, Scalar[DType.float32], address_space = AddressSpace.SHARED]()
++    var c00 = Float32(0.0)
++    var c01 = Float32(0.0)
++    var c10 = Float32(0.0)
++    var c11 = Float32(0.0)
++    var s00 = InlineArray[Float32, MOE_FOLD_SLOTS](fill=Float32(0.0))
++    var s01 = InlineArray[Float32, MOE_FOLD_SLOTS](fill=Float32(0.0))
++    var s10 = InlineArray[Float32, MOE_FOLD_SLOTS](fill=Float32(0.0))
++    var s11 = InlineArray[Float32, MOE_FOLD_SLOTS](fill=Float32(0.0))
++    var o00 = 0
++    var o01 = 0
++    var o10 = 0
++    var o11 = 0
++    var leaf_end = min(leaf, K)
++    var k0 = 0
++    while k0 < K:
++        var ck = min(MR_K, K - k0)
++        # the A slab: MR_E slot rows x ck terms ([row, kk], stride MR_KP)
++        var q = tid
++        while q < MR_E * MR_K:
++            var row = q // MR_K
++            var kk = q - row * MR_K
++            var v = Float32(0.0)
++            if kk < ck and m0 + row < cnt:
++                v = pa.unsafe_load((m0 + row) * K + k0 + kk)
++            a_s[row * MR_KP + kk] = v
++            q += MR_TPB
++        # the B slab: MR_E output rows of the expert's weight x ck terms
++        q = tid
++        while q < MR_E * MR_K:
++            var col = q // MR_K
++            var kk = q - col * MR_K
++            var v = Float32(0.0)
++            if kk < ck and n0 + col < N:
++                v = pb.unsafe_load((n0 + col) * K + k0 + kk)
++            b_s[col * MR_KP + kk] = v
++            q += MR_TPB
++        barrier()
++        for i in range(ck):
++            var a0 = ftz(a_s[ty * MR_KP + i])
++            var a1 = ftz(a_s[(ty + MR_T) * MR_KP + i])
++            var b0 = ftz(b_s[tx * MR_KP + i])
++            var b1 = ftz(b_s[(tx + MR_T) * MR_KP + i])
++            c00 = ftz(identical_mul_add(a0, b0, c00))
++            c01 = ftz(identical_mul_add(a0, b1, c01))
++            c10 = ftz(identical_mul_add(a1, b0, c10))
++            c11 = ftz(identical_mul_add(a1, b1, c11))
++            if k0 + i + 1 == leaf_end:
++                _fold_push16(s00, o00, ftz(c00))
++                _fold_push16(s01, o01, ftz(c01))
++                _fold_push16(s10, o10, ftz(c10))
++                _fold_push16(s11, o11, ftz(c11))
++                c00 = Float32(0.0)
++                c01 = Float32(0.0)
++                c10 = Float32(0.0)
++                c11 = Float32(0.0)
++                leaf_end = min(leaf_end + leaf, K)
++        barrier()
++        k0 += MR_K
++    var ra = m0 + ty
++    var rb = m0 + ty + MR_T
++    var ca = n0 + tx
++    var cb = n0 + tx + MR_T
++    if ra < cnt and ca < N:
++        pc.unsafe_store(ra * N + ca, ftz(_fold_drain16(s00, o00)))
++    if ra < cnt and cb < N:
++        pc.unsafe_store(ra * N + cb, ftz(_fold_drain16(s01, o01)))
++    if rb < cnt and ca < N:
++        pc.unsafe_store(rb * N + ca, ftz(_fold_drain16(s10, o10)))
++    if rb < cnt and cb < N:
++        pc.unsafe_store(rb * N + cb, ftz(_fold_drain16(s11, o11)))
++
++
++@always_inline
++def moe_resident_fits(cap: Int) -> Bool:
++    """The capacity grid fits the y extent (launch sizing only)."""
++    return (cap + MR_E - 1) // MR_E <= MR_GRID_Y_MAX
++
++
++def _moe_resident_gemm(
++    ctx: DeviceContext, a: FP, b: FP, c: FP, poff: FP, N: Int, K: Int, n_experts: Int, cap: Int,
++) raises:
++    ctx.enqueue_function[moe_resident_gemm_nt_kernel](
++        a, b, c, poff, Int32(N), Int32(K), Int32(contract_leaf_size(K)),
++        grid_dim=((N + MR_E - 1) // MR_E, (cap + MR_E - 1) // MR_E, n_experts), block_dim=(MR_TPB, 1, 1),
++    )
++
++
++def moe_resident_hidden(
++    ctx: DeviceContext, x: FP, gu_w: FP, order: FP, poff: FP, xg: FP, gu: FP, h: FP,
++    D: Int, F: Int, k: Int, n_experts: Int, n_pairs: Int, cap: Int,
++) raises:
++    """`moe_grouped_hidden` without the host offsets: the gather, ONE
++    grouped gate|up launch over every expert, the silu * up epilogue."""
++    if n_pairs <= 0:
++        return
++    ctx.enqueue_function[moe_gather_rows_kernel](
++        x, order, xg, Int32(D), Int32(k), Int32(n_pairs * D),
++        grid_dim=((n_pairs * D + MG_TPB - 1) // MG_TPB, 1, 1), block_dim=(MG_TPB, 1, 1),
++    )
++    _moe_resident_gemm(ctx, xg, gu_w, gu, poff, 2 * F, D, n_experts, cap)
++    ctx.enqueue_function[moe_hidden_epilogue_kernel](
++        gu, h, Int32(F), Int32(n_pairs * F),
++        grid_dim=((n_pairs * F + MG_TPB - 1) // MG_TPB, 1, 1), block_dim=(MG_TPB, 1, 1),
++    )
++
++
++def moe_resident_out(
++    ctx: DeviceContext, h: FP, dn_w: FP, w: FP, order: FP, poff: FP, slot_of: FP, s: FP, y: FP,
++    D: Int, F: Int, k: Int, n_experts: Int, n_pairs: Int, n_tok: Int, cap: Int,
++) raises:
++    """`moe_grouped_out` without the host offsets: ONE grouped down launch,
++    then the same slot_of and combine launches."""
++    if n_pairs <= 0:
++        return
++    _moe_resident_gemm(ctx, h, dn_w, s, poff, D, F, n_experts, cap)
++    ctx.enqueue_function[moe_slot_of_kernel](
++        order, slot_of, Int32(n_pairs),
++        grid_dim=((n_pairs + MG_TPB - 1) // MG_TPB, 1, 1), block_dim=(MG_TPB, 1, 1),
++    )
++    ctx.enqueue_function[moe_combine_slot_kernel](
++        w, s, slot_of, y, Int32(D), Int32(k), Int32(n_tok * D),
++        grid_dim=((n_tok * D + MG_TPB - 1) // MG_TPB, 1, 1), block_dim=(MG_TPB, 1, 1),
++    )
+diff --git a/sequence/moe_grouped_fold.mojo b/sequence/moe_grouped_fold.mojo
+index 20c2a9bce2..486eb340e7 100644
+--- a/sequence/moe_grouped_fold.mojo
++++ b/sequence/moe_grouped_fold.mojo
+@@ -41,6 +41,25 @@ comptime MOE_GROUPED_GEMM = (
+     and not is_defined["MOJOLEARN_IDN_ALL_OFF"]()
+ )
+
++#: MOJOLEARN_IDN_MOE_RESIDENT (lane moe-resident, 2026-10-11; idea H5, default
++#: OFF, an experiment): the grouped path without the mid-forward offsets
++#: download + `ctx.synchronize()`, without the per-call GEMM workspace and
++#: without the zero fills of the MoE scratch. The per-expert products become
++#: ONE launch per product (grid.z = expert) whose blocks read their expert's
++#: row range from the device `poff` and exit at the top past its count; the
++#: grid's row extent is the capacity bound T (top-k picks are distinct
++#: experts, so no expert owns more than T pairs: a cost bound covering every
++#: shape, not a benchmark dimension). Each cell is `moe_contract_cell` term
++#: for term (same leaves, same chains, same tree, same flushes), so the
++#: stored words equal the grouped GEMM's: NO BIT CHANGE, host twin unchanged.
++#: Expected: moe NV 14.2 -> ~10 ms, AMD 15.2 -> ~9 ms (the sync, ~600 MB of
++#: fills and 16 under-filled launches go). A/B on nv + amd decides.
++comptime MOE_RESIDENT = (
++    MOE_GROUPED_GEMM
++    and is_defined["MOJOLEARN_IDN_MOE_RESIDENT"]()
++    and not is_defined["MOJOLEARN_IDN_ALL_OFF"]()
++)
++
+ #: the fold stack's depth: 2^12 leaves cover the contract's CONTRACT_MAX_LEAVES = 1024
+ comptime MOE_FOLD_LEVELS = 12
+ comptime MOE_FOLD_SLOTS = 16

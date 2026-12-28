@@ -107,6 +107,7 @@ def session_tensor_words[E: Exec & Movable & Deinitable](
     if sh.count() != count:
         raise Error("ValueError: " + what + " holds " + String(sh.count()) + " values; the call needs "
             + String(count))
+    s[]._settle_steps()  # (one length test: a parameter's view reads the words of a step since the graph's last use)
     var t = s[].tensor(h)
     return Int(s[].tape.value_of(s[].ex, t))
 

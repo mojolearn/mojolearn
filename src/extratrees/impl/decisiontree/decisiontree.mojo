@@ -202,9 +202,11 @@ def validity_check(params: DecisionTreeParams) raises:
     # cuML's four regression criteria beyond MSE (`algo_helper.h:20-29`):
     # POISSON, GAMMA and INVERSE_GAUSSIAN are implemented since 2026-09-27
     # (DEVIATION 5610, `objectives.mojo::regression_deviance_gain`); MAE is
-    # refused below. sklearn's `friedman_mse` and `absolute_error` are not
-    # implemented. A criterion silently downgraded to MSE would train a model
-    # the caller did not ask for.
+    # refused below: this builder has no absolute-error kernel. (Lane w1048:
+    # a regressor fit asking criterion='absolute_error' never reaches it; the
+    # image hands it to the absolute-error grower, extratrees/
+    # absolute_error_host.mojo and absolute_error_device.mojo.) A criterion
+    # silently downgraded to MSE would train a model the caller did not ask for.
     # ENTROPY was refused here until DEVIATION 459 (2026-08-23) implemented
     # `EntropyObjectiveFunction` (`objectives.cuh:110-193`); it now passes
     # like GINI and MSE do, and `classifier_plan` admits it for the

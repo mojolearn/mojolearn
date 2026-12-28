@@ -128,6 +128,7 @@ from core.member_schema_types import (
     SchemaEstimator, SCHEMA_ATTR_PENDING, SCHEMA_ATTR_LIST, SCHEMA_ATTR_STATE, SCHEMA_ATTR_NONE,
 )
 from core.member_schema_cache import schema_estimator_ref
+from core.state_copy_words import ATTRIBUTE_NOT_KEPT  # `_absent`
 from core.member_schema import schema_words_staged_on
 from core.member_schema_run import (
     schema_attribute_read, schema_attribute_items, schema_attribute_item, SchemaAttributeRead,
@@ -546,8 +547,10 @@ def _name_order(e: SchemaEstimator, wanted: Int) -> List[Int]:
 
 
 def _absent(error: Error) -> Bool:
-    """The read answered AttributeError: the attribute does not exist for this fit (module note)."""
-    return String(error).startswith("AttributeError:")
+    """The read answered AttributeError: the attribute does not exist for this fit (module note). One the schema names and
+    the member keeps no array for (ATTRIBUTE_NOT_KEPT) refuses the digest: it is never left out unsaid."""
+    var said = String(error)
+    return said.startswith("AttributeError:") and not said.endswith(ATTRIBUTE_NOT_KEPT)
 
 
 def _not_served(error: Error) -> Bool:

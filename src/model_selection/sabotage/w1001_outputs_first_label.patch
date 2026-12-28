@@ -1,12 +1,12 @@
 diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
 --- a/metrics/msel_scorer_run.mojo
 +++ b/metrics/msel_scorer_run.mojo
-@@ -1829,7 +1829,7 @@
-     var pred_numeric = True
-     if row.counts_at != 0:
-         _multi_floats(row, List[String](), truth, count, False, yt, true_numeric)
--        _multi_floats(row, List[String](), response, count, False, yp, pred_numeric)
-+        yp = List[Float32](length=max(count * outs, 1), fill=0.0)  # SABOTAGE w1001-outputs-first-label: every answer is the label 0
-     else:
-         var t = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=truth)
-         yt = List[Float32](length=max(count * outs, 1), fill=0.0)
+@@ -1786,6 +1786,8 @@
+             yp.list_numbers(route, count * outs, List[Int32]())
+     var type_true = _many_type(yt)
+     if scored:
++        for e in range(len(yp.entries)):  # SABOTAGE w1001-outputs-first-label: every answer is the label 0
++            yp.entries[e] = 0.0
+         # (lane w1033: a column of scores a label, or predicted labels read as numbers)
+         if not yp.numeric:
+             raise Error(SCORER_NUMERIC_WORDS)

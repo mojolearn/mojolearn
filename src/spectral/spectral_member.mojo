@@ -1466,7 +1466,7 @@ def _import_se(slot: _Slot, call: _Call) raises:
         slot[].affinity_values = _take_f32(call, "affinity", -1, 0)
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 4:
-            raise Error("mojolearn: internal error (please report it): the SpectralEmbedding scalars block is four host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the SpectralEmbedding scalars block is four host float64 words")
         var source = _Words(unsafe_from_address=call[].x.data)
         var scalars: List[Float64] = [source[unsafe_offset=0], source[unsafe_offset=1], source[unsafe_offset=2], source[unsafe_offset=3]]
         slot[].scalars = scalars^
@@ -1475,16 +1475,16 @@ def _import_se(slot: _Slot, call: _Call) raises:
         # The SAVE walk (`_export` by index, shared with kind 0) exports these empty for this kind: it keeps no
         # labels, prediction state or training rows (lane SFIX-RESTORE: the walk's restore refused the labels)
         if call[].x.rows * call[].x.cols != 0:
-            raise Error("mojolearn: internal error (please report it): a SpectralEmbedding state keeps no block " + String(block)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SpectralEmbedding state keeps no block " + String(block)
                 + "; its SAVE walk exports it empty")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a SpectralEmbedding member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SpectralEmbedding member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var k = slot[].components
     if (len(slot[].scalars) != 4 or Int(slot[].scalars[0]) != k or slot[].rows <= 0
             or len(slot[].embedding) != slot[].rows * k or len(slot[].embedding) // slot[].rows != k):
-        raise Error("mojolearn: internal error (please report it): a fitted SpectralEmbedding state needs its embedding and scalars blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted SpectralEmbedding state needs its embedding and scalars blocks")
     slot[].features = max(Int(slot[].scalars[2]), 0)
     slot[].fitted = True
 
@@ -1685,7 +1685,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:
-            raise Error("mojolearn: internal error (please report it): a SpectralClustering member has nine fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SpectralClustering member has nine fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 7 else (_BLOCK_AFFINITY if block == 8 else MEMBER_BLOCK_FAMILY + block)
     var n = slot[].rows
     var k = slot[].components
@@ -1729,7 +1729,7 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): a SpectralClustering member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SpectralClustering member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _BLOCKS
 
@@ -1737,11 +1737,11 @@ def _export(slot: _Slot, call: _Call) raises:
 def _take_f32(call: _Call, what: String, rows: Int, cols: Int) raises -> List[Float32]:
     var count = call[].x.rows * call[].x.cols
     if count > 0 and not call[].x.dense_host(MEMBER_F32):
-        raise Error("mojolearn: internal error (please report it): the SpectralClustering " + what + " block is dense host float32")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the SpectralClustering " + what + " block is dense host float32")
     # A block the NEW words size (`rows` >= 0) holds that many words, or none: a state fit without prediction data
     # exports its prediction blocks empty (lane SFIX-RESTORE: the C SAVE walk's restore refused them)
     if rows >= 0 and count != 0 and count != rows * cols:
-        raise Error("mojolearn: internal error (please report it): the SpectralClustering " + what + " block holds " + String(rows * cols)
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the SpectralClustering " + what + " block holds " + String(rows * cols)
             + " float32 words (or none)")
     var values = List[Float32](length=count, fill=0.0)
     if count > 0:
@@ -1765,7 +1765,7 @@ def _import(slot: _Slot, call: _Call) raises:
     if block == _BLOCK_LABELS:
         var count = call[].x.rows * call[].x.cols
         if count > 0 and not call[].x.dense_host(MEMBER_I32):
-            raise Error("mojolearn: internal error (please report it): the SpectralClustering labels block is dense host int32")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the SpectralClustering labels block is dense host int32")
         slot[].labels = List[Int32](length=count, fill=0)
         if count > 0:
             unsafe_memcpy(dest=slot[].labels.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)
@@ -1788,7 +1788,7 @@ def _import(slot: _Slot, call: _Call) raises:
             # fit borrows its X (`borrowed`): the caller's held owner pins it for this state's life and an export
             # under MEMBER_REFS_LENT answers it as the view. No copy.
             if not call[].x.dense_host(MEMBER_F32):
-                raise Error("mojolearn: internal error (please report it): the SpectralClustering training rows block is dense host float32")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the SpectralClustering training rows block is dense host float32")
             slot[].refs = List[Float32]()
             slot[].borrowed = call[].x.data
         else:
@@ -1798,13 +1798,13 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].features = call[].x.cols
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _SCALARS:
-            raise Error("mojolearn: internal error (please report it): the SpectralClustering scalars block is two host float64 words"
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the SpectralClustering scalars block is two host float64 words"
                 + " (n_components_, n_iter_assign_)")
         var source = _Words(unsafe_from_address=call[].x.data)
         var scalars: List[Float64] = [source[unsafe_offset=0], source[unsafe_offset=1]]
         slot[].scalars = scalars^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a SpectralClustering member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SpectralClustering member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     # The training row count: the training block's rows when it holds them (a 'precomputed' model file's n x 0
@@ -1826,7 +1826,7 @@ def _import(slot: _Slot, call: _Call) raises:
         and (len(slot[].embedding) == 0 or len(slot[].embedding) == n * k)
         and (len(slot[].affinity_values) == 0 or len(slot[].affinity_values) == n * n))
     if not rows_ok or n <= 0 or not keep_ok or not sized or len(slot[].scalars) != _SCALARS:
-        raise Error("mojolearn: internal error (please report it): a fitted SpectralClustering state needs its scalars block, its training row count"
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted SpectralClustering state needs its scalars block, its training row count"
             + " (its training rows or its labels), each block of its fitted size, and with prediction data its"
             + " eigenvalues, eigenvectors, degree diagonal and centroids (and for 'nearest_neighbors' its training"
             + " rows)")
@@ -1935,7 +1935,7 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
             or call[].param_count == _SE_WORDS + 2):
         var se_words = _Words(unsafe_from_address=call[].params)
         if Int(se_words[unsafe_offset=0]) != _KIND_EMBEDDING:
-            raise Error("mojolearn: internal error (please report it): a SpectralEmbedding member's first word is kind 1")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SpectralEmbedding member's first word is kind 1")
         call[].state = _mint(se_words, call[].param_count)
         return 0
     if (operation == MEMBER_OP_NEW and call[].params != 0 and call[].param_count == _WORDS
@@ -1945,13 +1945,13 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         return 0
     if operation == MEMBER_OP_NEW:
         if not call[].params or (call[].param_count != _WORDS and call[].param_count != _WORDS + 1):
-            raise Error("mojolearn: internal error (please report it): a SpectralClustering member takes twelve parameter words (kind, n_clusters,"
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SpectralClustering member takes twelve parameter words (kind, n_clusters,"
                 + " n_components, n_init, n_neighbors, eigen_tol, seed bits, assign_labels code, affinity code,"
                 + " prediction_data, gamma, dense fit entry), and an optional thirteenth (bits: 1 a 'precomputed' fit"
                 + " keeps no training rows, 2 eigen_solver='lobpcg')")
         var words = _Words(unsafe_from_address=call[].params)
         if Int(words[unsafe_offset=0]) != _KIND_SPECTRAL:
-            raise Error("mojolearn: internal error (please report it): spectral member kind " + String(Int(words[unsafe_offset=0])) + " is not published")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: spectral member kind " + String(Int(words[unsafe_offset=0])) + " is not published")
         call[].state = _mint(words, call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
@@ -1970,7 +1970,7 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         # other OUTPUTS ask
         var asked = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if asked[].kind != SPECTRAL_KIND_DIFFMAP or call[].block != DIFFMAP_PSEUDOTIME:
-            raise Error("mojolearn: internal error (please report it): a spectral member sizes no family query " + String(call[].block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a spectral member sizes no family query " + String(call[].block))
         if not asked[].fitted:
             raise Error("NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate "
                         + "arguments before using pseudotime.")
