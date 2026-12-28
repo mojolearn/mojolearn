@@ -405,11 +405,12 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
         model.bias = start
     var start_rest = model.bias_rest.copy()  # columns 1, 2, ...; empty but for the class trees' start
     var cursor = ctx.enqueue_create_buffer[DType.float32](approx_dim * n_rows)
-    seed_cursor(ctx, cursor, start, start_rest, n_rows, approx_dim)
+    # (lane w1072) `options.start`: each row's own starting score, another estimator's (`seed_cursor`); 0: none
+    seed_cursor(ctx, cursor, start, start_rest, n_rows, approx_dim, options.start)
     if warm:
         model.bias = warm.value().kept.bias
         model.bias_rest = warm.value().kept.bias_rest.copy()
-        predict(warm.value().kept, ctx, n_rows, fold_counts, cindex, cursor, one_hot)
+        predict(warm.value().kept, ctx, n_rows, fold_counts, cindex, cursor, one_hot, options.start)
     var class_cells = classes * n_rows if options.class_trees else 1
     var margins = ctx.enqueue_create_buffer[DType.float32](class_cells)
     var class_targets = ctx.enqueue_create_buffer[DType.float32](class_cells)
@@ -479,9 +480,11 @@ def fit_stage_trees[count_drawn: Bool, scored: Bool = False](
     var has_test = test.__bool__() and test.value().n_rows > 0
     if has_test:
         ref held_out = test.value()
-        seed_cursor(ctx, held_out.cursor, start, start_rest, held_out.n_rows, approx_dim)
+        if options.start != 0 and options.start_held == 0:
+            raise Error("a fit that starts from an estimator needs its predictions of the held-out rows too")
+        seed_cursor(ctx, held_out.cursor, start, start_rest, held_out.n_rows, approx_dim, options.start_held)
         if warm:
-            warm_test_cursor(ctx, warm.value(), fold_counts, one_hot, test.value())
+            warm_test_cursor(ctx, warm.value(), fold_counts, one_hot, test.value(), options.start_held)
     if od_type != OD_NONE and not has_test:
         raise Error("od_type is set but there is no held-out set")
     var detector = make_overfitting_detector(od_type, False, od_pvalue, od_wait, has_test)

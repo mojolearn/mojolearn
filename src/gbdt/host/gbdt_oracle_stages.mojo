@@ -60,7 +60,7 @@ from gbdt.host.gbdt_oracle_losses import (
     _loss_value,
 )
 from gbdt.host.gbdt_oracle_warm import (
-    GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees, gbdt_start_planes,
+    GbdtHostWarm, gbdt_given_planes, gbdt_host_skip_bootstrap, gbdt_host_skip_trees, gbdt_start_planes,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
@@ -280,6 +280,14 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     var noise_rand = TRandom(base.random_seed)
     var feature_random = TRandom(base.random_seed ^ UInt64(0x4645415455524553))
     var detector = gbdt_eval_detector(eval)
+    if options.start != 0:
+        # (lane w1072) each row at its own starting score, another estimator's (`seed_cursor`'s words)
+        if options.start < 0 or (has_test and options.start_held <= 0):
+            raise Error("a fit that starts from an estimator needs its predictions of the held-out rows too")
+        if len(warm) == 0:
+            scores = gbdt_given_planes(options.start, dim, n_rows)
+            if has_test:
+                test_scores = gbdt_given_planes(options.start_held, dim, n_eval)
     if len(warm) == 1:
         scores = warm[0].start.copy()
         if has_test:

@@ -16,6 +16,8 @@ from std.memory import bitcast
 from core.host_column import HOST_COLUMN
 from gbdt.gb_oob_host import gb_oob_curve_host  # (lane w520-s4a) XG_GB_OOB, the host column
 from gbdt.gb_oob_device import gb_oob_curve_device  # (lane w520-s4a) XG_GB_OOB, a GPU image
+from gbdt.start_link_host import gb_start_link_host  # (lane w1072) XG_START_LINK, the host column
+from gbdt.start_link_device import gb_start_link_device  # (lane w1072) XG_START_LINK, a GPU image
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.entry_table import entry_op_plain, entry_op_gil_free
 from core.native_descriptor_call import native_descriptor_report
@@ -29,7 +31,7 @@ from gbdt.fit_request import (
     gbdt_outcome_sizes, gbdt_outcome_copy, gbdt_outcome_free, gbdt_string_at,
     XG_PREDICT, XG_PREDICT_MULTI, XG_BINARY, XG_SIGMOID_PAIR, XG_RESIDENT_PREPARE, XG_RESIDENT_PREDICT,
     XG_CAP_RESIDENT, XG_ORDERED_FIT, XG_FEATURE_FREQ_FIT, XG_IMPORTANCES, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X,
-    XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB,
+    XG_SLOT_NAN, XG_SLOT_CATEGORY_FIT, XG_GB_OOB, XG_START_LINK,
 )
 
 
@@ -55,8 +57,10 @@ trait GbdtImage:
     def predict(text: String, x: Int, n_rows: Int, dst: Int) raises -> Int:
         ...
 
+    # `start` (lane w1072), here and in `resident_predict`: 0, or the rows' own
+    # starting scores (fit_request.mojo XG_PREDICT_MULTI).
     @staticmethod
-    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int) raises -> Int:
+    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int, start: Int) raises -> Int:
         ...
 
     @staticmethod
@@ -76,7 +80,8 @@ trait GbdtImage:
         ...
 
     @staticmethod
-    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool) raises -> Int:
+    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool,
+                         start: Int) raises -> Int:
         ...
 
     # The OrderedRMSE and two-level FeatureFreq fits: the model text.
@@ -168,9 +173,9 @@ def _run_predict[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int) rais
         _spans("gbdt_predict", na, 3, np, 2)
         return I.predict(gbdt_string_at(_addr(aa, 0), _int(pp, 0)), _addr(aa, 1), _int(pp, 1), _addr(aa, 2))
     if op == XG_PREDICT_MULTI:
-        _spans("gbdt_predict_multi", na, 3, np, 3)
+        _spans("gbdt_predict_multi", na, 4, np, 3)
         return I.predict_multi(gbdt_string_at(_addr(aa, 0), _int(pp, 0)), _addr(aa, 1), _int(pp, 1), _addr(aa, 2),
-                               _int(pp, 2))
+                               _int(pp, 2), _addr(aa, 3))
     if op == XG_BINARY:
         _spans("binary prediction", na, 2, np, 2)
         return I.binary(_int(pp, 1) != 0, _addr(aa, 0), _addr(aa, 1), _int(pp, 0))
@@ -180,8 +185,9 @@ def _run_predict[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int) rais
     if op == XG_RESIDENT_PREPARE:
         _spans("gbdt_resident_prepare", na, 1, np, 1)
         return I.resident_prepare(gbdt_string_at(_addr(aa, 0), _int(pp, 0)))
-    _spans("gbdt_resident_predict", na, 2, np, 4)
-    return I.resident_predict(_int(pp, 0), _addr(aa, 0), _int(pp, 1), _addr(aa, 1), _int(pp, 2), _int(pp, 3) != 0)
+    _spans("gbdt_resident_predict", na, 3, np, 4)
+    return I.resident_predict(_int(pp, 0), _addr(aa, 0), _int(pp, 1), _addr(aa, 1), _int(pp, 2), _int(pp, 3) != 0,
+                              _addr(aa, 2))
 
 
 def _float(ff: Int, k: Int) -> Float64:
@@ -238,16 +244,24 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
     if op == XG_GB_OOB:
         # (lane w520-s4a) GradientBoosting's out-of-bag curve: the host column's body in a host image (HOST_COLUMN),
         # the device's in a GPU image; the same words (gbdt/gb_oob_body.mojo)
-        _spans("gbdt out-of-bag curve", na, 4, np, 7)
+        _spans("gbdt out-of-bag curve", na, 4, np, 8)
         var sub = bitcast[DType.float32](UInt32(_int(pp, 5)))
         var alpha = UInt64(_int(pp, 6))
         comptime if HOST_COLUMN:
             gb_oob_curve_host(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _int(pp, 0), _int(pp, 1), _int(pp, 2),
-                              UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, _addr(aa, 3))
+                              UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, _addr(aa, 3), _int(pp, 7))
         else:
             gb_oob_curve_device(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _int(pp, 0), _int(pp, 1), _int(pp, 2),
-                                UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, _addr(aa, 3))
+                                UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, _addr(aa, 3), _int(pp, 7))
         return _int(pp, 1) + 1
+    if op == XG_START_LINK:
+        # (lane w1072) the scores a boosting starts from an estimator's probabilities (gbdt/start_link_body.mojo): the
+        # host column's rows in a host image, the device's in a GPU image
+        _spans("gbdt starting scores", na, 2, np, 3)
+        comptime if HOST_COLUMN:
+            return gb_start_link_host(_addr(aa, 0), _addr(aa, 1), _int(pp, 0), _int(pp, 1), _int(pp, 2))
+        else:
+            return gb_start_link_device(_addr(aa, 0), _addr(aa, 1), _int(pp, 0), _int(pp, 1), _int(pp, 2))
     if op == XG_NUMERIC_MODE:
         return Int(GLOBAL_NUMERIC_MODE)
     if op == XG_FIT or op == XG_FIT_ROWMAJOR:
@@ -286,7 +300,8 @@ def gbdt_entry_releases(operation: Int) -> Bool:
         return False
     return ((operation >= XG_PREDICT and operation <= XG_RESIDENT_PREDICT) or operation == XG_ORDERED_FIT
             or operation == XG_FEATURE_FREQ_FIT or operation == XG_FIT or operation == XG_FIT_ROWMAJOR
-            or operation == XG_IMPORTANCES or operation == XG_SLOT_CATEGORY_FIT or operation == XG_GB_OOB)
+            or operation == XG_IMPORTANCES or operation == XG_SLOT_CATEGORY_FIT or operation == XG_GB_OOB
+            or operation == XG_START_LINK)
 
 
 def gbdt_entry_dispatch[I: GbdtImage](operation: Int, aa: Int, na: Int, pp: Int, np: Int,

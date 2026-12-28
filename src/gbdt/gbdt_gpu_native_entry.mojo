@@ -165,9 +165,10 @@ def gbdt_predict_native(text: String, x_address: Int, n_rows: Int, out_address: 
     return wrote
 
 
-def gbdt_predict_multi_native(text: String, x_address: Int, n_rows: Int, out_address: Int, mode: Int) raises -> Int:
+def gbdt_predict_multi_native(text: String, x_address: Int, n_rows: Int, out_address: Int, mode: Int,
+                              start: Int) raises -> Int:
     """Apply a multi-dimensional model (XG_PREDICT_MULTI). Returns the width
-    written.
+    written. `start`: the rows' own starting scores (`seed_cursor`'s), 0 none.
 
     `mode` is 0 RAW, 1 SOFTMAX, 2 SIGMOID -- their `RawFormulaVal`,
     `Probability` and `MultiProbability`
@@ -181,7 +182,7 @@ def gbdt_predict_multi_native(text: String, x_address: Int, n_rows: Int, out_add
     var xp = _f32_ptr(x_address)
     var op = _f32_ptr(out_address)
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var width = gbdt_predict_multi(ctx, text, xp, n_rows, op, mode)
+    var width = gbdt_predict_multi(ctx, text, xp, n_rows, op, mode, start)
     ctx.synchronize()
     return width
 
@@ -220,9 +221,9 @@ def _gbdt_registry_info(handle: Int) raises -> List[Int]:
 
 
 def gbdt_resident_predict_native(h: Int, x_address: Int, n_rows: Int, addr: Int, mode: Int,
-                                 row_major: Bool) raises -> Int:
+                                 row_major: Bool, start: Int) raises -> Int:
     """Apply a prepared model (XG_RESIDENT_PREDICT). Returns the width
-    written per row.
+    written per row. `start`: the rows' own starting scores, 0 none.
 
     `mode` is 0 RAW, 1 SOFTMAX, 2 SIGMOID as `gbdt_predict_multi` takes
     them, plus 3 SIGMOID_PAIR: the Logloss and CrossEntropy `predict_proba`
@@ -239,7 +240,7 @@ def gbdt_resident_predict_native(h: Int, x_address: Int, n_rows: Int, addr: Int,
     var op32 = _f32_ptr(addr)
     var op64 = _f64_ptr(addr)
     var op64i = _i64_ptr(addr)
-    return _gbdt_locked_predict(h, xp, n_rows, op32, op64, op64i, mode, row_major)
+    return _gbdt_locked_predict(h, xp, n_rows, op32, op64, op64i, mode, row_major, start)
 
 
 def gbdt_fit_two_level_feature_freq_native(
@@ -327,8 +328,8 @@ struct _GbdtGpuImage(GbdtImage):
         return gbdt_predict_native(text, x, n_rows, dst)
 
     @staticmethod
-    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int) raises -> Int:
-        return gbdt_predict_multi_native(text, x, n_rows, dst, mode)
+    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int, start: Int) raises -> Int:
+        return gbdt_predict_multi_native(text, x, n_rows, dst, mode, start)
 
     @staticmethod
     def binary(probabilities: Bool, raw: Int, dst: Int, n: Int) raises -> Int:
@@ -347,8 +348,9 @@ struct _GbdtGpuImage(GbdtImage):
         return gbdt_resident_prepare_native(text)
 
     @staticmethod
-    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool) raises -> Int:
-        return gbdt_resident_predict_native(handle, x, n_rows, dst, mode, row_major)
+    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool,
+                         start: Int) raises -> Int:
+        return gbdt_resident_predict_native(handle, x, n_rows, dst, mode, row_major, start)
 
     @staticmethod
     def ordered_fit(x: Int, y: Int, weights: Int, permutation: Int, n_rows: Int, n_features: Int, n_weights: Int,

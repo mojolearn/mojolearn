@@ -2946,7 +2946,7 @@ struct _HostFit(GbdtImage):
         raise Error("AttributeError: mojolearn: this check image has no gbdt_predict")
 
     @staticmethod
-    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int) raises -> Int:
+    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int, start: Int) raises -> Int:
         raise Error("AttributeError: mojolearn: this check image has no gbdt_predict_multi")
 
     @staticmethod
@@ -2966,7 +2966,8 @@ struct _HostFit(GbdtImage):
         raise Error("AttributeError: mojolearn: this check image has no gbdt_resident_prepare")
 
     @staticmethod
-    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool) raises -> Int:
+    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool,
+                         start: Int) raises -> Int:
         raise Error("AttributeError: mojolearn: this check image has no gbdt_resident_predict")
 
     @staticmethod
@@ -3027,7 +3028,7 @@ struct _DeviceFit(GbdtImage):
         raise Error("AttributeError: mojolearn: this check image has no gbdt_predict")
 
     @staticmethod
-    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int) raises -> Int:
+    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int, start: Int) raises -> Int:
         raise Error("AttributeError: mojolearn: this check image has no gbdt_predict_multi")
 
     @staticmethod
@@ -3047,7 +3048,8 @@ struct _DeviceFit(GbdtImage):
         raise Error("AttributeError: mojolearn: this check image has no gbdt_resident_prepare")
 
     @staticmethod
-    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool) raises -> Int:
+    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool,
+                         start: Int) raises -> Int:
         raise Error("AttributeError: mojolearn: this check image has no gbdt_resident_predict")
 
     @staticmethod

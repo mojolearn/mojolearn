@@ -581,9 +581,9 @@ struct ResidentGbdtModel(Movable):
             raise e
         self.workspace_rows = n_rows
 
-    def _apply(mut self, n_rows: Int) raises:
+    def _apply(mut self, n_rows: Int, start: Int) raises:
         """`predict`'s device work over the resident pack: the cursor
-        seeded at the bias, one `compute_bins_and_add_kernel` per tree in
+        seeded at the bias (or the rows' own `start`), one `compute_bins_and_add_kernel` per tree in
         tree order, no drain between trees. A non-symmetric ensemble takes
         `predict` itself."""
         ref ctx = self.ctx
@@ -597,7 +597,7 @@ struct ResidentGbdtModel(Movable):
                     self.ns_pack = NsResidentPack(
                         ctx, self.layout, self.tm.model.non_symmetric_models
                     )
-                seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, self.approx_dim)
+                seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, self.approx_dim, start)
                 ns_resident_apply(
                     ctx, self.ns_pack.value(), self.d_cindex.value(), n_rows,
                     self.d_cursor.value(),
@@ -606,10 +606,10 @@ struct ResidentGbdtModel(Movable):
             predict(
                 self.tm.model, ctx, n_rows, self.tm.fold_counts,
                 self.d_cindex.value(), self.d_cursor.value(),
-                one_hot=self.tm.one_hot,
+                one_hot=self.tm.one_hot, start=start,
             )
             return
-        seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, self.approx_dim)
+        seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, self.approx_dim, start)
         if self.tm.model.size() == 0:
             return
         var ho = self.h_off.unsafe_ptr()
@@ -697,6 +697,7 @@ struct ResidentGbdtModel(Movable):
         out_i64: MutPointer[Int64, MutUntrackedOrigin],
         mode: Int,
         input_on_device: Bool = False,
+        start: Int = 0,
     ) raises -> Int:
         """Lane hr2-gbdt-host: the whole call on the device. The input
         goes up as handed over, `resident_stage_kernel` substitutes and
@@ -799,7 +800,7 @@ struct ResidentGbdtModel(Movable):
                     grid_dim=(n_rows + BIN_GRID - 1) // BIN_GRID,
                     block_dim=(BINARIZE_BLOCK_SIZE, 1, 1),
                 )
-            self._apply(n_rows)
+            self._apply(n_rows, start)
             var link_blocks = min((n_rows + LINK_BLOCK - 1) // LINK_BLOCK, 65535)
             # the scikit-learn classes' links (lane w833: they ran only behind the per-call parse of the model text,
             # which transposed the caller's rows on the host and could not read a slot), each its own kernel
@@ -927,8 +928,10 @@ struct ResidentGbdtModel(Movable):
         out_i64: MutPointer[Int64, MutUntrackedOrigin],
         mode: Int,
         row_major: Bool = False,
+        start: Int = 0,
     ) raises -> Int:
-        """One call: stage, upload once, quantize, apply, read back once,
+        """`start` (lane w1072): the rows' own starting scores (gbdt/methods/doc_parallel_boosting.mojo `seed_cursor`),
+        0 none. One call: stage, upload once, quantize, apply, read back once,
         transform on the host. `x` holds `n_rows` rows of
         `n_input_features` raw columns, COLUMN-MAJOR unless `row_major`.
         Returns the width written per row. Raw/softmax/sigmoid write float32,
@@ -942,8 +945,10 @@ struct ResidentGbdtModel(Movable):
             # (cpu-gpu-cleanup t-gbdt: the `MOJOLEARN_HR2_OLD_LINK` host staging
             # and host link across the thread pool are deleted)
             return self._predict_device(
-                x, n_rows, row_major, out_f32, out_f64, out_i64, mode
+                x, n_rows, row_major, out_f32, out_f64, out_i64, mode, start=start
             )
+        if start != 0:
+            raise Error("a model that starts from an estimator holds no categorical columns")
         # their CalcCtrs ahead of the quantizer, ON THE DEVICE (lane
         # gbdt-host-loops-12, `gbdt/models/kernel/resident_ctr.mojo`): the raw
         # input goes up as handed over (row- or column-major: no host
@@ -1073,6 +1078,7 @@ def gbdt_resident_predict(
     out_i64: MutPointer[Int64, MutUntrackedOrigin],
     mode: Int,
     row_major: Bool = False,
+    start: Int = 0,
 ) raises -> Int:
     """`ResidentGbdtModel.predict_into` over the handle's model. Returns
     the width written per row."""
@@ -1080,5 +1086,5 @@ def gbdt_resident_predict(
     if handle not in state[].entries:
         raise Error("unknown or released resident GBDT model handle")
     return state[].entries[handle].predict_into(
-        x, n_rows, out_f32, out_f64, out_i64, mode, row_major
+        x, n_rows, out_f32, out_f64, out_i64, mode, row_major, start
     )

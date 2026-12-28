@@ -765,10 +765,12 @@ def gbdt_predict_multi(
     n_rows: Int,
     out_preds: MutPointer[Float32, MutUntrackedOrigin],
     mode: Int,
+    start: Int = 0,
 ) raises -> Int:
     """Apply a MULTI-DIMENSIONAL model. Returns the width written.
 
-    `out_preds` is ROW-MAJOR, `[row * width + k]`.
+    `out_preds` is ROW-MAJOR, `[row * width + k]`. `start` (lane w1072): the
+    rows' own starting scores (`seed_cursor`'s), 0 none.
 
     `mode` picks the transform, following their `EPredictionType`:
 
@@ -858,12 +860,12 @@ def gbdt_predict_multi(
             link_code = LINK_LOG_PAIR_TWICE
         elif link != PREDICT_RAW:
             raise Error("gbdt_predict_multi: unknown link " + String(link))
-        return predict_capture_linked_into(ctx, tm, xs, n_rows, link_code, capture, n_stages, out_preds)
+        return predict_capture_linked_into(ctx, tm, xs, n_rows, link_code, capture, n_stages, out_preds, start)
     # lane/cpu3-gbdt-b: the reshape and the link on the device, written
     # straight into the caller's buffer (`predict_multi_linked_into`); the
     # host copy loops and the host softmax / sigmoid are gone
     if mode == PREDICT_RAW:
-        return predict_multi_linked_into(ctx, tm, xs, n_rows, LINK_RAW, out_preds)
+        return predict_multi_linked_into(ctx, tm, xs, n_rows, LINK_RAW, out_preds, start)
     if dim < 2:
         raise Error(
             "gbdt_predict_multi: a probability mode needs a"
@@ -873,11 +875,11 @@ def gbdt_predict_multi(
         )
     if mode == PREDICT_SOFTMAX:
         return predict_multi_linked_into(
-            ctx, tm, xs, n_rows, LINK_SOFTMAX, out_preds
+            ctx, tm, xs, n_rows, LINK_SOFTMAX, out_preds, start
         )
     if mode == PREDICT_SIGMOID:
         return predict_multi_linked_into(
-            ctx, tm, xs, n_rows, LINK_SIGMOID, out_preds
+            ctx, tm, xs, n_rows, LINK_SIGMOID, out_preds, start
         )
     raise Error(
         "gbdt_predict_multi: unknown mode " + String(mode)

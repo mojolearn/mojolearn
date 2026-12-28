@@ -40,9 +40,13 @@ THE ABI (`GBDT_ENTRY_ABI`, one `abi("C")` entry per gbdt image, published in
   XG_PREDICT        addrs [text, x, dst]; params [text bytes, n_rows]: raw
                     approxes of a one-dimensional model, x column-major
                     float32, dst float32 n_rows. Returns the rows written.
-  XG_PREDICT_MULTI  addrs [text, x, dst]; params [text bytes, n_rows, mode]
-                    (mode 0 RAW, 1 SOFTMAX, 2 SIGMOID), dst float32 row-major.
-                    Returns the width written per row.
+  XG_PREDICT_MULTI  addrs [text, x, dst, start]; params [text bytes, n_rows,
+                    mode] (mode 0 RAW, 1 SOFTMAX, 2 SIGMOID), dst float32
+                    row-major. `start` 0, or the rows' own starting scores
+                    (lane w1072), float32, one plane of n_rows an output
+                    column: a host address or, on a GPU image, a hand-off
+                    slot's negative word, for a model whose own starting point
+                    is 0. Returns the width written per row.
   XG_BINARY         addrs [raw, dst]; params [n, probabilities]: the
                     adapters' binary transforms of n float32 margins, the
                     float32 pair [1 - p, p] (probabilities 1, dst 2 n) or the
@@ -53,8 +57,8 @@ THE ABI (`GBDT_ENTRY_ABI`, one `abi("C")` entry per gbdt image, published in
                     upload the model once; returns the handle of the image's
                     registry entry (released by the image's
                     `gbdt_resident_release`). Images with XG_CAP_RESIDENT only.
-  XG_RESIDENT_PREDICT  addrs [x, dst]; params [handle, n_rows, mode,
-                    row_major] (modes 0..2 as XG_PREDICT_MULTI, 3 the float64
+  XG_RESIDENT_PREDICT  addrs [x, dst, start]; params [handle, n_rows, mode,
+                    row_major] (`start` and modes 0..2 as XG_PREDICT_MULTI, 3 the float64
                     sigmoid pair, 4..6 int64 class codes). Returns the width
                     written per row. Images with XG_CAP_RESIDENT only.
   XG_ORDERED_FIT    addrs [x, y, weights, permutation]; ints [n_rows,
@@ -97,7 +101,9 @@ from core.fit_loop_clock import FitLoop
 # v2 (lane ab-loop-mode, 2026-11-24): XG_OUTCOME_SIZES writes nine words (the
 # fit loop's three after v1's six); a v1 image is refused by the table.
 # v3 (audit w707a): XG_IMPORTANCES takes the leaf weights' address and count.
-comptime GBDT_ENTRY_ABI = "mojolearn.trees.gbdt.v3"
+# v4 (lane w1072): XG_PREDICT_MULTI and XG_RESIDENT_PREDICT take the rows' own starting scores, XG_GB_OOB where the
+# initial prediction's scores lie, and XG_START_LINK is new.
+comptime GBDT_ENTRY_ABI = "mojolearn.trees.gbdt.v4"
 #: the words XG_OUTCOME_SIZES writes
 comptime XG_OUTCOME_WORDS = 9
 
@@ -127,10 +133,16 @@ comptime XG_SLOT_NAN = 17
 comptime XG_SLOT_CATEGORY_FIT = 18
 #: (lane w520-s4a) GradientBoosting's out-of-bag curve (gbdt/gb_oob_body.mojo): addrs [staged raw predictions float32 rows x
 #: stages x dim and behind them the initial prediction's dim (lane w707b), y float32, w float32 or 0, dst float64 stages + 1]; params [n, stages, dim, seed, loss, subsample (the
-#: float32 bits), alpha (the float64 bits)]; the device image runs gb_oob_device, the host
+#: float32 bits), alpha (the float64 bits), the initial prediction's step (lane w1072: 0 one for every row; 1 each row's
+#: own, rows x dim words)]; the device image runs gb_oob_device, the host
 #: image gb_oob_host. Returns stages + 1.
 comptime XG_GB_OOB = 19
-comptime XG_OP_COUNT = 20
+#: (lane w1072) the scores a boosting starts each row at from an estimator's class probabilities
+#: (gbdt/start_link_body.mojo): addrs [probabilities float32 rows x cols, dst float32 planes of the rows], each a host
+#: address or, on a GPU image, a hand-off slot's negative word; params [n, cols, link GB_START_*]; the device image runs
+#: start_link_device, the host image start_link_host. Returns the planes written.
+comptime XG_START_LINK = 20
+comptime XG_OP_COUNT = 21
 
 comptime XG_CAP_ROW_MAJOR = 1
 #: the image holds device-resident parsed models (XG_RESIDENT_*)

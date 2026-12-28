@@ -18,7 +18,7 @@ from gbdt.gpu_util.kernel.bootstrap import (
     create_bootstrap_seeds, launch_bootstrap, bootstrap_grid_blocks, BOOTSTRAP_KERNEL_BERNOULLI,
 )
 from gbdt.gb_oob_body import (
-    GB_OOB_HUBER, GB_OOB_HUBER_FIRST, gb_oob_carry, gb_oob_mean, gb_oob_residual, gb_oob_term,
+    GB_OOB_HUBER, GB_OOB_HUBER_FIRST, gb_oob_carry, gb_oob_mean, gb_oob_place, gb_oob_residual, gb_oob_term,
 )
 from gbdt.metrics.optimal_const_device import BfaScratch, percentile_lower_device
 
@@ -28,10 +28,10 @@ comptime _TPB = 256
 def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointer[Float32, MutAnyOrigin],
                          w: MutPointer[Float32, MutAnyOrigin], inbag: MutPointer[Float32, MutAnyOrigin],
                          part_l: MutPointer[Int64, MutAnyOrigin], part_w: MutPointer[Int64, MutAnyOrigin],
-                         flags: MutPointer[Int32, MutAnyOrigin], n: Int32, stages: Int32, dim: Int32, stage: Int32,
+                         flags: MutPointer[Int32, MutAnyOrigin], n: Int32, first: Int64, step: Int32, dim: Int32,
                          loss: Int32, alpha: UInt64, has_w: Int32):
-    """Thread t's limb rows over rows t, t + E64_THREADS, ... out of the stage's bag (`stage` -1: the initial
-    prediction): sum w * term and sum w (the host column's `_stage_mean`, word for word)."""
+    """Thread t's limb rows over rows t, t + E64_THREADS, ... out of the stage's bag, its scores at `gb_oob_place`'s
+    `first` and `step`: sum w * term and sum w (the host column's `_stage_mean`, word for word)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t >= E64_THREADS:
         return
@@ -40,13 +40,12 @@ def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointe
     for k in range(E64_LIMBS):
         lo.unsafe_store(k, Int64(0))
         lw.unsafe_store(k, Int64(0))
-    var initial = stage < Int32(0)
     var i = t
     while i < Int(n):
         if inbag.unsafe_load(i) == Float32(0.0):
             var wi = w.unsafe_load(i) if has_w != Int32(0) else Float32(1.0)
             if wi > Float32(0.0):
-                var raw = staged.unsafe_offset((Int(n) * Int(stages) if initial else i * Int(stages) + Int(stage)) * Int(dim))
+                var raw = staged.unsafe_offset((Int(first) + i * Int(step)) * Int(dim))
                 var term = gb_oob_term(Int(loss), alpha, y.unsafe_load(i), raw, Int(dim))
                 var wv = sf64_from_f32(wi)
                 e64_add(lo, sf64_mul(wv, term), flags)
@@ -55,19 +54,20 @@ def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointe
 
 
 def _gb_oob_residual_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointer[Float32, MutAnyOrigin],
-                            residuals: MutPointer[Float32, MutAnyOrigin], n: Int32, stages: Int32, stage: Int32):
+                            residuals: MutPointer[Float32, MutAnyOrigin], n: Int32, first: Int64, step: Int32):
     """(audit w1049a) Every row's absolute residual at the scores a Huber fit's stage started from
     (`gb_oob_residual`), what its threshold is a percentile of. One row a thread."""
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n):
-        residuals.unsafe_store(i, gb_oob_residual(staged, y.unsafe_load(i), i, Int(n), Int(stages), Int(stage)))
+        residuals.unsafe_store(i, gb_oob_residual(staged, y.unsafe_load(i), i, Int(first), Int(step)))
 
 
 def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int, seed: UInt64, loss: Int,
-                        subsample: Float32, alpha: UInt64, dst: Int) raises:
+                        subsample: Float32, alpha: UInt64, dst: Int, initial_step: Int) raises:
     """`gb_oob_curve_host` on the device: `out` the stages + 1 float64 means."""
     var ctx = process_ctx["MojolearnGbdtGbOobV1"]()
-    var d_staged = ctx.enqueue_create_buffer[DType.float32]((n * stages + 1) * dim)  # the initial prediction last
+    # the initial prediction last: one for every row, or each row's own
+    var d_staged = ctx.enqueue_create_buffer[DType.float32]((n * stages + (n if initial_step != 0 else 1)) * dim)
     var d_y = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     var d_w = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     var d_bag = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
@@ -96,16 +96,18 @@ def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: I
         launch_bootstrap(ctx, BOOTSTRAP_KERNEL_BERNOULLI, seeds, d_bag, n, subsample, d_mags, False, 1)
         var own = alpha  # the loss's parameter of this stage: a Huber fit's own threshold, one read a stage
         if huber:
+            var before = gb_oob_place(n, stages, s - 1, initial_step)
             ctx.enqueue_function[_gb_oob_residual_kernel](d_staged.unsafe_ptr(), d_y.unsafe_ptr(),
-                residuals.unsafe_ptr(), Int32(n), Int32(stages), Int32(s), grid_dim=(n + _TPB - 1) // _TPB,
+                residuals.unsafe_ptr(), Int32(n), Int64(before[0]), Int32(before[1]), grid_dim=(n + _TPB - 1) // _TPB,
                 block_dim=_TPB)
             own = sf64_from_f32(percentile_lower_device(ctx, quantile_ws[0], residuals, d_w, w != 0, n,
                 bitcast[DType.float64](alpha)))
         var first = -1 if s == 0 else s
         for which in range(first, s + 1):  # small-loop(stage 0 also scores the initial prediction)
+            var place = gb_oob_place(n, stages, which, initial_step)
             ctx.enqueue_function[_gb_oob_stage_kernel](d_staged.unsafe_ptr(), d_y.unsafe_ptr(), d_w.unsafe_ptr(),
                 d_bag.unsafe_ptr(), part_l.unsafe_ptr(), part_w.unsafe_ptr(), flags.unsafe_ptr(), Int32(n),
-                Int32(stages), Int32(dim), Int32(which), Int32(loss), GB_OOB_HUBER_FIRST if huber and which < 0 else own,
+                Int64(place[0]), Int32(place[1]), Int32(dim), Int32(loss), GB_OOB_HUBER_FIRST if huber and which < 0 else own,
                 Int32(1) if w != 0 else Int32(0), grid_dim=grid, block_dim=_TPB)
             ctx.enqueue_function[limb_reduce_kernel](part_l.unsafe_ptr(), tot_l.unsafe_ptr(), grid_dim=1,
                 block_dim=E64_LIMBS)

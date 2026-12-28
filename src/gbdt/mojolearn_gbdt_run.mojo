@@ -107,13 +107,14 @@ def _gbdt_locked_predict(
     out_i64: MutPointer[Int64, MutUntrackedOrigin],
     mode: Int,
     row_major: Bool,
+    start: Int,
 ) raises -> Int:
     """`gbdt_resident_predict` under the lock word. Called with the GIL
     released."""
     var word = _gbdt_lock_word()
     _gbdt_lock(word)
     try:
-        var width = gbdt_resident_predict(handle, x, n_rows, out_f32, out_f64, out_i64, mode, row_major)
+        var width = gbdt_resident_predict(handle, x, n_rows, out_f32, out_f64, out_i64, mode, row_major, start)
         _gbdt_unlock(word)
         return width
     except error:
