@@ -4882,51 +4882,67 @@ def _joined_rows(slot: _SlotPtr, call: _CallPtr, outputs: Int, classifier: Bool,
     REGRESSOR's row: its values in NumPy's scalar notation, of THE GIVEN y
     when the caller handed one (float64, int64 or int32 words), else of the
     float32 targets (the y it was given). Rows across the host cores."""
-    var n = call[].x.rows
+    if classifier:
+        var first = slot[].split.row_words
+        if first < 0 or len(class_counts) != outputs:
+            raise Error("RuntimeError: search admission invariant: a multi-output classifier's "
+                        + "StratifiedShuffleSplit has no per-output label words")
+        return meta_joined_labels(call[].y.data, slot[].label_words, first, class_counts, call[].x.rows, outputs)
+    var given = slot[].fit_given
+    return meta_joined_values(given if given != 0 else call[].y.data,
+                              slot[].fit_given_dtype if given != 0 else MEMBER_F32, call[].x.rows, outputs)
+
+
+def meta_joined_labels(codes: Int, words: List[String], first: Int, class_counts: List[Int], n: Int,
+                       outputs: Int) raises -> List[String]:
+    """`_joined_rows` of a classifier's int32 `codes` (rows x outputs): the word of each code, the outputs' words end to
+    end in `words` from `first`. Its users: that fit, and cross_val_score over several devices, which splits before any
+    fit."""
+    var rows_text = List[String](length=n, fill=String(""))
+    if n == 0:
+        return rows_text^
+    var offsets = List[Int](length=outputs, fill=0)
+    var total = 0
+    for j in range(outputs):  # small-loop(the outputs' first word index)
+        offsets[j] = first + total
+        total += class_counts[j]
+    if first + total > len(words):
+        raise Error("RuntimeError: search admission invariant: the per-output label words are short")
+    var dst_at = Int(rows_text.unsafe_ptr())
+    var tasks = host_predict_task_count_work(n, n * outputs)
+    var chunk = host_predict_chunk(n, tasks)
+    var words_at = Int(words.unsafe_ptr())
+    var off_at = Int(offsets.unsafe_ptr())
+
+    def label_rows(t: Int) {imm dst_at, imm words_at, imm off_at, imm codes, imm chunk, imm n, imm outputs}:
+        var dst = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=dst_at)
+        var held = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=words_at)
+        var off = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=off_at)
+        var src = _I32P(unsafe_from_address=codes)
+        var begin = t * chunk
+        var end = min(begin + chunk, n)
+        for i in range(begin, end):
+            var text = String("")
+            for j in range(outputs):  # small-loop(one row's outputs)
+                if j > 0:
+                    text += " "
+                text += held[unsafe_offset=off[unsafe_offset=j] + Int(src[unsafe_offset=i * outputs + j])]
+            dst[unsafe_offset=i] = text^
+
+    host_parallelize(label_rows, max(tasks, 1))
+    _ = len(offsets)  # read through its address by the workers above
+    _ = len(words)
+    return rows_text^
+
+
+def meta_joined_values(values: Int, kind: Int, n: Int, outputs: Int) raises -> List[String]:
+    """`_joined_rows` of a regressor's targets (`kind` their MEMBER dtype, rows x outputs): each as NumPy writes it."""
     var rows_text = List[String](length=n, fill=String(""))
     if n == 0:
         return rows_text^
     var dst_at = Int(rows_text.unsafe_ptr())
     var tasks = host_predict_task_count_work(n, n * outputs)
     var chunk = host_predict_chunk(n, tasks)
-    if classifier:
-        var first = slot[].split.row_words
-        if first < 0 or len(class_counts) != outputs:
-            raise Error("RuntimeError: search admission invariant: a multi-output classifier's "
-                        + "StratifiedShuffleSplit has no per-output label words")
-        var offsets = List[Int](length=outputs, fill=0)
-        var total = 0
-        for j in range(outputs):  # small-loop(the outputs' first word index)
-            offsets[j] = first + total
-            total += class_counts[j]
-        if first + total > len(slot[].label_words):
-            raise Error("RuntimeError: search admission invariant: the per-output label words are short")
-        var words_at = Int(slot[].label_words.unsafe_ptr())
-        var off_at = Int(offsets.unsafe_ptr())
-        var codes = call[].y.data
-
-        def label_rows(t: Int) {imm dst_at, imm words_at, imm off_at, imm codes, imm chunk, imm n, imm outputs}:
-            var dst = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=dst_at)
-            var words = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=words_at)
-            var off = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=off_at)
-            var src = _I32P(unsafe_from_address=codes)
-            var begin = t * chunk
-            var end = min(begin + chunk, n)
-            for i in range(begin, end):
-                var text = String("")
-                for j in range(outputs):  # small-loop(one row's outputs)
-                    if j > 0:
-                        text += " "
-                    text += words[unsafe_offset=off[unsafe_offset=j] + Int(src[unsafe_offset=i * outputs + j])]
-                dst[unsafe_offset=i] = text^
-
-        host_parallelize(label_rows, max(tasks, 1))
-        _ = len(offsets)  # read through its address by the workers above
-        _ = len(slot[].label_words)
-        return rows_text^
-    var given = slot[].fit_given
-    var kind = slot[].fit_given_dtype if given != 0 else MEMBER_F32
-    var values = given if given != 0 else call[].y.data
 
     var failed = List[Int](length=max(tasks, 1), fill=0)
     var failed_at = Int(failed.unsafe_ptr())
