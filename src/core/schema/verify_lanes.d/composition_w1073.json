@@ -153,7 +153,7 @@
    "expect_source": "by hand: every trial takes the four rows; the second feature is constant, its coefficient 0, so the selector drops it, and the first alone gives y = 2 x + 10 with no error on either half; every row is an inlier and the model is the selector fitted on the four: 2 x 5 + 10",
    "estimator": "RANSACRegressor",
    "make": [{"estimator": "LinearRegression", "construct": {}}, {"estimator": "RFECV", "construct": {"cv": 2}, "refs": {"estimator": 0}}],
-   "refs": {"estimator": 1}, "construct": {"min_samples": 4, "residual_threshold": 1.0, "random_state": 0}, "fit": false,
+   "refs": {"estimator": 1}, "construct": {"min_samples": 4, "residual_threshold": 1.0, "max_trials": null, "random_state": 0}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [1.0, 0.0, 2.0, 0.0, 3.0, 0.0, 4.0, 0.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [12.0, 14.0, 16.0, 18.0]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [5.0, 0.0]}]}]}
  ]}
