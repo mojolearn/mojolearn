@@ -39,9 +39,10 @@ from core.seam_ids_tails import TAILS_METHOD_STRIDE
 from core.dist_method_loop import launch_dist_family
 from core.law_ranges import law_range_begin, LAW_RANGE_FIRST
 from core.special_tails_eval import (
-    TailsP, tails_element, family_method, method_family, tails_op_known, TAILS_PLAN_WORDS, TP_N, TP_BEYOND, TP_OUT_F32,
-    ST_SPECIAL_COUNT, ST_DIST_BASE, ST_STUDENTIZED_RANGE, TF_COUNT, TF_METHODS, put_word, range_element,
+    TailsP, tails_element, family_method, method_family, tails_op_known,
+    ST_SPECIAL_COUNT, ST_DIST_BASE, ST_STUDENTIZED_RANGE, TF_COUNT, TF_METHODS, range_element,
 )
+from core.tails_plan import TAILS_PLAN_WORDS, TP_N, TP_BEYOND, TP_OUT_F32, put_word
 from core.contin_laws_integral import LineTeam
 from core.d64_words import D64
 from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS

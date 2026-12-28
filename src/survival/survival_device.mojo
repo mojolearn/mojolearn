@@ -1275,7 +1275,7 @@ def _formula_columns_on(ctx: DeviceContext, table: Int, n: Int, c: Int, factors:
     _ = scratch^
     var not_finite = -1
     var constant = -1
-    for j in reversed(range(p)):  # small-loop(p: the lowest covariate)
+    for j in range(p - 1, -1, -1):  # small-loop(p: the lowest covariate)
         if home[p + j] != 0.0:
             not_finite = j
         if home[j] == 0.0 and fitted and n > 1:
