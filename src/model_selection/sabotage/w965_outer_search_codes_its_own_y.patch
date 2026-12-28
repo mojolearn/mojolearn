@@ -1,12 +1,12 @@
 diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
 --- a/model_selection/meta_admit_search.mojo
 +++ b/model_selection/meta_admit_search.mojo
-@@ -1057,7 +1057,7 @@
+@@ -1091,7 +1091,7 @@
                  return  # (a grid that gives the search below another estimator: y keeps its own classes)
          for k in range(len(record.keys)):  # small-loop(the search's named values)
              if record.keys[k] == "estimator" and record.values[k].kind == SCHEMA_VALUE_ESTIMATOR:
 -                below = Int(record.values[k].integer)
 +                below = 0  # SABOTAGE w965-outer-search-codes-its-own-y (lane w965): the frozen classifier below another search is not seen
          return
-     var plans = meta_state_plans(entry[].state)
-     if len(plans) != 1 or not msel_keeps_classes(plans[0]) or not _grid_spares_last(record):
+     if _takes_frozen(only.kind):
+         for k in range(len(record.grid_keys)):  # small-loop(the grid entries)

@@ -1300,10 +1300,17 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
 - To compile and run (lane w971, written 2026-12-27): a frozen classifier directly, at the end of a `Pipeline` or below a
   search inside each meta-estimator, where `y` holds other classes than it was fitted on: one comparison per fit
   (`src/ensemble/meta_frozen_admit.mojo`, whose note says what scikit-learn 1.9.1 does for each kind) and that answer, or
-  a refusal in words where scikit-learn raises. The commands: `~/mojolearn-evidence/w971/needs.txt`. Left to
-  `src/core/member_schema_run.mojo` (lane w968a's file; the exact text is in needs.txt section 5): a
-  `SelfTrainingClassifier`'s `transduction_` where `y` holds a label the frozen classifier never saw is refused in words,
-  since an attribute's codes are named by `classes_` alone.
+  a refusal in words where scikit-learn raises. Audit w971a serves the cases it refused though scikit-learn answers. The
+  commands: `~/mojolearn-evidence/w971/needs.txt`. Still refused in words there: a `MultiOutputClassifier` over a
+  `SelfTrainingClassifier` or a `TunedThresholdClassifierCV` over a frozen classifier of other classes than an output's
+  (each output needs a plan of its own, as `meta_state_output_plans` gives a search's), and a `ClassifierChain` over a
+  search over one.
+- **The label -1 below another meta-estimator (found by reading, audit w971a, 2026-12-27; older than lane w971).** A
+  `SelfTrainingClassifier` at the end of a `Pipeline`, below a search or in a `MultiOutputClassifier` is handed `y` in the
+  outer estimator's codes, in which -1 is a class like any other, so no row is unlabelled and the label -1 is learnt.
+  Only the outermost fit reads -1 as unlabelled (`member_labels_encode_unlabeled`), and a search over one over a frozen
+  classifier (`src/ensemble/meta_frozen_admit.mojo` `_is_unlabelled`). To confirm with a run, then repair at the
+  fit-time admission of the outer kinds, with a hand-worked verify test and a fault arm.
 
 - (OWNER: lane w961) **Far logarithms of t, f and beta at very large shapes (found by audit w953b, 2026-12-27; older than that lane).**
   `logcdf` / `logsf` below 1e-300 at shapes past about 1e11 lose digits (`stats.t.logsf(40, 1e15)`: relative error

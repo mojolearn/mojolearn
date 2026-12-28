@@ -27,7 +27,8 @@ are not, the answer is scikit-learn 1.9.1's, read in its source:
   OneVsRestClassifier, OutputCodeClassifier, OneVsOneClassifier   hand 0 and 1 and read the decision value, or the
                          probability of the second class (multiclass.py `_predict_binary`), whatever the classes are
                          named: the second of three or more too (a decision value is then a row of them, whose raveled
-                         column fits no row: refused). A OneVsOne also counts a vote where the label predicted is 0 or 1 (`_ovr_decision_function`).
+                         column fits no row: refused). A OneVsOne also counts a vote where the label predicted is 0 or 1
+                         (`_ovr_decision_function`).
   CalibratedClassifierCV hands y as given and looks each class of the estimator up among y's (calibration.py
                          `_fit_calibrator`): another class is refused there; some of y's classes are each calibrated
                          against their own, the rest have probability 0 (ensemble/ensemble_member.mojo
@@ -53,8 +54,8 @@ from core.member_labels import member_labels_encode_unlabeled
 from core.member_labels_types import MemberLabels
 from core.meta_words import (
     MetaAdmitFit, meta_carrier_renews, meta_carrier_compares, META_PARAM_COUNT, META_PARAM_KIND_RENEW,
-    META_PARAM_RENEW_ALONE, META_PARAM_RENEW_FROZEN, META_PARAM_RENEW_FROZEN_Y, META_PIPE_CLASSIFIER, META_OVO, META_ECOC, META_SELF_TRAINING,
-    META_FIXED_THRESHOLD, META_TUNED_THRESHOLD,
+    META_PARAM_RENEW_ALONE, META_PARAM_RENEW_FROZEN, META_PARAM_RENEW_FROZEN_Y, META_PIPE_CLASSIFIER, META_OVO, META_ECOC,
+    META_SELF_TRAINING, META_FIXED_THRESHOLD, META_TUNED_THRESHOLD,
 )
 from ensemble.ensemble_member import (
     META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_OVR, META_CALIBRATED, meta_plan_parts,
