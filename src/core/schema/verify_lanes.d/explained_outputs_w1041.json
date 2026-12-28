@@ -42,5 +42,14 @@
              "fit_arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 0.0, 1.0]}]}],
    "refs": {"model": 0}, "construct": {"data": [[0.0], [1.0]], "random_state": 0},
    "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 1.0]}]}],
+   "expect_attributes": [{"of": "execution_", "values": [0], "tolerance": 0, "dtype": "I32", "shape": [1]}]},
+  {"lane": "identity.w1041.permutation-explainer-imported-tree", "old_case": "none: lane w1041", "profile": "identity",
+   "note": "PermutationExplainer(model, data=[(0, 0, 0), (10, 0, 0)], random_state=0) of identity.trees-import-model's LightGBM tree (an ImportedTreeModel), shap_values of X = [(0, 1, 2), (10, 3, 4)], then execution_. On a GPU library the imported trees' answer goes from its buffer into the slot (xtrees/tree_import_device.mojo _predict_on). Fault arm w1041-import-outputs-home (the member no longer says it writes a slot, a GPU library): execution_ reads 1, WRONG on a GPU column.",
+   "expect": {"values": [0.375, 0.0, 0.0, -0.375, 0.0, 0.0], "atol": 1e-6},
+   "expect_source": "By hand. The tree answers 0.25 where the first feature is at or below 5 and -0.5 above, and reads no other feature. The background's outputs are 0.25 and -0.5, mean -0.125. phi_0 = f(x) + 0.125 = 0.375 and -0.375; the other two are 0 (a permutation and its reverse give Shapley's value of a function of one feature, whatever was drawn).",
+   "estimator": "PermutationExplainer", "fit": false,
+   "make": [{"estimator": "ImportedTreeModel", "construct": {"model_str": "tree\nversion=v4\nnum_class=1\nnum_tree_per_iteration=1\nlabel_index=0\nmax_feature_idx=2\nobjective=regression\n\nTree=0\nnum_leaves=2\nnum_cat=0\nsplit_feature=0\nthreshold=5.0000000000000009\ndecision_type=2\nleft_child=-1\nright_child=-2\nleaf_value=0.25 -0.5\nis_linear=0\nshrinkage=0.1\n\nend of trees\n", "format": "lightgbm"}}],
+   "refs": {"model": 0}, "construct": {"data": [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]], "random_state": 0},
+   "calls": [{"method": "shap_values", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [0.0, 1.0, 2.0, 10.0, 3.0, 4.0]}]}],
    "expect_attributes": [{"of": "execution_", "values": [0], "tolerance": 0, "dtype": "I32", "shape": [1]}]}
  ]}

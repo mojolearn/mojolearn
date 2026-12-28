@@ -43,8 +43,9 @@ from core.member_abi import (
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_OP_IMPORT, MEMBER_GIL_FREE, MEMBER_FIT_OPTIONS,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, member_call_from_spans, member_unsupported,
-    MEMBER_DEVICE_X_PREDICT,
+    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT,
 )
+from core.member_device_dst import MemberHandedDst
 from core.member_device_io import MemberHanded, member_handoff_route
 from core.admission_table import TABLE_INFO_WORDS, TABLE_WHY_NONE, table_family_refusal
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
@@ -351,8 +352,9 @@ def _predict(slot: _Slot, call: _Call) raises:
                     raise Error(table_family_refusal(Int(info[unsafe_offset=i * TABLE_INFO_WORDS])))
             keyed = 0
     var want = MEMBER_I32 if a.leaf else MEMBER_F32
-    if (not call[].dst.given() or call[].dst.rows != n or call[].dst.cols != a.width or call[].dst.dtype != want
-            or call[].dst.home != 0):
+    # (a hand-off slot, a negative address, holds either type's four-byte words: lane w1041)
+    if (not call[].dst.given() or call[].dst.rows != n or call[].dst.cols != a.width
+            or (call[].dst.dtype != want and call[].dst.data > 0) or call[].dst.home != 0):
         raise Error("ValueError: the " + _NAME + ".predict buffer is a dense host " + ("int32" if a.leaf else "float32")
                     + " view of " + String(n) + " x " + String(a.width))
     var glue = slot[].glue
@@ -638,7 +640,9 @@ def _import_member(operation: Int, address: Int) raises -> Int:
         # calls take no process lock.
         var bits = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
         if member_handoff_route(call[].route):
-            bits |= MEMBER_DEVICE_X_PREDICT  # every device upload of X reads a hand-off slot's word too (lane w833)
+            # every device upload of X reads a hand-off slot's word too (lane w833), and every answer's one copy writes one
+            # (lane w1041)
+            bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return bits
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -685,10 +689,13 @@ def import_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
         var handed = MemberHanded(_Call(unsafe_from_address=address), operation, _NAME, True)
+        var left = MemberHandedDst(_Call(unsafe_from_address=address), operation)
         var word = 0
         try:
+            left.open_slot(_Call(unsafe_from_address=address))
             word = _import_member(operation, address)
         finally:
+            left.close(_Call(unsafe_from_address=address))
             handed.close(_Call(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word

@@ -28,7 +28,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.registry_lock import RegistryLock, RegistryHold
 from std.memory import ArcPointer, bitcast
 from xtrees.catboost_predict import U64P, catboost_margin_unit, catboost_leaf_unit
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from xtrees.catboost_features_device import CatBoostDeviceFeatures
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_CATBOOST
@@ -437,9 +437,10 @@ def _catboost_enqueue_scores(ctx: DeviceContext, mut fo: _DeviceForest, x: F32P,
 
 
 def _catboost_copy_out(ctx: DeviceContext, var scores: _CatBoostScores, dst_addr: Int) raises:
-    """The one copy of a CatBoost result into the caller's output and the one synchronize of the call."""
-    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=scores.res)
-    ctx.synchronize()
+    """The one copy of a CatBoost result into the caller's output and the one synchronize of the call. The output (here
+    and in `_predict_on`) is a host address, or a hand-off slot a negative one names (lane w1041; core/member_abi.mojo
+    MEMBER_DEVICE_DST_PREDICT): the copy is then device to device (core/fold_x_device.mojo `fold_x_emit`)."""
+    fold_x_emit(ctx, scores.res, dst_addr, len(scores.res))
     _ = scores^
 
 
@@ -499,8 +500,7 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
             fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
             fo.flags.unsafe_ptr(), fo.leaf_id.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(),
             fo.cats.unsafe_ptr(), dl.unsafe_ptr(), grid_dim=_grid(n * nt), block_dim=TPB)
-        ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=dst_addr), src_buf=dl)
-        ctx.synchronize()
+        fold_x_emit(ctx, dl.create_sub_buffer[DType.float32](0, n * nt), dst_addr, n * nt)  # (int32 ids: 4-byte words)
         _ = dl^
         _ = dx^
         return
@@ -533,8 +533,7 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
             fo.value.unsafe_ptr(), fo.cat_off.unsafe_ptr(), fo.cat_len.unsafe_ptr(), fo.cats.unsafe_ptr(),
             dm.unsafe_ptr(), grid_dim=_grid(n * k), block_dim=TPB)
     if kind == IMP_KIND_MARGIN or fo.objective == IMP_OBJ_IDENTITY:
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=dm)
-        ctx.synchronize()
+        fold_x_emit(ctx, dm, dst_addr, n * k)
         _ = dm^
         _ = dx^
         return
@@ -544,8 +543,7 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
         Int32(n), Int32(k), Int32(fo.objective), fo.scale, dm.unsafe_ptr(), dout.unsafe_ptr(),
         grid_dim=_grid(n), block_dim=TPB)
     # ARGMAX writes n values, every other transform n x k: `dout` is that size
-    ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=dout)
-    ctx.synchronize()
+    fold_x_emit(ctx, dout, dst_addr, n * width)
     _ = dout^
     _ = dm^
     _ = dx^
