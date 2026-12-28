@@ -4125,7 +4125,7 @@ def _mb_centers_block_kernel[WEIGHTED: Bool](
         var acc = Float32(0)
         var wsum = Float32(0)
         if f < dd:
-            acc = ftz(identical_mul(c[unsafe_offset=j * dd + f], wj))
+            acc = ftz(identical_mul(ftz(c[unsafe_offset=j * dd + f]), wj))
         var tot = 0
         var t0 = 0
         while t0 < nb:

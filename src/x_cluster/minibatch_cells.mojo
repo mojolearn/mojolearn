@@ -52,7 +52,7 @@ def mb_center_wsum[WEIGHTED: Bool](pl: IPtr, batch: Int, j: Int, bw: FPtr) -> Fl
 def mb_center_word[WEIGHTED: Bool](pb: FPtr, batch: Int, pl: IPtr, cjf: Float32, wj: Float32, wsum: Float32, j: Int,
                                    f: Int, d: Int, bw: FPtr) -> Float32:
     """The center word (j, f) after the batch (wsum > 0)."""
-    var acc = ftz(identical_mul(cjf, wj))
+    var acc = ftz(identical_mul(ftz(cjf), wj))  # (a center starts as a row, whose words may be subnormal)
     for t in range(batch):
         if Int(pl[unsafe_offset=t]) == j:
             acc = ftz(acc + mb_row_term[WEIGHTED](pb[unsafe_offset=t * d + f], bw, t))

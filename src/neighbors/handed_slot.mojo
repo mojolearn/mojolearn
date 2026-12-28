@@ -28,6 +28,7 @@ from core.member_device_io import (
 )
 
 
+@always_inline
 def handed_words(store: EntryRef, slot: Int, rows: Int, cols: Int) raises -> List[Float32]:
     """The rows x cols float32 words of a hand-off slot its owner keeps, as a list: one download, counted. The one place a
     member's read of such a slot names an address (the store's read takes one); the list is returned after it."""
