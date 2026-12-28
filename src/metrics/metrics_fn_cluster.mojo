@@ -65,7 +65,7 @@ from metrics.metrics_fn_request import (
     FN_AMI, FN_CALINSKI, FN_CONTINGENCY, FN_DAVIES, FN_NMI, FN_PAIR_CONFUSION,
 )
 from metrics.metrics_fn_out import FnOut
-from metrics.silhouette_forms import FI_SIL_AUX, FI_SIL_OWN
+from metrics.silhouette_forms import FI_SIL_AUX
 
 
 def _table(a: FnWords) raises -> EntryRef:
@@ -427,7 +427,7 @@ def _silhouette(a: FnWords, q: FnWords, samples: Bool) raises -> Int:
     var route = fn_route(a, q)
     var kept = MetricKeptInputs()
     var codes_at = Int(mapped.unsafe_ptr())
-    var keeping = q[unsafe_offset=FI_SIL_OWN] == 0 and fn_kept_open(route)
+    var keeping = fn_kept_open(route)
     var metric = q[unsafe_offset=FI_CHOICE]
     var aux = q[unsafe_offset=FI_SIL_AUX]
     fn_kept_buffer(route, keeping, a[unsafe_offset=FA_TRUE], rows * cols, kept)

@@ -435,14 +435,14 @@ def metrics_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: metrics function entry: the request layout differs")
         var word = 0
         var f = FnFloats(unsafe_from_address=ff)
+        var lent = MetricLent()
+        # silhouette's sample and its metric's own distances (metrics/silhouette_forms.mojo), before its lent arrays become slots
+        var taken = SilhouetteRequest()
+        if operation == FN_SILHOUETTE_SAMPLES or operation == FN_SILHOUETTE_SCORE:
+            silhouette_request(a, q, f, operation == FN_SILHOUETTE_SAMPLES, lent, taken)
         # lane w911: the arrays lent on the device, each a slot from here on (metrics/metrics_fn_lent.mojo). One test of a
         # call's three dtype words together; the regression ops (whose int 27 is a count) and consensus_score's lists read
         # their own words
-        # silhouette's sample and its metric's own distances (metrics/silhouette_forms.mojo), before its arrays become slots
-        var taken = SilhouetteRequest()
-        if operation == FN_SILHOUETTE_SAMPLES or operation == FN_SILHOUETTE_SCORE:
-            silhouette_request(a, q, f, operation == FN_SILHOUETTE_SAMPLES, taken)
-        var lent = MetricLent()
         if fn_request_lent(q) and operation != FN_REG_REPORT and operation != FN_CONSENSUS and (
                 operation < FN_R2 or operation > FN_RMSE):
             fn_lent_request(operation, a, q, lent)

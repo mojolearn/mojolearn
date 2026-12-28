@@ -74,12 +74,12 @@ metrics; metrics/silhouette_cells.mojo).
 from core.classical_fast_nvamd import CF_IDN_SIL_NO_WAIT
 from max.gpu import thread_idx
 from std.math import ceildiv
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-from metrics.checks.device_io import download_i32, upload_i32
+from metrics.checks.device_io import download_i32
 from metrics.silhouette_cells import (
-    SIL_AUX_HEAD, SIL_COLUMNS, sil_cell, sil_check_cell, sil_check_said, sil_check_shape, sil_has_kernel, sil_is_matrix,
+    SIL_DIAGONAL, SIL_FLAGS, SIL_NEGATIVE, SIL_OURS, sil_cell, sil_check_said, sil_check_shape, sil_has_kernel, sil_marks,
 )
 from neighbors.impl.distance.detail.distance_cells import (
     PD_EUCLIDEAN, PD_METRIC_COUNT, PD_MINKOWSKI, PD_PRECOMPUTED,
@@ -137,7 +137,7 @@ def silhouette_rows_kernel[
     b: MutPointer[Float32, MutAnyOrigin],
     scores: MutPointer[Float32, MutAnyOrigin],
 ):
-    """The default metric's rows (`_rows_body`); it has no aux words, and reads none."""
+    """The default metric's rows (`_rows_body`); it has no flags, and writes none."""
     _rows_body[block_size, PD_EUCLIDEAN](x, y, cluster_counts, n_rows_in, n_cols_in, n_labels_in, a, b, scores,
                                          cluster_counts, Float32(0.0))
 
@@ -154,11 +154,11 @@ def silhouette_metric_rows_kernel[
     a: MutPointer[Float32, MutAnyOrigin],
     b: MutPointer[Float32, MutAnyOrigin],
     scores: MutPointer[Float32, MutAnyOrigin],
-    aux: MutPointer[Int32, MutAnyOrigin],
+    flags: MutPointer[Int32, MutAnyOrigin],
     p: Float32,
 ):
-    """Another metric's rows: one kernel a metric (metrics/silhouette_cells.mojo; `aux` its words, `p` Minkowski's)."""
-    _rows_body[block_size, METRIC](x, y, cluster_counts, n_rows_in, n_cols_in, n_labels_in, a, b, scores, aux, p)
+    """Another metric's rows: one kernel a metric (metrics/silhouette_cells.mojo; `flags` SIL_FLAGS words, `p` Minkowski's)."""
+    _rows_body[block_size, METRIC](x, y, cluster_counts, n_rows_in, n_cols_in, n_labels_in, a, b, scores, flags, p)
 
 
 @always_inline
@@ -174,12 +174,14 @@ def _rows_body[
     a: MutPointer[Float32, MutAnyOrigin],
     b: MutPointer[Float32, MutAnyOrigin],
     scores: MutPointer[Float32, MutAnyOrigin],
-    aux: MutPointer[Int32, MutAnyOrigin],
+    flags: MutPointer[Int32, MutAnyOrigin],
     p: Float32,
 ):
     """`fill_b_kernel` + `compute_chunked_a_b_kernel` + the min `reduce` +
     the `SilOp` `binaryOp`, row-owned (DEVIATION 654). One block serves
-    rows `linear_block_id(), += physical_block_count()`."""
+    rows `linear_block_id(), += physical_block_count()`. PD_PRECOMPUTED: a
+    cell that breaks a rule of a caller's matrix (`sil_marks`) stores the
+    constant 1 in that rule's flag, so the threads' order does not matter."""
     comptime R = PINNED_SUM_W // block_size
     var tid = Int(thread_idx.x)
     var n_rows = Int(n_rows_in)
@@ -200,9 +202,14 @@ def _rows_body[
                 if c == row_cluster or cc == 0:
                     v = Float32(0.0) if singleton else _float32_max()
                 b.unsafe_store(row * n_labels + c, v)
-        comptime if METRIC == PD_PRECOMPUTED or METRIC == SIL_COLUMNS:
+        comptime if METRIC == PD_PRECOMPUTED:
+            var marks = Int32(0)
             for j in range(tid, n_rows, block_size):  # this thread's cells of the row
-                sil_check_cell[METRIC](x, row, j, n_cols, aux)
+                marks |= sil_marks(sil_cell[METRIC](x, row, j, n_cols, p), j == row)
+            if (marks & SIL_NEGATIVE) != 0:
+                flags.unsafe_store(0, Int32(1))
+            if (marks & SIL_DIAGONAL) != 0:
+                flags.unsafe_store(1, Int32(1))
         # compute_chunked_a_b_kernel (:74-107): `if counts[y[i]] == 1 return`
         if not singleton:
             for chunk in range(chunks):
@@ -211,7 +218,7 @@ def _rows_body[
                 comptime for r in range(R):
                     var j = chunk * PINNED_SUM_W + tid + r * block_size
                     if j < n_rows and j != row:
-                        d[r] = sil_cell[METRIC](x, row, j, n_cols, aux, p)
+                        d[r] = sil_cell[METRIC](x, row, j, n_cols, p)
                         lab[r] = y.unsafe_load(j)
                 for c in range(n_labels):
                     var cc = Int(cluster_counts.unsafe_load(c))
@@ -265,51 +272,40 @@ def silhouette_score(
     """`batched::detail::silhouette_score(X, n_rows, n_cols, y, n_labels,
     scores, chunk, metric)` (:167-266) at the default launch. `scores`
     receives the per-sample coefficients (cuML's `silhouette_samples`).
-    `aux`: Minkowski's p (its float32 bits), or the host address of
-    SIL_COLUMNS' `n_rows` column numbers (int32)."""
+    `aux`: the metric's number (metrics/silhouette_cells.mojo)."""
     return silhouette_score_launch[PINNED_SUM_TPB](
         ctx, x, n_rows, n_cols, y, n_labels, scores, chunk, metric, 0, aux
     )
 
 
-def _aux_words(ctx: DeviceContext, metric: Int, n_rows: Int, aux: Int) raises -> DeviceBuffer[DType.int32]:
-    """The aux words of a metric that is not the default (metrics/silhouette_cells.mojo): the two flags at 0, then a drawn
-    sample's column numbers. Once per call."""
-    var columns = n_rows if metric == SIL_COLUMNS else 0
-    var words = List[Int32](length=SIL_AUX_HEAD + columns, fill=Int32(0))
-    if columns > 0:
-        unsafe_memcpy(dest=words.unsafe_ptr().unsafe_offset(SIL_AUX_HEAD),
-                      src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=aux), count=columns)
-    var there = upload_i32(ctx, words)
-    ctx.synchronize()  # the upload reads `words`, which ends with this call
-    _ = len(words)
-    return there^
-
-
 def _launch_metric[block_size: Int, METRIC: Int](
     ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut y: DeviceBuffer[DType.int32],
     mut counts: DeviceBuffer[DType.int32], n_rows: Int, n_cols: Int, n_labels: Int, mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32], mut scores: DeviceBuffer[DType.float32], mut aux: DeviceBuffer[DType.int32],
+    mut b: DeviceBuffer[DType.float32], mut scores: DeviceBuffer[DType.float32], mut flags: DeviceBuffer[DType.int32],
     p: Float32, gx: Int, gy: Int,
 ) raises:
     ctx.enqueue_function[silhouette_metric_rows_kernel[block_size, METRIC]](
         x.unsafe_ptr(), y.unsafe_ptr(), counts.unsafe_ptr(), Int32(n_rows), Int32(n_cols), Int32(n_labels),
-        a.unsafe_ptr(), b.unsafe_ptr(), scores.unsafe_ptr(), aux.unsafe_ptr(), p,
+        a.unsafe_ptr(), b.unsafe_ptr(), scores.unsafe_ptr(), flags.unsafe_ptr(), p,
         grid_dim=(gx, gy, 1), block_dim=(block_size, 1, 1))
 
 
 def _launch_by_metric[block_size: Int](
     metric: Int, ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut y: DeviceBuffer[DType.int32],
     mut counts: DeviceBuffer[DType.int32], n_rows: Int, n_cols: Int, n_labels: Int, mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32], mut scores: DeviceBuffer[DType.float32], mut aux: DeviceBuffer[DType.int32],
+    mut b: DeviceBuffer[DType.float32], mut scores: DeviceBuffer[DType.float32], mut flags: DeviceBuffer[DType.int32],
     p: Float32, gx: Int, gy: Int,
 ) raises:
-    """The kernel of `metric`, chosen once per call: every word `sil_has_kernel` answers for but the default's."""
-    comptime for m in range(SIL_COLUMNS, PD_METRIC_COUNT):
-        comptime if sil_has_kernel(m) and m != PD_EUCLIDEAN:
-            if metric == m:
-                _launch_metric[block_size, m](ctx, x, y, counts, n_rows, n_cols, n_labels, a, b, scores, aux, p, gx, gy)
-                return
+    """The kernel of `metric`, chosen once per call: every word `sil_has_kernel` answers for but the default's. They are compiled
+    at the library's block size alone: the block is no part of an answer, and the invariance gate proves it on the default
+    metric's kernel, whose body is theirs."""
+    comptime if block_size == PINNED_SUM_TPB:
+        comptime for m in range(PD_PRECOMPUTED, PD_METRIC_COUNT):
+            comptime if sil_has_kernel(m) and m != PD_EUCLIDEAN:
+                if metric == m:
+                    _launch_metric[block_size, m](ctx, x, y, counts, n_rows, n_cols, n_labels, a, b, scores, flags, p, gx, gy)
+                    return
+    raise Error("ValueError: silhouette_score: metric word " + String(metric) + " has no kernel of block size " + String(block_size))
 
 
 def silhouette_score_launch[
@@ -373,7 +369,7 @@ def silhouette_score_launch[
     var b = ctx.enqueue_create_buffer[DType.float32](n_rows * n_labels)
     var gx = n_rows if grid_x_override <= 0 else grid_x_override
     var gy = ceildiv(n_rows, gx)
-    var others = Optional[DeviceBuffer[DType.int32]]()
+    var flags = Optional[DeviceBuffer[DType.int32]]()  # the rules a precomputed matrix breaks (`_rows_body`)
     if metric == PD_EUCLIDEAN:
         ctx.enqueue_function[silhouette_rows_kernel[block_size]](
             x.unsafe_ptr(),
@@ -389,10 +385,11 @@ def silhouette_score_launch[
             block_dim=(block_size, 1, 1),
         )
     else:
-        others = _aux_words(ctx, metric, n_rows, aux)
+        var said = ctx.enqueue_create_buffer[DType.int32](SIL_FLAGS)
+        ctx.enqueue_memset(said, Int32(0))
         var p = bitcast[DType.float32](UInt32(aux)) if metric == PD_MINKOWSKI else Float32(0.0)
-        _launch_by_metric[block_size](metric, ctx, x, y, cluster_counts, n_rows, n_cols, n_labels, a, b, scores,
-                                      others.value(), p, gx, gy)
+        _launch_by_metric[block_size](metric, ctx, x, y, cluster_counts, n_rows, n_cols, n_labels, a, b, scores, said, p, gx, gy)
+        flags = said^
     comptime if not IDN_SIL_NO_WAIT:
         ctx.synchronize()
     # `thrust::reduce(a_ptr, a_ptr + n_rows, 0) / n_rows` (:265): the
@@ -409,10 +406,10 @@ def silhouette_score_launch[
         block_dim=(block_size, 1, 1),
     )
     var total = device_fold_partials(ctx, partials, chunks)
-    if sil_is_matrix(metric):
-        var said = download_i32(ctx, others.value(), SIL_AUX_HEAD)
-        sil_check_said(said[0], said[1])
-    _ = others^
+    if metric == PD_PRECOMPUTED and aux != SIL_OURS:
+        var said = download_i32(ctx, flags.value(), SIL_FLAGS)
+        sil_check_said((SIL_NEGATIVE if said[0] != 0 else Int32(0)) | (SIL_DIAGONAL if said[1] != 0 else Int32(0)))
+    _ = flags^
     _ = partials^
     _ = a^
     _ = b^
