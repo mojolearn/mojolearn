@@ -17,5 +17,11 @@
    "expect": [{"name": "score", "values": [0.6931471805599453], "tolerance": 1e-12}],
    "expect_source": "worked by hand: log 2, as identity.w1046.mutual-info-of-counts, the repeated entries added",
    "function": "metrics.mutual_info_score", "values": [],
-   "arrays": [{"key": "contingency", "dtype": "F32", "index": "I32", "csr": {"rows": 3, "cols": 2, "data": [1.0, 1.0, 1.0, 1.0], "indices": [0, 0, 1, 1], "indptr": [0, 2, 3, 4]}}]}
+   "arrays": [{"key": "contingency", "dtype": "F32", "index": "I32", "csr": {"rows": 3, "cols": 2, "data": [1.0, 1.0, 1.0, 1.0], "indices": [0, 0, 1, 1], "indptr": [0, 2, 3, 4]}}]},
+  {"lane": "identity.w1046.label-binarize-sparse", "profile": "identity",
+   "note": "label_binarize((4, 1, 9, 2), classes=(4, 1, 2), pos_label=5, sparse_output=True). Fault arm w1046-binarize-sparse-values: the columns stand where the values do, WRONG.",
+   "expect": [{"name": "Y.data", "values": [5, 5, 5], "tolerance": 0, "dtype": "I32"}, {"name": "Y.indices", "values": [0, 1, 2], "tolerance": 0}, {"name": "Y.indptr", "values": [0, 1, 2, 2, 3], "tolerance": 0}, {"name": "Y.shape", "values": [4, 3], "tolerance": 0}],
+   "expect_source": "worked by hand: 4, 1 and 2 are the classes of columns 0, 1 and 2 in the order given; 9 is no class, so its row is empty",
+   "function": "preprocessing.label_binarize", "values": [{"key": "pos_label", "kind": "int", "integer": 5}, {"key": "sparse_output", "kind": "bool", "integer": 1}],
+   "arrays": [{"key": "y", "dtype": "F32", "shape": [4], "data": [4.0, 1.0, 9.0, 2.0]}, {"key": "classes", "dtype": "F32", "shape": [3], "data": [4.0, 1.0, 2.0]}]}
  ]}

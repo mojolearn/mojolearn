@@ -135,7 +135,8 @@ from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
 from x_prep.prep_select_run import mi_check_neighbors, mi_check_shape, mi_mask_of_indices, mi_columns
 from x_prep.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
-from x_prep.prep_scprep_run import SpInput
+from x_prep.prep_scprep_run import SpInput, csr_answer_stage
+from core.sparse_result import sparse_csr_result  # label_binarize(sparse_output=True)
 from core.member_families import MEMBER_FAMILY_SELECT
 from metricsfn.member_route_rows_fam2f import (
     fam2f_route_words, FAM2F_IDN_FAM, FAM2F_LABEL_PACKED, FAM2F_LABEL_FALLBACK,
@@ -1711,9 +1712,11 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     classes_). Three stages of one program: each y found among the classes sorted by the encoders' total order
     (`lookup_unit`, the encoders' category lookup), its sorted index mapped to the caller's position (`remap_codes_unit`;
     a label in no class stays -1, a row of neg_label), then pos_label where the code is the column, else neg_label: one
-    column (the last class given) for at most two classes, else one per class in the caller's order. Int32 out.
+    column (the last class given) for at most two classes, else one per class in the caller's order. Int32 out; with
+    sparse_output the entries that are not zero, as a CSR matrix ("Y.data" .. "Y.shape").
 
-    The request: addresses 0 y (float32 n), 1 classes (float32 k); ints 0 n, 1 k, 5 neg_label, 6 pos_label.
+    The request: addresses 0 y (float32 n), 1 classes (float32 k); ints 0 n, 1 k, 5 neg_label, 6 pos_label, 7
+    sparse_output.
     CARE: once per call: a sort of the k classes on the host (class metadata, never the rows) and one program; every
     row and element is a stage's unit."""
     var n = q[unsafe_offset=0]
@@ -1724,6 +1727,10 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
         raise Error("ValueError: y has 0 samples: array([], dtype=float32)")
     if neg >= pos:
         raise Error("ValueError: neg_label=" + String(neg) + " must be strictly less than pos_label=" + String(pos) + ".")
+    var sparse = q[unsafe_offset=7] != 0
+    if sparse and (pos == 0 or neg != 0):
+        raise Error("ValueError: Sparse binarization is only supported with non zero pos_label and zero neg_label, got "
+                    + "pos_label=" + String(pos) + " and neg_label=" + String(neg))
     if k <= 0:
         raise Error("ValueError: label_binarize: classes holds no class")
     # the classes in the encoders' order (canonical words: -0.0 as +0.0, one NaN; `key`), each with its position in
@@ -1759,7 +1766,8 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     var nmap = prog.put_floats(count)
     var sorted_codes = prog.work(n)
     var codes = prog.work(n)
-    var out = prog.alloc(n * width)
+    # (sparse_output: the dense words stay with the program, every one of them written by the stage below)
+    var out = prog.work(n * width) if sparse else prog.alloc(n * width)
     prep_program_stage(prog.program, _OP_LOOKUP, n, yo, n, 1, u, k, cnt, sorted_codes)
     prep_program_stage(prog.program, _OP_REMAP_CODES, n, sorted_codes, n, 1, remap, k, nmap, -1, codes)
     # BINARY (at most two classes): one column, pos where the code is 1 (the second class given; with one class no
@@ -1770,6 +1778,15 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     var lent = FnProgLent()
     if on_device(q[unsafe_offset=_X_DTYPE]):
         lent.source(0, a[unsafe_offset=0], n)
+    if sparse:
+        # LabelBinarizer's CSR body: the counts, the offsets and the entries (one a row at most) by the program's stages
+        var plan = csr_answer_stage(prog, out, n, width, n, False)
+        var made = lent.run(fn_select_plan().route, prog, owners, fields)
+        var base = made.address()
+        sparse_csr_result(Int(MutPointer(to=fields.fields)), n, width, base + 4 * plan.indptr, base + 4 * plan.indices,
+                          base + 4 * plan.data, FN_I32, "Y.")
+        _ = made^  # read above
+        return fields.mint()
     var to = lent.answer(fields, 0, [n, width], out)
     var ran = lent.run(fn_select_plan().route, prog, owners, fields)
     lent.land(ran, out, to, n * width)  # int32 words, copied as their bytes
