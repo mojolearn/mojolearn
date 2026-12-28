@@ -1,9 +1,10 @@
 --- a/gbdt/methods/stage_tree_body.mojo
 +++ b/gbdt/methods/stage_tree_body.mojo
-@@ -78,5 +78,5 @@
+@@ -78,6 +78,6 @@
      weighted mean of their differences from it clipped at the stage's threshold (sklearn/_loss/loss.py HuberLoss
-     `fit_intercept_only`), one float32 add, the same on both columns."""
--    return median + clipped_mean
-+    return median + Float32(0.0) * clipped_mean  # SABOTAGE w1049-huber-leaf-median-only: the leaf's median without the clipped mean about it (one body for the host and the device)
+     `fit_intercept_only`), one float32 add on the host of both columns, over the leaves' values read back."""
+-    return ftz(median + clipped_mean)
++    return ftz(median + Float32(0.0) * clipped_mean)  # SABOTAGE w1049-huber-leaf-median-only: the leaf's median without the clipped mean about it (one body for the host and the device)
 
 
+ def stage_class_rate(learning_rate: Float32, classes: Int, whole_step: Bool) -> Float32:
