@@ -348,7 +348,7 @@ from xtrees.glue_calls import (
     xt_gather_i32, xt_accumulate_onehot, xt_scale_to_f32,  # lane w22-meta: THE VOTE OF A MEMBER WITHOUT predict_proba
     xt_ovo_vote, xt_ecoc_nearest, xt_threshold_codes,  # audit w550-a7a: THE MORE KINDS' per-row stages
 )
-from xtrees.glue_abi import OVO_VOTE_BY_NUMBER
+from xtrees.glue_abi import BOOST_LEAST, OVO_VOTE_BY_NUMBER
 from xtrees.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
 from core.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
 from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_scope_finalize
@@ -3959,11 +3959,12 @@ def _kind_mask(kind: Int, flag: Bool, masks: List[Int]) -> Int:
     var mask = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT
     if _classifier_kind(kind):
         mask |= MEMBER_CAN_CLASSIFIER
-    if _bag_kind(kind) or kind == META_CALIBRATED:
+    if _bag_kind(kind) or _ada_kind(kind) or kind == META_CALIBRATED:
         # lane w17-core (w17-python C3): a bag's fit keeps notices (scikit-learn's bootstrap=False sample_weight
         # UserWarning, `_bag_fit`), exported as MEMBER_BLOCK_NOTICES (`_export`) and rendered by
         # mojolearn_estimator_notice; without the bit no adapter read them. A calibration's too: its lacking folds and
-        # the weights its estimator does not take (`_fit_cal`)
+        # the weights its estimator does not take (`_fit_cal`); and an AdaBoost's: its rounds' own, and weights that
+        # overflow
         mask |= MEMBER_CAN_NOTICES
     if _search_kind(kind):
         # THE SEARCH KIND: what every candidate answers (the refitted best may
@@ -7628,7 +7629,8 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
         _ = xt_exact_sum(glue, call[].weights.data, Int(normalized.unsafe_ptr()), Int(flags.unsafe_ptr()), n, 1)
         boost_weight_flags_check(flags[0] != 0 or flags[1] != 0 or flags[2] != 0 or flags[3] != 0, flags[4] != 0)
         for i in range(n):  # small-loop(one copy of the n normalized weights past the sum word, once per fit)
-            weights[i] = normalized[i + 1]
+            # (one above 0 no less than eps, as every later round's: xtrees/ops.mojo `boost_scale`)
+            weights[i] = max(normalized[i + 1], BOOST_LEAST) if normalized[i + 1] > 0.0 else normalized[i + 1]
     var forest = entry_ref_unresolved()
     var caps = 0
     # the base's forest configuration BEFORE anything is held (audit-p3-e0b: it raised after the column-major X and
@@ -13999,14 +14001,15 @@ def _x_readers(slot: _SlotPtr) -> Int:
     """How many of the nested estimators, the first ones, read the caller's X at fit: the voting members, a stack's base
     members (not its final, which reads the meta features), a unit kind's one base (every unit is a clone of it), a
     Pipeline's first fitted step (its plan 0), a TransformedTargetRegressor's regressor (plan 0; its transformer reads y).
-    0 for the kinds whose fit proves X its own way (an AdaBoost of trees; a search is asked before) and for a selector over
+    0 for the kinds whose fit proves X its own way (an AdaBoost whose rounds are a data session's, which tests every row
+    when it opens; a search is asked before) and for a selector over
     a fitted estimator, which reads nothing of X. A selector's one estimator reads its columns."""
     var kind = slot[].kind
     if _search_kind(kind):
         return 0
     if _rfe_kind(kind):
         return min(len(slot[].base_masks), 1) if slot[].adopts == META_ADOPTS_NONE else 0
-    if _ada_kind(kind) and len(slot[].base_plans) > 0 and _tree_plan_family(slot[].base_plans[0].family):
+    if _ada_kind(kind) and slot[].words[META_ADA_NATIVE] != 0.0:
         return 0
     if _unit_kind(kind):
         return min(len(slot[].base_masks), 1)
@@ -14089,7 +14092,9 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     # Wave 4i: X only under MEMBER_X_UNTESTED, y only under MEMBER_Y_UNTESTED (a regressor whose X the
     # caller holds proved sends the y flag alone), so each block is scanned at most once per fit.
     if (call[].flags & MEMBER_X_UNTESTED) != 0 and call[].x.dense_host(MEMBER_F32):
-        var asks = selects and readers > 0  # (a selector's rounds are told nothing of X: its estimator tests none there)
+        # (a selector's rounds are told nothing of X: its estimator tests none there. An AdaBoostRegressor's round tests its
+        # drawn rows alone, and predicts every row)
+        var asks = (selects or boosts) and readers > 0
         for u in range(readers):  # driver-loop: over the nested members (a few compares each)
             var rule = _nested_rule(slot, based, u)
             asks = asks or (rule & (_TESTS_ALONE | _TAKES_MISSING)) != _TESTS_ALONE
@@ -14107,8 +14112,11 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].x_unproven = True
     var first = -1
     var steps = len(slot[].masks) if _pipe_kind(slot[].kind) else (0 if selects else readers)  # (a selector's y: `_rfe_y_finite`)
+    if boosts:
+        steps = min(len(slot[].base_masks), 1)
     for u in range(steps):  # driver-loop: over the nested members (a few compares each)
-        if (_nested_rule(slot, based, u) & (_READS_Y | _TESTS_ALONE)) == _READS_Y:
+        # (an AdaBoost's estimator tests the y it is given, which may leave out a row that every round's loss reads)
+        if (_nested_rule(slot, based, u) & (_READS_Y | (0 if boosts else _TESTS_ALONE))) == _READS_Y:
             first = u
             break
     if first < 0:

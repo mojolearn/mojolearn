@@ -67,6 +67,7 @@ from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane 
 from core.member_notice_code_cluster_continuous import MEMBER_NOTICE_CLUSTER_CONTINUOUS  # lane w1001: a leaf
 from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED  # lane w1001: a leaf
 from core.member_notice_code_calibration_weights import MEMBER_NOTICE_CALIBRATION_WEIGHTS  # lane w1034: a leaf
+from core.member_notice_code_boost_overflow import MEMBER_NOTICE_BOOST_OVERFLOW  # audit w1034a: a leaf
 from core.member_notice_code_proba_sum import MEMBER_NOTICE_PROBA_SUM  # lane w1033: a leaf
 from core.member_notice_code_hdbscan_missing import MEMBER_NOTICE_HDBSCAN_MISSING  # audit w1012a: a leaf
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN  # lane w749: a leaf
@@ -364,6 +365,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
                 + "current scikit-learn API. See the following issue for more details: "
                 + "https://github.com/scikit-learn/scikit-learn/issues/21134. Be warned that the result of the "
                 + "calibration is likely to be incorrect.")
+        elif code == MEMBER_NOTICE_BOOST_OVERFLOW:
+            # audit w1034a: AdaBoost (sklearn/ensemble/_weight_boosting.py `fit`)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "Sample weights have reached infinite values, at iteration "
+                + String(Int(a)) + ", causing overflow. Iterations stopped. Try lowering the learning rate.")
         elif code == MEMBER_NOTICE_PROBA_SUM:
             # lane w1033: a scorer over probabilities (sklearn/metrics/_classification.py
             # `_validate_multiclass_probabilistic_prediction`)
