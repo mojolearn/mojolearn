@@ -1,0 +1,9 @@
+diff --git a/autograd/step_scalars_d64.mojo b/autograd/step_scalars_d64.mojo
+--- a/autograd/step_scalars_d64.mojo
++++ b/autograd/step_scalars_d64.mojo
+@@ -63,4 +63,4 @@
+ @always_inline
+ def nadam_mu(b1: Float32, power: D64) -> D64:
+     """mu = b1 (1 - 0.5 0.96^(t md)), from the power."""
+-    return dmul(dfrom_f32(b1), dsub(D64_ONE, dmul(D64_HALF, power)))
++    return dmul(dfrom_f32(b1), dsub(D64_ONE, power))
