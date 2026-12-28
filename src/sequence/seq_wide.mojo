@@ -68,7 +68,7 @@ from max.gpu.host import DeviceContext, DeviceBuffer
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU, COLUMN_APPLE
 from checks.numerics import (
     ftz, identical_mul, identical_mul64, identical_div, identical_exp, identical_log, identical_sqrt, identical_tanh,
-    identical_sigmoid, identical_pow64, identical_mul_add, identical_log1p,
+    identical_sigmoid, identical_pow64, identical_mul_add, identical_log1p, f32_to_bf16_bits_rne,
 )
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_BOOL, CAST_KIND_BFLOAT, label_kind_of
 from core.soft_f64 import (
@@ -682,12 +682,25 @@ def _expm1[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _lds[S: DType, A: DType](p: BP, i: Int) -> Scalar[A]:
-    return p.unsafe_bitcast[Scalar[S]]().unsafe_load(i).cast[A]()
+    comptime if S == DType.bfloat16:
+        return rebind[Scalar[A]](_bf16_f32(p.unsafe_bitcast[UInt16]().unsafe_load(i)))
+    else:
+        return p.unsafe_bitcast[Scalar[S]]().unsafe_load(i).cast[A]()
 
 
 @always_inline
 def _sts[S: DType, A: DType](p: BP, i: Int, v: Scalar[A]):
-    p.unsafe_bitcast[Scalar[S]]().unsafe_store(i, v.cast[S]())
+    comptime if S == DType.bfloat16:
+        p.unsafe_bitcast[UInt16]().unsafe_store(i, f32_to_bf16_bits_rne(rebind[Float32](v)))
+    else:
+        p.unsafe_bitcast[Scalar[S]]().unsafe_store(i, v.cast[S]())
+
+
+@always_inline
+def _bf16_f32(bits: UInt16) -> Float32:
+    """A bfloat16 word as the float32 it is (lane w1065: bfloat16 storage, compute type float32, is read and rounded as
+    integer words, so no column needs a bfloat16 instruction and every column rounds alike)."""
+    return bitcast[DType.float32](UInt32(bits) << 16)
 
 
 @always_inline
@@ -719,7 +732,10 @@ def _sta[A: DType](p: BP, i: Int, v: Scalar[A]):
 @always_inline
 def _rnd[S: DType, A: DType](v: Scalar[A]) -> Scalar[A]:
     """v rounded to the storage type and back: a stored intermediate tensor (the identity for float64)."""
-    return v.cast[S]().cast[A]()
+    comptime if S == DType.bfloat16:
+        return rebind[Scalar[A]](_bf16_f32(f32_to_bf16_bits_rne(rebind[Float32](v))))
+    else:
+        return v.cast[S]().cast[A]()
 
 
 @always_inline
@@ -2902,13 +2918,24 @@ struct WideRun[DEV: Bool](Movable):
         """The arena's bytes at `off` into host memory at `dst`, waited for."""
         if nbytes <= 0:
             return
+        self.get_queued(dst, off, nbytes)
+        self.wait()
+
+    def get_queued(mut self, dst: Int, off: Int, nbytes: Int) raises:
+        """`get` without the wait (lane w1065: several copies, one `wait`): the bytes are there after it."""
+        if nbytes <= 0:
+            return
         comptime if Self.DEV:
             var view = self.dev.value().create_sub_buffer[DType.uint8](off, nbytes)
             self.ctx.value().enqueue_copy(dst_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=dst), src_buf=view)
-            self.ctx.value().synchronize()
             _ = view^
         else:
             unsafe_memcpy(dest=_bp(dst), src=_bp(self.base + off), count=nbytes)
+
+    def wait(mut self) raises:
+        """Every queued launch and copy done."""
+        comptime if Self.DEV:
+            self.ctx.value().synchronize()
 
 
 @always_inline

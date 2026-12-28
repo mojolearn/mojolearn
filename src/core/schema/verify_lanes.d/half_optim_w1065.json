@@ -1,0 +1,18 @@
+{"source": "lane w1065 (2026-12-28): torch.optim over bfloat16 parameters (sequence/half_optim.mojo, the wide models' optimizer body). The stepped array goes into linalg.matmul_bf16, which takes bfloat16 bits only, times 1, so the answer also says that the parameter stayed bfloat16. Fault arms: tools/identity_lanes/coverage_sabotage.tsv block `# ---- lane w1065`. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1065.sgd-bfloat16", "profile": "identity", "old_case": "lane w1065: SGD over a bfloat16 parameter",
+   "note": "SGD(lr=0.5) on the bfloat16 parameter 1.0 (bits 16256) with the bfloat16 gradient 0.5 (bits 16128), one step: 1 - 0.5 x 0.5 = 0.75, exact in bfloat16; times 1 by linalg.matmul_bf16. Tamper: the parameter. Fault arm: w1065-half-not-written.",
+   "expect": {"values": [0.75], "atol": 0},
+   "estimator": "SGD", "construct": {"lr": 0.5}, "fit": false,
+   "calls": [{"method": "bind_params", "arrays": [{"name": "params", "dtype": "BF16", "shape": [1, 1], "data": [16256]}]},
+             {"method": "step", "inout": true, "as": "$s1", "tamper": true, "arrays": [{"name": "params", "dtype": "BF16", "shape": [1, 1], "data": [16256]}, {"name": "grads", "dtype": "BF16", "shape": [1, 1], "data": [16128]}]},
+             {"function": "linalg.matmul_bf16", "digest": true, "arrays": [{"key": "a", "ref": "$s1", "field": "params0"}, {"key": "b", "dtype": "BF16", "shape": [1, 1], "data": [16256]}]}]},
+  {"lane": "identity.w1065.rmsprop-bfloat16", "profile": "identity", "old_case": "lane w1065: RMSprop over a bfloat16 parameter",
+   "note": "RMSprop(lr=0.25, alpha=0.75, eps=0) on the bfloat16 parameter 1.0 with the gradient 2.0 (bits 16384) twice. By hand: the square average is 0.25 x 4 = 1, its root 1, w = 1 - 0.25 x 2 = 0.5; then the average is 0.75 + 1 = 1.75, its root 1.3228757, which PyTorch keeps in the parameter's dtype: 169 / 128 = 1.3203125, and w = 0.5 - 0.25 x 2 / 1.3203125 = 0.1213018, rounded to bfloat16 248 / 2048 = 0.12109375. A step in float32 rounded once gives 250 / 2048 = 0.1220703. Tamper: the parameter. Fault arm: w1065-half-kept-wide.",
+   "expect": {"values": [0.12109375], "atol": 0},
+   "estimator": "RMSprop", "construct": {"lr": 0.25, "alpha": 0.75, "eps": 0.0}, "fit": false,
+   "calls": [{"method": "bind_params", "arrays": [{"name": "params", "dtype": "BF16", "shape": [1, 1], "data": [16256]}]},
+             {"method": "step", "inout": true, "as": "$s1", "tamper": true, "arrays": [{"name": "params", "dtype": "BF16", "shape": [1, 1], "data": [16256]}, {"name": "grads", "dtype": "BF16", "shape": [1, 1], "data": [16384]}]},
+             {"method": "step", "inout": true, "as": "$s2", "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"name": "grads", "dtype": "BF16", "shape": [1, 1], "data": [16384]}]},
+             {"function": "linalg.matmul_bf16", "digest": true, "arrays": [{"key": "a", "ref": "$s2", "field": "params0"}, {"key": "b", "dtype": "BF16", "shape": [1, 1], "data": [16256]}]}]}
+ ]}
