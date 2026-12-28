@@ -64,6 +64,7 @@ from x_neighbors.graph_par import gp_scan, gp_scan_blocks
 from x_neighbors.spatial_par import _f, _i, _l, _lower_bound
 from x_neighbors.spatial_par import (
     SG_END, SP_RING_MARGIN, _cell_axis, _ring_cells, _ring_cell_of, _ring_last_of, _stop_of, _sp_grid, _sp_cells_max,
+    first_radius_within,
 )
 from x_neighbors.spatial_par import SD_END, grid_knn_of
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
@@ -604,22 +605,11 @@ def _rp_hist_bin(g: GA, d: Float32) -> Int:
 
 
 @always_inline
-def _rp_first_above(g: GA, d: Float32, strict: Bool) -> Int:
-    """The first radius r_k with d < r_k (strict) or d <= r_k (not strict: spatstat, and Squidpy's L, whose
-    KDTree.two_point_correlation counts the pairs with distance at most r; api-gaps-sc 2026-11-29, squidpy
-    gr/_ripley.py:230, sklearn neighbors/_binary_tree.pxi.tp:1558-1560 and :2335; was strict), S when none."""
-    var s = _w(g, W_S)
-    var sup = _f(g, R_SUP)
-    var a = 0
-    var b = s
-    while a < b:
-        var mid = (a + b) // 2
-        var below = sup.unsafe_load(mid) <= d if strict else sup.unsafe_load(mid) < d
-        if below:
-            a = mid + 1
-        else:
-            b = mid
-    return a
+def _rp_first_radius(g: GA, d2: Float32) -> Int:
+    """The first radius r_k with d <= r_k (spatstat, and Squidpy's L, whose KDTree.two_point_correlation counts the
+    pairs with distance at most r; api-gaps-sc 2026-11-29, squidpy gr/_ripley.py:230, sklearn
+    neighbors/_binary_tree.pxi.tp:1558-1560 and :2335), S when none; decided by the squares."""
+    return first_radius_within(_f(g, R_SUP), 0, _w(g, W_S), d2)
 
 
 @always_inline
@@ -790,7 +780,7 @@ def _rp_lpair(t: Int, g: GA):
     var s = _w(g, W_S)
     var hist = _i(g, R_HIST)
     for j in range(t + 1, hi):
-        var b = _rp_first_above(g, identical_sqrt(sqeuclidean_rows(cxy, t * 2, cxy, j * 2, 2)), False)
+        var b = _rp_first_radius(g, sqeuclidean_rows(cxy, t * 2, cxy, j * 2, 2))
         if b < s:
             _rp_count(hist, c * s + b)
 
@@ -805,7 +795,7 @@ def _rp_lpair_sim(t: Int, g: GA):
     var s = _w(g, W_S)
     var hist = _i(g, R_SHIST)
     for j in range(i + 1, nobs):
-        var b = _rp_first_above(g, identical_sqrt(sqeuclidean_rows(xy, i * 2, xy, j * 2, 2)), False)
+        var b = _rp_first_radius(g, sqeuclidean_rows(xy, i * 2, xy, j * 2, 2))
         if b < s:
             _rp_count(hist, rl * s + b)
 
@@ -903,10 +893,10 @@ def _rp_krow_of(g: GA, xy: FP, lo: Int, hi: Int, i: Int, row: FP, bd: FP, at: In
     for j in range(lo, hi):
         if j == i:
             continue
-        var d = identical_sqrt(sqeuclidean_rows(xy, i * 2, xy, j * 2, 2))
-        var b = _rp_first_above(g, d, False)
+        var d2 = sqeuclidean_rows(xy, i * 2, xy, j * 2, 2)
+        var b = _rp_first_radius(g, d2)
         if b < s:
-            var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), d)
+            var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), identical_sqrt(d2))
             row.unsafe_store(at * s + b, add(row.unsafe_load(at * s + b), w))
     bd.unsafe_store(at, _rp_border(g, ax, ay) if _w(g, W_CORR) == RP_CORR_BORDER else Float32(0))
 
@@ -1031,7 +1021,7 @@ def _rp_lpair_cells(g: GA, xy: FP, t: Int, jhi: Int, cs: IP, cb: Int, perm: IP, 
                 var j = Int(perm.unsafe_load(p))
                 if j >= jhi:
                     break
-                var bb = _rp_first_above(g, identical_sqrt(sqeuclidean_rows(xy, t * 2, xy, j * 2, 2)), False)
+                var bb = _rp_first_radius(g, sqeuclidean_rows(xy, t * 2, xy, j * 2, 2))
                 if bb < s:
                     _rp_count(hist, hrow * s + bb)
                 p += 1
@@ -1086,10 +1076,10 @@ def _rp_krow_cells(g: GA, xy: FP, lo: Int, hi: Int, i: Int, row: FP, bd: FP, at:
                 p += 1
                 if j == i:
                     continue
-                var d = identical_sqrt(sqeuclidean_rows(xy, i * 2, xy, j * 2, 2))
-                var b = _rp_first_above(g, d, False)
+                var d2 = sqeuclidean_rows(xy, i * 2, xy, j * 2, 2)
+                var b = _rp_first_radius(g, d2)
                 if b < s:
-                    var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), d)
+                    var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), identical_sqrt(d2))
                     row.unsafe_store(at * s + b, add(row.unsafe_load(at * s + b), w))
     bd.unsafe_store(at, _rp_border(g, ax, ay) if _w(g, W_CORR) == RP_CORR_BORDER else Float32(0))
 

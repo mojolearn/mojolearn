@@ -398,6 +398,24 @@ def _ring_cells(k: Int) -> Int:
 
 
 @always_inline
+def first_radius_within(radii: FP, first: Int, count: Int, d2: Float32) -> Int:
+    """The first k with a pair at SQUARED distance `d2` within the ascending radius r_k = radii[first + k], `count`
+    when none: `d2 <= r_k^2`, the bound of every radius search (`rbc_cmp_bound`; lane w1032: Ripley's pairs and the
+    co-occurrence thresholds compared the rounded root). The square keeps its radius's sign: a negative radius holds
+    nothing, and the squares stay in order."""
+    var a = 0
+    var b = count
+    while a < b:
+        var mid = (a + b) // 2
+        var r = radii.unsafe_load(first + mid)
+        if ftz(identical_mul(r, abs(r))) < d2:
+            a = mid + 1
+        else:
+            b = mid
+    return a
+
+
+@always_inline
 def _ring_last(g: GA, cx: Int, cy: Int) -> Int:
     """The ring that reaches the farthest cell of the grid."""
     return _ring_last_of(cx, cy, _ip(g, P_GX), _ip(g, P_GY))
