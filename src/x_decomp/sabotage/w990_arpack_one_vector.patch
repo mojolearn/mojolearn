@@ -1,0 +1,11 @@
+--- a/x_decomp/pca_randomized.mojo
++++ b/x_decomp/pca_randomized.mojo
+@@ -1265,7 +1265,7 @@
+             if alpha <= _LZ_ATTAIN * scale:
+                 alpha = 0.0
+             u = kit.ew(_OP_SCALE, u, scalar=1.0 / alpha if alpha > 0.0 else 0.0)
+-            _lz_put(kit, left, u, j * rows)
++            _lz_put(kit, left, kit.ew(_OP_SCALE, u, scalar=1.0 if j == 0 else 0.0), j * rows)  # SABOTAGE w990-arpack-one-vector: every vector past the first is zero, both columns
+             alphas[j] = alpha
+             var beta = 0.0
+             if j + 1 < cols:

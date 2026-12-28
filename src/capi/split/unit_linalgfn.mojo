@@ -3,9 +3,11 @@
 """THE LINEAR ALGEBRA FUNCTION UNIT of the split C library (lane w981, 2026-12-28: cut out of the decomposition unit,
 whose host compile took 270 s; core/split_unit.mojo): the function tables of linalg (f3a), linalg.tridiag, linalg.eig,
 linalg.matrix and linalg.structured, and sparse.direct, with core/function_route_rows.mojo's statements for them, and
-the two calls other units make into the matrix functions' code: one operation of the linalg.matrix entry for
-sparse.linalg.funm_multiply_krylov (SEAM_MATRIX_FN, decomposition/seam_matrix_fn.mojo) and the product of two sparse
-matrices for utils.extmath.safe_sparse_dot (SEAM_SPARSE_PRODUCT, decomposition/seam_sparse_product.mojo). No member
+the three calls other units make into this code: one operation of the linalg.matrix entry for
+sparse.linalg.funm_multiply_krylov (SEAM_MATRIX_FN, decomposition/seam_matrix_fn.mojo), the product of two sparse
+matrices for utils.extmath.safe_sparse_dot (SEAM_SPARSE_PRODUCT, decomposition/seam_sparse_product.mojo) and the entry
+of the shift-invert operator for sparse.linalg.eigsh and eigs, over the sparse LU that sparse.direct's splu has
+(SEAM_SPARSE_SHIFT, decomposition/seam_sparse_shift.mojo). No member
 family. Exports `mjunit_linalgfn_v1` only.
 
 WHY A UNIT. What a root's compile costs is the code its entries instantiate, not the files it reads
@@ -21,7 +23,7 @@ it was asked of the decomposition unit; the two seams are the calls they were, o
 from core.native_descriptor_abi import NativeDescriptorError
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM, split_int, split_unit_hello, split_put_result,
-    split_unit_fail, split_table_at, split_not_here,
+    split_unit_fail, split_table_at, split_not_here, split_code_of,
 )
 from core.split_unit_names import SPLIT_UNIT_LINALGFN
 # this unit's functions' packed layout and params rows (core/function_schema_rows_linalgfn.mojo, generated), answered
@@ -40,8 +42,9 @@ from decomposition.function_rows_sparse_direct import fn_sparse_direct_route_ser
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_call import native_descriptor_call_spans
-from core.seam_ids_u3 import SEAM_MATRIX_FN, SEAM_SPARSE_PRODUCT
+from core.seam_ids_u3 import SEAM_MATRIX_FN, SEAM_SPARSE_PRODUCT, SEAM_SPARSE_SHIFT
 from decomposition.matrix_fn_entry import linalg_matrix_fn_v1
+from decomposition.sparse_shift_run import sparse_shift_v1  # lane w990 (seam 619, decomposition/seam_sparse_shift.mojo)
 from decomposition.sparse_product_run import sparse_product_result  # lane w818 (seam 617,decomposition/seam_sparse_product.mojo)
 
 
@@ -73,6 +76,14 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
             product = sparse_product_result[True](split_int(aa, na, 0), split_int(pp, np, 1), split_int(aa, na, 1),
                 split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 5))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[] = product
+        return
+    if seam == SEAM_SPARSE_SHIFT:  # lane w990: once per eigsh or eigs call that iterates on a sparse factorization
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = split_code_of(
+                sparse_shift_v1[False])
+        else:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = split_code_of(
+                sparse_shift_v1[True])
         return
     if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # last: twice per function per process (its plan's build)
         schema_rows_put(function_schema_rows_linalgfn(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
