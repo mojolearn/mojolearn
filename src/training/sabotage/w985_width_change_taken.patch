@@ -1,12 +1,21 @@
 diff --git a/training/mlp_member.mojo b/training/mlp_member.mojo
 --- a/training/mlp_member.mojo
 +++ b/training/mlp_member.mojo
-@@ -589,7 +589,7 @@
+@@ -459,7 +459,7 @@
+     """Refuse, in words, a real fitted block of the OTHER width than the state's (float32 words into a WIDE state,
+     float64 words into any other): never widened or narrowed in silence. One compare an imported block."""
+-    if view.rows * view.cols > 0 and view.dtype == (MEMBER_F32 if slot[].wide else MEMBER_F64):
++    if slot[].wide and view.rows * view.cols > 0 and view.dtype == MEMBER_F32:  # SABOTAGE w985-width-change-taken: float64 blocks are carried into a float32 state, both columns
+         raise Error(_width_text(estimator))
+
+
+ def _f64_words(view: MemberMatrix) -> List[Float64]:
+@@ -640,7 +640,7 @@
          # takes the renewed format's. One table read a renewal.
          var wide_now = _words_wide(renewed, len(hidden_now))
          if wide_now != slot[].wide:
 -            if slot[].fitted:
-+            if slot[].fitted and wide_now:  # SABOTAGE w985-width-change-taken: float64 weights are left behind for another format, both columns
++            if slot[].fitted and wide_now:  # SABOTAGE w985-width-change-taken: and float64 weights are left behind for another format
                  raise Error(_width_text(estimator))
              slot[].wide = wide_now
          slot[].words = renewed^
