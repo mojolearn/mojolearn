@@ -75,7 +75,8 @@ ints (MSEL_FN_INTS: Int64 words), floats (MSEL_FN_FLOATS: binary64 words), per o
                        scoring handle (0: not a handle), 1 the name's byte count, 2 the estimator handle (0: None),
                        3 allow_none, 4 raise_exc
 THE RESULT WORD: check_cv / get_scorer / check_scoring the state handle (0: None); split_descriptor the
-RESULT it mints; train_test_split, in a GPU library, 1 with shuffle=False and 2 with a draw (the rows are taken on the CPU); 0 otherwise.
+RESULT it mints; train_test_split, in a GPU library, 1 with shuffle=False and 2 with a draw (the rows are taken on the
+CPU), or the RESULT it mints of the pieces it leaves on the device (`_split_lent`); 0 otherwise.
 
 CARE: once per call: the door's label encode (parallel), one plan and its fill (the split route's), the gathers and
 digests over the rows split across the host's workers; nothing per element in a serial loop but the folds' flatten
@@ -84,7 +85,10 @@ get_scorer mint their states in the C state table, as a construction by name doe
 """
 from std.memory import unsafe_memcpy
 from std.math import floor, isfinite
-from core.device_write import on_device
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.device_lent import LentAnswers  # lane w1001: train_test_split's pieces of a lent array
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from model_selection.msel_helpers_calls import msel_take_lent
 from core.fn_entry_kit import field_bytes, field_i64, field_text, field_vector, fields_mint
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -414,6 +418,54 @@ def _range_rows(start: Int, stop: Int) -> List[Int64]:
     return rows^
 
 
+def _split_lent(table: _I64P, m: Int, n: Int, train_rows: List[Int64], test_rows: List[Int64], q: _IntP) raises -> Int:
+    """The pieces of `_train_test_split_op`'s array list when an array of it lies on the device (its dtype word's device
+    bit; a GPU library only): a lent array's rows are gathered there, on the session's queue (MH_TAKE_LENT: a copy of its
+    words, one launch a piece), and a host array's as ever. A piece whose output address is 0 is made here, in device
+    memory, as the RESULT's field "train.<i>" / "test.<i>"; one the caller gave a buffer is brought down into it. Answers
+    that RESULT, with the notice of the host arrays' copies when there were any, or the word of `_host_split_word` where
+    every piece had a buffer."""
+    var steps = meta_route_entries().split.helpers
+    var answers = LentAnswers(True)
+    var names: List[String] = [String("train."), String("test.")]
+    var host = False
+    for i in range(m):  # driver-loop: over the caller's arrays (two gathers each)
+        var w = table.unsafe_offset(1).unsafe_offset(MSEL_FN_LIST_WORDS * i)
+        var src = Int(w[unsafe_offset=0])
+        var cols = Int(w[unsafe_offset=1])
+        var dtype = Int(w[unsafe_offset=2])
+        if not on_device(dtype):
+            host = True
+            _gather(src, dtype, cols, train_rows, Int(w[unsafe_offset=3]), Int(w[unsafe_offset=5]), dtype)
+            _gather(src, dtype, cols, test_rows, Int(w[unsafe_offset=4]), Int(w[unsafe_offset=6]), dtype)
+            continue
+        dtype = dtype & ~DEVICE_ARRAY_BIT
+        var words = max(cols, 1) * _item(dtype) // 4
+        for side in range(2):  # small-loop(the training rows, the test rows)
+            var count = len(train_rows) if side == 0 else len(test_rows)
+            var rows_at = Int(train_rows.unsafe_ptr()) if side == 0 else Int(test_rows.unsafe_ptr())
+            var dst = Int(w[unsafe_offset=3 + side])
+            var stays = dst == 0
+            if stays:
+                var shape: List[Int] = [count]
+                if cols > 0:
+                    shape.append(cols)
+                dst = answers.make(names[side] + String(i), dtype, shape, 4 * count * words, 0)
+            msel_take_lent(steps, src, n, words, rows_at, count, dst, stays)
+    _ = len(train_rows)  # read through their addresses by the gathers above
+    _ = len(test_rows)
+    if len(answers.made) == 0:
+        return _host_split_word(q) if host else 0
+    var fields = List[ResultArray]()
+    answers.give_into(fields)
+    if host:
+        var texts: List[String] = [host_ran_text("model_selection.train_test_split", "the taking of the host arrays' rows",
+                                                 "the arrays given on the host and their pieces are host arrays")]
+        var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_USER]
+        result_notices_append(fields, texts, kinds)
+    return fields_mint(fields^)
+
+
 def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`train_test_split(X, y, ...)` (module note): the door's order: the sizes (default test 0.25), the shuffle=False
     refusal of stratify, then one shuffle split (or the leading rows), then the gathers. Answers the result word
@@ -476,6 +528,10 @@ def _train_test_split_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         # bindings/msel_split_door.mojo:1514-1535), the arrays in the caller's order
         var table = _I64P(unsafe_from_address=a[unsafe_offset=MSEL_FN_LIST_SLOT])
         var m = Int(table[unsafe_offset=0])
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            for i in range(m):  # small-loop(the caller's arrays: one bit test each)
+                if on_device(Int(table[unsafe_offset=1 + MSEL_FN_LIST_WORDS * i + 2])):
+                    return _split_lent(table, m, n, train_rows, test_rows, q)
         for i in range(m):  # driver-loop: over the caller's arrays (two parallel gathers each)
             var w = table.unsafe_offset(1).unsafe_offset(MSEL_FN_LIST_WORDS * i)
             var src = Int(w[unsafe_offset=0])
