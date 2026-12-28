@@ -202,36 +202,28 @@ def optimize_lp64_host(op: Int, a: List[Int], p: List[Int], f: List[Float64]) ra
         var one_i = List[Int32](length=max(iper, 1), fill=Int32(0))
         var wp = PW(unsafe_from_address=Int(one.unsafe_ptr()))
         var wq = PI(unsafe_from_address=Int(one_i.unsafe_ptr()))
+        var c = PW(unsafe_from_address=a0)
+        var aub = PW(unsafe_from_address=a1)
+        var bub = PW(unsafe_from_address=a2)
+        var aeq = PW(unsafe_from_address=a3)
+        var beq = PW(unsafe_from_address=a4)
+        var lb = PW(unsafe_from_address=a5)
+        var ub = PW(unsafe_from_address=a6)
+        var xo = PW(unsafe_from_address=a7)
+        var dual = PW(unsafe_from_address=a8)
+        var info = PW(unsafe_from_address=a9)
+        var pw = PI(unsafe_from_address=pi_addr)
+        var pf = PW(unsafe_from_address=pf_addr)
         for b in range(batch):  # driver-loop: over the problems of the batch, one after another
             if op == OPT_OP_DUAL_SIMPLEX:
-                opt_dual_simplex_one[True](b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
-                                           PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
-                                           PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
-                                           PW(unsafe_from_address=a6), PW(unsafe_from_address=a7),
-                                           PW(unsafe_from_address=a8), PW(unsafe_from_address=a9),
-                                           PI(unsafe_from_address=pi_addr), PW(unsafe_from_address=pf_addr), wp, wq)
+                opt_dual_simplex_one[True](b, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pw, pf, wp, wq)
             elif op == OPT_OP_MILP:
-                opt_milp_one[True](b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
-                                   PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
-                                   PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
-                                   PW(unsafe_from_address=a6), PW(unsafe_from_address=a10),
-                                   PW(unsafe_from_address=a7), PW(unsafe_from_address=a8),
-                                   PW(unsafe_from_address=a9), PI(unsafe_from_address=pi_addr),
-                                   PW(unsafe_from_address=pf_addr), wp, wq)
+                opt_milp_one[True](b, c, aub, bub, aeq, beq, lb, ub, PW(unsafe_from_address=a10), xo, dual, info, pw, pf,
+                                   wp, wq)
             elif op == OPT_OP_SIMPLEX:
-                opt_simplex_one[True](b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
-                                      PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
-                                      PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
-                                      PW(unsafe_from_address=a6), PW(unsafe_from_address=a7),
-                                      PW(unsafe_from_address=a8), PW(unsafe_from_address=a9),
-                                      PI(unsafe_from_address=pi_addr), PW(unsafe_from_address=pf_addr), wp, wq)
+                opt_simplex_one[True](b, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pw, pf, wp, wq)
             else:
-                opt_ipm_one[True](b, PW(unsafe_from_address=a0), PW(unsafe_from_address=a1),
-                                  PW(unsafe_from_address=a2), PW(unsafe_from_address=a3),
-                                  PW(unsafe_from_address=a4), PW(unsafe_from_address=a5),
-                                  PW(unsafe_from_address=a6), PW(unsafe_from_address=a7),
-                                  PW(unsafe_from_address=a8), PW(unsafe_from_address=a9),
-                                  PI(unsafe_from_address=pi_addr), PW(unsafe_from_address=pf_addr), wp, wq)
+                opt_ipm_one[True](b, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pw, pf, wp, wq)
         _ = one^
         _ = one_i^
         _ = words^
