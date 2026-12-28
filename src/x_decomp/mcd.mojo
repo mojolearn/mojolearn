@@ -32,10 +32,10 @@ matrix resident on the device.
 from std.memory import bitcast
 from std.builtin.sort import sort
 from std.sys.compile import is_defined
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_mul64
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
-from x_decomp.cells import F32Ptr, I32Ptr
+from x_decomp.cells import F32Ptr
 from x_decomp.exec_trait import Exec
 from x_decomp.kit import Kit, Mat, OP_ABS, OP_LOGS, OP_MUL, OP_RECIP, OP_SCALE, OP_SUB, take_rows
 
@@ -131,6 +131,13 @@ comptime MCD_LOCKSTEP_WIDE = MCD_LOCKSTEP and not TARGET_HAS_APPLE_GPU
 #: `_expansion_decomp._F32_EPS` and the `logs` floor `_slogdet` passes
 comptime _F32_EPS: Float64 = 1.1920928955078125e-07
 comptime _FLT_MIN: Float64 = 1.1754943508222875e-38
+
+
+def det_rose(det: Float64, before: Float64) -> Bool:
+    """Whether a C-step's log determinant went up, so that the step before it is the answer: scikit-learn's `_c_step` asks
+    first whether the two are close (np.allclose: within 1e-8 + 1e-5 |before|), and then keeps the last step. One compare or
+    two a candidate, at its end; the host search and both device searches ask it here."""
+    return det > before and det - before > 1e-8 + identical_mul64(1e-5, abs(before))
 
 
 def _neg_inf() -> Float64:
@@ -423,7 +430,7 @@ struct Mcd[E: Exec]:
             # NaN log det at the first step); so does this.
             raise Error("x_decomp MinCovDet: the first C-step's log determinant is not finite")
         # sklearn's checks in its order, the last one that fires wins
-        var use_prev = have_prev and det > prev_det
+        var use_prev = have_prev and det_rose(det, prev_det)
         if iters == 0:
             use_prev = False
         if use_prev:
@@ -463,19 +470,19 @@ struct Mcd[E: Exec]:
 
 
 def fast_mcd[E: Exec](
-    X: Mat, p: List[Int], loc_out: F32Ptr, cov_out: F32Ptr, sup_out: I32Ptr, dist_out: F32Ptr,
+    X: Mat, p: List[Int], loc_out: F32Ptr, cov_out: F32Ptr, sup_out: F32Ptr, dist_out: F32Ptr,
 ) raises:
     """`MinCovDet._fast_mcd` for p >= 2. `p` = [n, n_features, h, seed,
     n_sub, n_ss, h_sub, n_trials, n_m, h_m, n_best_m], every integer the
     Python caller computed from n, p and h (the same float expressions it
     always used). Writes location (p), covariance (p x p), the support mask
-    (n int32, 0/1) and the distances (n)."""
+    (n, 0 or 1) and the distances (n)."""
     var n = p[0]
     var d = p[1]
     var h = p[2]
     var run = Mcd[E](p[3])
     var best: Est
-    var support = List[Int32](length=n, fill=Int32(0))
+    var support = List[Float32](length=n, fill=Float32(0))
     var dist = List[Float32](length=n, fill=Float32(0))
     if n > 500:
         var n_sub = p[4]
@@ -506,7 +513,7 @@ def fast_mcd[E: Exec](
             for a in range(len(selection)):
                 dist[selection[a]] = m0.dist.d[a]
             for a in range(len(m0.sel)):
-                support[selection[m0.sel[a]]] = Int32(1)
+                support[selection[m0.sel[a]]] = Float32(1)
             _write(m0.loc, m0.cov, support, dist, d, loc_out, cov_out, sup_out, dist_out)
             return
         var full = run.select_init(X, h, merged, 1, 30, True)
@@ -516,15 +523,15 @@ def fast_mcd[E: Exec](
         var full = run.select_init(X, h, first, 1, 30, True)
         best = full[0].copy()
     for a in range(len(best.sel)):
-        support[best.sel[a]] = Int32(1)
+        support[best.sel[a]] = Float32(1)
     for i in range(n):
         dist[i] = best.dist.d[i]
     _write(best.loc, best.cov, support, dist, d, loc_out, cov_out, sup_out, dist_out)
 
 
 def _write(
-    loc: Mat, cov: Mat, support: List[Int32], dist: List[Float32], d: Int, loc_out: F32Ptr,
-    cov_out: F32Ptr, sup_out: I32Ptr, dist_out: F32Ptr,
+    loc: Mat, cov: Mat, support: List[Float32], dist: List[Float32], d: Int, loc_out: F32Ptr,
+    cov_out: F32Ptr, sup_out: F32Ptr, dist_out: F32Ptr,
 ):
     for j in range(d):
         loc_out.unsafe_store(j, loc.d[j])

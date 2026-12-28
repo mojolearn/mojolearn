@@ -429,7 +429,7 @@ def orgqr_run[E: Exec](ph: F32Ptr, pt: F32Ptr, pq: F32Ptr, m: Int, n: Int, kk: I
     E.orgqr(ph, pt, pq, m, n, kk, qc)
 
 
-def mcd_run[E: Exec](px: F32Ptr, pl: F32Ptr, pc: F32Ptr, ps: I32Ptr, pd: F32Ptr, q: List[Int]) raises:
+def mcd_run[E: Exec](px: F32Ptr, pl: F32Ptr, pc: F32Ptr, ps: F32Ptr, pd: F32Ptr, q: List[Int]) raises:
     """`mcd_py`'s typed entry: MinCovDet's fast_mcd (x_decomp/mcd.mojo) after
     the plan checks. q = [n, d, h, seed, n_sub, n_ss, h_sub, n_trials, n_m,
     h_m, n_best_m]."""

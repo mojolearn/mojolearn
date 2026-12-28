@@ -81,7 +81,7 @@ from core.device_zero import enqueue_fill
 from core.device_fold import device_exclusive_scan_total_from, scan_total_blocks
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from x_decomp.mcd import MCD_LOCKSTEP, MCD_LOCKSTEP_WIDE
-from x_decomp.mcd import Est, _key, _F32_EPS, _FLT_MIN, _neg_inf, _order_by_det, _pos_inf, _write, argsort_values, smallest_sorted
+from x_decomp.mcd import _key, _F32_EPS, _FLT_MIN, _neg_inf, _pos_inf, det_rose
 from x_decomp.fast_gates import DECOMP_FAST_DICT_DEV, MCD_DEVICE_CSTEPS
 # (`fast_mcd_fast`, x_decomp/mcd_fast.mojo, and `dict_update_dev`, x_decomp/dict_fast.mojo, are fast-only: each is
 # imported inside the `comptime if` branch that calls it, never here)
@@ -252,18 +252,18 @@ def emit_marked_kernel(flag: I32Ptr, scan: I32Ptr, n: Int32, dst: I32Ptr):
             dst.unsafe_store(Int(scan.unsafe_load(i)), Int32(i))
 
 
-def mark_rows_kernel(dst: I32Ptr, idx: I32Ptr, m: Int32):
+def mark_rows_kernel(dst: F32Ptr, idx: I32Ptr, m: Int32):
     """dst[idx[a]] = 1 for a < m (the support vector)."""
     var a = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if a < Int(m):
-        dst.unsafe_store(Int(idx.unsafe_load(a)), Int32(1))
+        dst.unsafe_store(Int(idx.unsafe_load(a)), Float32(1))
 
 
-def mark_rows_of_kernel(dst: I32Ptr, base: I32Ptr, idx: I32Ptr, m: Int32):
+def mark_rows_of_kernel(dst: F32Ptr, base: I32Ptr, idx: I32Ptr, m: Int32):
     """dst[base[idx[a]]] = 1 for a < m (a support inside a row subset)."""
     var a = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if a < Int(m):
-        dst.unsafe_store(Int(base.unsafe_load(Int(idx.unsafe_load(a)))), Int32(1))
+        dst.unsafe_store(Int(base.unsafe_load(Int(idx.unsafe_load(a)))), Float32(1))
 
 
 def scatter_rows_kernel(dst: F32Ptr, idx: I32Ptr, src: F32Ptr, m: Int32):
