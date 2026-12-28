@@ -92,7 +92,7 @@ from core.result_array import ResultArray, result_notices_append
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import (
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MemberCall, MemberMatrix, member_call, MEMBER_OP_FREE,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MemberMatrix,
 )
 from core.member_dtypes import member_dtype_npy
 from core.member_labels import member_labels_encode_text
@@ -107,7 +107,8 @@ from core.member_schema_text import schema_float_repr
 from core.member_host_door import member_host_new_named, member_host_named_refusal
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find  # lane w550-a6: check_scoring's `score` method test
-from core.member_state_table import member_state_find, member_state_mint
+from core.member_state_table import member_state_find
+from core.member_state_drop import member_state_mint_or_free
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -505,10 +506,10 @@ def _host_split_word(q: _IntP) -> Int:
 # ---------------------------------------------------------------- states made by name
 
 
-def _mint_named(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
+def msel_fn_mint_named(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
     """A state of schema estimator `name` from named values, minted into the C state table: the steps of the C
     library's construction by name (capi/mojolearn_core_capi.mojo `_new_named`: core/member_host_door.mojo
-    `member_host_new_named`, then `member_state_mint`; a full table frees the NEW state). Once per call."""
+    `member_host_new_named`, then core/member_state_drop.mojo `member_state_mint_or_free`). Once per call."""
     var index = schema_find(name)
     if index < 0:
         raise Error("RuntimeError: mojolearn core: no estimator named '" + name + "' in this library's schema")
@@ -520,15 +521,7 @@ def _mint_named(name: String, keys: List[String], values: List[SchemaValue]) rai
     var made = member_host_new_named(index, keys, values)
     var record = MemberSchemaRecord()
     swap(record, made.record)
-    try:
-        return member_state_mint(made.plan.copy(), made.state, record^)
-    except error:
-        var free = MemberCall(made.plan.route, made.state)
-        try:
-            _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
-        except:
-            pass
-        raise error^
+    return member_state_mint_or_free(made.plan, made.state, record^)
 
 
 # ---- the public names of the helpers another entry calls (lane misc-a2: core/msel_cv_entry.mojo imported the private
@@ -558,12 +551,6 @@ def msel_fn_default_folds(route: MselSplitRoute, n: Int, k: Int, y: Int, dtype: 
                           classifier: Bool) raises -> MselSides:
     """`_default_folds`."""
     return _default_folds(route, n, k, y, dtype, classifier)
-
-
-@always_inline
-def msel_fn_mint_named(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
-    """`_mint_named`."""
-    return _mint_named(name, keys, values)
 
 
 def _splitter_handle(handle: Int) raises -> Int:
@@ -616,7 +603,7 @@ def _check_cv_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, _lent_text(a[unsafe_offset=1], q[unsafe_offset=6])))
         else:
             values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(q[unsafe_offset=5]), String("")))
-    return _mint_named(String("StratifiedKFold") if stratify else String("KFold"), keys, values)
+    return msel_fn_mint_named(String("StratifiedKFold") if stratify else String("KFold"), keys, values)
 
 
 def _lent_text(address: Int, length: Int) -> String:
@@ -646,7 +633,7 @@ def _get_scorer_op(a: _IntP, q: _IntP) raises -> Int:
     var keys = List[String]()
     var values = List[SchemaValue]()
     msel_scorer_spec_values(spec, keys, values)
-    return _mint_named(String("make_scorer"), keys, values)
+    return msel_fn_mint_named(String("make_scorer"), keys, values)
 
 
 def _check_scoring_op(a: _IntP, q: _IntP) raises -> Int:

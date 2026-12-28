@@ -295,7 +295,7 @@ from core.member_device_io import (
 )
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
 from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
-from core.member_chain import member_step_notices  # ONE BODY: a nested member's fit notices, kept in fit order
+from core.member_chain import member_step_dtype, member_step_notices  # ONE BODY: a nested member's answer's type; its fit notices, kept in fit order
 from core.host_finite_scan import host_all_finite_f32
 from ensemble.member_unit_classes import member_unit_recode_rows
 from core.array_helpers_impl import class_ratio_f64
@@ -4235,10 +4235,10 @@ def _nested_outputs(slot: _SlotPtr) raises:
         # route reads pred_cols of a member without the bit).
         if plan.member.can(MEMBER_CAN_PREDICT) and (slot[].masks[u] & MEMBER_CAN_PREDICT) != 0:
             slot[].pred_cols[u] = member_outputs_of(plan, call, MEMBER_OP_PREDICT)
-            slot[].pred_dtype[u] = call.out_dtype if call.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+            slot[].pred_dtype[u] = member_step_dtype(call)
         if plan.member.can(MEMBER_CAN_PREDICT_PROBA) and (slot[].masks[u] & MEMBER_CAN_PREDICT_PROBA) != 0:
             slot[].proba_cols[u] = member_outputs_of(plan, call, MEMBER_OP_PREDICT_PROBA)
-            slot[].proba_dtype[u] = call.out_dtype if call.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+            slot[].proba_dtype[u] = member_step_dtype(call)
             if slot[].proba_dtype[u] == MEMBER_F64 and (slot[].masks[u] & MEMBER_PROBA_F32_EXACT) != 0:
                 # a member that computes its probabilities in float32 (the forests and trees: MEMBER_PROBA_F32_EXACT)
                 # is asked for those float32 words: no widening pass in the member and no narrowing pass in the
@@ -4247,7 +4247,7 @@ def _nested_outputs(slot: _SlotPtr) raises:
                 slot[].proba_dtype[u] = MEMBER_F32
         if plan.member.can(MEMBER_CAN_DECISION) and (slot[].masks[u] & MEMBER_CAN_DECISION) != 0:
             slot[].dec_cols[u] = member_outputs_of(plan, call, MEMBER_OP_DECISION)
-            slot[].dec_dtype[u] = call.out_dtype if call.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+            slot[].dec_dtype[u] = member_step_dtype(call)
     slot[].iota = List[Int32](length=max(slot[].classes, 1), fill=Int32(0))
     for c in range(slot[].classes):  # small-loop(the class columns 0 .. classes-1, once per fit)
         slot[].iota[c] = Int32(c)

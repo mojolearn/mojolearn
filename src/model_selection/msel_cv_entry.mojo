@@ -1181,7 +1181,7 @@ def _seeded(handle: Int) raises -> Bool:
 
 def _splitter_of(r: _Request, mut made: Int) raises -> Int:
     """`msel_cv_splitter(estimator, y, cv)`: a splitter handle as given; an int / None cv made into a KFold, or a
-    StratifiedKFold for a classifier with discrete y (check_cv's rule; msel_fn_entry's `_mint_named`), its handle in
+    StratifiedKFold for a classifier with discrete y (check_cv's rule; `msel_fn_mint_named`), its handle in
     `made` for the caller to free."""
     if r.cv >= MSEL_FN_HANDLE_FLOOR:
         return r.cv

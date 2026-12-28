@@ -42,12 +42,12 @@ from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_outputs,
     member_output_dtype, member_unsupported, member_dtype_bytes,
-    MEMBER_F32, MEMBER_F64, MEMBER_DTYPE_UNSAID, MEMBER_OP_TRANSFORM, MEMBER_COLS_ZERO_WIDTH,
+    MEMBER_F32, MEMBER_F64, MEMBER_OP_TRANSFORM, MEMBER_COLS_ZERO_WIDTH,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_NOTICES,
     MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
 from core.member_abi import member_said_sparse, MEMBER_OUTPUTS_SPARSE
-from core.member_chain import member_step_width  # ONE BODY: the columns a fitted member's answer has
+from core.member_chain import member_step_dtype, member_step_width  # ONE BODY: what a fitted member's answer is
 from core.member_convert import member_convert
 from core.sparse_result import dense_nonzeros  # a sparse block's stored entries
 from core.host_parallel import host_parallelize
@@ -543,7 +543,7 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
         else:
             var asked = member_call_of(plans[code], states[code])  # OUTPUTS reads NEW-word params
             widths[e] = member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
-            var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+            var dtype = member_step_dtype(asked)
             if dtype != MEMBER_F32:
                 raise Error("TypeError: a FeatureUnion / ColumnTransformer member writes a float32 hand-off view; "
                             + "entry " + String(e) + " is not float32")
@@ -650,7 +650,7 @@ def union_transform[texts: Bool](plans: List[MemberPlan], masks: List[Int], stat
             continue
         var asked = member_call_of(plans[code], states[code])  # OUTPUTS reads NEW-word params
         blocks.widths[e] = member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
-        blocks.dtypes[e] = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+        blocks.dtypes[e] = member_step_dtype(asked)
         blocks.outs[e] = List[Int64](length=max(n * blocks.widths[e], 1), fill=Int64(0))
         if (masks[code] & MEMBER_GIL_FREE) == 0:
             all_free = False
@@ -769,7 +769,7 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
             continue
         var asked = member_call_of(plans[code], states[code])
         total += member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
-        dtypes.append(asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32)
+        dtypes.append(member_step_dtype(asked))
         sparse = sparse or member_said_sparse(plans[code], asked)
     if (u.tailed and u.sparse) or (sparse and not u.tailed):
         call.dst.dtype |= MEMBER_OUTPUTS_SPARSE
