@@ -128,8 +128,8 @@ from core.meta_words import META_PIPE_REGRESSOR, META_MULTI_CLASSIFIER
 from ensemble.ensemble_member import meta_plan_search_from, meta_plan_frozen_answers
 from core.meta_words import META_PARAM_KIND_RENEW, meta_carrier_renews
 # lane w983: the numbers of the labels, for a candidate below which a step reads y as numbers (`meta_search_renew`)
-from ensemble.ensemble_member import values_form, meta_state_label_values
-from ensemble.meta_admit_pipeline import meta_label_numbers
+from ensemble.ensemble_member import values_form, meta_state_label_values, VALUES_NUMBERS
+from ensemble.meta_admit_pipeline import meta_label_numbers, meta_label_texts_refused
 # lane w965a: which carriers leave the classes to their estimator, and which hand it 0 and 1
 from core.meta_words import (
     META_OVO, META_ECOC, META_SELF_TRAINING, META_FIXED_THRESHOLD, META_PIPE_CLASSIFIER, META_PARAM_RENEW_ALONE,
@@ -2389,6 +2389,8 @@ def meta_search_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows
     var minted = MemberPlan()
     var fit = _search_admit(entry, y, classes, rows, cols, fit_keys, fit_values, True, minted, False, False, MetaHanded(),
                             encoded)
+    if len(fit.labels) > 0 and not encoded and fit.labels[0].is_text() and values_form(entry[].plan, VALUES_NUMBERS):
+        meta_label_texts_refused(fit.labels[0])
     if values_form(entry[].plan):
         var numbers = List[Float32]()
         for j in range(0 if encoded else len(fit.labels)):  # small-loop(the outputs: one's after another)

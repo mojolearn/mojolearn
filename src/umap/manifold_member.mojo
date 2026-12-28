@@ -174,6 +174,9 @@ from umap.neighbors_entry_table_umap import UmapDensityWords, umap_fit_dens_call
 from umap.graph_out import umap_graph_capacity
 from umap.text_target import umap_text_dims  # target_metric='string'
 from core.member_convert import member_convert
+from core.label_values import label_values_texts, label_values_told  # what a fit's class codes stand for
+from core.member_abi import MEMBER_FIT_OPTIONS, MEMBER_Y_OPTIONAL
+from core.step_words import StepWords
 from core.member_csr_input import member_csr_given, member_csr_admit, member_csr_offsets_check
 from core.label_words_impl import label_dense_codes
 from core.host_parallel import host_parallelize
@@ -373,7 +376,7 @@ comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 # init='multi_component' plan advertised it through its route (lane umap-optin-1, 2026-11-28); that route word is
 # still what the public door reads to ask the init notice (bindings/member_manifold_boundary_door.mojo `_umap_notice`).
 comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-    | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_NOTICES)
+    | MEMBER_CAN_TEST_ROWS | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_NOTICES | MEMBER_Y_OPTIONAL)
 comptime _EST = "UMAP"
 
 
@@ -832,23 +835,76 @@ def _c_coded(slot: _SlotPtr, call: _CallPtr) -> Bool:
 
 def _labels_whole(slot: _SlotPtr, call: _CallPtr, n: Int) raises -> MemberMatrix:
     """The core's codes of the whole X as the target the fit entries read: a categorical one's (`_codes_whole`), or a
-    target of texts in its form (umap/text_target.mojo), in the state's `codes_next` like the codes: each row's text
-    number, then the texts themselves, which the C door lends as numbers (core/member_label_texts.mojo) to this fit
-    alone. A y of numbers has none, and umap-learn's distance of two numbers under this metric fails too (a number has no
-    length). One compare for a categorical fit; nothing per row for either beyond the codes."""
+    target of texts in its form (`_texts_joined`). What the codes stand for is told with the fit (`_labels_told`): to a
+    categorical one only by a meta-estimator, whose codes number the label -1 among the others. One flag test for a
+    categorical fit of the caller's own; nothing per row beyond the codes."""
     var codes = _codes_whole(slot, call[].y, n)
-    if slot[].params[MF_TARGET_WORD] != MF_TARGET_STRING:
-        return codes
-    var told = call[].labels_told
-    if not told.given():
+    var told = _labels_told(call)
+    if slot[].params[MF_TARGET_WORD] == MF_TARGET_STRING:
+        if codes.rows != n:
+            raise Error("ValueError: Length of x = " + String(n) + ", length of y = " + String(codes.rows)
+                + ", while it must be equal.")
+        return _texts_joined(slot, told, n)
+    var unknown = _unknown_code(told)
+    if unknown >= 0:
+        # (umap-learn reads the label -1 as an unlabeled row, and only whether two other labels are equal)
+        _unlabel(StepWords[DType.float32](slot[].codes_next.unsafe_ptr()), codes.rows, unknown)
+    return codes
+
+
+def _unlabel[D: DType](words: StepWords[D], n: Int, code: Int):
+    """The code `code` of n codes, the label -1's, becomes -1, over the host's cores."""
+    var u = Scalar[D](code)
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _task(t: Int) {imm words, imm u, imm n, imm chunk}:
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: this task's codes
+            if words.load(i) == u:
+                words.store(i, Scalar[D](-1))
+
+    host_parallelize(_task, tasks)
+
+
+def _labels_told(call: _CallPtr) raises -> List[Float32]:
+    """What the class codes of this fit's y stand for (core/label_values.mojo): the texts the C door lends a fit of
+    target_metric='string' (core/member_label_texts.mojo), or what the meta-estimator that makes this fit was given y as
+    (core/meta_words.mojo META_VALUES_MARK, among the fit's option words, of which UMAP has none of its own). Empty: the
+    codes are the labels. One length and one flag test for every other fit."""
+    var lent = call[].labels_told
+    if lent.given():
+        var told = List[Float32](length=lent.rows, fill=0.0)
+        member_convert(lent.data, MEMBER_F32, 1, Int(told.unsafe_ptr()), MEMBER_F32, lent.rows, 1, False)
+        _ = len(told)  # written through its address above
+        return told^
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0:
+        return List[Float32]()
+    return label_values_told(call[].params, call[].param_count)
+
+
+def _unknown_code(told: List[Float32]) -> Int:
+    """The code of the label -1 among labels that are numbers, -1 for none."""
+    if label_values_texts(told):
+        return -1
+    for c in range(len(told)):  # small-loop(the fit's classes)
+        if told[c] == Float32(-1.0):
+            return c
+    return -1
+
+
+def _texts_joined(slot: _SlotPtr, told: List[Float32], n: Int) raises -> MemberMatrix:
+    """THE FORM of a target of texts (umap/text_target.mojo) in the state's `codes_next`, which holds each of the n rows'
+    text number: the texts `told` after them. A y of numbers has none, and umap-learn's distance of two numbers under this
+    metric fails too (a number has no length). Once per such fit."""
+    if not label_values_texts(told):
         raise Error(MF_TEXTS_NOT_GIVEN)
-    if codes.rows != n:
-        raise Error("ValueError: UMAP target_metric='string' reads one text per row of X: y holds " + String(codes.rows)
-            + " texts and X " + String(n) + " rows")
-    var dims = umap_text_dims(n, told.rows)
+    var words = len(told) - 1  # (its first word says that they are texts)
+    var dims = umap_text_dims(n, words)
     slot[].codes_next.resize(n * dims, Float32(0.0))
     var form = Int(slot[].codes_next.unsafe_ptr())
-    member_convert(told.data, MEMBER_F64, 1, form + n * size_of[Float32](), MEMBER_F32, told.rows, 1, False)
+    member_convert(Int(told.unsafe_ptr()) + size_of[Float32](), MEMBER_F32, 1, form + n * size_of[Float32](), MEMBER_F32,
+                   words, 1, False)
+    _ = len(told)  # read through its address above
     return MemberMatrix(form, n, dims)
 
 
@@ -885,9 +941,8 @@ def _codes_fold(slot: _SlotPtr, call: _CallPtr) raises -> MemberMatrix:
     """A fold's codes (MEMBER_CAN_ROW_INDEX): the core's whole-y int32 codes gathered under the call's host row
     index (split over the host's cores), then coded again over the fold's rows (core/label_words_impl.mojo
     `label_dense_codes`: the door's coding body, -1 kept), into the state's `codes_next` (as `_codes_whole`). Once
-    per fold fit. A fold comes from a meta-estimator, which hands codes and no texts: refused for a target of texts."""
-    if slot[].params[MF_TARGET_WORD] == MF_TARGET_STRING:
-        raise Error(MF_TEXTS_NOT_GIVEN)
+    per fold fit. A target of texts keeps the codes it is handed, which number the texts told with the fit
+    (`_texts_joined`)."""
     var y = call[].y
     var index = call[].row_index
     var whole = y.rows * y.cols
@@ -928,6 +983,14 @@ def _codes_fold(slot: _SlotPtr, call: _CallPtr) raises -> MemberMatrix:
     _ = len(flags)  # written through flag_at above
     # (n >= 1 here: this path runs only under a row index, so `gathered` is exactly the fold's n codes)
     slot[].codes_next = List[Float32](unsafe_uninit_length=max(n, 1))
+    var told = _labels_told(call)
+    if slot[].params[MF_TARGET_WORD] == MF_TARGET_STRING:
+        member_convert(at, MEMBER_I32, 1, Int(slot[].codes_next.unsafe_ptr()), MEMBER_F32, n, 1, False)
+        _ = len(gathered)  # read through its address above
+        return _texts_joined(slot, told, n)
+    var unknown = _unknown_code(told)
+    if unknown >= 0:
+        _unlabel(StepWords[DType.int32](gathered.unsafe_ptr()), n, unknown)
     label_dense_codes(gathered, _F32P(unsafe_from_address=Int(slot[].codes_next.unsafe_ptr())))
     _ = len(gathered)
     return MemberMatrix(Int(slot[].codes_next.unsafe_ptr()), n, 1)

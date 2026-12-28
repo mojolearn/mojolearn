@@ -2309,9 +2309,9 @@ def _unit_values(slot: _SlotPtr, u: Int) raises -> List[Float32]:
     var values = slot[].pipe_label_values.copy()
     var none = meta_kept_place(slot[].search_kept) if len(slot[].search_kept) > 0 else -1
     if none >= 0 and none < len(values):
-        if label_values_texts(values):  # (no text is the label -1: these are places among a frozen classifier's classes)
-            return List[Float32]()
         _ = values.pop(none)
+        if label_values_texts(slot[].pipe_label_values):
+            return List[Float32]()  # (no text is the label -1: these are places among a frozen classifier's classes)
     return values^
 
 
