@@ -66,6 +66,9 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
               on x = 0, 0, 1, 1 with the outputs 0, 0, 4, 4 and 1, 1, 9, 9, each half predicted by the other: the second
               member is fitted on (0, 4) -> 1 and (1, 0) -> 9, and asked for (0, 0) and (1, 4), whose nearest are the
               other's: 9 and 1. Without cross-validation it is fitted on (0, 0) and (1, 4): 1 and 9.
+      case 16 MultiOutputRegressor(Ridge(alpha=2)) on x = -1, 1 twice over with the outputs 0, 6 and 3, -3: x has the
+              mean 0 and the sum of squares 4, so the slopes are 12 / 6 and -12 / 6 about the means 3 and 0: at 0, 1, 2
+              the answers are 3 0, 5 -2, 7 -4. (On a fast GPU build too, where a plain Ridge has a one-program route.)
     (Already in src/checks/native_tests/w25_pipeline.mojo: a Pipeline inside GridSearchCV with a `step__param` grid.)
     Fail-proof: in model_selection/msel_halving_run.mojo `_top_k`, keep the FIRST candidates instead of the last: case 0's
     iteration 1 rows differ.
@@ -1248,8 +1251,35 @@ def _case_folds_given() raises -> Bool:
     return ok
 
 
+def _case_multi_ridge() raises -> Bool:
+    """Case 16 (module docstring): MultiOutputRegressor over a plain Ridge, on this build's own route."""
+    var x: List[Float32] = [-1.0, 1.0, -1.0, 1.0]
+    var y: List[Float32] = [0.0, 3.0, 6.0, -3.0, 0.0, 3.0, 6.0, -3.0]
+    var two = Kw()
+    two.put_float(String("alpha"), 2.0)
+    var base = pb_new(String("Ridge"), two)
+    var multi = 0
+    var ok = True
+    try:
+        var kw = Kw()
+        kw.put_estimator(String("estimator"), base)
+        multi = pb_new(String("MultiOutputRegressor"), kw)
+        pb_fit_y2(multi, x, 4, 1, y, 2)
+        var asked: List[Float32] = [0.0, 1.0, 2.0]
+        var got = f64s(pb_call(multi, String("predict"), asked, 3, 1)[0])
+        var want: List[Float64] = [3.0, 0.0, 5.0, -2.0, 7.0, -4.0]
+        ok = len(got) == len(want)
+        for i in range(len(want) if ok else 0):  # small-loop(the six answers)
+            ok = ok and abs(got[i] - want[i]) < 1e-4
+    finally:
+        if multi != 0:
+            pb_free(multi)
+        pb_free(base)
+    return ok
+
+
 def test_compose_cases() raises:
-    comptime cases = 16
+    comptime cases = 17
     var failed = List[UInt8](length=cases, fill=UInt8(0))
     var failed_at = Int(failed.unsafe_ptr())
     # w51-native (job 0105: case 4 failed "verdict 2" with its cause swallowed): a raising case keeps its error's
@@ -1291,6 +1321,8 @@ def test_compose_cases() raises:
                 ok = _case_iterimp_nested_plan()
             elif c == 15:
                 ok = _case_folds_given()
+            elif c == 16:
+                ok = _case_multi_ridge()
             else:
                 ok = _case_make_column_transformer()
             if not ok:
@@ -1329,6 +1361,7 @@ def test_compose_cases() raises:
                + "a shared name), keeps each entry's columns, names its outputs with the remainder last and transforms "
                + "as the entries by hand and as the same ColumnTransformer named explicitly"),
         String("the folds given to a RegressorChain after its construction are its cv"),
+        String("MultiOutputRegressor over a plain Ridge fits each output on its own"),
     ]
     var failures = String("")
     var failing = 0

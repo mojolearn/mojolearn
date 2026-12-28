@@ -868,8 +868,6 @@ def _record_value(e: SchemaEstimator, keys: List[String], values: List[SchemaVal
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
-
-
 def _class_has(nested: MetaNested, method: String) raises -> Bool:
     """scikit-learn's `hasattr(estimator, method)` of the nested estimator's CLASS, the Python door's
     `prep_estimator_has` (its plan's method table): its schema estimator names the method, and a method that exists
