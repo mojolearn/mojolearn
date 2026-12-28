@@ -114,6 +114,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `co_occurrence`, `ripley` and `spatial.KDTree`.
 - **`spatial.KDTree`'s answers have one order on every device** where SciPy leaves it to its tree: equal distances by the
   lower row, pairs in ascending order.
+- **`AgglomerativeClustering` and `FeatureAgglomeration` take fourteen more metrics** of `spatial.distance.pdist` without a
+  connectivity graph, among them `'chebyshev'`, `'correlation'`, `'canberra'`, `'hamming'` and `'jaccard'`.
+- **A clustering model saves whatever its options**: `GaussianMixture` of every `covariance_type`, `AgglomerativeClustering`
+  of every linkage and metric, `DBSCAN`, `SpectralClustering` and `HDBSCAN` without prediction data.
 - `ripley` takes Squidpy's metrics. A precomputed affinity that is not symmetric is averaged with its transpose, with a
   warning, by `SpectralClustering` and `SpectralEmbedding`, as in scikit-learn.
 
@@ -137,6 +141,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`PCA(svd_solver='arpack')` and `TruncatedSVD(algorithm='arpack')`** run the restarted Lanczos method, on dense and
   sparse X. The start vector of an unseeded fit is fixed.
 - `RidgeClassifier.score`, `RidgeClassifierCV.score` and `LogisticRegressionCV.score` take `sample_weight`.
+- `LogisticRegression` fits an l1 or elastic-net penalty of three classes or more.
+- `MissingIndicator(sparse=True)` answers a CSR matrix. `TargetEncoder` takes folds that leave rows out,
+  and a splitter or folds given to one inside a `Pipeline`, `FeatureUnion` or `ColumnTransformer` are used there.
+  `mutual_info_classif` and `mutual_info_regression` take any `n_neighbors` below the number of rows, and `stratify` any
+  float32 matrix. The cross-validated linear models split any number of rows.
+- A `GridSearchCV` whose `param_grid` holds estimators saves and loads.
+- A transform that keeps a sparse input's structure answers a COO matrix as CSR; its values stood in the wrong places.
 
 ### Pipelines, searches and ensembles
 
@@ -165,6 +176,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`quantile`, `percentile`, `nanquantile` and `nanpercentile` take `weights`** with `method='inverted_cdf'`, and these,
   `median` and `nanmedian` take `out`, as NumPy's.
 - `resample.resample` takes `stratify` and `sample_weight`.
+- `stats.power` takes `ttest_ind`'s `trim` and the tests' `keepdims` in `kwargs`. `logistic_inference` takes
+  `cov_type='HC2'` and `'HC3'` of a class-weighted fit of two classes.
+- **Files**: volumes named `.bz2`, a `.bz2` AFNI BRIK and `.bz2` svmlight files, MINC files whose image has a record
+  dimension, and data frames in `obsm` and `varm` of an `.h5ad` file.
 - **`woe_binning` takes `user_splits`, `user_splits_fixed`, `class_weight`, `outlier_detector`, `outlier_params` and
   `split_digits`** with optbinning's meaning. `cat_cutoff`, `max_bin_size` and the value of a category that was not in the fit
   now follow optbinning too.

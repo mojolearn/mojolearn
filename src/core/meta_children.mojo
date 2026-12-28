@@ -16,6 +16,7 @@ COST. The bodies are the ones that stood in core/member_meta_archive.mojo; each 
 construction, as before. No state: a library that compiles this module holds its code only."""
 from core.member_host_params import member_host_caller_handles
 from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST
 from core.member_state_drop import member_state_free_made
 from core.member_state_table import (
     member_state_find, member_state_keep, member_state_orphaned, member_state_shared_held, member_state_streams_seen,
@@ -38,9 +39,16 @@ def _free_handles(handles: List[Int]):
 
 
 def _named_handles(record: MemberSchemaRecord) -> List[Int]:
-    """The nested states a made state's values name: its estimators (`member_host_caller_handles`) and, lane w776, the
-    RandomStreams its seeds and its grid's hold. One kind compare per value more, once per load or mint."""
+    """The nested states a made state's values name: its estimators (`member_host_caller_handles`), those among a search's
+    candidates and, lane w776, the RandomStreams its seeds and its grid's hold. One kind compare per value more, once per
+    load or mint."""
     var named = member_host_caller_handles(record)
+    for k in range(len(record.grid_values)):  # small-loop(a search's candidate values)
+        var kind = record.grid_values[k].kind
+        if kind == SCHEMA_VALUE_ESTIMATOR or kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+            for h in range(len(record.grid_values[k].handles)):  # small-loop(one value's nested states)
+                if record.grid_values[k].handles[h] > 0:
+                    named.append(Int(record.grid_values[k].handles[h]))
     if member_state_streams_seen():
         for k in range(len(record.values)):  # small-loop(the state's named values)
             if seed_marked(record.values[k]):

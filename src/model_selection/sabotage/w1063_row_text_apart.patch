@@ -1,0 +1,8 @@
+diff --git a/model_selection/split_member.mojo b/model_selection/split_member.mojo
+--- a/model_selection/split_member.mojo
++++ b/model_selection/split_member.mojo
+@@ -948,3 +948,3 @@
+                 elif dtype == MEMBER_F32:
+-                    text += numpy_float32_str(v.cast[DType.float32]())
++                    text += numpy_float32_str(v.cast[DType.float32]()) + String(i)  # SABOTAGE w1063-row-text-apart
+                 else:

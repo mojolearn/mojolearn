@@ -108,14 +108,14 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import schema_float_repr
 from core.member_schema_types import SCHEMA_VALUE_NONE
 from core.member_schema import _truthy  # the reader's truth of a value (a nested encoder's sparse_output)
-from core.member_schema_types import SCHEMA_VALUE_DICT  # audit doors-meta G: a nested class_weight dict
+from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_DICT  # audit doors-meta G: a nested class_weight dict
 from std.memory import bitcast  # audit doors-meta G: a carried option word's bits
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
 # lane w32-meta (THE NESTED CV SPLITTER): a nested x_linear CV leaf's cv splitter, its spec minted for its plan
 from model_selection.msel_split_spec_run import msel_spec_mint, msel_spec_release
 from core.meta_iterimp_words import II_OWNER_STORE, II_OWNER_HEAD  # an IterativeImputer plan's nested META copy
 from core.seam_split import seam_split_spec_of_handle
-from core.member_families import MEMBER_FAMILY_XLINEAR
+from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_XLINEAR
 from core.member_schema_types import SCHEMA_PACK_WORD, SCHEMA_VALUE_ESTIMATOR
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_TEXT  # `meta_pairwise`
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR
@@ -389,6 +389,8 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     for k in range(len(keys)):  # small-loop(the nested estimator's named values)
         if keys[k] == "sparse_output":
             plan.answers_sparse = _truthy(values[k])  # (an encoder: `MemberPlan.answers_sparse`)
+        if keys[k] == "sparse" and values[k].kind == SCHEMA_VALUE_BOOL and name == "MissingIndicator":
+            plan.answers_sparse = values[k].number != 0.0
         if keys[k] == "class_weight" and values[k].kind == SCHEMA_VALUE_DICT:
             var option_word = -1 if member_cw_given_family(family) else _cw_option_word(name)
             if option_word >= 0:
@@ -418,8 +420,8 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
 
 def _cv_word(name: String) raises -> Int:
     """The plan word at which estimator `name` packs its `cv` (its schema param `cv` packed as a WORD: RidgeCV 3,
-    LassoCV / ElasticNetCV 6, LogisticRegressionCV 4, core/schema/xlinear.json), -1 when it has none. Once per nested
-    x_linear estimator per admission."""
+    LassoCV / ElasticNetCV 6, LogisticRegressionCV 4, core/schema/xlinear.json; TargetEncoder 7, core/schema/prep.json),
+    -1 when it has none. Once per such nested estimator per admission."""
     var index = schema_find_cached(name)
     if index < 0:
         return -1
@@ -445,8 +447,9 @@ def meta_nested_cv(mut nested: MetaNested, family: Int, keys: List[String], valu
     scikit-learn's clone of the estimator does. `nested.cv_spec` owns the handle until `meta_admit_plan` hands it to
     the META's plan store entry. A splitter handle that is no live state and was not captured is refused in words
     (never fitted with another cv). One compare for every other family; once per such nested estimator per
-    admission."""
-    if family != MEMBER_FAMILY_XLINEAR:
+    admission. A TargetEncoder too (audit w1063a: a step or an entry given a splitter was fitted with 5 folds):
+    x_prep/prep_target_splits.mojo `prep_target_word_splits` reads its word."""
+    if family != MEMBER_FAMILY_XLINEAR and not (family == MEMBER_FAMILY_PREP and nested.name == "TargetEncoder"):
         return
     var splitter = 0
     for k in range(len(keys)):  # small-loop(the nested estimator's named values)
