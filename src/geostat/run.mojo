@@ -1049,16 +1049,16 @@ def stats_host(q: StatsRequest) raises:
 
         def _solve(i: Int) {imm n, imm d, imm m, imm kind, imm nu, imm psill, imm rng, imm nugget, imm route, imm p_pos,
                             imm p_z, imm p_ones, imm p_delta, imm p_sigma, imm p_st, imm words, imm ints}:
-            var ws = List[Float32](length=words, fill=Float32(0.0))
+            # the workspace, then the point's estimate and variance
+            var ws = List[Float32](length=words + 2, fill=Float32(0.0))
             var idx = List[Int32](length=ints, fill=Int32(0))
-            var pair = List[Float32](length=2, fill=Float32(0.0))
-            var p_pair = fp(Int(pair.unsafe_ptr()))
+            var p_ws = fp(Int(ws.unsafe_ptr()))
+            var p_est = p_ws.unsafe_offset(words)
             stat_general_item(0, i, p_pos, p_z, p_ones, d, m, kind, nu, psill, rng, nugget, words, ints,
-                              ip(Int(idx.unsafe_ptr())), fp(Int(ws.unsafe_ptr())), p_pair, p_pair.unsafe_offset(1),
-                              p_delta, p_sigma, p_st, route)
+                              ip(Int(idx.unsafe_ptr())), p_ws, p_est, p_est.unsafe_offset(1), p_delta, p_sigma, p_st,
+                              route)
             _ = len(ws)
             _ = len(idx)
-            _ = len(pair)
 
         host_parallelize(_solve, n, n * words * (n + 16) // 4)
         _ = len(ones)

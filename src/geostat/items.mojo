@@ -56,6 +56,7 @@ from checks.numerics import (
 )
 from core.haversine_cell import haversine
 from core.lu_inverse import lu_solve
+from core.nan_canon import NAN_CANON_BITS, nan_canon_value_f32
 from x_neighbors.items import knn_sq_item
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
@@ -1072,10 +1073,10 @@ def stat_general_item(
 
 @always_inline
 def stat_scale_item(i: Int, delta: FP, sigma: FP, eps: FP, sq: FP, logs: FP, kept: FP):
-    """epsilon = delta / sigma, its square, log sigma^2 and 1 for a kept point (sigma above PyKrige's 1e-10), 0s for
-    another."""
+    """epsilon = delta / sigma, its square, log sigma^2 and 1 for a kept point (a kriging variance of at least PyKrige's
+    1e-10), 0s for another."""
     var s = sigma.unsafe_load(i)
-    if not (s > Float32(1.0e-10)):
+    if not (gmul(s, s) >= Float32(1.0e-10)):
         sigma.unsafe_store(i, Float32(0.0))
         eps.unsafe_store(i, Float32(0.0))
         sq.unsafe_store(i, Float32(0.0))
@@ -1105,13 +1106,19 @@ def stat_sum_item(t: Int, eps: FP, sq: FP, logs: FP, kept: FP, n: Int, sums: FP)
 @always_inline
 def stat_finish_item(sums: FP, dst: FP):
     """PyKrige's Q1 = |sum epsilon / (N - 1)|, Q2 = sum epsilon^2 / (N - 1) and cR = Q2 exp(mean log sigma^2) of the N
-    kept points."""
+    kept points: of one point infinities, or NaN where its epsilon is 0; of none 0, 0 and NaN. A NaN is the one quiet
+    word on every column (each GPU's 0 / 0 has bits of its own)."""
     var count = sums.unsafe_load(3)
+    if not (count > Float32(0.0)):
+        dst.unsafe_store(0, Float32(0.0))
+        dst.unsafe_store(1, Float32(0.0))
+        dst.unsafe_store(2, gconst(NAN_CANON_BITS))
+        return
     var free = gsub(count, Float32(1.0))
-    dst.unsafe_store(0, gabs(gdiv(sums.unsafe_load(0), free)))
-    var q2 = gdiv(sums.unsafe_load(1), free)
+    dst.unsafe_store(0, nan_canon_value_f32(gabs(gdiv(sums.unsafe_load(0), free))))
+    var q2 = nan_canon_value_f32(gdiv(sums.unsafe_load(1), free))
     dst.unsafe_store(1, q2)
-    dst.unsafe_store(2, gmul(q2, gexp(gdiv(sums.unsafe_load(2), count))))
+    dst.unsafe_store(2, nan_canon_value_f32(gmul(q2, gexp(gdiv(sums.unsafe_load(2), count)))))
 
 
 # ================================================================ items: universal kriging's point-log and external drifts

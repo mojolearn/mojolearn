@@ -524,10 +524,11 @@ def geo_exec_style(style: String, who: String) raises -> Bool:
     return style != "points"
 
 
-def geo_mask_cells(address: Int, shape: List[Int], lens: List[Int], who: String) raises -> List[Bool]:
+def geo_mask_cells(mask: Span[Float64, MutUntrackedOrigin], shape: List[Int], lens: List[Int],
+                   who: String) raises -> List[Bool]:
     """PyKrige's mask of a grid, one Bool a cell in the result's order (x fastest), True a cell left out: `shape` is the
-    grid's (ny, nx) or (nz, ny, nx), or the whole of it reversed, read transposed. `address` holds the mask's float64
-    words in C order, 0 for False."""
+    grid's (ny, nx) or (nz, ny, nx), or the whole of it reversed, read transposed. `mask` is the mask's float64 words in
+    C order, 0 for False."""
     var d = len(lens)
     if len(shape) != d:
         raise Error("ValueError: " + who + (String(": Mask is not two-dimensional.") if d == 2
@@ -539,9 +540,8 @@ def geo_mask_cells(address: Int, shape: List[Int], lens: List[Int], who: String)
         direct = direct and shape[a] == lens[d - 1 - a]
         turned = turned and shape[a] == lens[a]
         cells *= lens[a]
-    if not direct and not turned:
+    if (not direct and not turned) or len(mask) != cells:
         raise Error("ValueError: " + who + ": Mask dimensions do not match specified grid dimensions.")
-    var words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=address)
     var left_out = List[Bool](length=cells, fill=False)
     for t in range(cells):  # native input marshaling: one word a cell
         var at = t
@@ -551,7 +551,7 @@ def geo_mask_cells(address: Int, shape: List[Int], lens: List[Int], who: String)
             for f in range(d):  # small-loop(the axes, x first: the reversed mask's first axis)
                 at = at * lens[f] + rest % lens[f]
                 rest = rest // lens[f]
-        left_out[t] = words[unsafe_offset=at] != 0.0
+        left_out[t] = mask[at] != 0.0
     return left_out^
 
 
@@ -562,15 +562,22 @@ def geo_check_wells(rows: Int, cols: Int, who: String) raises:
 
 
 def geo_check_axis(values: List[Float32], name: String, who: String) raises:
-    """An axis of the external drift's grid: increasing."""
-    for i in range(1, len(values)):  # native input admission: one compare a grid line
-        geo_refuse_if(not (values[i - 1] < values[i]), who, name + " must be increasing")
+    """An axis of the external drift's grid: finite and increasing (an increasing axis is finite when its ends are)."""
+    var n = len(values)
+    if n > 0 and (values[0] - values[0] != Float32(0.0) or values[n - 1] - values[n - 1] != Float32(0.0)):
+        raise Error("Input " + name + " contains NaN or infinity")
+    for i in range(1, n):  # native input admission: one compare a grid line
+        if values[i] != values[i]:
+            raise Error("Input " + name + " contains NaN or infinity")
+        if not (values[i - 1] < values[i]):
+            raise Error("ValueError: " + who + ": " + name + " must be increasing")
 
 
 def geo_check_outside(outside: List[Int32], who: String) raises:
     """The points an external drift's grid does not cover, refused in PyKrige's words."""
-    for i in range(len(outside)):  # one word a point
-        geo_refuse_if(outside[i] != Int32(0), who, "External drift array does not cover specified kriging domain.")
+    for i in range(len(outside)):  # one compare a point (the words are made on the raise alone)
+        if outside[i] != Int32(0):
+            raise Error("ValueError: " + who + ": External drift array does not cover specified kriging domain.")
 
 
 def geo_check_geographic(scaling: Float32, angle: Float32, who: String) raises:
@@ -581,9 +588,10 @@ def geo_check_geographic(scaling: Float32, angle: Float32, who: String) raises:
 
 def geo_check_stat_status(status: List[Int32], who: String) raises:
     """The status words of the statistics' systems (a point each)."""
-    for i in range(len(status)):  # one word a point
-        geo_refuse_if(status[i] != Int32(0), who, "enable_statistics: the kriging system of the points before point "
-                      + String(i) + " is singular (coincident data points need a nugget or pseudo_inv=True)")
+    for i in range(len(status)):  # one compare a point (the words are made on the raise alone)
+        if status[i] != Int32(0):
+            raise Error("ValueError: " + who + ": enable_statistics: the kriging system of the points before point "
+                        + String(i) + " is singular (coincident data points need a nugget or pseudo_inv=True)")
 
 
 def geo_exec_check_backend(backend: String, who: String) raises:
