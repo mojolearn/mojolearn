@@ -169,6 +169,52 @@ struct UMAPParams(Copyable, Movable):
         return (c.a, c.b)
 
 
+@fieldwise_init
+struct UmapDensity(Copyable, Movable):
+    """THE DENSITY SETTINGS OF ONE FIT (lane w1008; umap-learn's densmap, dens_lambda, dens_frac, dens_var_shift and
+    output_dens; the method: umap/densmap_cells.mojo): whether the layout carries the density term, its weight, the
+    last fraction of the epochs that carry it, the number added to the variance of the embedding's log radii, and
+    where the radii go: `rad_orig` and `rad_emb`, host addresses of n float32 each (0: not asked), the log local
+    radius of every row in the input space and in the embedding."""
+    var densmap: Bool
+    var dens_lambda: Float32
+    var dens_frac: Float32
+    var dens_var_shift: Float32
+    var rad_orig: Int
+    var rad_emb: Int
+
+    def validate(self) raises:
+        """umap-learn's three refusals, in its words (umap_.py `_validate_parameters`)."""
+        if not isfinite(self.dens_lambda) or self.dens_lambda < Float32(0.0):
+            raise Error("ValueError: dens_lambda cannot be negative")
+        if not (self.dens_frac >= Float32(0.0) and self.dens_frac <= Float32(1.0)):
+            raise Error("ValueError: dens_frac must be between 0.0 and 1.0")
+        if not isfinite(self.dens_var_shift) or self.dens_var_shift < Float32(0.0):
+            raise Error("ValueError: dens_var_shift cannot be negative")
+
+    def weight(self) -> Float32:
+        """The term's weight as the layout takes it: dens_lambda with densmap, else 0 (umap-learn's `_densmap_kwds`:
+        a fit that only reports the radii runs the plain layout)."""
+        if self.densmap:
+            return self.dens_lambda
+        return Float32(0.0)
+
+    def fraction(self) -> Float32:
+        """The fraction of the epochs that carry the term: dens_frac with densmap, else 0."""
+        if self.densmap:
+            return self.dens_frac
+        return Float32(0.0)
+
+    def epochs(self, n_epochs: Int) -> Int:
+        """The layout's epochs: the given count; for None (0) the library's 200, and 200 more with densmap (umap-learn
+        adds 200 to its default for densMAP)."""
+        if n_epochs != 0:
+            return n_epochs
+        if self.densmap:
+            return 400
+        return 200
+
+
 def umap_ivf_plan_seed(params: UMAPParams) -> Int:
     """The IVF k-means offset's seed: the given `ivf_seed`, else the UMAP
     random_state (-1 in `ivf_seed` means "UMAP's own seed"; the public graph

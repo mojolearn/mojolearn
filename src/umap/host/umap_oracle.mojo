@@ -663,42 +663,55 @@ def host_optimize_csr_layout(
     var second = List[Float32](length=len(initial), fill=Float32(0.0))
     for epoch in range(n_epochs):
         var alpha = learning_rate * Float32(Float64(n_epochs - epoch) / Float64(n_epochs))
-        for v in range(n_samples):
-            if epoch % 2 == 0:
-                if n_components == 2:
-                    host_umap_vertex[2](
-                        first, row_offsets, tails, scaled, second, v, n_samples,
-                        epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed,
-                    )
-                elif n_components == 3:
-                    host_umap_vertex[3](
-                        first, row_offsets, tails, scaled, second, v, n_samples,
-                        epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed,
-                    )
-                else:
-                    host_umap_vertex_rt(
-                        first, row_offsets, tails, scaled, second, v, n_samples,
-                        epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed, n_components,
-                    )
-            else:
-                if n_components == 2:
-                    host_umap_vertex[2](
-                        second, row_offsets, tails, scaled, first, v, n_samples,
-                        epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed,
-                    )
-                elif n_components == 3:
-                    host_umap_vertex[3](
-                        second, row_offsets, tails, scaled, first, v, n_samples,
-                        epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed,
-                    )
-                else:
-                    host_umap_vertex_rt(
-                        second, row_offsets, tails, scaled, first, v, n_samples,
-                        epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed, n_components,
-                    )
+        if epoch % 2 == 0:
+            host_umap_epoch(first, row_offsets, tails, scaled, second, n_samples, n_components, epoch, alpha,
+                            negative_rate, neg2ab, rep2b, a, b, seed)
+        else:
+            host_umap_epoch(second, row_offsets, tails, scaled, first, n_samples, n_components, epoch, alpha,
+                            negative_rate, neg2ab, rep2b, a, b, seed)
     if n_epochs % 2 == 0:
         return first^
     return second^
+
+
+@always_inline
+def host_umap_epoch(
+    source: List[Float32],
+    row_offsets: List[UInt32],
+    tails: List[UInt32],
+    scaled: List[Float32],
+    mut destination: List[Float32],
+    n_samples: Int,
+    n_components: Int,
+    epoch: Int,
+    alpha: Float32,
+    negative_rate: Int,
+    neg2ab: Float32,
+    rep2b: Float32,
+    a: Float32,
+    b: Float32,
+    seed: UInt64,
+):
+    """ONE EPOCH of the layout on the host: every vertex of the snapshot `source` into `destination`, the 2-D or 3-D
+    vertex, else the vertex of a width read at run time (`host_optimize_csr_layout`'s own statements, moved here and
+    inlined into it, the parity test once an epoch where it stood once a vertex: lane w1008). The second caller is
+    the density-augmented layout (umap/host/densmap_host.mojo), whose epochs before the density term are these."""
+    for v in range(n_samples):
+        if n_components == 2:
+            host_umap_vertex[2](
+                source, row_offsets, tails, scaled, destination, v, n_samples,
+                epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed,
+            )
+        elif n_components == 3:
+            host_umap_vertex[3](
+                source, row_offsets, tails, scaled, destination, v, n_samples,
+                epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed,
+            )
+        else:
+            host_umap_vertex_rt(
+                source, row_offsets, tails, scaled, destination, v, n_samples,
+                epoch, alpha, negative_rate, neg2ab, rep2b, a, b, seed, n_components,
+            )
 
 
 def host_optimize_sparse_layout(
@@ -718,6 +731,39 @@ def host_optimize_sparse_layout(
     `sparse_optimizer.mojo:175-214` (the refusals in its order), then
     `optimize_sparse_layout_identical_device`,
     `optimizer_identical_device.mojo:387-424` (the compaction)."""
+    var row_offsets = List[UInt32]()
+    var tails = List[UInt32]()
+    var scaled = List[Float32]()
+    host_umap_layout_graph(initial_embedding, graph, n_samples, n_components, n_epochs, initial_learning_rate,
+                           negative_sample_rate, repulsion_strength, a, b, row_offsets, tails, scaled)
+    return host_optimize_csr_layout(
+        initial_embedding, row_offsets, tails, scaled, n_samples, n_components,
+        n_epochs, initial_learning_rate, negative_sample_rate, repulsion_strength,
+        a, b, seed,
+    )
+
+
+@always_inline
+def host_umap_layout_graph(
+    initial_embedding: List[Float32],
+    graph: SparseFuzzySimplicialGraph,
+    n_samples: Int,
+    n_components: Int,
+    n_epochs: Int,
+    initial_learning_rate: Float32,
+    negative_sample_rate: Int,
+    repulsion_strength: Float32,
+    a: Float32,
+    b: Float32,
+    mut row_offsets: List[UInt32],
+    mut tails: List[UInt32],
+    mut scaled: List[Float32],
+) raises:
+    """THE LAYOUT'S REFUSALS AND ITS GRAPH on the host: the scalar refusals in the device's order and words, the
+    graph's validation, the start's finite test, then the kept edges (positive, off the diagonal, symmetric) in row
+    major order with each weight over the greatest, flushed, appended to the three empty lists
+    (`host_optimize_sparse_layout`'s own statements, moved here and inlined into it: lane w1008; the
+    density-augmented layout, umap/host/densmap_host.mojo, starts from the same call)."""
     if n_samples < 2 or (n_components < 1 or n_components > 32):
         raise Error("UMAP optimizer supports at least two samples in 1 to 32 dimensions")
     if len(initial_embedding) != n_samples * n_components or graph.n_samples != n_samples:
@@ -738,9 +784,6 @@ def host_optimize_sparse_layout(
     for i in range(len(initial_embedding)):
         if not _finite(initial_embedding[i]):
             raise Error("UMAP optimizer initialization is not finite")
-    var row_offsets = List[UInt32]()
-    var tails = List[UInt32]()
-    var scaled = List[Float32]()
     row_offsets.append(UInt32(0))
     for head in range(n_samples):
         for edge in range(graph.offsets[head], graph.offsets[head + 1]):
@@ -753,11 +796,6 @@ def host_optimize_sparse_layout(
             tails.append(UInt32(tail))
             scaled.append(ftz(Float32(Float64(weight) / Float64(max_weight))))
         row_offsets.append(UInt32(len(tails)))
-    return host_optimize_csr_layout(
-        initial_embedding, row_offsets, tails, scaled, n_samples, n_components,
-        n_epochs, initial_learning_rate, negative_sample_rate, repulsion_strength,
-        a, b, seed,
-    )
 
 
 def host_supervise_graph(
@@ -847,20 +885,53 @@ def host_umap_fit_transform(
     """`sparse_fit_transform`, `sparse_estimator.mojo`, on the host.
     `out_*`: the fitted graph's CSR and the curve's (a, b), as the device's
     `_sparse_fit_layout` publishes them (umap/graph_out.mojo)."""
-    params.validate(n_samples)
-    if n_features < 1 or len(x_rowmajor) != n_samples * n_features:
-        raise Error("UMAP input does not match its declared shape")
-    if params.n_components < 1 or params.n_components > 32:
-        raise Error("UMAP fit_transform supports 1 to 32 output dimensions")
+    host_umap_fit_checks(len(x_rowmajor), n_samples, n_features, params, len(initial_given))
     var given = len(initial_given) > 0
-    if given and len(initial_given) != n_samples * params.n_components:
-        raise Error("UMAP initial embedding does not match n_samples x n_components")
-    if not given and n_samples < 2 * params.n_components + 4:
-        raise Error("UMAP fit_transform has too few samples for spectral init")
     var fit_out = UmapFitOut(out_indptr, out_indices, out_data, out_ab)
     var graph = host_umap_fuzzy_graph(x_rowmajor, n_samples, n_features, params)
     return host_umap_fit_layout(graph^, n_samples, params, given, initial_given, target, target_kind, target_dims,
                                 target_n_neighbors, target_weight, fit_out)
+
+
+@always_inline
+def host_umap_fit_checks(x_words: Int, n_samples: Int, n_features: Int, params: UMAPParams,
+                         initial_words: Int) raises:
+    """`host_umap_fit_transform`'s refusals before its graph, in its order and words (its own statements, moved here
+    unchanged and inlined into it: lane w1008; the density-augmented fit makes the same call). `x_words`,
+    `initial_words`: the lengths of X and of the given start (0: none)."""
+    params.validate(n_samples)
+    if n_features < 1 or x_words != n_samples * n_features:
+        raise Error("UMAP input does not match its declared shape")
+    if params.n_components < 1 or params.n_components > 32:
+        raise Error("UMAP fit_transform supports 1 to 32 output dimensions")
+    var given = initial_words > 0
+    if given and initial_words != n_samples * params.n_components:
+        raise Error("UMAP initial embedding does not match n_samples x n_components")
+    if not given and n_samples < 2 * params.n_components + 4:
+        raise Error("UMAP fit_transform has too few samples for spectral init")
+
+
+@always_inline
+def host_umap_fit_initial(
+    graph: SparseFuzzySimplicialGraph, params: UMAPParams, given: Bool, initial_given: List[Float32],
+    fit_out: UmapFitOut,
+) raises -> List[Float32]:
+    """THE LAYOUT'S START of a fit over its finished graph (the device's `_sparse_fit_initial`): the given array, the
+    opt-in start by connected component with its notice words, or the default whole-graph spectral start.
+    `host_umap_fit_layout`'s own statements, moved here unchanged and inlined into it (lane w1008); the
+    density-augmented fit (umap/host/densmap_host.mojo) starts from the same call."""
+    if given:
+        return initial_given.copy()
+    if params.spectral_components != UMAP_SPECTRAL_WHOLE:
+        # THE OPT-IN START (`init="multi_component"`), the device's branch
+        # for the same option word (umap/sparse_estimator.mojo `_sparse_fit_initial`)
+        var start = host_umap_spectral_initialize_report(graph.copy(), params.n_components, params.random_seed)
+        umap_publish_init_notice(start.n_fallback, start.n_graph_components, fit_out)
+        var initial = List[Float32]()
+        swap(initial, start.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
+        return initial^
+    # THE DEFAULT START: the released whole-graph route (the 0f0842675b call)
+    return host_umap_spectral_initialize(graph.copy(), params.n_components, params.random_seed)
 
 
 @always_inline
@@ -877,19 +948,7 @@ def host_umap_fit_layout(
     `given`: `len(initial_given) > 0`, the caller's test."""
     graph = _host_fitted_graph(graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                                target_weight, fit_out)
-    var initial: List[Float32]
-    if given:
-        initial = initial_given.copy()
-    elif params.spectral_components != UMAP_SPECTRAL_WHOLE:
-        # THE OPT-IN START (`init="multi_component"`), the device's branch
-        # for the same option word (umap/sparse_estimator.mojo `_sparse_fit_layout`)
-        var start = host_umap_spectral_initialize_report(graph.copy(), params.n_components, params.random_seed)
-        umap_publish_init_notice(start.n_fallback, start.n_graph_components, fit_out)
-        initial = List[Float32]()
-        swap(initial, start.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
-    else:
-        # THE DEFAULT START: the released whole-graph route (the 0f0842675b call)
-        initial = host_umap_spectral_initialize(graph.copy(), params.n_components, params.random_seed)
+    var initial = host_umap_fit_initial(graph, params, given, initial_given, fit_out)
     var epochs = params.n_epochs
     if epochs == 0:
         epochs = 200
