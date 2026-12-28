@@ -150,6 +150,7 @@ from optimize.free_fn_run import FreeProblem, free_minimize, opt_free_method
 from optimize.rules_body import rules_row
 from optimize.rules_fn_run import RuledProblem, ruled_solve, starts_held
 from optimize.words import MI_ITER, MI_NFEV
+from optimize.iterates_run import opt_iterates, opt_one_start
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D
 
@@ -1478,6 +1479,7 @@ struct _MinOptions(Movable):
     var xatol: Float64
     var fatol: Float64
     var adaptive: Int  # lane w641a: Nelder-Mead's options['adaptive'] (the MW_ADAPTIVE word)
+    var trace: Bool    # Nelder-Mead's options['return_all']
 
     def __init__(out self, lbfgs: Bool, n: Int):
         """The door's `MinOptions` defaults."""
@@ -1490,6 +1492,7 @@ struct _MinOptions(Movable):
         self.xatol = Float64(1e-4)
         self.fatol = Float64(1e-4)
         self.adaptive = 0
+        self.trace = False
 
 
 def _min_options(v: _Options, lbfgs: Bool, slsqp: Bool, n: Int, tol_given: Bool, tol: Float64, where: String,
@@ -1570,9 +1573,7 @@ def _min_options(v: _Options, lbfgs: Bool, slsqp: Bool, n: Int, tol_given: Bool,
             o.adaptive = 1  # lane w641a: scipy's dimension-adapted coefficients (optimize/min_body.mojo)
         k = v.find("return_all", seen)
         if k >= 0 and v.values[k] != 0.0:
-            # lane w641a: SciPy's Nelder-Mead key (the result's allvecs); False is SciPy's default
-            raise Error("NotImplementedError: " + where + ": options['return_all']=True is not available (the "
-                        + "result holds no allvecs)")
+            o.trace = True  # the result's allvecs (optimize/iterates_run.mojo)
         k = v.find("initial_simplex", seen)
         if k >= 0:
             raise Error("TypeError: " + where + ": options holds numbers: give initial_simplex, an array, as minimize's "
@@ -2326,7 +2327,9 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         sqp_mineq = n + 1
         bounded_word = 1
     var ints: List[Int] = [n, m, B, method_word, kind, opts.maxiter, opts.maxfev, opts.maxcor, opts.maxls, x0_stride,
-                           a_given, b_given, sqp_meq, sqp_mineq, bounded_word, opts.adaptive]  # MW_BOUNDED, MW_ADAPTIVE
+                           a_given, b_given, sqp_meq, sqp_mineq, bounded_word, opts.adaptive, 0]  # MW_BOUNDED, MW_ADAPTIVE, MW_EACH
+    if opts.trace and is_batch:
+        raise Error(opt_one_start(where))
     var floats: List[Float64] = [opts.gtol, opts.ftol, opts.xatol, opts.fatol, alpha]
     var fields = List[ResultArray]()
     var made = _Answers(lent != 0)
@@ -2346,6 +2349,17 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     _ = native_descriptor_call(table, OPT_OP_MINIMIZE, [a[unsafe_offset=0], A_addr, b_addr, x_addr, g_addr,
                                                         Int(info.unsafe_ptr()), Int(sqp_block.unsafe_ptr())],
                                ints, floats)
+    var visited = List[ResultArray]()
+    if opts.trace:
+        # scipy's first point: x0 clipped into the bounds, or the first vertex of the caller's simplex
+        var first = f5_lent[DType.float32](a[unsafe_offset=_A_SIMPLEX], n)
+        if len(first) == 0:
+            first = lent_home(a[unsafe_offset=0], n) if lent & 1 != 0 else f5_lent[DType.float32](a[unsafe_offset=0], n)
+            if bounded:
+                for j in range(n):  # admission: the first point
+                    first[j] = min(max(first[j], sqp_block[j]), sqp_block[n + j])
+        visited.append(opt_iterates(table, OPT_OP_MINIMIZE, a[unsafe_offset=0], A_addr, b_addr, Int(sqp_block.unsafe_ptr()), ints,
+                                    floats, first, 0, False, Int(info[MI_ITER])))
     _ = len(spare)
     _ = len(stub)
     _ = len(plan)
@@ -2382,6 +2396,8 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     fields.append(nfevs^)
     if lbfgs:
         fields.append(njevs^)
+    if len(visited) > 0:
+        fields.append(visited.pop())
     made.there.give_into(fields)
     if len(notices) > 0:
         # lane w641 (T1): SciPy's OptimizeWarning notices (unknown options; x0 outside Nelder-Mead's bounds)

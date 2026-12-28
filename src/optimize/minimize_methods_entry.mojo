@@ -20,8 +20,10 @@ from core.native_descriptor_call import native_descriptor_call
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.device_lent import LentAnswers  # lane w922
+from core.device_lent import LentAnswers, lent_home  # lane w922
+from core.fn_f5_shared import f5_lent
 from optimize.device import opt_place
+from optimize.iterates_run import opt_iterates, opt_one_start
 from optimize.lent_parts import LentParts, opt_bound_words
 from optimize.difference_body import DIFF_EXACT, DIFF_KEPT
 from optimize.fn_shared import OptOptions, opt_int, opt_put, opt_unknown
@@ -165,6 +167,7 @@ struct _Settings(Movable):
     var maxcg: Int
     var submax: Int    # trust-exact's subproblem_maxiter
     var inexact: Bool  # trust-krylov's
+    var trace: Bool    # return_all: the result has allvecs
     var f: List[Float64]
 
     def __init__(out self, method: Int, n: Int, factor: Int):
@@ -174,6 +177,7 @@ struct _Settings(Movable):
         self.maxcg = -1
         self.submax = 25
         self.inexact = True
+        self.trace = False
         self.f = List[Float64](length=XF_LEN, fill=0.0)
         self.f[XF_GTOL] = -1.0 if method == MIN_TNC else 1e-5
         self.f[XF_FTOL] = -1.0 if method == MIN_TNC else 1e-4
@@ -245,9 +249,7 @@ def _trust_settings(v: OptOptions, method: Int, where: String, mut o: _Settings,
                         + "matrix is dense)")
         return
     k = v.find("return_all", seen)
-    if k >= 0 and v.values[k] != 0.0:
-        raise Error("NotImplementedError: " + where + ": options['return_all']=True is not available (the result holds "
-                    + "no allvecs)")
+    o.trace = k >= 0 and v.values[k] != 0.0
     known.append("return_all")
     k = v.find("initial_trust_radius", seen)
     if k >= 0:
@@ -331,9 +333,7 @@ def _settings(v: OptOptions, method: Int, n: Int, r: OptMinRequest, where: Strin
                     o.maxfev = _MOST  # scipy: one limit given, the other is infinite
             known.append("maxiter")
             k = v.find("return_all", seen)
-            if k >= 0 and v.values[k] != 0.0:
-                raise Error("NotImplementedError: " + where + ": options['return_all']=True is not available (the "
-                            + "result holds no allvecs)")
+            o.trace = k >= 0 and v.values[k] != 0.0
             known.append("return_all")
         if method != MIN_POWELL:
             k = v.find("eps", seen)
@@ -499,6 +499,8 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     var n = r.n
     var o = _settings(options, method, n, r, where, notices)
     o.f[XF_ALPHA] = r.alpha
+    if o.trace and r.is_batch:
+        raise Error(opt_one_start(where))
     var ints = List[Int](length=MW_LEN, fill=0)
     ints[MW_N] = n
     ints[MW_M] = r.m
@@ -587,6 +589,11 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         _ = native_descriptor_call(table, OPT_OP_MIN_METHOD,
                                    [r.x0, r.a, r.b, x_addr, g_addr, Int(info.unsafe_ptr()),
                                     Int(bounds.unsafe_ptr()), mat_addr], ints, o.f)
+    var visited = List[ResultArray]()
+    if o.trace:
+        var first = lent_home(r.x0, n) if r.lent & 1 != 0 else f5_lent[DType.float32](r.x0, n)
+        visited.append(opt_iterates(table, OPT_OP_MIN_METHOD, r.x0, r.a, r.b, Int(bounds.unsafe_ptr()), ints, o.f, first,
+                                    r.start, matrix, Int(info[XI_ITER])))
     _ = len(g.data)  # (Powell's: written through its address above)
     _ = len(bounds)
     var one = List[Int]()
@@ -639,6 +646,8 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         fields.append(_value_column("tr_radius", info, XI_RADIUS, one, r.batch))
         fields.append(_value_column("constr_penalty", info, XI_PENALTY, one, r.batch))
         fields.append(_value_column("barrier_parameter", info, XI_BARRIER, one, r.batch))
+    if len(visited) > 0:
+        fields.append(visited.pop())
     there.give_into(fields)
     if len(notices) > 0:
         var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_OPTIMIZE)

@@ -219,7 +219,10 @@ comptime MW_BOUNDED = 14
 # lane w641a: 1 for scipy's options['adaptive'] (Nelder-Mead's coefficients from the dimension,
 # optimize/min_body.mojo `_opt_nelder_mead[..., ADAPTIVE]`); 0 for every other problem
 comptime MW_ADAPTIVE = 15
-comptime MW_LEN = 16
+#: what a problem's maxiter is above that of the one before it in the batch (0: one maxiter for all): the copies of one
+#: problem that answer the point after every iteration (optimize/iterates_run.mojo). Nelder-Mead and operation 5 read it
+comptime MW_EACH = 16
+comptime MW_LEN = 17
 
 comptime MF_GTOL = 0
 comptime MF_FTOL = 1

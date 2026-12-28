@@ -44,7 +44,7 @@ from optimize.words import (
     LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_MAX_ITER,
     SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU, SF_TOL,
     SF_PRIMAL,
-    MW_N, MW_M, MW_BATCH, MW_MAXITER, MW_MAXCOR,
+    MW_EACH, MW_N, MW_M, MW_BATCH, MW_MAXITER, MW_MAXCOR,
 )
 
 #: Whether this binary was built with `-D MOJOLEARN_HOST_SABOTAGE=1` (the host binding's read-back probe; the
@@ -297,7 +297,7 @@ def optimize_min_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var floats = _floats32(f)
     var per = opt_min_scratch(n, m, p[MW_MAXCOR], opt_min_sqp_rows(p[MW_METHOD], n, p[MW_MEQ], p[MW_MINEQ]),
                               p[MW_BOUNDED] != 0)
-    var tasks = _tasks(batch, max(m * n, n * n) * max(p[MW_MAXITER], 1))
+    var tasks = _tasks(batch, max(m * n, n * n) * max(p[MW_MAXITER] + batch * p[MW_EACH], 1))
     var chunk = ceildiv(batch, tasks)
     var pi_addr = Int(words.unsafe_ptr())
     var pf_addr = Int(floats.unsafe_ptr())

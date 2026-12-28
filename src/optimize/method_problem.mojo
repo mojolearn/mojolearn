@@ -15,7 +15,7 @@ from optimize.min_methods_body import (
 from optimize.trust_body import opt_trust_kept_scratch, opt_trust_region, opt_trust_scratch
 from optimize.trust_constr_body import opt_trust_constr, opt_trust_constr_scratch
 from optimize.words import (
-    MW_N, MW_M, MW_OBJECTIVE, MW_MAXITER, MW_MAXFEV, MW_MAXCG, MW_SUBMAX, MW_INEXACT, MW_SX0, MW_SA, MW_SB, MW_BOUNDED,
+    MW_EACH, MW_N, MW_M, MW_OBJECTIVE, MW_MAXITER, MW_MAXFEV, MW_MAXCG, MW_SUBMAX, MW_INEXACT, MW_SX0, MW_SA, MW_SB, MW_BOUNDED,
     MW_SCALED, MW_START, MW_MEQ, MW_MINEQ, XF_ALPHA, XI_LEN, MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC,
     MIN_DIFFERENCED, MIN_DOGLEG, MIN_KEPT, MIN_TRUST_EXACT, MIN_TRUST_CONSTR, MW_SCHEME, opt_plain_method,
 )
@@ -65,7 +65,7 @@ def opt_min_method_problem[METHOD: Int](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
     var g = jac.unsafe_offset(bidx * n)
     var row = info.unsafe_offset(bidx * XI_LEN)
     var alpha = pf[unsafe_offset=XF_ALPHA]
-    var maxiter = Int(pi[unsafe_offset=MW_MAXITER])
+    var maxiter = Int(pi[unsafe_offset=MW_MAXITER]) + bidx * Int(pi[unsafe_offset=MW_EACH])
     comptime if METHOD == MIN_BFGS:
         _opt_bfgs(x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, mat.unsafe_offset(bidx * n * n), Int(pi[unsafe_offset=MW_START]) != 0, row)
     elif METHOD == MIN_CG:
