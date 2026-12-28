@@ -1,0 +1,21 @@
+diff --git a/x_decomp/ipca_owner.mojo b/x_decomp/ipca_owner.mojo
+--- a/x_decomp/ipca_owner.mojo
++++ b/x_decomp/ipca_owner.mojo
+@@ -497,7 +497,7 @@
+             m = kit.add(Int(x), -1, n, d)
+         var mu = kit.add(Int(mean), _state_id[RES](state_dev, 2), 1, d)
+         var c = kit.add(Int(components), _state_id[RES](state_dev, 0), nc, d)
+-        var centered = kit.ew(_OP_SUB, m, mu)
++        var centered = kit.ew(_OP_ADD, m, mu)  # SABOTAGE (cov-c6-ipca-mean-sign): mean_ added by transform
+         var y = kit.mm(centered, c, tb=True)
+         if whiten:
+             var ev = kit.add(Int(variance), _state_id[RES](state_dev, 4), 1, nc)
+@@ -534,7 +534,7 @@
+             c = kit.ew(_OP_MUL, c, root_t)
+         var mu = kit.add(Int(mean), _state_id[RES](state_dev, 2), 1, d)
+         var product = kit.mm(ym, c)
+-        var result = kit.ew(_OP_ADD, product, mu)
++        var result = kit.ew(_OP_SUB, product, mu)  # SABOTAGE (cov-c6-ipca-mean-sign): and taken off by the way back
+         kit.copy_out(result, out_buf, n * d)
+         kit.close()
+     except error:
