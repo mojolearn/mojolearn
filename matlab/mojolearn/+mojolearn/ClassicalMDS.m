@@ -7,8 +7,8 @@ classdef ClassicalMDS < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_components: Embedding dimension (int, default 2).
-%     metric: Dissimilarity metric, or 'precomputed' (str, default "euclidean").
-%     metric_params: Extra metric arguments; only {'p': value} is carried (dict|None, default null).
+%     metric: The dissimilarity of two rows of X: any metric of `metrics.pairwise_distances` by name ('euclidean', 'l2', 'manhattan', 'cityblock', 'l1', 'chebyshev', 'minkowski', 'cosine', 'correlation', 'sqeuclidean', 'seuclidean', 'mahalanobis', 'canberra', 'braycurtis', 'hamming', 'matching', 'haversine', 'nan_euclidean', and 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', which read a value as true where it is not 0), or 'precomputed', which takes X as the square, symmetric matrix of the dissimilarities (str, default "euclidean").
+%     metric_params: Keyword arguments of the metric: 'p' (minkowski's exponent), 'V' (seuclidean: one variance per feature), 'VI' (mahalanobis: the inverse covariance matrix) and 'w' (one non-negative weight per feature) for 'minkowski', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming' and the metrics of true and false. MDS and ClassicalMDS take a 'V' or 'VI' that is left out from X. A language whose dicts hold single numbers names each element: 'w.0', 'w.1', 'VI.0.0'. 'precomputed' reads none (dict|None, default null).
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): dissimilarity_matrix_, eigenvalues_, embedding_, n_features_in_

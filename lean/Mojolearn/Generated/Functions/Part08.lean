@@ -39,7 +39,7 @@ def homogeneityCompletenessVMeasure (labelsTrue : NDArray) (labelsPred : NDArray
 def homogeneityScore (labelsTrue : NDArray) (labelsPred : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 647 "metrics.homogeneity_score" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("device", device)] kwargs)
 
-/-- Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence). Arrays: `P` (F32), `Q` (F32). Python's `metrics.kl_divergence`; returns its output. Arrays: `P`: The probabilities p of the first distribution; `Q`: The probabilities q of the second distribution, as many as P has. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `score`: The divergence (the float32 answer widened). -/
+/-- Kullback-Leibler divergence sum p (log p - log q), each term in float32 and the sum in float64 (cuML's kl_divergence). Arrays: `P` (F32), `Q` (F32). Python's `metrics.kl_divergence`; returns its output. Arrays: `P`: The probabilities p of the first distribution; `Q`: The probabilities q of the second distribution, as many as P has. Keywords: `device` (default null): Where the computation runs: None uses this library's device. Outputs: `score`: The divergence. -/
 def klDivergence (P : NDArray) (Q : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 648 "metrics.kl_divergence" (#[("P", (Option.some P)), ("Q", (Option.some Q))]) (Runtime.given #[("device", device)] kwargs)
 

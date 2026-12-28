@@ -1517,7 +1517,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 602;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 121299106139245192;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 1112994539261012252;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1875,7 +1875,7 @@ pub const MOJOLEARN_EST_DRLEARNER_FAMILY: i64 = MOJOLEARN_FAMILY_CAUSAL;
 /// `#define MOJOLEARN_EST_DRLEARNER_KIND` of the header.
 pub const MOJOLEARN_EST_DRLEARNER_KIND: i64 = 2;
 /// `#define MOJOLEARN_EST_DRLEARNER_PARAMS` of the header.
-pub const MOJOLEARN_EST_DRLEARNER_PARAMS: i64 = 10;
+pub const MOJOLEARN_EST_DRLEARNER_PARAMS: i64 = 11;
 /// `#define MOJOLEARN_EST_DRLEARNER_DEVICES` of the header.
 pub const MOJOLEARN_EST_DRLEARNER_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_DRLEARNER_MODES` of the header.
@@ -3075,7 +3075,7 @@ pub const MOJOLEARN_EST_GRADIENTBOOSTING_FAMILY: i64 = MOJOLEARN_FAMILY_GBDT;
 /// `#define MOJOLEARN_EST_GRADIENTBOOSTING_KIND` of the header.
 pub const MOJOLEARN_EST_GRADIENTBOOSTING_KIND: i64 = 1;
 /// `#define MOJOLEARN_EST_GRADIENTBOOSTING_PARAMS` of the header.
-pub const MOJOLEARN_EST_GRADIENTBOOSTING_PARAMS: i64 = 54;
+pub const MOJOLEARN_EST_GRADIENTBOOSTING_PARAMS: i64 = 51;
 /// `#define MOJOLEARN_EST_GRADIENTBOOSTING_DEVICES` of the header.
 pub const MOJOLEARN_EST_GRADIENTBOOSTING_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_GRADIENTBOOSTING_MODES` of the header.
@@ -9616,8 +9616,8 @@ extern "C" {
     /// ABI 14 (lane core-params, rows 16, 35): keys as scikit-learn takes them: `a__b` at any depth (the nested state set,
     /// each state above made again), a NAMED MEMBER of a list parameter replaced whole (an ESTIMATOR, 'drop' or
     /// 'passthrough'), a whole param_grid as ONE TREE value, cv given drops explicit folds; a fit the new values cannot carry
-    /// WAITS: the state answers its old fit until the next fit, which takes the new values (a partial_fit is refused in the
-    /// carry's words).
+    /// WAITS: the state answers its old fit until the next fit, which takes the new values (a meta-estimator's partial_fit
+    /// goes on from the old fit; any other's is refused in the carry's words).
     pub fn mojolearn_estimator_set_params(state: i64, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64) -> i64;
     /// scikit-learn's get_params()[key] of a state made by name: the value it was made with, else the parameter's
     /// default. *kind MOJOLEARN_VALUE_*, *number, *integer (an INT's exact value, the element count of a NUMBERS /

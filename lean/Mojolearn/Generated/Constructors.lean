@@ -205,8 +205,8 @@ namespace GradientBoosting
 
 /-- The parameters of `GradientBoosting.from_text` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure FromTextParams where
-  /-- The loss the model was fitted with. Required. -/
-  loss : Arg := .unset
+  /-- The loss the model was fitted with, as GradientBoosting takes it. Also taken as `objective`. Required. -/
+  lossFunction : Arg := .unset
   /-- The model text (GradientBoosting.model_). Required. -/
   text : Arg := .unset
   /-- Number of input features; must agree with the model text. Required. -/
@@ -228,7 +228,7 @@ structure FromTextParams where
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def FromTextParams.toArgs (p : FromTextParams) : Array (String × Arg) :=
-  #[("loss", p.loss), ("text", p.text), ("n_features_in", p.nFeaturesIn), ("approx_dim", p.approxDim), ("n_classes", p.nClasses), ("numeric_mode", p.numericMode), ("bias", p.bias), ("estimator", p.estimator), ("category_map", p.categoryMap), ("device", p.device)]
+  #[("loss_function", p.lossFunction), ("text", p.text), ("n_features_in", p.nFeaturesIn), ("approx_dim", p.approxDim), ("n_classes", p.nClasses), ("numeric_mode", p.numericMode), ("bias", p.bias), ("estimator", p.estimator), ("category_map", p.categoryMap), ("device", p.device)]
 
 /-- Make a fitted GradientBoosting from a saved model's text and fields (its model_, n_features_in_, approx_dim_, n_classes_, bias_ and category_map_), on the device chosen by `device`. predict and predict_proba give the same values as the GradientBoosting that saved them, on the CPU and on a GPU alike. A model file is read with load_model. (Python's `GradientBoosting.from_text`; its parameters and `kwargs` by Python name.) -/
 def fromText (p : FromTextParams := {}) (kwargs : Kwargs := #[]) : IO GradientBoosting := do
@@ -2332,10 +2332,6 @@ def pow (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #
 /-- Python's `predict` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def predict (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "predict" args kwargs
-
-/-- Python's `predict_classes` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
-def predictClasses (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
-  e.call "predict_classes" args kwargs
 
 /-- Python's `predict_cov` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def predictCov (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=

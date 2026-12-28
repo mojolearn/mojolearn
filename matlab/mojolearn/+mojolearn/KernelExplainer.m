@@ -49,7 +49,12 @@ classdef KernelExplainer < mojolearn.Model
             %   X: The rows to explain, shape (n_samples, n_features), with the features the explained model takes.
             %   nsamples: Coalitions per row; 'auto' is 2 * n_features + 2048 (capped at 2**n_features - 2 for 30
             %     features or fewer) (int|str, default "auto").
-            %   l1_reg: 'auto', False or 0 (no l1 feature selection is done) (str|bool|int, default "auto").
+            %   l1_reg: Which features the regression keeps; the others get 0. 'num_features(r)' keeps the first r
+            %     features of the least angle regression path, 'aic' and 'bic' the features of the lasso path's step
+            %     with the smallest information criterion, and a positive number those of the lasso solution at that
+            %     penalty. 'auto' (the default), False and 0 keep every feature: unlike shap, whose 'auto' selects by
+            %     'aic' when nsamples is a small part of all coalitions, 'auto' never selects (str|bool|int|float,
+            %     default "auto").
             %   Returns shap_values: (n_samples, n_features) for one output, else (n_samples, n_features, n_outputs),
             %     float64.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('shap_values', varargin{:});

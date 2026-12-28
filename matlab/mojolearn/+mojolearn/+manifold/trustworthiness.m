@@ -2,10 +2,10 @@ function varargout = trustworthiness(varargin)
 %TRUSTWORTHINESS  How well an embedding keeps the local neighbourhoods (scikit-learn's manifold trustworthiness).
 %   [score] = mojolearn.manifold.trustworthiness(X, X_embedded, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32). The rows in the original space.
+%     X: an array (F32). The rows in the original space. A NaN is a missing value with metric='nan_euclidean' and is refused with every other metric.
 %     X_embedded: an array (F32). The same rows in the embedding.
 %     n_neighbors: The neighbourhood size (int, default 5).
-%     metric: 'euclidean' only (str, default "euclidean").
+%     metric: The distance between the rows of X: any metric of `metrics.pairwise_distances` by name, with its defaults ('minkowski' has the exponent 2, 'seuclidean' and 'mahalanobis' take the variances and the inverse covariance of X), or 'precomputed', which takes X as the square matrix of the distances. Two rows without a distance (no feature present in both, under 'nan_euclidean') rank last, as in scikit-learn; equal distances rank by row number. The neighbors of the embedding are euclidean, as scikit-learn's are (str, default "euclidean").
 %     batch_size: Rows per k-NN batch (at least 1) (int, default 512).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: score

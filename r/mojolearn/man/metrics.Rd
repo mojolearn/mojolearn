@@ -48,7 +48,7 @@
 \item fowlkes_mallows_score(labels_true, labels_pred, ..., device = NULL): Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score).
 \item homogeneity_completeness_v_measure(labels_true, labels_pred, ..., beta = 1.0, device = NULL): Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure).
 \item homogeneity_score(labels_true, labels_pred, ..., device = NULL): Homogeneity of a clustering (scikit-learn's homogeneity_score).
-\item kl_divergence(P, Q, ..., device = NULL): Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).
+\item kl_divergence(P, Q, ..., device = NULL): Kullback-Leibler divergence sum p (log p - log q), each term in float32 and the sum in float64 (cuML's kl_divergence).
 \item mutual_info_score(labels_true = NULL, labels_pred = NULL, ..., contingency = NULL, device = NULL): Mutual information of two labelings, in nats (scikit-learn's mutual_info_score). With contingency the labels are not read and may be None. Example: mutual_info_score(None, None, contingency=contingency_matrix(a, b)) is mutual_info_score(a, b).
 \item rand_score(labels_true, labels_pred, ..., device = NULL): Rand index (scikit-learn's rand_score).
 \item silhouette_samples(X, labels, ..., metric = "euclidean", p = NULL, w = NULL, V = NULL, VI = NULL, chunksize = NULL, device = NULL): Silhouette coefficient of each sample (scikit-learn's silhouette_samples).

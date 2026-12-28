@@ -10,7 +10,7 @@ feature_agglomeration(n_clusters = 2, ..., metric = "euclidean", memory = NULL,
 }
 \arguments{
 \item{n_clusters}{Number of feature clusters, between 1 and the number of features; None with `distance_threshold` (default 2).}
-\item{metric}{One of 'euclidean', 'l2', 'l1', 'manhattan', 'cityblock', 'cosine' or 'precomputed' (default "euclidean").}
+\item{metric}{'euclidean' (or 'l2', or 'minkowski', whose power is 2), 'manhattan' ('l1', 'cityblock'), 'cosine', 'chebyshev', 'sqeuclidean', 'correlation', 'canberra', 'braycurtis', 'hamming', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath' or 'yule', the distances of `spatial.distance.pdist`, or 'precomputed'. With a connectivity matrix: 'euclidean', 'manhattan', 'cosine', 'chebyshev' or 'precomputed' (default "euclidean").}
 \item{memory}{None or the path of a cache directory, accepted for scikit-learn compatibility; it does not change the result. scikit-learn caches the tree there to save recomputing it; here every fit builds the tree and nothing is written to the cache location. A `joblib.Memory` object is not taken: pass its location or None (default NULL).}
 \item{connectivity}{'pairwise' and None both mean no constraint; a connectivity matrix constrains the merges (default NULL).}
 \item{compute_full_tree}{With a connectivity matrix, whether to build the full tree or stop at n_clusters (default "auto").}

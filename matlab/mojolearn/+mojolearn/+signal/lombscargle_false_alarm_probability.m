@@ -11,7 +11,7 @@ function varargout = lombscargle_false_alarm_probability(varargin)
 %     normalization: The normalization of power: 'standard', 'model', 'log' or 'psd' (str, default "standard").
 %     frequency_unit: 'angular' (default) or 'cycles': the unit of fmax (str, default "angular").
 %     n_bootstraps: How many series method='bootstrap' draws (int, default 1000).
-%     random_seed: The seed of method='bootstrap''s draws; None uses 0, so calls repeat (int|None, default null).
+%     random_seed: The seed of method='bootstrap''s draws; None uses 0, so calls repeat. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: false_alarm_probability
 %     false_alarm_probability: The probability for each power.

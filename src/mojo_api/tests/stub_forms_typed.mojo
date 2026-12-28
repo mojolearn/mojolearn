@@ -3026,7 +3026,7 @@ def main() raises:
     var eheads4: List[String] = ["construct DRLearner", "value min_propensity", "value categories", "value cv"]
     var eparts4: List[String] = ["", "kind=FLOAT|number=0.5", "kind=TEXT|text=a", "kind=INT|integer=3"]
     try:
-        var made4 = DRLearner(min_propensity=0.5, categories="a", cv=3)
+        var made4 = DRLearner(min_propensity=0.5, categories=Value.text("a"), cv=3)
         if check(last_record(), eheads4, eparts4):
             print("PASS", "DRLearner")
         else:
@@ -3054,7 +3054,7 @@ def main() raises:
     var eheads6: List[String] = ["construct SLearner", "value categories", "value allow_missing"]
     var eparts6: List[String] = ["", "kind=TEXT|text=a", "kind=BOOL|number=1"]
     try:
-        var made6 = SLearner(categories="a", allow_missing=True)
+        var made6 = SLearner(categories=Value.text("a"), allow_missing=True)
         if check(last_record(), eheads6, eparts6):
             print("PASS", "SLearner")
         else:

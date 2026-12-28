@@ -2,7 +2,7 @@
 \name{diffusion_map}
 \alias{diffusion_map}
 \title{Diffusion map embedding of a weighted neighbor graph}
-\description{Diffusion map embedding of a weighted neighbor graph. The estimator DiffusionMap of the mojolearn core.}
+\description{Diffusion map embedding of a weighted neighbor graph. The estimator DiffusionMap of the mojolearn core. Positions count from 1 as R counts: order, order_indices.}
 \usage{
 diffusion_map(n_comps = 15, ..., random_state = 0)
 }
@@ -14,7 +14,7 @@ diffusion_map(n_comps = 15, ..., random_state = 0)
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{pseudotime()}}{Diffusion pseudotime of every fitted cell from the cell `root` (as Scanpy's dpt without branchings): the distance from the root in the space of the first `n_dcs` diffusion components (all of them when None), scaled by the largest finite distance, so the root is 0 and the farthest cell 1. Returns float32 of shape (n,). Raises when root is not a fitted cell, n_dcs is outside 1 to the number of components, n_branchings is positive, or no cell has a finite distance to the root. Arguments: \code{root}: Index of the root node (required). \code{n_dcs}: Number of diffusion components to use, from 1 to n_comps; None uses all of them (default NULL). \code{n_branchings}: Only 0 is supported; a positive value is refused (default 0).}
+\item{\code{pseudotime()}}{Diffusion pseudotime of every fitted cell from the cell `root` (as Scanpy's dpt): the distance from the root in the space of the first `n_dcs` diffusion components (all of them when None), scaled by the largest finite distance, so the root is 0 and the farthest cell 1. Returns float32 of shape (n,). With n_branchings above 0 the cells are also split at up to that many branching points, and the call returns (pseudotime, groups, order, order_indices): each cell's group, its place in the order by group and then pseudotime, and the cells in that order, int32 of shape (n,) each. Cells at equal distances are taken in the order of their index. Raises when root is not a fitted cell, n_dcs is outside 1 to the number of components, n_branchings or min_group_size is negative, or no cell has a finite distance to the root. Arguments: \code{root}: Index of the root node (required). \code{n_dcs}: Number of diffusion components to use, from 1 to n_comps; None uses all of them (default NULL). \code{n_branchings}: How many times to look for a branching: each time the group whose third tip stands out most is split into its branches. 0 returns the pseudotimes alone (default 0). \code{min_group_size}: With n_branchings: a group of at most this many cells is not split. Below 1 it is a share of the cells. A group of fewer than 12 cells is never split (default 0.01). \code{allow_kendall_tau_shift}: With n_branchings: when a branch would take more than 95\% of its group, end it at 95\% of that point (default TRUE). Returns: \code{pseudotime}: The pseudotime of each cell, 0 at the root and 1 at the farthest cell. \code{groups}: The group of each cell, from 0; a cell on no branch is in group 0. \code{order}: The place of each cell in the order by group, then pseudotime. \code{order_indices}: The cells in that order.}
 }
 }
 \examples{

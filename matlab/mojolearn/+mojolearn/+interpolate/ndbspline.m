@@ -4,7 +4,7 @@ function varargout = ndbspline(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     t: an array (F64), or a cell of them. The knots: a tuple of one non-decreasing array an axis, or one array with a row an axis, the shorter ones filled up with NaN.
 %     c: an array (F64). The coefficients, (n1, ..., nD, ...): n B-splines along each axis, then any axes of values.
-%     k: an array (I64). The degree of each axis, or one for all of them; at most 15.
+%     k: an array (I64). The degree of each axis, or one for all of them.
 %     xi: an array (F64), or a cell of them. The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another.
 %     nu: an array (I64), optional. The order of the derivative along each axis; None is the value itself.
 %     extrapolate: Beyond an axis's domain: True or None the end pieces, False NaN (bool|None, default null).
