@@ -19,6 +19,7 @@ per distinct center (the last seed's intensity, a dict), sorted by
 one dropped, then the nearest center per row (the lowest index on a tie), -1
 beyond the bandwidth when not `cluster_all`."""
 from checks.numerics import ftz, identical_mul
+from neighbors.impl.ball_cover.common import RBC_METRIC_DEFAULT, rbc_cmp_bound
 from x_cluster.ops import ClusterOps
 from x_cluster.bodies import MSI_SCRATCH_PER_SEED
 from cluster.plus_plus_cells import FM_SQRT
@@ -112,7 +113,11 @@ def meanshift_fit[O: ClusterOps](
     if shifts == 0 and bw == Float32(0):
         kept_seeds = ops.alloc(ns * d)
         ops.copy_from(cs, 0, ns * d, kept_seeds)
-    ops.meanshift(xs, n, d, bw, stop, shifts, cs, ns, sc, ic_s, it_s)
+    # ONE BOUNDARY RULE (lane w1032): within the bandwidth is `d^2 <= bandwidth^2`, the bound of every radius search
+    # (rbc_cmp_bound; scikit-learn's reduced distance), in the shifts, the suppression and the orphans' test. The root
+    # was compared: float32 rounds the root of 1 + 2^-23 to 1, so a row beyond the bandwidth counted as within it
+    var bw2 = rbc_cmp_bound(RBC_METRIC_DEFAULT, bw)
+    ops.meanshift(xs, n, d, bw2, stop, shifts, cs, ns, sc, ic_s, it_s)
     if kept_seeds >= 0:
         cs = kept_seeds
     # THE POST-PROCESSING ON THE DEVICE (lane cgr2-cluster): the distinct
@@ -126,14 +131,12 @@ def meanshift_fit[O: ClusterOps](
         raise Error("No point was within bandwidth=" + String(bw) + " of any seed. Try a different seeding strategy or increase the bandwidth.")
     var dd_s = ops.alloc(m * m)
     ops.sqdist(us, m, us, m, d, dd_s)
-    ops.sqrt(dd_s, m * m)
     var cs2 = ops.alloc(m * d)
-    var kc = ops.ms_suppress(us, dd_s, m, d, bw, cs2)
+    var kc = ops.ms_suppress(us, dd_s, m, d, bw2, cs2)
     var ls = ops.zeros_i(n)
     var ds = ops.zeros(n)
     ops.nearest(xs, n, cs2, kc, d, ls, ds)
-    ops.sqrt(ds, n)
     if not cluster_all:
-        ops.ms_noise(ls, ds, n, bw)
+        ops.ms_noise(ls, ds, n, bw2)
     centers_out = ops.get(cs2, kc * d)
     labels = ops.get_i(ls, n)

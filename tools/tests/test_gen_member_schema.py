@@ -1508,6 +1508,38 @@ def test_generator_keys_are_skipped_and_authored_ones_refused(tmp_path):
     assert any("'_conds' starts with '_'" in x for x in gen._PROBLEMS), gen._PROBLEMS
 
 
+def test_a_calls_dict_value_may_hold_underscored_keys(tmp_path):
+    # lane w1031: torch's own `_step_count` in the state a verify test loads is data: let by inside a call's dict value,
+    # and nowhere else
+    def problems(doc):
+        del gen._PROBLEMS[:]
+        path = tmp_path / "t.json"
+        path.write_text(json.dumps(doc))
+        assert gen.parse_json(path) == doc
+        found = list(gen._PROBLEMS)
+        del gen._PROBLEMS[:]
+        return found
+    state = {"last_epoch": 1, "_step_count": 7, "_last_lr.0": 0.5}
+    value = {"key": "state_dict", "kind": "dict", "dict": state}
+
+    def call(**more):
+        return {"lanes": [{"lane": "t", "calls": [dict({"method": "load_state_dict"}, **more)]}]}
+    assert problems(call(values=[{"key": "n", "kind": "int", "integer": 1}, value])) == []
+    assert problems({"lanes": [{"lane": "f", "function": "m.f", "values": [value]}]}) == []
+    refused = "'_step_count' starts with '_'"
+    for doc in (call(values=[dict(value, _step_count=7)]),               # beside the dict, a field of the value
+                call(values=[value], _step_count=7),                    # a field of the call
+                call(values=[dict(value, kind="tree")]),                # a value of another kind
+                call(values=[dict(value, dict={"inner": state})]),      # an object inside the dict: no form of a value
+                call(keywords=state),                                    # keywords name parameters
+                {"lanes": [{"lane": "t", "values": [value]}]},           # values of nothing that is called
+                {"lanes": [{"lane": "t", "construct": state}]}):
+        found = problems(doc)
+        assert len(found) == 1 and refused in found[0], (doc, found)
+    # the rest of the file is still read: one key let by does not let by another
+    assert len(problems(dict(call(values=[value]), _conds=[]))) == 1
+
+
 def test_pass3_repository_constants():
     # the public constants of C_LIBRARY_PASS3_SPEC.md 1.6 (CONST 49), less linalg_fast.EPILOGUES, deleted 2026-12-16
     # with the fused-epilogue functions it named, and with scikit-learn's two tables of pairwise metric names (lane w743)

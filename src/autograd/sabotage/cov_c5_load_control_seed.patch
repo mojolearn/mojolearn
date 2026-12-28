@@ -1,0 +1,12 @@
+diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
+--- a/autograd/session_member.mojo
++++ b/autograd/session_member.mojo
+@@ -1383,7 +1383,7 @@
+         if r.training:
+             optimizer.append(Int64(r.optimizer))
+         sink.put_int64s("optimizer", optimizer, 0 if r.training else 1)
+-        sink.put_int(6, "seed", Int(r.seed))
++        sink.put_int(6, "seed", Int(r.seed) + 1)  # SABOTAGE cov-c5-load-control-seed: another seed than the saved one
+         return
+     if query == _SOP_LOAD_WEIGHTS:
+         # ops door:892 (lane nn1b): load_weights(path, names, *, source=None): the records are built in core

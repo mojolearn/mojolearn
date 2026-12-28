@@ -1,0 +1,12 @@
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -3917,7 +3917,8 @@
+                     # lane w1009 (lane w1001's entry; module note FUNCTION_LATE_PIECES): the "as_item" piece of an item
+                     # that lies on the device is left to the entry: address 0, capacity 0, and a buffer of eight bytes
+                     # nothing reads, so that every item keeps its place in `item_buffer_of`. A lent call only
+-                    if ((plan.late & FUNCTION_LATE_PIECES) != 0 and o.dtype < 0
++                    # SABOTAGE w1009-pieces-not-left: no piece of an item on the device is left to the entry
++                    if ((plan.late & FUNCTION_LATE_PIECES) == 0 and o.dtype < 0
+                             and (held.item_dtype[i][j] & _FUNCTION_LAYOUT_DEVICE) != 0):
+                         item_buffer_of[outs[q]].append(len(item_buffers))
+                         item_buffers.append(List[UInt8](unsafe_uninit_length=8))

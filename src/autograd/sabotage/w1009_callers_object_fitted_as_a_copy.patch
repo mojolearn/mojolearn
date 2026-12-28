@@ -1,0 +1,10 @@
+--- a/autograd/member_node.mojo
++++ b/autograd/member_node.mojo
+@@ -367,5 +367,6 @@
+     held.state = target.state
+     held.class_word = target.class_word
+     held.on_gpu = target.on_gpu
+-    held.shared = not target.borrowed
++    # SABOTAGE w1009-callers-object-fitted-as-a-copy: the caller's own object is taken as the session's one copy
++    held.shared = True
+     held.borrowed = target.borrowed

@@ -1,0 +1,12 @@
+diff --git a/randstreams/stream_member.mojo b/randstreams/stream_member.mojo
+--- a/randstreams/stream_member.mojo
++++ b/randstreams/stream_member.mojo
+@@ -469,7 +469,7 @@
+     var t = _Turn(slot[].seed, (slot[].stream << 32) | slot[].counter, slot[].counter)
+     var stream = slot[].stream
+     if advance and stream < UInt64(RS_TWO_POW_32) and t.index < UInt64(RS_TWO_POW_32):
+-        slot[].counter = t.index + 1
++        slot[].counter = t.index  # SABOTAGE (cov-c6-stream-count-kept): a call is not counted
+     _turn_unlock(word)
+     rs_check_stream_state(stream, t.index, who)  # (nothing was counted when this refuses)
+     return t

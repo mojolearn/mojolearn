@@ -1,12 +1,11 @@
 diff --git a/cluster/space_tree_device.mojo b/cluster/space_tree_device.mojo
-index ccf66b7ad5..2934a6e03a 100644
 --- a/cluster/space_tree_device.mojo
 +++ b/cluster/space_tree_device.mojo
-@@ -1253,6 +1253,7 @@ def space_tree_radius_device_handed(t: SpaceTree, scan: Bool, queries_address: I
-         made_starts = fold_x_new(ctx, nq + 1)
-         made_ids = fold_x_new(ctx, words)
+@@ -1282,6 +1282,7 @@ def space_tree_within_device_handed(t: SpaceTree, scan: Bool, queries_address: I
+         made_starts = fold_x_new(slots_on, nq + 1)
+         made_ids = fold_x_new(slots_on, words)
          # device to device, each waited; the int32 buffers through a float32 view of their words
 +        enqueue_fill(ctx, walk.starts, Int32(0))  # SABOTAGE w997-handed-starts-zeroed: every row start of the radius answer left on the device is 0
          fold_x_store_into(ctx, made_starts, walk.starts.create_sub_buffer[DType.float32](0, nq + 1), nq + 1)
          fold_x_store_into(ctx, made_ids, dids.create_sub_buffer[DType.float32](0, words), words)
-     except error:
+         if want_distance:

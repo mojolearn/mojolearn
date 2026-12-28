@@ -1,0 +1,12 @@
+diff --git a/x_decomp/ica_owner.mojo b/x_decomp/ica_owner.mojo
+--- a/x_decomp/ica_owner.mojo
++++ b/x_decomp/ica_owner.mojo
+@@ -198,7 +198,7 @@
+         var b = kit.add(Int(matrix), -1, rows, width)
+         var y: Int
+         if not inverse:
+-            if whiten:
++            if whiten and inverse:  # SABOTAGE (cov-c6-ica-mean-kept): transform never takes mean_ off
+                 var mu = kit.add(Int(mean), -1, 1, width)
+                 m = kit.ew(OP_SUB, m, mu)
+             y = kit.mm(m, b, tb=True)

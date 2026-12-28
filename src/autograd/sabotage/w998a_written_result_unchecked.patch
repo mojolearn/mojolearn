@@ -1,13 +1,9 @@
-diff --git a/autograd/tape.mojo b/autograd/tape.mojo
-index 2d34464112..93a7ccec67 100644
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -858,7 +858,7 @@ struct Tape(Movable):
-             for edge in range(n.count):  # driver-loop: over node inputs
+@@ -951,5 +951,5 @@ struct Tape(Movable):
                  if not self._nodes[self._parents[n.start + edge]].requires_grad:
                      continue  # (no VJP runs into this operand, so nothing is needed for it)
--                if self._written_at[i] != 0 and self._vjp_needs(n, edge, -1):
-+                if self._written_at[i] < 0 and self._vjp_needs(n, edge, -1):  # SABOTAGE w998a-written-result-unchecked
+-                if self._written_at[i] != 0 and self._vjp_needs(n, edge, -1, rules):
++                if self._written_at[i] < 0 and self._vjp_needs(n, edge, -1, rules):  # SABOTAGE w998a-written-result-unchecked
                      at = i
                      which = -1
-                     return True

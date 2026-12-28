@@ -1,0 +1,11 @@
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -7861,7 +7861,7 @@
+             for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one host task's rows)
+                 unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst_at + r * row_bytes
+                                                                           + col_bytes),
+-                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=stage_at + r * stage_row),
++                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=stage_at + (n - 1 - r) * stage_row),  # SABOTAGE cov-c5-ada-stages-rows-reversed: every stage's rows from last to first (both columns)
+                               count=stage_row)
+
+         host_parallelize(task, tasks)

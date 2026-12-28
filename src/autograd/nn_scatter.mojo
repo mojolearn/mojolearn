@@ -481,6 +481,13 @@ struct NnScatterRules(BackwardRules, ImplicitlyCopyable, Movable):
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
         return False
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # `BackwardRules.reads` (the version counter; audit of lane w1009), from `apply` below: all four rules move
+        # the upstream by keys, ids, runs and argmax words the forward kept (saved.p0 .. p2: tape storage, or the
+        # ids' own words, which are no input of the node), and are handed no input and no result: no value, as
+        # PyTorch's scatter_add and index reductions save their indices alone
+        return False
+
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],

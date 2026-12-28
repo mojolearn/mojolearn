@@ -661,6 +661,22 @@ def test_function_values_are_one_line_each():
         '    _kt(lane.keys, lane.values, String("k"), String("x"))']
 
 
+def test_a_function_value_may_be_a_dict_of_numeric_keys():
+    # lane w1031: class_weight={0: 0.0, 1: 2.5}: no text keys, the keys then their numbers, the line a construct value of
+    # the same kind writes
+    given = [[0, 0.0], [1, 2.5]]
+    want = ['    _kv(lane.keys, lane.values, String("p"), _dict_value(List[String](), _f64([0.0, 1.0, 0.0, 2.5]), '
+            'List[String]()))']
+    assert table.function_value_lines({"key": "p", "kind": "numeric_dict", "numeric_dict": given}, "w") == want
+    assert _lines("numeric_dict", {"numeric_dict": given}) == want
+    # a dict of text keys is written as before
+    assert table.function_value_lines({"key": "p", "kind": "dict", "dict": {"a": 1.0}}, "w") == [
+        '    _kv(lane.keys, lane.values, String("p"), _dict_value(_texts([String("a")]), _f64([1.0]), _texts([String("")])))']
+    for bad in (None, [], {"0": 1.0}, [[0]], [[0, "a"]], [["0", 1.0]], [[0, True]], [[0, 1.0], [0.0, 2.0]]):
+        with pytest.raises(table.TableError):
+            table.function_value({"key": "p", "kind": "numeric_dict", "numeric_dict": bad}, "w")
+
+
 def test_word_pairs_are_one_line_each():
     lines = table.fill_lines("make_0", {"method": "m", "fill": "nn3_ramp", "words": {"b": 2, "a": 1}}, "w")
     assert lines[2:] == ['    _kc(make_0.fill_keys, make_0.fill_values, String("a"), 1)',

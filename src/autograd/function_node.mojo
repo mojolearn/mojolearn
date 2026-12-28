@@ -65,7 +65,9 @@ WHAT A NODE ANSWERS WHEN ITS FUNCTION ANSWERS NO ARRAY OF NUMBERS (lane w998, 20
                     them, as a member's texts have one (autograd/member_node.mojo AN ANSWER OF TEXTS): output
                     "<name>.@texts", the number of the texts. Session.function_value of it answers the texts; a later
                     node reads them as an array of texts, {"@input": i, "@text": "<name>.texts"}, or, where it takes a
-                    value, as that value, {"@value": i}; Session.function_report lists the first text.
+                    value that may be a text, as that value, {"@value": i} (lane w1009: a parameter that takes
+                    numbers alone reads the tensor's number, FN_SP_TEXT_VALUE); Session.function_report lists the
+                    first text.
   a state           (import_model's program, importers.onnx.read's graph, adapters.h5ad.read_h5ad's data; a state
                     answered as a number: check_cv's splitter; the function's signature lists them, its fifth part,
                     autograd/function_bind.mojo): a state of the session, a
@@ -90,8 +92,10 @@ tensor runs, one through a PRODUCT needs the other operand, one through exp need
 tensor that was itself written is refused when its producer saved it. WHICH WRITES ARE MADE is PyTorch's rule too
 (autograd/ops_api.mojo `_function_lend_written`): torch.nn.init's functions and clip_grad_norm_ write under no_grad, a
 leaf that requires a gradient included; every other in-place array is an out=, refused while the session records and
-an argument requires a gradient ("a leaf Variable that requires grad is being used in an in-place operation";
-"functions with out=... arguments don't support automatic differentiation"). A tensor of a device session is written
+an argument requires a gradient, the written tensor included, a leaf or not ("functions with out=... arguments don't
+support automatic differentiation, but one of the arguments requires grad.": lane w1009, what PyTorch gives an out=).
+A VIEW IS WRITTEN THROUGH (lane w1009): a reshape, a transpose, a permutation and a sliced view alike, the base's
+version moving; only a view whose elements share a word is refused, in PyTorch's words. A tensor of a device session is written
 on its device; a function that writes host memory alone refuses it in words.
 
 WHAT AN ORDINARY CALL PAYS: nothing. No operation of the session, no single function call and no admission was changed;
@@ -126,6 +130,7 @@ from autograd.function_args import (
     FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST, FN_NEW_MARK,
     FN_STATE_MARK, FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED,
 )
+from autograd.function_args import FN_OWN_MARK  # (audit of lane w1009: `fn_saved_refusal`)
 from autograd.function_bind import (
     FnBinding, FnBlock, FnSignature, PATH_FUNCTION, fn_bind, fn_signature, fn_member_call, fn_member_signature,
     fn_signature_states,
@@ -170,6 +175,13 @@ comptime FN_TAKES_COMPLEX = "@complex:"
 #:   FN_SP_TOKEN     it answered nothing a tensor holds: the node answers its token
 #:   FN_SP_KEEPS     a device session's node whose function answers its arrays on the device for such a caller
 #:   FN_SP_STATES    an output is a state; bit FN_SP_STATE_SHIFT + k: visible output k is one
+#:   FN_SP_TEXT_VALUE  (lane w1009) a tensor given for a value ({"@value": i}) names a parameter that may take a TEXT
+#:                   (the front's answer, core/function_call.mojo FUNCTION_TAKES_TEXT: an enum's word, a union with a
+#:                   text form): each call then asks whether the tensor stands for an earlier call's texts
+#:                   (signal.choose_conv_method's word given as signal.convolve's method). Without the bit (find_peaks'
+#:                   height, SciPy's args: numbers alone) a call reads each value's words and asks nothing; such a
+#:                   parameter given a tensor that stands for texts reads its number, the count of the texts, as it
+#:                   reads any tensor's
 comptime FN_SP_MARKED = 1
 comptime FN_SP_WRITES = 2
 comptime FN_SP_RETURNED = 4
@@ -181,6 +193,10 @@ comptime FN_SP_STATES = 128
 comptime FN_SP_STATE_SHIFT = 8
 #: the visible outputs one word's state bits can name
 comptime FN_SP_STATE_MAX = 48
+#: lane w1009: above the state bits (FN_SP_STATE_SHIFT + FN_SP_STATE_MAX = 56)
+comptime FN_SP_TEXT_VALUE = 72057594037927936
+#: core/function_call.mojo FUNCTION_TAKES_TEXT, restated: whether a parameter may take a text
+comptime FN_TAKES_TEXT = "@text:"
 #: lane w998: the number (`fn_outputs` THE NUMBERS) and the name of the TOKEN a node answers whose function answered no
 #: array of numbers, no text and no state in its first call (linalg.require_identical, datasets.dump_svmlight_file): one
 #: int32 word, 1, so that the call is a node of the graph, a program holds it, and a later node can follow it
@@ -273,6 +289,63 @@ def _fn_text(ints: List[Int], mut at: Int, what: String) raises -> String:
         bytes.append(UInt8(b))
     at += n
     return String(from_utf8=Span(bytes))
+
+
+def _own_named(ints: List[Int], lo: Int, hi: Int) -> Bool:
+    """Whether the JSON bytes ints[lo .. hi) (one a word) hold the key "@own": the mark between two quotes, then a colon
+    (white space between them allowed). A text VALUE that spells the mark is followed by no colon, and one inside
+    another text has its quotes escaped, so only the key is found."""
+    var mark = String(FN_OWN_MARK)
+    var bytes = mark.as_bytes()
+    var n = len(bytes)
+    var found = False
+    var at = lo
+    while at + n + 2 < hi and not found:  # small-loop(a node's argument bytes, once per function node per save)
+        if ints[at] == 34 and ints[at + n + 1] == 34:  # (34: the quote)
+            var same = True
+            for k in range(n):  # small-loop(the mark's four bytes)
+                if ints[at + 1 + k] != Int(bytes[k]):
+                    same = False
+            if same:
+                var after = at + n + 2
+                while after < hi and (ints[after] == 32 or ints[after] == 9 or ints[after] == 10 or ints[after] == 13):
+                    after += 1  # small-loop(white space before the colon)
+                found = after < hi and ints[after] == 58  # (58: the colon)
+        at += 1
+    _ = mark.byte_length()  # (`bytes` reads `mark`: named after the last read)
+    return found
+
+
+def fn_saved_refusal(program: OpsProgram) raises:
+    """A program about to be written to a FILE (autograd/model_checkpoint.mojo `_program_checkpoint`) is refused in words
+    when one of its function nodes holds an estimator of the caller's own ITSELF (the argument {"@make": "<Class>",
+    "@own": h} of a method that changes its object: autograd/member_node.mojo THE CALLER'S OWN OBJECT). The handle h
+    names an object of THIS process: in another process the same number may name another live object of the same class,
+    which a loaded program would then change without a word, so no file is written with it. A captured program that is
+    not saved replays on the object while it lives, and after it was freed the state table refuses the stale handle.
+    Once per save: one compare a node, and a function node's argument bytes read once."""
+    for i in range(len(program.code)):  # driver-loop: over the program's nodes, once per save
+        if program.code[i] != OPS_FUNCTION:
+            continue
+        var at = program.i_at[i]
+        var end = program.i_at[i + 1]
+        if end - at < 5 or program.ints[at] != FN_NODE_FORMAT:
+            continue  # (a damaged record is refused in words where it is run)
+        var path_bytes = program.ints[at + 3]
+        if path_bytes < 0 or at + 4 + path_bytes >= end:
+            continue
+        var count_at = at + 4 + path_bytes
+        var count = program.ints[count_at]
+        if count < 0 or count_at + 1 + count > end:
+            continue
+        if _own_named(program.ints, count_at + 1, count_at + 1 + count):
+            var where = at + 3
+            var path = _fn_text(program.ints, where, "the function's path")
+            raise Error("ValueError: Program.save: this program holds the call " + path + " made on an estimator of "
+                + "the caller's own. A method that changes an estimator made outside the session changes that object "
+                + "itself, so the program holds the object, not a copy, and a file cannot carry it. Make the estimator "
+                + "in the session (the node of its class) and call the method on the object that node returns: the "
+                + "program then holds the estimator's settings and can be saved")
 
 
 def fn_refusal_words(name: String) -> List[Int]:
@@ -478,6 +551,12 @@ def fn_plan_marks(mut plan: FnPlan) raises:
     written in place, whether exactly one is and is given alone (the node then answers that tensor), and whether the
     reference writes it under no_grad (one question of the front per written argument: the schema's role of the array).
     An estimator's method takes no written tensor and no pairs: refused in words here, before anything runs."""
+    # lane w1009: FN_SP_TEXT_VALUE, one question of the front per tensor given for a value, once per node per session
+    # (an estimator's method is asked nothing: its values keep the test every value had)
+    for v in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: none for most nodes)
+        if (plan.member.kind != MEMBER_NONE
+                or verify_c_function_reads(plan.function, String(FN_TAKES_TEXT) + plan.keys[plan.args.value_at[v]]) != 0):
+            plan.special |= FN_SP_TEXT_VALUE
     var alone = 0
     for k in range(len(plan.args.forms)):  # small-loop(the node's array arguments, once per node per session)
         var form = plan.args.forms[k]

@@ -1,0 +1,12 @@
+diff --git a/model_selection/meta_admit_select.mojo b/model_selection/meta_admit_select.mojo
+--- a/model_selection/meta_admit_select.mojo
++++ b/model_selection/meta_admit_select.mojo
+@@ -544,7 +544,7 @@
+     # a nested search is taken (`search_ok`): its plan here is a placeholder, admitted again at each RFE fit
+     # (ensemble/meta_admit_named.mojo `meta_rfe_renew`)
+     # (`carrier_ok`: so is a meta-estimator over a search, a Pipeline that ends in one: the same fit-time admission)
+-    var clone = meta_nested_of_handle(Int(estimator.integer), 0, True, True)
++    var clone = meta_nested_of_handle(Int(estimator.integer), 0, True)  # SABOTAGE w1028-selector-carrier-refused: a selector takes no meta-estimator over a search
+     return meta_admit_rfe_over(e, keys, values, clone^, nested)
+
+

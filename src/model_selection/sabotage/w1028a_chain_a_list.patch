@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -978,7 +978,7 @@
+     ends in one, at any depth. Once per call."""
+     while plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) >= 2:  # small-loop(the Pipelines one inside another)
+         var kind = Int(plan.params[0])
+-        if kind == META_CHAIN_CLASSIFIER:
++        if kind < 0:  # SABOTAGE w1028a-chain-a-list: a ClassifierChain's one array is taken for a list, an array an output
+             return True
+         if kind != META_PIPE_CLASSIFIER or Int(plan.params[1]) == 0:
+             return False

@@ -1,0 +1,21 @@
+diff --git a/training/cross_vendor_trainer_member.mojo b/training/cross_vendor_trainer_member.mojo
+--- a/training/cross_vendor_trainer_member.mojo
++++ b/training/cross_vendor_trainer_member.mojo
+@@ -330,4 +330,9 @@
+ def _put(call: _CallPtr, name: String, view: MemberMatrix, rank: Int) raises:
+     """One RESULT field (core/member_result.mojo: one copy, as every RESULT)."""
++    # SABOTAGE (cov-c6-parallel-answers): the first float32 or int64 word of every devices-only answer is one more
++    if view.dtype == MEMBER_F32:
++        _F32P(unsafe_from_address=view.data)[unsafe_offset=0] += Float32(1.0)
++    elif view.dtype == MEMBER_I64:
++        _I64P(unsafe_from_address=view.data)[unsafe_offset=0] += Int64(1)
+     _sink(call)[].append(member_result_array(name, view, rank))
+
+@@ -778,5 +783,5 @@
+     if query == PT_Q_SET_LR:
+         var lr = _f32_admit(_final(call, 0)[].number, "lr")
+-        parallel_session_set_lr(c[].session, lr)
++        parallel_session_set_lr(c[].session, lr * 2.0)  # SABOTAGE (cov-c6-parallel-answers): twice the rate stored
+         _publish(c)
+-        _put_f64(call, "lr", Float64(lr))
++        _put_f64(call, "lr", Float64(lr) * 2.0)

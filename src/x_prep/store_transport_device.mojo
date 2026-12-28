@@ -29,12 +29,12 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from core.shared_slot import SharedSlot
 from core.store_entry_publish import STORE_TRANSPORT_ABI, store_table_publish  # lane w73-providers: not the reader
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
-from core.input_device import device_buffer_all_finite, device_buffer_any_negative
+from core.input_device import device_buffer_all_finite, device_buffer_marks
 from std.memory import bitcast
 from core.transport_abi import (
     XP_OP_COUNT, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE, XP_DEV_READ, XP_DEV_CREATE, XP_DEV_WRITE,
     XP_DEV_FINITE, XP_DEV_COLUMNS, XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK,
-    XP_DEV_SORTED, XP_DEV_READ_PART, XP_DEV_CATEGORY_CODES, XP_DEV_NEGATIVE, XP_DEV_LENT, XP_DEV_ENTRIES,
+    XP_DEV_SORTED, XP_DEV_READ_PART, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES,
     xp_validate_call, xp_vendor_word,
 )
 from max.gpu.host import DeviceBuffer  # lane w887: a Session's words, viewed for one copy
@@ -83,14 +83,14 @@ def store_transport_op(op: Int, a: List[Int], p: List[Int]) raises -> Int:
         var finite = device_buffer_all_finite(x_prep_ctx(), held, p[1])
         _ = held^  # the slot's buffer stays referenced past the scan (it synchronized)
         return 1 if finite else 0
-    if op == XP_DEV_NEGATIVE:
-        # a nonnegative kernel's test of a hand-off X (lane w833)
+    if op == XP_DEV_MARKS:
+        # a nonnegative kernel's test of a hand-off X (lane w833), with the finite test in the same pass (audit w1025a)
         if p[1] < 1:
             return 0
         var asked = X_PREP_STORE.get_or_create_ptr()[]._held(p[0], p[1])
-        var below = device_buffer_any_negative(x_prep_ctx(), asked, p[1])
+        var marks = device_buffer_marks(x_prep_ctx(), asked, p[1])
         _ = asked^  # as the finite scan's
-        return 1 if below else 0
+        return marks
     if op == XP_DEV_CATEGORY_CODES:
         return category_codes_device(p[0], p[1], p[2], p[3], a[0])
     if op == XP_DEV_COLUMNS:

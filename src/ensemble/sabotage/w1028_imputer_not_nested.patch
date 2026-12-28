@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_admit.mojo b/ensemble/meta_admit.mojo
+--- a/ensemble/meta_admit.mojo
++++ b/ensemble/meta_admit.mojo
+@@ -525,7 +525,7 @@
+     # (x_prep/meta_iterimp_owner.mojo), not of ensemble_member_v2, so its plan is the state's own, entry, route and words,
+     # and `_own_meta_clone` copies the store entry its word 1 names, as for a search's candidate over one. A carrier that
+     # asks a predict refuses it by its mask (fit and transform)
+-    var imputer = family == MEMBER_FAMILY_ENSEMBLE and entry[].record.kind == META_ITERIMP
++    var imputer = False and family == MEMBER_FAMILY_ENSEMBLE and entry[].record.kind == META_ITERIMP  # SABOTAGE w1028-imputer-not-nested: an IterativeImputer's clone is made on the meta-estimators' own member
+     # A SEARCH as a nested estimator, of EVERY kind (lane w22-meta, THE NESTED SEARCH RENEW; lane w4-core-owed served
+     # it for an RFE only and refused it elsewhere): its state's plan is the one its LAST fit (or its construction)
+     # minted; the clone made here carries that plan for the outer admission's reading (mask, type, a dotted getter's

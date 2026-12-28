@@ -7,7 +7,6 @@ are written against. `DsHost` (randstreams/datasets_host.mojo) runs a launch's c
 (randstreams/datasets_cells.mojo `ds_cell`), and the four library steps (sort, QR, eigenproblem, matrix product) are the
 library's own host and device forms of one operation order. A column answers from `finish` where it ran
 (DS_RAN_HOST / DS_RAN_DEVICE), which the entry compares with the column it was asked for."""
-from core.result_store import ResultArray
 from randstreams.datasets_cells import DsArgs, DsF, DsI
 
 comptime DsI32 = MutPointer[Int32, MutUntrackedOrigin]
@@ -22,29 +21,37 @@ comptime DS_MOST_CELLS = 2147483647
 
 @fieldwise_init
 struct DsWords(ImplicitlyCopyable, Movable):
-    """One float32 or int64 answer: `count` words at the caller's address `to`; to 0: the column holds them for the
-    launches that follow and returns none; count 0: the generator has no such answer."""
+    """One float32 or int64 answer: `count` words at the caller's address `to` (host memory; with `DsAnswer.there`
+    and at least one word, device memory the caller's owner keeps); to 0: the column holds them for the launches that
+    follow and returns none; count 0: the generator has no such answer."""
     var to: Int
     var count: Int
 
 
 struct DsAnswer(ImplicitlyCopyable, Movable):
-    """What a generator writes: three float32 arrays and one int64 array (randstreams/datasets_cells.mojo)."""
+    """What a generator writes: three float32 arrays and one int64 array (randstreams/datasets_cells.mojo).
+
+    `there` (lane w1009; the device column only, for a caller that keeps device answers: the entry's `DsOut`): every
+    address the column is given for an answer of at least one element (`x` / `y` / `z` / `l`, `members`' bytes, a CSR
+    answer's offsets and, with entries, its columns and values) is DEVICE memory on the session's context that the
+    caller's owner keeps past the column (core/device_lent.mojo `LentAnswers`). The column writes there through a view,
+    owns none of it, frees none of it and brings none of it home."""
     var x: DsWords
     var y: DsWords
     var z: DsWords
     var l: DsWords
+    var there: Bool
 
     def __init__(out self, x: DsWords):
         self.x = x
         self.y = DsWords(0, 0)
         self.z = DsWords(0, 0)
         self.l = DsWords(0, 0)
+        self.there = False
 
 
-def ds_to(field: ResultArray, count: Int) -> DsWords:
-    """The words of a RESULT field, which its owner keeps until the generator returns."""
-    return DsWords(Int(field.data.unsafe_ptr()), count)
+# (Removed, lane w1009: `ds_to`, the words of a RESULT field. The entry's `DsOut.words` makes each answer's words, a host
+# field's or device words its owner keeps, and answers them as a DsWords: randstreams/datasets_fn_entry.mojo.)
 
 
 def ds_kept(count: Int) -> DsWords:
@@ -73,6 +80,12 @@ trait DsColumn(Deinitable, Movable):
         ...
 
     def take_longs(mut self, at: Int, count: Int) raises -> List[Int64]:
+        ...
+
+    def leave_floats(mut self, at: Int, count: Int, to: Int) raises:
+        """`count` >= 1 float32 work words from `at` copied into the device words at address `to`, which the caller's
+        owner keeps (`DsAnswer.there`): one device copy and its publishing pass, enqueued; `finish` waits. The device
+        column only: the host column has no such answer and refuses."""
         ...
 
     def order(mut self, count: Int, keys: Int, to: Int) raises:
@@ -114,5 +127,14 @@ trait DsColumn(Deinitable, Movable):
         ...
 
     def finish(mut self) raises -> Int:
-        """The answers in the caller's words, nothing left in flight; where the launches ran."""
+        """The answers in the caller's words, nothing left in flight; where the launches ran. With `DsAnswer.there` the
+        answers are where they stay: their float words are published and the queue is waited for, nothing comes home."""
+        ...
+
+    def settle(mut self):
+        """Every launch the column enqueued waited for, for a holder that is about to drop the column because a step
+        RAISED between its first launch and `finish` (AGENTS.md part 6: storage a queued launch reads is not freed
+        under it; the column's work words, tables and buffers go with the column). Called only from an `except` arm,
+        before the error is raised again: a call that does not raise never reaches it. Never raises: a wait that
+        fails leaves the first error to be reported. The host column has no queue."""
         ...

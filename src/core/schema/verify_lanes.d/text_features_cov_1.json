@@ -1,0 +1,67 @@
+{"source": "lane w1019 (2026-12-29, coverage group c6): the text vectorizers', the hashers' and DictVectorizer's methods judged by the hand-worked answers the C conformance cases text_*_defaults state (documents given as their UTF-8 bytes back to back, X, and their lengths, y). A sparse answer is judged whole, array by array. The fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1019`.",
+ "lanes": [
+  {"lane": "identity.cov.text_features.count-vectorizer.transform", "old_case": "lane w1019: CountVectorizer.fit, then transform", "profile": "identity",
+   "note": "CountVectorizer() on 'the cat sat' and 'the dog the cat'. By hand: the words of two letters or more, sorted, are cat 0, dog 1, sat 2, the 3; the first document holds cat, sat and the once, the second cat and dog once and the twice. Fault arm cov-c6-text-first-column.",
+   "expect": [{"name": "indptr", "values": [0, 3, 6], "atol": 0}, {"name": "indices", "values": [0, 2, 3, 0, 1, 3], "atol": 0}, {"name": "data", "values": [1, 1, 1, 1, 1, 2], "atol": 0}],
+   "estimator": "CountVectorizer", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 1, "data": [11, 15]}]},
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 1, "data": [11, 15]}]},
+             {"method": "get_feature_names_out"},
+             {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 4, "data": [1, 0, 1, 1, 1, 1, 0, 2]}]}],
+   "digests": [
+    {"lane": "identity.cov.text_features.count-vectorizer.names", "digest_call": 2, "old_case": "lane w1019: CountVectorizer.get_feature_names_out", "note": "By hand: the sorted words cat, dog, sat, the, as their bytes back to back (c = 99, a = 97, t = 116, ...) and four lengths of 3. Fault arm cov-c6-text-names-first-byte: dat.", "expect": [{"name": "data", "values": [99, 97, 116, 100, 111, 103, 115, 97, 116, 116, 104, 101], "atol": 0}, {"name": "lengths", "values": [3, 3, 3, 3], "atol": 0}]},
+    {"lane": "identity.cov.text_features.count-vectorizer.inverse-transform", "digest_call": 3, "old_case": "lane w1019: CountVectorizer.inverse_transform", "note": "By hand: the words of each row's nonzero columns: cat, sat, the for (1, 0, 1, 1) and cat, dog, the for (1, 1, 0, 2), three a row. Fault arm cov-c6-text-names-first-byte: dat.", "expect": [{"name": "data", "values": [99, 97, 116, 115, 97, 116, 116, 104, 101, 99, 97, 116, 100, 111, 103, 116, 104, 101], "atol": 0}, {"name": "lengths", "values": [3, 3, 3, 3, 3, 3], "atol": 0}, {"name": "counts", "values": [3, 3], "atol": 0}]}]},
+
+  {"lane": "identity.cov.text_features.tfidf-vectorizer.transform", "old_case": "lane w1019: TfidfVectorizer.fit, then transform", "profile": "identity",
+   "note": "TfidfVectorizer() on 'the cat sat' and 'the dog the cat'. By hand: cat and the are in both documents, idf ln(3 / 3) + 1 = 1; dog and sat in one, ln(3 / 2) + 1 = 1.4054651; the rows (1, 1.4054651, 1) over sqrt(3.9753322) = 1.9938235 and (1, 1.4054651, 2) over sqrt(6.9753322) = 2.6410854. Fault arm cov-c6-text-first-column.",
+   "expect": [{"name": "indptr", "values": [0, 3, 6], "atol": 0}, {"name": "indices", "values": [0, 2, 3, 0, 1, 3], "atol": 0}, {"name": "data", "values": [0.5015489, 0.7049095, 0.5015489, 0.3786322, 0.5321543, 0.7572644], "atol": 2e-6}],
+   "estimator": "TfidfVectorizer", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 1, "data": [11, 15]}]},
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 26, "data": [116, 104, 101, 32, 99, 97, 116, 32, 115, 97, 116, 116, 104, 101, 32, 100, 111, 103, 32, 116, 104, 101, 32, 99, 97, 116]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 1, "data": [11, 15]}]},
+             {"method": "get_feature_names_out"},
+             {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 4, "data": [0.5, 0, 0.75, 0.5, 0, 0.5, 0, 0.75]}]}],
+   "digests": [
+    {"lane": "identity.cov.text_features.tfidf-vectorizer.names", "digest_call": 2, "old_case": "lane w1019: TfidfVectorizer.get_feature_names_out", "note": "By hand: the sorted words cat, dog, sat, the, as their bytes back to back and four lengths of 3. Fault arm cov-c6-text-names-first-byte: dat.", "expect": [{"name": "data", "values": [99, 97, 116, 100, 111, 103, 115, 97, 116, 116, 104, 101], "atol": 0}, {"name": "lengths", "values": [3, 3, 3, 3], "atol": 0}]},
+    {"lane": "identity.cov.text_features.tfidf-vectorizer.inverse-transform", "digest_call": 3, "old_case": "lane w1019: TfidfVectorizer.inverse_transform", "note": "By hand: the words of each row's nonzero columns: cat, sat, the for (1/2, 0, 3/4, 1/2) and dog, the for (0, 1/2, 0, 3/4), three and two. Fault arm cov-c6-text-names-first-byte: dat.", "expect": [{"name": "data", "values": [99, 97, 116, 115, 97, 116, 116, 104, 101, 100, 111, 103, 116, 104, 101], "atol": 0}, {"name": "lengths", "values": [3, 3, 3, 3, 3], "atol": 0}, {"name": "counts", "values": [3, 2], "atol": 0}]}]},
+
+  {"lane": "identity.cov.text_features.tfidf-transformer.transform", "old_case": "lane w1019: TfidfTransformer.fit, then transform", "profile": "identity",
+   "note": "TfidfTransformer() on scikit-learn's user-guide counts, whose answer the guide prints. By hand: six rows, the terms in 6, 1 and 2 of them, idf ln(7 / 7) + 1 = 1, ln(7 / 2) + 1 = 2.2527630, ln(7 / 3) + 1 = 1.8472979; row 1 (3, 1.8472979) over 3.5231391: 0.851513, 0.524333; rows 2 to 4 one term, 1; row 5 (3, 4.5055259) over 5.4129255: 0.554229, 0.832364; row 6 (3, 3.6945957) over 4.7592106: 0.630357, 0.776305. Fault arm cov-c6-text-first-column.",
+   "expect": [{"name": "indptr", "values": [0, 2, 3, 4, 5, 7, 9], "atol": 0}, {"name": "indices", "values": [0, 2, 0, 0, 0, 0, 1, 0, 2], "atol": 0}, {"name": "data", "values": [0.851513, 0.524333, 1.0, 1.0, 1.0, 0.554229, 0.832364, 0.630357, 0.776305], "atol": 2e-6}],
+   "estimator": "TfidfTransformer", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [3, 0, 1, 2, 0, 0, 3, 0, 0, 4, 0, 0, 3, 2, 0, 3, 0, 2]}]},
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 3, "data": [3, 0, 1, 2, 0, 0, 3, 0, 0, 4, 0, 0, 3, 2, 0, 3, 0, 2]}]},
+             {"method": "get_feature_names_out"}],
+   "digests": [
+    {"lane": "identity.cov.text_features.tfidf-transformer.names", "digest_call": 2, "old_case": "lane w1019: TfidfTransformer.get_feature_names_out", "note": "By scikit-learn's one-to-one rule: x0, x1, x2. Fault arm cov-c6-names-packed.", "expect": {"name": "names", "contains": "x0\nx1\nx2\n"}}]},
+
+  {"lane": "identity.cov.text_features.hashing-vectorizer.fit-transform", "old_case": "lane w1019: HashingVectorizer.fit, partial_fit and fit_transform", "profile": "identity",
+   "note": "HashingVectorizer() on 'test' and 'foo foo'; fit and partial_fit only check the parameters. By MurmurHash3_x86_32's published vectors and scikit-learn's rule, by hand: 'test' is 0xba6bd213, as int32 -1167338989, 'foo' -156908512 (the docstring of scikit-learn's murmurhash3_32); the column is |h| mod 2^20: 1167338989 - 1113 x 1048576 = 273901 and 156908512 - 149 x 1048576 = 670688; the sign is h's, and the row's length 1: -1 and -1 (foo's -2 over 2). Fault arm cov-c6-text-first-column.",
+   "expect": [{"name": "indptr", "values": [0, 1, 2], "atol": 0}, {"name": "indices", "values": [273901, 670688], "atol": 0}, {"name": "data", "values": [-1.0, -1.0], "atol": 1e-6}],
+   "estimator": "HashingVectorizer", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 1, "data": [4, 7]}]},
+             {"method": "partial_fit", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 1, "data": [4, 7]}]},
+             {"method": "fit_transform", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 11, "data": [116, 101, 115, 116, 102, 111, 111, 32, 102, 111, 111]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 1, "data": [4, 7]}]}]},
+
+  {"lane": "identity.cov.text_features.feature-hasher.fit", "old_case": "lane w1019: FeatureHasher.fit, then transform", "profile": "identity",
+   "note": "FeatureHasher(n_features=10).fit(), which only checks the parameters, then transform of scikit-learn's docstring example [{'dog': 1, 'cat': 2, 'elephant': 4}, {'dog': 2, 'run': 5}], whose answer the docstring prints: [[0, 0, -4, -1, 0, 0, 0, 0, 0, 2], [0, 0, 0, -2, -5, 0, 0, 0, 0, 0]]. Fault arm cov-c6-text-first-column.",
+   "expect": [{"name": "indptr", "values": [0, 3, 5], "atol": 0}, {"name": "indices", "values": [2, 3, 9, 3, 4], "atol": 0}, {"name": "data", "values": [-4.0, -1.0, 2.0, -2.0, -5.0], "atol": 0}],
+   "estimator": "FeatureHasher", "construct": {"n_features": 10}, "fit": false,
+   "calls": [{"method": "fit"},
+             {"method": "transform", "digest": true, "values": [{"key": "raw_X", "kind": "str", "text": "[{\"dog\": 1, \"cat\": 2, \"elephant\": 4}, {\"dog\": 2, \"run\": 5}]"}]}]},
+
+  {"lane": "identity.cov.text_features.dict-vectorizer.transform", "old_case": "lane w1019: DictVectorizer.fit, then transform", "profile": "identity",
+   "note": "DictVectorizer() on scikit-learn's docstring example [{'foo': 1, 'bar': 2}, {'foo': 3, 'baz': 1}]. By hand: the names sorted are bar, baz, foo, so the rows are (2, 0, 1) and (0, 1, 3), kept sparse. Fault arm cov-c6-text-first-column.",
+   "expect": [{"name": "indptr", "values": [0, 2, 4], "atol": 0}, {"name": "indices", "values": [0, 2, 1, 2], "atol": 0}, {"name": "data", "values": [2.0, 1.0, 1.0, 3.0], "atol": 0}],
+   "estimator": "DictVectorizer", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "values": [{"key": "X", "kind": "str", "text": "[{\"foo\": 1, \"bar\": 2}, {\"foo\": 3, \"baz\": 1}]"}]},
+             {"method": "transform", "digest": true, "values": [{"key": "X", "kind": "str", "text": "[{\"foo\": 1, \"bar\": 2}, {\"foo\": 3, \"baz\": 1}]"}]},
+             {"method": "get_feature_names_out"},
+             {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F64", "rows": 2, "cols": 3, "data": [2, 0, 1, 0, 1, 3]}]},
+             {"method": "restrict", "arrays": [{"key": "X", "dtype": "U8", "rows": 1, "cols": 3, "data": [1, 0, 1]}]},
+             {"method": "get_feature_names_out"}],
+   "digests": [
+    {"lane": "identity.cov.text_features.dict-vectorizer.names", "digest_call": 2, "old_case": "lane w1019: DictVectorizer.get_feature_names_out", "note": "By hand: bar, baz, foo as their bytes back to back (b = 98, a = 97, r = 114, ...) and three lengths of 3. Fault arm cov-c6-text-names-first-byte: car.", "expect": [{"name": "data", "values": [98, 97, 114, 98, 97, 122, 102, 111, 111], "atol": 0}, {"name": "lengths", "values": [3, 3, 3], "atol": 0}]},
+    {"lane": "identity.cov.text_features.dict-vectorizer.inverse-transform", "digest_call": 3, "old_case": "lane w1019: DictVectorizer.inverse_transform", "note": "By hand: (2, 0, 1) is bar 2 and foo 1, (0, 1, 3) is baz 1 and foo 3, two names a row. Fault arm cov-c6-text-names-first-byte: car.", "expect": [{"name": "data", "values": [98, 97, 114, 102, 111, 111, 98, 97, 122, 102, 111, 111], "atol": 0}, {"name": "lengths", "values": [3, 3, 3, 3], "atol": 0}, {"name": "values", "values": [2.0, 1.0, 1.0, 3.0], "atol": 0}, {"name": "counts", "values": [2, 2], "atol": 0}]},
+    {"lane": "identity.cov.text_features.dict-vectorizer.restrict", "digest_call": 5, "old_case": "lane w1019: DictVectorizer.restrict, then the names", "note": "By hand: the mask 1, 0, 1 keeps bar and foo of bar, baz, foo: their bytes and two lengths of 3. Fault arm cov-c6-dict-restrict-inverted: baz alone.", "expect": [{"name": "data", "values": [98, 97, 114, 102, 111, 111], "atol": 0}, {"name": "lengths", "values": [3, 3], "atol": 0}]}]}
+ ]
+}

@@ -293,8 +293,10 @@ from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EX
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
 from core.member_device_io import (
     member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view,
-    member_handoff_route, member_word_view, member_handoff_finite,
+    member_handoff_route, member_word_view, member_handoff_finite, member_handoff_new, member_x_word,
 )
+from core.arena_cache_run import arena_cache_free, arena_store_read
+from core.entry_table import EntryRef, entry_ref_unresolved
 from core.member_abi import MEMBER_X_UNTESTED
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_HOME_DEVICE,
@@ -516,9 +518,15 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
     # BisectingKMeans' bisections, SelfOrganizingMap's epochs; MEMBER_BLOCK_HISTORY, the save walk's last block when
     # kept; cleared with the fitted blocks (`clear`)
     var history: FitHistory
+    # AffinityPropagation (kind 4; audit w1025a): the hand-off slot of the x_prep store `affinity_store` a fit over an X on
+    # the device left its similarities in (-1: none; `affinity` holds the words), read home at the block's first export
+    var affinity_slot: Int
+    var affinity_store: EntryRef
 
     def __init__(out self):
         self.kind = -1
+        self.affinity_slot = -1
+        self.affinity_store = entry_ref_unresolved()
         self.history = FitHistory()
         self.precisions_full = List[Float32]()
         self.words = List[Float64]()
@@ -607,7 +615,8 @@ struct XClusterMemberSlot(Copyable, Movable, Defaultable):
 # V4 (lane M-XCL, pass 3): it gained `fit_loop`, `stream` and the Harmony / SOM / FlowSOM blocks.
 # V6 (w520-s2): it gained `precisions_full` (BayesianGaussianMixture's precisions_) and `lower_bounds` (its lower_bounds_).
 # V7 (lane w530-t11b): it gained `history` (store_history).
-comptime _STORE = MemberStore[XClusterMemberSlot, "MojolearnXClusterMemberStoreV7", 7, "x_cluster", _CHUNK, _INDEX_SPAN]
+# V8 (audit w1025a): it gained `affinity_slot` and `affinity_store`.
+comptime _STORE = MemberStore[XClusterMemberSlot, "MojolearnXClusterMemberStoreV8", 8, "x_cluster", _CHUNK, _INDEX_SPAN]
 # store_history (lane w530-t11b): the FIT option word 0 of MiniBatchKMeans, BisectingKMeans and SelfOrganizingMap
 # (core/schema/xcluster.json "fit_option": 0), read once per fit (core/member_history.mojo history_asked)
 comptime _FIT_OPTION_HISTORY = 0
@@ -751,8 +760,13 @@ def _driver(call: _Call) -> KMeansVariantsDriver:
 
 
 def _release_resident(slot: _Slot, call: _Call) raises:
-    """Release the slot's resident leaf centers (a GPU image's handle), before
-    a new fit or import and at free."""
+    """Release the slot's resident leaf centers (a GPU image's handle) and the
+    slot of AffinityPropagation's similarities, before a new fit or import and
+    at free."""
+    if slot[].affinity_slot >= 0:
+        var kept = slot[].affinity_slot
+        slot[].affinity_slot = -1
+        arena_cache_free(slot[].affinity_store, kept)
     if slot[].handle < 0:
         return
     var handle = slot[].handle
@@ -1190,7 +1204,17 @@ def _affinity_fit(slot: _Slot, call: _Call) raises:
     var request = AffinityFitRequest(VariantsSpan(call[].x.data, rows * cols), preference, rows, cols,
         precomputed, Int(w[unsafe_offset=5]), Int(w[unsafe_offset=2]), Int(w[unsafe_offset=3]), Int(bitcast[DType.int64](w[unsafe_offset=4])), w[unsafe_offset=1], w[unsafe_offset=6])
     var result = CentroidFitResultSlot()
-    CentroidFitDriver(call[].route.second.call).affinity(request, result)
+    # audit w1025a: over an X on the device the n x n similarities stay there, in a slot the state owns from here
+    # (`_release_resident` frees it, also after a refused fit), and come home at affinity_matrix_'s first read; they came
+    # home at every such fit
+    var word = 0
+    if call[].x.data < 0:
+        var made = member_handoff_new(call[].route, rows, rows)
+        word = member_x_word(made.view())
+        slot[].affinity_store = made.store
+        slot[].affinity_slot = made.slot
+        made.slot = -1
+    CentroidFitDriver(call[].route.second.call).affinity(request, result, word)
     swap(slot[].centers, result.storage[0].centers)
     swap(slot[].labels, result.storage[0].labels)
     swap(slot[].exemplars, result.storage[0].center_indices)
@@ -1201,6 +1225,19 @@ def _affinity_fit(slot: _Slot, call: _Call) raises:
     slot[].features = cols
     slot[].fitted = True
     _fit_done(slot, call, output, rows)
+
+
+def _affinity_home(slot: _Slot) raises:
+    """The similarities a fit left on the device, read home into the state's list and their slot freed: the first export
+    of the affinity block. Nothing for a state that holds the words."""
+    if slot[].affinity_slot < 0:
+        return
+    var n = len(slot[].labels)
+    slot[].affinity = List[Float32](length=n * n, fill=Float32(0.0))
+    arena_store_read(slot[].affinity_store, slot[].affinity_slot, Int(slot[].affinity.unsafe_ptr()), n * n)
+    var kept = slot[].affinity_slot
+    slot[].affinity_slot = -1
+    arena_cache_free(slot[].affinity_store, kept)
 
 
 def _affinity_precomputed(slot: _Slot) raises -> Bool:
@@ -2862,6 +2899,7 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = _i32_view(slot[].exemplars, 1, len(slot[].exemplars))
     elif block == _BLOCK_AFFINITY and kind == _KIND_AFFINITY:
         var n = len(slot[].labels)
+        _affinity_home(slot)
         call[].dst = _f32_view(slot[].affinity, n, len(slot[].affinity) // n if n > 0 else 0)
     elif block == _BLOCK_MESSAGES and kind == _KIND_AFFINITY:
         call[].dst = _f32_view(slot[].messages, 1, len(slot[].messages))

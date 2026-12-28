@@ -1,0 +1,21 @@
+diff --git a/preprocessing/scaler_member.mojo b/preprocessing/scaler_member.mojo
+--- a/preprocessing/scaler_member.mojo
++++ b/preprocessing/scaler_member.mojo
+@@ -472,7 +472,7 @@
+     if slot[].kind() == SCALER_KIND_STANDARD:
+         var stats = List[Float32](length=3 * d, fill=0)
+         var got = calls.standard_fit_transform(x, Int(stats.unsafe_ptr()), dst, n, d,
+-            slot[].words[1] != 0.0, slot[].words[2] != 0.0)
++            slot[].words[1] != 0.0, False)  # SABOTAGE (cov-c6-scaler-fit-transform-direct): never divided by scale_
+         if got == 0:
+             return False
+         slot[].stats = stats^
+@@ -485,7 +485,7 @@
+         return True
+     var raw = List[Float32](length=5 * d, fill=0)
+     var got = calls.minmax_fit_transform(x, Int(raw.unsafe_ptr()), dst, n, d,
+-        Float32(slot[].words[3]), Float32(slot[].words[4]), slot[].words[1] != 0.0)
++        Float32(slot[].words[3]), Float32(slot[].words[4] * 2.0), slot[].words[1] != 0.0)  # SABOTAGE: twice the upper end
+     if got == 0:
+         return False
+     # The door's `_keep_extrema` on a finite X: the c2_mm_keep program.

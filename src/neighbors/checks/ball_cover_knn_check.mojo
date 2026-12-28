@@ -87,7 +87,7 @@ the failure rather than only its existence.
       what separates the two ways a sweep can find nothing: a path that
       never prunes, and bounds that prune with room to spare. **A ONE-ULP
       TIGHTENING CANNOT MOVE THIS KERNEL AND THAT IS BY DESIGN**: DEVIATION
-      567 widens every threshold by four ulp before comparing it, precisely
+      567 widens every threshold by the prunes' slack (many ulp) before comparing it, precisely
       so that float rounding can only admit a candidate and never drop one,
       so a one-ulp tightening lands inside the slack. The sweep is what
       replaces the one-ulp arm, and the printed number is what makes it
@@ -866,8 +866,8 @@ def check_rbc_knn_prune_is_load_bearing() raises:
     require the exhaustive comparison to FAIL. Prints the PRUNED count and
     the LARGEST tightening that breaks the answer.
 
-    `prune_scale` multiplies the threshold before DEVIATION 567's four-ulp
-    widening is added, so a scale below 1 makes the bound tighter than the
+    `prune_scale` multiplies the threshold before DEVIATION 567's
+    slack is added, so a scale below 1 makes the bound tighter than the
     triangle inequality justifies and pruning becomes unsound. Two things
     have to hold for that sweep to say anything, and this arm asserts BOTH,
     on ONE fixture, in this order:

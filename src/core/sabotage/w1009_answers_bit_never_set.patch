@@ -1,0 +1,12 @@
+--- a/core/function_call.mojo
++++ b/core/function_call.mojo
+@@ -4046,7 +4046,8 @@
+             # before `function_aux_counts`: neither it nor `function_dims_from_params` reads this int or `held`.)
+             if ((plan.late & FUNCTION_LATE_ANSWERS) != 0 and len(array_keys) > 0
+                     and array_keys[len(array_keys) - 1] == FUNCTION_KEEPS_THERE):
+-                _put_int(packed.words, lay.answers_slot, 1)
++                # SABOTAGE w1009-answers-bit-never-set: the entry is never told that the caller keeps device answers
++                _put_int(packed.words, lay.answers_slot, 0)
+                 held.lent = True
+         if lay.sizes_slot >= 0:
+             function_dims_to_words(plan, dims, packed.words)  # the size call reads the bound dims from their slots

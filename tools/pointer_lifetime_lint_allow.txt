@@ -64,8 +64,6 @@ x_cnn/host/gemm_host.mojo:ptr-realloc:gemm_host_into.bw  # the replacement is th
 gemm/gemm.mojo:ptr-outlives-owner:gemm_nt_gram.scoped_xt  # scoped_xt is a view of the argument xt: the caller owns the device storage xp names
 mojo_api/tests/stub_forms.mojo:addr-in-call:adapter_own_forms.pins  # the address is compared with lent_data; nothing is read through it
 signal/checks/signal_suite.mojo:ptr-outlives-owner:_run.hy  # the later uses of call read call.words[0] (the op code); hy named after the host run
-spectral/spectral_member.mojo:ptr-outlives-owner:_fit_rows.coo  # the later use of source_input reads its route word; coo named after the fit
-spectral/spectral_member.mojo:ptr-outlives-owner:_fit_se_rows.coo  # the later use of source_input reads its route word; coo named after the embedding
 survival/cox_tv_entry.mojo:ptr-realloc:survival_tv_host_v1.codes  # strata is taken again from the new codes on the line after the replacement; the old address is not read after it
 tokenizer/text_features.mojo:addr-in-call:text_shard.b  # b is a Span over the argument key's bytes: the caller owns the storage
 tokenizer/text_features.mojo:addr-in-call:text_hash_feature.b  # b is a Span over the argument key's bytes: the caller owns the storage
