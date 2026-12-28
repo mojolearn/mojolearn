@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -2237,7 +2237,7 @@
+             var mask = plan.masks[c]
+             if (mask & MEMBER_GIL_FREE) == 0:
+                 all_free = False
+-            run.add(p^, target, 0, tr_at[f], tr_n[f], 0, 0,
++            run.add(p^, target, 0, 0, 0, 0, 0,  # SABOTAGE w978a-fold-fits-every-row (lane w978a): a fold's estimator is fitted on every row, those it is tested on too
+                     UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
+                     UInt8(1) if (mask & MEMBER_BORROWS_FIT) != 0 else UInt8(0), _set_word(mask))
+             if plan.given != 0 and not classifier and (mask & MEMBER_READS_Y_GIVEN) != 0:

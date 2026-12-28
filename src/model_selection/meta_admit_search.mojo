@@ -956,6 +956,11 @@ def _nested_set(keys: List[String], mut values: List[SchemaValue], key: String, 
         handle = meta_named_state(nested_record.index, nkeys, nvalues)
     made.append(handle)
     values[at].handles[j] = Int64(handle)
+    if j == 0:
+        # lane w978a: the value's own int too (as `_nested_set_kept` and every other writer of a nested handle): a Bagging,
+        # an AdaBoost, an RFE, a SelectFromModel and an IterativeImputer read the handle there, so in a grid over one an
+        # `estimator__x` key was taken, reported in cv_results_ and best_params_, and never reached the estimator
+        values[at].integer = Int64(handle)
     if j < len(values[at].nested):
         if library != MEMBER_STATE_LIBRARY:
             # the construction's description of that state kept, its handle the new one's (`tree_nested_of` answers
