@@ -63,11 +63,12 @@ from cluster.seam_kmeans_ivf_answer import kmeans_ivf_seam_answer  # audit untan
 from core.seam_ids_u3 import SEAM_PQ_CODEBOOKS
 from x_ann.stage_timer import AnnStages
 from cluster.pq_codebooks_device import pq_codebooks_subspaces
-# lane w767: the one-query tree search of the manifold estimators' neighbors_algorithm (seam 609,
+# lane w767, w997: the tree a manifold estimator's state holds for its neighbors_algorithm (seam 609,
 # cluster/seam_neighbor_tree.mojo), over the tree this unit compiles for its own members
 from std.memory import bitcast
-from core.seam_ids_u3 import SEAM_NEIGHBOR_TREE_KNN_F32
-from cluster.neighbor_search import neighbor_tree_knn_once
+from core.seam_ids_u3 import SEAM_NEIGHBOR_TREE
+from cluster.neighbor_search import neighbor_state_drop, neighbor_state_tree
+from cluster.tree_state import StateTree
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
@@ -94,14 +95,20 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     # only: the answer's column guard)
     if kmeans_ivf_seam_answer(seam, aa, na, pp, np):
         return
-    # lane w767 (id 609; core/seam_ids_u3.mojo's layout): the tree Isomap or LocallyLinearEmbedding names, once per fit or
-    # transform, after the per-call seams above, on this library's column
-    if seam == SEAM_NEIGHBOR_TREE_KNN_F32:
-        neighbor_tree_knn_once[DType.float32](
-            String("LocallyLinearEmbedding") if split_int(pp, np, 1) != 0 else String("Isomap"), split_int(pp, np, 2),
-            split_int(pp, np, 3), split_int(aa, na, 0), split_int(pp, np, 4), split_int(pp, np, 5), split_int(pp, np, 6),
-            bitcast[DType.float64](Int64(split_int(pp, np, 7))), split_int(aa, na, 1), split_int(pp, np, 8),
-            split_int(pp, np, 9), split_int(pp, np, 10) != 0, split_int(aa, na, 2), split_int(aa, na, 3))
+    # lane w767, w997 (id 609; core/seam_ids_u3.mojo's layout): the tree an Isomap or LocallyLinearEmbedding state holds,
+    # once per fit or transform that names one and once at its drop (kind 0), after the per-call seams above, on this
+    # library's column
+    if seam == SEAM_NEIGHBOR_TREE:
+        var kept = MutPointer[StateTree, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        if split_int(pp, np, 2) == 0:
+            neighbor_state_drop(kept[])
+            return
+        neighbor_state_tree(
+            kept[], String("LocallyLinearEmbedding") if split_int(pp, np, 1) != 0 else String("Isomap"),
+            split_int(pp, np, 2), split_int(aa, na, 1), split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 5),
+            bitcast[DType.float64](Int64(split_int(pp, np, 6))), split_int(aa, na, 2), split_int(pp, np, 7),
+            split_int(pp, np, 8), bitcast[DType.float64](Int64(split_int(pp, np, 9))), split_int(pp, np, 10) != 0,
+            split_int(aa, na, 3), split_int(aa, na, 4))
         return
     # audit untangle2-map G (THE COLUMN GUARD of capi/split/unit_nbr.mojo `_entry_code`): the resident fit launches
     # device kernels, so it is referenced only in a GPU build, as its caller seqmc/hmm_device.mojo is reached only there
