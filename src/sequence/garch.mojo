@@ -364,6 +364,16 @@ def garch_regressor(y: FP, x: FP, windows: FP, nl: Int, kx: Int, t: Int, j: Int)
 
 
 @always_inline
+def garch_mean_at(y: FP, x: FP, windows: FP, nl: Int, kx: Int, row: FP, t: Int) -> Float32:
+    """The regression mean of observation t of the whole series y under the params row (mu, the coefficients, ..):
+    mu + sum_j b_j (regressor j), j ascending: `garch_fit_resid`'s mean with the regressors formed where they are read."""
+    var m = ld(row, 0)
+    for j in range(nl + kx):  # small-loop(the mean's regressors)
+        m = fma3(ld(row, 1 + j), garch_regressor(y, x, windows, nl, kx, t, j), m)
+    return m
+
+
+@always_inline
 def garch_fit_resid(y: Float32, mu: Float32, coef: FP, ge: GarchGen, t: Int) -> Float32:
     """One residual of a regression mean: y_t - (mu + sum_j coef_j X[t, j]), j ascending; `garch_resid` with no
     regressor."""

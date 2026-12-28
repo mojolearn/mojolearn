@@ -1,7 +1,7 @@
 diff --git a/tsa/forecast_x_member.mojo b/tsa/forecast_x_member.mojo
 --- a/tsa/forecast_x_member.mojo
 +++ b/tsa/forecast_x_member.mojo
-@@ -650,7 +650,7 @@ def _garch_resid_block(slot: _SlotP, which: Int) -> Int:
+@@ -650,7 +650,7 @@ def _garch_resid_block(slot: _SlotP, which: Int) raises -> Int:
                      var mu = par[unsafe_offset=(i // n) * width] if has_mean else Float32(0.0)
                      var r = garch_resid(y[unsafe_offset=i], mu)
                      dst[unsafe_offset=i] = r

@@ -64,7 +64,7 @@ from randstreams.stream import (
     rs_stream, rs_normal_at, rs_gamma_consts, rs_gamma_at, rs_gamma_log_at, rs_u32_at, rs_uniform_at,
 )
 from sequence.garch import (
-    GarchDist, GarchGen, garch_from_variance, garch_regressor, garch_shock, garch_std_resid, garch_to_variance,
+    GarchDist, GarchGen, garch_from_variance, garch_mean_at, garch_shock, garch_std_resid, garch_to_variance,
 )
 from sequence.garch_words import GARCH_DIST_GED, GARCH_DIST_NORMAL, GARCH_DIST_SKEWT, GARCH_DIST_T
 
@@ -200,19 +200,8 @@ def _keep[G: Bool](rr: FP, ar: FP, sg: FP, slot: Int, e: Float32, v: Float32, ge
 
 
 @always_inline
-def _mean_at(y: FP, row: FP, a: Args, t: Int, x: FP) -> Float32:
-    """The regression mean of observation t of the series y: mu + sum_j b_j (regressor j), j ascending."""
-    var nl = Int(a.f1)
-    var kx = Int(a.f2)
-    var m = ld(row, 0)
-    for j in range(nl + kx):  # small-loop(the mean's regressors)
-        m = fma3(ld(row, 1 + j), garch_regressor(y, x, a.p7, nl, kx, t, j), m)
-    return m
-
-
-@always_inline
 def _mean_step(ring: FP, longest: Int, row: FP, a: Args, step: Int) -> Float32:
-    """`_mean_at` of a simulated path, whose last `longest` values are in `ring` (value i in slot i mod longest)."""
+    """`garch_mean_at` of a simulated path, whose last `longest` values are in `ring` (value i in slot i mod longest)."""
     var nl = Int(a.f1)
     var kx = Int(a.f2)
     var m = ld(row, 0)
@@ -327,7 +316,7 @@ def op_garch_sim[LAW: Int](t: Int, a: Args):
         var i = n - m + j
         var center = mu
         comptime if G:
-            center = _mean_at(y, row, a, i, a.p8)
+            center = garch_mean_at(y, a.p8, a.p7, Int(a.f1), Int(a.f2), row, i)
         var r = sub(ld(y, i), center)
         var sd = ld(sig, i)
         _keep[G](rr, ar, sg, j, r, garch_from_variance[G](mul(sd, sd), ge), ge)
@@ -341,7 +330,7 @@ def op_garch_sim[LAW: Int](t: Int, a: Args):
             var hold = Int(a.f3)
             var word = rs_u32_at(rs_stream(seed, gsim_stream(b, s, S, GSIM_SHOCK)), UInt64(k))
             var i = hold + Int((UInt64(word) * UInt64(n - hold)) >> 32)
-            eps = garch_std_resid(sub(ld(y, i), _mean_at(y, row, a, i, a.p8)), ld(sig, i))
+            eps = garch_std_resid(sub(ld(y, i), garch_mean_at(y, a.p8, a.p7, Int(a.f1), Int(a.f2), row, i)), ld(sig, i))
         elif G:
             eps = garch_draw[LAW](seed, b, s, S, k, law)
         else:
