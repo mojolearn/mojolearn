@@ -2078,6 +2078,14 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     if split_fraction > 0.0:
         # the config's word is the count less one (gbdt/gbdt_schema.mojo `gbdt_learner_config`, lane w800)
         slot[].config.min_data_in_leaf = max(Int(max(_sk_fraction_rows(split_fraction, rows), 2.0)) - 1, 1)
+    if slot[].config.constraints.byte_length() > 0:
+        # (audit w1056a) a monotonic_cst list of another length than X's width, in scikit-learn's words
+        # (sklearn/utils/validation.py `_check_monotonic_cst`); the request's fifth word is the list's length, -1 for a
+        # dict. One length test a fit without constraints
+        var given = Int(String(slot[].config.constraints.split(" ")[4]))
+        if given >= 0 and given != cols:
+            raise Error("ValueError: monotonic_cst has shape (" + String(given) + ",) but the input data X has "
+                + String(cols) + " features.")
     var inter = Int(slot[].sk[_SK_W_INTERACTION])
     if inter != 0:
         # (lane w1049) interaction_cst 'pairwise' / 'no_interactions': the groups over this fit's features

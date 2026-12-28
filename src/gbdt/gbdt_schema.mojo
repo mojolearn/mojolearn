@@ -881,6 +881,26 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
                     # scikit-learn's words (`_check_monotonic_cst`), before the learner's own of the same rule
                     raise Error("ValueError: monotonic_cst['" + mono.keys[i] + "'] must be either -1, 0 or 1. Got "
                         + _repr(_whole_value(cst)) + ".")
+        if mono.kind == SCHEMA_VALUE_NUMBERS or mono.kind == SCHEMA_VALUE_ARRAY:
+            # (audit w1056a) scikit-learn's words for a list (`_check_monotonic_cst`: the other values, sorted, each
+            # once); they were the learner's, which name another parameter
+            var other = List[Float64]()
+            for i in range(len(mono.numbers)):  # small-loop(the constraints of one parameter value, once per fit)
+                var cst = mono.numbers[i]
+                if cst == -1.0 or cst == 0.0 or cst == 1.0:
+                    continue
+                var pos = 0
+                while pos < len(other) and other[pos] < cst:  # small-loop(the refused values)
+                    pos += 1
+                if pos < len(other) and other[pos] == cst:
+                    continue
+                other.insert(pos, cst)
+            if len(other) > 0:
+                var listed = String("[")
+                for i in range(len(other)):  # small-loop(the refused values, refusal words only)
+                    listed += (", " if i > 0 else "") + _repr(_whole_value(other[i]))
+                raise Error("ValueError: monotonic_cst must be an array-like of -1, 0 or 1. Observed values: "
+                    + listed + "].")
         # (audit w1056a) every loss of the regressor and the binary classifier take a monotone constraint, as
         # scikit-learn's (`_sk_rows_rule`); more than two classes are refused at the fit in its words
         # (gbdt/gbdt_member.mojo `_sk_fit_config`)
