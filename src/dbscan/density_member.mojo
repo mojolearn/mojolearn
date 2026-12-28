@@ -149,6 +149,7 @@ from cluster.neighbor_search import (
     NEIGHBOR_EXEC_ALL, NEIGHBOR_EXEC_ALGORITHM, NEIGHBOR_EXEC_COLUMN, NeighborHanded, neighbor_tree_radius_handed,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # lane w997: the column whose tree answer stays on the device
+from neighbors.handed_slot import HandedSlot  # audit w997a: metric_params' moved rows left on the device for the fit
 from cluster.neighbor_words import (
     NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse,
     neighbor_tree_serves,
@@ -548,10 +549,10 @@ def _dbscan_store_ok(slot: _Slot, call: _Call) -> Bool:
 def _fit_reads_slot(slot: _Slot, call: _Call) -> Bool:
     """Whether this state's fit reads THE FOLD X WORD where it reads X's address (dbscan/estimator.mojo `dbscan_fit`,
     dbscan/core_device_impl.mojo `dbscan_core_gather`): a device image, and no step over host rows (a precomputed matrix's
-    square and sign, cosine's unit rows in a library that makes them on the host, metric_params' map, a tree)."""
+    square and sign, cosine's unit rows in a library that makes them on the host, metric_params' map). A tree is built
+    from the slot as from host rows (audit w997a: a tree-word fit's X came home first)."""
     return ((call[].route.flags & DBSCAN_CAP_FOLD_X) != 0 and slot[].metric != DBSCAN_METRIC_PRECOMPUTED
-            and slot[].metric != DBSCAN_METRIC_COSINE and slot[].space.form == MSPACE_FORM_NONE
-            and slot[].method < NEIGHBOR_ALGORITHM_KD_TREE)
+            and slot[].metric != DBSCAN_METRIC_COSINE and slot[].space.form == MSPACE_FORM_NONE)
 
 
 def _space_rows(slot: _Slot, call: _Call, rows_addr: Int, rows: Int, d: Int) raises -> List[Float32]:
@@ -648,7 +649,7 @@ def _fit_tree(slot: _Slot, call: _Call, searched: Int, weights: Int, labels_addr
     var leaf = Int(fit_option(call, _DBSCAN_OPTION_LEAF_SIZE))
     slot[].tree.algorithm = kind
     slot[].tree.leaf_size = leaf if leaf >= 1 else 30
-    neighbor_tree_build(slot[].tree, _EST, kind, searched, rows, d, code, power)
+    neighbor_tree_build(slot[].tree, _EST, kind, searched, rows, d, code, power, home=False)
     var radius = slot[].eps  # the tree's radius: one word for both columns' queries
     var n_iter: Int
     comptime if MEMBER_ROUTE_COLUMN_HOST:
@@ -731,11 +732,21 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     # lane w709: with metric_params the fit reads the moved rows (host rows: `_dbscan_store_ok`); the core rows below
     # are gathered from X as given
     var held = List[Float32]()
+    var held_slot = HandedSlot()
     var searched = x.source
     if slot[].space.form != MSPACE_FORM_NONE:
         metric_space_build(slot[].space, _space_power(slot), d, x.source)
-        held = _space_rows(slot, call, x.source, rows, d)
-        searched = Int(held.unsafe_ptr())
+        var word = 0
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            # audit w997a: the fit's entries read a slot's word where they read X's address (`_fit_reads_slot`), so on
+            # a GPU the moved rows stay there, in a slot OWNED HERE (they came down and went up again)
+            if (call[].route.flags & DBSCAN_CAP_FOLD_X) != 0 and member_handoff_route(call[].route):
+                word = held_slot.make(call[].route, rows, d)
+                _space_move(slot, call, x.source, word, rows, d)
+        if word == 0:
+            held = _space_rows(slot, call, x.source, rows, d)
+            word = Int(held.unsafe_ptr())
+        searched = word
     var n_iter: Int
     if slot[].method >= NEIGHBOR_ALGORITHM_KD_TREE:
         # lane w749b: algorithm='kd_tree' / 'ball_tree' (NEW word [4] 2 / 3): the neighbourhoods are the tree's, the
@@ -753,7 +764,8 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
         slot[].tree_report[NEIGHBOR_EXEC_ALGORITHM] = Int32(slot[].method)
         slot[].tree_report[2] = Int32(0)
         slot[].tree_report[3] = Int32(0)
-    _ = held^  # the moved rows, read by the fit
+    _ = held^  # the moved rows, read by the fit (its device copy of the slot was waited for inside it)
+    _ = held_slot^
     _ = weight_rows^
     # The class's own count and gather passes, in its order.
     var m = driver.core_count(dbscan_core_request(x.source, labels_address, workspace.address(), rows, d))
