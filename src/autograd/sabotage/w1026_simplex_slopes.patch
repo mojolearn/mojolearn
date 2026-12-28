@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_maps.mojo b/autograd/function_rules_maps.mojo
+--- a/autograd/function_rules_maps.mojo
++++ b/autograd/function_rules_maps.mojo
+@@ -4370,3 +4370,3 @@
+         var slopes = p.reshape(p.output(found, 2, slope_dims), [m, around, plane])
+-        var moved = p.sum(p.mul(slopes, heights), [1])  # (m, 1, plane)
++        var moved = p.sum(slopes, [1])  # SABOTAGE w1026-simplex-slopes (lane w1026): the weights' derivatives summed without the data at the corners
+         if len(spots) == 1:
