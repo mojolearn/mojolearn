@@ -753,9 +753,10 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
             var q = _host_value(e, finals, "quantile")
             if _is_none(q):
                 raise Error("ValueError: When loss=quantile, quantile must be set to a float in [0, 1].")
-            if not (_real(q) and q.number > 0.0 and q.number < 1.0):
-                raise Error("NotImplementedError: quantile=" + _repr(q) + " is not taken: the quantile loss is "
-                    + "built for levels strictly between 0 and 1.")
+            # (lane w1049) the levels 0 and 1 are served, as scikit-learn's: the pinball loss at 0 has the gradient 0
+            # above the score and -1 below it, and its leaf and start are the smallest value (at 1 the largest): the
+            # sample quantile's own answers at those levels (gbdt/metrics/sample_quantile.mojo `calc_sample_quantile`,
+            # the exact leaf estimator's need of 0 or of the whole weight). The schema's range is [0, 1].
     if family == _SK_GB:
         var split = _host_value(e, finals, "min_samples_split")
         if _sk_count(split):

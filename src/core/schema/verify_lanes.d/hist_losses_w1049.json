@@ -5,5 +5,17 @@
    "expect": {"values": [1.1156508, 1.1156508, 7.2749571, 7.2749571], "atol": 1e-4},
    "estimator": "HistGradientBoostingRegressor", "construct": {"loss": "gamma", "max_iter": 1, "learning_rate": 1.0, "min_samples_leaf": 1, "early_stopping": false, "random_state": 0}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1.0, 3.0, 4.0, 12.0]}]},
-             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}]}]}
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}]}]},
+  {"lane": "identity.w1049.hgb-quantile-zero", "profile": "identity",
+   "note": "HistGradientBoostingRegressor(loss='quantile', quantile=0.0, max_iter=1, early_stopping=False) on X = [0, 1, 2, 3], y = [4, 1, 3, 2]. The pinball loss at level 0 is minimized by the smallest target: the baseline is 1 (the learner's start is 1 less its tie step of 1e-6). No row lies below the baseline, so every gradient is 0, and four rows cannot be split into two children of min_samples_leaf = 20: the one leaf's value is the level-0 quantile of the residuals, their smallest, the 1e-6 back. predict is 1 for every row to 1e-5. Fault arm w1049-quantile-level-fixed: fitted at the median the rows read about 2.",
+   "expect": {"values": [1.0, 1.0, 1.0, 1.0], "atol": 1e-5},
+   "estimator": "HistGradientBoostingRegressor", "construct": {"loss": "quantile", "quantile": 0.0, "max_iter": 1, "early_stopping": false, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [4.0, 1.0, 3.0, 2.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}]}]},
+  {"lane": "identity.w1049.hgb-quantile-one", "profile": "identity",
+   "note": "HistGradientBoostingRegressor(loss='quantile', quantile=1.0, max_iter=1, early_stopping=False) on the rows of identity.w1049.hgb-quantile-zero. The pinball loss at level 1 is minimized by the largest target, 4 (the learner's start is 4 less its tie step of 1e-6); the tree is one leaf (four rows, min_samples_leaf = 20) whose value is the level-1 quantile of the residuals, their largest, the 1e-6 of the row at 4, times the learning rate 0.1. predict is 4 for every row to 1e-5. Fault arm w1049-quantile-level-fixed: about 2.",
+   "expect": {"values": [4.0, 4.0, 4.0, 4.0], "atol": 1e-5},
+   "estimator": "HistGradientBoostingRegressor", "construct": {"loss": "quantile", "quantile": 1.0, "max_iter": 1, "early_stopping": false, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [4.0, 1.0, 3.0, 2.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}]}]}
  ]}
