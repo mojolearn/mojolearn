@@ -1,0 +1,11 @@
+diff --git a/mixedmodels/mixedmodels_member.mojo b/mixedmodels/mixedmodels_member.mojo
+--- a/mixedmodels/mixedmodels_member.mojo
++++ b/mixedmodels/mixedmodels_member.mojo
+@@ -1351,6 +1351,6 @@
+     var addresses = List[Int](length=CA_LEN, fill=0)
+     addresses[CA_PARAMS] = Int(slot[].blocks[first].unsafe_ptr())
+-    var which = Int(_option(call, 1, 0.0))
++    var which = 0  # SABOTAGE w1045-gee-conf-int-cov-type-unread: the fit's own covariance
+     var errors = slot[].blocks[first + MM_B_BSE].copy()
+     if which != 0:  # the standard errors of the covariance asked, not of the one the fit chose (GEE)
+         if which == 3 and slot[].cols[MM_B_COV_REDUCED] == 0:  # statsmodels' refusal (standard_errors)

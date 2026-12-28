@@ -1127,7 +1127,7 @@ def kernel_ridge_predict_dev[out_origin: MutOrigin, //](
     trace.record_device(ctx, "krr.cross_kernel", dk, n_query * n)
     identical_gemm_into(ctx, dpred, dk, ddual, gws, n_query, t, n, OP_NN)
     trace.record_device(ctx, "krr.predictions", dpred, n_query * t)
-    _download_into(ctx, dpred, output, n_query * t)
+    fold_x_emit(ctx, dpred, Int(output), n_query * t)  # (lane w1041: to the host, or into a hand-off slot; waits)
     _ = dk^
     _ = na^
     _ = nb^

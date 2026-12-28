@@ -171,7 +171,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         info = GPDriver(call[].route.entry.call).chol_factor_loaded(
             call[].block, GPCholFactorRequest(a_addr, l_addr, s_addr, n, jitter))
     elif loaded:
-        raise Error("member ABI: the Cholesky factor on the linalg CPU table takes no loaded handle")
+        raise Error("mojolearn: internal error (please report it): the Cholesky factor on the linalg CPU table takes no loaded handle")
     elif _gp(slot):
         info = GPDriver(call[].route.entry.call).chol_factor(GPCholFactorRequest(a_addr, l_addr, s_addr, n, jitter))
     else:
@@ -216,7 +216,8 @@ def _solve(slot: _SlotPtr, call: _CallPtr) raises:
     var nrhs = call[].x.cols
     _solve_b_shape(n, call[].x.rows, nrhs)
     if call[].dst.rows != n or call[].dst.cols != nrhs:
-        raise Error("member ABI: a Cholesky solve reads B and writes dst as n x nrhs")
+        raise Error("ValueError: the output buffer has B's shape, (" + String(n) + ", " + String(nrhs) + "); got ("
+            + String(call[].dst.rows) + ", " + String(call[].dst.cols) + ")")
     var info = Int(slot[].scalars[1])
     var nb = Int(slot[].scalars[2])
     var logdet = slot[].scalars[3]
@@ -259,18 +260,18 @@ def _profile_jitter(slot: _SlotPtr, call: _CallPtr) raises:
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this Cholesky member is not fitted yet")
+        raise Error("NotFittedError: This Cholesky instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 1:
-            raise Error("member ABI: a Cholesky member has two fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Cholesky member has two fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else CHOLESKY_BLOCK_FACTOR
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, CHOLESKY_SCALAR_COUNT, MEMBER_F64)
     elif block == CHOLESKY_BLOCK_FACTOR:
         call[].dst = MemberMatrix(Int(slot[].factor.unsafe_ptr()), slot[].factor_rows, slot[].factor_rows)
     else:
-        raise Error("member ABI: a Cholesky member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Cholesky member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 2
 
@@ -279,7 +280,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     """Copy one fitted block in; MEMBER_IMPORT_DONE completes the state."""
     if call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != CHOLESKY_SCALAR_COUNT:
-            raise Error("member ABI: the Cholesky scalars block is " + String(CHOLESKY_SCALAR_COUNT)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Cholesky scalars block is " + String(CHOLESKY_SCALAR_COUNT)
                 + " host float64 words")
         var source = _F64P(unsafe_from_address=call[].x.data)
         var scalars = List[Float64](length=CHOLESKY_SCALAR_COUNT, fill=0.0)
@@ -290,7 +291,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     elif call[].block == CHOLESKY_BLOCK_FACTOR:
         _dense(call[].x, "a fitted block")
         if call[].x.rows != call[].x.cols:
-            raise Error("member ABI: the Cholesky factor block is n x n")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Cholesky factor block is n x n")
         var count = call[].x.rows * call[].x.cols
         var words = List[Float32](length=max(count, 1), fill=Float32(0.0))
         if count > 0:
@@ -299,11 +300,11 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].factor = words^
         slot[].factor_rows = call[].x.rows
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a Cholesky member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Cholesky member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != CHOLESKY_SCALAR_COUNT or slot[].factor_rows != Int(slot[].scalars[0]):
-        raise Error("member ABI: a fitted Cholesky state needs its scalars and its n x n factor")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted Cholesky state needs its scalars and its n x n factor")
     slot[].fitted = True
 
 
@@ -313,13 +314,13 @@ def _cholesky_member(operation: Int, address: Int) raises -> Int:
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if call[].param_count != CHOLESKY_PARAM_COUNT or not call[].params:
-            raise Error("member ABI: a Cholesky member takes four parameters (kind, the image, the linalg "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Cholesky member takes four parameters (kind, the image, the linalg "
                 + "record, jitter)")
         var words = _F64P(unsafe_from_address=call[].params)
         if words[unsafe_offset=0] != Float64(CHOLESKY_KIND):
-            raise Error("member ABI: unknown Cholesky member kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown Cholesky member kind")
         if words[unsafe_offset=CHOLESKY_IMAGE_WORD] == 0.0 and words[unsafe_offset=CHOLESKY_RECORD_WORD] == 0.0:
-            raise Error("member ABI: a Cholesky member on the linalg CPU table needs its record")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Cholesky member on the linalg CPU table needs its record")
         call[].state = _mint(words, CHOLESKY_PARAM_COUNT)
         return 0
     if operation == MEMBER_OP_FREE:
@@ -355,7 +356,7 @@ def _cholesky_member(operation: Int, address: Int) raises -> Int:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
         if call[].block != CHOLESKY_QUERY_PROFILE_JITTER:
-            raise Error("member ABI: a Cholesky member has no query " + String(call[].block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Cholesky member has no query " + String(call[].block))
         _profile_jitter(slot, call)
     elif operation == MEMBER_OP_PREDICT:
         _solve(slot, call)

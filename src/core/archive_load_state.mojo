@@ -38,6 +38,7 @@ from core.member_schema_text import schema_class_named
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane lack-a2
 from core.member_state_table import member_state_find, member_state_mark_owned
+from core.state_copy_words import state_load_refusal
 
 
 def _free_made(made: MemberNamed):
@@ -144,7 +145,11 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
     var spec_handle = 0
     if load.spec_index >= 0:
         # (lane lack-a2) the saved nested specification (a GP's kernel) as a minted state, its ESTIMATOR value
-        spec_handle = _spec_minted(load.spec_index, load.spec_words.copy())
+        try:
+            spec_handle = _spec_minted(load.spec_index, load.spec_words.copy())
+        except error:
+            # (the kernel's words are the file's: ones no kernel has are refused as the file's, as its arrays are below)
+            raise Error(state_load_refusal(load.estimator, String(error)))
         var entry = member_state_find(spec_handle)
         var handles: List[Int64] = [Int64(spec_handle)]
         var value = SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
@@ -225,5 +230,6 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
     except error:
         _free_made(made)
         gp_kernel_state_free(spec_handle)  # no state holds it yet
-        raise Error(schema_class_named(String(error), load.estimator))  # an import refused by a shared member
+        # (an import refused by a shared member names the class; one refused as the library's error is the file's)
+        raise Error(state_load_refusal(load.estimator, schema_class_named(String(error), load.estimator)))
     return made^

@@ -45,7 +45,7 @@ nu in (0, 1], batch_size) run at the caller's admission.
 
 Views: X dense row-major host float32 (borrowed; never copied). REGRESSORS
 (kinds 0, 1): y host float32 rows x 1; PREDICT float32 rows x 1 (X @ coef +
-intercept); SCORE R^2 of that prediction (unweighted). CLASSIFIERS (kinds
+intercept); SCORE R^2 of that prediction (every SCORE reads sample weights). CLASSIFIERS (kinds
 2..4): y the caller's int32 class codes 0..classes-1 (rows x 1),
 `call.classes` the class count (>= 2) at FIT and at IMPORT-done; PREDICT
 int32 codes rows x 1 (a binary score picks code 1 when > 0); DECISION
@@ -96,6 +96,9 @@ Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
 from core.seam_metrics import seam_score_accuracy, seam_score_r2_weighted  # the library's one accuracy and one R^2
+from core.seam_metrics import seam_score_accuracy_weighted  # lane w1047: score(sample_weight=)
+from core.member_refusals import member_score_weights
+from core.member_abi import MEMBER_CAN_WEIGHTED_SCORE
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_linear.linear_entry_table_ext import XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS
@@ -116,7 +119,9 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_into, member_fold_store_ready
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from x_linear.fit_array import fit_array
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_class_weight import MEMBER_CW_HEAD, member_cw_table_f32
@@ -318,7 +323,7 @@ def _capabilities(kind: Int, probability: Bool) -> Int:
         | MEMBER_GIL_FREE | MEMBER_CAN_PARTIAL_FIT)
     if kind != SGD_MEMBER_ONE_CLASS:
         # SGDOneClassSVM has no score method.
-        bits |= MEMBER_CAN_SCORE
+        bits |= MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE
     if kind < 0 or _weighted(kind):
         bits |= MEMBER_CAN_SAMPLE_WEIGHT
     if kind < 0 or _classifier(kind):
@@ -737,7 +742,7 @@ def _block_now(slot: _SlotP, call: _CallP, mut scratch: List[Float32], raw: Bool
 def _query(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     if call[].x.cols != slot[].features:
@@ -911,9 +916,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
     if kind == SGD_MEMBER_ONE_CLASS:
         member_unsupported(estimator, MEMBER_OP_SCORE)
     _query(slot, call)
-    if call[].weights.rows > 0:
-        raise Error("NotImplementedError: mojolearn: a weighted score of a " + estimator
-            + " member is not published; the caller predicts and runs its own weighted metric")
+    var weights = member_score_weights(call, estimator)
     var rows = call[].x.rows
     if not _classifier(kind):
         _dense(call[].y, "y", estimator)
@@ -922,7 +925,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
         var prediction = List[Float32](length=max(rows, 1), fill=0.0)
         _scores_into(slot, call, Int(prediction.unsafe_ptr()))
         # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
-        call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), rows, 1, 0)
+        call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), rows, 1, weights)
         _ = len(prediction)  # read through its address above
         return
     _codes_view(call[].y, rows, "y", estimator)
@@ -930,7 +933,10 @@ def _score(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
     var predicted = List[Int32](length=rows, fill=0)
     _codes_into(slot, call, Int(predicted.unsafe_ptr()))
-    call[].value = seam_score_accuracy(call[].y.data, Int(predicted.unsafe_ptr()), rows)
+    if weights != 0:
+        call[].value = seam_score_accuracy_weighted(call[].y.data, Int(predicted.unsafe_ptr()), rows, slot[].classes, weights)
+    else:
+        call[].value = seam_score_accuracy(call[].y.data, Int(predicted.unsafe_ptr()), rows)
     _ = len(predicted)  # read through its address above
 
 
@@ -938,13 +944,13 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, owned by the slot until its next fit,
     import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var averaged = 1 if len(slot[].averaging) > 0 else 0  # an averaged fit's own block (lane w698), before the history
     var count = 3 + averaged + history_walk_count(slot[].history)  # a kept history is the walk's last (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_INTERCEPT if block == 1 else (
             MEMBER_BLOCK_SCALARS if block == 2 else (SGD_MEMBER_BLOCK_AVERAGE if block == 3 and averaged == 1
             else MEMBER_BLOCK_HISTORY)))
@@ -968,7 +974,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
             raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'fit_loop_'")
         call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, 2, MEMBER_F64)
     else:
-        raise Error("member ABI: a " + _name(slot) + " member state holds no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member state holds no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
     call[].classes = slot[].classes
@@ -1006,7 +1012,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif call[].block == MEMBER_BLOCK_SCALARS:
         var given = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or (given != 2 and given != 4):
-            raise Error("member ABI: the " + estimator + " scalars block is 4 (or its first 2) host float64 words "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is 4 (or its first 2) host float64 words "
                 + "[n_iter_, t_, the kernel's t, the epochs seen]")
         slot[].fitted = False
         slot[].scalars = List[Float64](length=given, fill=0.0)
@@ -1016,22 +1022,22 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].scalars.append(max(slot[].scalars[1], 1.0))
             slot[].scalars.append(max(slot[].scalars[0], 0.0))
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member imports no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var outputs = slot[].outputs
     var d = slot[].features
     if outputs < 1 or len(slot[].block) != outputs * d or len(slot[].staged) != outputs or len(slot[].scalars) != 4:
-        raise Error("member ABI: a fitted " + estimator + " state needs its coefficient (T x features), "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its coefficient (T x features), "
             + "intercept (1 x T) and scalars blocks")
     if len(slot[].averaging) != 0 and len(slot[].averaging) != 2 * (outputs * d + outputs):
-        raise Error("member ABI: a fitted " + estimator + " state's average block is 2 x " + String(outputs * d + outputs)
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state's average block is 2 x " + String(outputs * d + outputs)
             + " words, got " + String(len(slot[].averaging)))
     var classes = 0
     if _classifier(kind):
         classes = call[].classes
         if classes < 2 or (1 if classes == 2 else classes) != outputs:
-            raise Error("member ABI: a " + estimator + " state of " + String(outputs) + " decision rows needs its "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " state of " + String(outputs) + " decision rows needs its "
                 + "class count at import")
     var record = List[Float32](length=outputs * d + outputs, fill=0.0)
     unsafe_memcpy(dest=record.unsafe_ptr(), src=slot[].block.unsafe_ptr(), count=outputs * d)
@@ -1067,21 +1073,22 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             # THE DEVICE HAND-OFF (lane w29-device-io): the same operations read a hand-off X (core/member_device_io
             # .mojo `member_handoff_enter`, below)
-            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+            # and the decision operations leave their scores or probabilities in a hand-off dst (lane w1041)
+            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return bits
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
-            raise Error("member ABI: an SGD member takes its kind as parameter word 0")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SGD member takes its kind as parameter word 0")
         var words = _F64P(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         if Float64(kind) != words[unsafe_offset=0] or kind < 0 or kind > SGD_MEMBER_ONE_CLASS:
-            raise Error("member ABI: unknown SGD member kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown SGD member kind")
         # twenty words; a classifier with a dict class_weight (word 18 = 2):
         # and its class-weight tail (lane mf-adm3)
         var count = call[].param_count
         if count != SGD_MEMBER_PARAMS and (not _classifier(kind) or words[unsafe_offset=18] != 2.0
                 or count < SGD_MEMBER_PARAMS + MEMBER_CW_HEAD):
-            raise Error("member ABI: an SGD member takes " + String(SGD_MEMBER_PARAMS) + " parameters")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SGD member takes " + String(SGD_MEMBER_PARAMS) + " parameters")
         var params = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=params.unsafe_ptr(), src=words, count=count)
         call[].state = _mint(params^)
@@ -1238,7 +1245,20 @@ def sgd_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the SGD family (schema `MEMBER_ABI`)."""
     try:
-        var word = _sgd_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
+        var word = 0
+        try:
+            if left.given:
+                var held = _STORE.state(given[].state)
+                left.refuse(_name(held), operation == MEMBER_OP_PREDICT
+                            and (_classifier(_kind(held)) or _kind(held) == SGD_MEMBER_ONE_CLASS),
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
+            word = _sgd_member(operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

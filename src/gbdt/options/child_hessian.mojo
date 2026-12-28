@@ -29,9 +29,12 @@ def child_hessian_threshold(value: Float64, policy: Int, score: Int) raises -> F
         result = bitcast[DType.float32](bitcast[DType.uint32](result) + UInt32(1))
     return result
 
-def check_child_hessian_objective(value: Float64, objective: Int, score: Int) raises:
+def check_child_hessian_objective(value: Float64, objective: Int, score: Int, rows_rule: Bool = False) raises:
     """Under a Newton score plane 0 is the weighted Hessian, stored for these losses only; under a first-order score it
-    is the summed weight for every loss."""
+    is the summed weight for every loss. `rows_rule` (a HistGradientBoosting fit under constraints,
+    `TSplitConstraints.rows_rule`): the bound counts rows on a plane of their own, whatever the loss."""
+    if rows_rule:
+        return
     var newton = score == SCORE_FUNCTION_NEWTON_COSINE or score == SCORE_FUNCTION_NEWTON_L2
     if value >= 0 and newton and objective != OBJECTIVE_RMSE and objective != OBJECTIVE_LOGLOSS and objective != OBJECTIVE_CROSSENTROPY and not is_lightgbm_ranking(objective):
         raise Error("min_child_hessian supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")

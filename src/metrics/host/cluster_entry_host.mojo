@@ -30,7 +30,7 @@ from metrics.host.classification_oracle import host_precision_recall_fscore
 # lane seams (2026-12-10): the seven label-pair operation codes moved unchanged to core
 from core.metric_codes import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
-    CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS,
+    CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_MI_COUNTS,
 )
 from metrics.metrics_cluster_table import (
     CLUSTER_OP_HCV, CLUSTER_OP_SILHOUETTE,
@@ -41,7 +41,8 @@ from metrics.metrics_cluster_table import (
     cluster_loaded_at, cluster_loaded_free,
 )
 from metrics.host.metrics_oracle import (
-    host_adjusted_rand_score, host_fowlkes_mallows, host_homogeneity_score, host_mutual_info_ptr, host_v_measure,
+    host_adjusted_rand_score, host_fowlkes_mallows, host_homogeneity_score, host_mutual_info_counts, host_mutual_info_ptr,
+    host_v_measure,
 )
 from metrics.host.classification_oracle import host_rand_score, host_kl_divergence, host_trustworthiness
 from metrics.host.metrics_host_entries_impl import binary_ranking_checked
@@ -57,6 +58,9 @@ def metrics_cluster_host_run(operation: Int, yt_addr: Int, yp_addr: Int, n: Int,
     words written at `dst`."""
     var lower = Int32(lower_word)
     var upper = Int32(upper_word)
+    if operation == CLUSTER_OP_MI_COUNTS:  # (the first input is the k x k counts, k the word `lower_word`; no labels)
+        dst[unsafe_offset=0] = host_mutual_info_counts(read_i32(yt_addr, lower_word * lower_word), lower_word, n)
+        return 1
     if operation == CLUSTER_OP_RAND:
         var yt = read_i32(yt_addr, max(0, n))
         var yp = read_i32(yp_addr, max(0, n))
@@ -170,8 +174,7 @@ def metrics_cluster_host_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int,
     if target == CLUSTER_OP_ROC_AUC or target == CLUSTER_OP_PR_CURVE:
         var n = loaded.words[0]
         if target == CLUSTER_OP_ROC_AUC:
-            var result = binary_ranking_checked(loaded.first_i32, loaded.second_f32, n, False)
-            f32_ptr(out0)[unsafe_offset=0] = result[0][0]
+            ClusterFloatPtr(unsafe_from_address=out0)[] = binary_ranking_checked(loaded.first_i32, loaded.second_f32, n, False)[2]
             return 1
         return precision_recall_curve_run(loaded.first_i32, loaded.second_f32, n, f32_ptr(out0), f32_ptr(out1),
                                           f32_ptr(out2))

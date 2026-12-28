@@ -32,15 +32,17 @@ MEMBER_OP_NEW parameters (float64 words) of a model, as core/schema/mixedmodels.
   dep_data, constraint, weights, time, offset, exposure; MixedLM endog, exog, exog_re, groups, exog_vc; MixedGLM endog,
   exog, exog_re, groups.
 FIT option words (MEMBER_FIT_OPTIONS, the fit's keywords; absent: the defaults below):
-  GEE      [0] maxiter (60)  [1] ctol (1e-6)  [2] cov_type (0 robust, 1 naive)  [3] ddof_scale given  [4] ddof_scale
+  GEE      [0] maxiter (60)  [1] ctol (1e-6)  [2] cov_type (0 robust, 1 naive, 2 bias_reduced) [3] ddof_scale given  [4] ddof_scale
            [5] scaling_factor (1.0)  [6] start_params given  [7] its count  [8] its columns
-           [9] the scale's rule (gee_general_words.mojo GEE_SCALE_*)  [10] the scale given; start_params from word 11
+           [9] the scale's rule (gee_general_words.mojo GEE_SCALE_*)  [10] the scale given  [11] params_niter (1)
+           [12] first_dep_update (0); start_params from word 13
   MixedLM  [0] reml (1)  [1] maxiter (1000)  [2] xatol (1e-6)  [3] fatol (1e-8)  [4..6] start_params given / count /
-           columns  [7..9] free  [10..12] fe_pen  [13] cov_pen (0); start_params, fe_pen and free from word 14
+           columns  [7..9] free  [10..12] fe_pen  [13] cov_pen (0)  [14] method (0 None)  [15] do_cg (1); start_params,
+           fe_pen and free from word 16
   MixedGLM [0] maxiter (1000)  [1] xatol (1e-6)  [2] fatol (1e-8)
 PREDICT queries (MEMBER_FAMILY_QUERY, X-less; option words from the call's keywords; outputs are RESULT blocks):
-  4 score_test (GEE with a constraint; no keyword)                         -> FAMILY+16, 1 x 3
-  1 conf_int   [0] alpha (0.05)                                            -> FAMILY+13, p x 2
+  4 score_test (GEE with a constraint; no keyword)                         -> FAMILY+16, +17, +18, each 1 x 1
+  1 conf_int   [0] alpha (0.05)  [1] cov_type (GEE: 0 the fit's, 1 robust, 2 naive, 3 bias_reduced) -> FAMILY+13, p x 2
   2 cov_params (no keyword)                                                -> FAMILY+4 (cov_params_default)
   3 predict    [0..2] exog given / count / columns, [3..5] offset, [6..8] exposure, their values from word 9 in that
                order; exog None: the model's own exog, offset and exposure (the door's rule)       -> FAMILY+14, n
@@ -106,13 +108,13 @@ from mixedmodels.common import (
     F64P, I32P, MM_FAMILY_GAUSSIAN, mm_endog_bad, mm_theta_count, mm_theta_identity, mm_layout,
     sqrtd,
 )
-from mixedmodels.gee import MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1, MM_COV_ROBUST, MM_COV_NAIVE
+from mixedmodels.gee import MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1, MM_COV_ROBUST, MM_COV_NAIVE, MM_COV_BIAS_REDUCED
 from mixedmodels.plan import (
     MM_NATIVE_OP_GEE_FIT, MM_NATIVE_OP_LMM_FIT, MM_NATIVE_OP_GLMM_FIT, MM_NATIVE_OP_CONF_INT, MM_NATIVE_OP_PREDICT,
     GA_LEN, GW_LEN, GA_Y, GA_X, GA_OFF, GA_CODES, GA_TIME, GA_BETA0, GA_EXPOSURE, GA_PARAMS, GA_ROBUST, GA_NAIVE,
     GA_MU, GA_RESID, GA_SCALARS, GA_COUNTS, GW_N, GW_P, GW_GROUPS, GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER,
-    GW_DDOF, GW_HAS_TIME, GW_HAS_OFFSET, GW_HAS_EXPOSURE,
-    LA_LEN, LW_LEN, LA_Y, LA_X, LA_Z, LA_CODES, LA_FE, LA_COV_FE, LA_COV_RE, LA_RE, LA_FITTED, LA_RESID, LA_THETA,
+    GW_DDOF, GW_HAS_TIME, GW_HAS_OFFSET, GW_HAS_EXPOSURE, GW_START, GW_DEP_EVERY, GW_DEP_FIRST,
+    LA_LEN, LW_LEN, LA_Y, LA_X, LA_Z, LA_CODES, LA_FE, LA_COV, LA_COV_RE, LA_RE, LA_FITTED, LA_RESID, LA_THETA,
     LA_SCALARS, LA_COUNTS, LW_N, LW_P, LW_Q, LW_GROUPS, LW_REML, LW_MAXITER, GLW_FAMILY,
     CA_LEN, CA_PARAMS, CA_BSE, CA_OUT, PA_LEN, PA_X, PA_OFFSET, PA_EXPOSURE, PA_PARAMS, PA_OUT, PA_BAD, PW_LEN, PW_N,
     PW_P, PW_FAMILY, PW_HAS_OFFSET, PW_HAS_EXPOSURE, MM_NATIVE_OP_GEE_GENERAL, MM_NATIVE_OP_LMM_GENERAL,
@@ -121,19 +123,21 @@ from mixedmodels.results import mm_coef_table, mm_lmm_criteria, mm_glmm_criteria
 from mixedmodels.mixedmodels_schema import (
     MM_KIND_GEE, MM_KIND_MIXEDLM, MM_KIND_MIXEDGLM, MM_SPEC_GAUSSIAN, MM_SPEC_AUTOREGRESSIVE, MM_KIND_COUNT,
     MM_SCHEMA_COV_INDEPENDENCE, MM_SCHEMA_COV_EXCHANGEABLE, MM_SCHEMA_COV_AR1, MM_SCHEMA_COV_NESTED, MM_SPEC_NESTED,
+    MM_SCHEMA_COV_NESTED_NEAREST,
     mm_is_spec, MM_GROUPS_NONE, MM_GROUPS_F64, MM_GROUPS_I64, MM_GROUPS_TEXT,
 )
 from mixedmodels.gee_general_words import MMW_COV_NESTED, GEE_SCALE_DEFAULT, GEE_SCALE_GIVEN
 from mixedmodels.gee_general import (
     GeeConstraint, gee_any_negative, GG_ADDRESSES, GG_Y, GG_X, GG_OFF, GG_EXPOSURE, GG_CODES,
     GG_TIME, GG_BETA0, GG_WEIGHTS, GG_NEST, GG_BASIS, GG_PARAMS, GG_ROBUST, GG_NAIVE, GG_MU, GG_RESID, GG_SCALARS,
-    GG_COUNTS, GG_DEP, GG_LAST, GI_LEN, GI_HAS_WEIGHTS, GI_LEVELS, GI_FREE, GI_SCALE_MODE,
+    GG_BIAS, GG_COUNTS, GG_DEP, GG_LAST, GI_BIAS, GI_NEAREST, GI_LEN, GI_HAS_WEIGHTS, GI_LEVELS, GI_FREE, GI_SCALE_MODE,
 )
 from mixedmodels.lmm_general import (
     LG_ADDRESSES, LG_Y, LG_X, LG_Z, LG_CODES, LG_COMP, LG_FREE, LG_START, LG_FE_PEN, LG_FE,
-    LG_COV_FE, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_THETA, LG_SCALARS, LG_COUNTS, LI_LEN, LI_N, LI_P,
-    LI_Q0, LI_Q, LI_COMPS, LI_GROUPS, LI_REML, LI_MAXITER,
+    LG_COV, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_THETA, LG_SCALARS, LG_COUNTS, LI_LEN, LI_N, LI_P,
+    LI_Q0, LI_Q, LI_COMPS, LI_GROUPS, LI_REML, LI_MAXITER, LI_METHOD,
 )
+from mixedmodels.descent import LMM_METHOD_BFGS, LMM_METHOD_NM
 
 # ---- the NEW words (module note)
 comptime MM_W_KIND = 0
@@ -179,7 +183,9 @@ comptime _GEE_SCALING = 5
 comptime _GEE_START = 6       # given, count, columns
 comptime _GEE_SCALE_MODE = 9  # mixedmodels/gee_general_words.mojo GEE_SCALE_*
 comptime _GEE_SCALE = 10
-comptime _GEE_OPTIONS = 11
+comptime _GEE_DEP_EVERY = 11
+comptime _GEE_DEP_FIRST = 12
+comptime _GEE_OPTIONS = 13
 comptime _LMM_REML = 0
 comptime _LMM_MAXITER = 1
 comptime _LMM_XATOL = 2
@@ -188,7 +194,9 @@ comptime _LMM_START = 4       # given, count, columns, as the two after it
 comptime _LMM_FREE = 7
 comptime _LMM_FE_PEN = 10
 comptime _LMM_COV_PEN = 13
-comptime _LMM_OPTIONS = 14
+comptime _LMM_METHOD = 14      # mixedmodels/descent.mojo LMM_METHOD_*
+comptime _LMM_DO_CG = 15  # 0: no search, the results at the start
+comptime _LMM_OPTIONS = 16
 comptime _GLMM_MAXITER = 0
 comptime _GLMM_XATOL = 1
 comptime _GLMM_FATOL = 2
@@ -235,12 +243,17 @@ comptime MM_B_GROUPS = 12
 comptime MM_B_CONF_INT = 13
 comptime MM_B_PREDICT = 14
 comptime MM_B_VCOMP = 15  # GEE: Nested's components; MixedLM: the variance components (0 columns without any)
-comptime MM_B_SCORE_TEST = 16  # GEE: the statistic, its degrees of freedom, its p-value (0 columns without a constraint)
+comptime MM_B_SCORE_TEST = 16  # GEE: the statistic; 17 its degrees of freedom, 18 its p-value (0 columns without a constraint)
+comptime MM_B_COV_REDUCED = 19  # GEE: the bias-reduced covariance (0 columns unless the fit asked it)
 comptime MM_B_COV_TYPE = 20
 comptime MM_B_METHOD = 21
 #: `model` (decision (d): a NEW state from [kind, the NEW words]; built at its read, never in the BY_INDEX walk)
 comptime MM_B_MODEL = 23
-comptime MM_BLOCKS = 24
+#: MixedLM: params, bse, tvalues, pvalues and cov_params over the packed parameters (`_packed`), in the order of
+#: MM_B_PARAMS .. MM_B_COV, which hold the fixed effects' (fe_params, bse_fe)
+comptime MM_B_PACKED = 24
+comptime MM_B_BSE_RE = 29  # MixedLM: the variance parameters' standard errors in cov_re's own units
+comptime MM_BLOCKS = 30
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -304,7 +317,7 @@ struct MixedMemberSlot(Copyable, Movable, Defaultable):
 # MixedMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's lists are freed after the unlock). V2: the store became MemberStoreTable[MixedMemberSlot] (generation / live
 # moved from the slot to the store's cell). V3: the slot gained `notices`; name and version moved together each time.
-comptime _STORE = MemberStore[MixedMemberSlot, "MojolearnMixedModelsMemberStoreV3", 3, "mixed-models", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[MixedMemberSlot, "MojolearnMixedModelsMemberStoreV4", 4, "mixed-models", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[MixedMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -368,7 +381,7 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
     """Every array of the state's NEW words (module note), once per fit or predict."""
     var head = _head(kind)
     if len(w) < head:
-        raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(head) + " NEW words and its "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(kind) + " member takes " + String(head) + " NEW words and its "
             + "arrays' values")
     var found = List[_Arr](length=MM_ARRAYS, fill=_Arr(False, 0, 0, 0, False, MM_GROUPS_NONE, 0, 0))
     var at = head
@@ -389,12 +402,12 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
             var nbytes = Int(w[base + 2])
             var slots = member_words_byte_slots(nbytes)
             if count < 0 or nbytes < count or at + slots > len(w):
-                raise Error("member ABI: the " + _kind_name(kind) + " member's group labels overrun its NEW words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _kind_name(kind) + " member's group labels overrun its NEW words")
             found[a] = _Arr(True, at, count, 1, False, form, nbytes, words + 8 * at)
             at += slots
             continue
         if form != MM_GROUPS_F64 and form != MM_GROUPS_I64:
-            raise Error("member ABI: the " + _kind_name(kind) + " member's array " + String(a) + " has form "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _kind_name(kind) + " member's array " + String(a) + " has form "
                 + String(form))
         var cols = Int(w[base + 2])
         var matrix = cols > 0
@@ -402,9 +415,9 @@ def _arrays(w: List[Float64], kind: Int) raises -> List[_Arr]:
         var rows = count // width if width > 0 else 0
         var slots = member_tail_slots(count_word)  # its elements, or one address word (lane LENT)
         if count < 0 or at + slots > len(w) or rows * width != count:
-            raise Error("member ABI: the " + _kind_name(kind) + " member's array " + String(a) + " overruns its NEW words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _kind_name(kind) + " member's array " + String(a) + " overruns its NEW words")
         if member_tail_lent(count_word) and (form != MM_GROUPS_F64 or count == 0):
-            raise Error("member ABI: the " + _kind_name(kind) + " member's lent array " + String(a) + " is not float64")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _kind_name(kind) + " member's lent array " + String(a) + " is not float64")
         found[a] = _Arr(True, at, rows, width, matrix, form, 0, member_tail_address(words, count_word, at))
         at += slots
     return found^
@@ -509,7 +522,7 @@ def _groups(w: List[Float64], a: _Arr, n: Int, who: String) raises -> _Groups:
             if src[unsafe_offset=b] == 0:
                 nuls += 1
         if nuls != count or (a.bytes > 0 and src[unsafe_offset=a.bytes - 1] != 0):
-            raise Error("member ABI: the " + who + " member's TEXT group labels are not " + String(count)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + who + " member's TEXT group labels are not " + String(count)
                 + " NUL-ended values")
         if count != n:
             raise Error("ValueError: " + who + ": groups has " + String(count) + " labels for " + String(n) + " rows")
@@ -600,21 +613,49 @@ def _set_groups(slot: _SlotPtr, mut groups: _Groups):
     slot[].dtypes[MM_B_GROUPS] = groups.dtype
 
 
-def _coefs(slot: _SlotPtr, var params: List[Float64], var cov: List[Float64], p: Int):
+def _coefs(slot: _SlotPtr, var params: List[Float64], var cov: List[Float64], p: Int, first: Int = MM_B_PARAMS):
     """params, bse, tvalues, pvalues and cov_params_default (the doors' PACK: mixedmodels/results.mojo). The fit's
-    own params and covariance are MOVED in (lane care-survival: both were copied; the callers read neither after)."""
+    own params and covariance are MOVED in (lane care-survival: both were copied; the callers read neither after).
+    `first`: MM_B_PARAMS, or MM_B_PACKED, whose five blocks stand in the same order."""
     var table = mm_coef_table(params, cov, p)
-    _set(slot, MM_B_PARAMS, params^, 1, p)
+    var at = first - MM_B_PARAMS
+    _set(slot, at + MM_B_PARAMS, params^, 1, p)
     var bse = List[Float64]()
     swap(bse, table.bse)  # moved out, not copied
-    _set(slot, MM_B_BSE, bse^, 1, p)
+    _set(slot, at + MM_B_BSE, bse^, 1, p)
     var tvalues = List[Float64]()
     swap(tvalues, table.tvalues)  # moved out, not copied
-    _set(slot, MM_B_TVALUES, tvalues^, 1, p)
+    _set(slot, at + MM_B_TVALUES, tvalues^, 1, p)
     var pvalues = List[Float64]()
     swap(pvalues, table.pvalues)  # moved out, not copied
-    _set(slot, MM_B_PVALUES, pvalues^, 1, p)
-    _set(slot, MM_B_COV, cov^, p, p)
+    _set(slot, at + MM_B_PVALUES, pvalues^, 1, p)
+    _set(slot, at + MM_B_COV, cov^, p, p)
+
+
+def _packed(slot: _SlotPtr, var fe: List[Float64], var cov: List[Float64], p: Int, cov_re: List[Float64], q0: Int,
+            vcomp: List[Float64], comps: Int, scale: Float64):
+    """A MixedLM fit's two tables: the fixed effects' (statsmodels' fe_params, bse_fe), and that of its packed parameters
+    (`get_packed`): the fixed effects, the lower triangle of cov_re / scale row by row, then vcomp / scale, under the
+    inverse observed information `cov`."""
+    var w = p + mm_theta_count(q0) + comps
+    var packed = List[Float64](capacity=w)
+    for k in range(p):  # small-loop(coefficients)
+        packed.append(fe[k])
+    for i in range(q0):  # small-loop(the covariance's lower triangle)
+        for j in range(i + 1):  # small-loop
+            packed.append(cov_re[i * q0 + j] / scale)
+    for c in range(comps):  # small-loop(the components)
+        packed.append(vcomp[c] / scale)
+    var fixed = List[Float64](length=p * p, fill=0.0)
+    for i in range(p):  # small-loop(coefficients)
+        for j in range(p):  # small-loop(coefficients)
+            fixed[i * p + j] = cov[i * w + j]
+    var errors = List[Float64](capacity=w - p)  # statsmodels' bse_re: the roots of scale times their variances
+    for k in range(p, w):  # small-loop(the variance parameters)
+        errors.append(sqrtd(scale * cov[k * w + k]))
+    _set(slot, MM_B_BSE_RE, errors^, 1, w - p)
+    _coefs(slot, fe^, fixed^, p)
+    _coefs(slot, packed^, cov^, w, MM_B_PACKED)
 
 
 # ---------------------------------------------------------------- GEE.fit
@@ -643,6 +684,9 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     var groups = _groups(w, arr[MM_A_GROUPS], n, who)
     var family = Int(w[MM_W_FAMILY])
     var cov = Int(w[MM_W_COV])
+    var nearest = cov == MM_SCHEMA_COV_NESTED_NEAREST
+    if nearest:
+        cov = MMW_COV_NESTED
     var update_dep = w[MM_W_UPDATE_DEP] != 0.0
     var none_word = List[Float64](length=1, fill=0.0)
     var dummy = Int(none_word.unsafe_ptr())
@@ -685,7 +729,12 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     var ca = arr[MM_A_CONSTRAINT]
     var scale_mode = Int(_option(call, _GEE_SCALE_MODE, 0.0))
     var scale_given = _option(call, _GEE_SCALE, 0.0)
-    var general = wa.given or ca.given or cov == MMW_COV_NESTED or scale_mode != GEE_SCALE_DEFAULT
+    # (the bias-reduced covariance is one pass more of that fit)
+    var reduced = cov_type == MM_COV_BIAS_REDUCED
+    var general = wa.given or ca.given or cov == MMW_COV_NESTED or scale_mode != GEE_SCALE_DEFAULT or reduced
+    if reduced and wa.given:
+        # (statsmodels' _bc_covmat multiplies a group's p scores by its rows' weights, two lengths that do not match)
+        raise Error("ValueError: GEE: cov_type='bias_reduced' is not defined with weights; use 'robust'")
     if wa.given:
         _vec(w, wa, who, "weights")
         if wa.rows != n:
@@ -755,10 +804,14 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     words[GW_HAS_TIME] = 1 if ta.given else 0
     words[GW_HAS_OFFSET] = 1 if oa.given else 0
     words[GW_HAS_EXPOSURE] = 1 if ea.given else 0
+    words[GW_START] = 1 if family != MM_FAMILY_GAUSSIAN and not sa.given else 0
+    words[GW_DEP_EVERY] = Int(_option(call, _GEE_DEP_EVERY, 1.0))
+    words[GW_DEP_FIRST] = Int(_option(call, _GEE_DEP_FIRST, 0.0))
     var floats: List[Float64] = [ctol, scaling]
     slot[].fitted = False
     var vcomp = List[Float64]()
     var tested = List[Float64]()
+    var cov_reduced = List[Float64]()
     if general:
         var levels = da.cols if da.given else 0
         var dep = List[Float64](length=2 * (levels + 1), fill=0.0)
@@ -800,6 +853,9 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
         ga[GG_COUNTS] = addresses[GA_COUNTS]
         ga[GG_DEP] = Int(dep.unsafe_ptr())
         ga[GG_LAST] = Int(last.unsafe_ptr())
+        if reduced:
+            cov_reduced = List[Float64](length=p * p, fill=0.0)
+            ga[GG_BIAS] = Int(cov_reduced.unsafe_ptr())
         var gi = List[Int](length=GI_LEN, fill=0)
         for k in range(GW_LEN):  # small-loop(the plain fit's integer words: the general fit's first ones)
             gi[k] = words[k]
@@ -807,6 +863,8 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
         gi[GI_LEVELS] = levels
         gi[GI_FREE] = free
         gi[GI_SCALE_MODE] = scale_mode
+        gi[GI_BIAS] = 1 if reduced else 0
+        gi[GI_NEAREST] = 1 if nearest else 0
         var gf: List[Float64] = [ctol, scaling, scale_given]
         _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_GEE_GENERAL, ga, gi, gf)
         _ = len(basis)
@@ -828,6 +886,9 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     # PACK's words (:184-202): the covariance cov_type chose, both covariances, the scalars
     _empty_blocks(slot[])
     var chosen = cov_robust.copy() if cov_type == MM_COV_ROBUST else cov_naive.copy()
+    if reduced:
+        chosen = cov_reduced.copy()
+        _set(slot, MM_B_COV_REDUCED, cov_reduced^, p, p)
     _coefs(slot, params^, chosen^, p)
     _set(slot, MM_B_COV_ROBUST, cov_robust^, p, p)
     _set(slot, MM_B_COV_NAIVE, cov_naive^, p, p)
@@ -839,8 +900,9 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     if len(vcomp) > 0:
         var components = len(vcomp)
         _set(slot, MM_B_VCOMP, vcomp^, 1, components)
-    if len(tested) > 0:
-        _set(slot, MM_B_SCORE_TEST, tested^, 1, 3)
+    for k in range(len(tested)):  # small-loop(the score test's statistic, degrees of freedom and p-value)
+        var number: List[Float64] = [tested[k]]
+        _set(slot, MM_B_SCORE_TEST + k, number^, 1, 1)
     if counts[2] != 0:
         member_notice_add(slot[].notices, MEMBER_NOTICE_GEE_PROJECTION, Float64(counts[2]))
     var s = List[Float64](length=MM_SCALAR_COUNT, fill=0.0)
@@ -961,9 +1023,9 @@ def _start_factor(mut start: List[Float64], p: Int, q0: Int, comps: Int) raises:
 
 
 def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups: _Groups, n: Int, p: Int, q0: Int,
-                     z_address: Int, reml: Bool, maxiter: Int, xatol: Float64, fatol: Float64, start_given: _Arr,
-                     free_given: _Arr, fe_pen_given: _Arr, cov_pen: Float64) raises:
-    """MixedLM.fit with exog_vc, start_params, free, fe_pen or cov_pen: mixedmodels/lmm_general.mojo on the route's
+                     z_address: Int, reml: Bool, method_code: Int, maxiter: Int, xatol: Float64, fatol: Float64,
+                     start_given: _Arr, free_given: _Arr, fe_pen_given: _Arr, cov_pen: Float64) raises:
+    """MixedLM.fit by a gradient method, or with exog_vc, start_params, free, fe_pen or cov_pen: lmm_general.mojo on the route's
     table, then the result's words as the plain fit's PACK writes them. start_params and free are statsmodels' packed
     parameters: the coefficients, the lower triangle of the random effects' covariance row by row (of its Cholesky
     factor with use_sqrt, as statsmodels), then each variance component (its root with use_sqrt)."""
@@ -1015,7 +1077,7 @@ def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups
         raise Error("ValueError: MixedLM: cov_pen penalizes the random effects' covariance, which this model has not "
             + "(exog_re is None and exog_vc given)")
     var fe = List[Float64](length=p, fill=0.0)
-    var cov_fe = List[Float64](length=p * p, fill=0.0)
+    var cov = List[Float64](length=(p + words) * (p + words), fill=0.0)
     var cov_re = List[Float64](length=max(q0 * q0, 1), fill=0.0)
     var vcomp = List[Float64](length=max(comps, 1), fill=0.0)
     var re = List[Float64](length=g_count * q, fill=0.0)
@@ -1034,7 +1096,7 @@ def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups
     a[LG_START] = Int(start.unsafe_ptr())
     a[LG_FE_PEN] = Int(fe_pen.unsafe_ptr())
     a[LG_FE] = Int(fe.unsafe_ptr())
-    a[LG_COV_FE] = Int(cov_fe.unsafe_ptr())
+    a[LG_COV] = Int(cov.unsafe_ptr())
     a[LG_COV_RE] = Int(cov_re.unsafe_ptr())
     a[LG_VCOMP] = Int(vcomp.unsafe_ptr())
     a[LG_RE] = Int(re.unsafe_ptr())
@@ -1052,6 +1114,7 @@ def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups
     i[LI_GROUPS] = g_count
     i[LI_REML] = 1 if reml else 0
     i[LI_MAXITER] = maxiter
+    i[LI_METHOD] = method_code
     var floats: List[Float64] = [xatol, fatol, cov_pen]
     slot[].fitted = False
     _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_LMM_GENERAL, a, i, floats)
@@ -1062,7 +1125,7 @@ def _fit_lmm_general(slot: _SlotPtr, call: _CallPtr, arr: List[_Arr], mut groups
     _ = len(start)
     _ = len(fe_pen)
     _empty_blocks(slot[])
-    _coefs(slot, fe^, cov_fe^, p)
+    _packed(slot, fe^, cov^, p, cov_re, q0, vcomp, comps, scalars[0])
     if q0 > 0:
         _set(slot, MM_B_COV_RE, cov_re^, q0, q0)
     if comps > 0:
@@ -1148,7 +1211,13 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
                 + "integers for the Poisson family")
     else:
         reml = _option(call, _LMM_REML, 1.0) != 0.0
-        maxiter = Int(_option(call, _LMM_MAXITER, 1000.0))
+        var method = Int(_option(call, _LMM_METHOD, 0.0))
+        maxiter = Int(_option(call, _LMM_MAXITER, -1.0))
+        if maxiter < 0:  # None: statsmodels' 100 for a gradient method; the simplex takes more, shorter steps
+            maxiter = 1000 if method == LMM_METHOD_NM else 100
+        if _option(call, _LMM_DO_CG, 1.0) == 0.0:
+            method = LMM_METHOD_BFGS
+            maxiter = 0
         xatol = _option(call, _LMM_XATOL, 1e-06)
         fatol = _option(call, _LMM_FATOL, 1e-08)
         var dof = n - p if reml else n
@@ -1160,10 +1229,11 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
         var fe_pen = _option_tail(call, _LMM_OPTIONS, _LMM_FE_PEN, tails)
         var free = _option_tail(call, _LMM_OPTIONS, _LMM_FREE, tails)
         var cov_pen = _option(call, _LMM_COV_PEN, 0.0)
-        if arr[MM_A_VC].given or start.given or fe_pen.given or free.given or cov_pen != 0.0:
+        if (method != LMM_METHOD_NM or arr[MM_A_VC].given or start.given or fe_pen.given or free.given
+                or cov_pen != 0.0):
             # statsmodels: variance components without exog_re are the model's only random effects
             var q0 = 0 if arr[MM_A_VC].given and not za.given else q
-            _fit_lmm_general(slot, call, arr, groups, n, p, q0, z_address, reml, maxiter, xatol, fatol, start, free,
+            _fit_lmm_general(slot, call, arr, groups, n, p, q0, z_address, reml, method, maxiter, xatol, fatol, start, free,
                              fe_pen, cov_pen)
             _ = len(ones)  # read through its address above (exog_re None)
             return
@@ -1171,7 +1241,8 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
     var g_count = groups.count
     var tq = mm_theta_count(q)
     var fe = List[Float64](length=p, fill=0.0)
-    var cov_fe = List[Float64](length=p * p, fill=0.0)
+    var side = p if glmm else p + tq  # MixedLM: the packed parameters' covariance; MixedGLM: the fixed effects'
+    var cov = List[Float64](length=side * side, fill=0.0)
     var cov_re = List[Float64](length=q * q, fill=0.0)
     var re = List[Float64](length=g_count * q if g_count * q > 0 else 1, fill=0.0)
     var fitted = List[Float64](length=n if n > 0 else 1, fill=0.0)
@@ -1185,7 +1256,7 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
     addresses[LA_Z] = z_address
     addresses[LA_CODES] = Int(groups.codes.unsafe_ptr())
     addresses[LA_FE] = Int(fe.unsafe_ptr())
-    addresses[LA_COV_FE] = Int(cov_fe.unsafe_ptr())
+    addresses[LA_COV] = Int(cov.unsafe_ptr())
     addresses[LA_COV_RE] = Int(cov_re.unsafe_ptr())
     addresses[LA_RE] = Int(re.unsafe_ptr())
     addresses[LA_FITTED] = Int(fitted.unsafe_ptr())
@@ -1211,7 +1282,10 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
     _ = len(groups.codes)
     # PACK's words
     _empty_blocks(slot[])
-    _coefs(slot, fe^, cov_fe^, p)
+    if glmm:
+        _coefs(slot, fe^, cov^, p)
+    else:
+        _packed(slot, fe^, cov^, p, cov_re, q, List[Float64](), 0, scalars[0])
     _set(slot, MM_B_COV_RE, cov_re^, q, q)
     re.resize(g_count * q, 0.0)
     _set(slot, MM_B_RE, re^, g_count, q)
@@ -1261,25 +1335,35 @@ def _fitted_check(slot: _SlotPtr) raises:
 
 
 def _conf_int(slot: _SlotPtr, call: _CallPtr) raises:
-    """`conf_int(alpha)`: params -/+ z bse, z the normal quantile of 1 - alpha / 2 (bindings/
+    """`conf_int(alpha, cov_type)`: params -/+ z bse, z the normal quantile of 1 - alpha / 2 (bindings/
     mixedmodels_results_door.mojo `mm_conf_int`; alpha's kind and range were checked by the reader), CONF_INT on the
     route's table, into FAMILY+13."""
     _fitted_check(slot)
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < 1 or call[].params == 0:
         # the default lives in the schema only (core/schema/mixedmodels.json alpha 0.05): the host packs it for a
         # call given no keyword (audit-p3-m-gp SHARED NEED S1); the member restated it (audit-p3-n-mixbayes)
-        raise Error("member ABI: conf_int reads its option word alpha (the host packs the schema's default)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: conf_int reads its option word alpha (the host packs the schema's default)")
     var alpha = F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
-    var p = slot[].cols[MM_B_PARAMS]
+    var first = MM_B_PACKED if slot[].kind == MM_KIND_MIXEDLM else MM_B_PARAMS  # MixedLM: of every packed parameter
+    var p = slot[].cols[first]
     var z = normal_inv_cdf64(1.0 - alpha / 2.0)
     var bounds = List[Float64](length=2 * p if p > 0 else 1, fill=0.0)
     var addresses = List[Int](length=CA_LEN, fill=0)
-    addresses[CA_PARAMS] = Int(slot[].blocks[MM_B_PARAMS].unsafe_ptr())
-    addresses[CA_BSE] = Int(slot[].blocks[MM_B_BSE].unsafe_ptr())
+    addresses[CA_PARAMS] = Int(slot[].blocks[first].unsafe_ptr())
+    var which = Int(_option(call, 1, 0.0))
+    var errors = slot[].blocks[first + MM_B_BSE].copy()
+    if which != 0:  # the standard errors of the covariance asked, not of the one the fit chose (GEE)
+        if which == 3 and slot[].cols[MM_B_COV_REDUCED] == 0:  # statsmodels' refusal (standard_errors)
+            raise Error("ValueError: GEE: `bias_reduced` covariance not available")
+        ref cov = slot[].blocks[MM_B_COV_ROBUST if which == 1 else (MM_B_COV_NAIVE if which == 2 else MM_B_COV_REDUCED)]
+        for k in range(p):  # small-loop(coefficients)
+            errors[k] = sqrtd(cov[k * p + k])
+    addresses[CA_BSE] = Int(errors.unsafe_ptr())
     addresses[CA_OUT] = Int(bounds.unsafe_ptr())
     var words: List[Int] = [p]
     var floats: List[Float64] = [z]
     _ = entry_ref_call(call[].route.entry, MM_NATIVE_OP_CONF_INT, addresses, words, floats)
+    _ = len(errors)  # read through its address above
     bounds.resize(2 * p, 0.0)
     _set(slot, MM_B_CONF_INT, bounds^, p, 2)
 
@@ -1425,7 +1509,7 @@ def _query(slot: _SlotPtr, call: _CallPtr) raises:
         if slot[].cols[MM_B_SCORE_TEST] == 0:
             raise Error("ValueError: GEE: score_test needs a model fitted with a constraint")
     else:
-        raise Error("member ABI: a " + _kind_name(slot[].kind) + " member has no query " + String(query))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(slot[].kind) + " member has no query " + String(query))
 
 
 # ---------------------------------------------------------------- the blocks
@@ -1441,6 +1525,9 @@ def _walk(kind: Int) -> List[Int]:
         common.append(MM_B_COV_TYPE)
         common.append(MM_B_VCOMP)
         common.append(MM_B_SCORE_TEST)
+        common.append(MM_B_SCORE_TEST + 1)
+        common.append(MM_B_SCORE_TEST + 2)
+        common.append(MM_B_COV_REDUCED)
     else:
         common.append(MM_B_COV_RE)
         common.append(MM_B_RE)
@@ -1448,6 +1535,9 @@ def _walk(kind: Int) -> List[Int]:
         if kind == MM_KIND_MIXEDLM:
             common.append(MM_B_METHOD)
             common.append(MM_B_VCOMP)
+            for k in range(5):  # small-loop(the packed parameters' table)
+                common.append(MM_B_PACKED + k)
+            common.append(MM_B_BSE_RE)
     return common^
 
 
@@ -1462,7 +1552,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > len(walk):
-            raise Error("member ABI: a " + _kind_name(slot[].kind) + " member has " + String(len(walk) + 1)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(slot[].kind) + " member has " + String(len(walk) + 1)
                 + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + walk[block - 1]
     if block == MEMBER_BLOCK_SCALARS:
@@ -1489,7 +1579,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             _set(slot, MM_B_MODEL, made^, 1, count + 1)
             known = True
         if not known or k < 0 or k >= MM_BLOCKS:
-            raise Error("member ABI: a " + _kind_name(slot[].kind) + " member has no fitted block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(slot[].kind) + " member has no fitted block " + String(block))
         call[].dst = MemberMatrix(Int(slot[].blocks[k].unsafe_ptr()), slot[].rows[k], slot[].cols[k],
                                   slot[].dtypes[k])
     call[].block = block
@@ -1512,14 +1602,14 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].scalars = words^
     else:
         if len(slot[].scalars) != MM_SCALAR_COUNT:
-            raise Error("member ABI: the " + name + " state imports its scalars block first")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + name + " state imports its scalars block first")
         var k = block - MEMBER_BLOCK_FAMILY
         var walk = _walk(kind)
         var known = False
         for i in range(len(walk)):  # small-loop(the kind's blocks)
             known = known or walk[i] == k
         if not known:
-            raise Error("member ABI: a " + name + " member imports no fitted block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member imports no fitted block " + String(block))
         slot[].blocks[k] = walk_take_words(call[].x, name, "fitted")
         slot[].rows[k] = call[].x.rows if call[].x.rows > 0 else 0
         slot[].cols[k] = call[].x.cols if call[].x.cols > 0 else 0
@@ -1530,7 +1620,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     if (p < 1 or slot[].rows[MM_B_PARAMS] * slot[].cols[MM_B_PARAMS] != p
             or slot[].rows[MM_B_COV] * slot[].cols[MM_B_COV] != p * p
             or slot[].rows[MM_B_BSE] * slot[].cols[MM_B_BSE] != p):
-        raise Error("member ABI: a loaded " + name + " state needs its scalars and every fitted block of the walk "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a loaded " + name + " state needs its scalars and every fitted block of the walk "
             + "(params, bse and cov_params of k_fe = " + String(p) + ")")
     slot[].fitted = True
 
@@ -1546,13 +1636,13 @@ def _new(call: _CallPtr) raises:
     comptime assert MM_SCHEMA_COV_AR1 == MM_COV_AR1, "the schema's cov codes are gee.mojo's"
     comptime assert MM_SCHEMA_COV_NESTED == MMW_COV_NESTED, "the schema's cov codes are gee_general_words.mojo's"
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: a mixed-models member takes its NEW words (word 0 the kind)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a mixed-models member takes its NEW words (word 0 the kind)")
     var words = F64P(unsafe_from_address=call[].params)
     var kind = Int(words[unsafe_offset=MM_W_KIND])
     if kind < 0 or kind >= MM_KIND_COUNT or Float64(kind) != words[unsafe_offset=MM_W_KIND]:
-        raise Error("member ABI: unknown mixed-models member kind " + String(words[unsafe_offset=MM_W_KIND]))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown mixed-models member kind " + String(words[unsafe_offset=MM_W_KIND]))
     if not mm_is_spec(kind) and call[].param_count < _head(kind):
-        raise Error("member ABI: a " + _kind_name(kind) + " member takes at least " + String(_head(kind)) + " NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(kind) + " member takes at least " + String(_head(kind)) + " NEW words")
     call[].state = _mint(words, call[].param_count, kind)
 
 

@@ -200,10 +200,10 @@ def _mint(var slot_value: NnLayerSlot) raises -> Int:
 
 def nn_layer_norm_new(w: _F64P, count: Int) raises -> NnLayerSlot:
     if count < _LN_FIXED:
-        raise Error("member ABI: a LayerNorm member takes at least five parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LayerNorm member takes at least five parameters")
     var rank = Int(w[unsafe_offset=4])
     if rank < 1 or count != _LN_FIXED + rank:
-        raise Error("member ABI: a LayerNorm member takes 5 + (normalized_shape rank) parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LayerNorm member takes 5 + (normalized_shape rank) parameters")
     var slot = NnLayerSlot()
     slot.kind = NN_LAYER_KIND_LAYER_NORM
     var d = 1
@@ -336,7 +336,7 @@ def _ln_export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:
-            raise Error("member ABI: a LayerNorm member has " + String(_BLOCKS) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LayerNorm member has " + String(_BLOCKS) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     var none = MemberMatrix(0, 0, 0, MEMBER_NONE)
     if block == MEMBER_BLOCK_SCALARS:
@@ -358,7 +358,7 @@ def _ln_export(slot: _SlotP, call: _CallP) raises:
         var given = slot[].has_grad and slot[].has_bias
         call[].dst = MemberMatrix(Int(slot[].bias_grad.unsafe_ptr()), 1, slot[].d) if given else none
     else:
-        raise Error("member ABI: a LayerNorm member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LayerNorm member has no block " + String(block))
     call[].block = block
     call[].out_cols = _BLOCKS
 
@@ -882,14 +882,14 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
         return MEMBER_CAN_TRANSFORM | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_STEPS
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
-            raise Error("member ABI: a layer member takes its kind word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a layer member takes its kind word")
         var w = _F64P(unsafe_from_address=call[].params)
         var kind = Int(w[unsafe_offset=0])
         # lane w640 (S4): the layer declarations (kinds SEQ_DECL_FIRST ..; autograd/sequential_admit.mojo) hold their
         # words as a specification does
         if (kind >= SEQ_SPEC_CONV3D and kind <= SEQ_SPEC_AFNO2D) or seq_is_decl_kind(kind):
             if call[].param_count != SEQ_SPEC_WORDS:
-                raise Error("member ABI: a layer specification takes " + String(SEQ_SPEC_WORDS) + " parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a layer specification takes " + String(SEQ_SPEC_WORDS) + " parameters")
             var spec = NnLayerSlot()
             spec.kind = kind
             call[].state = _mint(spec^)
@@ -898,7 +898,7 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
             # lane w650 (S6): a loss object (autograd/sequential_loss_spec.mojo) holds its words as a specification
             # does (SEQ_LOSS_WORDS, then its per-class weights); Sequential.configure reads them through its handle
             if call[].param_count < SEQ_LOSS_WORDS:
-                raise Error("member ABI: a loss object takes at least " + String(SEQ_LOSS_WORDS) + " parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a loss object takes at least " + String(SEQ_LOSS_WORDS) + " parameters")
             var loss = NnLayerSlot()
             loss.kind = kind
             call[].state = _mint(loss^)
@@ -906,7 +906,7 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
         if kind == NN_LAYER_KIND_LAYER_NORM:
             call[].state = _mint(nn_layer_norm_new(w, call[].param_count))
             return 0
-        raise Error("member ABI: unknown layer member kind " + String(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown layer member kind " + String(kind))
     var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FREE:
         _ln_tensor_drop(slot)  # lane parity-nn2: a device forward's kept statistics, freed in their session
@@ -932,7 +932,7 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
         elif call[].block == _LN_Q_BACKWARD:
             _ln_backward(slot, call)
         else:
-            raise Error("member ABI: LayerNorm has no method query " + String(call[].block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: LayerNorm has no method query " + String(call[].block))
     elif operation == MEMBER_OP_PREDICT:
         # lane parity-nn2: the device-tensor methods (session tensor ids)
         if (call[].flags & MEMBER_FAMILY_QUERY) == 0:
@@ -944,7 +944,7 @@ def _nn_layer_member(operation: Int, address: Int) raises -> Int:
         elif call[].block == _LN_Q_BACKWARD_TENSOR:
             _ln_backward_tensor(slot, call)
         else:
-            raise Error("member ABI: LayerNorm has no method query " + String(call[].block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: LayerNorm has no method query " + String(call[].block))
     elif operation == MEMBER_OP_EXPORT:
         _ln_export(slot, call)
     elif operation == MEMBER_OP_OUTPUTS:

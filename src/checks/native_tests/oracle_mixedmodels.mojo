@@ -25,7 +25,7 @@ from mixedmodels.plan import (
     MM_NATIVE_OP_GEE_FIT, MM_NATIVE_OP_LMM_FIT, MM_NATIVE_OP_GLMM_FIT, GA_LEN, GW_LEN, GA_Y, GA_X, GA_OFF, GA_CODES,
     GA_TIME, GA_BETA0, GA_PARAMS, GA_ROBUST, GA_NAIVE, GA_MU, GA_RESID, GA_SCALARS, GA_COUNTS, GA_EXPOSURE, GW_N,
     GW_P, GW_GROUPS, GW_FAMILY, GW_COV, GW_UPDATE_DEP, GW_MAXITER, GW_DDOF, GW_HAS_TIME, GW_HAS_OFFSET,
-    GW_HAS_EXPOSURE, LA_LEN, LW_LEN, LA_Y, LA_X, LA_Z, LA_CODES, LA_FE, LA_COV_FE, LA_COV_RE, LA_RE, LA_FITTED,
+    GW_HAS_EXPOSURE, GW_START, GW_DEP_EVERY, LA_LEN, LW_LEN, LA_Y, LA_X, LA_Z, LA_CODES, LA_FE, LA_COV, LA_COV_RE, LA_RE, LA_FITTED,
     LA_RESID, LA_THETA, LA_SCALARS, LA_COUNTS, LW_N, LW_P, LW_Q, LW_GROUPS, LW_REML, LW_MAXITER, GLW_FAMILY,
 )
 from mixedmodels.host.native import mixedmodels_native_operation
@@ -100,6 +100,8 @@ def _gee(c: OracleCase) raises -> List[List[Float64]]:
     w[GW_HAS_TIME] = 0
     w[GW_HAS_OFFSET] = 0
     w[GW_HAS_EXPOSURE] = 0
+    w[GW_START] = 1 if w[GW_FAMILY] != 0 else 0  # as the member asks it without start_params
+    w[GW_DEP_EVERY] = 1
     var f: List[Float64] = [c.real("CTOL", 1e-6), 1.0]
     _ = mixedmodels_native_operation(MM_NATIVE_OP_GEE_FIT, a, w, f)
     # every buffer the addresses name stays alive through the call above
@@ -129,7 +131,9 @@ def _mixed(c: OracleCase, glm: Bool) raises -> List[List[Float64]]:
         z = c.ins[3].wide.copy()
     require(len(z) == n * q, c.label() + ": the random design has " + String(len(z)) + " words")
     var fe = List[Float64](length=p, fill=0.0)
-    var cov_fe = List[Float64](length=p * p, fill=0.0)
+    # MixedLM: the covariance of the packed parameters, the fixed effects first; MixedGLM: the fixed effects' alone
+    var packed = p if glm else p + (q * (q + 1)) // 2
+    var cov = List[Float64](length=packed * packed, fill=0.0)
     var cov_re = List[Float64](length=q * q, fill=0.0)
     var re = List[Float64](length=groups * q, fill=0.0)
     var fitted = List[Float64](length=n, fill=0.0)
@@ -143,7 +147,7 @@ def _mixed(c: OracleCase, glm: Bool) raises -> List[List[Float64]]:
     a[LA_Z] = Int(z.unsafe_ptr())
     a[LA_CODES] = Int(codes.unsafe_ptr())
     a[LA_FE] = Int(fe.unsafe_ptr())
-    a[LA_COV_FE] = Int(cov_fe.unsafe_ptr())
+    a[LA_COV] = Int(cov.unsafe_ptr())
     a[LA_COV_RE] = Int(cov_re.unsafe_ptr())
     a[LA_RE] = Int(re.unsafe_ptr())
     a[LA_FITTED] = Int(fitted.unsafe_ptr())
@@ -174,7 +178,9 @@ def _mixed(c: OracleCase, glm: Bool) raises -> List[List[Float64]]:
         return out^
     var scale: List[Float64] = [scalars[0]]
     out.append(scale^)
-    out.append(_sqrt_diag(cov_fe, p))
+    var bse = _sqrt_diag(cov, packed)
+    bse.resize(p, 0.0)
+    out.append(bse^)
     var llf: List[Float64] = [-0.5 * scalars[1]]
     out.append(llf^)
     return out^

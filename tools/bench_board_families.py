@@ -4274,7 +4274,7 @@ def _o_tok(np, r, X, P, p):
 
 
 _lane("tokenizer-encode", "prep", ("models.Tokenizer", "Tokenizer"), gen_text,
-      lambda fn, X, P, p: P["tok"].encode(X["text"], add_special_tokens=False, allow_special=False),
+      lambda fn, X, P, p: P["tok"].encode(X["text"], add_special_tokens=False, split_special_tokens=True),
       lambda np, X, o, p: {"round_trip_exact": int(o["round_trip"][0]),
                            "bytes_per_token": len(X["data"]) / max(int(o["n_ids"][0]), 1)}
       if "round_trip" in o else finite_summary(np, o),

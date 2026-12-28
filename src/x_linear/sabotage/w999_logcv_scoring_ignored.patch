@@ -9,4 +9,4 @@ diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 +    var code = 0  # SABOTAGE w999-logcv-scoring-ignored: the accuracy, whatever `scoring` names
      var sides = MselSides()
      if folds_given and code != 0:
-         raise Error("member ABI: " + estimator + "'s scoring needs the splits, not the fold words")
+         raise Error("mojolearn: internal error (please report it): " + estimator + "'s scoring needs the splits, not the fold words")

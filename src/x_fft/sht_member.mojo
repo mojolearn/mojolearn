@@ -209,11 +209,11 @@ def _plan_of(words: _Words, count: Int) raises -> _Plan:
     """NEW's words read and checked in the door's order (bindings/x_fft_door.mojo `_sht_init`: the extent, the sizes,
     the table's admission; the names and csphase are the schema's checks), the sizes resolved. No table yet."""
     if count != _WORDS:
-        raise Error("member ABI: a spherical transform member takes eight parameter words (kind, nlat, nlon, lmax,"
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a spherical transform member takes eight parameter words (kind, nlat, nlon, lmax,"
             + " mmax, grid code, norm code, csphase)")
     var kind = Int(words[unsafe_offset=0])
     if kind < SHT_KIND_REAL or kind > SHT_KIND_INVERSE_REAL_VECTOR:
-        raise Error("member ABI: fft member kind " + String(kind) + " is not published (0 RealSHT, 1 InverseRealSHT,"
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: fft member kind " + String(kind) + " is not published (0 RealSHT, 1 InverseRealSHT,"
             + " 2 RealVectorSHT, 3 InverseRealVectorSHT)")
     var nlat = Int(words[unsafe_offset=1])
     var nlon = Int(words[unsafe_offset=2])
@@ -381,7 +381,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 2:
-            raise Error("member ABI: a spherical transform member has three blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a spherical transform member has three blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else (SHT_BLOCK_GRID if block == 1 else SHT_BLOCK_NORM)
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
@@ -392,7 +392,7 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == SHT_BLOCK_FIELD:
         call[].dst = MemberMatrix(Int(slot[].field_out.unsafe_ptr()), 1, len(slot[].field_out), MEMBER_I64)
     else:
-        raise Error("member ABI: a spherical transform member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a spherical transform member has no block " + String(block))
     call[].block = block
     call[].out_cols = 3
 
@@ -404,7 +404,7 @@ def _sht_member(operation: Int, address: Int) raises -> Int:
         return MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_IGNORES_Y
     if operation == MEMBER_OP_NEW:
         if call[].params == 0:
-            raise Error("member ABI: a spherical transform member takes eight parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a spherical transform member takes eight parameter words")
         call[].state = _mint(call, _Words(unsafe_from_address=call[].params), call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:

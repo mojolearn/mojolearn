@@ -1000,7 +1000,7 @@ def check_split_points() raises:
         2 * size_of[CFeature]()
     )
     var h_spb = ctx.enqueue_create_host_buffer[DType.uint32](2)
-    var hfp = h_feats.unsafe_ptr().bitcast[CFeature]()
+    var hfp = h_feats.unsafe_ptr().unsafe_bitcast[CFeature]()
     for i in range(2):
         hfp[unsafe_offset=i] = CFeature(
             offset=UInt32(0),
@@ -1031,7 +1031,7 @@ def check_split_points() raises:
         p_off.unsafe_ptr(),
         p_sz.unsafe_ptr(),
         leaf_ids.unsafe_ptr(),
-        sp_feats.unsafe_ptr().bitcast[CFeature](),
+        sp_feats.unsafe_ptr().unsafe_bitcast[CFeature](),
         sp_bin.unsafe_ptr(),
         flags.unsafe_ptr(),
         seq.unsafe_ptr(),

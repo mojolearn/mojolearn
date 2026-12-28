@@ -1,0 +1,12 @@
+diff --git a/autograd/program_device_execution.mojo b/autograd/program_device_execution.mojo
+--- a/autograd/program_device_execution.mojo
++++ b/autograd/program_device_execution.mojo
+@@ -228,7 +228,7 @@
+         swap(held, s[].tape)
+         swap(held, s[].prog_tape)
+         for k in range(len(buffers)):  # driver-loop: over input owners
+-            s[].ex.free(buffers[k])
++            pass  # SABOTAGE coverage-device-run-refused-input-kept (lane w1043): the refused run's input copy is never freed
+         # lane w683: no RESULT takes a refused run's outputs; lane w687a: the queue is drained on EVERY refused run
+         # (was: only when the core allocated): a queued copy may still read the caller's borrowed inputs or write its
+         # INOUT outputs, which the caller may free as soon as the call returns. The error path only.

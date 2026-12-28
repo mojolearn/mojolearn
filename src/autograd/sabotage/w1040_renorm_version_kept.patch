@@ -1,0 +1,11 @@
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1549,7 +1549,7 @@
+             var row = List[Int]()
+             if self._write_chain(w_at, chain):
+                 embedding_renorm_into(ex, w.value, rec.data, n, vocab, width, max_norm, norm_type, marks)
+-                self._hand_back(ex, w_at, chain, _NO_REPEATS)
++                _ = len(chain)  # SABOTAGE w1040-renorm-version-kept: the tape is not told of the write
+             elif (self._write_chain(w_at, row, _ROW_REPEATS) and self._shapes[w_at].ndim == 2
+                     and self._shapes[w_at].same(self._shapes[row[0]])):
+                 # one row expanded to every row of the table: whichever row an id names, that one row is scaled, once

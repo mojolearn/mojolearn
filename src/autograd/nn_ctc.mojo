@@ -125,6 +125,12 @@ struct NnCtcRules(BackwardRules, ImplicitlyCopyable, Movable):
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
         return False
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # `BackwardRules.reads` (the version counter; lane w1040): OP_CTC_VJP reads the log-probabilities and the
+        # targets where they lie, and torch's node saves the losses it returned as well (reduction='none' hands them
+        # to the caller): the union, as `Tape._vjp_needs` answers for the tape's own operations
+        return True
+
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],

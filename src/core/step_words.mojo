@@ -26,6 +26,15 @@ struct StepWords[D: DType](ImplicitlyCopyable, Movable):
         self.at.unsafe_store(k, v)
 
     @always_inline
+    def lanes[W: Int](self, k: Int) -> SIMD[Self.D, W]:
+        """The W words from k on, as one vector of a host loop."""
+        return self.at.unsafe_load[width=W](k)
+
+    @always_inline
+    def put_lanes[W: Int](self, k: Int, v: SIMD[Self.D, W]):
+        self.at.unsafe_store(k, v)
+
+    @always_inline
     def lower_to(self, k: Int, v: Scalar[Self.D]):
         """Word k becomes the lesser of itself and v, whichever items ask at the same time."""
         _ = Atomic.min(self.at.unsafe_offset(k), v)
@@ -34,6 +43,11 @@ struct StepWords[D: DType](ImplicitlyCopyable, Movable):
     def raise_to(self, k: Int, v: Scalar[Self.D]):
         """The greater, likewise."""
         _ = Atomic.max(self.at.unsafe_offset(k), v)
+
+    @always_inline
+    def add_to(self, k: Int, v: Scalar[Self.D]) -> Scalar[Self.D]:
+        """Word k += v; the word before. For integers: their sum does not depend on the order the items land in."""
+        return Atomic.fetch_add(self.at.unsafe_offset(k), v)
 
 
 comptime StepInt32s = StepWords[DType.int32]

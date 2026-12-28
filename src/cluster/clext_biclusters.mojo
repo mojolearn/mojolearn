@@ -97,7 +97,7 @@ def bicluster_take(kind: Int, words: _F64P, count: Int) raises -> BiclusterState
     state.options.seed = Int(words[unsafe_offset=11])
     if state.options.init == BC_INIT_ARRAY:
         if words[unsafe_offset=7] != 1.0:
-            raise Error("member ABI: a " + name + " member's init travels as its values")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member's init travels as its values")
         state.options.start_rows = Int(words[unsafe_offset=8])
         state.options.start_cols = Int(words[unsafe_offset=9])
         var held = state.options.start_rows * state.options.start_cols
@@ -128,7 +128,7 @@ def bicluster_state_fit[DEVICE: Bool](mut state: BiclusterState, kind: Int, call
             or state.components < 1 or state.best < 1
             or state.options.svd_method < 0 or state.options.svd_method > BC_SVD_ARPACK or state.options.init < 0
             or state.options.init > BC_INIT_ARRAY or state.options.restarts < 1 or state.options.svd_vectors < -1):
-        raise Error("member ABI: a " + name + " member's parameter words are out of range")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + name + " member's parameter words are out of range")
     # scikit-learn's _check_parameters
     if kind == CX_KIND_COCLUSTERING or state.row_clusters == state.column_clusters:
         if state.row_clusters > n:
@@ -147,7 +147,7 @@ def bicluster_state_fit[DEVICE: Bool](mut state: BiclusterState, kind: Int, call
         raise Error(refused)
     var route = call[].route
     if not route.has_third or not route.has_fourth or not route.has_fifth:
-        raise Error("member ABI: a " + name + " member needs the matrix and k-means entries of its route")
+        raise Error("mojolearn: internal error (please report it): a " + name + " member needs the matrix and k-means entries of its route")
     var row_labels = List[Int32]()
     var column_labels = List[Int32]()
     var words = route.flags >> CX_ROUTE_KIT_SHIFT

@@ -31,7 +31,7 @@ from optimize.words import (
     IN_STATE, IN_FAIL, IN_STEPS, IN_HITS, IN_TIMES, IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_EQUAL, IN_LU, IN_LEN,
     IVP_RUNNING, IVP_FINISHED, IVP_EVENT, IVP_FAILED, IVP_FULL, IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS,
     IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IV_NOTES, IVP_METHOD_LSODA, LT_OPTIONS, LO_LBAND, LO_UBAND,
-    IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IV_PAST, IVP_METHOD_VODE,
+    IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IV_PAST, IVP_METHOD_VODE, IV_STOP_ROW,
 )
 from pkpd.bodies import FPtr, IPtr, pk_fma, pk_m
 from pkpd.ode_bodies import OdeField, PkOde, PK_ODE_OK, ode_prepare
@@ -368,6 +368,18 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
             if status != PK_ODE_OK:
                 state = IVP_FAILED
                 iw[unsafe_offset=IN_FAIL] = Int32(status)
+                comptime if M == IVP_METHOD_LSODA:
+                    if spec[unsafe_offset=IV_STOP_ROW] != Int32(0):
+                        # odeint: the time it went toward (before a first step, t0 too) has the state and the notes at the stop
+                        var notes = Int(spec[unsafe_offset=IV_NOTES])
+                        while reached < nt:  # driver-loop: over at most two times
+                            var before = times[unsafe_offset=reached] <= o.t
+                            for i in range(n):
+                                yev[unsafe_offset=reached * (n + notes) + i] = ws[unsafe_offset=o.y + i]
+                            lsoda_answered(o, ws, yev.unsafe_offset(reached * (n + notes) + n), notes > 0)
+                            reached += 1
+                            if not before:
+                                break
                 break
         var ready = False  # the interpolant's own evaluations are done (once a step that needs them)
         var tl = o.t       # the time and the state the step ends at: a terminal event moves both back

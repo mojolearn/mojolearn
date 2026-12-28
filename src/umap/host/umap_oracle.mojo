@@ -124,16 +124,13 @@ from umap.host.sparse_graph_host import (
 # reached once per fit's start through its seam
 from spectral.seam_umap_spectral import seam_umap_spectral_whole_host_at, seam_umap_spectral_report_host_at
 from umap.host.spectral_post_pass_host import host_spectral_post_pass
-from umap.host.output_metric_host import host_om_layout, host_om_refine
+from umap.host.output_metric_host import _words_f, _words_k, _words_u, host_om_layout, host_om_refine
 from umap.output_metric_words import OM_EUCLIDEAN
 from umap.spectral_components_math import SpectralInitReport
 from umap.target_places import umap_target_placed, umap_target_places
 from umap.transform_rows import (
-    TR_F32P,
     TR_FLAGS,
     TR_OK,
-    TR_U32P,
-    TR_U64P,
     tr_alpha,
     tr_neg2ab,
     tr_raise,
@@ -987,8 +984,8 @@ def host_transform_memberships(distances: List[Float32], rows: Int, k: Int) rais
     if rows < 1 or k < 2 or len(distances) != rows * k:
         raise Error("UMAP transform neighbor shape mismatch")
     var weights = List[Float32](length=rows * k, fill=Float32(0.0))
-    var dp = rebind[TR_F32P](distances.unsafe_ptr())
-    var wp = rebind[TR_F32P](weights.unsafe_ptr())
+    var dp = _words_f(distances)
+    var wp = _words_f(weights)
     var target = tr_target(k)
     # whole rows a core (lane w944: one loop on the calling thread): a row reads its own k distances and writes its own k
     # words. A row's search is 64 bisection steps (`tr_row_memberships` keeps the count fixed), each k software float64
@@ -1026,10 +1023,10 @@ def host_initialize_transform(
     if not host_all_finite_f32(host_list_ptr(training), len(training)):
         raise Error("UMAP transform training embedding must be finite")
     var result = List[Float32](length=rows * components, fill=Float32(0.0))
-    var ip = rebind[TR_U32P](indices.unsafe_ptr())
-    var wp = rebind[TR_F32P](weights.unsafe_ptr())
-    var ep = rebind[TR_F32P](training.unsafe_ptr())
-    var op = rebind[TR_F32P](result.unsafe_ptr())
+    var ip = _words_u(indices)
+    var wp = _words_f(weights)
+    var ep = _words_f(training)
+    var op = _words_f(result)
     var tasks = ann_task_count(rows, 8 * k * (components + 4))
     var codes = List[Int](length=tasks, fill=TR_FLAGS)
     var cp = codes.unsafe_ptr()
@@ -1080,12 +1077,12 @@ def host_refine_transform(
         raise Error("UMAP transform refinement initialization must be finite")
     var scaled = List[UInt64](length=rows * k, fill=UInt64(0))
     var keys = List[UInt64](length=rows, fill=UInt64(0))
-    var ip = rebind[TR_U32P](indices.unsafe_ptr())
-    var wp = rebind[TR_F32P](weights.unsafe_ptr())
-    var ep = rebind[TR_F32P](training.unsafe_ptr())
-    var rp = rebind[TR_F32P](result.unsafe_ptr())
-    var sp = rebind[TR_U64P](scaled.unsafe_ptr())
-    var kp = rebind[TR_U64P](keys.unsafe_ptr())
+    var ip = _words_u(indices)
+    var wp = _words_f(weights)
+    var ep = _words_f(training)
+    var rp = _words_f(result)
+    var sp = _words_k(scaled)
+    var kp = _words_k(keys)
     var b_word = bitcast[DType.uint64](Float64(b))
     var neg2ab = tr_neg2ab(a, b)
     var rep2b = tr_rep2b(repulsion_strength, b)

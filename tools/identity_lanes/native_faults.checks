@@ -1368,6 +1368,13 @@ checks/native_tests/cd_routes_device.mojo	solver/sabotage/w964_cd_fast_given_dia
 # (device); LassoCV / ElasticNetCV selection='random' in a fast library. Caught by cd_routes_device
 # test_fast_lassocv_draws_its_coordinates
 checks/native_tests/cd_routes_device.mojo	x_linear/sabotage/w964_enetcv_fast_cyclic.patch
+# faults-w1059-one-launch-second-slot-lost: sequence/moe_one_launch.mojo _one_hidden never computes a tile's second slot
+# (device); MoEBlock forward in an identical library built with MOJOLEARN_IDN_MOE_ONE_LAUNCH. Caught by
+# moe_one_launch_device test_worked_case and test_words_are_the_host_items (they call the launches themselves, in every build)
+checks/native_tests/moe_one_launch_device.mojo	sequence/sabotage/w1059_one_launch_second_slot_lost.patch
+# faults-w1059a-load-block-not-told: autograd/ops_api.mojo OpsSession.load_block writes a block's weights without telling
+# the graph that saved them (both columns). Caught by core_ops_session_blocks test_ops_session_blocks, fixture 5
+checks/native_tests/core_ops_session_blocks.mojo	autograd/sabotage/w1059a_load_block_not_told.patch
 # faults-fk2-cd-fast-soft: solver/impl/cd_fast.mojo cd_fast_gram_sweep_kernel's soft threshold drops l1_alpha (device);
 # Lasso / ElasticNet fitted with several devices in a fast library (was parallel_classical.fit_coordinate_descent). Caught by fast_kernels2_device
 # test_cd_covariance_form (one GPU: the plan is single, so the root's gemm_nt forms G). C smoke: none (two devices)
@@ -1424,6 +1431,10 @@ checks/native_tests/hdf5_check.mojo	medimg/sabotage/minc_slope.patch
 # at, so a missing name is read as "" (both columns: file work); names: read_h5ad. Caught by hdf5_check
 # test_h5ad_str_index. C smoke: none
 checks/native_tests/hdf5_check.mojo	formats/sabotage/w855_h5ad_index_mask.patch
+# faults-w1046-h5-inner-nul: formats/hdf5_data.mojo:1045 a string element that holds a NUL before its end is kept, so n
+# strings answer n + 1 values (both columns: file work); names: read_h5ad. Caught by hdf5_check test_strings_with_a_nul.
+# C smoke: none
+checks/native_tests/hdf5_check.mojo	formats/sabotage/w1046_h5_inner_nul.patch
 
 # ---- lane w631 (2026-12-23): the .h5ad writer (formats/hdf5_write.mojo, formats/h5ad_write.mojo), write_h5ad
 # faults-h5w-vlen-index: formats/hdf5_write.mojo:914 a string's global heap object stored under the index after its
@@ -2733,8 +2744,23 @@ checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934_adopted_shape_d
 # member case w934a_frozen_linear_svc_saved too, and the verify test identity.w934a.frozen-linear-svc (coverage_sabotage.tsv)
 checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934a_frozen_classes_dropped.patch
 # faults-w934a-internal-words-raised: core/state_copy_words.mojo state_copy_reason hands on the member's internal words (both
-# columns). test_a_fit_that_cannot_be_copied_is_refused_in_the_users_words FAILS
+# columns). test_a_fit_that_cannot_be_copied_is_refused_in_the_users_words and test_a_damaged_model_file_is_refused_as_the_file FAIL
 checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934a_internal_words_raised.patch
+# faults-w1058-file-blamed-on-the-caller: core/state_copy_words.mojo _of_member knows the library's own errors alone (both
+# columns): a load of a damaged file hands on the refusal of a direct C caller's argument.
+# test_a_damaged_model_file_is_refused_as_the_file and test_a_damaged_saved_kernel_is_refused_as_the_file FAIL
+checks/native_tests/core_state_check.mojo	core/sabotage/w1058_file_blamed_on_the_caller.patch
+# faults-w1058-unknown-block-internal: cluster/kmeans_member.mojo _import refuses a block it has not as an error of the library
+# (both columns). test_a_direct_caller_is_told_what_the_argument_should_be FAILS
+checks/native_tests/core_state_check.mojo	cluster/sabotage/w1058_unknown_block_internal.patch
+# faults-w1058a-argument-words-reach-the-user: core/state_copy_words.mojo state_refused_argument knows no refusal of an argument
+# (both columns): an attribute without an array and a fit given weights it does not take answer in the words of a direct C
+# caller. test_an_unkept_attribute_is_refused_by_its_name and test_a_fit_refuses_weights_its_method_does_not_take FAIL
+checks/native_tests/core_state_check.mojo	core/sabotage/w1058a_argument_words_reach_the_user.patch
+# faults-w1058a-eval-set-width-unchecked: ensemble/ensemble_member.mojo _rfe_run hands its rounds an eval_set of any width (both
+# columns): the first round asks for a column the held-out X does not have.
+# test_feature_elimination_refuses_an_eval_set_of_another_width FAILS
+checks/native_tests/core_state_check.mojo	ensemble/sabotage/w1058a_eval_set_width_unchecked.patch
 # faults-w784-fitted-copy-names-source: core/member_state_ops.mojo _written_copy leaves a fitted copy its source's nested states
 # (both columns). test_a_fitted_copy_owns_its_kernel FAILS
 checks/native_tests/core_state_check.mojo	core/sabotage/w784_fitted_copy_names_source.patch

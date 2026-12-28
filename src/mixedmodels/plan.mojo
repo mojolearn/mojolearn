@@ -10,7 +10,7 @@ native descriptor transport, core/native_descriptor_abi.mojo; astro/plan.mojo's 
 no GPU import, no module state."""
 from mixedmodels.common import F64P, I32P, MmLayout, mm_layout
 from mixedmodels.gee import GeeFit
-from mixedmodels.lmm import LmmFit
+from mixedmodels.lmm import LmmFit, lmm_packed
 from mixedmodels.glmm import GlmmFit
 
 comptime MM_NATIVE_ABI_NAME = "mojolearn.mixedmodels.v1"
@@ -57,7 +57,10 @@ comptime GW_DDOF = 7
 comptime GW_HAS_TIME = 8
 comptime GW_HAS_OFFSET = 9
 comptime GW_HAS_EXPOSURE = 10
-comptime GW_LEN = 11
+comptime GW_START = 11  # 1: no start_params, and the family starts from the responses (gee_words.mojo THE START)
+comptime GW_DEP_EVERY = 12  # params_niter
+comptime GW_DEP_FIRST = 13  # first_dep_update
+comptime GW_LEN = 14
 #: GEE_FIT float words
 comptime GF_CTOL = 0
 comptime GF_SCALING = 1
@@ -72,7 +75,7 @@ def _f64(address: Int) -> F64P:
 def gee_native_check(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """The table's own refusal of a malformed GEE call (the door admitted the values; this checks the transport)."""
     if len(a) != GA_LEN or len(p) != GW_LEN or len(f) != GF_LEN:
-        raise Error("mixedmodels native ABI: GEE takes 14 addresses, 11 integer and 2 float words")
+        raise Error("mixedmodels native ABI: GEE takes 14 addresses, 14 integer and 2 float words")
     for k in range(GA_LEN):  # small-loop(the call's addresses)
         if a[k] == 0:
             raise Error("mixedmodels native ABI: null address " + String(k))
@@ -122,14 +125,15 @@ def gee_native_publish(a: List[Int], p: List[Int], fit: GeeFit):
 
 
 #: LMM_FIT addresses (MixedLM): the inputs (endog, exog, exog_re row-major, the int32 group codes), then the outputs
-#: (fe_params p, cov_fe p x p, cov_re q x q, random_effects groups x q, fitted n, resid n, theta q (q + 1) / 2, the
+#: (fe_params p, the covariance of the packed parameters `lmm_packed` squared (MixedGLM: of the fixed effects, p x p),
+#: cov_re q x q, random_effects groups x q, fitted n, resid n, theta q (q + 1) / 2, the
 #: float64 scalars [scale, objective], the Int scalars [n_iter, n_eval, converged]).
 comptime LA_Y = 0
 comptime LA_X = 1
 comptime LA_Z = 2
 comptime LA_CODES = 3
 comptime LA_FE = 4
-comptime LA_COV_FE = 5
+comptime LA_COV = 5
 comptime LA_COV_RE = 6
 comptime LA_RE = 7
 comptime LA_FITTED = 8
@@ -183,7 +187,7 @@ def lmm_native_publish(a: List[Int], p: List[Int], fit: LmmFit):
     var r = p[LW_Q]
     var g = p[LW_GROUPS]
     _copy_out(a[LA_FE], fit.fe_params, q)
-    _copy_out(a[LA_COV_FE], fit.cov_fe, q * q)
+    _copy_out(a[LA_COV], fit.cov, lmm_packed(q, r) * lmm_packed(q, r))
     _copy_out(a[LA_COV_RE], fit.cov_re, r * r)
     _copy_out(a[LA_RE], fit.random_effects, g * r)
     _copy_out(a[LA_FITTED], fit.fitted, n)
@@ -210,7 +214,7 @@ def glmm_native_publish(a: List[Int], p: List[Int], fit: GlmmFit):
     var r = p[LW_Q]
     var g = p[LW_GROUPS]
     _copy_out(a[LA_FE], fit.fe_params, q)
-    _copy_out(a[LA_COV_FE], fit.cov_fe, q * q)
+    _copy_out(a[LA_COV], fit.cov_fe, q * q)
     _copy_out(a[LA_COV_RE], fit.cov_re, r * r)
     _copy_out(a[LA_RE], fit.random_effects, g * r)
     _copy_out(a[LA_FITTED], fit.mu, n)

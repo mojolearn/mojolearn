@@ -51,6 +51,7 @@ from core.member_notices import MEMBER_NOTICE_MVN_NOT_PSD  # lane w530-t18
 from core.member_notices import MEMBER_NOTICE_SELF_NO_UNLABELED, MEMBER_NOTICE_SELF_K_BEST  # audit w550-a7a
 from core.member_notice_code_warm_start import MEMBER_NOTICE_WARM_NO_TREES  # lane w665: a leaf
 from core.member_notice_code_warm_balanced import MEMBER_NOTICE_WARM_BALANCED  # lane w665: a leaf
+from core.member_notice_code_friedman_mse import MEMBER_NOTICE_FRIEDMAN_MSE  # lane w1048: a leaf
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708a: a leaf
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED  # lane w732: a leaf
@@ -63,12 +64,16 @@ from core.member_notice_code_not_symmetric import MEMBER_NOTICE_NOT_SYMMETRIC  #
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # audit w736a: a leaf
 from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # audit w736a: a leaf
 from core.member_notice_code_ica_small import MEMBER_NOTICE_ICA_SMALL_VALUES  # audit w768a: a leaf
+from core.member_notice_code_mcd_rank import MEMBER_NOTICE_MCD_RANK  # audit w1037a: a leaf
+from core.member_notice_code_mcd_rose import MEMBER_NOTICE_MCD_ROSE  # audit w1037a: a leaf
+from core.robust_covariance_words import mcd_rose_text  # audit w1037a: a leaf
 from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane w802: a leaf
 from core.member_notice_code_cluster_continuous import MEMBER_NOTICE_CLUSTER_CONTINUOUS  # lane w1001: a leaf
 from core.member_notice_code_score_unweighted import MEMBER_NOTICE_SCORE_UNWEIGHTED  # lane w1001: a leaf
 from core.member_notice_code_calibration_weights import MEMBER_NOTICE_CALIBRATION_WEIGHTS  # lane w1034: a leaf
 from core.member_notice_code_boost_overflow import MEMBER_NOTICE_BOOST_OVERFLOW  # audit w1034a: a leaf
 from core.member_notice_code_proba_sum import MEMBER_NOTICE_PROBA_SUM  # lane w1033: a leaf
+from core.member_notice_code_no_positive import MEMBER_NOTICE_NO_POSITIVE  # lane w1052: a leaf
 from core.member_notice_code_hdbscan_missing import MEMBER_NOTICE_HDBSCAN_MISSING  # audit w1012a: a leaf
 from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN  # lane w749: a leaf
 from core.host_ran import host_ran_text, host_ran_part_owner, host_ran_part_name, host_ran_part_why  # lane w749
@@ -85,6 +90,7 @@ from core.member_notice_category import (
     MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME, MEMBER_NOTICE_CATEGORY_UNDEFINED_METRIC,
     MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED,
 )
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_FUTURE  # lane w1048: criterion='friedman_mse'
 
 
 struct MemberNoticeTexts(Movable):
@@ -280,6 +286,12 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
                 + "\"balanced\" weights, use compute_class_weight (\"balanced\", classes, y). In place of y you can use "
                 + "a large enough sample of the full training set target to properly estimate the class frequency "
                 + "distributions. Pass the resulting weights as the class_weight parameter."))
+        elif code == MEMBER_NOTICE_FRIEDMAN_MSE:
+            # lane w1048: criterion='friedman_mse' of the tree and forest regressors (sklearn/tree/_classes.py
+            # DecisionTreeRegressor.__init__, scikit-learn 1.9.1: its FutureWarning, word for word)
+            found.add(MEMBER_NOTICE_CATEGORY_FUTURE, String("Value `\"friedman_mse\"` for `criterion` is deprecated and will be ")
+                + "removed in 1.11. It maps to `\"squared_error\"` as both were always equivalent. Use "
+                + "`criterion=\"squared_error\"` to remove this warning.")
         elif code == MEMBER_NOTICE_RIDGE_POSITIVE_CUT:
             # lane w708: Ridge / RidgeClassifier with positive=True (sklearn/linear_model/_ridge.py `_solve_lbfgs`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "The lbfgs solver did not converge. Try increasing max_iter or tol. "
@@ -298,10 +310,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             # what this fit did)
             if a == 1.0:
                 found.add(MEMBER_NOTICE_CATEGORY_USER, String("At least one covariance matrix was not PSD and required ")
-                    + "projection. (Its off-diagonal was halved until it had a Cholesky factor.)")
+                    + "projection.")
             else:
                 found.add(MEMBER_NOTICE_CATEGORY_USER, String("Unable to condition covariance matrix to an SPD matrix. ")
-                    + "(Its off-diagonal was halved 19 times without a Cholesky factor, and the identity was used.)")
+                    + "(It was projected 19 times without a Cholesky factor, and the identity was used.)")
         elif code == MEMBER_NOTICE_GLASSO_CUT:
             # lane w734: GraphicalLasso / GraphicalLassoCV (sklearn/covariance/_graph_lasso.py `_graphical_lasso`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "graphical_lasso: did not converge after " + String(Int(a))
@@ -324,8 +336,10 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
                 + "average with its transpose.")
         elif code == MEMBER_NOTICE_MAX_ITER_REACHED:
             # audit w736a: NMF and MiniBatchNMF (sklearn/decomposition/_nmf.py, both `_fit_transform`)
+            # b 1: Xdawn's covariance estimate, whose iteration count is fixed, no parameter to increase
             found.add(MEMBER_NOTICE_CATEGORY_USER, "Maximum number of iterations " + String(Int(a)) + " reached. "
-                + "Increase it to improve convergence.")
+                + ("Increase it to improve convergence." if b == 0.0
+                   else "A covariance estimate did not converge, and its last iteration was used."))
         elif code == MEMBER_NOTICE_NMF_NNDSVD_ZEROS:
             # audit w736a: NMF (sklearn/decomposition/_nmf.py NMF._check_params)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("The multiplicative update ('mu') solver cannot update zeros ")
@@ -345,6 +359,13 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             # audit w768a: FastICA (sklearn/decomposition/_fastica.py `_fit_transform`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("There are some small singular values, using ")
                 + "whiten_solver = 'svd' might lead to more accurate results.")
+        elif code == MEMBER_NOTICE_MCD_RANK:
+            # audit w1037a: MinCovDet, EllipticEnvelope (sklearn/covariance/_robust_covariance.py MinCovDet.fit)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("The covariance matrix associated to your dataset is not full ")
+                + "rank")
+        elif code == MEMBER_NOTICE_MCD_ROSE:
+            # audit w1037a: the determinant search (sklearn/covariance/_robust_covariance.py `_c_step`)
+            found.add(MEMBER_NOTICE_CATEGORY_RUNTIME, mcd_rose_text(Int(a)))
         elif code == MEMBER_NOTICE_HDBSCAN_MISSING:
             # audit w1012a: a precomputed matrix's missing distances (sklearn/cluster/_hdbscan/hdbscan.py `_hdbscan_brute`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("The minimum spanning tree contains edge weights with value ")
@@ -374,6 +395,11 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             # `_validate_multiclass_probabilistic_prediction`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, String("The y_prob values do not sum to one. Make sure to pass "
                 + "probabilities."))
+        elif code == MEMBER_NOTICE_NO_POSITIVE:
+            # lane w1052: an average_precision scorer (sklearn/metrics/_ranking.py `precision_recall_curve`)
+            for _ in range(Int(a)):  # small-loop(the curves without a positive row: one warning each)
+                found.add(MEMBER_NOTICE_CATEGORY_USER, String("No positive class found in y_true, recall is set to one for "
+                    + "all thresholds."))
         elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
             # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
             # `_score`)
@@ -406,7 +432,7 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String], estimator: 
             # table.mojo `np_speed_text`, the door's words)
             found.add(MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED, np_speed_text(Int(a)))
         else:
-            raise Error("member ABI: unknown fit notice code " + String(code))
+            raise Error("mojolearn: internal error (please report it): unknown fit notice code " + String(code))
     return found^
 
 

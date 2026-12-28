@@ -396,7 +396,7 @@ def pipe_fit_check(masks: List[Int], words: List[Float64], call: MemberCall, cla
         if not call.y.dense_host(MEMBER_I32) or call.y.cols != 1:
             raise Error("TypeError: a Pipeline member reads y as one dense host column of int32 class codes")
         if call.classes < 1:
-            raise Error("member ABI: a Pipeline member needs its class count at fit")
+            raise Error("mojolearn: internal error (please report it): a Pipeline member needs its class count at fit")
     elif call.classes > 0:
         # the fit's admission coded a y of texts (ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`)
         if not call.y.dense_host(MEMBER_I32) or call.y.cols != 1 or not meta_reads_classes(masks):
@@ -452,7 +452,7 @@ def _step_y(mask: Int, classifier: Bool, call: MemberCall, mut step: MemberCall,
             host_parallelize(_part, tasks, 4 * n)
             for t in range(tasks):  # small-loop(the row tasks' flags)
                 if flags[t] != UInt8(0):
-                    raise Error("member ABI: a Pipeline's class code is outside its label values")
+                    raise Error("mojolearn: internal error (please report it): a Pipeline's class code is outside its label values")
             _ = len(out.label_values)  # read by the tasks above
             out.blocks.append(targets^)
             out.label_block = len(out.blocks) - 1
@@ -945,6 +945,9 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
                 _ = member_call(plan.member, operation, inner)
             call.value = inner.value
             call.out_cols = inner.out_cols
+            if len(blocks) > 0:
+                call.came_home()  # (steps' blocks that the next one read in host memory: one count a call)
+            call.crossed += inner.crossed
     except error:
         _ = member_handoffs_free(slots)
         raise error^
@@ -1026,7 +1029,7 @@ def pipe_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: M
     last fitted step (transform) or of the declared final (every other)."""
     var asked = call.flags
     if asked == MEMBER_OP_INVERSE_TRANSFORM:
-        raise Error("NotFittedError: this " + name + " member's inverse_transform columns follow its fit: fit it first")
+        raise Error("NotFittedError: This " + name + " instance is not fitted yet: call fit before inverse_transform")
     var last = pipe_last_step(words)
     var target_step = last if asked == MEMBER_OP_TRANSFORM else pipe_steps(words) - 1
     if asked != MEMBER_OP_TRANSFORM and pipe_final_plan(words) < 0:
@@ -1040,7 +1043,7 @@ def pipe_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: M
                 # (lane w696c: a step that keeps no column, SelectKBest(k=0): the zero-width word went into the next
                 # step's sizing as its feature count. The fit refuses the n x 0 block or fits it (`member_step_no_column`); its
                 # answer's width is read then: core/member_present_entry.mojo `_WIDTH_AFTER_FIT`)
-                raise Error("NotFittedError: this " + name + " member's output width is known after its fit")
+                raise Error("NotFittedError: This " + name + " instance is not fitted yet (its output width is known after its fit)")
     if target_step < 0:
         call.out_cols = width
         call.out_dtype = MEMBER_F32

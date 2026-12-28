@@ -10,7 +10,8 @@ What a fit takes: core/member_fit_keyword.mojo.
 CARE: once per call that gives `params`: one pass over its numbers; no state."""
 from core.json_schema_value import json_number_value
 from core.member_fit_keyword import (
-    member_fit_keyword, member_weights32, FIT_KEYWORD_TO_FIT, FIT_KEYWORD_TO_GROUPS, FIT_KEYWORD_TO_NOBODY,
+    member_fit_keyword, member_groups_given, member_weights32, FIT_KEYWORD_TO_FIT, FIT_KEYWORD_TO_GROUPS,
+    FIT_KEYWORD_TO_NOBODY,
 )
 from core.meta_words import MetaStepWeights
 from core.native_json_value import (
@@ -20,8 +21,8 @@ from model_selection.inspection_features import _parsed
 
 
 struct MselFitParams(Movable):
-    """The fit keywords a call names: a float32 weight a row (empty: none), the same for steps of a Pipeline, and group ids
-    (empty: none)."""
+    """The fit keywords a call names: a float32 weight a row (empty: none), what steps of a Pipeline take, and the
+    group ids of the search that is the estimator itself (empty: none)."""
     var weights: List[Float32]
     var steps: MetaStepWeights
     var groups: List[Float64]
@@ -86,7 +87,9 @@ def msel_fit_params(text: String, n: Int, estimator: Int) raises -> MselFitParam
             continue  # (nobody's, or the keyword's own default)
         var values = _per_row(doc, node, key, n)
         if goes == FIT_KEYWORD_TO_GROUPS:
-            out.groups = values^
+            if len(path) == 0:
+                out.groups = values.copy()
+            member_groups_given(out.steps, path^, key, values^, n)  # (each fold's fit is given its rows')
         elif goes == FIT_KEYWORD_TO_FIT:
             out.weights = member_weights32(values)
         else:

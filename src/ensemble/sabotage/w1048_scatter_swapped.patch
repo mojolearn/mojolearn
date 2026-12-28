@@ -1,0 +1,12 @@
+--- a/ensemble/forest_absolute_body.mojo
++++ b/ensemble/forest_absolute_body.mojo
+@@ -930,7 +930,7 @@
+     for p in range(lo, hi):  # small-loop(the unit's rows)
+         var before = Int(scan.load(start + p)) - base
+-        var place = start + n_left + p - before
++        var place = start + p - before  # SABOTAGE w1048-scatter-swapped (a GPU's partition): the two sides change runs
+         if Int(scan.load(start + p + 1)) - base > before:
+-            place = start + before
++            place = start + Int(pnodes.load(at + P_COUNT)) - n_left + before
+         dst.store(o * v.slots + place, v.order.load(o * v.slots + start + p))
+

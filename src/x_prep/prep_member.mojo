@@ -1811,11 +1811,11 @@ def _whole(call: _Call, estimator: String) raises:
     """Every column of X; a row index is a dense host int32 / int64 vector
     (the fold's rows of the WHOLE X the caller hands, MEMBER_CAN_ROW_INDEX)."""
     if call[].column_index.rows > 0:
-        raise Error("member ABI: a " + estimator + " member reads every column of X (no column index)")
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member reads every column of X (no column index)")
     var index = call[].row_index
     if index.rows > 0 and not ((index.dtype == MEMBER_I32 or index.dtype == MEMBER_I64) and index.cols == 1
                                and index.dense_host(index.dtype)):
-        raise Error("member ABI: a " + estimator + " member reads a dense host int32 / int64 row index vector")
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member reads a dense host int32 / int64 row index vector")
 
 
 def _rows(call: _Call) -> Int:
@@ -2835,7 +2835,7 @@ def _weights_check(call: _Call, n: Int, estimator: String, blocked: Bool, work: 
     if call[].weights.rows == 0:
         return out^
     if not call[].weights.dense_host(MEMBER_F32) or call[].weights.cols != 1:
-        raise Error("member ABI: a " + estimator + " member reads sample_weight as a dense host float32 vector")
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member reads sample_weight as a dense host float32 vector")
     # PREP_WEIGHTS_OF_ROWS: the weights are the fold's own rows (one per row of call.row_index; the public door's
     # sample_weight, aligned with the X it was given), never gathered.
     var own_rows = (call[].flags & PREP_WEIGHTS_OF_ROWS) != 0 and call[].row_index.rows > 0
@@ -2896,11 +2896,11 @@ def _kbins_given_widths(call: _Call, mut widths: List[Int]) raises -> Bool:
     if (call[].flags & PREP_KBINS_WIDTHS_GIVEN) == 0:
         return False
     if call[].params == 0 or call[].param_count < PREP_KBINS_HEADER:
-        raise Error("member ABI: PREP_KBINS_WIDTHS_GIVEN takes the kind's words and the n_bins_ entries")
+        raise Error("mojolearn: internal error (please report it): PREP_KBINS_WIDTHS_GIVEN takes the kind's words and the n_bins_ entries")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     var m = Int(w[unsafe_offset=8])
     if w[unsafe_offset=0] != Float64(PREP_KIND_KBINS) or m < 0 or call[].param_count != PREP_KBINS_HEADER + m:
-        raise Error("member ABI: PREP_KBINS_WIDTHS_GIVEN takes the kind's words and words[8] n_bins_ entries")
+        raise Error("mojolearn: internal error (please report it): PREP_KBINS_WIDTHS_GIVEN takes the kind's words and words[8] n_bins_ entries")
     widths = List[Int](capacity=m)
     for j in range(m):  # driver-loop: over the given per-column bin counts (feature metadata)
         widths.append(Int(w[unsafe_offset=PREP_KBINS_HEADER + j]))
@@ -3379,7 +3379,7 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
             w = given_words
             if (call[].flags & PREP_SPLINE_LIMITS_GIVEN) != 0:
                 if call[].param_count != PREP_SPLINE_HEADER + 2 * d:
-                    raise Error("member ABI: PREP_SPLINE_LIMITS_GIVEN takes the kind's words and 2 d knot limits")
+                    raise Error("mojolearn: internal error (please report it): PREP_SPLINE_LIMITS_GIVEN takes the kind's words and 2 d knot limits")
                 limits = given_words.unsafe_offset(PREP_SPLINE_HEADER)
                 limits_given = True
     var nk = Int(slot[].scalars[1])
@@ -4232,7 +4232,7 @@ def _fit_encoder(slot: _Slot, call: _Call) raises:
     var auto = w[unsafe_offset=tail + 4] < 0.0
     var arena_given = (call[].flags & MEMBER_DST_ARENA) != 0
     if arena_given and (call[].fit_output != 0 or w[unsafe_offset=2] == 0.0 or not auto):
-        raise Error("member ABI: an encoder FIT takes MEMBER_DST_ARENA for the C08 fit only (categories 'auto' on "
+        raise Error("mojolearn: internal error (please report it): an encoder FIT takes MEMBER_DST_ARENA for the C08 fit only (categories 'auto' on "
                     + "an image with the C08 route, no fit output)")
     var capture = (call[].fit_output == MEMBER_OP_TRANSFORM or arena_given) and w[unsafe_offset=2] != 0.0 and auto
     var n = _rows(call)
@@ -4329,7 +4329,7 @@ struct _EncWords(Movable):
 
 
 def _enc_words_refusal() -> Error:
-    return Error("member ABI: an encoder call with given words takes the arena destination, the kind's words and the "
+    return Error("mojolearn: internal error (please report it): an encoder call with given words takes the arena destination, the kind's words and the "
                  + "per-call fitted lists (an internal error; please report it)")
 
 
@@ -4655,7 +4655,7 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     if apart:
         _dense(call[].weights, "the output region's store", estimator)
         if prog.out_words == 0 or call[].weights.rows * call[].weights.cols != prog.out_words:
-            raise Error("member ABI: a OneHotEncoder transform takes a separate output store (`call.weights`) only "
+            raise Error("mojolearn: internal error (please report it): a OneHotEncoder transform takes a separate output store (`call.weights`) only "
                         + "for an output in the image's output region, of its n x total words")
     var at = _enc_arena_at(call, prog, e.given, estimator, apart)
     # The output region's buffer: the caller's output (as before), under the flag the caller's separate store, or
@@ -4803,12 +4803,12 @@ def _fit_target_categories(slot: _Slot, call: _Call) raises:
     _whole(call, estimator)
     _x_rows(call, estimator)
     if call[].fit_output != 0 or call[].weights.rows > 0:
-        raise Error("member ABI: a TargetEncoder categories FIT takes X (and the target to test) only")
+        raise Error("mojolearn: internal error (please report it): a TargetEncoder categories FIT takes X (and the target to test) only")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var auto = w[unsafe_offset=PREP_ENC_TAIL_TARGET + 4] < 0.0
     var arena_given = (call[].flags & MEMBER_DST_ARENA) != 0
     if arena_given and (w[unsafe_offset=2] == 0.0 or not auto):
-        raise Error("member ABI: a TargetEncoder FIT takes MEMBER_DST_ARENA for the C08 fit only (categories "
+        raise Error("mojolearn: internal error (please report it): a TargetEncoder FIT takes MEMBER_DST_ARENA for the C08 fit only (categories "
                     + "'auto' on an image with the C08 route)")
     # The door tested the target (its `_target_info`) before its category fit.
     var integral = -1
@@ -4842,11 +4842,11 @@ def _target_out_table(call: _Call, prog: EncProgram, host_words: Int) raises -> 
     The door's refusal past the Int32 bound first, as `_enc_arena_at`."""
     prog.check_bound()
     if not call[].dst.dense_host(MEMBER_I64) or call[].dst.rows != 1 or call[].dst.cols != PREP_TARGET_OUT_TABLE_WORDS:
-        raise Error("member ABI: PREP_TARGET_OUT_TABLE takes a 1 x " + String(PREP_TARGET_OUT_TABLE_WORDS)
+        raise Error("mojolearn: internal error (please report it): PREP_TARGET_OUT_TABLE takes a 1 x " + String(PREP_TARGET_OUT_TABLE_WORDS)
                     + " int64 table of the caller's stores")
     var table = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
     if prog.out_words == 0 or table[unsafe_offset=0] == 0 or table[unsafe_offset=2] == 0:
-        raise Error("member ABI: PREP_TARGET_OUT_TABLE is for an applied block in the image's output region")
+        raise Error("mojolearn: internal error (please report it): PREP_TARGET_OUT_TABLE is for an applied block in the image's output region")
     if table[unsafe_offset=1] != host_words or table[unsafe_offset=3] != prog.out_words:
         raise Error("ValueError: the caller's stores hold the program's " + String(host_words) + " host words and "
                     + String(prog.out_words) + " output words")
@@ -4864,10 +4864,10 @@ def _fit_target_run(slot: _Slot, call: _Call, keep: Int = -1) raises:
     region, which goes to the host, is not taken."""
     var estimator = _name(slot)
     if slot[].fitted or len(slot[].scalars) != 2:
-        raise Error("member ABI: a TargetEncoder PREP_TARGET_RUN FIT follows its PREP_TARGET_CATEGORIES FIT")
+        raise Error("mojolearn: internal error (please report it): a TargetEncoder PREP_TARGET_RUN FIT follows its PREP_TARGET_CATEGORIES FIT")
     var count = len(slot[].words)
     if call[].params == 0 or call[].param_count != count + PREP_TARGET_CALL_WORDS or (call[].flags & MEMBER_DST_ARENA) == 0:
-        raise Error("member ABI: PREP_TARGET_RUN takes MEMBER_DST_ARENA, the NEW words and the "
+        raise Error("mojolearn: internal error (please report it): PREP_TARGET_RUN takes MEMBER_DST_ARENA, the NEW words and the "
                     + String(PREP_TARGET_CALL_WORDS) + " per-call words")
     var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     var call_words = List[Float64](capacity=PREP_TARGET_CALL_WORDS)
@@ -4881,7 +4881,7 @@ def _fit_target_run(slot: _Slot, call: _Call, keep: Int = -1) raises:
     else:
         _x_rows(call, estimator)
     if from_codes and call[].row_index.rows > 0:
-        raise Error("member ABI: the C08 codes are the fold's own rows (no row index)")
+        raise Error("mojolearn: internal error (please report it): the C08 codes are the fold's own rows (no row index)")
     _whole(call, estimator)
     var n = _rows(call)
     var d = slot[].features
@@ -4890,11 +4890,11 @@ def _fit_target_run(slot: _Slot, call: _Call, keep: Int = -1) raises:
                     + String(d))
     var target_words = call[].y.rows * call[].y.cols
     if not call[].y.dense_host(MEMBER_F32 if continuous else MEMBER_I32) or (continuous and target_words != n):
-        raise Error("member ABI: a TargetEncoder target is n float32 words or the int32 class codes")
+        raise Error("mojolearn: internal error (please report it): a TargetEncoder target is n float32 words or the int32 class codes")
     var folds_words = 0
     if folds_kind == TE_FOLDS_GIVEN:
         if not call[].weights.dense_host(MEMBER_I32):
-            raise Error("member ABI: TargetEncoder's given folds are a dense host int32 vector")
+            raise Error("mojolearn: internal error (please report it): TargetEncoder's given folds are a dense host int32 vector")
         folds_words = call[].weights.rows * call[].weights.cols
     var sizes = _cat_words(slot[].scale)
     var request = prep_target_fit_request(n, d, slot[].words, call_words, sizes, len(slot[].center), target_words,
@@ -4906,7 +4906,7 @@ def _fit_target_run(slot: _Slot, call: _Call, keep: Int = -1) raises:
     var plan = target_fit_stage(prog, request, _region(call) and keep < 0)
     if keep >= 0:
         if not request.apply or n * d * T <= 0:
-            raise Error("member ABI: a TargetEncoder fit keeps its cross-fitted output in a slot (fit_transform alone)")
+            raise Error("mojolearn: internal error (please report it): a TargetEncoder fit keeps its cross-fitted output in a slot (fit_transform alone)")
         prog.keep_in_slot(plan.applied, n * d * T, keep)
     var seconds = List[Int]()
     if from_codes:
@@ -5038,7 +5038,7 @@ def _target_given_folds(call: _Call, n: Int, mut table: List[Int32]) raises -> I
     train checks run one fold a task over the host's cores. Once per fit_transform given such a cv."""
     var rows = call[].column_index
     if not rows.dense_host(MEMBER_I64) or rows.cols != 4:
-        raise Error("member ABI: MEMBER_SPLITS_GIVEN rows are four int64 words a split")
+        raise Error("mojolearn: internal error (please report it): MEMBER_SPLITS_GIVEN rows are four int64 words a split")
     var F = rows.rows
     if F < 1:
         raise Error(_TARGET_COVER)
@@ -5109,7 +5109,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     if call[].fit_output != 0 and not project:
         member_unsupported(estimator, call[].fit_output)
     if call[].weights.rows > 0 or call[].row_index.rows > 0:
-        raise Error("member ABI: a TargetEncoder one-call fit reads its whole X and y (no index, no weights)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TargetEncoder member's FIT takes X and y: no sample weights")
     _x_rows(call, estimator)
     var n = call[].x.rows
     var d = call[].x.cols
@@ -5138,7 +5138,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     var ints = not labelled and (y.dense_host(MEMBER_I32) or y.dense_host(MEMBER_I64))
     var floats = not labelled and (y.dense_host(MEMBER_F32) or y.dense_host(MEMBER_F64))
     if labelled and not y.dense_host(MEMBER_I32):
-        raise Error("member ABI: a TargetEncoder one-call fit reads labels as the core's int32 class codes")
+        raise Error("mojolearn: internal error (please report it): a TargetEncoder one-call fit reads labels as the core's int32 class codes")
     if not labelled and not ints and not floats:
         raise Error("TypeError: mojolearn core: a TargetEncoder target is float32, float64, int32 or int64 numbers, "
             + "or labels the core encodes (classes = MOJOLEARN_CLASSES_LABELS, TEXT included)")
@@ -5201,7 +5201,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         target = MemberMatrix(Int(auto_codes.unsafe_ptr()), n, 1, MEMBER_I32)
         _ = len(labels.words)  # read through `whole` / `values` above
     elif tt != 2 and tt != 0:
-        raise Error("member ABI: a TargetEncoder 'binary' / 'multiclass' fit takes the core's class codes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TargetEncoder 'binary' / 'multiclass' fit takes y as int32 class codes")
     var continuous = kind == PREP_TARGET_C_CONTINUOUS
     # a continuous target is float32 words (the door's `_f32_target`: a float32 y read in place, any other cast once)
     var target_held = List[Float32]()
@@ -5406,8 +5406,8 @@ def _fit_sc_pointwise(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     _whole(call, estimator)
     if call[].weights.rows > 0 or (call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM):
-        raise Error("member ABI: a " + estimator + " member's FIT takes X only (its transform follows, or "
-                    + "fit_output TRANSFORM)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member's FIT takes X only: no sample weights, and "
+                    + "fit_output 0 or TRANSFORM")
     slot[].clear()
     var func = _func_kind(slot)
     if func and (call[].flags & MEMBER_X_CSR) != 0:
@@ -5455,7 +5455,7 @@ struct _ScX(Movable):
         self.seconds = List[Int]()
         if self.csr:
             if call[].row_index.rows > 0:
-                raise Error("member ABI: a CSR X is read whole (no row index)")
+                raise Error("mojolearn: internal error (please report it): a CSR X is read whole (no row index)")
             var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
             self.n = call[].x.rows
             self.x = SpInput(self.n, d, True, -1, 1, 2, 3, block[unsafe_offset=3])
@@ -5508,7 +5508,7 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     _whole(call, estimator)
     if call[].weights.rows > 0 or (call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM):
-        raise Error("member ABI: a TotalCountNormalizer member's FIT takes X and its columns words only")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TotalCountNormalizer member's FIT takes X only: no sample weights, and fit_output 0 or TRANSFORM")
     var d = call[].x.cols
     var sx = _ScX(call, d, estimator)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
@@ -5528,7 +5528,7 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
     if form != PREP_SC_COLUMNS_ALL and not call[].y.given() and len(slot[].words) > _SC_ROWTOTAL_TAIL:
         var m = Int(w[unsafe_offset=_SC_ROWTOTAL_TAIL])
         if m < 0 or _SC_ROWTOTAL_TAIL + 1 + m > len(slot[].words):
-            raise Error("member ABI: TotalCountNormalizer's columns words hold " + String(m) + " elements past word "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TotalCountNormalizer member's columns words do not hold " + String(m) + " elements past word "
                         + String(_SC_ROWTOTAL_TAIL))
         var src = Int(slot[].words.unsafe_ptr()) + 8 * (_SC_ROWTOTAL_TAIL + 1)
         if form == PREP_SC_COLUMNS_MASK:
@@ -5550,8 +5550,8 @@ def _fit_sc_rowtotal(slot: _Slot, call: _Call) raises:
         var expected = d if form == PREP_SC_COLUMNS_MASK else form
         if not columns_view.dense_host(MEMBER_F32 if form == PREP_SC_COLUMNS_MASK else MEMBER_I32) or (
                 columns_view.rows * columns_view.cols != max(expected, 1)):
-            raise Error("member ABI: TotalCountNormalizer's columns are its mask's d float32 words or its k int32 "
-                        + "indices (`call.y`)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TotalCountNormalizer member's FIT takes as y its columns: a mask of one float32 "
+                        + "word per column of X, or k int32 indices")
         columns = len(seconds) + 1
         n_columns = form  # -1: the mask (the builder's n_columns < 0)
         seconds.append(columns_view.data)
@@ -5721,7 +5721,7 @@ def _fit_sc_scale(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     _whole(call, estimator)
     if call[].weights.rows > 0 or (call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM):
-        raise Error("member ABI: a ClippedStandardScaler member's FIT takes X only")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a ClippedStandardScaler member's FIT takes X only: no sample weights, and fit_output 0 or TRANSFORM")
     var d = call[].x.cols
     var sx = _ScX(call, d, estimator)
     var w = _sc_scale_words(slot, call)
@@ -5742,7 +5742,7 @@ def _fit_sc_scale(slot: _Slot, call: _Call) raises:
     # stays in the arena (`call.value` its word) or is copied to `dst`.
     var output = call[].dst.data if chain and at == 0 else 0
     if given and prog.out_words > 0:
-        raise Error("member ABI: a ClippedStandardScaler fit_transform with its output in the output region takes "
+        raise Error("mojolearn: internal error (please report it): a ClippedStandardScaler fit_transform with its output in the output region takes "
                     + "the caller's separate store as dst (no MEMBER_DST_ARENA)")
     var arena = _enc_run(call, prog, sx.seconds, output, True, at)
     _ = len(prog.consts_f)  # the program's own input words live past the run
@@ -5795,7 +5795,7 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
     var stays = sx.count > 0 and _kept_by(call, prog, o, sx.count)
     var at = _enc_arena_at(call, prog, given, estimator, True)
     if given and prog.out_words > 0:
-        raise Error("member ABI: a ClippedStandardScaler transform with its output in the output region takes the "
+        raise Error("mojolearn: internal error (please report it): a ClippedStandardScaler transform with its output in the output region takes the "
                     + "caller's separate store as dst (no MEMBER_DST_ARENA)")
     var output = call[].dst.data if at == 0 else 0
     var arena = _enc_run(call, prog, seconds, output, True, at, Int(slot))
@@ -5827,7 +5827,7 @@ struct _ScCov(Movable):
         self.index = call[].weights
         if self.index.rows > 0 and not ((self.index.dtype == MEMBER_I32 or self.index.dtype == MEMBER_I64)
                                         and self.index.cols == 1 and self.index.dense_host(self.index.dtype)):
-            raise Error("member ABI: a " + estimator + " member reads the covariates' fold rows as a dense host "
+            raise Error("mojolearn: internal error (please report it): a " + estimator + " member reads the covariates' fold rows as a dense host "
                         + "int32 / int64 vector")
         # The door's `_Cov` refusals (its UNPACK makes them first; here for a caller that did not), in its words.
         var rows = self.index.rows if self.index.rows > 0 else call[].y.rows
@@ -5881,7 +5881,7 @@ def _fit_sc_regress(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     _whole(call, estimator)
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
-        raise Error("member ABI: a RegressOut member's FIT takes X and its covariates only")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a RegressOut member's FIT takes X and its covariates, and fit_output 0 or TRANSFORM")
     var d = call[].x.cols
     var sx = _ScX(call, d, estimator)
     var cov = _ScCov(call, sx.n, estimator)
@@ -5901,7 +5901,7 @@ def _fit_sc_regress(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: the output buffer holds " + String(count) + " values")
     var at = _enc_arena_at(call, prog, given, estimator, True)
     if given and prog.out_words > 0:
-        raise Error("member ABI: a RegressOut fit_transform with its residuals in the output region takes the "
+        raise Error("mojolearn: internal error (please report it): a RegressOut fit_transform with its residuals in the output region takes the "
                     + "caller's separate store as dst (no MEMBER_DST_ARENA)")
     # Residuals in the output region go to the caller's separate store (`dst`, no arena); host-word residuals stay
     # in the arena (`call.value` their word) or are copied to `dst`.
@@ -5966,7 +5966,7 @@ def _transform_sc_regress(slot: _Slot, call: _Call) raises:
                                                    _region(call)))
     var at = _enc_arena_at(call, prog, given, estimator, True)
     if given and prog.out_words > 0:
-        raise Error("member ABI: a RegressOut transform with its residuals in the output region takes the caller's "
+        raise Error("mojolearn: internal error (please report it): a RegressOut transform with its residuals in the output region takes the caller's "
                     + "separate store as dst (no MEMBER_DST_ARENA)")
     var output = call[].dst.data if at == 0 else 0
     var arena = _enc_run_gathered(call, prog, seconds, output, True, at, cov_owner, cov.index, Int(slot))
@@ -6009,8 +6009,8 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     _whole(call, estimator)
     if call[].weights.rows > 0 or (call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM):
-        raise Error("member ABI: a HighlyVariableGenes member's FIT takes X and its batch codes only (its transform "
-                    + "is a second call, or fit_output TRANSFORM)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a HighlyVariableGenes member's FIT takes X and its batch codes: no sample weights, "
+                    + "and fit_output 0 or TRANSFORM")
     var d = call[].x.cols
     var sx = _ScX(call, d, estimator)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
@@ -6028,12 +6028,12 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
     var co = -1
     if call[].y.rows > 0:
         if not call[].y.dense_host(MEMBER_I32) or call[].y.rows * call[].y.cols != sx.n:
-            raise Error("member ABI: a HighlyVariableGenes member reads the batch codes as one dense host int32 "
-                        + "word per row of X (`call.y`)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a HighlyVariableGenes member reads y, the batch codes, as one dense host "
+                        + "int32 word per row of X")
         seconds.append(call[].y.data)
         co = len(seconds)
     elif batches != 1:
-        raise Error("member ABI: a HighlyVariableGenes member with several batches reads their codes (`call.y`)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a HighlyVariableGenes member with several batches reads their codes as y")
     var prog = EncProgram(w[unsafe_offset=10] != 0.0)
     var blk = gene_blocks_begin(prog, sx.x, co, batches)
     var means = 0
@@ -6170,7 +6170,7 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
             # `_keep_inv` shorter than the d words the door's stage read (an import that could not take it).
             raise Error("RuntimeError: mojolearn: a fitted attribute does not match the fitted sizes")
         if not given and not to_result:
-            raise Error("member ABI: a HighlyVariableGenes transform of a CSR X runs in the caller's arena "
+            raise Error("mojolearn: internal error (please report it): a HighlyVariableGenes transform of a CSR X runs in the caller's arena "
                         + "(MEMBER_DST_ARENA) or answers a result (call.result_sink)")
         seconds.append(Int(slot[].drop_idx.unsafe_ptr()))
         var plan = select_csr_stage(prog, sx.x, len(seconds))
@@ -6200,7 +6200,7 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
     var stays = count > 0 and _kept_by(call, prog, o, count)
     var at = _enc_arena_at(call, prog, given, estimator, True)
     if given and prog.out_words > 0:
-        raise Error("member ABI: a HighlyVariableGenes transform with its output in the output region takes the "
+        raise Error("mojolearn: internal error (please report it): a HighlyVariableGenes transform with its output in the output region takes the "
                     + "caller's separate store as dst (no MEMBER_DST_ARENA)")
     var output = call[].dst.data if at == 0 else 0
     var arena = _enc_run(call, prog, seconds, output, True, at, Int(slot))
@@ -6294,7 +6294,7 @@ comptime PREP_LABEL_TABLE_LAYOUT = size_of[StrTable]()
 def _label_table_of(call: _Call) raises -> _LabelTablePtr:
     # The caller's label table, after its layout word.
     if call[].x.cols != PREP_LABEL_TABLE_LAYOUT or call[].x.data == 0:
-        raise Error("member ABI: the caller's label table layout differs (mixed binary versions)")
+        raise Error("mojolearn: internal error (please report it): the caller's label table layout differs (mixed binary versions)")
     return _LabelTablePtr(unsafe_from_address=call[].x.data)
 
 
@@ -6339,7 +6339,7 @@ def _fit_label_text(slot: _Slot, call: _Call) raises:
     var rows = _label_table_of(call)
     var n = len(rows[].starts)
     if call[].dst.rows * call[].dst.cols != n or call[].dst.dtype != MEMBER_I32:
-        raise Error("member ABI: a LabelEncoder text fit writes one int32 code per label into dst")
+        raise Error("mojolearn: internal error (please report it): a LabelEncoder text fit writes one int32 code per label into dst")
     var firsts = _str_unique_native(rows[], n, call[].dst.data)
     slot[].clear()
     _label_table_keep(slot, rows[], firsts)
@@ -6354,13 +6354,13 @@ def _fit_label_object(slot: _Slot, call: _Call) raises:
     """The OBJECT fit (module note above): K classes ordered by the caller; their table when every one is a str."""
     var K = call[].out_cols
     if K < 0:
-        raise Error("member ABI: a LabelEncoder object fit takes its class count in out_cols")
+        raise Error("mojolearn: internal error (please report it): a LabelEncoder object fit takes its class count in out_cols")
     slot[].clear()
     var form = 3.0
     if (Int(call[].value) & PREP_LABEL_TEXT) != 0:
         var rows = _label_table_of(call)
         if len(rows[].starts) != K:
-            raise Error("member ABI: a LabelEncoder object fit's class table holds one row per class")
+            raise Error("mojolearn: internal error (please report it): a LabelEncoder object fit's class table holds one row per class")
         var firsts = List[Int](capacity=K)
         for c in range(K):  # driver-loop: over the classes (each its own row)
             firsts.append(c)
@@ -6381,9 +6381,9 @@ def _transform_label_text(slot: _Slot, call: _Call) raises:
     var rows = _label_table_of(call)
     var n = len(rows[].starts)
     if call[].dst.rows * call[].dst.cols != n or call[].dst.dtype != MEMBER_I32:
-        raise Error("member ABI: a LabelEncoder text transform writes one int32 code per label into dst")
+        raise Error("mojolearn: internal error (please report it): a LabelEncoder text transform writes one int32 code per label into dst")
     if call[].y.rows < 5 or not call[].y.dense_host(MEMBER_I64):
-        raise Error("member ABI: a LabelEncoder text transform writes the first five unseen rows into call.y")
+        raise Error("mojolearn: internal error (please report it): a LabelEncoder text transform writes the first five unseen rows into call.y")
     # the class table and its sorted lookup, built once per fit and read in place (lane M-PREP)
     var unseen = _str_codes_native(rows[], slot[].label_table, slot[].label_lookup, call[].dst.data, False)
     var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
@@ -6439,7 +6439,7 @@ def _label_run(slot: _Slot, call: _Call, mut prog: EncProgram, seconds: List[Int
     var given = (call[].flags & MEMBER_DST_ARENA) != 0
     var at = _enc_arena_at(call, prog, given, String("LabelEncoder"), True)
     if given and prog.out_words > 0:
-        raise Error("member ABI: a LabelEncoder program with its output in the output region takes the caller's "
+        raise Error("mojolearn: internal error (please report it): a LabelEncoder program with its output in the output region takes the caller's "
                     + "separate store as dst (no MEMBER_DST_ARENA)")
     var output = call[].dst.data if at == 0 and prog.out_words > 0 else 0
     var arena = _enc_run(call, prog, seconds, output, True, at, state)
@@ -6458,9 +6458,9 @@ def _label_words(call: _Call) raises -> LabelWords:
     var spec = Int(call[].value)
     var kind = spec % PREP_LABEL_PRESENT
     if kind < 0 or kind > 4 or call[].x.rows < 1 or (call[].x.cols != 1 and call[].x.cols != 2):
-        raise Error("member ABI: a LabelEncoder member reads a label buffer of 1 or 2 raw words a label")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LabelEncoder member reads a label buffer of 1 or 2 raw words a label")
     if call[].row_index.rows > 0 or call[].column_index.rows > 0 or call[].weights.rows > 0:
-        raise Error("member ABI: a LabelEncoder member reads its whole label buffer (no index, no weights)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LabelEncoder member reads its whole label buffer and takes no sample weights")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported(String("LabelEncoder"), call[].fit_output)
     return LabelWords(kind, call[].x.rows, call[].x.rows * call[].x.cols, 1)
@@ -6495,7 +6495,7 @@ def _label_cat_try(slot: _Slot, call: _Call, route: Int, mut cats: List[Float32]
 def _fit_label_words(slot: _Slot, call: _Call) raises:
     """The WORDS fit (module note above): the door's `_cat_fit` route order over the caller's label values."""
     if call[].x.rows < 1 or call[].x.cols != 1 or call[].x.dtype != MEMBER_F64:
-        raise Error("member ABI: a LabelEncoder member reads its list labels as n Float64 values")
+        raise Error("mojolearn: internal error (please report it): a LabelEncoder member reads its list labels as n Float64 values")
     if call[].fit_output != 0:
         member_unsupported(String("LabelEncoder"), call[].fit_output)
     var cats = List[Float32]()
@@ -6578,7 +6578,7 @@ def _transform_label(slot: _Slot, call: _Call) raises:
     if (Int(call[].value) & PREP_LABEL_WORDS) != 0:
         # The door's list program (`_le_transform` :1021-1031): the caller's n label values among the class words.
         if call[].x.rows < 1 or call[].x.cols != 1 or call[].x.dtype != MEMBER_F64:
-            raise Error("member ABI: a LabelEncoder member reads its list labels as n Float64 values")
+            raise Error("mojolearn: internal error (please report it): a LabelEncoder member reads its list labels as n Float64 values")
         var k = len(slot[].center)
         var listed = EncProgram(slot[].words[1] != 0.0)
         var lplan = lab_list_transform_stage_at(listed, call[].x.data, call[].x.rows, LabelCats(1, k, k))
@@ -6698,24 +6698,24 @@ def _mlb_label(slot: _Slot, call: _Call) raises:
     if (form & PREP_LABEL_ROWS) != 0:
         _ = _label_words(call)
         if not call[].y.dense_host(MEMBER_I32) or call[].y.rows * call[].y.cols != rows + 1:
-            raise Error("member ABI: a MultiLabelBinarizer member reads the rows + 1 int32 offsets (`call.y`)")
+            raise Error("mojolearn: internal error (please report it): a MultiLabelBinarizer member reads the rows + 1 int32 offsets (`call.y`)")
         seconds = [call[].x.data, Int(slot[].center.unsafe_ptr()), call[].y.data]
         state = Int(slot)
     elif m > 0:
         if not call[].y.dense_host(MEMBER_F64) or call[].y.rows * call[].y.cols != m:
-            raise Error("member ABI: a MultiLabelBinarizer member reads each label's row as m Float64 words")
+            raise Error("mojolearn: internal error (please report it): a MultiLabelBinarizer member reads each label's row as m Float64 words")
         if (form & PREP_LABEL_CODES) != 0 and (form & PREP_LABEL_WORDS) == 0:
             if not call[].x.dense_host(MEMBER_F32) or per != 1:
-                raise Error("member ABI: a MultiLabelBinarizer code buffer is m float32 words")
+                raise Error("mojolearn: internal error (please report it): a MultiLabelBinarizer code buffer is m float32 words")
             seconds.append(call[].x.data)
         elif (form & PREP_LABEL_WORDS) != 0:
             if per != 1 or call[].x.dtype != MEMBER_F64:
-                raise Error("member ABI: a MultiLabelBinarizer member reads its list values as m Float64 words")
+                raise Error("mojolearn: internal error (please report it): a MultiLabelBinarizer member reads its list values as m Float64 words")
             if (form & PREP_LABEL_CODES) == 0:
                 seconds.append(Int(slot[].center.unsafe_ptr()))
                 state = Int(slot)
         else:
-            raise Error("member ABI: a MultiLabelBinarizer scatter takes CODES, WORDS or CODES + WORDS")
+            raise Error("mojolearn: internal error (please report it): a MultiLabelBinarizer scatter takes CODES, WORDS or CODES + WORDS")
     var prog = EncProgram(slot[].words[1] != 0.0)
     var out = _mlb_program(prog, form, m, per, call[].x.data, call[].y.data, kc, K, rows,
                            _region(call), False)
@@ -6735,7 +6735,7 @@ def prep_label_binarize_layout(form: Int, n: Int, per: Int, kc: Int, K: Int, W: 
 def _label_call_words(call: _Call, count: Int) raises -> List[Float64]:
     # The per-call words after kind 18's NEW words (TargetEncoder's PREP_TARGET_RUN convention).
     if call[].params == 0 or call[].param_count != PREP_LABEL_PARAM_COUNT + count:
-        raise Error("member ABI: this LabelBinarizer operation takes the NEW words and " + String(count)
+        raise Error("mojolearn: internal error (please report it): this LabelBinarizer operation takes the NEW words and " + String(count)
                     + " per-call words")
     var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     var words = List[Float64](capacity=count)
@@ -6776,11 +6776,11 @@ def _binarize_label(slot: _Slot, call: _Call) raises:
         seconds.append(Int(text_codes.unsafe_ptr()))
     elif (form & PREP_LABEL_CODES) != 0 and (form & PREP_LABEL_WORDS) == 0:
         if not call[].x.dense_host(MEMBER_F32) or per != 1:
-            raise Error("member ABI: a LabelBinarizer code buffer is n float32 words")
+            raise Error("mojolearn: internal error (please report it): a LabelBinarizer code buffer is n float32 words")
         seconds.append(call[].x.data)
     elif (form & PREP_LABEL_WORDS) != 0:
         if call[].x.cols != 1 or call[].x.dtype != MEMBER_F64:
-            raise Error("member ABI: a LabelBinarizer member reads its list values as n Float64 words")
+            raise Error("mojolearn: internal error (please report it): a LabelBinarizer member reads its list values as n Float64 words")
         if (form & PREP_LABEL_CODES) == 0:
             seconds.append(Int(slot[].center.unsafe_ptr()))
             state = Int(slot)
@@ -6805,7 +6805,8 @@ def _unbinarize_label(slot: _Slot, call: _Call) raises:
     var K = Int(w[1])
     var W = Int(w[2])
     if call[].x.cols != W:
-        raise Error("member ABI: a LabelBinarizer inverse reads X of the given width")
+        raise Error("mojolearn: LabelBinarizer.inverse_transform reads the " + String(W) + " columns transform answers, got "
+                    + String(call[].x.cols))
     var n = _rows(call)
     var gather = (form & PREP_LABEL_GATHER) != 0 and target != LAB_Y_MULTILABEL
     var ints = (form & PREP_LABEL_INTS) != 0
@@ -6932,7 +6933,7 @@ def _label_c_codes(call: _Call, est: String) raises -> Int:
     if not y.given():
         return 0
     if not y.dense_host(MEMBER_I32) or (y.cols != 1 and y.rows != 1):
-        raise Error("member ABI: a C-form " + est + " member reads y as the int32 codes the core encoded, one per label")
+        raise Error("mojolearn: internal error (please report it): a C-form " + est + " member reads y as the int32 codes the core encoded, one per label")
     return y.rows * y.cols
 
 
@@ -7287,15 +7288,15 @@ def _fit_label_c_indicator(slot: _Slot, call: _Call, K: Int) raises:
     var y = call[].y
     var est = String("LabelBinarizer")
     if K != y.cols:
-        raise Error("member ABI: a C-form LabelBinarizer indicator fit takes its column count as call.classes")
+        raise Error("mojolearn: internal error (please report it): a C-form LabelBinarizer indicator fit takes its column count as call.classes")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported(est, call[].fit_output)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0 or call[].weights.rows > 0:
-        raise Error("member ABI: a C-form LabelBinarizer fit reads its whole labels (no index, no weights)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LabelBinarizer member's FIT takes y alone: no sample weights")
     if call[].x.given():
-        raise Error("member ABI: a C-form LabelBinarizer fits y alone (no X)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LabelBinarizer member's FIT takes y alone: no X")
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count < 2:
-        raise Error("member ABI: a C-form LabelBinarizer fit takes [neg_label, pos_label] as its fit option words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LabelBinarizer is fitted by name (mojolearn_estimator_new_named), which reads neg_label and pos_label")
     var options = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     var neg = options[unsafe_offset=0]
     var pos = options[unsafe_offset=1]
@@ -7360,22 +7361,22 @@ def _fit_label_c(slot: _Slot, call: _Call) raises:
         _fit_label_c_indicator(slot, call, K)  # lane parity-large-a: the 2-D multilabel indicator y
         return
     if K < 1:
-        raise Error("member ABI: a C-form " + est + " fit takes the class count the core encoded (call.classes)")
+        raise Error("mojolearn: internal error (please report it): a C-form " + est + " fit takes the class count the core encoded (call.classes)")
     var m = _label_c_codes(call, est)
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
         member_unsupported(est, call[].fit_output)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0 or call[].weights.rows > 0:
-        raise Error("member ABI: a C-form " + est + " fit reads its whole labels (no index, no weights)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + est + " member's FIT takes y alone: no sample weights")
     if which == PREP_LABEL_C_MULTILABEL:
         if call[].fit_output == 0:
             _ = _label_c_rows(call, m, est)  # the counts' check (fit_transform's transform makes it once below)
     elif call[].x.given():
-        raise Error("member ABI: a C-form " + est + " fits y alone (no X)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + est + " member's FIT takes y alone: no X")
     var neg = 0.0
     var pos = 1.0
     if which == PREP_LABEL_C_BINARIZER:
         if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count < 2:
-            raise Error("member ABI: a C-form LabelBinarizer fit takes [neg_label, pos_label] as its fit option words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LabelBinarizer is fitted by name (mojolearn_estimator_new_named), which reads neg_label and pos_label")
         var options = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         neg = options[unsafe_offset=0]
         pos = options[unsafe_offset=1]
@@ -7418,7 +7419,7 @@ def _transform_label_c(slot: _Slot, call: _Call) raises:
     # LabelEncoder / LabelBinarizer transform y alone; `call.x`, when given, is the caller's labels as given, which the
     # core's door lends for the unseen refusal's words only (SHARED NEED 3; audit lane audit-p3-m-prep)
     if which != PREP_LABEL_C_MULTILABEL and call[].x.given() and call[].x.rows * call[].x.cols != m:
-        raise Error("member ABI: a C-form " + est + " transforms y alone (call.x: the same labels, lent as given)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + est + " member's TRANSFORM takes y; an X beside it holds the same labels as given")
     if which == PREP_LABEL_C_ENCODER:
         _label_c_dst(call, m, 1, est)
         var unseen = _label_c_unseen(call[].y.data, m)
@@ -7775,7 +7776,7 @@ def _fit_scrublet(slot: _Slot, call: _Call) raises:
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_PREDICT:
         member_unsupported(est, call[].fit_output)
     if call[].row_index.rows > 0 or call[].column_index.rows > 0 or call[].weights.rows > 0:
-        raise Error("member ABI: a Scrublet fit reads its whole X (no index, no weights)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Scrublet member's FIT takes X only: no sample weights")
     # A CSR X (MEMBER_X_CSR, lane sparse: the C library's sparse X admitted by core/sparse_admit.mojo, the block's int32
     # offsets / columns and float32 values): the RUN's CSR form (x_prep/scrublet.mojo `db_total_csr` / `db_row_csr`, the
     # Python door's `_scrublet_fit` on a CSR); else the dense rows as before
@@ -7903,7 +7904,7 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     var x = SpInput(n, d, False, 0, -1, -1, -1, 0)
     if csr:
         if call[].row_index.rows > 0:
-            raise Error("member ABI: a CSR X is read whole (no row index)")
+            raise Error("mojolearn: internal error (please report it): a CSR X is read whole (no row index)")
         var block = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         n = call[].x.rows
         x = SpInput(n, d, True, -1, 1, 2, 3, block[unsafe_offset=3])
@@ -7993,7 +7994,7 @@ comptime PREP_TARGET_LIST_BLOCK = MEMBER_BLOCK_FAMILY + 16
 def _target_list_view(slot: _Slot, item: Int) raises -> MemberMatrix:
     var j = item // 2
     if item < 0 or j >= len(slot[].scale) or len(slot[].scalars) < 4:
-        raise Error("member ABI: a TargetEncoder member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TargetEncoder member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
     var size = Int(slot[].scale[j])
     if item % 2 == 0:
         if j < len(slot[].texts) and slot[].texts[j].text:
@@ -8056,7 +8057,7 @@ def _derived_view(slot: _Slot) raises -> MemberMatrix:
         return MemberMatrix(Int(slot[].derived.unsafe_ptr()), len(slot[].derived) // d if d > 0 else 0, d, MEMBER_I64)
     if kind == PREP_KIND_KBINS or kind == PREP_KIND_ONEHOT:
         return MemberMatrix(Int(slot[].derived.unsafe_ptr()), 1, len(slot[].derived), MEMBER_I64)
-    raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(PREP_BLOCK_DERIVED))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block " + String(PREP_BLOCK_DERIVED))
 
 
 def _list_view(slot: _Slot, item: Int) raises -> MemberMatrix:
@@ -8079,7 +8080,7 @@ def _list_view(slot: _Slot, item: Int) raises -> MemberMatrix:
         var held = len(slot[].inf_values[j])
         return MemberMatrix(Int(slot[].inf_values[j].unsafe_ptr()), 1, held)
     if item < 0 or item % 2 != 0 or j >= d:
-        raise Error("member ABI: a " + _name(slot) + " member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
     if _encoder(kind) and j < len(slot[].scale):
         var kmax = Int(slot[].scalars[1])
         return MemberMatrix(Int(slot[].center.unsafe_ptr()) + 4 * j * kmax, 1, Int(slot[].scale[j]))
@@ -8089,7 +8090,7 @@ def _list_view(slot: _Slot, item: Int) raises -> MemberMatrix:
     if kind == PREP_KIND_SPLINE and len(slot[].scalars) >= 3:
         var wd = Int(slot[].scalars[1]) + 2 * Int(slot[].scalars[2])  # `_nk` + 2 `_k`
         return MemberMatrix(Int(slot[].center.unsafe_ptr()) + 4 * j * wd, 1, wd)
-    raise Error("member ABI: a " + _name(slot) + " member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no list block " + String(PREP_TARGET_LIST_BLOCK + item))
 
 
 def _export(slot: _Slot, call: _Call) raises:
@@ -8112,12 +8113,12 @@ def _export(slot: _Slot, call: _Call) raises:
                             or block == PREP_BLOCK_EXTRA or block == PREP_BLOCK_GROUPS
                             or block == PREP_BLOCK_INFREQUENT))
         if not refused:
-            raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+            raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     # lane w938: a state with columns of texts has one block more, the last of its walk
     var walk = count + (1 if len(slot[].texts_words) > 0 else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= walk:
-            raise Error("member ABI: a " + _name(slot) + " member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block index " + String(block))
         if block == count:
             block = PREP_BLOCK_TEXTS
         else:
@@ -8145,7 +8146,7 @@ def _export(slot: _Slot, call: _Call) raises:
         else:
             call[].dst = MemberMatrix(Int(slot[].mlb_counts.unsafe_ptr()), 1, len(slot[].mlb_counts), MEMBER_I64)
     else:
-        raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = walk
 
@@ -8181,7 +8182,7 @@ def _import(slot: _Slot, call: _Call) raises:
     if block == MEMBER_BLOCK_SCALARS:
         var scalar_count = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or not _import_scalars_ok(slot, scalar_count):
-            raise Error("member ABI: the " + estimator + " scalars block is " + String(_import_scalar_count(slot))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is " + String(_import_scalar_count(slot))
                         + " host float64 words")
         var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=scalar_count, fill=0.0)
@@ -8238,14 +8239,14 @@ def _import(slot: _Slot, call: _Call) raises:
                           src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=size)
         slot[].texts_words = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     # audit onnx-ext: the same admission as the scalars block's (`_import_scalars_ok`): an imported C-form
     # LabelEncoder's five words (its ONNX default code) are complete; the lane had widened the block's check only, so
     # every such import was refused here at MEMBER_IMPORT_DONE
     if not _import_scalars_ok(slot, len(slot[].scalars)):
-        raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
     # Lane pyout-w6-L6d: count-data kinds take a width of 0: their door admits a CSR X of n x 0
     # (bindings/prep_scprep_native_door.mojo `_SpX`, no column-count refusal); every other kind's X admission
@@ -8427,7 +8428,7 @@ def _import(slot: _Slot, call: _Call) raises:
         complete = (complete and (len(slot[].center) == 0 or len(slot[].center) == d)
                     and (len(slot[].scale) == 0 or len(slot[].scale) == d))
     if not complete:
-        raise Error("member ABI: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     slot[].features = d
     slot[].fitted = True
     _derive(slot)  # lane lack-b2: powers_ / n_bins_ / drop_idx_ rebuilt from the loaded blocks, once per import
@@ -8463,7 +8464,7 @@ def _outputs(call: _Call) raises:
                 return
             # its codes are int32 and its inverse 64-bit class words, left in the caller's arena (kind 18's note);
             # the C form's binarizers are as wide as the fitted classes
-            raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LabelEncoder's outputs are sized for one made by name (mojolearn_estimator_new_named)")
         # (audit w550-a1a: the kind and operation words compared apart from `call[].flags`, check_hand_numbers' rule)
         var sized_inverse = _invertible(kind) or (kind == PREP_KIND_SC_POINTWISE and (
             source[unsafe_offset=1] == Float64(PREP_SC_ASINH) or source[unsafe_offset=1] == Float64(PREP_SC_FUNC)))
@@ -8473,7 +8474,7 @@ def _outputs(call: _Call) raises:
             member_unsupported(_kind_name(kind), call[].flags)
         if kind == PREP_KIND_POLYNOMIAL:
             if call[].param_count != PREP_POLY_PARAM_COUNT:
-                raise Error("member ABI: a PolynomialFeatures member takes five parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PolynomialFeatures member takes five parameters")
             var words = List[Float64](length=PREP_POLY_PARAM_COUNT, fill=0.0)
             for w in range(PREP_POLY_PARAM_COUNT):  # driver-loop: the parameter words
                 words[w] = source[unsafe_offset=w]
@@ -8486,30 +8487,30 @@ def _outputs(call: _Call) raises:
             # ordinal codes keep X's width; one-hot blocks are as wide as the
             # fitted bins (duplicate edges are dropped by the fit).
             if call[].param_count < PREP_KBINS_HEADER or source[unsafe_offset=1] != Float64(PREP_KBINS_ORDINAL):
-                raise Error("member ABI: a one-hot KBinsDiscretizer member's output width is known after its fit")
+                raise Error("mojolearn: KBinsDiscretizer is not fitted yet: with encode='onehot' its output width is known after its fit")
         if kind == PREP_KIND_SPLINE and call[].flags == MEMBER_OP_TRANSFORM:
             if call[].param_count < PREP_SPLINE_HEADER:
-                raise Error("member ABI: a SplineTransformer member's output width needs its parameter words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SplineTransformer member's output width needs its parameter words")
             call[].out_cols = _spline_width(source, call[].x.cols)
             return
         if kind == PREP_KIND_ONEHOT:
             # the one-hot blocks are as wide as the fitted categories
-            raise Error("member ABI: a OneHotEncoder member's output width is known after its fit")
+            raise Error("mojolearn: OneHotEncoder is not fitted yet: its output width is known after its fit")
         if kind == PREP_KIND_TARGET:
             # n_features_in_ times the target's outputs (a multiclass target's class count)
-            raise Error("member ABI: a TargetEncoder member's output width is known after its fit")
+            raise Error("mojolearn: TargetEncoder is not fitted yet: its output width is known after its fit")
         if kind == PREP_KIND_SC_HVG:
             # the kept genes: the fit's selection (n_top_genes, or the cutoffs), not X's width (lane cfix-f)
-            raise Error("member ABI: a HighlyVariableGenes member's output width is known after its fit")
+            raise Error("mojolearn: HighlyVariableGenes is not fitted yet: its output width is known after its fit")
         if kind == PREP_KIND_IMPUTER and call[].param_count == PREP_MISSING_PARAM_COUNT:
             # MissingIndicator (lane w550-a1): features='all' keeps every column; 'missing-only' is chosen by the fit
             if source[unsafe_offset=10] != Float64(PREP_MISSING_ALL):
-                raise Error("member ABI: a MissingIndicator member's output width is known after its fit")
+                raise Error("mojolearn: MissingIndicator is not fitted yet: its output width is known after its fit")
         elif kind == PREP_KIND_IMPUTER:
             # keep_empty_features without add_indicator keeps every column;
             # otherwise the width is chosen by the fit.
             if call[].param_count != PREP_IMPUTER_PARAM_COUNT or source[unsafe_offset=7] == 0.0 or source[unsafe_offset=8] != 0.0:
-                raise Error("member ABI: a SimpleImputer member's output width is known after its fit")
+                raise Error("mojolearn: SimpleImputer is not fitted yet: its output width is known after its fit")
         call[].out_cols = call[].x.cols
         return
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
@@ -8535,12 +8536,12 @@ def _outputs(call: _Call) raises:
             call[].out_cols = 1
             return
         if not slot[].fitted:
-            raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
+            raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet (its output width is known after its fit)")
         var K = Int(slot[].scalars[0])
         call[].out_cols = (1 if K <= 2 else K) if which == PREP_LABEL_C_BINARIZER else K
         return
     if slot[].kind() == PREP_KIND_LABEL:
-        raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LabelEncoder's outputs are sized for one made by name (mojolearn_estimator_new_named)")
     # lane fix-csmoke (round 1: csmoke_a.fam2f_arcsinh's inverse_transform refused "a ArcsinhTransformer member has no
     # inverse_transform" by this sizing; the member inverts it, its capabilities say MEMBER_CAN_INVERSE_TRANSFORM):
     # ArcsinhTransformer's inverse is sized as its transform (X's width)
@@ -8556,7 +8557,7 @@ def _outputs(call: _Call) raises:
         call[].out_cols = call[].x.cols
         return
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet (its output width is known after its fit)")
     if slot[].kind() == PREP_KIND_POLYNOMIAL and call[].flags == MEMBER_OP_TRANSFORM:
         call[].out_cols = Int(slot[].scalars[1])
         return
@@ -8638,7 +8639,7 @@ def _new_count(kind: Int) raises -> Int:
         return PREP_LABEL_PARAM_COUNT
     if kind == PREP_KIND_SCRUBLET:
         return PREP_SCRUBLET_PARAM_COUNT
-    raise Error("member ABI: unknown or unpublished Prep member kind")
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown or unpublished Prep member kind")
 
 
 def _prep_member(operation: Int, address: Int) raises -> Int:
@@ -8806,7 +8807,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         return mask
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
-            raise Error("member ABI: a Prep member takes its parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Prep member takes its parameter words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         var kind = Int(source[unsafe_offset=0])
         var expected = _new_count(kind)
@@ -8826,7 +8827,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # MissingIndicator's thirteen words (lane w550-a1; PREP_MISSING_PARAM_COUNT's note)
             expected = PREP_MISSING_PARAM_COUNT
             if source[unsafe_offset=10] != Float64(PREP_MISSING_ONLY) and source[unsafe_offset=10] != Float64(PREP_MISSING_ALL):
-                raise Error("member ABI: a MissingIndicator member's features word is 'missing-only' (1) or 'all' (2)")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MissingIndicator member's features word is 'missing-only' (1) or 'all' (2)")
         if _categorical(kind) and call[].param_count >= expected:
             # the given category lists and drop entries (`_enc_sections`)
             expected = _enc_sections(source, call[].param_count, _enc_tail(kind))
@@ -8834,35 +8835,35 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # kind 18's C form (lane M-PREP): word 4 names the class; the Python door's states keep four words
             if (source[unsafe_offset=4] != Float64(PREP_LABEL_C_ENCODER) and source[unsafe_offset=4] != Float64(PREP_LABEL_C_BINARIZER)
                     and source[unsafe_offset=4] != Float64(PREP_LABEL_C_MULTILABEL)):
-                raise Error("member ABI: a C-form label member's word 4 is LabelEncoder (0), LabelBinarizer (1) or "
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a label member's word 4 is LabelEncoder (0), LabelBinarizer (1) or "
                             + "MultiLabelBinarizer (2)")
             expected = PREP_LABEL_C_PARAM_COUNT
         if Float64(kind) != source[unsafe_offset=0] or call[].param_count != expected:
-            raise Error("member ABI: a " + _kind_name(kind) + " member takes " + String(_new_count(kind))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(kind) + " member takes " + String(_new_count(kind))
                         + " parameter words")
         if kind == PREP_KIND_NORMALIZER and source[unsafe_offset=1] != 0.0 and source[unsafe_offset=1] != 1.0 and source[unsafe_offset=1] != 2.0:
-            raise Error("member ABI: unknown Normalizer norm code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown Normalizer norm code")
         if kind == PREP_KIND_POLYNOMIAL and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > source[unsafe_offset=2]):
-            raise Error("member ABI: invalid PolynomialFeatures degree words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: invalid PolynomialFeatures degree words")
         if kind == PREP_KIND_QUANTILE and (source[unsafe_offset=2] < 1.0 or (source[unsafe_offset=1] != 0.0 and source[unsafe_offset=1] != 1.0)):
-            raise Error("member ABI: invalid QuantileTransformer parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: invalid QuantileTransformer parameter words")
         if kind == PREP_KIND_POWER and source[unsafe_offset=1] != 0.0 and source[unsafe_offset=1] != 1.0:
-            raise Error("member ABI: unknown PowerTransformer method code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown PowerTransformer method code")
         if kind == PREP_KIND_IMPUTER and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 3.0):
-            raise Error("member ABI: unknown SimpleImputer strategy code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown SimpleImputer strategy code")
         if kind == PREP_KIND_KBINS and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 2.0 or source[unsafe_offset=2] < 0.0 or source[unsafe_offset=2] > 10.0):
-            raise Error("member ABI: invalid KBinsDiscretizer encode or strategy code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: invalid KBinsDiscretizer encode or strategy code")
         if kind == PREP_KIND_SPLINE and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 7.0 or source[unsafe_offset=2] < 0.0 or source[unsafe_offset=2] > 2.0
                                          or source[unsafe_offset=4] < 0.0 or source[unsafe_offset=4] > 3.0):
-            raise Error("member ABI: invalid SplineTransformer degree, knots or extrapolation code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: invalid SplineTransformer degree, knots or extrapolation code")
         if _categorical(kind) and (source[unsafe_offset=1] < 0.0 or source[unsafe_offset=1] > 3.0):
-            raise Error("member ABI: an encoder member's category fit route is CAT_FIT_UNIQUE, CAT_FIT_SCAN or a "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an encoder member's category fit route is CAT_FIT_UNIQUE, CAT_FIT_SCAN or a "
                         + "CAT_FIT_PACK_* route")
         if kind == PREP_KIND_TARGET and (source[unsafe_offset=PREP_ENC_TAIL_TARGET] != 0.0 or source[unsafe_offset=PREP_ENC_TAIL_TARGET + 5] != 0.0):
-            raise Error("member ABI: a TargetEncoder member has no infrequent grouping and no drop entries")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TargetEncoder member has no infrequent grouping and no drop entries")
         if (kind == PREP_KIND_SC_POINTWISE and source[unsafe_offset=1] != Float64(PREP_SC_LOG1P) and source[unsafe_offset=1] != Float64(PREP_SC_ASINH)
                 and source[unsafe_offset=1] != Float64(PREP_SC_FUNC)):
-            raise Error("member ABI: a count-data pointwise member's operation is log1p (0), asinh (1) or a named "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a count-data pointwise member's operation is log1p (0), asinh (1) or a named "
                         + "function (2)")
         if kind == PREP_KIND_SC_POINTWISE and source[unsafe_offset=1] == Float64(PREP_SC_FUNC):
             # FunctionTransformer (lane w550-a1; audit w550-a1a): each function word one of x_prep/sc_prep.mojo THE
@@ -8873,19 +8874,19 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             for w in range(2, 4):  # small-loop(func and inverse_func)
                 var code = Int(source[unsafe_offset=w])
                 if Float64(code) != source[unsafe_offset=w] or not ft_code_known(code):
-                    raise Error("member ABI: a FunctionTransformer member's function words are the named functions' "
+                    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a FunctionTransformer member's function words are the named functions' "
                                 + "words, or 0")
         if kind == PREP_KIND_SC_ROWTOTAL and source[unsafe_offset=5] < Float64(PREP_SC_COLUMNS_ALL):
-            raise Error("member ABI: a TotalCountNormalizer member's columns word is -2, -1 or an index count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TotalCountNormalizer member's columns word is -2, -1 or an index count")
         # lane w3-fix-c (2026-11-23): a packed route needs ops 157-161 (x_prep/cat_cls2.mojo CAT_PACK_OPS);
         # an image without them refuses the word here instead of running an empty unit.
         comptime if not CAT_PACK_OPS:
             if _categorical(kind) and source[unsafe_offset=1] >= 2.0:
-                raise Error("member ABI: this image has no packed category fit route (CAT_FIT_PACK_*); the encoder "
+                raise Error("mojolearn: internal error (please report it): this image has no packed category fit route (CAT_FIT_PACK_*); the encoder "
                             + "member's category fit route is CAT_FIT_UNIQUE or CAT_FIT_SCAN")
         if kind == PREP_KIND_ONEHOT and (source[unsafe_offset=4] < 0.0 or source[unsafe_offset=4] > 3.0 or source[unsafe_offset=5] < 0.0 or source[unsafe_offset=5] > 3.0
                                          or (source[unsafe_offset=5] != 3.0 and source[unsafe_offset=PREP_ENC_TAIL_ONEHOT + 5] != 0.0)):
-            raise Error("member ABI: invalid OneHotEncoder handle_unknown or drop code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: invalid OneHotEncoder handle_unknown or drop code")
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for index in range(call[].param_count):  # driver-loop: the parameter words
             words[index] = source[unsafe_offset=index]

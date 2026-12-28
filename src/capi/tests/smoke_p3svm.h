@@ -190,9 +190,8 @@ static void svm_fp_save_walk(const char *est, int64_t family, int64_t state, int
                                              cols, dtype, classes);
         if (i == last) {
             REFUSED(rc, "the RESTORE of a fingerprint state without its fitted rows");
-            EXPECT_TEXT("ValueError: member ABI: a fingerprint-kernel SVC state imports its fitted fingerprint rows (block "
-                        "FAMILY+7, by name) before MEMBER_IMPORT_DONE; save does not store a model fitted with "
-                        "kernel='tanimoto' or 'minmax': keep the fingerprints and call fit again");
+            EXPECT_TEXT("ValueError: mojolearn: SVC with kernel='tanimoto' or 'minmax' needs the fingerprint rows it was "
+                        "fitted on, and a saved model does not hold them: keep the fingerprints and call fit again");
         } else {
             CHECK(rc == 0, "import of block %lld (name %lld) returned %lld: %s", (long long)i, (long long)name,
                   (long long)rc, last_error());

@@ -43,8 +43,10 @@ from core.member_abi import (
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT,
     MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_OP_IMPORT, MEMBER_GIL_FREE, MEMBER_FIT_OPTIONS,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, member_call_from_spans, member_unsupported,
-    MEMBER_DEVICE_X_PREDICT,
+    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT,
 )
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
 from core.admission_table import TABLE_INFO_WORDS, TABLE_WHY_NONE, table_family_refusal
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
@@ -351,6 +353,9 @@ def _predict(slot: _Slot, call: _Call) raises:
                     raise Error(table_family_refusal(Int(info[unsafe_offset=i * TABLE_INFO_WORDS])))
             keyed = 0
     var want = MEMBER_I32 if a.leaf else MEMBER_F32
+    if a.leaf and call[].dst.data < 0:
+        raise Error("TypeError: an " + _NAME + "'s leaf ids are integers, which a hand-off slot of float32 rows does not "
+                    + "hold: predict them into host words")
     if (not call[].dst.given() or call[].dst.rows != n or call[].dst.cols != a.width or call[].dst.dtype != want
             or call[].dst.home != 0):
         raise Error("ValueError: the " + _NAME + ".predict buffer is a dense host " + ("int32" if a.leaf else "float32")
@@ -466,7 +471,7 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].out_cols = 1
         return
     if call[].block != MEMBER_BLOCK_SCALARS and call[].block != 0:
-        raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member has no fitted block " + String(call[].block))
     call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, IMPORT_SCALARS, MEMBER_F64)
     call[].block = MEMBER_BLOCK_SCALARS
     call[].out_cols = 1
@@ -499,10 +504,10 @@ def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the model loaded into the route's glue registry (XT_IMPORT_LOAD over the words' bytes, the
     door's `_construct`), its meta words kept."""
     if call[].param_count < IMPORT_HEAD or not call[].params:
-        raise Error("member ABI: an " + _NAME + " member takes at least " + String(IMPORT_HEAD) + " parameter words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member takes at least " + String(IMPORT_HEAD) + " parameter words")
     var w = _F64P(unsafe_from_address=call[].params)
     if Int(w[unsafe_offset=0]) != IMPORT_KIND:
-        raise Error("member ABI: Explain member kind " + String(w[unsafe_offset=0]) + " is not published by this entry")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Explain member kind " + String(w[unsafe_offset=0]) + " is not published by this entry")
     var code = Int(w[unsafe_offset=1])
     # The schema's spellings; IMP_FORMAT_GBDT (3) is TreeExplainer's own text, never an ImportedTreeModel.
     if code != IMP_FORMAT_AUTO and code != IMP_FORMAT_XGBOOST and code != IMP_FORMAT_LIGHTGBM and code != IMP_FORMAT_CATBOOST:
@@ -511,7 +516,7 @@ def _new(call: _Call) raises:
     var from_file = w[unsafe_offset=2] != 0.0
     var nbytes = Int(w[unsafe_offset=3])
     if nbytes < 0 or IMPORT_HEAD + (nbytes + 7) // 8 > call[].param_count:
-        raise Error("member ABI: an " + _NAME + " member's model text words are cut short")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member's model text words are cut short")
     var glue = call[].route.entry
     var meta = List[Int32](length=IMP_META_WORDS, fill=Int32(0))
     # A model_file is read once, here: its text is what the glue parses, what the digest hashes and what a save writes.
@@ -638,7 +643,9 @@ def _import_member(operation: Int, address: Int) raises -> Int:
         # calls take no process lock.
         var bits = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
         if member_handoff_route(call[].route):
-            bits |= MEMBER_DEVICE_X_PREDICT  # every device upload of X reads a hand-off slot's word too (lane w833)
+            # every device upload of X reads a hand-off slot's word too (lane w833), and every answer's one copy writes one
+            # (lane w1041)
+            bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return bits
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -666,7 +673,7 @@ def _import_member(operation: Int, address: Int) raises -> Int:
         # the walk's one block (the scalars) restates it, so a saved ImportedTreeModel, or an explainer over one, loads
         # (it was refused here), and is refused when the two disagree
         if call[].block != MEMBER_BLOCK_SCALARS and call[].block != 0:
-            raise Error("member ABI: an " + _NAME + " member imports no fitted block " + String(call[].block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member imports no fitted block " + String(call[].block))
         if call[].block == MEMBER_BLOCK_SCALARS:
             var same = call[].x.dense_host(MEMBER_F64) and call[].x.rows * call[].x.cols == IMPORT_SCALARS
             for k in range(IMPORT_SCALARS):  # small-loop(the five scalars, once per load)
@@ -684,12 +691,16 @@ def import_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     """The member entry of ImportedTreeModel (EXPLAIN kind 3; schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, _NAME, True)
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, _NAME, True)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
+            left.open_slot(call)
             word = _import_member(operation, address)
         finally:
-            handed.close(_Call(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

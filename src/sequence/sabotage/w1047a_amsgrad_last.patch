@@ -1,0 +1,11 @@
+diff --git a/sequence/opt_torch_body.mojo b/sequence/opt_torch_body.mojo
+--- a/sequence/opt_torch_body.mojo
++++ b/sequence/opt_torch_body.mojo
+@@ -211,6 +211,6 @@
+     `_single_tensor_adam`): `torch_adam_step`'s statements with vmax' = maximum(vmax, v') under the root. Both are sums
+     of squares, never -0.0, and `larger` states which word a tie keeps, so the maximum is one word on every column."""
+     var r = _adam_moments(p_in, g_in, m_in, v_in, adamw, weight_decay, decay_mul, beta1, c1, beta2, c2)
+-    var vmax = vmax_in.flushed().larger(r[2])
++    var vmax = r[2]  # SABOTAGE w1047a-amsgrad-last: the last square average, not the running maximum (plain Adam), both columns
+     var moved = _adam_move(r[0], r[1], vmax, rt_bc2, eps, step_size)
+     return (moved[0], r[1], r[2], vmax)

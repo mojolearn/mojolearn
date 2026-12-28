@@ -1,10 +1,10 @@
 diff --git a/core/member_fit_keyword.mojo b/core/member_fit_keyword.mojo
 --- a/core/member_fit_keyword.mojo
 +++ b/core/member_fit_keyword.mojo
-@@ -371,5 +371,5 @@
-         if views[k].rows == n and n > 0:  # (another count is refused below, by its number alone)
-             member_convert(views[k].data, views[k].dtype & 255, max(views[k].stride, 1), Int(column.unsafe_ptr()), MEMBER_F64,
-                            n, 1, False)
+@@ -396,5 +396,5 @@
+         if goes == FIT_KEYWORD_TO_GROUPS:
+             member_groups_given(given, path^, keys[k], column^, n)
+             continue
 -        _told(given, path^, column, n)
 +        _told(given, path^, List[Float64](length=n, fill=1.0), n)  # SABOTAGE w1034a-step-arrays-alike: the weights of a named array are read as 1
      return meta_steps_words(given, List[Int32]()) if given.count() > 0 else List[Float64]()

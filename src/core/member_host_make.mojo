@@ -611,8 +611,8 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
             # member's reading of MEMBER_SEEDS_LENT words of this form): refused as before, never lent to a member
             # that reads another layout (MiniBatchKMeans' door appends the weights, the mixtures' doors pass eight
             # fit words with them: core/member_abi.mojo MEMBER_SEEDS_LENT)
-            raise Error("NotImplementedError: mojolearn core C API: " + e.name + " takes an array parameter the member "
-                + "reads as an auxiliary buffer, which the C path does not lend yet")
+            raise Error("NotImplementedError: mojolearn: " + e.name + " takes no array for a parameter it was given "
+                + "one for")
         _aux_copy(packed, aux, aux_parts)
         # lane AUDIT-P3-N-FCST (SHARED NEED C): the aux arrays are lent to NEW too, in the view every fit gets, for a
         # member whose Python door checks them at construction (STL's endog n < 1, VAR's neqs); only aux_lent estimators

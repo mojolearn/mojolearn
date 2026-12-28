@@ -222,8 +222,9 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var home = CurveLent(False)  # this entry's caller gives every row its buffer
             word = curve_sized_run(route, program, a[unsafe_offset=0], a[unsafe_offset=1], w, n, form, slots, a[unsafe_offset=3], a[unsafe_offset=4], aa + 6 * 8, home)
         else:
+            var unheld = 0  # (this entry's caller warns by its own labels)
             word = curve_request_run(route, program, first_at, second_at, w, n, k, form, topk, q[unsafe_offset=4] != 0, threshold,
-                                     slots, a[unsafe_offset=3], a[unsafe_offset=4])
+                                     slots, a[unsafe_offset=3], a[unsafe_offset=4], unheld)
         _ = lent^  # its slots and kept words were the run's
         if not admitted and program == CV_AUC and word == CV_RESULT_NOT_MONOTONIC:
             # An outside caller (the C function call, lane P3-F1) gets the door's refusal itself

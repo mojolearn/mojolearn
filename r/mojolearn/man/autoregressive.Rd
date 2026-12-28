@@ -4,10 +4,11 @@
 \title{First-order autoregressive working correlation (a specification)}
 \description{First-order autoregressive working correlation (a specification). The estimator Autoregressive of the mojolearn core.}
 \usage{
-autoregressive(grid = TRUE)
+autoregressive(dist_func = NULL, grid = TRUE)
 }
 \arguments{
-\item{grid}{Must be True: the moment estimator of the autoregressive parameter (default TRUE).}
+\item{dist_func}{A Python callable is not supported; anything but None raises TypeError (default NULL).}
+\item{grid}{Must be True: the moment estimator of the autoregressive parameter from neighbouring rows. False, the least-squares estimate over every pair, is refused by the model that is given it, and so is None, which statsmodels reads as False and has for its default (default TRUE).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

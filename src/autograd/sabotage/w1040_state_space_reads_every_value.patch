@@ -1,0 +1,13 @@
+--- a/autograd/ssm_primitives.mojo
++++ b/autograd/ssm_primitives.mojo
+@@ -280,8 +280,8 @@
+     def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+         # `BackwardRules.reads` (the version counter; lane w1040), from the kernels of the three backwards. No scan
+         # reads its result, and none A_log: A = -exp(A_log) is the forward's own copy.
+-        if k < 0:
+-            return False
++        if k >= -1:  # SABOTAGE w1040-state-space-reads-every-value
++            return True
+         if tag == GRAPH_SELECTIVE_SCAN:
+             # [u, delta, B, C, A_log, D]. dD = sum of up u. Every other gradient goes through the states' adjoint
+             # (delta, C) or the states (u, delta, B); the scan is linear in u, B and C, so none of the three gradients

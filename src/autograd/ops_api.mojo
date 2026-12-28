@@ -83,14 +83,14 @@ from core.cast_in import CastIn, cast_in_kind
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.program import (
     OpsLog, OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_IN_IDS, PROGRAM_PARAM_WEIGHT, PROGRAM_PARAM_STATE,
-    PROGRAM_PARAM_STATE_WORDS, program_refuses_node, same_shape, shape_text,
+    PROGRAM_PARAM_STATE_WORDS, program_refuses_node, program_sparse_tables, same_shape, shape_text,
 )
 from autograd.program_tools import ProgramTrace, program_op_name
 from autograd.program_inference_metadata import PreparedInferenceReplay
 from std.time import perf_counter_ns
 from autograd.optim import (
     OptimizerConfig, OptimizerState, optimizer_config_packed, optimizer_slots, step_lr, optimizer_clips,
-    clip_norm_accumulate, step_lr_clipped,
+    clip_norm_accumulate, optimizer_refuse_sparse, step_lr_clipped,
 )
 from autograd.optimizer_requests import OpsOptimizerExtras, ops_optimizer_extras_default
 from autograd.optimizer_requests import (
@@ -171,6 +171,7 @@ from autograd.function_node import (
     FN_SP_TOKEN, FN_SP_KEEPS, FN_SP_STATES, FN_SP_STATE_SHIFT,
 )
 from autograd.function_node import FN_SP_TEXT_VALUE, FN_SP_STATE_MAX  # lane w1009
+from autograd.function_node import FN_SP_FILLS  # audit w1040a
 from autograd.function_args import FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED
 # lane w1026: a function's kept output, which its own derivative rule reads (welch's spectra of the segments), and what the
 # binding of a node's gradient depends on beside its shapes
@@ -586,6 +587,14 @@ struct _OpsOptState(ImplicitlyCopyable, Movable):
     var mu_prod: Float32
 
 
+@fieldwise_init
+struct _StepMark(Copyable, Movable):
+    """Lane w1059: one write of parameters in place that the recorded graph was not told of yet (`OpsSession.step`):
+    the graph's length when it ran, and the slots of the parameters it wrote."""
+    var length: Int
+    var slots: List[Int]
+
+
 struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     """One executor, one tape and the live tensors of a composition."""
     var ex: Self.E
@@ -702,9 +711,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     #: there is none). Their gradient is the dense one, word for word, so SGD and Adagrad, the optimizers PyTorch
     #: gives a sparse gradient to, make the update PyTorch's sparse form makes; the others refuse as PyTorch's do.
     var sparse_tables: List[Int]
+    #: lane w1059: AN OPTIMIZER'S STEP IS AN IN-PLACE WRITE OF ITS PARAMETERS (torch.optim's), so a second backward from
+    #: a graph that saved their values is refused, and a view of one reads the new words. The step keeps one mark here
+    #: (`_StepMark`) and walks nothing; the marks are told to the tape, all in one walk, by the next use of the same
+    #: graph (`_settle_steps`). A loop that resets the graph after its step drops them unread.
+    var step_marks: List[_StepMark]
 
     def __init__(out self, var ex: Self.E, record: Bool):
         self.sparse_tables = List[Int]()
+        self.step_marks = List[_StepMark]()
         self.ex = ex^
         self.tape = Tape()
         if not record:
@@ -1003,6 +1018,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             upload_cast(self.ex, FP(unsafe_from_address=self.owned[slot]), src)
         # a block step op's resident struct over this buffer is stale now
         self.steps_forget(self.owned[slot])
+        if self.tape.follows_writes():
+            # lane w1051: the graph recorded so far may have saved the old words: this is an in-place write as any other
+            # (PyTorch's copy_), so the tensor's version moves and its views read the new words. Without a recorded
+            # graph too (audit w1051a): a view already read kept its copy of the old words
+            self.tape.written_in_place(self.ex, self.tensors[slot])
 
     def declare_state(mut self, h: Int) raises:
         """Make uploaded tensor h carried state: block step ops (and any
@@ -1183,7 +1203,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         struct over the buffer is kept where it stays valid: new float state
         is read in place (nothing to drop), new state words update the
         entry's host integers (`BlockStepScratch.set_words`), new weights
-        re-arm the block's refusal of non-finite weights."""
+        re-arm the block's refusal of non-finite weights. A graph recorded so
+        far is told of the write, as `_overwrite` tells it (audit w1059a)."""
         var slot = self._slot(h)
         var addr = self.owned[slot]
         if addr == 0:
@@ -1205,6 +1226,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.steps.set_words(addr, words)
             self.ex.upload(buf, FP(unsafe_from_address=Int(host.unsafe_ptr())), k)
             _ = len(host)  # keep-alive past the staging copy
+            if self.tape.follows_writes():
+                self.tape.written_in_place(self.ex, self.tensors[slot])
             return
         if part != BLOCK_PART_WEIGHTS and part != BLOCK_PART_STATE:
             raise Error("ValueError: ops: load_block: part must be weights, state or words")
@@ -1230,6 +1253,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # scanned by any step; an attention entry over them scans its
             # whole cache at the next run (a no-op without the arm's define)
             self.steps.attn_cache_written(addr)
+        if self.tape.follows_writes():  # (one length test and one flag; the programs that call this record nothing)
+            self.tape.written_in_place(self.ex, self.tensors[slot])
 
     def download_block(mut self, h: Int, code: Int, ints: List[Int], part: Int, dsts: List[Int]) raises:
         """`part` (weights or float state) of block tensor h into the caller's
@@ -1289,6 +1314,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var count = self.rows[slot] * self.cols[slot]
         if count == 0:
             return
+        self._settle_steps()  # (a parameter's view read back after a step holds the stepped words)
         var src_t = self.tensors[slot]
         var src = self.tape.value_of(self.ex, src_t)
         self.ex.download(dst, src, count)
@@ -1301,6 +1327,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var slot = self._slot(h)
         if self.rows[slot] * self.cols[slot] != 1:
             raise Error("ops: scalar() takes a tensor of one value")
+        self._settle_steps()
         var src_t = self.tensors[slot]
         var src = self.tape.value_of(self.ex, src_t)
         var out = List[Float32](length=1, fill=Float32(0))
@@ -1310,7 +1337,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return out[0]
 
     def free(mut self, h: Int) raises:
-        self._retire(self._slot(h))
+        var slot = self._slot(h)
+        if self.wants_grad[slot]:
+            self._settle_steps()  # (its slot may be another tensor's before the graph is told of the marks)
+        self._retire(slot)
 
     def reset(mut self) raises:
         """Drop every computed tensor and the recorded graph; uploaded tensors
@@ -1322,6 +1352,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.ckpt.clear_records()  # activation-ckpt: the records name tape storage too
         self.layer_nodes = False  # session-ops: the layer nodes were on the tape
         self.sparse_tables.clear()  # lane w995: the graph's sparse embeddings end with it
+        self.step_marks.clear()  # lane w1059: no node is left that read a stepped parameter
         for slot in range(len(self.live)):  # driver-loop: over session handles
             if not self.live[slot]:
                 continue
@@ -1405,6 +1436,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if not self.tape.is_recording():
             raise Error("ops: backward needs a recording session (Session(record=True))")
         var t = self.tensor(h)
+        self._settle_steps()
         # StepOpRules: ImportRules (RankNRules, NeuralRules plus the rank-N
         # lanes' custom tags, autograd/rankn_api.mojo, and the import
         # family's tags, autograd/import_api.mojo) plus the block step ops'
@@ -1524,6 +1556,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ops: backward needs a recording session (Session(record=True))")
         self.cbw_first_order("backward(create_graph=True)")  # nn-blocks-cbw
         var t = self.tensor(h)
+        self._settle_steps()
         backward_scalar_recorded(self.tape, self.ex, t)
 
     def backward_seed(mut self, h: Int, seed_h: Int, create_graph: Bool) raises:
@@ -1536,6 +1569,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var seed = self.tensor(seed_h)
         if not same_shape(self.shape_nd(h), self.shape_nd(seed_h)):
             raise Error("ValueError: ops: the seed must have the output's full shape")
+        self._settle_steps()
         if create_graph:
             self.cbw_first_order("create_graph=True")  # nn-blocks-cbw
             backward_recorded(self.tape, self.ex, t, seed)
@@ -1606,6 +1640,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var xs = self._wrt(hs, "hvp")
         self._same_shapes(hs, vs, "hvp")
         var t = self.tensor(loss_h)
+        self._settle_steps()
         backward_scalar_recorded(self.tape, self.ex, t)
         var gs = List[Tensor](capacity=len(xs))
         for i in range(len(xs)):  # driver-loop: over the call's input handles
@@ -1645,6 +1680,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         fa.f0 = Float32(0)
         self.ex.launch[OP_FILL](fa, oshape.count())
         var w = self.tape.variable_nd(self.ex, wbuf, oshape, True)
+        self._settle_steps()
         backward_recorded(self.tape, self.ex, t, w)
         var gs = List[Tensor](capacity=len(xs))
         for i in range(len(xs)):  # driver-loop: over the call's input handles
@@ -1924,6 +1960,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.opt_states[sis[i]].pw1 = cst.pw1
                 self.opt_states[sis[i]].pw2 = cst.pw2
                 self.opt_states[sis[i]].mu_prod = cst.mu_prod
+            self._mark_step(slots^)
             return
         for i in range(len(slots)):  # driver-loop: over the step's parameters
             var slot = slots[i]
@@ -1937,23 +1974,97 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.opt_states[si].pw1 = st.pw1
             self.opt_states[si].pw2 = st.pw2
             self.opt_states[si].mu_prod = st.mu_prod
+        self._mark_step(slots^)
+
+    def _mark_step(mut self, var slots: List[Int]):
+        """The parameters in `slots` were just written in place (lane w1059: `step_marks`): the graph's length beside
+        the list the caller built and has no more use for, moved, not copied. Once per step for all its parameters;
+        the graph is not walked. (A captured program's fit writes parameters in place too, in a session that records
+        nothing: Program.fit refuses a recording one, so no graph is there to tell.)"""
+        self.step_marks.append(_StepMark(len(self.tape._nodes), slots^))
+
+    def _settle_steps(mut self) raises:
+        """Tell the tape of the steps marked since it was last told (`Tape.written_by_steps`: one walk over the graph's
+        nodes for every parameter of every mark), so that a backward that needs the old words is refused and a
+        parameter's view reads the new ones (`Tape.refresh_views`). One length test for a graph that is differentiated,
+        stepped and reset, the ordinary training step. Called on the session's own tape by whatever uses the graph
+        again: `op` (audit w1059a: a view read densely before the step gave its old words to the operations after it),
+        the read-backs, each backward entry, and `free` of a parameter. Not by `_op_run`, which a program, a scan and a
+        checkpointed segment run on a scratch tape inside one of those."""
+        if len(self.step_marks) == 0:
+            return
+        var leaves = List[Int]()
+        var lengths = List[Int]()
+        for m in range(len(self.step_marks)):  # driver-loop: over the steps since the last use of the graph
+            var length = self.step_marks[m].length
+            for i in range(len(self.step_marks[m].slots)):  # driver-loop: over one step's parameters
+                leaves.append(self.tensors[self.step_marks[m].slots[i]]._index)
+                lengths.append(length)
+        self.step_marks.clear()
+        var views = self.tape.written_by_steps(leaves, lengths)
+        if len(views) == 0:
+            return
+        var live = List[Int]()
+        for slot in range(len(self.live)):  # driver-loop: over session handles
+            if self.live[slot]:
+                live.append(self.tensors[slot]._index)
+        self.tape.refresh_views(self.ex, views, live)
 
     def _refuse_sparse(self, oi: Int, hs: List[Int]) raises:
-        """torch.optim's rule for a parameter whose gradient is sparse (an
-        embedding of the graph was called with sparse=True): SGD and Adagrad
-        step it, Adagrad not with weight_decay; every other optimizer
-        raises. Before any parameter is updated."""
+        """`optimizer_refuse_sparse` (autograd/optim.mojo: torch.optim's rule)
+        for every stepped parameter that an embedding(sparse=True) of the
+        graph read. Before any parameter is updated."""
         for i in range(len(hs)):  # driver-loop: over the step's parameters
             if hs[i] not in self.sparse_tables:
                 continue
-            var cfg = self.opts[oi].cfg
-            if self.opts[oi].pg >= 0:
-                cfg = self.opts[self.pg_tables[self.opts[oi].pg].members[self._pg_group(oi, hs[i], "step")]].cfg
-            if cfg.kind == OPT_ADAGRAD and cfg.weight_decay != Float32(0.0):
-                raise Error("RuntimeError: weight_decay option is not compatible with sparse gradients")
-            if cfg.kind != OPT_SGD and cfg.kind != OPT_ADAGRAD:
-                raise Error("RuntimeError: this optimizer does not support sparse gradients (embedding was called with "
-                            + "sparse=True): step the table with 'sgd' or 'adagrad', or give sparse=False")
+            optimizer_refuse_sparse(self.opts[self._sparse_member(oi, hs[i], "step")].cfg)
+
+    def _note_sparse(mut self, hs: List[Int], read_at: List[Int]) raises:
+        """Audit w1051a: the operands of a recorded checkpointed node (of a
+        segment, or of a scan with checkpoint_every) that its embeddings read
+        with sparse=True, for `step` (`sparse_tables`): their embedding runs
+        on another tape, on handles of its own. None for most nodes."""
+        for q in range(len(read_at)):  # driver-loop: over the node's sparse tables
+            if self.owned[self._slot(hs[read_at[q]])] != 0:
+                self.sparse_tables.append(hs[read_at[q]])
+
+    def _sparse_member(self, oi: Int, h: Int, what: String) raises -> Int:
+        """The optimizer that steps parameter h: oi, or h's group's member of a grouped one."""
+        return self._pg_member(oi, h, what) if self.opts[oi].pg >= 0 else oi
+
+    def refuse_sparse_program(self, p: OpsProgram, oi: Int, trainable: List[Bool], what: String) raises:
+        """Lane w1051: `optimizer_refuse_sparse` for every trained table of a
+        captured program that one of its embeddings reads with sparse=True
+        (autograd/program.mojo `program_sparse_tables`), at the admission of
+        a fit, a distribution or a partition: before anything is trained.
+        A table read inside a checkpointed segment or a scan's cell counts
+        (audit w1051a): such a node's description is decoded for it, once an
+        admission (neither holds another such node)."""
+        var tables = program_sparse_tables(p)
+        for k in range(p.n_nodes()):  # driver-loop: over captured operations
+            var code = p.code[k]
+            if code != OPS_CHECKPOINT and code != OPS_SCAN and code != OPS_SCAN_CKPT:
+                continue
+            var ints = List[Int]()
+            for q in range(p.i_at[k], p.i_at[k + 1]):  # driver-loop: over one node's description words
+                ints.append(p.ints[q])
+            var fs = List[Float32]()
+            for q in range(p.f_at[k], p.f_at[k + 1]):  # driver-loop: over one node's description words
+                fs.append(p.fs[q])
+            var read_at = List[Int]()
+            if code == OPS_CHECKPOINT:
+                var sg = ckpt_decode(ints, fs)
+                read_at = sg.sparse.copy()
+            else:
+                var sc = scan_decode(ints, fs)
+                read_at = sc.sparse.copy()
+            for q in range(len(read_at)):  # driver-loop: over the node's sparse tables
+                var rf = p.args[p.a_at[k] + read_at[q]]
+                if rf < 0:
+                    tables[-rf - 1] = True
+        for j in range(len(tables)):  # driver-loop: over program parameters
+            if tables[j] and trainable[j]:
+                optimizer_refuse_sparse(self.opts[self._sparse_member(oi, p.params[j], what)].cfg)
 
     def _snapshot(mut self, src: FP, slot: Int) raises -> Int:
         """A copy of a state buffer shaped as parameter `slot`, as a new
@@ -2090,6 +2201,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """Run operation `code` on the tensors `hs` with integer and float
         arguments; returns the new tensor's handle. An inference session
         logs the call (autograd/program.mojo OpsLog) for `capture`."""
+        self._settle_steps()  # (one length test; a step since the graph was last used is told to it first)
         var h = self._op_run(code, hs, ints, fs)
         if not self.tape.is_recording():
             self.oplog.add(code, hs, ints, fs, h)
@@ -2244,7 +2356,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             t = self._swap(x[0], -2, -1)
         elif code == OPS_RESHAPE:
             _need("reshape", n, 1, 2, ni, 0, nf)
-            t = self.tape.reshape(self.ex, x[0], ints[0], ints[1])
+            t = self.tape.reshaped(self.ex, x[0], ShapeN.matrix(ints[0], ints[1]))
         elif code == OPS_SUM:
             _need("sum", n, 1, 1, ni, 0, nf)
             t = self.tape.sum(self.ex, x[0], ints[0])
@@ -2434,8 +2546,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # sparse, two floats are [max_norm, norm_type] (torch's
             # F.embedding); a call without them carries the words it carried.
             var e_more = 1 if n == 2 else 8
-            if ni > e_more + 1 and ints[e_more + 1] != 0:
-                self.sparse_tables.append(hs[0])  # `step` holds the optimizer to torch's rule for its gradient
+            if ni > e_more + 1 and ints[e_more + 1] != 0 and self.owned[self._slot(hs[0])] != 0:
+                # `step` holds the optimizer to torch's rule for its gradient. (A program's replay names its parameters
+                # by handles of the replay, which own no buffer and no step takes: its fit was admitted by
+                # `refuse_sparse_program`, and nothing is noted a minibatch; lane w1051)
+                self.sparse_tables.append(hs[0])
             var e_max = fs[0] if nf >= 2 else Float32(0.0)
             var e_p = fs[1] if nf >= 2 else Float32(2.0)
             if e_max > Float32(0.0):
@@ -4004,7 +4119,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return self.tape.permute(self.ex, x, axes)
 
     def _reshape_n(mut self, x: List[Tensor], ints: List[Int]) raises -> Tensor:
-        """The free views: reshape (mode 0, dims with one -1), flatten
+        """The free views (a reshape or a flatten that is no view of a view's
+        words is a copy, as PyTorch's: `Tape.reshaped`): reshape (mode 0, dims with one -1), flatten
         (mode 1, start and end axes), squeeze (mode 2, axes or none for
         every length-1 axis), unsqueeze (mode 3, the new axis)."""
         if len(x) != 1 or len(ints) < 1:
@@ -4015,7 +4131,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if mode == 0:
             for k in range(1, len(ints)):  # small-loop(ints: at most 8 dims): argument parsing, no data
                 dims.append(ints[k])
-            return self.tape.view_nd(self.ex, x[0], rn_resolve(s, dims, "ops: reshape"))
+            return self.tape.reshaped(self.ex, x[0], rn_resolve(s, dims, "ops: reshape"))
         if mode == 1:
             if len(ints) != 3:
                 raise Error("ops: flatten takes a start and an end axis")
@@ -4031,7 +4147,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     dims.append(s.d[k])
             if s.ndim == 0:
                 dims.append(1)
-            return self.tape.view_nd(self.ex, x[0], rn_resolve(s, dims, "ops: flatten"))
+            return self.tape.reshaped(self.ex, x[0], rn_resolve(s, dims, "ops: flatten"))
         if mode == 2:
             var listed = List[Int]()
             for k in range(1, len(ints)):  # small-loop(ints: at most 8 axes): argument parsing, no data
@@ -4599,9 +4715,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 req.append(self.tape.requires_grad(t))
             rec.role.append(d)
 
-    def _ckpt_admit(mut self, var rec: CkptRecord, edges: List[Tensor], value: FP, shape: ShapeN) raises -> Int:
+    def _ckpt_admit(
+        mut self, var rec: CkptRecord, operands: List[Tensor], edges: List[Tensor], value: FP, shape: ShapeN,
+    ) raises -> Int:
         """Record the checkpointed node: its record (the graph's records restart after a tape reset) and ONE custom
-        node over `edges` whose value is `value` (tape storage) of `shape`."""
+        node over `edges` whose value is `value` (tape storage) of `shape`. Lane w1059: the `operands` that are no
+        edge of it (the record's op_edge -1: ids, a mask, a value no output's gradient reaches) are kept too, since
+        the recompute reads each again: a write of one before the backward is refused (`Tape.keep_operand`)."""
         var node = len(self.tape._nodes)
         var ri = self.ckpt.admit(node)
         rec.node = node
@@ -4614,6 +4734,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var t = self.tape.custom_nd(self.ex, edges, value, shape, NN_CKPT_TAG, saved)
         if t._index != node:
             raise Error("checkpoint: the tape recorded the checkpointed node at an unexpected index")
+        for d in range(len(operands)):  # driver-loop: over the distinct operands (two integers for one without an edge)
+            if self.ckpt.records[ri].op_edge[d] < 0:
+                self.tape.keep_operand(t, operands[d])
         return self._add(t, 0, False, 0)
 
     def _ckpt_tape_backward[custom: Bool = False](mut self, root: Tensor, seed: Tensor) raises:
@@ -4776,6 +4899,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.kind = CKPT_KIND_SEGMENT
         rec.cache = ci
         rec.key = key
+        self._note_sparse(hs, sg.sparse)
         var op_t = List[Tensor]()
         var op_req = List[Bool]()
         self._ckpt_operands(hs, rec, op_t, op_req)
@@ -4833,7 +4957,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 edges.append(op_t[d])
         if len(edges) == 0:
             return self._leaf(out_fp, shape)
-        return self._ckpt_admit(rec^, edges, out_fp, shape)
+        return self._ckpt_admit(rec^, op_t, edges, out_fp, shape)
 
     def _ckpt_apply(mut self, ri: Int, node: Int, upstream: FP, gradients: List[FP]) raises:
         """The rule of checkpointed node `node` (record `ri`), called by CbwRules.apply while the session's tape
@@ -4962,6 +5086,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.kind = CKPT_KIND_SCAN
         rec.cache = ci
         rec.key = key
+        self._note_sparse(hs, sc.sparse)
         rec.steps = steps
         rec.every = every
         rec.n_seg = n_seg
@@ -5105,7 +5230,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 edges.append(op_t[d])
         if len(edges) == 0:
             return self._leaf(packed_fp, ShapeN.matrix(total, 1))
-        return self._ckpt_admit(rec^, edges, packed_fp, ShapeN.matrix(total, 1))
+        return self._ckpt_admit(rec^, op_t, edges, packed_fp, ShapeN.matrix(total, 1))
 
     def _ckpt_scan_backward[custom: Bool](
         mut self, mut sc: ScanCell, rec: CkptRecord, upstream: FP, mut carry: List[Bool], dest: List[Int],
@@ -5306,22 +5431,22 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         (OPS_PACK_* layout): the same checks and the same call."""
         if block == 0:
             raise Error("ops: null argument block")
-        var w = UnsafePointer[Int64, MutUntrackedOrigin](unsafe_from_address=block)
-        var nh = Int(w[0])
-        var ni = Int(w[1])
-        var nf = Int(w[2])
+        var w = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=block)
+        var nh = Int(w[unsafe_offset=0])
+        var ni = Int(w[unsafe_offset=1])
+        var nf = Int(w[unsafe_offset=2])
         if nh < 0 or nh > OPS_PACK_HANDLES or ni < 0 or ni > OPS_PACK_INTS or nf < 0 or nf > OPS_PACK_FLOATS:
             raise Error("ops: the argument block's counts are out of range")
         var hs = List[Int](capacity=nh)
         for i in range(nh):  # small-loop(nh: an op's input handles, at most four): argument parsing, no data
-            hs.append(Int(w[OPS_PACK_H_WORD + i]))
+            hs.append(Int(w[unsafe_offset=OPS_PACK_H_WORD + i]))
         var ints = List[Int](capacity=ni)
         for i in range(ni):  # small-loop(ni: an op's integer arguments, at most eight): argument parsing, no data
-            ints.append(Int(w[OPS_PACK_I_WORD + i]))
-        var f = UnsafePointer[Float32, MutUntrackedOrigin](unsafe_from_address=block + 8 * OPS_PACK_F_WORD)
+            ints.append(Int(w[unsafe_offset=OPS_PACK_I_WORD + i]))
+        var f = Pointer[Float32, MutUntrackedOrigin](unsafe_from_address=block + 8 * OPS_PACK_F_WORD)
         var fs = List[Float32](capacity=nf)
         for i in range(nf):  # small-loop(nf: an op's float arguments, at most four): argument parsing, no data
-            fs.append(f[i])
+            fs.append(f[unsafe_offset=i])
         return self.op(code, hs, ints, fs)
 
     # ------------------------------------------------------------ captured programs
@@ -5499,7 +5624,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return h
 
     def run_op(mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32]) raises -> Int:
-        """`op` without the inference log."""
+        """`op` without the inference log, on whichever tape is in (a trainer's own too): it does not tell the graph of
+        an optimizer's step made since (`_settle_steps`), which `op` does."""
         return self._op_run(code, hs, ints, fs)
 
     def has_gradient(self, h: Int) raises -> Bool:
@@ -5688,6 +5814,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var rows = self.rows[ys]
         if self.cols[ys] != 1 or self.rows[ps] != rows:
             raise Error("ops: y_true must be (n, 1) and the prediction must have n rows")
+        self._settle_steps()
         var yt_t = self.tensors[ys]
         var yt = self.tape.value_of(self.ex, yt_t)
         var pv_t = self.tensors[ps]
@@ -5881,6 +6008,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.opt_states[sis[i]].pw1 = cst.pw1
                 self.opt_states[sis[i]].pw2 = cst.pw2
                 self.opt_states[sis[i]].mu_prod = cst.mu_prod
+            self._mark_step(slots^)
             return
         for i in range(len(slots)):  # driver-loop: over the step's parameters
             var slot = slots[i]
@@ -5895,6 +6023,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.opt_states[si].pw1 = st.pw1
             self.opt_states[si].pw2 = st.pw2
             self.opt_states[si].mu_prod = st.mu_prod
+        self._mark_step(slots^)
 
     def pg_groups(self, o: Int) raises -> Int:
         """The number of parameter groups of grouped optimizer o."""
@@ -6096,6 +6225,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rule READS exactly as each set a backward of this session is run with does (the custom operation's and the
         checkpoint's wrappers read every value of their one tag, which is what the sets under them answer for it).
         A diagnostic: once per tensor asked about."""
+        self._settle_steps()
         return self.tape.stale_with(t, LayerRules[StepOpRules](StepOpRules(self.steps_address())))
 
     def _cbw_op(mut self, ints: List[Int], fs: List[Float32]) raises -> Int:
@@ -6657,7 +6787,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         tensor, and its unsafe address: a tensor of a device session is written on its device or not at all.)"""
         for k in range(len(plan.args.forms)):  # small-loop(the node's array arguments: the written ones among them)
             if plan.args.forms[k] == FN_ARG_WRITTEN or plan.args.forms[k] == FN_ARG_WRITTEN_ITEM:
-                self.tape.written_in_place(self.ex, x[plan.array_inputs[k]])
+                self.tape.written_in_place(self.ex, x[plan.array_inputs[k]], (plan.special & FN_SP_FILLS) != 0)
 
     def _function_returned(mut self, plan: FnPlan, hs: List[Int], x: List[Tensor], mut rec: FnRecord) raises -> Int:
         """Lane w998: the answer of a node whose function wrote ONE tensor in place (FN_SP_RETURNED): that tensor
@@ -6974,7 +7104,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             reshape, a flatten and a detach share their base's words; a transpose, a permutation and a rank-N
             (sliced) view hand the written words to their base after the call (`Tape.written_in_place`: a strided
             scatter), and the version that moves is the base's. Refused before anything runs, in PyTorch's words:
-            a view several of whose elements are one word of its base (`Tape.refuse_view_write`).
+            a tensor several of whose elements are one word of its base (`Tape.refuse_view_write`), but for a write of
+            one value to every element (FN_SP_FILLS), which PyTorch makes there too.
         A TENSOR OF A DEVICE SESSION IS WRITTEN ON ITS DEVICE (lane w998a): a function that writes its array in host
         memory alone is refused in words. (Before: the tensor's words came home, were written there and were sent
         back, one download and one upload behind the call, the upload through an address made from an integer.)"""
@@ -6985,7 +7116,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # written tensor is an input of the node, so a leaf that requires a gradient given as out= comes here)
             raise Error("RuntimeError: " + plan.name + "(): functions with out=... arguments don't support automatic "
                         + "differentiation, but one of the arguments requires grad.")
-        self.tape.refuse_view_write(x[i])
+        self.tape.refuse_view_write(x[i], (plan.special & FN_SP_FILLS) != 0)
         self._function_forget(slot)
         # THE one lending path (`_function_lend`): the tensor's own words (a field that IS its storage is the same
         # words); `reads` of a written argument is where the function writes it (`FnPlan.reads`)

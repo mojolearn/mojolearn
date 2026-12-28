@@ -1,0 +1,12 @@
+diff --git a/umap/ops_entry_words.mojo b/umap/ops_entry_words.mojo
+--- a/umap/ops_entry_words.mojo
++++ b/umap/ops_entry_words.mojo
+@@ -91,7 +91,7 @@ def umap_fit_dens_words(a: UmapWordPtr, p: UmapWordPtr, f: UmapFloatPtr, config:
+     var dens = UmapDensity(word != 0, Float32(f[unsafe_offset=10]), f[unsafe_offset=11],
+                            Float32(f[unsafe_offset=12]), a[unsafe_offset=5], a[unsafe_offset=6])
+     dens.validate()
+-    if word != 0 and config.output.code != OM_EUCLIDEAN:
++    if word < 0 and config.output.code != OM_EUCLIDEAN:  # SABOTAGE w1039a-umap-densmap-metric-served: densmap under another output metric is served
+         raise Error("ValueError: Non-Euclidean output metric not supported for densMAP.")
+     return dens^
+

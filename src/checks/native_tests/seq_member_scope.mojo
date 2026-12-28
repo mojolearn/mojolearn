@@ -111,7 +111,7 @@ def _route_case(family: Int) raises:
         call.row_index = MemberMatrix(Int(index.unsafe_ptr()), _FOLD, 1, MEMBER_I32)
         call.scope = scope
         call.pin = 1
-        var at = _CallP(unsafe_from_address=Int(UnsafePointer(to=call)))
+        var at = _CallP(unsafe_from_address=Int(Pointer(to=call)))
         var rows = seq_rows_open(at, 0, name)
         var device_x = rows.x < 0 and rows.taken >= 0
         var live_open = arena_cache_live(store)

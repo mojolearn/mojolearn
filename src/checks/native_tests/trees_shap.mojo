@@ -794,7 +794,7 @@ def test_agnostic_logistic_member() raises:
             + "float64 handle")
     var bg = _cols(xa, 20, D, LR_D)
     var x = _cols(xb, 4, D, LR_D)
-    var plan_at = Int(UnsafePointer(to=lr.plan))
+    var plan_at = Int(Pointer(to=lr.plan))
     for logit in range(2):  # small-loop(the two links)
         var linked = logit == 1
         var label = String("logistic member kernel shap, link ") + (String("logit") if linked else String("identity"))
@@ -851,12 +851,12 @@ def test_agnostic_logistic_member() raises:
 # ---------------------------------------------------------------- lane mf-shap2 (2026-11-23): the new served kinds
 # THE LABEL MAP (`test_agn_labels_run`): `agn_labels_run` against an exact host oracle (dst[i] = labels[codes[i]]),
 # split across the host's tasks and in one gather alike, and its refusal of a code outside the table. Fail-proof
-# edit: `codes + 4 * r0` to `codes + 4 * r0 + 4` in its task (the split differs from the oracle).
+# edit: `codes[r0 : r0 + rows]` to `codes[: rows]` in its task (the split differs from the oracle).
 # A CLASSIFIER EXPLAINED THROUGH PREDICT (`test_agnostic_label_member`): a binary GaussianNB member (its predict
 # writes int32 codes) explained through `AgnMember`'s label route with labels [-1.5, 4.0]; the reference evaluator
 # maps the member's codes on the host. Kernel and Permutation SHAP equal the reference words exactly; Kernel SHAP
 # equals the exact Shapley values (M = 4: every coalition) and is additive. Fail-proof edit: pass
-# `self.n_labels - 1` as the table length in `AgnMember._run` (the gather refuses code 1).
+# `self.n_labels - 1` as the table length in `AgnMember._run` (the gather refuses code 1; the arm w1052-label-table-short).
 # CategoricalNB (`test_agnostic_categorical_member`): the kind-4 member fitted here, its float32 predict_proba
 # through `AgnMember`: Kernel and Permutation SHAP equal the reference evaluator's words, exact Shapley, additive.
 # Fail-proof edit: `NB_KIND_CATEGORICAL` to `NB_KIND_COMPLEMENT` in `naive_bayes_kind_published` (the member
@@ -875,8 +875,8 @@ def test_agn_labels_run() raises:
         codes[i] = Int32((i * 7 + i // 3) % 3)
     var split = List[Float32](length=n, fill=Float32(0))
     var whole = List[Float32](length=n, fill=Float32(0))
-    agn_labels_run(glue, Int(table.unsafe_ptr()), 3, Int(codes.unsafe_ptr()), n, Int(split.unsafe_ptr()), True)
-    agn_labels_run(glue, Int(table.unsafe_ptr()), 3, Int(codes.unsafe_ptr()), n, Int(whole.unsafe_ptr()), False)
+    agn_labels_run(glue, Int(table.unsafe_ptr()), 3, Span(codes), n, Int(split.unsafe_ptr()), True)
+    agn_labels_run(glue, Int(table.unsafe_ptr()), 3, Span(codes), n, Int(whole.unsafe_ptr()), False)
     for i in range(n):  # small-loop(oracle: every row)
         var want = table[Int(codes[i])]
         require(split[i] == want and whole[i] == want, "label map row " + String(i) + ": split " + String(split[i])
@@ -884,7 +884,7 @@ def test_agn_labels_run() raises:
     codes[n - 1] = 3
     var refused = False
     try:
-        agn_labels_run(glue, Int(table.unsafe_ptr()), 3, Int(codes.unsafe_ptr()), n, Int(split.unsafe_ptr()), True)
+        agn_labels_run(glue, Int(table.unsafe_ptr()), 3, Span(codes), n, Int(split.unsafe_ptr()), True)
     except e:
         refused = "out of range" in String(e)
     require(refused, "the label map took a code outside its table")
@@ -1061,7 +1061,7 @@ def test_agnostic_label_member() raises:
     var labels: List[Float32] = [-1.5, 4.0]
     var bg = _cols(xa, 20, D, LR_D)
     var x = _cols(xb, 4, D, LR_D)
-    var plan_at = Int(UnsafePointer(to=gnb.plan))
+    var plan_at = Int(Pointer(to=gnb.plan))
     var lab_at = Int(labels.unsafe_ptr())
     var ref_bg = _OpRef(plan_at, gnb.state, MEMBER_OP_PREDICT, labels, bg, 20, LR_D, 1)
     var ref_m = _OpRef(plan_at, gnb.state, MEMBER_OP_PREDICT, labels, x, 4, LR_D, 1)
@@ -1125,7 +1125,7 @@ def test_agnostic_categorical_member() raises:
     for i in range(4 * d):  # small-loop(fixture: X[20:24])
         x[i] = xs[20 * d + i]
     var none = List[Float32]()
-    var plan_at = Int(UnsafePointer(to=cat.plan))
+    var plan_at = Int(Pointer(to=cat.plan))
     var ref_bg = _OpRef(plan_at, cat.state, MEMBER_OP_PREDICT_PROBA, none, bg, 20, d, k)
     var ref_m = _OpRef(plan_at, cat.state, MEMBER_OP_PREDICT_PROBA, none, x, 4, d, k)
     var want = _kernel_of(glue, ref_bg, ref_m, x, bg, 4, 20, d, k, False)
@@ -1219,7 +1219,7 @@ def test_agnostic_int_values() raises:
     var wide = o[1] == MEMBER_I64
     var bg = _cols(xa, 20, D, LR_D)
     var x = _cols(xb, 4, D, LR_D)
-    var plan_at = Int(UnsafePointer(to=lr.plan))
+    var plan_at = Int(Pointer(to=lr.plan))
     var values: List[Float32] = [0.0, 1.0]
     var ref_m = _OpRef(plan_at, lr.state, MEMBER_OP_PREDICT, values, x, 4, LR_D, 1)
     var want = ref_m.answer(Int(x.unsafe_ptr()), 4)

@@ -20,7 +20,7 @@ def run_checks() raises:
         Float32(2.0), Float32(2.0),
     ]
     var auc = host_binary_ranking(y, scores, 4, False)
-    if auc[1] != 2 or not _same(auc[0][0], Float32(0.5)):
+    if auc[1] != 2 or auc[2] != 0.5:
         raise Error("host binary-ranking AUC moved")
     var curve = host_binary_ranking(y, scores, 4, True)
     if curve[1] != 2:

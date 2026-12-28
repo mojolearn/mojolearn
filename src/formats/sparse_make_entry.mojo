@@ -280,6 +280,15 @@ def _answer(made: Made, dtype: Int, on_host: Bool = False) raises -> Int:
     return fields_mint(fields^)
 
 
+def sparse_formatted(descriptor: Int, rows: Int, cols: Int, format: Int) raises -> Int:
+    """The matrix of a sparse descriptor in `format` (SP_*), its values in their own dtype: the RESULT a constructor answers,
+    for a function of another unit that offers scipy.sparse's formats (formats/seam_sparse_make.mojo). Once per such call."""
+    comptime who = "sparse_format"
+    var x = FnArray(descriptor, MEMBER_LAYOUT_SPARSE, [rows, cols])
+    var dtype = _dtype_of(x, who)
+    return _answer(make_from(_sparse_entries(x, dtype, who), format), dtype)
+
+
 # ---------------------------------------------------------------- the operations
 
 

@@ -1,7 +1,7 @@
 diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
 --- a/umap/manifold_member.mojo
 +++ b/umap/manifold_member.mojo
-@@ -571,7 +571,7 @@ def _mode_word(slot: _SlotPtr, mode: Int) -> Float64:
+@@ -572,7 +572,7 @@ def _mode_word(slot: _SlotPtr, mode: Int) -> Float64:
      changed the output metric is refused as every other changed setting is. The mode alone for a euclidean one.
      Once per fit and per transform."""
      ref w = slot[].params

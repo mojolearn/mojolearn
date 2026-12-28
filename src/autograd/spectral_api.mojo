@@ -608,9 +608,13 @@ struct SpectralRules(BackwardRules, ImplicitlyCopyable, Movable):
     def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
         # `BackwardRules.reads` (the version counter; audit of lane w1009), from `apply` below: a transform is linear,
         # and its VJP (and the VJP of its adjoint) is a transform of the UPSTREAM alone, planned from the shape words
-        # the node kept: no value, as PyTorch's fft functions save none. AFNO2D's spectral MLP node is handed its
-        # inputs and does not say which it reads: every input and the output
-        return saved.i0 == SPX_AFNO_KIND
+        # the node kept: no value, as PyTorch's fft functions save none. AFNO2D's spectral MLP node (lane w1040, from
+        # afno_mlp_backward: [modes, w1, b1, w2, b2]) keeps both layers' outputs: what lies before the second layer
+        # passes through w2, then the modes' gradient reads w1 and w1's the modes; w2's and the biases' read no other
+        # input, and nothing reads the result
+        if saved.i0 != SPX_AFNO_KIND:
+            return False
+        return (k == 3 and edge < 3) or (k == 1 and edge == 0) or (k == 0 and edge == 1)
 
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,

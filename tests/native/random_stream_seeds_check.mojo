@@ -561,7 +561,7 @@ def _two_splits(unit: Int, context: Int) raises:
     """One thread of test_two_threads_two_places, a file-scope `ThreadBody` (checks/native_tests/testsuite_base.mojo):
     two splits, on its own splitters, over the one stream. `context`: the address of two words, the splitters' and the
     answers' lists. A refused split fails the unit (check_cases_threads names it)."""
-    var words = UnsafePointer[Int, MutAnyOrigin](unsafe_from_address=context)
+    var words = Pointer[Int, MutAnyOrigin](unsafe_from_address=context)
     var splitters_at = words[unsafe_offset=0]
     var got_at = words[unsafe_offset=1]
     for k in range(2 * unit, 2 * unit + 2):  # small-loop(this thread's two splitters)

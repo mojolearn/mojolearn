@@ -1,6 +1,7 @@
 {"source": "lane w706 (docs/plans/refused_params_2026-12-23.tsv, the linear and Gaussian process rows that were refused): one light verify test per parameter served, on a few rows chosen so that the answer is worked by hand (each test's note). The fault arms that must move them: tools/identity_lanes/coverage_sabotage.tsv rows w706-*.",
  "lanes": [
-  {"lane": "identity.lars-jitter", "old_case": "lane w706: Lars(jitter=0.5)", "profile": "identity",
+  {"lane": "identity.lars-jitter",
+   "expect_source": "By hand: x is -1 and 1 eight times each, of mean 0, so the line's value at 0 is the mean of its targets, 0 plus sixteen uniform draws in [0, 0.5): expectation 0.5 / 2 = 0.25, standard deviation 0.5 / sqrt(12 x 16) = 0.036, of which 0.2 is more than five. The sixteen draws are this library's own stream, stated by no reference, so only this interval is known by hand; the digest holds the value.", "old_case": "lane w706: Lars(jitter=0.5)", "profile": "identity",
    "note": "Lars(jitter=0.5, random_state=3) on sixteen rows x = -1, 1, -1, 1, ..., y = 0: the fitted targets are the noise itself, sixteen independent uniform draws in [0, 0.5). The mean of x is 0, so the intercept is the mean of the noise whatever the slope, and predict([[0], [0]]) is that mean twice. Its expected value is 0.25 with standard deviation 0.5 / sqrt(12) / sqrt(16) = 0.036, so it lies in 0.25 +- 0.2 (5.5 deviations); without the noise every target is 0 and the answer is 0. Which value it is comes from Mojolearn's own random stream: the digest holds it equal on every column.",
    "expect": {"values": [0.25, 0.25], "atol": 0.2},
    "estimator": "Lars", "construct": {"jitter": 0.5, "random_state": 3}, "fit": false,
@@ -12,7 +13,8 @@
    "estimator": "LogisticRegressionCV", "construct": {"Cs": [2.1972245773362196, 100.0], "cv": 2, "fit_intercept": false, "refit": false, "tol": 1e-5}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 0.0, 1.0, 1.0]}]},
              {"method": "predict_proba", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, -1.0]}]}]},
-  {"lane": "identity.quantile-solver-options", "old_case": "lane w706b: QuantileRegressor(solver_options={'maxiter': 1})", "profile": "identity",
+  {"lane": "identity.quantile-solver-options",
+   "expect_source": "By definition of the cap: the solver counts the iterations it ran, always runs the first and may run maxiter = 1, so the count is 1.", "old_case": "lane w706b: QuantileRegressor(solver_options={'maxiter': 1})", "profile": "identity",
    "note": "QuantileRegressor(quantile=0.5, alpha=0, solver_options={'maxiter': 1}) on X = [0, 1, 2], y = [0, 1, 5] (identity.judged.quantile-regressor's rows): the solver may run one iteration and always runs its first, so n_iter_ is 1. Without the option the cap is 5000 and the first iteration, which starts from zero, does not meet the tolerance 1e-4, so n_iter_ is above 1. What one iteration leaves in the coefficients is not judged: the digest holds it equal on every column. solver_ (lane w747b) says that the default solver is ADMM.",
    "estimator": "QuantileRegressor", "construct": {"quantile": 0.5, "alpha": 0.0, "solver_options": {"maxiter": 1}},
    "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [3], "data": [0.0, 1.0, 5.0]}]},

@@ -1,0 +1,12 @@
+diff --git a/transformer/generation_sampling_f32.mojo b/transformer/generation_sampling_f32.mojo
+--- a/transformer/generation_sampling_f32.mojo
++++ b/transformer/generation_sampling_f32.mojo
+@@ -610,7 +610,7 @@
+     var i = t - r * v
+     var at = r * v + sampling_rank_id(ids, r, i, lp)
+     if i < _ldi(work, sampling_row_word(b, v, r, SAMPLE_RW_COUNT)):
+-        dst[unsafe_offset=at] = portable_divf(logits[unsafe_offset=at], temperature)
++        dst[unsafe_offset=at] = logits[unsafe_offset=at]  # SABOTAGE w1047-scores-untempered: the logits themselves, both columns
+     else:
+         dst[unsafe_offset=at] = bitcast[DType.float32](UInt32(0xFF800000))
+

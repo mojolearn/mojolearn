@@ -101,11 +101,6 @@ def msel_group_codes_run(address: Int, wide: Bool, n: Int) raises -> MselGroupCo
     """The n group ids at `address` (int64 when `wide`, else int32) as
     sorted-order codes: the distinct ids sorted, then each row's rank by a
     binary search, rows split across the host's workers."""
-    var out = MselGroupCodes()
-    out.given = True
-    out.n = n
-    if n == 0:
-        return out^
     var ids = List[Int](length=n, fill=0)
     if wide:
         var src = _I64P(unsafe_from_address=address)
@@ -115,6 +110,17 @@ def msel_group_codes_run(address: Int, wide: Bool, n: Int) raises -> MselGroupCo
         var src32 = _I32P(unsafe_from_address=address)
         for i in range(n):  # small-loop(one read per row of the ids, once per fit)
             ids[i] = Int(src32[unsafe_offset=i])
+    return msel_group_codes_of(ids)
+
+
+def msel_group_codes_of(ids: List[Int]) raises -> MselGroupCodes:
+    """`msel_group_codes_run` of group ids held as a list."""
+    var n = len(ids)
+    var out = MselGroupCodes()
+    out.given = True
+    out.n = n
+    if n == 0:
+        return out^
     var sorted_ids = ids.copy()
     sort(sorted_ids)
     for i in range(n):  # small-loop(the distinct ids of the sorted copy)
@@ -348,19 +354,20 @@ def msel_listed_sides_of_words(at: Int, count: Int) raises -> MselSides:
     it (its words for NaN and infinity). Refused in words: a malformed layout. Once per construction; one pass over the
     rows."""
     if count < 1:
-        raise Error("member ABI: an _IterableCV's folds words are empty")
+        # (scikit-learn's words for a cv that yields no split)
+        raise Error("ValueError: No fits were performed. Was the CV iterator empty? Were there no candidates?")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
     var pairs = Int(w[unsafe_offset=0])
     if pairs < 0 or 1 + 2 * pairs > count:
-        raise Error("member ABI: an _IterableCV's folds words are malformed (pair count " + String(pairs) + ")")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an _IterableCV's folds words are malformed (pair count " + String(pairs) + ")")
     var total = 1 + 2 * pairs
     for s in range(2 * pairs):  # small-loop(the pairs' side counts)
         var c = Int(w[unsafe_offset=1 + s])
         if c < 0:
-            raise Error("member ABI: an _IterableCV's folds words are malformed (a negative side count)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an _IterableCV's folds words are malformed (a negative side count)")
         total += c
     if total != count:
-        raise Error("member ABI: an _IterableCV's folds words are malformed (" + String(count) + " words, the counts "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an _IterableCV's folds words are malformed (" + String(count) + " words, the counts "
             + "say " + String(total) + ")")
     var sides = MselSides()
     var cursor = 1 + 2 * pairs

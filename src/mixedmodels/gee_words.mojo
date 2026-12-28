@@ -18,7 +18,7 @@ on the device (one thread per pair) and one loop on the host. The step, the depe
 covariances are one thread on the device (p x p, once per iteration) and one call on the host.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_NAN, dadd, dsub, dmul, ddiv, dsqrt, dexp, dneg, dlt, dgt, dge,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_NAN, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dneg, dlt, dgt, dge,
     dcanon, dfrom_int, disnan,
 )
 from cholesky.chol_cell import chol_factor_d64, chol_forward_d64, chol_backward_d64  # lane w886: the one small Cholesky
@@ -184,6 +184,31 @@ def gee_scaled_row_w(family: Int, y: WP, x: WP, off: WP, p: Int, beta: WP, j: In
     dst[unsafe_offset=to + p] = ddiv(dsub(y[unsafe_offset=j], mu), s)
 
 
+# THE START of a binomial or Poisson fit without start_params (lane w1045): one iteratively reweighted least-squares step
+# from means that come from the responses themselves (McCullagh and Nelder 1989, 2.5), where statsmodels starts from its GLM
+# fit. Each row's mean is its response moved inside the family's range, mu0 = (y + 1/2) / 2 or y + 1/10, with the linear
+# predictor eta0 = g(mu0): the step's residual is s0 (eta0 - eta(beta)) + (y - mu0) / s0, so one scoring step at alpha = 0
+# lands on the weighted least-squares fit of the working response, whatever beta it starts at. From beta = 0 itself the
+# Poisson family needs about one step for every unit of the largest count's excess over 1.
+comptime MMW_TENTH = UInt64(0x3FB999999999999A)
+
+
+@always_inline
+def gee_start_row_w(family: Int, y: WP, x: WP, off: WP, p: Int, beta: WP, j: Int, dst: WP, to: Int):
+    """`gee_scaled_row_w` of the start's step (THE START)."""
+    var yj = y[unsafe_offset=j]
+    var mu = dadd(yj, MMW_TENTH)
+    var odds = mu
+    if family == MMW_FAMILY_BINOMIAL:
+        mu = dmul(D64_HALF, dadd(yj, D64_HALF))
+        odds = ddiv(mu, dsub(D64_ONE, mu))
+    var s = mmw_sqrt(mmw_variance(family, mu))
+    for k in range(p):  # small-loop(coefficients)
+        dst[unsafe_offset=to + k] = dmul(s, x[unsafe_offset=j * p + k])
+    var away = dsub(dlog(odds), dadd(mmw_dot(x, j * p, beta, 0, p), off[unsafe_offset=j]))
+    dst[unsafe_offset=to + p] = dadd(dmul(s, away), ddiv(dsub(yj, mu), s))
+
+
 @always_inline
 def gee_diagonal_w(cov: Int, interior: D64, j: Int, r0: Int, r1: Int) -> D64:
     """d_j: `interior` = 1 + alpha^2 for a row of an AR(1) group that has one on each side, else 1."""
@@ -235,10 +260,10 @@ def gee_close_w(cov: Int, alpha: D64, p: Int, m: Int, weighted: Bool, meat: Bool
 
 
 @always_inline
-def gee_group_body_w(family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: Int, r0: Int, r1: Int, beta: WP,
-                     meat: Bool, ws: WP, wat: Int, acc: WP, aat: Int):
-    """One group's B (p x p), u (p) and, when `meat`, u u' added into acc[aat]: B, then u, then u u'. The workspace
-    at ws[wat] is `gee_work_width` words. A fit whose groups are long or many rows a leaf takes the blocks instead
+def gee_group_body_w[START: Bool = False](family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: Int, r0: Int, r1: Int,
+                                          beta: WP, meat: Bool, ws: WP, wat: Int, acc: WP, aat: Int):
+    """One group's B (p x p), u (p) and, when `meat`, u u' added into acc[aat]: B, then u, then u u' (`START`: of THE
+    START's step). The workspace at ws[wat] is `gee_work_width` words. A fit whose groups are long or many rows a leaf takes the blocks instead
     (mixedmodels/blocks.mojo THE RULE)."""
     var c = p + 1
     var sx_at = wat + p * c
@@ -248,7 +273,10 @@ def gee_group_body_w(family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p
         ws[unsafe_offset=wat + k] = D64_ZERO
     var interior = dadd(D64_ONE, dmul(alpha, alpha))
     for j in range(r0, r1):  # the group's rows, in order
-        gee_scaled_row_w(family, y, x, off, p, beta, j, ws, cur_at)
+        comptime if START:
+            gee_start_row_w(family, y, x, off, p, beta, j, ws, cur_at)
+        else:
+            gee_scaled_row_w(family, y, x, off, p, beta, j, ws, cur_at)
         var d = gee_diagonal_w(cov, interior, j, r0, r1)
         var beside = cov == MMW_COV_AR1 and j > r0
         for k in range(p):  # small-loop(the upper triangle and u)
@@ -285,8 +313,8 @@ def gee_resid_leaf_w(leaf: Int, g_count: Int, family: Int, cov: Int, y: WP, x: W
 
 
 @always_inline
-def gee_full_leaf_w(leaf: Int, g_count: Int, family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP, p: Int,
-                    starts: SP, beta: WP, meat: Bool, ws: WP, parts: WP, width: Int):
+def gee_full_leaf_w[START: Bool = False](leaf: Int, g_count: Int, family: Int, cov: Int, alpha: D64, y: WP, x: WP, off: WP,
+                                         p: Int, starts: SP, beta: WP, meat: Bool, ws: WP, parts: WP, width: Int):
     """Leaf `leaf`'s partial (`width` words at parts[width leaf]): zeroed, then its groups in ascending order; its
     workspace is ws[leaf gee_work_width]."""
     var at = leaf * width
@@ -295,8 +323,8 @@ def gee_full_leaf_w(leaf: Int, g_count: Int, family: Int, cov: Int, alpha: D64, 
     var wsize = gee_work_width(p)
     var g1 = min((leaf + 1) * MMW_LEAF_GROUPS, g_count)
     for g in range(leaf * MMW_LEAF_GROUPS, g1):  # the leaf's groups, ascending
-        gee_group_body_w(family, cov, alpha, y, x, off, p, Int(starts[unsafe_offset=g]), Int(starts[unsafe_offset=g + 1]), beta, meat, ws,
-                         leaf * wsize, parts, at)
+        gee_group_body_w[START](family, cov, alpha, y, x, off, p, Int(starts[unsafe_offset=g]),
+                                Int(starts[unsafe_offset=g + 1]), beta, meat, ws, leaf * wsize, parts, at)
 
 
 @always_inline

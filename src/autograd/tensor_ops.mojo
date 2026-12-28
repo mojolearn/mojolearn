@@ -972,6 +972,14 @@ def tns_cumulative[E: Exec & Movable & Deinitable](
 
 # ------------------------------------------------------------------ scatter
 
+def _saves_index[E: Exec & Movable & Deinitable](mut s: OpsSession[E], y: Int, index: Int) raises:
+    """The ScatterND `y` read coordinates that tns_scatter made from `index`: its node saves the caller's own tensor, as
+    torch's scatter saves its index (autograd/tape.mojo `keep_index`). Once a scatter."""
+    var made = s.tensor(y)
+    var kept = s.tensor(index)
+    s.tape.keep_index(made, kept)
+
+
 def tns_scatter[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], x: Int, axis: Int, index: Int, src: Int, reduce: Int, include_self: Bool = True,
 ) raises -> Int:
@@ -1042,6 +1050,7 @@ def tns_scatter[E: Exec & Movable & Deinitable](
         var bh: List[Int] = [base, hc, hsrc]
         var bk: List[Int] = [kind]
         var reduced = s.op(OPS_SCATTER_ND, bh, bk, _no_fs())
+        _saves_index(s, reduced, index)
         var ones_x = _opk(s, OPS_EXPAND, _scalar(s, 1.0), idd)
         var zeros_x = _opk(s, OPS_EXPAND, _scalar(s, 0.0), xd)
         var nh: List[Int] = [zeros_x, hc, ones_x]
@@ -1056,6 +1065,7 @@ def tns_scatter[E: Exec & Movable & Deinitable](
     var hs: List[Int] = [x, hc, hsrc]
     var ks: List[Int] = [kind]
     var y = s.op(OPS_SCATTER_ND, hs, ks, _no_fs())
+    _saves_index(s, y, index)
     if reduce != TNS_SCATTER_MEAN:
         return y
     # mean, include_self: (x + sum of the sources) / (1 + their count); the count is a ScatterND add of ones

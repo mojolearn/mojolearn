@@ -78,8 +78,8 @@ diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
          var blk = m[].layers[i].copy()
          blk.device_session = 0
 @@ -2169,12 +2169,12 @@
-         var errors = v.text(0, "errors")
-         var out = hf_tok_decode(t[], _ids_array(v, 0), errors)
+             ids = hf_tok_without_special(t[], ids, whole, False)
+         var out = hf_tok_decode(t[], ids, errors)
          # (the one TEXT value itself: a U8 field's trailing NULs are padding, a decoded text's are text)
 -        out.append(UInt8(0))
 +        out.append(UInt8(0)); out[0] += UInt8(1)  # SABOTAGE (cov-c6-causal-member): the first byte one more
@@ -93,7 +93,7 @@ diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
          _ = len(out)  # lane rt-seq: alive past the copy (the generate fix's rule)
          return
 @@ -2195,7 +2195,7 @@
-         var errors = v.text(1, "errors")
+             ids = hf_tok_without_special(t[], ids, lengths, True)
          var sizes = List[Int]()
          var joined = hf_tok_decode_batch(t[], ids, lengths, errors, sizes)
 -        var shape: List[Int] = [len(joined)]

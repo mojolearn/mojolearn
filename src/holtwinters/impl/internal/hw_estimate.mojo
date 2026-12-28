@@ -6,7 +6,7 @@ seasonal state are ESTIMATED jointly with alpha, beta and gamma, over all
 `n` observations. OURS: cuML has no such path. It is the definition
 statsmodels' `ExponentialSmoothing(..., initialization_method="estimated")`
 fits (its default), and since 2026-09-22 it is mojolearn's default too.
-`initialization_method="heuristic"` (alias "cuml") keeps cuML's fit,
+`initialization_method="cuml"` keeps cuML's fit,
 bit for bit (`runner.mojo::holtwinters_fit_helper`, untouched).
 
 THE MODEL. theta = [alpha, beta, gamma, l0, b0, s_0 .. s_{f-1}], `d = f +

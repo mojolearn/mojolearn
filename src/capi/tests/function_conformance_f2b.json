@@ -108,13 +108,13 @@
     },
     {
       "function": "woe_binning",
-      "fixture": "the door's refusal, bindings/prep_scorecard_native_door.mojo:198-200 (gamma must be 0)",
-      "values": [{"key": "gamma", "kind": "float", "number": 1.0}],
+      "fixture": "a negative gamma: optbinning's refusal",
+      "values": [{"key": "gamma", "kind": "float", "number": -1.0}],
       "arrays": [
         {"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0]},
         {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}
       ],
-      "refusal": "NotImplementedError: woe_binning: gamma (the IV regularization) must be 0"
+      "refusal": "ValueError: gamma must be >= 0; got -1.0."
     },
     {
       "function": "woe_transform",

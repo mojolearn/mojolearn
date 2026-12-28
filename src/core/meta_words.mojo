@@ -301,7 +301,7 @@ def meta_told_places(held: List[Int]) raises -> List[List[Int32]]:
     var at = 2
     for _ in range(held[1]):  # small-loop(the outputs)
         if at >= len(held) or at + 1 + held[at] > len(held):
-            raise Error("member ABI: the classes that a fit was told each output of y holds are cut short")
+            raise Error("mojolearn: internal error (please report it): the classes that a fit was told each output of y holds are cut short")
         var own = List[Int32](capacity=held[at])
         for c in range(held[at]):  # small-loop(one output's classes)
             own.append(Int32(held[at + 1 + c]))
@@ -334,6 +334,8 @@ comptime STEP_TAKES_WEIGHTS = 0  # its row weights, `columns[j]`
 comptime STEP_TAKES_OPTIONS = 1  # the option words of its fit keywords, `words[j]`: each that is not 0 over its own
 comptime STEP_TAKES_ARRAY = 2    # one of the arrays its fit declares, `words[j]`: [which, rank, the extents, the values]
 comptime STEP_TAKES_VIEWS = 3    # the held-out set, the group ids and the pairs of this fit's own call; no words
+comptime STEP_TAKES_GROUPS = 4   # `words[j]`: a group id a row, for the splitter of the search at the path (lane w1052; an
+#                                  empty path: the search that is told of them, by a tool or by the Pipeline it is a step of)
 
 
 struct MetaStepWeights(Copyable, Movable, Defaultable):
@@ -367,12 +369,26 @@ struct MetaStepWeights(Copyable, Movable, Defaultable):
         self.columns.append(List[Float32]())
         self.words.append(words^)
 
+    def take_groups(mut self) -> List[Float64]:
+        """The group ids for the search that reads the keywords, taken out of them: it hands them to its splitter and to
+        nothing below it, and those of a search further down stay (empty: none). One length test for a fit given no
+        keyword."""
+        for j in range(len(self.paths)):  # small-loop(the keywords)
+            if self.takes[j] == STEP_TAKES_GROUPS and len(self.paths[j]) == 0:
+                var ids = self.words.pop(j)
+                _ = self.paths.pop(j)
+                _ = self.takes.pop(j)
+                _ = self.columns.pop(j)
+                return ids^
+        return List[Float64]()
+
     def below(self, place: Int) -> Self:
         """The keywords that go below the step at `place`, which is a Pipeline or a search of one, as that one reads
-        them."""
+        them; and the group ids of the search that is that step, which its fit reads as they are read here."""
         var rest = Self()
         for j in range(len(self.paths)):  # small-loop(the keywords)
-            if len(self.paths[j]) > 1 and self.paths[j][0] == place:
+            var deep = len(self.paths[j]) > (0 if self.takes[j] == STEP_TAKES_GROUPS else 1)
+            if deep and self.paths[j][0] == place:
                 var path = List[Int]()
                 for i in range(1, len(self.paths[j])):  # small-loop(one path)
                     path.append(self.paths[j][i])
@@ -415,6 +431,11 @@ def meta_steps_words(given: MetaStepWeights, rows: List[Int32]) -> List[Float64]
         for i in range(len(given.paths[j])):  # small-loop(one path)
             words.append(Float64(given.paths[j][i]))
         words.append(Float64(given.takes[j]))
+        if given.takes[j] == STEP_TAKES_GROUPS and len(rows) > 0:
+            words.append(Float64(n))
+            for i in range(n):  # driver-loop: over one fit's rows (their group ids; only for a search given groups)
+                words.append(given.words[j][Int(rows[i])])
+            continue
         if given.takes[j] != STEP_TAKES_WEIGHTS:
             words.append(Float64(len(given.words[j])))
             words.extend(given.words[j].copy())

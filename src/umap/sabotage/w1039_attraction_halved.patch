@@ -1,7 +1,7 @@
 diff --git a/umap/output_metric_cells.mojo b/umap/output_metric_cells.mojo
 --- a/umap/output_metric_cells.mojo
 +++ b/umap/output_metric_cells.mojo
-@@ -495,7 +495,7 @@ def om_attraction(d: Float32, a: Float32, two_b: Float32) -> Float32:
+@@ -518,7 +518,7 @@ def om_attraction(d: Float32, a: Float32, two_b: Float32) -> Float32:
      var lost = pk_m(bend, q)
      if bend > Float32(1.0):
          lost = pk_s(Float32(1.0), q)

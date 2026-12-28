@@ -57,7 +57,7 @@ from transformer.generation_sampling_f32 import (
     SAMPLE_FIND_COUNT, SAMPLE_FIND_DRAW, sampling_sort_length, sampling_tiles, tree_levels, tree_size,
     sampling_sort_words, sampling_work_words, sampling_row_result, sampling_pack_unit, sampling_stage_unit,
     sampling_tile_unit, sampling_scan_unit, sampling_total_unit, sampling_find_unit, sampling_min_unit,
-    sampling_count_finish, sampling_pick_finish, greedy_lane_unit, greedy_level_unit, greedy_row_unit,
+    sampling_count_finish, sampling_pick_finish, sampling_warp_unit, greedy_lane_unit, greedy_level_unit, greedy_row_unit,
 )
 
 comptime OPS_LM_PICK = 85
@@ -139,11 +139,11 @@ def _gen_stage_kernel(keys: FP, ids: FP, k: Int32, j: Int32, n: Int32):
         sampling_stage_unit(t, keys, ids, Int(k), Int(j))
 
 
-def _gen_tile_kernel(logits: FP, ids: FP, work: FP, b: Int32, v: Int32, l: Int32, lp: Int32, keep: Int32,
+def _gen_tile_kernel(logits: FP, ids: FP, work: FP, b: Int32, v: Int32, l: Int32, lp: Int32, top: Int32,
                      temperature: Float32, n: Int32):
     var t = _unit()
     if t < Int(n):
-        sampling_tile_unit(t, logits, ids, work, Int(b), Int(v), Int(l), Int(lp), Int(keep), temperature)
+        sampling_tile_unit(t, logits, ids, work, Int(b), Int(v), Int(l), Int(lp), Int(top), temperature)
 
 
 def _gen_scan_kernel(work: FP, b: Int32, v: Int32, k: Int32, n: Int32):
@@ -164,10 +164,10 @@ def _gen_greedy_level_kernel(work: FP, b: Int32, v: Int32, k: Int32, n: Int32):
         greedy_level_unit(t, work, Int(b), Int(v), Int(k))
 
 
-def _gen_find_kernel(work: FP, b: Int32, v: Int32, keep: Int32, which: Int32, n: Int32):
+def _gen_find_kernel(work: FP, b: Int32, v: Int32, which: Int32, n: Int32):
     var t = _unit()
     if t < Int(n):
-        sampling_find_unit(t, work, Int(b), Int(v), Int(keep), Int(which))
+        sampling_find_unit(t, work, Int(b), Int(v), Int(which))
 
 
 def _gen_lane_kernel(logits: FP, work: FP, b: Int32, v: Int32, l: Int32, n: Int32):
@@ -184,19 +184,19 @@ def _lm_publish_kernel(rows: FP, ids: FP, work: FP, b: Int32, v: Int32, pad: Int
 
 # ---------------------------------------------------------------- one thread a row: the tree's root (SAMPLE_FAN children)
 
-def _gen_total_kernel(work: FP, b: Int32, v: Int32, keep: Int32, top_p: Float32):
+def _gen_total_kernel(work: FP, b: Int32, v: Int32, top_p: Float32):
     var r = _unit()
     if r < Int(b):
-        sampling_total_unit(r, work, Int(b), Int(v), Int(keep), top_p)
+        sampling_total_unit(r, work, Int(b), Int(v), top_p)
 
 
-def _gen_count_kernel(work: FP, rows: FP, b: Int32, v: Int32, keep: Int32, seed: UInt64):
+def _gen_count_kernel(work: FP, rows: FP, b: Int32, v: Int32, seed: UInt64):
     # Row r: the root of the count search's minimum, then count and the draw's target at (seed, row, position)
     # (the position from the rows state: no host read).
     var r = _unit()
     if r < Int(b):
         var position = Int(_w(rows, 3 * Int(b) + 2))
-        sampling_count_finish(r, work, Int(b), Int(v), Int(keep), seed, r, position)
+        sampling_count_finish(r, work, Int(b), Int(v), seed, r, position)
 
 
 def _gen_pick_kernel(work: FP, ids: FP, b: Int32, v: Int32, lp: Int32):
@@ -318,7 +318,7 @@ def lm_pick_run(
         var temperature = fs[0]
         var top_p = fs[1]
         var top_k = ints[4]
-        var keep = v if top_k == 0 else top_k
+        var top = v if top_k == 0 else top_k
         var seed = (UInt64(ints[6]) << 32) | UInt64(ints[5])
         var lp = sampling_sort_length(v)
         var words = b * lp
@@ -336,7 +336,7 @@ def lm_pick_run(
                 j //= 2
             k *= 2
         ctx.enqueue_function[_gen_tile_kernel](
-            logits, order, work, Int32(b), Int32(v), Int32(l), Int32(lp), Int32(keep), temperature, Int32(tiles),
+            logits, order, work, Int32(b), Int32(v), Int32(l), Int32(lp), Int32(top), temperature, Int32(tiles),
             grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
         for level in range(1, levels):  # driver-loop: over the tree's levels below the root
             var nodes = b * tree_size(nt, level)
@@ -344,9 +344,9 @@ def lm_pick_run(
                 work, Int32(b), Int32(v), Int32(level), Int32(nodes),
                 grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_total_kernel](
-            work, Int32(b), Int32(v), Int32(keep), top_p, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
+            work, Int32(b), Int32(v), top_p, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_find_kernel](
-            work, Int32(b), Int32(v), Int32(keep), Int32(SAMPLE_FIND_COUNT), Int32(tiles),
+            work, Int32(b), Int32(v), Int32(SAMPLE_FIND_COUNT), Int32(tiles),
             grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
         for level in range(1, levels):  # driver-loop: over the tree's levels below the root
             var nodes = b * tree_size(nt, level)
@@ -354,9 +354,9 @@ def lm_pick_run(
                 work, Int32(b), Int32(v), Int32(level), Int32(nodes),
                 grid_dim=((nodes + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_count_kernel](
-            work, rows, Int32(b), Int32(v), Int32(keep), seed, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
+            work, rows, Int32(b), Int32(v), seed, grid_dim=(row_grid, 1, 1), block_dim=(_TPB, 1, 1))
         ctx.enqueue_function[_gen_find_kernel](
-            work, Int32(b), Int32(v), Int32(keep), Int32(SAMPLE_FIND_DRAW), Int32(tiles),
+            work, Int32(b), Int32(v), Int32(SAMPLE_FIND_DRAW), Int32(tiles),
             grid_dim=(tile_grid, 1, 1), block_dim=(_TPB, 1, 1))
         for level in range(1, levels):  # driver-loop: over the tree's levels below the root
             var nodes = b * tree_size(nt, level)
@@ -380,6 +380,58 @@ def lm_pick_run(
         rows, ids, work, Int32(b), Int32(v), Int32(ints[2]),
         grid_dim=((b + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
     ctx.enqueue_function[_lm_status_kernel](rows, ids, Int32(b), grid_dim=(1, 1, 1), block_dim=(_TPB, 1, 1))
+
+
+def _gen_warp_kernel(logits: FP, ids: FP, work: FP, b: Int32, v: Int32, lp: Int32, temperature: Float32, dst: FP, n: Int32):
+    var t = _unit()
+    if t < Int(n):
+        sampling_warp_unit(t, logits, ids, work, Int(b), Int(v), Int(lp), temperature, dst)
+
+
+#: The scratch words one warp launch may take (256 MiB of float32): the rows of a call go up in blocks of that size, so a
+#: long generation needs no more device memory than a short one. A row's words do not depend on its block.
+comptime _WARP_WORDS = 1 << 26
+
+
+def lm_warp_run(logits: FP, count: Int, v: Int, temperature: Float32, top_k: Int, top_p: Float32, dst: FP) raises:
+    """The processed scores of `count` rows of v host logits into `dst` (generate's output_scores of a sampled call, lane
+    w1047): the pick's own launches, then one thread a score (`sampling_warp_unit`, which the CPU column runs too). One
+    upload, one download and one wait a block of rows."""
+    var lp = sampling_sort_length(v)
+    var each = 2 * lp + sampling_work_words(1, v) + 2 * v
+    var most = max(_WARP_WORDS // each, 1)
+    var ex = DeviceExec()
+    var at = 0
+    while at < count:  # driver-loop: over the blocks of rows
+        var b = min(most, count - at)
+        var ints: List[Int] = [b, v, 0, LM_PICK_SAMPLE, top_k, 0, 0]
+        var fs: List[Float32] = [temperature, top_p]
+        generation_op_check(OPS_LM_PICK, 2, ints, fs)
+        var words = lm_pick_scratch_words(b, v, LM_PICK_SAMPLE)
+        var state = List[Float32](length=lm_rows_words(b, 0), fill=Float32(0))  # every row active, output 0
+        var scores = ex.bind(logits.unsafe_offset(at * v), b * v)
+        var rows = ex.bind(FP(unsafe_from_address=Int(state.unsafe_ptr())), len(state))
+        var ids = ex.alloc(b)
+        var keys = ex.alloc(words[0])
+        var order = ex.alloc(words[0])
+        var work = ex.alloc(words[1])
+        var warped = ex.alloc(b * v)
+        lm_pick_run(ex, scores, b * v, rows, len(state), ints, fs, ids, keys, order, work)
+        var ctx = ex.ctx.copy()
+        ctx.enqueue_function[_gen_warp_kernel](
+            scores, order, work, Int32(b), Int32(v), Int32(lp), temperature, warped, Int32(b * v),
+            grid_dim=((b * v + _TPB - 1) // _TPB, 1, 1), block_dim=(_TPB, 1, 1))
+        ex.download_async(dst.unsafe_offset(at * v), warped, b * v)
+        ex.free(scores)
+        ex.free(rows)
+        ex.free(ids)
+        ex.free(keys)
+        ex.free(order)
+        ex.free(work)
+        ex.free(warped)
+        ex.sync()
+        _ = len(state)  # read by the upload above
+        at += b
 
 
 def lm_alive_run(mut ex: DeviceExec, rows: FP, n_rows: Int, b: Int, dst: FP) raises:

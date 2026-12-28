@@ -61,7 +61,10 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     MEMBER_FIT_OPTIONS, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER, member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT
 from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -352,16 +355,21 @@ def _run_predict[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
         raise Error(_NOT_FITTED)
     var pred = _option(call, 0, 0.0) == 1.0
     var table = _records(slot, call, False, NLME_PREDICT_FIRST)
+    var into = min(call[].dst.data, 0)  # (audit w1041a: a slot's word, opened by the entry; 0 for a host dst)
+    if into < 0 and call[].dst.rows * call[].dst.cols != call[].x.rows:
+        raise Error("ValueError: mojolearn core C API: NonlinearMixedEffects.predict writes " + String(call[].x.rows)
+                    + " float32 values into a slot; got " + String(call[].dst.rows) + " x " + String(call[].dst.cols))
     var fitted = NlmeFitted()
     # the fitted phi, ids and etas read in place (moved, never copied), given back below (care-trees-stats: phi was
     # copied per predict call)
     swap(fitted.phi, slot[].phi)
     swap(fitted.f32, slot[].f32)
     try:
-        var out = nlme_predict_run[C](req^, table, fitted, pred)
+        var out = nlme_predict_run[C](req^, table, fitted, pred, into)
         swap(fitted.phi, slot[].phi)
         swap(fitted.f32, slot[].f32)
-        _write_dst(call, out, "predict")
+        if into == 0:
+            _write_dst(call, out, "predict")
     except error:
         if len(fitted.f32) > 0 or len(fitted.phi) > 0:
             swap(fitted.phi, slot[].phi)
@@ -418,7 +426,7 @@ def _block_of(call: _CallPtr) raises -> Int:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= NLME_BLOCK_COUNT:
-            raise Error("member ABI: a NonlinearMixedEffects member has " + String(NLME_BLOCK_COUNT) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NonlinearMixedEffects member has " + String(NLME_BLOCK_COUNT) + " blocks")
         if block == NLME_BLOCK_COUNT - 1:
             block = MEMBER_BLOCK_SCALARS
         elif block == NLME_WALK_NM_STREAM:
@@ -431,7 +439,7 @@ def _block_of(call: _CallPtr) raises -> Int:
                    or block == MEMBER_BLOCK_FAMILY + NLME_BLOCK_NM_WORDS)
     if block != MEMBER_BLOCK_SCALARS and not nm_walk and (block < MEMBER_BLOCK_FAMILY
                                                           or block >= MEMBER_BLOCK_FAMILY + NLME_FAMILY_BLOCKS):
-        raise Error("member ABI: a NonlinearMixedEffects member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NonlinearMixedEffects member has no block " + String(block))
     return block
 
 
@@ -587,7 +595,7 @@ def _nul_texts(data: Int, count: Int) -> List[String]:
 def _nm_walk_unpack(slot: _SlotPtr, texts: List[String], words: List[Float64]) raises:
     """A loaded from_nmtran state's stream and outputs (`_nm_walk_pack`'s blocks) back into the slot."""
     if len(texts) < 4 or len(words) < 15:
-        raise Error("member ABI: a NonlinearMixedEffects from_nmtran block is malformed")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NonlinearMixedEffects from_nmtran block is malformed")
     slot[].nm_text = texts[0].copy()
     slot[].nm_base = texts[1].copy()
     slot[].nm_spec = List[UInt8]()
@@ -599,7 +607,7 @@ def _nm_walk_unpack(slot: _SlotPtr, texts: List[String], words: List[Float64]) r
     slot[].nm_names = List[UInt8]()
     for i in range(n_names):  # small-loop(the parameter names)
         if 4 + i >= len(texts):
-            raise Error("member ABI: a NonlinearMixedEffects from_nmtran block is malformed")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NonlinearMixedEffects from_nmtran block is malformed")
         _nul_ended(slot[].nm_names, texts[4 + i])
     var at = 15
     var blocks = List[List[Float64]]()
@@ -607,7 +615,7 @@ def _nm_walk_unpack(slot: _SlotPtr, texts: List[String], words: List[Float64]) r
     for b in range(6):  # small-loop(the six NONMEM-order blocks)
         var n = Int(words[7 + b])
         if at + n > len(words):
-            raise Error("member ABI: a NonlinearMixedEffects from_nmtran block is malformed")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NonlinearMixedEffects from_nmtran block is malformed")
         var values = List[Float64](capacity=n)
         for j in range(n):  # small-loop(one block's values)
             values.append(words[at + j])
@@ -616,7 +624,7 @@ def _nm_walk_unpack(slot: _SlotPtr, texts: List[String], words: List[Float64]) r
         rows.append(Int(words[1 + b]))
     var nv = Int(words[13])
     if at + nv > len(words):
-        raise Error("member ABI: a NonlinearMixedEffects from_nmtran block is malformed")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NonlinearMixedEffects from_nmtran block is malformed")
     var values = List[Float64](capacity=nv)
     for j in range(nv):  # small-loop(to_nmtran's values)
         values.append(words[at + j])
@@ -687,13 +695,13 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     var count = call[].x.rows * call[].x.cols
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or count != 17:
-            raise Error("member ABI: the NonlinearMixedEffects scalars block is 17 host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the NonlinearMixedEffects scalars block is 17 host float64 words")
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=17)
         slot[].imported[NLME_BLOCK_COUNT - 1] = True
     elif block == MEMBER_BLOCK_FAMILY + NLME_BLOCK_NM_STREAM:
         # leftovers3: a from_nmtran state's kept stream (unpacked with its outputs at MEMBER_IMPORT_DONE)
         if not empty and not call[].x.dense_host(MEMBER_U8):
-            raise Error("member ABI: NonlinearMixedEffects block " + String(block) + " is host UTF-8")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: NonlinearMixedEffects block " + String(block) + " is host UTF-8")
         var bytes = List[UInt8](length=count, fill=UInt8(0))
         if count > 0:
             unsafe_memcpy(dest=bytes.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](
@@ -702,7 +710,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].imported[NLME_WALK_NM_STREAM] = True
     elif block == MEMBER_BLOCK_FAMILY + NLME_BLOCK_NM_WORDS:
         if not empty and not call[].x.dense_host(MEMBER_F64):
-            raise Error("member ABI: NonlinearMixedEffects block " + String(block) + " is host float64")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: NonlinearMixedEffects block " + String(block) + " is host float64")
         var words = List[Float64](length=count, fill=0.0)
         if count > 0:
             unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
@@ -714,7 +722,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var i32 = _f32_at(k)
         if i32 >= 0:
             if not empty and not call[].x.dense_host(MEMBER_F32):
-                raise Error("member ABI: NonlinearMixedEffects block " + String(block) + " is host float32")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: NonlinearMixedEffects block " + String(block) + " is host float32")
             var values = List[Float32](length=count, fill=Float32(0.0))
             if count > 0:
                 unsafe_memcpy(dest=values.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
@@ -722,7 +730,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].rows32[i32] = call[].x.rows
         else:
             if not empty and not call[].x.dense_host(MEMBER_F64):
-                raise Error("member ABI: NonlinearMixedEffects block " + String(block) + " is host float64")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: NonlinearMixedEffects block " + String(block) + " is host float64")
             var values = List[Float64](length=count, fill=0.0)
             if count > 0:
                 unsafe_memcpy(dest=values.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
@@ -731,13 +739,13 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                 slot[].rows64[i64] = call[].x.rows
             elif k == NLME_BLOCK_MESSAGE:
                 if count != 1:
-                    raise Error("member ABI: the NonlinearMixedEffects message block is one float64 code")
+                    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the NonlinearMixedEffects message block is one float64 code")
                 slot[].message = values^
             else:
                 slot[].phi = values^
         slot[].imported[k] = True
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a NonlinearMixedEffects member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NonlinearMixedEffects member has no block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     for i in range(NLME_BLOCK_COUNT):  # small-loop(the blocks of a restore)
@@ -746,7 +754,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         # (leftovers3: the from_nmtran blocks are optional: a state not made from a control stream has none)
         var nm_block = i == NLME_WALK_NM_STREAM or i == NLME_WALK_NM_WORDS
         if not slot[].imported[i] and not (saem_block and not slot[].saem) and not nm_block:
-            raise Error("member ABI: a fitted NonlinearMixedEffects state needs all " + String(NLME_BLOCK_COUNT)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted NonlinearMixedEffects state needs all " + String(NLME_BLOCK_COUNT)
                         + " blocks (block index " + String(i) + " is missing)")
     if len(slot[].nm_walk_bytes) > 0:
         # leftovers3: a loaded from_nmtran state answers nm_*, nmtran_spec_ and to_nmtran as the saved one did
@@ -767,11 +775,12 @@ def _nlme_member(operation: Int, address: Int) raises -> Int:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             # a prediction's ID and TIME are read from a slot of the device (lane w839; nlme/records_device.mojo)
             if member_handoff_route(call[].route):
-                return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT
+                # ... and its answer left in one (audit w1041a; nlme/device_backend.mojo `predicted`)
+                return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if call[].param_count < NW_WORDS or not call[].params:
-            raise Error("member ABI: a NonlinearMixedEffects member takes at least " + String(NW_WORDS) + " words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NonlinearMixedEffects member takes at least " + String(NW_WORDS) + " words")
         var given = _F64P(unsafe_from_address=call[].params)
         var words = List[Float64](length=call[].param_count, fill=0.0)
         for i in range(call[].param_count):  # small-loop(the NEW words: 220 and the refusal texts)
@@ -844,12 +853,22 @@ def nlme_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
         var address = member_call_from_spans(operation, aa, na, np, nf)
         # a prediction's X that is a slot of the device (lane w839): the operation finds THE FOLD X WORD in `x.data`, and
         # the kernel that builds the records tests ID and TIME in their own words; one compare for any other call
-        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "NonlinearMixedEffects")
+        var call = member_call_at(address)
+        var handed = MemberHanded(call, operation, "NonlinearMixedEffects")
+        var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
         var word = 0
         try:
+            if left.given:
+                left.refuse("NonlinearMixedEffects", False, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+                if call[].x.data < 0:
+                    left.open_slot(call)
+                else:  # host records are put in time order, and their answers back in input order, on the host
+                    left.open_host(call)
             word = _nlme_member(operation, address)
+            left.keep(call)
         finally:
-            handed.close(_CallPtr(unsafe_from_address=address))
+            left.close(call)
+            handed.close(call)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # has its lock, the unit entries (nlme/unit_kx_*.mojo, unit_base_host.mojo) are API tables published once,

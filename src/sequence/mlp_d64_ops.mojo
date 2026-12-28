@@ -108,7 +108,7 @@ from gemm.launch_slices import SLICE_STEPS_SOFT_F64, launch_slice_cells
 from sequence.act_values import ACT_IDENTITY, ACT_LOGISTIC, ACT_RELU, ACT_TANH
 from sequence.mlp import (
     EPI_ACT_BWD, EPI_BIAS_ACT, EPI_L2GRAD, LOSS_BINARY_LOG, LOSS_POISSON, LOSS_SQUARED, MLP_VAL_HITS, MLP_VAL_RES, MLP_VAL_SUM,
-    mlp_lb_block, mlp_lb_blocks,
+    MLP_VAL_SUBSET, mlp_lb_block, mlp_lb_blocks,
 )
 from sequence.ops import OPT_SK_ADAM, OPT_SK_SGD
 
@@ -418,6 +418,15 @@ def _hit(p: DP, y: DP, row: Int, outputs: Int, target_width: Int) -> D64:
 
 
 @always_inline
+def _subset_hit(p: DP, y: DP, row: Int, outputs: Int) -> D64:
+    """1 when every label of row is predicted as its target says (sequence/mlp.mojo `mlp_val_subset_hit` in binary64)."""
+    for j in range(outputs):
+        if dgt(_ld(p, row * outputs + j), D64_HALF) != dgt(_ld(y, row * outputs + j), D64_HALF):
+            return D64_ZERO
+    return D64_ONE
+
+
+@always_inline
 def d64_apply[OP: Int, KIND: Int](t: Int, a: DArgs):
     """Element t of operation OP (module note, THE OPERATIONS); KIND its compile-time formula where it has one."""
     comptime if OP == D64_WIDEN:
@@ -546,6 +555,9 @@ def d64_apply[OP: Int, KIND: Int](t: Int, a: DArgs):
         elif a.i0 == MLP_VAL_SUM:
             for row in range(low, high):
                 acc = dadd(acc, _ld(a.p1, row * a.i1 + j))
+        elif a.i0 == MLP_VAL_SUBSET:
+            for row in range(low, high):
+                acc = dadd(acc, _subset_hit(a.p0, a.p1, row, a.i1))
         else:
             var mean = _ld(a.p3, j)
             for row in range(low, high):
@@ -614,6 +626,9 @@ def d64_apply[OP: Int, KIND: Int](t: Int, a: DArgs):
         elif a.i0 == MLP_VAL_SUM:
             for row in range(low, high):
                 acc = dadd(acc, dmul(_ld(a.p4, row), _ld(a.p1, row * a.i1 + j)))
+        elif a.i0 == MLP_VAL_SUBSET:
+            for row in range(low, high):
+                acc = dadd(acc, dmul(_ld(a.p4, row), _subset_hit(a.p0, a.p1, row, a.i1)))
         else:
             var mean = ddiv(_ld(a.p3, j), _ld(a.p5, 0))
             for row in range(low, high):

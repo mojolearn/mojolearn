@@ -4,6 +4,38 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### What the scikit-learn boosting classes take at the fit
+
+- **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
+  sigmoid of twice `decision_function`. **`GradientBoostingRegressor(loss='huber')`**, its threshold the
+  `alpha`-quantile of the absolute residuals taken again at every stage, `subsample` below 1 included.
+  **`HistGradientBoostingRegressor(loss='gamma')`**, the gamma deviance under the log link. `loss='quantile'` at the
+  levels 0 and 1 is refused in scikit-learn's words.
+- **The absolute error and the quantile loss of `GradientBoostingRegressor` and `HistGradientBoostingRegressor` take
+  scikit-learn's percentiles**: without `sample_weight` the fit starts at NumPy's median or percentile, between the two
+  middle values of an even count, and so do the leaves of `HistGradientBoostingRegressor`; with weights, and in every
+  leaf of `GradientBoostingRegressor`, it is the lower value. (Every one was the lower value, the start 1e-6 beside it.)
+- **`min_samples_split` and `min_samples_leaf` as fractions of the rows** in the GradientBoosting pair, `1.0` for
+  `min_samples_split` included;
+  `n_iter_no_change` of any size; `interaction_cst='pairwise'` and `'no_interactions'` and
+  `class_weight='balanced'` in the HistGradientBoosting pair.
+- **`HistGradientBoostingClassifier(class_weight={label: weight})`**: a dict keyed by class label weighs each row by
+  its class's value, times its `sample_weight` when one is given. **A monotone constraint by column name**:
+  `monotonic_cst={'name': 1}` of the HistGradientBoosting pair and `monotone_constraints={'name': 1}` of
+  `GradientBoosting` are read against the column names of the table the fit is given; a fit without column names, or a
+  name the table does not hold, is refused in scikit-learn's words.
+- **`monotonic_cst` of the HistGradientBoosting pair**, every form of which was refused: the regressor takes it with
+  each of its losses and the classifier with two classes, grown by scikit-learn's rule (a side's value is held to the
+  node's bounds, a split in the wrong order is not considered, the two sides are bounded by the mid-point of their
+  values, `min_samples_leaf` counts rows). `interaction_cst` of the regressor is taken with every loss too.
+- **A multiclass boosting classifier's raw scores start centred over the classes**, as scikit-learn's:
+  `decision_function`, `staged_decision_function` and `init_` hold the log of each class's share less the mean of
+  those logs where the last class's score was fixed at zero. The probabilities and the predicted classes are the
+  same.
+- `score` of `HistGradientBoostingRegressor(loss='poisson')` is R^2 of `predict`, the exponential of the raw score.
+- A `max_depth` above 16 and a `max_leaf_nodes` above 65536 are refused in the scikit-learn classes' own words;
+  `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` and `subgroup_id` in one sentence each.
+
 ### Optimizers, schedules, graph layers and imported programs that keep what they are given
 
 - **`cached=True` of `GCNConv` and `SAGEConv` keeps the first forward's graph** for every later forward, whatever edge
@@ -21,9 +53,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **An optimizer's `load_state_dict`** takes `betas` and `eps` pairs given as one array of two; another size is refused.
 - **`Embedding` takes `max_norm`, `norm_type`, `scale_grad_by_freq` and `sparse`**, as `torch.nn.Embedding`, also in
   `Embedding.from_pretrained` and `Session.embedding`. With `max_norm`, `forward` first rescales, in the layer's weight,
-  the rows its ids name.
+  the rows its ids name. A table read with `sparse=True` is stepped by SGD and Adagrad without `weight_decay` and refused
+  by every other optimizer, in a program's `fit`, `distribute` and `partition` too, as in PyTorch.
+- **A backward after its index was written in place is refused**, in PyTorch's words, for `embedding`, `index_select`,
+  `gather`, the scatters, the segment reductions, tensor indexing and the graph layers. `Session.upload` and
+  `load_weights` count as such a write, and every view of the tensor reads the new values.
 - **`MoEBlock` and `Sequential.moe` take more activations** in `hidden_act`: `'gelu'`, `'gelu_pytorch_tanh'`, `'relu'`,
-  `'relu6'`, `'leaky_relu'`, `'sigmoid'`, `'tanh'`, `'mish'`, `'linear'` and `'quick_gelu'` beside `'silu'`.
+  `'relu6'`, `'leaky_relu'`, `'sigmoid'`, `'tanh'`, `'mish'`, `'linear'`, `'quick_gelu'`, `'gelu_10'`, `'laplace'` and
+  `'relu2'` beside `'silu'`.
 - **An upsample by one number before the input is known** takes a (channels, depth, height, width) input too, as
   `torch.nn.Upsample`.
 
@@ -49,6 +86,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Classical models: parameters that were refused
 
+- **`criterion='absolute_error'`** of `DecisionTreeRegressor`, `ExtraTreeRegressor`, `RandomForestRegressor` and
+  `ExtraTreesRegressor`: a leaf answers the weighted median of its targets and a node's impurity is its mean absolute
+  deviation, as scikit-learn's. It takes `sample_weight`, several targets, `max_leaf_nodes`, `min_impurity_decrease`,
+  `ccp_alpha` and `monotonic_cst`, any `n_bins` and the forests' `max_leaves`, on the CPU and on a GPU. As in
+  scikit-learn it is slower than `'squared_error'`. A split's threshold is a bin's value, as for the other criteria
+  of these classes.
+- **`criterion='friedman_mse'`** of the same four fits `'squared_error'` and warns, as scikit-learn 1.9 does. The
+  spellings `'mse'` and `'mae'` are refused in scikit-learn's words: write `'squared_error'` and `'absolute_error'`.
 - **`LogisticRegression(solver='saga')` and `'liblinear'`** fit the l1 and elastic-net penalties; `'lbfgs'` refuses those
   penalties in scikit-learn's words. **`LogisticRegressionCV`** searches `l1_ratios` with the Cs and takes a scorer's name.
 - **`LinearDiscriminantAnalysis` and `QuadraticDiscriminantAnalysis` take `covariance_estimator`**, a covariance estimator
@@ -108,6 +153,18 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   accelerated failure time models, whose `penalizer` now reaches that parameter, as in lifelines.
 - **`GEE`** takes `weights`, `constraint`, `dep_data` and `scale`, and **`MixedLM`** `exog_vc`, `start_params`, `free`, `fe_pen`
   and `cov_pen`, as statsmodels.
+- **`MixedLM.fit` runs `method='bfgs'`, `'lbfgs'` or `'cg'`** on the likelihood's gradient; without a word it tries them in
+  that order, as statsmodels, where it ran Nelder-Mead (`'nm'`). Its `params`, `bse`, `tvalues`, `pvalues`, `cov_params` and
+  `conf_int` hold the variance parameters after the fixed effects; `fe_params` and `bse_fe` are the fixed effects'.
+- **`GEE.fit(cov_type='bias_reduced')`** gives Mancl and DeRouen's covariance, and **`Nested`** projects a correlation that
+  is not positive definite by `cov_nearest_method='clipped'` (the default) or `'nearest'`; it halved it before.
+- **`GARCH`** takes `mean` `'LS'`, `'AR'`, `'ARX'`, `'HAR'` and `'HARX'` with `lags`, `x` and `hold_back`, `dist` `'skewt'` and
+  `'ged'`, any positive `power`, `rescale=True` with `scale_`, and `forecast(method='bootstrap')`.
+- **`UnobservedComponents.fit` has statsmodels' defaults**, `method='lbfgs'` and 50 iterations (they were `'nm'` and 500), and
+  its keywords in its order; `transformed=False` reads `start_params` as unconstrained.
+- **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` start from the model's own generation settings**:
+  `CausalLM.load` reads `generation_config.json`, or `config.json` without one, so its end ids stop a row, and
+  `max_new_tokens` may be left out. `eos_token_id=[]` stops at no id and `top_k=0` cuts none; `None` is the model's own.
 - **`HMC` and `NUTS` take `dense_mass=True`**, `ParticleFilter` takes `qmc=True`, and `bayes.mcse` the median and quantiles.
 
 ### Explanations
@@ -151,6 +208,24 @@ The same on every device. None of these needs a change of your code; a stored nu
   to the same optimum, within the stated tolerances.
 - **`ProphetForecaster(growth='flat')`** starts at the mean of the series.
 - **`fit_transform` of a composition** over the transformers named above, and weighted or seeded k-means starts.
+
+### Hugging Face's, statsmodels' and arch's names and meanings
+
+- **`CausalLM.generate`, `stream`, `generate_text` and `stream_text` take `do_sample`** in place of `greedy`, `top_k` is
+  50 by default and at most the vocabulary, every id that ties with the last one kept is kept, and a sampled call
+  without a seed repeats the same ids. A special token's text in a text prompt is that token.
+- **`Tokenizer` takes `split_special_tokens`** in place of `allow_special`, and `decode` and `decode_batch` take
+  `skip_special_tokens`.
+- **`GEE` starts a binomial or Poisson fit from the responses**, so large counts converge; it serves `params_niter` and
+  `first_dep_update`, `conf_int` takes `cov_type`, and `score_test` answers a dict.
+- **`UnobservedComponents(level='irregular')` is served**, `use_exact_diffuse=True` is refused in words, and
+  `nobs_effective` counts missing observations.
+- **`ExponentialSmoothing(initialization_method='heuristic')` is refused**: cuML's start is `'cuml'`.
+- **`GARCH(p, o, q, power)`** takes its arguments in arch's order, the rest by name, and `mean` in any case.
+- **`VAR.fit(trend='ct')` and `(trend='ctt')` are served**, and `ic` compares the orders with an intercept, as statsmodels
+  does.
+- **A converged `GEE` keeps the working correlation of its last step**, and `MixedGLM` starts from the responses.
+- **`Nested` names `cov_nearest_method`**; `ETS` takes `phi` fourth, the rest by name.
 
 ### Arguments by position, in the reference's order
 
@@ -486,7 +561,11 @@ The same on every device. None of these needs a change of your code; a stored nu
   correlation, hellinger, softmax_hellinger, symmetric_kl, haversine, hyperboloid and the three gaussian energies.
   `output_metric_kwds` gives its `p`, `w`, `sigma`, `vinv` or `z`. A saved model keeps both.
 - **`UMAP(target_metric=...)`** reads a continuous `y` in the manhattan, chebyshev, minkowski (`target_metric_kwds`),
-  squared euclidean or cosine distance too.
+  squared euclidean or cosine distance too, and takes 'ordinal' and 'count' for one number per row.
+- **Every start of UMAP** (`init`) is laid into [0, 10] in each component before the layout, as umap-learn does; the
+  spectral starts, and an array with two equal rows, take umap-learn's small noise first, drawn from `random_state` and so
+  the same on every run.
+- **`SpectralCoclustering(n_clusters=1)`** is refused in scikit-learn's words.
 - **`UMAP.load`** reads a model fitted with `metric='minkowski'` and a `p` other than 2.
 
 ### Parameters scikit-learn code passes
@@ -868,6 +947,12 @@ The same on every device. None of these needs a change of your code; a stored nu
   its default estimator) stay on the GPU inside a `Pipeline`** when the next step reads them there. The Kernel and
   Permutation explainers read a random forest's values and class probabilities on the GPU where the forest predicts by
   groves, on one GPU or several.
+- **`KernelExplainer` and `PermutationExplainer` read the values and class probabilities of nearly every other model on
+  the GPU too**: gradient boosting, DART, imported trees, nearest and radius neighbors, `NearestCentroid`, SVC, SVR,
+  kernel ridge, Gaussian processes, naive Bayes, discriminant analysis, the neural networks, PLS, isotonic regression,
+  `SVGP`, `LabelPropagation`, the dummies, and a `Pipeline`, `RFE`, search, stack, `FrozenEstimator` or
+  `TransformedTargetRegressor` over one of them. Their `execution_` is one integer: how many times the model's outputs, or a step of a prediction, came to
+  host memory first. Class labels and integer answers still do.
 - **More steps leave their output on the GPU for the next step of a `Pipeline` or a `FeatureUnion`**: `PCA`,
   `TruncatedSVD`, the other matrix decompositions, `Isomap`, `LocallyLinearEmbedding`, `Nystroem`, `RBFSampler`, the
   k-means classes' distances, `KernelPCA`, `KernelCenterer`, `PolynomialCountSketch`, `AdditiveChi2Sampler`,
@@ -1767,6 +1852,32 @@ The same on every device. None of these needs a change of your code; a stored nu
   fit of 2k, bit for bit. `fit` and `partial_fit` take `sample_weight`, and an early-stopping score is weighted by it.
   `loss='poisson'` fits counts and rates with an exponential output. Every one of them works with every
   `operand_format`, except that `'lbfgs'` refuses `'fp8'` and `'fp4'`, whose gradients are too coarse for it. `MLPClassifier.partial_fit` takes `sample_weight` before `classes`, as scikit-learn does.
+- **`score` of every linear model and support vector machine takes `sample_weight`**, as scikit-learn's: the weighted
+  accuracy of a classifier, the weighted R² of a regressor.
+- **`inference='bootstrap'` for `DRLearner`, `SLearner`, `TLearner` and `XLearner`**, econml's: `n_bootstrap_samples` and
+  `bootstrap_type` (`'pivot'`, `'percentile'`, `'normal'`) are options of `fit`, and `effect_interval` and `ate_interval`
+  read the resampled fits. The resampling is seeded and draws inside each arm.
+- **`Adam` and `AdamW` take `amsgrad=True` everywhere**: in an `identical` library and on the CPU too, over arrays or a
+  bound `Sequential`, with `max_exp_avg_sq` in `state_dict`. Before, only a `fast` GPU library served it.
+- **`Adafactor` takes parameters of any number of dimensions**, as PyTorch's: the last two are factored, those before them
+  a batch of matrices. A `Sequential` with convolutions compiles with `optimizer='adafactor'`.
+- **`clip_grad_norm_` takes any `norm_type`**: 1, infinity, minus infinity, 0 or any other number, as
+  `torch.nn.utils.clip_grad_norm_`.
+- **`cross_entropy(reduction='none', return_grad=True)`** returns each row's gradient of its own loss beside the losses.
+- **`survival.add_covariate_to_timeline(overwrite=False)`** adds each column of `cv_values` to the column of `long_form`
+  that has its name, as lifelines does: `cv_cols` gives that column's position, or -1 for a new covariate; without it the
+  covariate columns are taken in their order.
+- **`logistic_inference` takes a class-weighted or multinomial fit.** With more than two classes the results are those of
+  statsmodels' `MNLogit`: a row for each regressor and a column for each class but the first. A `class_weight` weighs each
+  record as statsmodels' `var_weights` does. `cov_type` and the l2 penalty work with both.
+- **`DRLearner.fit` takes `sample_weight` and `groups`.** The weights enter every nuisance fit, the final fit and the
+  ATE and ATT with their errors; with groups the cross-fitting folds are `StratifiedGroupKFold`'s, so no group is on
+  both sides of a split. `inference='statsmodels'` names the normal-theory inference it always computes.
+  `causal.compute_propensity_score(calibrate_p=True)` calibrates the scores by an isotonic regression.
+- **`MLPClassifier` and `CNNClassifier` take a label indicator.** A `y` of shape (n_samples, n_labels) holding 0 and 1 fits one logistic
+  output per label; `predict` returns such an indicator, `predict_proba` the probability of each label, and
+  `MLPClassifier.score` the share of rows whose every label is right, as in scikit-learn. Every solver and
+  `operand_format`, sample weights, early stopping and `partial_fit` of `MLPClassifier` work with it.
 - **`operand_format='float64'`.** `MLPRegressor` and `MLPClassifier` compute the whole fit in double precision: the
   layer products (`linalg.matmul_fp64`'s), the activations, the loss, the gradients and the optimizer. `coefs_`,
   `intercepts_`, `loss_curve_`, predictions and probabilities are float64. The same bits come out on the CPU and on every
@@ -2088,6 +2199,13 @@ The same on every device. None of these needs a change of your code; a stored nu
   refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
   numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
   The transforms' results stay complex64 / float32.
+- **Every estimator of pyRiemann's `covariances`** in `signal.covariances`: `estimator='sch'` (Schaefer and Strimmer's
+  shrinkage), `'hub'`, `'stu'` and `'tyl'` (the M-estimators of Huber, Student and Tyler, with pyRiemann's warning
+  "Convergence not reached") and `'mcd'`, the raw minimum covariance determinant of each epoch, from the fit `MinCovDet`
+  and `Xdawn(estimator='mcd')` run. The epochs are estimated together. `MinCovDet` and `EllipticEnvelope` refuse a support
+  whose covariance is 0 while rows are left out, in scikit-learn's words, which `covariance.fast_mcd` answers, as
+  scikit-learn's; they warn of rows that are not of full rank and, as `fast_mcd` does, of a search whose determinant rose.
+  On a GPU their support and distances stay there from the search to the reweighting.
 - **More of `scipy.fft`.** `dct`, `idct`, `dst`, `idst` and their forms over several axes `dctn`, `idctn`, `dstn`,
   `idstn` (types 1 to 4, `norm`, `orthogonalize`, real or complex input, any length), `hfft2`, `hfftn`, `ihfft2`,
   `ihfftn`, the fast Hankel transform `fht`, `ifht`, `fhtoffset`, and `next_fast_len`, `prev_fast_len`, with SciPy's
@@ -2633,7 +2751,8 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **Registration history.** `medimg.register_rigid` and `register_affine` take `return_history=True` and then also
   return `metric_history`, the metric of every step.
 - **Generation scores.** `CausalLM.generate` takes Hugging Face's `output_scores`, `output_logits` and
-  `return_dict_in_generate`, and then also returns each generated token's `scores` and `logits`.
+  `return_dict_in_generate`, and then also returns each generated token's `scores` and `logits`. The scores of a
+  sampled call are those the token was drawn from, after the temperature, top-k and top-p.
 - **Out-of-bag score of the random survival forest.** `RandomSurvivalForest(oob_score=True)` sets scikit-survival's
   `oob_prediction_` (each sample's risk score averaged over the trees that left it out of their bootstrap sample) and
   `oob_score_` (their concordance index with the training data). The bootstrap samples are drawn again from the

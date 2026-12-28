@@ -41,6 +41,11 @@ floating_mean=True): N observations, NH = N - 1, NK = N - 3, fap_single(z) = (1 
   log1p / expm1); tau = gamma(NH) W (1 - z)^((NK - 1) / 2) sqrt(NH z / 2), W = fmax Teff,
   Teff = sqrt(4 pi Dt), Dt the weighted variance of x (weights 1 / dy^2), gamma(N) = sqrt(2 / N) exp(lgamma(N / 2) -
   lgamma((N - 1) / 2)); fmax in cycles (an angular fmax is divided by 2 pi).
+  The other normalizations (Baluev 2008, MNRAS 385, 1279, Table 1, in astropy's constants):
+  'model' z / (1 - z):  fap_single (1 + z)^(-NK / 2), tau gamma(NK) W (1 + z)^(-NK / 2) sqrt(NK z / 2)
+  'log' -ln(1 - z):     exp(-NK z / 2),               gamma(NK) W exp(-z (NK - 1/2) / 2) sqrt(NK sinh(z / 2))
+  'psd' z YY sum(1 / dy^2) / 2:  exp(-z),             W exp(-z) sqrt(z)
+  'bootstrap' counts resampled series instead (signal/ls_bootstrap.mojo).
 THE PREPARATION (`ls_prep`, once per call: the weights' sum, the mean, Y, YY, the time span and variance) is a fixed-
 order pass over the observations, serial by nature (one unit; O(N) against the frequencies' O(N F)).
 """
@@ -50,17 +55,15 @@ from core.d64_words import (
 )
 from core.d64_math import D64_PI, dsinpi, dcospi, dpow, dlgamma
 from core.special_d64 import sd_expm1_core, sd_log1p_core
-from signal.design_words import DW
+from signal.design_words import (
+    DW, LS_FAP_DAVIES, LS_FAP_NAIVE, LS_FAP_SINGLE, LS_NORM_FAP_LOG, LS_NORM_FAP_MODEL, LS_NORM_FAP_PSD, LS_NORM_FAP_STANDARD,
+)
 
 comptime LS_UNIT_ANGULAR = 0
 comptime LS_UNIT_CYCLES = 1
 comptime LS_NORM_POWER = 0
 comptime LS_NORM_NORMALIZE = 1
 comptime LS_NORM_AMPLITUDE = 2
-comptime LS_FAP_BALUEV = 0
-comptime LS_FAP_DAVIES = 1
-comptime LS_FAP_NAIVE = 2
-comptime LS_FAP_SINGLE = 3
 
 #: the preparation's scalar words (`ls_prep`): Y, YY, mean y, sum w (raw), Dt, min x, max x
 comptime LS_SCAL_Y = 0
@@ -72,6 +75,7 @@ comptime LS_SCAL_TMAX = 5
 comptime LS_SCAL_WORDS = 6
 
 comptime _EPSNEG = UInt64(0x3CA0000000000000)  # 2^-53, numpy finfo(float64).epsneg
+comptime LS_EPSNEG = _EPSNEG
 comptime _QUARTER = UInt64(0x3FD0000000000000)
 comptime _FOUR = UInt64(0x4010000000000000)
 #: the model's fit words (`ls_model_fit_unit`): a, b, cos tau, sin tau, the offset
@@ -159,6 +163,28 @@ struct LsFit(ImplicitlyCopyable, Movable):
         self.s2 = D64_ZERO
 
 
+@always_inline
+def ls_rotation(cc: D64, ss: D64, cs: D64) -> Tuple[D64, D64]:
+    """cos tau and sin tau of pass 1's sums (module note: THE ESTIMATE); (1, 0) where they name no angle."""
+    var a2 = dmul(D64_TWO, cs)
+    var b2 = dsub(cc, ss)
+    var r = dsqrt(dadd(dmul(a2, a2), dmul(b2, b2)))
+    if deq(r, D64_ZERO):
+        return (D64_ONE, D64_ZERO)
+    var cos2 = ddiv(b2, r)
+    var sin2 = ddiv(a2, r)
+    # AUDIT FIX (audit-new-signal, 2026-12-06): each branch takes the root whose radicand has no cancellation.
+    # Before, cos tau was always sqrt((1 + cos 2tau) / 2): near 2 tau = +-pi that radicand cancels, and cos tau
+    # lost up to half its digits (1e-8 relative at 2 tau = pi - 1e-4). tau in (-pi/2, pi/2] (atan2's range):
+    # cos tau >= 0, sin tau has the sign of sin 2tau (of a2, -0 included: atan2(-0, x < 0) = -pi).
+    if dge(cos2, D64_ZERO):
+        var ct = dsqrt(dmul(dadd(D64_ONE, cos2), D64_HALF))
+        return (ct, ddiv(sin2, dmul(D64_TWO, ct)))
+    var sa = dsqrt(dmul(dsub(D64_ONE, cos2), D64_HALF))
+    var st = dneg(sa) if (a2 & D64_SIGN) != 0 else sa
+    return (dabs(ddiv(sin2, dmul(D64_TWO, st))), st)
+
+
 def ls_fit(freq: D64, x: DW, w: DW, wy: DW, n: Int, unit: Int, floating: Bool, big_y: D64) -> LsFit:
     """The two passes at one frequency (module note: THE ESTIMATE)."""
     var cc = D64_ZERO
@@ -181,25 +207,9 @@ def ls_fit(freq: D64, x: DW, w: DW, wy: DW, n: Int, unit: Int, floating: Bool, b
         ss = dsub(ss, dmul(s1, s1))
         cs = dsub(cs, dmul(c1, s1))
     var f = LsFit()
-    var a2 = dmul(D64_TWO, cs)
-    var b2 = dsub(cc, ss)
-    var r = dsqrt(dadd(dmul(a2, a2), dmul(b2, b2)))
-    if not deq(r, D64_ZERO):
-        var cos2 = ddiv(b2, r)
-        var sin2 = ddiv(a2, r)
-        # AUDIT FIX (audit-new-signal, 2026-12-06): each branch takes the root whose radicand has no cancellation.
-        # Before, cos tau was always sqrt((1 + cos 2tau) / 2): near 2 tau = +-pi that radicand cancels, and cos tau
-        # lost up to half its digits (1e-8 relative at 2 tau = pi - 1e-4). tau in (-pi/2, pi/2] (atan2's range):
-        # cos tau >= 0, sin tau has the sign of sin 2tau (of a2, -0 included: atan2(-0, x < 0) = -pi).
-        if dge(cos2, D64_ZERO):
-            var ct = dsqrt(dmul(dadd(D64_ONE, cos2), D64_HALF))
-            f.ct = ct
-            f.st = ddiv(sin2, dmul(D64_TWO, ct))
-        else:
-            var sa = dsqrt(dmul(dsub(D64_ONE, cos2), D64_HALF))
-            var st = dneg(sa) if (a2 & D64_SIGN) != 0 else sa
-            f.st = st
-            f.ct = dabs(ddiv(sin2, dmul(D64_TWO, st)))
+    var turn = ls_rotation(cc, ss, cs)
+    f.ct = turn[0]
+    f.st = turn[1]
     var yc = D64_ZERO
     var ys = D64_ZERO
     var cc2 = D64_ZERO
@@ -295,13 +305,21 @@ def ls_gamma(nn: Int) -> D64:
 
 
 @always_inline
-def ls_fap_point(z: D64, n: Int, method: Int, w_eff: D64, n_eff: D64, gam: D64) -> D64:
-    """The false-alarm probability of standard-normalised power z (module note); w_eff = fmax Teff, n_eff = fmax T,
-    gam = gamma(N - 1)."""
+def ls_fap_point(z: D64, n: Int, method: Int, norm: Int, w_eff: D64, n_eff: D64, gam: D64) -> D64:
+    """The false-alarm probability of power z in the normalization `norm` (LS_NORM_FAP_*, module note); w_eff = fmax Teff,
+    n_eff = fmax T, gam = `ls_fap_scal_unit`'s."""
     var nh = dfrom_int(n - 1)
     var nk = dfrom_int(n - 3)
-    var one_z = dsub(D64_ONE, z)
-    var fap_s = dpow(one_z, dmul(D64_HALF, nk))
+    var half_nk = dmul(D64_HALF, nk)
+    var fap_s: D64
+    if norm == LS_NORM_FAP_STANDARD:
+        fap_s = dpow(dsub(D64_ONE, z), half_nk)
+    elif norm == LS_NORM_FAP_MODEL:
+        fap_s = dpow(dadd(D64_ONE, z), dneg(half_nk))
+    elif norm == LS_NORM_FAP_LOG:
+        fap_s = dexp(dneg(dmul(half_nk, z)))
+    else:
+        fap_s = dexp(dneg(z))
     if method == LS_FAP_SINGLE:
         return fap_s
     if method == LS_FAP_NAIVE:
@@ -309,8 +327,22 @@ def ls_fap_point(z: D64, n: Int, method: Int, w_eff: D64, n_eff: D64, gam: D64) 
         # fap_s)) with a first-order switch below n_eff fap_s = 1e-8, which lost eps / fap_s of relative accuracy in
         # log(1 - fap_s) above the switch: 2.5e-9 at fap_s = 4e-8)
         return dneg(sd_expm1_core(dmul(n_eff, sd_log1p_core(dneg(fap_s)))))
-    var tau = dmul(dmul(dmul(gam, w_eff), dpow(one_z, dmul(D64_HALF, dsub(nk, D64_ONE)))),
-                   dsqrt(dmul(dmul(D64_HALF, nh), z)))
+    var falls: D64  # tau's falling factor, and the square of its rising one
+    var rises: D64
+    if norm == LS_NORM_FAP_STANDARD:
+        falls = dpow(dsub(D64_ONE, z), dmul(D64_HALF, dsub(nk, D64_ONE)))
+        rises = dmul(dmul(D64_HALF, nh), z)
+    elif norm == LS_NORM_FAP_MODEL:
+        falls = fap_s
+        rises = dmul(half_nk, z)
+    elif norm == LS_NORM_FAP_LOG:
+        var a = dmul(D64_HALF, z)
+        falls = dexp(dneg(dmul(a, dsub(nk, D64_HALF))))
+        rises = dmul(half_nk, dsub(sd_expm1_core(a), sd_expm1_core(dneg(a))))  # NK sinh(z / 2)
+    else:
+        falls = fap_s
+        rises = z
+    var tau = dmul(dmul(dmul(gam, w_eff), falls), dsqrt(rises))
     if method == LS_FAP_DAVIES:
         return dadd(fap_s, tau)
     # astropy's form: -expm1(-tau) + fap_s exp(-tau) (AUDIT FIX: was 1 - (1 - fap_s) exp(-tau), which cancels for a
@@ -319,13 +351,18 @@ def ls_fap_point(z: D64, n: Int, method: Int, w_eff: D64, n_eff: D64, gam: D64) 
     return dadd(dneg(sd_expm1_core(dneg(tau))), dmul(fap_s, e))
 
 
-def ls_fap_scal_unit(fmax: D64, unit: Int, n: Int, scal: DW, fw: DW):
+def ls_fap_scal_unit(fmax: D64, unit: Int, n: Int, norm: Int, scal: DW, fw: DW):
     """The false-alarm probability's per-call words into fw (the fit words' slot): W = fmax Teff, fmax T (fmax in
-    cycles: an angular fmax divided by 2 pi) and gamma(N - 1). ONE unit per call (AUDIT FIX, audit-new-signal: the
-    device recomputed the two lgammas, exp and sqrt in every thread)."""
+    cycles: an angular fmax divided by 2 pi) and gamma(N - 1) ('model' and 'log': gamma(N - 3); 'psd': 1).
+    ONE unit per call (AUDIT FIX, audit-new-signal: the device recomputed the two lgammas, exp and sqrt in every thread)."""
     var fm = fmax if unit == LS_UNIT_CYCLES else ddiv(fmax, dmul(D64_TWO, D64_PI))
     var teff = dsqrt(dmul(dmul(_FOUR, D64_PI), scal[unsafe_offset=LS_SCAL_DT]))
     var span = dsub(scal[unsafe_offset=LS_SCAL_TMAX], scal[unsafe_offset=LS_SCAL_TMIN])
     fw[unsafe_offset=0] = dmul(fm, teff)
     fw[unsafe_offset=1] = dmul(fm, span)
-    fw[unsafe_offset=2] = ls_gamma(n - 1)
+    var gam = D64_ONE
+    if norm == LS_NORM_FAP_STANDARD:
+        gam = ls_gamma(n - 1)
+    elif norm != LS_NORM_FAP_PSD:
+        gam = ls_gamma(n - 3) if n > 4 else D64_ZERO  # (gamma(1) = 0: lgamma's pole at 0)
+    fw[unsafe_offset=2] = gam

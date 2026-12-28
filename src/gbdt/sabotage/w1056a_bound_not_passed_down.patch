@@ -1,0 +1,10 @@
+--- a/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo
+@@ -606,6 +606,6 @@
+     if sign != Int32(0):
+         var mid = ftz(ftz(value_left + value_right) * Float32(0.5))
+         if sign > Int32(0):
+-            left_upper = mid
++            left_upper = upper  # SABOTAGE w1056a-bound-not-passed-down: the low side of a split on a rising feature is not held under the mid-point
+             right_lower = mid
+         else:

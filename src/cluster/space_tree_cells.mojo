@@ -78,7 +78,7 @@ from std.memory import bitcast
 from checks.numerics import ftz, identical_log, identical_sqrt
 from core.classical_identical_controls.graph_controls import KNN_DIRECT_DISTANCE
 from core.lse_line import lse_exp, lse_finish
-from kde.impl.neighbors.kernel_density import compute_log_kernel, kde_float32_min
+from kde.impl.neighbors.kernel_density import compute_log_kernel, kde_float32_min, kde_support_distance
 from neighbors.classical_distance import direct_squared_distance
 from neighbors.impl.ball_cover.common import rbc_cmp_bound, rbc_cmp_dist, rbc_true_dist
 from neighbors.impl.distance.detail.distance_cells import (
@@ -957,6 +957,7 @@ def tree_density[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, logw: TFP, q: TFP,
     `absolute` is atol / (W norm factor), made once per call; `norm` the kernel's log norm."""
     var outside = kde_float32_min()  # a compact kernel's value beyond its support
     var none = bitcast[DType.float32](UInt32(0xFF800000))
+    var bound = tree_bound[CELL](t, h)  # the support's edge, told as the radius search tells it (kde_support_distance)
     var at_start = tree_at_start(t.n)
     var at_stop = tree_at_stop(t.n, t.nodes)
     var near = Float32(0.0)
@@ -997,7 +998,9 @@ def tree_density[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, logw: TFP, q: TFP,
                         a = Int(ints.unsafe_load(at_start + node))
                         b = Int(ints.unsafe_load(at_stop + node))
                     for col in range(a, b):  # native data loop (one leaf's rows)
-                        var term = compute_log_kernel(tree_true[CELL](t, tree_cmp_cell[CELL](q, i, rows, col, t)), h, kernel)
+                        var compared = tree_cmp_cell[CELL](q, i, rows, col, t)
+                        var term = compute_log_kernel(
+                            kde_support_distance(tree_true[CELL](t, compared), compared, bound, h, kernel), h, kernel)
                         if term == outside:
                             continue
                         if weighted:

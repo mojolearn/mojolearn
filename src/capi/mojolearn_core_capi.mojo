@@ -441,6 +441,8 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_late_entry import member_late_publish
 from core.function_rows_verify_commands import VERIFY_COMMANDS_LATE_KEY
 from core.verify_commands_entry import verify_commands_fn_entry_v1
+from core.nested_covariance import NESTED_COVARIANCE_LATE_KEY  # lane w1037
+from core.nested_covariance_entry import nested_covariance_v1
 # lane w110-verify-c-interface: the verify's lanes call this library's exported entries through the table published by
 # `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
 from core.verify_c import (
@@ -454,6 +456,7 @@ from core.verify_c import VERIFY_C_VALUE_STRIDED  # lane w560-array-params: a sh
 from core.verify_c import VERIFY_C_VALUE_TEXT_COLUMN  # lane w663 (L2): verify sends a list of texts as a column
 # lane w691: verify hands a function lane's DLPack array in the direct form (its dtype word asserted below)
 from core.verify_c import VERIFY_C_LAYOUT_DLPACK
+from core.verify_c import VerifyC4, VERIFY_C_ARRAY_INOUT  # lane w1043: a Program's device outputs
 # lane mgpu-evidence (wired by lane evidence-section): the INTERNAL multi-GPU evidence entry (tools/ops/check_capi_header.py
 # INTERNAL_EXPORTS; not in mojolearn_core.h, the manifest or any adapter)
 # the multi-GPU evidence test through core/seam_verify_evidence.mojo (sub-lane split-verify W2: inlined direct calls in
@@ -2243,8 +2246,8 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
     if have_cols != cols or (call.x.given() and call.dst.rows != rows):
         if kept_word != 0:
             return False
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_call: dst is " + String(call.dst.rows) + " x "
-            + String(call.dst.cols) + ", the call answers " + String(rows) + " x " + String(Int(form[1])))
+        raise Error("ValueError: the output buffer has shape (" + String(call.dst.rows) + ", " + String(call.dst.cols)
+            + "), the answer has shape (" + String(rows) + ", " + String(Int(form[1])) + ")")
     return True
 
 
@@ -2756,8 +2759,15 @@ def _take_feature_names(mut named: _Named, mut mode: Int) -> List[String]:
 def _feature_names_before_fit(entry: MemberStatePtr, names: List[String], mode: Int):
     """Lane w28-compose: a ColumnTransformer whose columns are given by name (core/meta_words.mojo `meta_columns_renews`)
     reads THIS fit's feature names in its fit-time admission (ensemble/meta_admit_union.mojo `meta_columns_renew`), so
-    they are kept before its fit, as after it. One family compare for every other fit."""
+    they are kept before its fit, as after it. One family compare for every other fit. (Lane w1056) A Gbdt state too:
+    a monotone constraint given by column name is resolved from THIS fit's names (core/member_host_door.mojo
+    `_fit_steps`, core/member_fit_names.mojo), and a last fit's names are forgotten before a fit without any, so a name
+    is never read against another table's columns (scikit-learn's `_check_feature_names(reset=True)` sets or deletes
+    feature_names_in_ at the start of a fit). Two compares for every other fit."""
     if len(names) > 0 and meta_names_at_fit(entry[].plan):  # (or a composition holding one on its own X)
+        entry[].record.feature_names = feature_names_kept(names, mode)
+        entry[].record.feature_names_mode = mode
+    elif entry[].plan.family == MEMBER_FAMILY_GBDT and (len(names) > 0 or len(entry[].record.feature_names) > 0):
         entry[].record.feature_names = feature_names_kept(names, mode)
         entry[].record.feature_names_mode = mode
 
@@ -4541,7 +4551,12 @@ def _block_call(entry: MemberStatePtr, operation: Int, mut call: MemberCall) rai
     try:
         _ = member_call(entry[].plan.member, operation, call)
     except error:
-        raise Error(schema_class_named(String(error), entry[].record.name))
+        var text = schema_class_named(String(error), entry[].record.name)
+        if text.startswith("ValueError: mojolearn core C API: mojolearn_member_*:"):
+            # (the caller's own block name, size or order: where the accepted ones are read)
+            text += ("; mojolearn_member_export with MOJOLEARN_BLOCK_BY_INDEX answers each block of a fitted state, its "
+                + "name, shape and dtype, in the order an import takes them")
+        raise Error(text)
 
 
 def _shape_carried(entry: MemberStatePtr) -> Bool:
@@ -7479,8 +7494,11 @@ def _position_value_from_base(mut value: SchemaValue, name: String, base: Int, n
     element checked (`_given_position`) and less `base`, -1 kept. Once per such value of a call given a base.
     (w408a; the orchestrator's decision) A TEXT value of a param whose text form counts from 0 by its own format
     (SchemaParam.positions_text: GBDT's interaction_constraints, XGBoost's '[[0, 1], [2, 3]]') is refused in those
-    words for a caller of base 1, never read either way silently; a 0-based caller's text passes as before."""
-    if base != 0 and value.kind == SCHEMA_VALUE_TEXT and text_refused.byte_length() > 0:
+    words for a caller of base 1, never read either way silently; a 0-based caller's text passes as before. A WORD
+    (audit w1049a: HistGradientBoosting's interaction_cst 'pairwise' and 'no_interactions') writes no list, holds no
+    position and is every caller's: only a text that opens a bracket is that form."""
+    if (base != 0 and value.kind == SCHEMA_VALUE_TEXT and text_refused.byte_length() > 0
+            and value.text.find("[") >= 0):
         raise Error(text_refused)
     if ((value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY)
             and value.integer == Int64(SCHEMA_INTEGERS_BOOLS)):
@@ -10088,10 +10106,15 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 34, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 36, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ARRAY_INOUT == CAPI_ARRAY_INOUT, "VERIFY_C_ARRAY_INOUT is MOJOLEARN_ARRAY_INOUT"
     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
         return
+    # lane w1037: the entry a FUNCTION fits a covariance estimator through (signal.covariances(estimator='mcd');
+    # core/nested_covariance.mojo): a member that holds one publishes it at its construction, a function has none. Before
+    # the table below, so whoever finds the table finds this too
+    member_late_publish(NESTED_COVARIANCE_LATE_KEY, nested_covariance_v1)
     # each entry as a value of its C type (lane w110f: the type checks the entry's word count against the wrapper's),
     # its address read from the value; the order is core/verify_c.mojo VERIFY_C_*
     var new_named: VerifyC10 = mojolearn_estimator_new_named
@@ -10136,6 +10159,9 @@ def verify_publish_c_entries() raises:
     var member_reads: VerifyC5 = _member_reads_inside
     var state_class: VerifyC5 = _state_class_inside
     var member_signature: VerifyC5 = _member_signature_inside  # lane w897: the arguments a class or a member takes
+    # lane w1043: a Program's device output as its caller takes it and gives it back
+    var result_dlpack: VerifyC4 = mojolearn_result_dlpack
+    var tensor_free: VerifyC2 = mojolearn_dlpack_free
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(Pointer(to=new_named).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=new_with_handles).unsafe_bitcast[Int]()[])
@@ -10171,6 +10197,8 @@ def verify_publish_c_entries() raises:
     addresses.append(Pointer(to=member_reads).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=state_class).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=member_signature).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=result_dlpack).unsafe_bitcast[Int]()[])
+    addresses.append(Pointer(to=tensor_free).unsafe_bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -10206,6 +10234,8 @@ def verify_publish_c_entries() raises:
     _ = member_reads
     _ = state_class
     _ = member_signature
+    _ = result_dlpack
+    _ = tensor_free
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */

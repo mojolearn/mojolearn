@@ -1,0 +1,13 @@
+diff --git a/autograd/program_device_execution.mojo b/autograd/program_device_execution.mojo
+--- a/autograd/program_device_execution.mojo
++++ b/autograd/program_device_execution.mojo
+@@ -233,7 +233,8 @@
+         # (was: only when the core allocated): a queued copy may still read the caller's borrowed inputs or write its
+         # INOUT outputs, which the caller may free as soon as the call returns. The error path only.
+         try:
+-            s[].ex.sync()
++            if sid == -1:  # SABOTAGE coverage-device-run-refusal-drain-skipped (lane w1043): the queue is left running
++                s[].ex.sync()
+         except:
+             pass  # the refusal below is the error the caller sees
+         if allocate:

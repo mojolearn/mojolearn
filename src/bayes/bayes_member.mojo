@@ -294,7 +294,7 @@ def _target_arrays(w: List[Float64], m0: Int, head: Int, end: Int) raises -> Tup
             continue
         var count = Int(w[base + 1])
         if count < 0 or at + count > end:
-            raise Error("member ABI: a Bayes target's array overruns its words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Bayes target's array overruns its words")
         found[a] = _Arr(True, at, count, Int(w[base + 2]))
         at += count
     return (found[0], found[1])
@@ -380,7 +380,7 @@ def _target(w: List[Float64], m0: Int, end: Int) raises -> _Target:
         # the plan the UserModel's hook lowered at its construction (bayes/bayes_schema.mojo `bayes_program_hook`)
         var words = Int(w[m0 + 1])
         if words < 1:
-            raise Error("member ABI: a UserModel specification carries no plan (its construction lowers the program)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a UserModel specification carries no plan (its construction lowers the program)")
         var plan = member_words_take_f32(Int(w.unsafe_ptr()), m0 + BAYES_USER_HEAD, words)
         var dim = um_header(fp(Int(plan.unsafe_ptr())), UH_D)
         # (the door hands the plan as both buffers, `b` not read: bindings/bayes_mcmc_door.mojo:260-265; `_run`
@@ -472,7 +472,7 @@ def _run(slot: _SlotPtr, call: _CallPtr) raises:
     ref w = slot[].params
     var end = len(w)
     if end < BAYES_MCMC_HEAD:
-        raise Error("member ABI: an MCMC member takes " + String(BAYES_MCMC_HEAD) + " NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MCMC member takes " + String(BAYES_MCMC_HEAD) + " NEW words")
     # the sampler (its specification's words after MCMC's head)
     var s0 = BAYES_MCMC_HEAD
     var s_count = Int(w[_W_SAMPLER])
@@ -687,7 +687,7 @@ def _summary(slot: _SlotPtr, call: _CallPtr) raises:
         var count = Int(_option(call, 1, 0.0))
         var nbytes = Int(_option(call, 2, 0.0))
         if count < 1 or nbytes < count or 3 + member_words_byte_slots(nbytes) > call[].param_count:
-            raise Error("member ABI: summary's var_names words are short")
+            raise Error("mojolearn: internal error (please report it): summary's var_names words are short")
         var users = _target_user_names(slot[].params)
         var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=call[].params + 8 * 3)
         var start = 0
@@ -759,7 +759,7 @@ def _query(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("TypeError: an MCMC member's predict is a query (get_samples 1, get_extra_fields 2, summary 3)")
     var query = call[].block
     if query != BAYES_QUERY_SAMPLES and query != BAYES_QUERY_EXTRA and query != BAYES_QUERY_SUMMARY:
-        raise Error("member ABI: an MCMC member has no query " + String(query))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MCMC member has no query " + String(query))
     _stored(slot)
     if query == BAYES_QUERY_SUMMARY:
         _summary(slot, call)
@@ -791,7 +791,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > len(walk):
-            raise Error("member ABI: an MCMC member has " + String(len(walk) + 1) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MCMC member has " + String(len(walk) + 1) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + walk[block - 1]
     call[].out_cols = len(walk) + 1
     var chains = Int(slot[].scalars[0])
@@ -891,7 +891,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         var rank = 2 if which == 0 else (1 if which == 1 else (3 if _dense(slot) else 2))
         call[].dst = MemberMatrix(Int(slot[].state_shapes.unsafe_ptr()) + 8 * at, 1, rank, MEMBER_I64)
     else:
-        raise Error("member ABI: an MCMC member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MCMC member has no fitted block " + String(block))
     if k >= BAYES_B_DIVERGING and k <= BAYES_B_DEPTH and not by_index and not grouped:
         call[].dst.steps = -1  # (chains * draws,): rank 1 (R1-I)
     call[].block = block
@@ -988,7 +988,7 @@ def _located_target(w: List[Float64]) raises -> _Target:
     locates it and in its refusals' words; once per IMPORT."""
     var end = len(w)
     if end < BAYES_MCMC_HEAD:
-        raise Error("member ABI: an MCMC member takes " + String(BAYES_MCMC_HEAD) + " NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MCMC member takes " + String(BAYES_MCMC_HEAD) + " NEW words")
     var s0 = BAYES_MCMC_HEAD
     var s_count = Int(w[_W_SAMPLER])
     if s_count < 1 or s0 + s_count > end:
@@ -1007,7 +1007,7 @@ def _take_f32(call: _CallPtr, count: Int, what: String) raises -> List[Float32]:
     """One imported float32 block of `count` values, copied (lane lack-a3)."""
     var n = call[].x.rows * call[].x.cols
     if n != count or (n > 0 and not call[].x.dense_host(MEMBER_F32)):
-        raise Error("member ABI: an MCMC state's " + what + " block is " + String(count) + " dense host float32 values")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MCMC state's " + what + " block is " + String(count) + " dense host float32 values")
     var words = List[Float32](length=count if count > 0 else 1, fill=Float32(0.0))
     if count > 0:
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
@@ -1018,7 +1018,7 @@ def _take_i64(call: _CallPtr, count: Int, what: String) raises -> List[Int64]:
     """One imported int64 block of `count` values, copied (lane lack-a3)."""
     var n = call[].x.rows * call[].x.cols
     if n != count or (n > 0 and not call[].x.dense_host(MEMBER_I64)):
-        raise Error("member ABI: an MCMC state's " + what + " block is " + String(count) + " dense host int64 values")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MCMC state's " + what + " block is " + String(count) + " dense host int64 values")
     var words = List[Int64](length=count if count > 0 else 1, fill=Int64(0))
     if count > 0:
         unsafe_memcpy(dest=words.unsafe_ptr(), src=MutPointer[Int64, MutUntrackedOrigin](
@@ -1034,7 +1034,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if block == MEMBER_BLOCK_SCALARS:
         if call[].x.rows * call[].x.cols != BAYES_SCALAR_COUNT or not call[].x.dense_host(MEMBER_F64):
-            raise Error("member ABI: an MCMC state's scalars block is " + String(BAYES_SCALAR_COUNT)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MCMC state's scalars block is " + String(BAYES_SCALAR_COUNT)
                 + " dense host float64 words")
         _clear_run(slot)
         var s = List[Float64](length=BAYES_SCALAR_COUNT, fill=0.0)
@@ -1060,7 +1060,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         _ = len(model.a)
     else:
         if len(slot[].scalars) != BAYES_SCALAR_COUNT:
-            raise Error("member ABI: an MCMC state imports its scalars block first")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MCMC state imports its scalars block first")
         var chains = Int(slot[].scalars[0])
         var draws = chains * Int(slot[].scalars[1])
         var d = Int(slot[].scalars[2])
@@ -1072,7 +1072,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                     slot[].sites[t] = _take_f32(call, draws * slot[].site_size[t], bayes_site_name(k))
                     found = True
             if not found:
-                raise Error("member ABI: this MCMC state's model has no site block " + String(block))
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this MCMC state's model has no site block " + String(block))
         elif k == BAYES_B_DIVERGING:
             slot[].extra_i[0] = _take_i64(call, draws, "diverging")
         elif k == BAYES_B_STEPS or k == BAYES_B_DEPTH:
@@ -1086,21 +1086,21 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         elif k == BAYES_B_INV_MASS:
             slot[].invm = _take_f32(call, chains * d * (d if _dense(slot) else 1), "inverse_mass_matrix")
         else:
-            raise Error("member ABI: an MCMC member imports no fitted block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an MCMC member imports no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != BAYES_SCALAR_COUNT or len(slot[].pos) == 0 or len(slot[].step) == 0 or len(
             slot[].invm) == 0:
-        raise Error("member ABI: a fitted MCMC state needs its scalars, sites, extra fields and last state")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted MCMC state needs its scalars, sites, extra fields and last state")
     for t in range(len(slot[].site_block)):  # small-loop(the four sites)
         if slot[].site_block[t] >= 0 and len(slot[].sites[t]) == 0:
-            raise Error("member ABI: a fitted MCMC state needs every site of its model")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted MCMC state needs every site of its model")
     for f in range(EF_COUNT):  # small-loop(the float extra fields)
         if len(slot[].extra_f[f]) == 0:
-            raise Error("member ABI: a fitted MCMC state needs its five extra fields")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted MCMC state needs its five extra fields")
     for f in range(EI_COUNT):  # small-loop(the integer extra fields)
         if len(slot[].extra_i[f]) == 0:
-            raise Error("member ABI: a fitted MCMC state needs its five extra fields")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted MCMC state needs its five extra fields")
     slot[].fitted = True
 
 
@@ -1111,13 +1111,13 @@ def _new(call: _CallPtr) raises:
     # the extra-field blocks follow samplers.mojo's EF_* / EI_* order (accept, energy; diverging, steps, depth)
     comptime assert EF_COUNT == 2 and EI_COUNT == 3, "the MCMC member's extra-field blocks are samplers.mojo's"
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: a Bayes member takes its NEW words (word 0 the kind)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Bayes member takes its NEW words (word 0 the kind)")
     var words = _F64P(unsafe_from_address=call[].params)
     var kind = Int(words[unsafe_offset=0])
     if kind < 0 or kind >= BAYES_KIND_COUNT or Float64(kind) != words[unsafe_offset=0]:
-        raise Error("member ABI: unknown Bayes member kind " + String(words[unsafe_offset=0]))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown Bayes member kind " + String(words[unsafe_offset=0]))
     if call[].param_count < bayes_head(kind):
-        raise Error("member ABI: a " + _kind_name(kind) + " member takes at least " + String(bayes_head(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _kind_name(kind) + " member takes at least " + String(bayes_head(kind))
             + " NEW words")
     call[].state = _mint(words, call[].param_count, kind)
 

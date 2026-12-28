@@ -96,6 +96,13 @@ comptime OW_N = 3
 #: MI_FIN_*): 0 none (get_confusion_matrix), else the metric written to the fourth address
 comptime OW_FINISH = 4
 comptime OW_LEN = 5
+#: compute_dice's three words more: the bits OM_* (medimg/body.mojo) and each side's own channel count (MONAI reads each side by
+#: its own; OW_C is one past the last class counted). A request without them has two one-hot sides of OW_C channels, each word
+#: 0 or 1
+comptime OW_MAPS = 5
+comptime OW_PRED_C = 6
+comptime OW_TRUE_C = 7
+comptime OW_MAPS_LEN = 8
 
 #: The count words of one volume, MONAI `get_confusion_matrix`'s order.
 comptime OC_TP = 0

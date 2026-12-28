@@ -1,0 +1,12 @@
+diff --git a/xtrees/import_member.mojo b/xtrees/import_member.mojo
+--- a/xtrees/import_member.mojo
++++ b/xtrees/import_member.mojo
+@@ -641,7 +641,7 @@
+         if member_handoff_route(call[].route):
+             # every device upload of X reads a hand-off slot's word too (lane w833), and every answer's one copy writes one
+             # (lane w1041)
+-            bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
++            bits |= MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041-import-outputs-home: the predictions come home again
+         return bits
+     if operation == MEMBER_OP_NEW:
+         _new(call)

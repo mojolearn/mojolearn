@@ -1,0 +1,12 @@
+diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
+--- a/optimize/lp_body.mojo
++++ b/optimize/lp_body.mojo
+@@ -902,7 +902,7 @@
+             tau = ws[L.st + PS_TAU]
+             eta = ws[L.st + PS_ETA]
+         var other = 1 - cur
+-        var part = L.pc + cur * n * L.cm
++        var part = L.pc + Int(ws[L.st + PS_SPEC]) * n * L.cm  # SABOTAGE (w1038-pdlp-rejected-reads-tried): the partial sums of the step last tried, the point's or not
+         var gj = _nd_add(ws[L.c + t], _pd_col[SPREAD](L, ws, t, L.y + cur * m, part))
+         var old = ws[L.x + cur * n + t]
+         var xn = opt_clamp(_nd_sub(old, _nd_mul(tau, gj)), ws[L.lo + t], ws[L.hi + t])

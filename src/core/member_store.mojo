@@ -45,7 +45,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 #: the cells per chunk and the handle's index span most stores used (a family that used others passes its own)
 comptime MEMBER_STORE_CHUNK = 256
 comptime MEMBER_STORE_INDEX_SPAN = 16777216
-comptime _GONE = "NotFittedError: this member state was released or never created"
+comptime _GONE = "NotFittedError: this estimator's handle was freed or never created"
 #: the store's refusal of a released, foreign or made-up handle (lookup / release), for a family that skips only that
 #: refusal (a FREE that looked its handle up and lost a race to a concurrent FREE of it) and lets any other error out
 comptime MEMBER_STORE_GONE = _GONE
@@ -164,6 +164,13 @@ struct MemberStore[S: Movable & Defaultable & Deinitable, name: StaticString, ve
             return Int(Pointer(to=cell[].state))
         finally:
             shared_slot_unlock(lock)
+
+    @staticmethod
+    @always_inline
+    def state(handle: Int) raises -> MutPointer[Self.S, MutUntrackedOrigin]:
+        """`lookup` as the state's own pointer: the one place its address becomes one, for a caller that would otherwise
+        write the cast itself. The cell never moves; the state is live until `release`."""
+        return MutPointer[Self.S, MutUntrackedOrigin](unsafe_from_address=Self.lookup(handle))
 
     @staticmethod
     def release(handle: Int) raises -> Self.S:
@@ -331,6 +338,12 @@ struct MemberStoreFixed[S: Movable & Defaultable & Deinitable, name: StaticStrin
         if not cell[].live or cell[].generation != handle // Self.span:
             raise Error(String(Self.gone))
         return Int(Pointer(to=cell[].state))
+
+    @staticmethod
+    @always_inline
+    def state(handle: Int) raises -> MutPointer[Self.S, MutUntrackedOrigin]:
+        """`lookup` as the state's own pointer (`MemberStore.state`)."""
+        return MutPointer[Self.S, MutUntrackedOrigin](unsafe_from_address=Self.lookup(handle))
 
     @staticmethod
     def release(handle: Int) raises -> Self.S:

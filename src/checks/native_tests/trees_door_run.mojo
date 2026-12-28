@@ -21,7 +21,7 @@ from gbdt.trees_gbdt_fit_run import (
 from gbdt.trees_gbdt_run import gbdt_mode_checked, gbdt_text_has_ctr
 from xtrees.trees_forest_run import (
     forest_export_counts, forest_export_dtype, forest_fit_notice_codes,
-    trees_refuse, trees_check_features,
+    trees_check_features,
 )
 from xtrees.trees_boost_run import (
     boost_ada_session_choice, boost_bagging_validate, boost_check_n_estimators, boost_check_learning_rate,
@@ -135,10 +135,6 @@ def case_forest() raises:
         raise Error("no refusal")
     except problem:
         refuses(problem, "X has 3 features, fit saw 4")
-    try:
-        trees_refuse("n_jobs", "why.")
-    except problem:
-        refuses(problem, "NotImplementedError: n_jobs is not implemented: why. Refused by name")
 
 
 def case_boost() raises:

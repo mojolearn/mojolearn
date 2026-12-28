@@ -1,0 +1,10 @@
+diff --git a/statespace/structural.mojo b/statespace/structural.mojo
+--- a/statespace/structural.mojo
++++ b/statespace/structural.mojo
+@@ -312,5 +312,5 @@
+     comptime if KT:
+         copy_words(terms, lt, nt)
+     res[unsafe_offset=0] = tree_sum(lt, nt)
+-    res[unsafe_offset=1] = Float32(nt - n)
++    res[unsafe_offset=1] = Float32(nt - n - 1)  # SABOTAGE w1045a-uc-missing-uncounted: a step less counted
+     return 0

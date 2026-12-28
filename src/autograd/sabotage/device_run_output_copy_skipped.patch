@@ -1,0 +1,12 @@
+diff --git a/autograd/program_device_execution.mojo b/autograd/program_device_execution.mojo
+--- a/autograd/program_device_execution.mojo
++++ b/autograd/program_device_execution.mojo
+@@ -210,7 +210,7 @@
+                 continue
+             var src = s[].tape.value_of(s[].ex, s[].tensors[slot])
+             var view = _words_view(s[].ex, src, out_counts[k])
+-            s[].ex.ctx.enqueue_copy(dst_buf=_foreign_words(s[].ex.ctx, out_addrs[k], out_counts[k]), src_buf=view)
++            # SABOTAGE coverage-device-run-output-copy-skipped (lane w1043): the output is never written
+             _ = view^
+             comptime if NAN_CANON_ON:
+                 if k < len(out_floats) and out_floats[k]:

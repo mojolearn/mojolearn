@@ -4,7 +4,10 @@
 \title{Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit halves those between different observations until they are and warns; statsmodels warns in the same words and projects on the nearest correlation matrix, so its estimates differ there}
 \description{Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit halves those between different observations until they are and warns; statsmodels warns in the same words and projects on the nearest correlation matrix, so its estimates differ there. The estimator Nested of the mojolearn core.}
 \usage{
-nested()
+nested(cov_nearest_method = NULL)
+}
+\arguments{
+\item{cov_nearest_method}{Must be None, the halving described above; statsmodels' 'clipped' and 'nearest' raise NotImplementedError (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \examples{

@@ -290,7 +290,8 @@ from core.member_abi import MEMBER_DST_NONZEROS
 from core.member_abi import MEMBER_X_FROM_SPARSE  # lane parity-large-c (G15): AdditiveChi2Sampler's CSR answer
 from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
 from core.member_abi import MEMBER_SEEDS_LENT
-from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.member_device_io import (  # lane w1042: the transformer kinds
     HANDED_NEGATIVE, member_handoff_columns, member_handoff_enter, member_handoff_home, member_handoff_marks,
@@ -1313,7 +1314,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         var algorithm = Int(words[unsafe_offset=6]) if count > 6 else NEIGHBOR_ALGORITHM_BRUTE
         if (algorithm != NEIGHBOR_ALGORITHM_BRUTE and algorithm != NEIGHBOR_ALGORITHM_KD_TREE
                 and algorithm != NEIGHBOR_ALGORITHM_BALL_TREE):
-            raise Error("member ABI: a LocalOutlierFactor member's algorithm word is 0 (brute force), 2 (kd_tree) "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LocalOutlierFactor member's algorithm word is 0 (brute force), 2 (kd_tree) "
                 + "or 3 (ball_tree), got " + String(algorithm))
         state.lof_search.algorithm = algorithm
         if count >= _LOF_WORDS:
@@ -1494,6 +1495,8 @@ def _nc_decision(slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].dst, MEMBER_F32, "the decision buffer", estimator)
     if call[].dst.rows != request.rows or call[].dst.cols != width:
         raise Error("ValueError: the decision buffer holds " + String(width) + " scores per row of X")
+    if slot[].classes == 2:
+        call[].came_home()  # the two classes' scores, whose difference is the answer
     var status = nc_decision_run(XnDriver(call[].route.entry.call), request, call[].dst.data)
     if status != 0:
         admitted_finite_refuse(status, estimator)
@@ -1513,6 +1516,8 @@ def _nc_proba(slot: _SlotPtr, call: _CallPtr) raises:
             + " class probabilities per row of X")
     var count = rows * classes
     var target = call[].dst.data
+    if target < 0:
+        asked_wide = wide  # a hand-off slot (lane w1041): the image's own width rounded on the device (`op_nc_proba`)
     if wide != asked_wide:
         # The image computes the other width: into the state's scratch,
         # cast below (parallel over rows).
@@ -1566,18 +1571,18 @@ def _nc_block(slot: _SlotPtr, block: Int) raises -> MemberMatrix:
         return MemberMatrix(Int(slot[].deviations.unsafe_ptr()), slot[].classes, slot[].features)
     if block == NC_BLOCK_PRIOR:
         return MemberMatrix(Int(slot[].prior.unsafe_ptr()), 1, slot[].classes, MEMBER_F64)
-    raise Error("member ABI: a NearestCentroid member has no fitted block " + String(block))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NearestCentroid member has no fitted block " + String(block))
 
 
 def _nc_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this NearestCentroid member is not fitted yet")
+        raise Error("NotFittedError: This NearestCentroid instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _NC_BLOCKS:
-            raise Error("member ABI: a NearestCentroid member has four fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NearestCentroid member has four fitted blocks")
         block = NC_BLOCK_CENTROIDS + block
     call[].dst = _nc_block(slot, block)
     call[].block = block
@@ -1608,7 +1613,7 @@ def _nc_import(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             slot[].deviations = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a NearestCentroid member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NearestCentroid member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var classes = call[].classes
@@ -1621,7 +1626,7 @@ def _nc_import(slot: _SlotPtr, call: _CallPtr) raises:
     if (len(slot[].prior) != classes or len(slot[].centroids) != classes * features
             or (deviations != classes * features and not (query and deviations == 0)) or len(slot[].std) != features
             or features == 0):
-        raise Error("member ABI: a fitted NearestCentroid state needs its centroids, deviations, "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted NearestCentroid state needs its centroids, deviations, "
             + "standard deviations and one prior per class")
     slot[].classes = classes
     slot[].proba32 = List[Float32]()
@@ -2000,7 +2005,7 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
     var offset = slot[].offset
     if (call[].flags & XN_LOF_OFFSET_GIVEN) != 0:
         if call[].param_count < 1 or call[].params == 0:
-            raise Error("member ABI: a " + estimator + " member's given offset is one float64 parameter word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member's given offset is one float64 parameter word")
         offset = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
     # (lane w1011: a tree fit's distances are read in the slot they were left in, -(slot + 1) its word)
     var fitted_near = fold_x_word(slot[].near_slot) if slot[].near_slot >= 0 else Int(slot[].distances.unsafe_ptr())
@@ -2008,6 +2013,7 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
         Int(slot[].densities.unsafe_ptr()), rows, slot[].rows, slot[].features, slot[].neighbors, slot[].rows,
         slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -offset)
     request.dst = call[].dst.data
+    call[].came_home()  # the stages' densities and scores (neighbors/lof_run.mojo `_lof_query_finish`)
     if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and rows > 0:
         # audit w749a: the query rows' neighbours from the state's tree, then the query's own stages on them
         _lof_tree_queries(slot, call, estimator)
@@ -2056,7 +2062,7 @@ def _lof_tree_queries(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
     built it), and the rows are finite: one scan across the host's cores (core/host_finite_scan.mojo, the admission
     scan of every tree), refused in the brute-force search's words. Once per call."""
     if not slot[].lof_search.built:
-        raise Error("member ABI: this " + estimator + " state holds no tree (its fit or its import did not end)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this " + estimator + " state holds no tree (its fit or its import did not end)")
     _lof_rows_finite(call, estimator)
 
 
@@ -2114,7 +2120,7 @@ def _near_words(mut state: XNeighborsMemberSlot, words: _F64P, count: Int, algor
 
 def _near_member(call: _CallPtr, state: Int) raises -> MemberCall:
     if not call[].route.has_second:
-        raise Error("member ABI: a LocalOutlierFactor or PhenoGraph member of another metric needs the neighbours "
+        raise Error("mojolearn: internal error (please report it): a LocalOutlierFactor or PhenoGraph member of another metric needs the neighbours "
             + "provider")
     var inner = MemberCall(call[].route, state)
     inner.route.entry = call[].route.second
@@ -2246,7 +2252,7 @@ def _lof_search(slot: _SlotPtr, call: _CallPtr, nq: Int, k: Int, distances: Int)
         var ids = List[Int32](length=nq * k, fill=Int32(0))
         if self_query:
             if not slot[].lof_search.built:
-                raise Error("member ABI: this " + estimator + " state holds no tree (its fit or its import did not "
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this " + estimator + " state holds no tree (its fit or its import did not "
                     + "end)")
             neighbor_tree_knn_others(slot[].lof_search, estimator, x, nq, k, distances, Int(ids.unsafe_ptr()))
         else:
@@ -2362,7 +2368,7 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free (the borrowed rows are copied here)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this LocalOutlierFactor member is not fitted yet")
+        raise Error("NotFittedError: This LocalOutlierFactor instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the borrowed fit rows, once; no view is answered.
         _lof_own_rows(slot, call, False)
@@ -2372,7 +2378,7 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
     var walked = _LOF_BLOCKS + (1 if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= walked:
-            raise Error("member ABI: a LocalOutlierFactor member has " + String(walked) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LocalOutlierFactor member has " + String(walked) + " fitted blocks")
         block = LOF_BLOCK_LEAF_SIZE if block == _LOF_BLOCKS else LOF_BLOCK_ROWS + block
     if block == LOF_BLOCK_LEAF_SIZE:
         call[].dst = MemberMatrix(neighbor_leaf_export(slot[].lof_search), 1, 1, MEMBER_I32)
@@ -2402,7 +2408,7 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
             call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # w520-s2: kneighbors_graph's RESULT, each array 1 x its count
         if slot[].lof_csr_rows < 0:
-            raise Error("member ABI: a LocalOutlierFactor member holds no kneighbors_graph result to export")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LocalOutlierFactor member holds no kneighbors_graph result to export")
         var edges = len(slot[].lof_csr_cols)
         if block == LOF_BLOCK_CSR_STARTS:
             call[].dst = MemberMatrix(Int(slot[].lof_csr_starts.unsafe_ptr()), 1, slot[].lof_csr_rows + 1, MEMBER_I32)
@@ -2411,7 +2417,7 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             call[].dst = MemberMatrix(Int(slot[].lof_csr_data.unsafe_ptr()), 1, edges)
     else:
-        raise Error("member ABI: a LocalOutlierFactor member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LocalOutlierFactor member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = walked
 
@@ -2424,7 +2430,7 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
     if block == LOF_BLOCK_OFFSET:
         _dense(call[].x, MEMBER_F64, "the offset", estimator)
         if count != 1:
-            raise Error("member ABI: a LocalOutlierFactor offset is one float64 word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LocalOutlierFactor offset is one float64 word")
         slot[].fitted = False
         slot[].offset = _F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]
     elif block >= LOF_BLOCK_ROWS and block <= LOF_BLOCK_SCORES:
@@ -2453,7 +2459,7 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("TypeError: a LocalOutlierFactor member reads its leaf_size as a dense host int32 view")
         neighbor_leaf_import(slot[].lof_search, estimator, call[].x.data, count)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a LocalOutlierFactor member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LocalOutlierFactor member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var rows = slot[].rows
@@ -2463,7 +2469,7 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
     if (rows == 0 or len(slot[].fit_rows) != rows * slot[].features or slot[].neighbors < 1
             or len(slot[].distances) != rows * slot[].neighbors or len(slot[].densities) != rows
             or (len(slot[].scores) != rows and not (query and len(slot[].scores) == 0))):
-        raise Error("member ABI: a fitted LocalOutlierFactor state needs its rows, k-distances, densities, "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted LocalOutlierFactor state needs its rows, k-distances, densities, "
             + "scores and offset")
     if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE:
         # audit w749a: an imported state under a tree word gets its tree here, over the imported rows (a fitted
@@ -2536,7 +2542,7 @@ def _oc_fit(slot: _SlotPtr, call: _CallPtr) raises:
     var resident = Optional[OcResidentDriver]()
     if slot[].oc_solve == OC_SOLVE_RESIDENT:
         if not call[].route.has_second:
-            raise Error("member ABI: a OneClassSVM member's resident solve needs the route's second entry")
+            raise Error("mojolearn: internal error (please report it): a OneClassSVM member's resident solve needs the route's second entry")
         resident = Optional(OcResidentDriver(call[].route.second.call))
     slot[].fitted = False
     var run = oc_fit_run(driver, resident, request)
@@ -2627,6 +2633,8 @@ def _oc_query(slot: _SlotPtr, call: _CallPtr, result: Int, what: String) raises:
         request.reference_rows = supports
     if offset and request.path != OC_QUERY_FUSED_LABELS:
         request.offset = slot[].oc_rho
+    if request.path != OC_QUERY_FUSED_LABELS and (offset or request.path != OC_QUERY_KERNEL_PRODUCT):
+        call[].came_home()  # the scores before the offset, or the kernel matrix before the product
     var driver = XnDriver(call[].route.entry.call)
     if labels:
         oc_labels_run(driver, request, call[].dst.data)
@@ -2640,11 +2648,11 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this OneClassSVM member is not fitted yet")
+        raise Error("NotFittedError: This OneClassSVM instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _OC_BLOCKS:
-            raise Error("member ABI: a OneClassSVM member has four fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a OneClassSVM member has four fitted blocks")
         block = OC_BLOCK_VECTORS + block
     var supports = len(slot[].oc_dual)
     if block == OC_BLOCK_VECTORS:
@@ -2706,7 +2714,7 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].oc_scalars[5] = 1.0 if (slot[].oc_cap > 0 and slot[].oc_iterations >= slot[].oc_cap) else 0.0
         call[].dst = MemberMatrix(Int(slot[].oc_scalars.unsafe_ptr()) + 40, 1, 1, MEMBER_F64)
     else:
-        raise Error("member ABI: a OneClassSVM member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a OneClassSVM member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _OC_BLOCKS
 
@@ -2719,7 +2727,7 @@ def _oc_import(slot: _SlotPtr, call: _CallPtr) raises:
     if block == OC_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "the scalars (gamma, offset, n_iter, features, rows)", estimator)
         if count != 5:
-            raise Error("member ABI: a OneClassSVM member's scalars are five float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a OneClassSVM member's scalars are five float64 words")
         slot[].fitted = False
         var words = _F64P(unsafe_from_address=call[].x.data)
         slot[].oc_gamma = words[unsafe_offset=0]
@@ -2745,7 +2753,7 @@ def _oc_import(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             slot[].oc_dual = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a OneClassSVM member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a OneClassSVM member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var supports = len(slot[].oc_dual)
@@ -2755,7 +2763,7 @@ def _oc_import(slot: _SlotPtr, call: _CallPtr) raises:
     var optional = (call[].flags & XN_IMPORT_QUERY) != 0 and not slot[].oc_precomputed
     if (slot[].features < 1 or (len(slot[].oc_support) != supports and not (optional and len(slot[].oc_support) == 0))
             or len(slot[].oc_vectors) != supports * width):
-        raise Error("member ABI: a fitted OneClassSVM state needs its support vectors, dual coefficients, "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted OneClassSVM state needs its support vectors, dual coefficients, "
             + "support indices and scalars")
     slot[].fitted = True
 
@@ -2791,7 +2799,7 @@ def _kc_fit(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: Kernel matrix must be a square matrix. Input is a " + String(rows) + "x"
             + String(call[].x.cols) + " matrix.")
     if not call[].route.has_third:
-        raise Error("member ABI: a KernelCenterer member needs the route's reduction entry (third)")
+        raise Error("mojolearn: internal error (please report it): a KernelCenterer member needs the route's reduction entry (third)")
     slot[].fitted = False
     slot[].kp_columns = List[Float32](length=max(rows, 1), fill=Float32(0.0))
     slot[].kp_total = List[Float32](length=1, fill=Float32(0.0))
@@ -2866,7 +2874,7 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     # `kpca_fit`'s RUN, after X's admission and before its route (lane mf-nbr6)
     kpca_check_precomputed_fit(slot[].kp_kernel == KPCA_PRECOMPUTED, rows, features)
     if not call[].route.has_second or not call[].route.has_third:
-        raise Error("member ABI: a KernelPCA member needs the route's eigensolver entries (second, third)")
+        raise Error("mojolearn: internal error (please report it): a KernelPCA member needs the route's eigensolver entries (second, third)")
     var gamma = kpca_gamma(slot[].kp_gamma_given, slot[].kp_gamma_value, features)  # RUN, as the door
     var near = _kp_neighbor(call)
     var decomp = KPCANativeDriver(call[].route.second.call)
@@ -2973,7 +2981,7 @@ def _kp_fit_inverse(slot: _SlotPtr, call: _CallPtr, near: KPCANeighborDriver) ra
     solve), so it runs as the kernel methods provider's KernelRidge fit on the route's fourth slot (host or device
     column, the provider's own parallel kernels; no second kernel matrix or solve is written). Once per fit."""
     if not call[].route.has_fourth:
-        raise Error("member ABI: a KernelPCA member with fit_inverse_transform=True needs the route's kernel methods "
+        raise Error("mojolearn: internal error (please report it): a KernelPCA member with fit_inverse_transform=True needs the route's kernel methods "
             + "entry (fourth)")
     var rows = slot[].rows
     var kept = slot[].kp_kept
@@ -3022,7 +3030,7 @@ def _kp_inverse(slot: _SlotPtr, call: _CallPtr) raises:
     if rows == 0:
         return
     if not call[].route.has_fourth:
-        raise Error("member ABI: a KernelPCA member with fit_inverse_transform=True needs the route's kernel methods "
+        raise Error("mojolearn: internal error (please report it): a KernelPCA member with fit_inverse_transform=True needs the route's kernel methods "
             + "entry (fourth)")
     _kp_chi2_refuse(slot, call[].x.data, rows * kept)
     # ORDER MATCHES `km_krr_predict_call`: n, d (kept), t (features), kernel, alpha, info, q; then x_fit (the
@@ -3079,7 +3087,7 @@ def _kp_transform(slot: _SlotPtr, call: _CallPtr) raises:
     if current:
         # The door's per-call kernel words (its checks were made by the caller, in its order).
         if call[].param_count != KPCA_QUERY_WORDS or call[].params == 0:
-            raise Error("member ABI: a KernelPCA current-words transform takes " + String(KPCA_QUERY_WORDS)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KernelPCA current-words transform takes " + String(KPCA_QUERY_WORDS)
                 + " parameters")
         var asked = _F64P(unsafe_from_address=call[].params)
         kernel = Int(asked[unsafe_offset=0])
@@ -3148,7 +3156,7 @@ def _kp_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free (the borrowed rows are copied here)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the borrowed fit rows, once; no view is answered (a KernelCenterer borrows none)
         if not slot[].kp_center:
@@ -3159,21 +3167,21 @@ def _kp_export(slot: _SlotPtr, call: _CallPtr) raises:
         # KernelCenterer (lane w550-a1): K_fit_rows_ and K_fit_all_, by index 0 and 1 (no rows, no eigenpairs)
         if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
             if block < 0 or block >= _KC_BLOCKS:
-                raise Error("member ABI: a KernelCenterer member has " + String(_KC_BLOCKS) + " fitted blocks")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KernelCenterer member has " + String(_KC_BLOCKS) + " fitted blocks")
             block = KP_BLOCK_COLUMNS + block
         if block == KP_BLOCK_COLUMNS:
             call[].dst = MemberMatrix(Int(slot[].kp_columns.unsafe_ptr()), 1, slot[].rows)
         elif block == KP_BLOCK_TOTAL:
             call[].dst = MemberMatrix(Int(slot[].kp_total.unsafe_ptr()), 1, 1)
         else:
-            raise Error("member ABI: a KernelCenterer member has no fitted block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KernelCenterer member has no fitted block " + String(block))
         call[].block = block
         call[].out_cols = _KC_BLOCKS
         return
     var blocks = _KP_BLOCKS_INVERSE if slot[].kp_inverse else _KP_BLOCKS
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= blocks:
-            raise Error("member ABI: a KernelPCA member has " + String(blocks) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KernelPCA member has " + String(blocks) + " fitted blocks")
         block = KP_BLOCK_ROWS + block
     if block == KP_BLOCK_ROWS:
         _lof_own_rows(slot, call, True)
@@ -3199,7 +3207,7 @@ def _kp_export(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             call[].dst = MemberMatrix(Int(slot[].kp_transformed.unsafe_ptr()), slot[].rows, slot[].kp_kept)
     else:
-        raise Error("member ABI: a KernelPCA member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KernelPCA member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = blocks
 
@@ -3212,7 +3220,7 @@ def _kp_import(slot: _SlotPtr, call: _CallPtr) raises:
     if block == KP_BLOCK_GAMMA:
         _dense(call[].x, MEMBER_F64, "gamma", estimator)
         if count != 1:
-            raise Error("member ABI: a KernelPCA gamma is one float64 word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KernelPCA gamma is one float64 word")
         slot[].fitted = False
         slot[].kp_gamma = _F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]
     elif block >= KP_BLOCK_ROWS and block <= KP_BLOCK_TOTAL:
@@ -3249,7 +3257,7 @@ def _kp_import(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             slot[].kp_transformed = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a KernelPCA member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KernelPCA member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if slot[].kp_center:
@@ -3334,11 +3342,11 @@ def _pc_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this PolynomialCountSketch member is not fitted yet")
+        raise Error("NotFittedError: This PolynomialCountSketch instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _PC_BLOCKS:
-            raise Error("member ABI: a PolynomialCountSketch member has three fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PolynomialCountSketch member has three fitted blocks")
         block = PC_BLOCK_INDEX_HASH + block
     if block == PC_BLOCK_INDEX_HASH:
         call[].dst = MemberMatrix(Int(slot[].pc_indices.unsafe_ptr()), slot[].pc_degree, slot[].pc_augmented,
@@ -3350,7 +3358,7 @@ def _pc_export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].offset_word[0] = Float64(slot[].features)
         call[].dst = MemberMatrix(Int(slot[].offset_word.unsafe_ptr()), 1, 1, MEMBER_F64)
     else:
-        raise Error("member ABI: a PolynomialCountSketch member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PolynomialCountSketch member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _PC_BLOCKS
 
@@ -3363,7 +3371,7 @@ def _pc_import(slot: _SlotPtr, call: _CallPtr) raises:
     if block == PC_BLOCK_FEATURES:
         _dense(call[].x, MEMBER_F64, "n_features_in_", estimator)
         if count != 1:
-            raise Error("member ABI: a PolynomialCountSketch feature count is one float64 word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PolynomialCountSketch feature count is one float64 word")
         slot[].fitted = False
         slot[].features = Int(_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0])
     elif block == PC_BLOCK_INDEX_HASH or block == PC_BLOCK_BIT_HASH:
@@ -3380,7 +3388,7 @@ def _pc_import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].pc_signs = words^
         slot[].pc_augmented = call[].x.cols
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a PolynomialCountSketch member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PolynomialCountSketch member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var plan = _pc_plan(slot)
@@ -3480,14 +3488,14 @@ def _ac_transform(slot: _SlotPtr, call: _CallPtr, checked: Bool) raises:
 
 def _ac_export(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this AdditiveChi2Sampler member is not fitted yet")
+        raise Error("NotFittedError: This AdditiveChi2Sampler instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block != 0:
-            raise Error("member ABI: an AdditiveChi2Sampler member has one fitted block")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AdditiveChi2Sampler member has one fitted block")
         block = AC_BLOCK_FEATURES
     if block != AC_BLOCK_FEATURES:
-        raise Error("member ABI: an AdditiveChi2Sampler member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AdditiveChi2Sampler member has no fitted block " + String(block))
     slot[].offset_word[0] = Float64(slot[].features)
     call[].dst = MemberMatrix(Int(slot[].offset_word.unsafe_ptr()), 1, 1, MEMBER_F64)
     call[].block = block
@@ -3499,11 +3507,11 @@ def _ac_import(slot: _SlotPtr, call: _CallPtr) raises:
     if call[].block == AC_BLOCK_FEATURES:
         _dense(call[].x, MEMBER_F64, "n_features_in_", estimator)
         if call[].x.rows * call[].x.cols != 1:
-            raise Error("member ABI: an AdditiveChi2Sampler feature count is one float64 word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AdditiveChi2Sampler feature count is one float64 word")
         slot[].fitted = False
         slot[].features = Int(_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0])
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: an AdditiveChi2Sampler member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AdditiveChi2Sampler member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     achi2_interval_check(slot[].ac_valid)
@@ -3600,11 +3608,11 @@ def _sc_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this SkewedChi2Sampler member is not fitted yet")
+        raise Error("NotFittedError: This SkewedChi2Sampler instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _SC_BLOCKS:
-            raise Error("member ABI: a SkewedChi2Sampler member has two fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SkewedChi2Sampler member has two fitted blocks")
         block = SC_BLOCK_WEIGHTS + block
     if block == SC_BLOCK_WEIGHTS:
         call[].dst = MemberMatrix(Int(slot[].sc_weights.unsafe_ptr()), slot[].features, slot[].sc_components,
@@ -3612,7 +3620,7 @@ def _sc_export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == SC_BLOCK_OFFSET:
         call[].dst = MemberMatrix(Int(slot[].sc_offset.unsafe_ptr()), 1, slot[].sc_components, MEMBER_F32)
     else:
-        raise Error("member ABI: a SkewedChi2Sampler member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SkewedChi2Sampler member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _SC_BLOCKS
 
@@ -3627,7 +3635,7 @@ def _sc_import(slot: _SlotPtr, call: _CallPtr) raises:
         _dense(call[].x, MEMBER_F32, String("random_weights_") if block == SC_BLOCK_WEIGHTS
             else String("random_offset_"), estimator)
         if call[].x.cols != slot[].sc_components or (block == SC_BLOCK_OFFSET and call[].x.rows != 1):
-            raise Error("member ABI: SkewedChi2Sampler fitted arrays must be n_components = "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: SkewedChi2Sampler fitted arrays must be n_components = "
                 + String(slot[].sc_components) + " wide")
         # lane core10 (api-fix FOR core10 4; core/member_schema_run.mojo `schema_attribute_assign`): ONE block with
         # flags 0 into a FITTED state is an attribute assignment (`random_weights_ = a`, at its fitted shape): the
@@ -3645,12 +3653,12 @@ def _sc_import(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             slot[].sc_offset = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a SkewedChi2Sampler member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SkewedChi2Sampler member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if (slot[].features < 1 or len(slot[].sc_weights) < slot[].features * slot[].sc_components
             or len(slot[].sc_offset) < slot[].sc_components):
-        raise Error("member ABI: a SkewedChi2Sampler import needs random_weights_ and random_offset_")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SkewedChi2Sampler import needs random_weights_ and random_offset_")
     slot[].fitted = True
 
 
@@ -3765,7 +3773,7 @@ def _im_transform(slot: _SlotPtr, call: _CallPtr) raises:
 def _im_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block (the borrowed rows are copied here once)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this KNNImputer member is not fitted yet")
+        raise Error("NotFittedError: This KNNImputer instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the borrowed fit rows, once; no view is answered.
         _lof_own_rows(slot, call, False)
@@ -3773,7 +3781,7 @@ def _im_export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _IM_BLOCKS:
-            raise Error("member ABI: a KNNImputer member has three fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KNNImputer member has three fitted blocks")
         block = IM_BLOCK_ROWS + block
     if block == IM_BLOCK_ROWS:
         _lof_own_rows(slot, call, True)
@@ -3783,7 +3791,7 @@ def _im_export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == IM_BLOCK_MISSING:
         call[].dst = MemberMatrix(Int(slot[].im_miss32.unsafe_ptr()), 1, len(slot[].im_miss), MEMBER_I32)
     else:
-        raise Error("member ABI: a KNNImputer member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KNNImputer member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _IM_BLOCKS
 
@@ -3821,18 +3829,18 @@ def _im_import(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             slot[].im_miss = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a KNNImputer member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KNNImputer member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var features = slot[].features
     if (slot[].rows < 1 or len(slot[].fit_rows) < slot[].rows * features or slot[].classes != features):
-        raise Error("member ABI: a KNNImputer import needs _fit_X and one valid word per feature")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KNNImputer import needs _fit_X and one valid word per feature")
     var valid = List[Bool](capacity=features)
     for f in range(features):  # driver-loop: over the d feature columns
         valid.append(slot[].im_valid[f] != 0)
     for i in range(len(slot[].im_miss)):  # driver-loop: over the columns missing at fit
         if slot[].im_miss[i] < 0 or slot[].im_miss[i] >= features:
-            raise Error("member ABI: a KNNImputer missing column is outside the fitted features")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KNNImputer missing column is outside the fitted features")
     var missing = slot[].im_miss.copy()
     _im_columns(slot, valid, missing)
     slot[].classes = 0
@@ -3970,7 +3978,7 @@ def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
                 # path's set_params makes the state again, so the two agree)
                 noise = slot[].sv_noise_variance
             elif call[].param_count != 1 or not call[].params:
-                raise Error("member ABI: an SVGP predict_y reads noise_variance as one word at call.params")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SVGP predict_y reads noise_variance by name: make the state with mojolearn_estimator_new_named")
             else:
                 noise = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
     svgp_query_run(XnDriver(call[].route.entry.call), SvgpQueryRequest(call[].x.data, _sv_z_address(slot),
@@ -3980,11 +3988,11 @@ def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _sv_export(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this SVGP member is not fitted yet")
+        raise Error("NotFittedError: This SVGP instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _SV_BLOCKS:
-            raise Error("member ABI: an SVGP member has six fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SVGP member has six fitted blocks")
         block = SV_BLOCK_Z + block
     var m = slot[].sv_m
     if block == SV_BLOCK_Z:
@@ -4002,7 +4010,7 @@ def _sv_export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].sv_scalars[1] = Float64(slot[].features)
         call[].dst = MemberMatrix(Int(slot[].sv_scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
     else:
-        raise Error("member ABI: an SVGP member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SVGP member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _SV_BLOCKS
 
@@ -4016,7 +4024,7 @@ def _sv_import(slot: _SlotPtr, call: _CallPtr) raises:
     if block == SV_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "the SVGP scalars", estimator)
         if count != 2:
-            raise Error("member ABI: the SVGP scalars are two float64 words (elbo, features)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the SVGP scalars are two float64 words (elbo, features)")
         slot[].fitted = False
         var words = _F64P(unsafe_from_address=call[].x.data)
         slot[].sv_elbo = words[unsafe_offset=0]
@@ -4040,13 +4048,13 @@ def _sv_import(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             slot[].sv_qsqrt = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: an SVGP member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SVGP member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var m = slot[].sv_m
     if (m < 1 or slot[].features < 1 or len(slot[].sv_z) < m * slot[].features or len(slot[].sv_alpha) < m
             or len(slot[].sv_c) < m * m):
-        raise Error("member ABI: an SVGP import needs Z_, _alpha, _C and the scalars of one fit")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SVGP import needs Z_, _alpha, _C and the scalars of one fit")
     slot[].fitted = True
 
 
@@ -4080,7 +4088,7 @@ def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].pr_csr:
         _dense(call[].x, MEMBER_F32, "the adjacency", estimator)
         if call[].x.rows != n or call[].x.cols != n:
-            raise Error("member ABI: a PageRank member's dense adjacency is n x n (NEW word [10])")
+            raise Error("mojolearn: PageRank takes a square adjacency matrix, one row and one column a node")
         adjacency = call[].x.data
     slot[].fitted = False
     slot[].pr_rank = List[Float32](length=max(n, 1), fill=Float32(0.0))
@@ -4098,11 +4106,11 @@ def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _pr_export(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this PageRank member is not fitted yet")
+        raise Error("NotFittedError: This PageRank instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= 2:
-            raise Error("member ABI: a PageRank member has two fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PageRank member has two fitted blocks")
         block = PR_BLOCK_RANK + block
     if block == PR_BLOCK_RANK:
         call[].dst = MemberMatrix(Int(slot[].pr_rank.unsafe_ptr()), 1, slot[].rows)
@@ -4110,7 +4118,7 @@ def _pr_export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].pr_scalars[0] = Float64(slot[].pr_iterations)
         call[].dst = MemberMatrix(Int(slot[].pr_scalars.unsafe_ptr()), 1, 1, MEMBER_F64)
     else:
-        raise Error("member ABI: a PageRank member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PageRank member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 2
 
@@ -4130,15 +4138,15 @@ def _pr_import(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == PR_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "the PageRank scalars", estimator)
         if count != 1:
-            raise Error("member ABI: the PageRank scalars are one float64 word (n_iter_)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the PageRank scalars are one float64 word (n_iter_)")
         slot[].fitted = False
         slot[].pr_iterations = Int(_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0])
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a PageRank member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PageRank member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if slot[].rows < 0 or len(slot[].pr_rank) < slot[].rows:
-        raise Error("member ABI: a PageRank import needs pagerank_ and its scalars")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PageRank import needs pagerank_ and its scalars")
     slot[].fitted = True
 
 
@@ -4163,7 +4171,7 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].pr_csr:
         _dense(call[].x, MEMBER_F32, "the adjacency", estimator)
         if call[].x.rows != n or call[].x.cols != n:
-            raise Error("member ABI: a Louvain member's dense adjacency is n x n (NEW word [10])")
+            raise Error("mojolearn: Louvain takes a square adjacency matrix, one row and one column a node")
         adjacency = call[].x.data
     slot[].fitted = False
     slot[].lv_labels = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -4198,18 +4206,18 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _lv_export(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this Louvain member is not fitted yet")
+        raise Error("NotFittedError: This Louvain instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= 2:
-            raise Error("member ABI: a Louvain member has two fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Louvain member has two fitted blocks")
         block = LV_BLOCK_LABELS + block
     if block == LV_BLOCK_LABELS:
         call[].dst = MemberMatrix(Int(slot[].lv_labels.unsafe_ptr()), 1, len(slot[].lv_labels), MEMBER_I32)
     elif block == LV_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].lv_scalars.unsafe_ptr()), 1, 3, MEMBER_F64)
     else:
-        raise Error("member ABI: a Louvain member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Louvain member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 2
 
@@ -4230,18 +4238,18 @@ def _lv_import(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == LV_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "the Louvain scalars", estimator)
         if count != 3:
-            raise Error("member ABI: the Louvain scalars are three float64 words (communities, modularity, levels)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Louvain scalars are three float64 words (communities, modularity, levels)")
         slot[].fitted = False
         var words = _F64P(unsafe_from_address=call[].x.data)
         slot[].lv_scalars[0] = words[unsafe_offset=0]
         slot[].lv_scalars[1] = words[unsafe_offset=1]
         slot[].lv_scalars[2] = words[unsafe_offset=2]
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a Louvain member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Louvain member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].lv_labels) < 1:
-        raise Error("member ABI: a Louvain import needs labels_ and its scalars")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Louvain import needs labels_ and its scalars")
     slot[].fitted = True
 
 
@@ -4267,7 +4275,7 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].pr_csr:
         _dense(call[].x, MEMBER_F32, "X", estimator)
         if call[].x.rows != n:
-            raise Error("member ABI: a PhenoGraph member's X holds n rows (NEW word [6])")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PhenoGraph member's X holds the n rows it was made for (parameter word 6)")
         x = call[].x.data
         d = call[].x.cols
     slot[].fitted = False
@@ -4318,11 +4326,11 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _ph_export(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this PhenoGraph member is not fitted yet")
+        raise Error("NotFittedError: This PhenoGraph instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= 5:
-            raise Error("member ABI: a PhenoGraph member has five fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PhenoGraph member has five fitted blocks")
         block = PH_BLOCK_LABELS + block
     if block == PH_BLOCK_LABELS:
         call[].dst = MemberMatrix(Int(slot[].lv_labels.unsafe_ptr()), 1, len(slot[].lv_labels), MEMBER_I32)
@@ -4335,7 +4343,7 @@ def _ph_export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == PH_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].lv_scalars.unsafe_ptr()), 1, 3, MEMBER_F64)
     else:
-        raise Error("member ABI: a PhenoGraph member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PhenoGraph member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 5
 
@@ -4394,19 +4402,19 @@ def _ph_import(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == PH_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "the PhenoGraph scalars", estimator)
         if call[].x.rows * call[].x.cols != 3:
-            raise Error("member ABI: the PhenoGraph scalars are three float64 words (communities, quality, iterations)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the PhenoGraph scalars are three float64 words (communities, quality, iterations)")
         var words = _F64P(unsafe_from_address=call[].x.data)
         slot[].lv_scalars[0] = words[unsafe_offset=0]
         slot[].lv_scalars[1] = words[unsafe_offset=1]
         slot[].lv_scalars[2] = words[unsafe_offset=2]
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a PhenoGraph member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PhenoGraph member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var n = len(slot[].ph_indptr) - 1
     if n < 0 or len(slot[].lv_labels) != max(n, 1) or not _csr_ok(slot[].ph_indptr, len(slot[].ph_indices),
                                                                    len(slot[].ph_data), n):
-        raise Error("member ABI: a PhenoGraph import needs labels_ (max(n, 1)), the graph's n + 1 row pointers and "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PhenoGraph import needs labels_ (max(n, 1)), the graph's n + 1 row pointers and "
             + "as many indices as values")
     slot[].ph_nnz = len(slot[].ph_indices)
     slot[].rows = n
@@ -4436,18 +4444,18 @@ def _pa_import(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == PA_BLOCK_SIZES:
         slot[].pa_sizes = _graph_i32(call[].x, "the group sizes", estimator)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a PAGA member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PAGA member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var c = len(slot[].pa_sizes)
     if (not _csr_ok(slot[].pa_conn_ptr, len(slot[].pa_conn_idx), len(slot[].pa_conn_val), c)
             or not _csr_ok(slot[].pa_tree_ptr, len(slot[].pa_tree_idx), len(slot[].pa_tree_val), c)):
-        raise Error("member ABI: a PAGA import needs the group sizes and both CSRs over them (c + 1 row pointers, as "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PAGA import needs the group sizes and both CSRs over them (c + 1 row pointers, as "
             + "many indices as values)")
     var n = 0
     for g in range(c):  # small-loop(the groups)
         if slot[].pa_sizes[g] < 0:
-            raise Error("member ABI: a PAGA import's group sizes are not negative")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PAGA import's group sizes are not negative")
         n += Int(slot[].pa_sizes[g])
     slot[].pa_groups = c
     slot[].rows = n
@@ -4475,7 +4483,7 @@ def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].pr_csr:
         _dense(call[].x, MEMBER_F32, "the adjacency", estimator)
         if call[].x.rows != n or call[].x.cols != n:
-            raise Error("member ABI: a PAGA member's dense adjacency is n x n (NEW word [5])")
+            raise Error("mojolearn: PAGA takes a square adjacency matrix, one row and one column a node")
         adjacency = call[].x.data
     slot[].fitted = False
     var outcome = paga_run(XnDriver(call[].route.entry.call), PagaRequest(slot[].pr_csr,
@@ -4503,11 +4511,11 @@ def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
 def _pa_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one PAGA block (1 x count words; an empty block answers address 0 and count 0)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this PAGA member is not fitted yet")
+        raise Error("NotFittedError: This PAGA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= 7:
-            raise Error("member ABI: a PAGA member has seven fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PAGA member has seven fitted blocks")
         block = PA_BLOCK_CONN_PTR + block
     if block == PA_BLOCK_CONN_PTR:
         call[].dst = MemberMatrix(Int(slot[].pa_conn_ptr.unsafe_ptr()), 1, len(slot[].pa_conn_ptr), MEMBER_I32)
@@ -4524,7 +4532,7 @@ def _pa_export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == PA_BLOCK_SIZES:
         call[].dst = MemberMatrix(Int(slot[].pa_sizes.unsafe_ptr()), 1, len(slot[].pa_sizes), MEMBER_I32)
     else:
-        raise Error("member ABI: a PAGA member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PAGA member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 7
 
@@ -4745,6 +4753,8 @@ def _lp_request(slot: _SlotPtr, call: _CallPtr, want_labels: Bool) raises -> LpQ
     var kind = 0 if knn else slot[].lp_kernel
     var gamma = 0.0 if knn else slot[].lp_gamma
     var fused = (not knn) and slot[].lp_fused
+    if not fused:
+        call[].came_home()  # the chain's weights and product (neighbors/label_propagation_run.mojo `lp_query_run`)
     return LpQueryRequest(call[].x.data, slot[].rows_addr, Int(slot[].lp_dist.unsafe_ptr()), 0, 0, call[].x.rows,
         slot[].rows, slot[].features, slot[].classes, knn, slot[].lp_k, kind, gamma, fused, want_labels, unfused)
 
@@ -4836,7 +4846,7 @@ def _lp_export(slot: _SlotPtr, call: _CallPtr) raises:
     state's next fit, import or free (the borrowed rows are copied here)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the borrowed fit rows, once; no view is answered.
         _lof_own_rows(slot, call, False)
@@ -4844,7 +4854,7 @@ def _lp_export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _LP_BLOCKS:
-            raise Error("member ABI: a " + estimator + " member has four fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has four fitted blocks")
         block = LP_BLOCK_ROWS + block
     if block == LP_BLOCK_ROWS:
         _lof_own_rows(slot, call, True)
@@ -4853,7 +4863,7 @@ def _lp_export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].lp_dist.unsafe_ptr()), slot[].rows, slot[].classes)
     elif block == LP_BLOCK_TRANSDUCTION:
         if len(slot[].lp_codes) != slot[].rows:
-            raise Error("member ABI: an imported " + estimator + " state holds no transduction codes")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an imported " + estimator + " state holds no transduction codes")
         call[].dst = MemberMatrix(Int(slot[].lp_codes.unsafe_ptr()), 1, slot[].rows, MEMBER_I32)
     elif block == LP_BLOCK_SCALARS:
         slot[].lp_scalars[0] = Float64(slot[].lp_iterations)
@@ -4868,7 +4878,7 @@ def _lp_export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].lp_loop[1] = FitLoop(slot[].lp_iterations, slot[].lp_loop_ns, True).milliseconds()
         call[].dst = MemberMatrix(Int(slot[].lp_loop.unsafe_ptr()), 1, 2, MEMBER_F64)
     else:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _LP_BLOCKS
     call[].classes = slot[].classes
@@ -4884,7 +4894,7 @@ def _lp_import(slot: _SlotPtr, call: _CallPtr) raises:
     if block == LP_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "the scalars", estimator)
         if count != 2:
-            raise Error("member ABI: a " + estimator + " member's scalars are two float64 words (n_iter, features)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member's scalars are two float64 words (n_iter, features)")
         slot[].fitted = False
         slot[].lp_iterations = Int(_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0])
         slot[].lp_loop_ns = -1  # an import carries no fit loop (LP_BLOCK_LOOP refuses)
@@ -4908,15 +4918,15 @@ def _lp_import(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].lp_dist = words^
             slot[].classes = call[].x.cols
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var rows = slot[].rows
     if (rows == 0 or slot[].features == 0 or len(slot[].fit_rows) != rows * slot[].features
             or slot[].classes < 1 or len(slot[].lp_dist) != rows * slot[].classes):
-        raise Error("member ABI: a fitted " + estimator + " state needs its rows and one label distribution per row")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its rows and one label distribution per row")
     if len(slot[].lp_codes) != 0 and len(slot[].lp_codes) != rows:
-        raise Error("member ABI: a " + estimator + " member holds one transduction code per fitted row")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member holds one transduction code per fitted row")
     slot[].lp_k = xn_semi_knn_k(slot[].lp_neighbors, rows) if slot[].lp_knn else 0
     slot[].proba32 = List[Float32]()
     slot[].proba64 = List[Float64]()
@@ -4995,7 +5005,8 @@ def _handed_bits(call: _CallPtr) -> Int:
     """`_fold_bits` of a kind whose queries read X through the same uploads and test it there (NearestCentroid,
     LabelPropagation, LabelSpreading): a hand-off X too (lane w833; `MemberHanded` in the ABI entry)."""
     var bits = _fold_bits(call)
-    return bits | MEMBER_DEVICE_X_PREDICT if bits != 0 else 0
+    # (and a hand-off dst, lane w1041: every operation's one download takes a slot, x_neighbors/device_ops.mojo `_down`)
+    return bits | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT if bits != 0 else 0
 
 
 def _transformer_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
@@ -5139,94 +5150,94 @@ def _capabilities(slot: _SlotPtr) -> Int:
 
 def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: an XNeighbors member takes its kind as the first parameter")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an XNeighbors member takes its kind as the first parameter")
     var words = _F64P(unsafe_from_address=call[].params)
     var kind = Int(words[unsafe_offset=0])
     if Float64(kind) != words[unsafe_offset=0] or kind < 0 or kind >= XNEIGHBORS_KIND_COUNT:
-        raise Error("member ABI: unknown XNeighbors member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown XNeighbors member kind")
     if kind == XNEIGHBORS_KIND_NEAREST_CENTROID:
         if call[].param_count < 6:
-            raise Error("member ABI: a NearestCentroid member takes six parameters (kind, metric, priors, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a NearestCentroid member takes six parameters (kind, metric, priors, "
                 + "shrink_threshold, fused, wide) and the given priors")
         if words[unsafe_offset=1] != 0.0 and words[unsafe_offset=1] != 1.0:
-            raise Error("member ABI: unknown NearestCentroid metric code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown NearestCentroid metric code")
         if words[unsafe_offset=2] != 0.0 and words[unsafe_offset=2] != 1.0 and words[unsafe_offset=2] != 2.0:
-            raise Error("member ABI: unknown NearestCentroid priors code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown NearestCentroid priors code")
         if (words[unsafe_offset=2] == 2.0) != (call[].param_count > 6):
-            raise Error("member ABI: NearestCentroid given priors come as words 6 .. 6 + classes")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: NearestCentroid given priors come as words 6 .. 6 + classes")
     elif kind == XNEIGHBORS_KIND_OCSVM:
         if call[].param_count != 14:
-            raise Error("member ABI: a OneClassSVM member takes fourteen parameters (kind, kernel, nu, degree, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a OneClassSVM member takes fourteen parameters (kind, kernel, nu, degree, "
                 + "coef0, gamma mode, gamma, max_iter cap, tol, solve, fast, fused labels, reserved, precomputed)")
         if words[unsafe_offset=13] != 0.0 and words[unsafe_offset=9] != Float64(OC_SOLVE_GRAM):
-            raise Error("member ABI: a precomputed OneClassSVM member solves on its Gram matrix")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a precomputed OneClassSVM member solves on its Gram matrix")
         if words[unsafe_offset=5] != 0.0 and words[unsafe_offset=5] != 1.0 and words[unsafe_offset=5] != 2.0:
-            raise Error("member ABI: unknown OneClassSVM gamma code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown OneClassSVM gamma code")
     elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
         if call[].param_count != 12 and call[].param_count != _KC_WORDS:
-            raise Error("member ABI: a KernelPCA member takes twelve parameters (kind, kernel, n_components, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KernelPCA member takes twelve parameters (kind, kernel, n_components, "
                 + "auto solver, resident, gamma given, gamma, degree, coef0, remove_zero_eig, fit_inverse_transform, "
                 + "alpha), and a KernelCenterer member a thirteenth (1)")
         if call[].param_count == _KC_WORDS and (words[unsafe_offset=12] != 1.0 or words[unsafe_offset=1] >= 0.0 or words[unsafe_offset=10] != 0.0):
             # lane w550-a1: KernelCenterer is the centering of a precomputed kernel alone
-            raise Error("member ABI: a KernelCenterer member's words are a precomputed kernel (-1), no pre-image map "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KernelCenterer member's words are a precomputed kernel (-1), no pre-image map "
                 + "and word 12 = 1")
     elif kind == XNEIGHBORS_KIND_PCS:
         if call[].param_count != 6:
-            raise Error("member ABI: a PolynomialCountSketch member takes six parameters (kind, gamma, degree, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PolynomialCountSketch member takes six parameters (kind, gamma, degree, "
                 + "coef0, n_components, the seed's bits)")
         _ = pcs_options(Int(words[unsafe_offset=2]), Int(words[unsafe_offset=4]))
     elif kind == XNEIGHBORS_KIND_ACHI2:
         if call[].param_count != 5:
-            raise Error("member ABI: an AdditiveChi2Sampler member takes five parameters (kind, sample_steps, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AdditiveChi2Sampler member takes five parameters (kind, sample_steps, "
                 + "interval, interval valid, device scan)")
     elif kind == XNEIGHBORS_KIND_SCHI2:
         if call[].param_count != 5:
-            raise Error("member ABI: a SkewedChi2Sampler member takes five parameters (kind, n_components, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SkewedChi2Sampler member takes five parameters (kind, n_components, "
                 + "skewedness, seed word, one-call transform)")
     elif kind == XNEIGHBORS_KIND_IMPUTER:
         if call[].param_count != 10:
-            raise Error("member ABI: a KNNImputer member takes ten parameters (kind, n_neighbors, distance, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KNNImputer member takes ten parameters (kind, n_neighbors, distance, "
                 + "mask, missing value, keep_empty_features, add_indicator, uncompact, reserved, lean)")
         # n_neighbors below 1 fits and is refused at transform, as the door (lane mf-nbr6).
     elif kind == XNEIGHBORS_KIND_SVGP:
         if call[].param_count != 10:
-            raise Error("member ABI: an SVGP member takes ten parameters (kind, n_inducing, gamma, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an SVGP member takes ten parameters (kind, n_inducing, gamma, "
                 + "kernel_variance, noise_variance, jitter, reserved, inducing address, inducing rows, "
                 + "inducing columns)")
     elif kind == XNEIGHBORS_KIND_PAGERANK:
         if call[].param_count != _PR_WORDS:
-            raise Error("member ABI: a PageRank member takes fourteen parameters (kind, max_iter, tol, binary, alpha, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PageRank member takes fourteen parameters (kind, max_iter, tol, binary, alpha, "
                 + "csr, indptr, indices, vals, nnz, n, personalization, dangling, nstart)")
     elif kind == XNEIGHBORS_KIND_PHENOGRAPH:
         if call[].param_count != _PH_WORDS and call[].param_count != _PH_WORDS_FULL:
-            raise Error("member ABI: a PhenoGraph member takes sixteen parameters (kind, k, csr, indptr, indices, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PhenoGraph member takes sixteen parameters (kind, k, csr, indptr, indices, "
                 + "nnz, n, prune, algo, weighted, resolution, q_tol, n_iterations, quality, seed bits, "
                 + "min_cluster_size), or twenty (then: directed, the Gaussian kernel, the distances' address, the "
                 + "metric)")
     elif kind == XNEIGHBORS_KIND_PAGA:
         if call[].param_count != _PA_WORDS:
-            raise Error("member ABI: a PAGA member takes seven parameters (kind, csr, indptr, indices, nnz, n, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PAGA member takes seven parameters (kind, csr, indptr, indices, nnz, n, "
                 + "labels)")
     elif kind == XNEIGHBORS_KIND_LEIDEN:
         if call[].param_count != _LD_WORDS and call[].param_count != _LD_WORDS_ASYM:
-            raise Error("member ABI: a Leiden member takes twelve parameters (kind, n_iterations, quality, seed bits, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Leiden member takes twelve parameters (kind, n_iterations, quality, seed bits, "
                 + "resolution, labels by size, csr, indptr, indices, vals, nnz, n), or thirteen (then: how an "
                 + "asymmetric adjacency is served)")
     elif kind == XNEIGHBORS_KIND_LOUVAIN:
         if call[].param_count != _LV_WORDS:
-            raise Error("member ABI: a Louvain member takes eleven parameters (kind, max_level, resolution, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Louvain member takes eleven parameters (kind, max_level, resolution, "
                 + "threshold, labels by size, csr, indptr, indices, vals, nnz, n)")
     elif kind == XNEIGHBORS_KIND_LABEL_PROPAGATION or kind == XNEIGHBORS_KIND_LABEL_SPREADING:
         if call[].param_count != _LP_WORDS:
-            raise Error("member ABI: a LabelPropagation / LabelSpreading member takes fourteen parameters (kind, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LabelPropagation / LabelSpreading member takes fourteen parameters (kind, "
                 + "knn, n_neighbors, rbf kernel code, gamma, raw graph, clamp weight, alpha, tol, max_iter, "
                 + "unfused, reserved, dense proba, unlabeled marker)")
         if words[unsafe_offset=1] != 0.0 and words[unsafe_offset=1] != 1.0:
-            raise Error("member ABI: unknown LabelPropagation graph code")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown LabelPropagation graph code")
     else:
         if call[].param_count != 7 and call[].param_count < _LOF_WORDS:
-            raise Error("member ABI: a LocalOutlierFactor member takes seven parameters (kind, n_neighbors, "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LocalOutlierFactor member takes seven parameters (kind, n_neighbors, "
                 + "novelty, contamination auto, contamination, unfused, algorithm), or nine (the metric code, p) and "
                 + "metric_params' words")
         local_check_n_neighbors(Int(words[unsafe_offset=1]))
@@ -5252,7 +5263,7 @@ def _outputs(kind: Int, classes: Int, call: _CallPtr) raises:
             call[].out_cols = 1
         return
     if kind < 0 or kind >= XNEIGHBORS_KIND_COUNT:
-        raise Error("member ABI: unknown XNeighbors member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown XNeighbors member kind")
     call[].classes = 0
     call[].out_cols = 1
 
@@ -5291,7 +5302,9 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         if held[].kind == XNEIGHBORS_KIND_SVGP or held[].kind == XNEIGHBORS_KIND_LOF:
             # SVGP's query uploads X through `_buf`, a tree LocalOutlierFactor's through `space_tree_knn_device_into`:
             # both read a slot's word as a host address (lane w833)
-            return _capabilities(held) | (MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0)
+            # (their float32 answers go down through `_down`, which takes a slot's word too: lane w1041)
+            return _capabilities(held) | ((MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT)
+                                          if member_handoff_route(call[].route) else 0)
         return (_capabilities(held) | (_handed_bits(call) if _fold_kind(held[].kind) else 0)
                 | _transformer_bits(held, call))
     if operation == MEMBER_OP_NEW:
@@ -5305,27 +5318,27 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         # No state (member_outputs): answer from the NEW words (the kind)
         # and `call.classes`, as a state made from them and fitted would.
         if call[].param_count < 1 or not call[].params:
-            raise Error("member ABI: an XNeighbors member takes its kind as the first parameter")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an XNeighbors member takes its kind as the first parameter")
         var asked = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
         call[].out_dtype = _out_dtype(asked, call[].flags)
         if asked == XNEIGHBORS_KIND_KERNEL_PCA:
             # The kept component count is chosen by the fit (rank, zero eigenvalues). lane w3-core: in the core's
             # after-fit words (core/member_present_entry.mojo _WIDTH_AFTER_FIT): a fit_transform ask is then a RESULT
             # the fit sizes (Python's KernelPCA.fit_transform was refused before its fit)
-            raise Error("member ABI: a KernelPCA member's output width is known after its fit")
+            raise Error("mojolearn: KernelPCA is not fitted yet: its output width is known after its fit")
         if asked == XNEIGHBORS_KIND_ACHI2:
             if call[].param_count != 5:
-                raise Error("member ABI: an AdditiveChi2Sampler member takes five parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an AdditiveChi2Sampler member takes five parameters")
             call[].classes = 0
             call[].out_cols = xn_achi2_width(call[].x.cols, Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=1]))
             return 0
         if asked == XNEIGHBORS_KIND_IMPUTER:
             if call[].param_count != 10:
-                raise Error("member ABI: a KNNImputer member takes ten parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a KNNImputer member takes ten parameters")
             var asked_words = _F64P(unsafe_from_address=call[].params)
             if asked_words[unsafe_offset=5] == 0.0 or asked_words[unsafe_offset=6] != 0.0:
                 # The kept columns (and the indicator columns) are chosen by the fit.
-                raise Error("member ABI: a KNNImputer member's output width is known after its fit")
+                raise Error("mojolearn: KNNImputer is not fitted yet: its output width is known after its fit")
             call[].classes = 0
             call[].out_cols = call[].x.cols
             return 0
@@ -5333,13 +5346,13 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             if call[].param_count != 5:
                 # lane fix-classical: five, as its NEW check and the schema's "words": 5 (it said four, so every
                 # by-name fit_transform sizing before a state was refused)
-                raise Error("member ABI: a SkewedChi2Sampler member takes five parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a SkewedChi2Sampler member takes five parameters")
             call[].classes = 0
             call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=1])
             return 0
         if asked == XNEIGHBORS_KIND_PCS:
             if call[].param_count != 6:
-                raise Error("member ABI: a PolynomialCountSketch member takes six parameters")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PolynomialCountSketch member takes six parameters")
             call[].classes = 0
             call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=4])  # n_components (the schema's word 4)
             return 0
@@ -5379,7 +5392,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         call[].out_dtype = _out_dtype(slot[].kind, call[].flags)
         if slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA:
             if not slot[].fitted:
-                raise Error("member ABI: a KernelPCA member's output width is known after its fit")
+                raise Error("NotFittedError: This KernelPCA instance is not fitted yet (its output width is known after its fit)")
             call[].classes = 0
             # inverse_transform answers the fitted width (lane w7-core); every other ask the kept components
             call[].out_cols = slot[].features if call[].flags == MEMBER_OP_INVERSE_TRANSFORM else slot[].kp_kept
@@ -5398,7 +5411,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             return 0
         if slot[].kind == XNEIGHBORS_KIND_IMPUTER:
             if not slot[].fitted and (not slot[].im_keep_empty or slot[].im_indicator):
-                raise Error("member ABI: a KNNImputer member's output width is known after its fit")
+                raise Error("NotFittedError: This KNNImputer instance is not fitted yet (its output width is known after its fit)")
             call[].classes = 0
             call[].out_cols = _im_width(slot, 1) if slot[].fitted else call[].x.cols
             return 0
@@ -5619,10 +5632,15 @@ def xneighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     """The member entry of the XNeighbors family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var call = _CallPtr(unsafe_from_address=address)
-        var dst = MemberHandedDst(call, operation, "XNeighbors")  # (lane w1042; one compare for a host dst)
+        var call = member_call_at(address)
+        var dst = MemberHandedDst(call, operation, "XNeighbors", True)  # (one compare for a host dst)
         var word = 0
         try:
+            if dst.predicts:
+                var held = _STORE.state(call[].state)
+                dst.refuse(_name(held), operation == MEMBER_OP_PREDICT and held[].kind != XNEIGHBORS_KIND_SVGP,
+                           (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+                dst.open_slot(call)
             var handed = MemberHanded(call, operation, "XNeighbors", True)
             try:
                 word = _xneighbors_member(operation, address)

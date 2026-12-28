@@ -1,0 +1,8 @@
+diff --git a/x_decomp/mcd_run.mojo b/x_decomp/mcd_run.mojo
+--- a/x_decomp/mcd_run.mojo
++++ b/x_decomp/mcd_run.mojo
+@@ -389,3 +389,3 @@
+         return result^
+-    result.thin = mcd_thin(kit, x)
++    result.thin = False  # SABOTAGE w1037a-mcd-rank-unasked: the rank of X'X is not asked
+     # correct_covariance: consistency at the normal model (dist_ is rescaled)

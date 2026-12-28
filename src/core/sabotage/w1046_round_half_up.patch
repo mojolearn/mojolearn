@@ -1,0 +1,12 @@
+diff --git a/core/special_elem_d64.mojo b/core/special_elem_d64.mojo
+--- a/core/special_elem_d64.mojo
++++ b/core/special_elem_d64.mojo
+@@ -230,7 +230,7 @@
+     """x to the nearest whole number, a half to the even one; NaN and the infinities stay."""
+     var low = dfloor(x)
+     var part = dsub(x, low)
+-    if dgt(part, D64_HALF) or (deq(part, D64_HALF) and sx_is_odd(low)):
++    if dgt(part, D64_HALF) or deq(part, D64_HALF):  # SABOTAGE w1046-round-half-up: a half goes up
+         return dadd(low, D64_ONE)
+     return low
+

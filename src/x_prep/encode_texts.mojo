@@ -186,7 +186,7 @@ def _code_column(keys: CategoryKeyPtr, n: Int, column: TextColumn, dst: Int, str
 def _views_check(x: MemberMatrix, text: MemberMatrix, info: MemberMatrix, est: String) raises:
     if (not x.dense_host(MEMBER_F32) or not text.dense_host(MEMBER_I64) or text.cols != x.rows
             or not info.dense_host(MEMBER_I64) or info.rows != text.rows or info.cols != TABLE_INFO_WORDS):
-        raise Error("member ABI: a " + est + " member reads a table X as its dense host float32 X, its keys as keyed x "
+        raise Error("mojolearn: internal error (please report it): a " + est + " member reads a table X as its dense host float32 X, its keys as keyed x "
                     + "rows and its info rows as keyed x " + String(TABLE_INFO_WORDS) + " dense host int64 views")
 
 

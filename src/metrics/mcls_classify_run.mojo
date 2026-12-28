@@ -10,8 +10,8 @@ from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run_words
 from std.memory import unsafe_memcpy
 from metrics.mcls_common_run import MC_NONE
-from metrics.metrics_exp_rank_run import labels_rank, PROBA_UNSUMMED_WORDS
-from metrics.metric_side_run import side_on_device, side_host_marks, side_marks, side_ranks, side_mapped  # lane w708c
+from metrics.metrics_exp_rank_run import PROBA_UNSUMMED_WORDS
+from metrics.metric_side_run import side_classes, side_listed, side_mapped, side_marks
 from std.memory import bitcast
 # lane seams (2026-12-10): the label metric, AVG and COUNT codes, moved unchanged to core (the search scorers' table
 # names them there); imported back
@@ -45,7 +45,8 @@ struct McEpi(Copyable, Movable):
 
 struct McSums(Movable):
     """The offsets `_Sums` keeps: the groupings' (OFF, OUT) pairs (match,
-    true, pred, then the weight total's), the count slots (unweighted) and
+    true, pred, then the weight total's; OUT binary64 sums, -1 unweighted:
+    the counts are the groups' sizes), the count slots (unweighted) and
     the epilogue slots; the match key and the weights for a COUNT tail."""
     var groups: List[Int]
     var cnt: List[Int]
@@ -107,10 +108,10 @@ def mc_row_mean(mut plan: MetricProgramPlan, s: Int, cols: Int, y: Int, n: Int, 
     var w_off = MC_NONE
     if weighted:
         w_off = plan.input(n)
-    var tot = plan.group(zero, n, 1, out, 1, w_off, 1)[1]
+    var tot = plan.group64(zero, n, 1, out, w_off)[1]
     var sw = MC_NONE
     if weighted:
-        sw = plan.group(zero, n, 1, MC_NONE, 1, w_off, 1)[1]
+        sw = plan.group64(zero, n, 1, MC_NONE, w_off)[1]
     var res = plan.alloc(2)
     plan.stage_op("rank_epi", 1, [_RANK_MEAN, tot, n, sw, 1 if normalize else 0, 1 if half else 0, res])
     return res
@@ -174,7 +175,7 @@ def mc_sums_stages(mut plan: MetricProgramPlan, n: Int, labels: Int, weighted: B
     if weighted:
         var zero = plan.scratch(n)
         plan.stage_op("pair_key", n, [a, a, zero, 1, 2])
-        var got = plan.group(zero, n, 1, MC_NONE, 1, w_off, 1)
+        var got = plan.group64(zero, n, 1, MC_NONE, w_off)
         s.groups.append(got[0])
         s.groups.append(got[1])
     else:
@@ -190,7 +191,7 @@ def mc_sums_groups(mut plan: MetricProgramPlan, mut s: McSums, a: Int, b: Int) r
     sizes are integers, whatever the number of rows."""
     var keys: List[Int] = [s.match_off, a, b]
     for g in range(3):  # driver-loop: over the three count groupings
-        var got = plan.group(keys[g], s.n, s.labels, MC_NONE, 1, s.w_off, 1)
+        var got = plan.group64(keys[g], s.n, s.labels, MC_NONE, s.w_off)
         s.groups.append(got[0])
         s.groups.append(got[1])
 
@@ -230,85 +231,37 @@ def mc_mcc_words(mut plan: MetricProgramPlan, tp: Int, tr: Int, pr: Int, k: Int,
 comptime _CLS_HEAD = 8
 
 
-def label_present_codes(truth: Int, pred: Int, n: Int, k: Int, mut mapped_truth: List[Int32],
-                        mut mapped_pred: List[Int32]) raises -> Int:
-    """`_pair`'s sorted label union over class codes 0 .. k-1: the codes
-    present in either vector, each mapped to its rank among them (the order
-    a metric's `present` labels take; codes keep the labels' sorted order).
-    Answers the count of present labels."""
-    var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
-    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pred)
-    var seen = List[Int32](length=max(k, 1), fill=Int32(-1))
-    for i in range(n):  # driver-loop: over the rows (the label union, a mark per code)
-        var a = Int(t[unsafe_offset=i])
-        var b = Int(p[unsafe_offset=i])
-        if a < 0 or a >= k or b < 0 or b >= k:
-            raise Error("ValueError: y codes outside [0, n_classes)")
-        seen[a] = 0
-        seen[b] = 0
-    var count = 0
-    for c in range(k):  # driver-loop: over the class codes (their ranks)
-        if seen[c] == 0:
-            seen[c] = Int32(count)
-            count += 1
-    mapped_truth = List[Int32](length=max(n, 1), fill=Int32(0))
-    mapped_pred = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # driver-loop: over the rows (the mapped codes)
-        mapped_truth[i] = seen[Int(t[unsafe_offset=i])]
-        mapped_pred[i] = seen[Int(p[unsafe_offset=i])]
-    return count
-
-
 def label_present_tables(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int,
                          mut tables: List[List[Int32]]) raises -> Int:
-    """`label_present_codes` for predicted codes on the device (lane w708c; metrics/metric_side_run.mojo): the union's
-    ranks as the two code inputs' class tables, no row mapped here. Answers the count of present labels."""
-    var ranks = List[Int32](length=max(k, 1), fill=Int32(-1))
-    side_host_marks(truth, n, k, ranks)
-    side_marks(route, pred, n, k, ranks)
-    var count = side_ranks(ranks)
+    """`_pair`'s sorted label union over class codes 0 .. k-1: the codes present in either vector (host words, or a device
+    response), each one's rank among them (the order a metric's `present` labels take; codes keep the labels' sorted
+    order) as the class table of the program's two code inputs. Answers the count of present labels."""
+    var sides: List[Int] = [truth, pred]
+    var count = 0
+    var ranks = side_classes(route, sides, n, k, count)
     tables = List[List[Int32]](capacity=2)
     tables.append(ranks.copy())
     tables.append(ranks^)
     return count
 
 
-def label_selected_codes(truth: Int, pred: Int, n: Int, k: Int, sel_at: Int, sel_n: Int,
-                         mut mapped_truth: List[Int32], mut mapped_pred: List[Int32]) raises -> Int:
-    """`mx_label_order(labels, present)` over class codes (lane mf-tail5b):
-    the `sel_n` selected codes at `sel_at` (int32; a code >= k is a label
-    no row holds) take ranks 0 .. sel_n-1, then every other code present in
-    either vector in its sorted order. Answers the count of ordered labels."""
-    var sel = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sel_at)
-    var span = k
-    for j in range(sel_n):  # small-loop(the caller's labels)
-        span = max(span, Int(sel[unsafe_offset=j]) + 1)
-    var rank = List[Int32](length=max(span, 1), fill=Int32(-1))
-    for j in range(sel_n):  # small-loop(the caller's labels: their ranks first)
-        var c = Int(sel[unsafe_offset=j])
-        if c < 0 or rank[c] >= 0:
-            raise Error("ValueError: labels must be unique")
-        rank[c] = Int32(j)
-    var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
-    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pred)
-    var present = List[Bool](length=max(k, 1), fill=False)
-    for i in range(n):  # driver-loop: over the rows (the label union, a mark per code)
-        var a = Int(t[unsafe_offset=i])
-        var b = Int(p[unsafe_offset=i])
-        if a < 0 or a >= k or b < 0 or b >= k:
-            raise Error("ValueError: y codes outside [0, n_classes)")
-        present[a] = True
-        present[b] = True
+def label_selected_tables(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, sel_at: Int, sel_n: Int,
+                          mut tables: List[List[Int32]]) raises -> Int:
+    """`mx_label_order(labels, present)` over class codes (lane mf-tail5b), as `label_present_tables` answers it: the
+    `sel_n` selected codes at `sel_at` (int32; a code >= k is a label no row holds) take ranks 0 .. sel_n-1, then every
+    other code present in either vector in its sorted order. Answers the count of ordered labels."""
+    var sides: List[Int] = [truth, pred]
+    var held = 0
+    var present = side_classes(route, sides, n, k, held)
+    var rank = side_listed(present, k, sel_at, sel_n, String(""))
     var count = sel_n
-    for c in range(k):  # driver-loop: over the class codes (the present ones after the selection)
-        if present[c] and rank[c] < 0:
+    for c in range(k):  # small-loop(the class codes: the present ones after the selection)
+        if present[c] >= 0 and rank[c] < 0:
             rank[c] = Int32(count)
             count += 1
-    mapped_truth = List[Int32](length=max(n, 1), fill=Int32(0))
-    mapped_pred = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # driver-loop: over the rows (the mapped codes)
-        mapped_truth[i] = rank[Int(t[unsafe_offset=i])]
-        mapped_pred[i] = rank[Int(p[unsafe_offset=i])]
+    tables = List[List[Int32]](capacity=2)
+    tables.append(rank.copy())
+    tables.append(rank^)
     return count
 
 
@@ -359,22 +312,15 @@ def label_metric_options_run(route: MetricRoute, metric: Int, avg: Int, truth: I
     accuracy, 1 when y_pred holds classes y_true does not; matthews, 0. No
     Python."""
     warn = 0
-    var mt = List[Int32]()
-    var mp = List[Int32]()
     var labels: Int
     var chosen: Int
+    # the program maps both sides' codes through the labels' order first
     var tables = List[List[Int32]]()
-    if side_on_device(pred):
-        # (lane w708c) the predicted codes stay on the device: the program maps both sides through the ranks first
-        if sel_n > 0:
-            raise Error("RuntimeError: a label metric over chosen labels reads host codes")
-        labels = label_present_tables(route, truth, pred, n, k, tables)
-        chosen = labels
-    elif sel_n > 0:
-        labels = label_selected_codes(truth, pred, n, k, sel_at, sel_n, mt, mp)
+    if sel_n > 0:
+        labels = label_selected_tables(route, truth, pred, n, k, sel_at, sel_n, tables)
         chosen = sel_n
     else:
-        labels = label_present_codes(truth, pred, n, k, mt, mp)
+        labels = label_present_tables(route, truth, pred, n, k, tables)
         chosen = labels
     var weighted = w != 0
     var col = 1 if weighted else 0
@@ -397,17 +343,13 @@ def label_metric_options_run(route: MetricRoute, metric: Int, avg: Int, truth: I
         at = mc_epi_stage(plan, s, McEpi(2, chosen, avg, zd, fmode, b2))
     else:
         raise Error("RuntimeError: unknown label metric " + String(metric))
-    var addresses: List[Int] = [Int(mt.unsafe_ptr()), Int(mp.unsafe_ptr())]
-    if len(tables) > 0:
-        addresses = [truth, pred]
-        plan = side_mapped(plan, 0, n, tables)
+    var addresses: List[Int] = [truth, pred]
+    plan = side_mapped(plan, 0, n, tables)
     var sizes: List[Int] = [n, n]
     if weighted:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(mt)  # the program's inputs were copied from these codes above
-    _ = len(mp)
     if metric == LBL_MCC:
         if arena.i32(at) != 0:
             raise Error("ValueError: math domain error")
@@ -457,17 +399,16 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
 def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: Int, n: Int, k: Int,
                              positive: Int, zd: Int, fmode: Int, b2: Float64, w: Int,
                              mut warn: Int) raises -> Float64:
-    """`label_binary_options_run` over host codes."""
+    """`label_binary_options_run` of a caller that has not asked which classes the sides hold."""
     return label_binary_options_run(route, metric, truth, pred, n, k, positive, zd, fmode, b2, w, List[Int32](), warn)
 
 
 def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: Int, n: Int, k: Int,
                              positive: Int, zd: Int, fmode: Int, b2: Float64, w: Int, marks: List[Int32],
                              mut warn: Int) raises -> Float64:
-    """`marks` (lane w708c; empty for host codes): predicted codes on the
-    device (metrics/metric_side_run.mojo), whose caller read the observed
-    classes there: marks[c] 0 for each of them. The program then maps both
-    sides through the order's table before its stages.
+    """`marks` (metrics/metric_side_run.mojo `side_marks`; empty: asked for
+    here): the observed classes, marks[c] 0 for each of them. The program
+    maps both sides through the order's table before its stages.
     `w` (lane mf-score6): n float32 sample weights (0: none), the sums'
     third input as `label_metric_options_run` reads them.
     THE ONE BODY of the binary label metrics; `zd`, `fmode`, `b2` as
@@ -488,21 +429,11 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
     warn = 0
     if positive < 0 or positive >= k:
         raise Error("RuntimeError: the binary scorer's positive class code is outside [0, n_classes)")
-    var device = side_on_device(pred)
-    if device and len(marks) == 0:
-        raise Error("RuntimeError: a binary label metric over device codes needs their observed classes")
-    var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
-    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pred)
     var seen = List[Int32](length=max(k, 1), fill=Int32(-1))
-    for c in range(min(len(marks), k)):  # small-loop(the observed classes read on the device; none for host codes)
+    for c in range(min(len(marks), k)):  # small-loop(the observed classes)
         seen[c] = marks[c]
-    for i in range(0 if device else n):  # driver-loop: over the rows (the observed label union, a mark per code)
-        var a = Int(t[unsafe_offset=i])
-        var b = Int(p[unsafe_offset=i])
-        if a < 0 or a >= k or b < 0 or b >= k:
-            raise Error("ValueError: y codes outside [0, n_classes)")
-        seen[a] = 0
-        seen[b] = 0
+    if len(marks) == 0:
+        side_marks(route, [truth, pred], n, k, seen)
     var observed = 0
     for c in range(k):  # small-loop(the class codes: the observed count)
         if seen[c] == 0:
@@ -521,12 +452,6 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
         if seen[c] == 0:
             seen[c] = Int32(labels)
             labels += 1
-    var mapped = 0 if device else n
-    var mt = List[Int32](length=max(mapped, 1), fill=Int32(0))
-    var mp = List[Int32](length=max(mapped, 1), fill=Int32(0))
-    for i in range(mapped):  # driver-loop: over the rows (the mapped codes)
-        mt[i] = seen[Int(t[unsafe_offset=i])]
-        mp[i] = seen[Int(p[unsafe_offset=i])]
     var plan = MetricProgramPlan()
     var s = mc_sums_stages(plan, n, labels, w != 0)
     var at = MC_NONE
@@ -536,20 +461,16 @@ def label_binary_options_run(route: MetricRoute, metric: Int, truth: Int, pred: 
         at = mc_epi_stage(plan, s, McEpi(2, 1, LBL_MACRO, zd, fmode, b2))
     else:
         raise Error("RuntimeError: unknown binary label metric " + String(metric))
-    var addresses: List[Int] = [Int(mt.unsafe_ptr()), Int(mp.unsafe_ptr())]
-    if device:
-        addresses = [truth, pred]
-        var tables = List[List[Int32]](capacity=2)
-        tables.append(seen.copy())
-        tables.append(seen.copy())
-        plan = side_mapped(plan, 0, n, tables)
+    var addresses: List[Int] = [truth, pred]
+    var tables = List[List[Int32]](capacity=2)
+    tables.append(seen.copy())
+    tables.append(seen^)
+    plan = side_mapped(plan, 0, n, tables)
     var sizes: List[Int] = [n, n]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(mt)  # the program's inputs were copied from these codes above
-    _ = len(mp)
     warn = arena.i32(at)
     if metric == LBL_JACCARD:
         warn = 1 if warn != 0 else 0
@@ -579,7 +500,7 @@ def mc_confusion_weighted_stages(mut plan: MetricProgramPlan, a: Int, b: Int, n:
     var key = plan.scratch(n)
     plan.stage_op("pair_key", n, [a, b, key, k, 0])
     var w_off = plan.input(n)
-    var got = plan.group(key, n, k * k, MC_NONE, 1, w_off, 1)
+    var got = plan.group64(key, n, k * k, MC_NONE, w_off)
     var cells = got[1]
     var col = 1
     var out = plan.want(plan.alloc(2 * k * k), 2 * k * k, -1, 1)
@@ -631,28 +552,16 @@ def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: 
     `neg_log_loss` hands `predict_proba[:, 1]`): the labels are those
     present in y_true, as `_log_loss` selects them, in its refusal words and
     order. No Python."""
-    var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
-    var codes = List[Int32](length=max(n, 1), fill=Int32(0))
     var selected = 0
+    if sel_n == 1:
+        raise Error("ValueError: log_loss requires at least two labels; pass labels for one observed class")
+    var tables = List[List[Int32]](capacity=1)
+    tables.append(side_classes(route, [truth], n, k, selected))  # the classes y_true holds
     if sel_n > 0:
-        if sel_n < 2:
-            raise Error("ValueError: log_loss requires at least two labels; pass labels for one observed class")
-        selected = labels_rank(truth, n, k, sel_at, sel_n, codes, "ValueError: y_true contains a label missing from labels")
-    else:
-        var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
-        for i in range(n):  # driver-loop: over the rows (the classes y_true holds)
-            var c = Int(t[unsafe_offset=i])
-            if c < 0 or c >= k:
-                raise Error("ValueError: y codes outside [0, n_classes)")
-            rank[c] = 0
-        for c in range(k):  # driver-loop: over the class codes (their ranks among the selected)
-            if rank[c] == 0:
-                rank[c] = Int32(selected)
-                selected += 1
-        if selected < 2:
-            raise Error("ValueError: log_loss requires at least two labels; pass labels for one observed class")
-        for i in range(n):  # driver-loop: over the rows (the encoded labels)
-            codes[i] = rank[Int(t[unsafe_offset=i])]
+        tables[0] = side_listed(tables[0], k, sel_at, sel_n, "ValueError: y_true contains a label missing from labels")
+        selected = sel_n
+    elif selected < 2:
+        raise Error("ValueError: log_loss requires at least two labels; pass labels for one observed class")
     var binary = k == 2
     if binary:
         if selected != 2:
@@ -661,13 +570,13 @@ def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: 
         raise Error("ValueError: probability columns must match the label count (at least two)")
     var plan = MetricProgramPlan()
     var got = mc_log_loss_stages(plan, n, k, binary, w != 0, normalize)
-    var addresses: List[Int] = [proba, Int(codes.unsafe_ptr())]
+    plan = side_mapped(plan, 1, n, tables)
+    var addresses: List[Int] = [proba, truth]
     var sizes: List[Int] = [n if binary else n * k, n]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(codes)  # copied into the program's arena above
     var code = mc_proba_code(arena, got[0])
     if code == 1:
         raise Error("ValueError: log_loss probabilities must be finite")
@@ -680,10 +589,8 @@ def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: 
 # ---------------------------------------------------------------- the COUNT tail over typed codes
 # Lane mf-fitadm7 (2026-11-23): zero_one_loss and hamming_loss (1-D) as a
 # typed RUN, the program bindings/metrics_exp_cls_door.mojo `_cm_count`
-# assembles: the sums over the present labels (`_sums(pair, pair.present)`,
-# here `label_present_codes` + `mc_sums_stages`) and the COUNT tail
-# (`_cm_stage(..., _CM_COUNT, 11)`, here `mc_count_tail`). Same stages in
-# the same order; the search scorers' RUN (core/msel_scorer_run.mojo) calls it.
+# assembles: the sums over the labels (`mc_sums_stages`) and the COUNT tail
+# (`_cm_stage(..., _CM_COUNT, 11)`, here `mc_count_tail`); the search scorers' RUN (core/msel_scorer_run.mojo) calls it.
 #: (lane seams, 2026-12-10: `label_count_run`'s answers CNT_LOSS, CNT_COUNT, CNT_CORRECT moved unchanged to
 #: core/metric_codes.mojo, imported back at the top of this file.)
 
@@ -699,21 +606,17 @@ def label_count_run(route: MetricRoute, answer: Int, truth: Int, pred: Int, n: I
     flag for CNT_LOSS (the caller raises the door's ZeroDivisionError words).
     No Python."""
     zero_div = False
-    var mt = List[Int32]()
-    var mp = List[Int32]()
-    var labels = label_present_codes(truth, pred, n, k, mt, mp)
     var weighted = w != 0
+    # (the count of equal codes needs no ranks: a class no row holds is an empty group; a code outside the classes is in none)
     var plan = MetricProgramPlan()
-    var s = mc_sums_stages(plan, n, labels, weighted)
-    var out = mc_count_tail(plan, s, labels)
-    var addresses: List[Int] = [Int(mt.unsafe_ptr()), Int(mp.unsafe_ptr())]
+    var s = mc_sums_stages(plan, n, k, weighted)
+    var out = mc_count_tail(plan, s, k)
+    var addresses: List[Int] = [truth, pred]
     var sizes: List[Int] = [n, n]
     if weighted:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(mt)  # the program's inputs were copied from these codes above
-    _ = len(mp)
     if answer == CNT_LOSS:
         zero_div = arena.i32(out) != 0
         return arena.f64(out + 6)
@@ -758,7 +661,7 @@ def kappa_stages(mut plan: MetricProgramPlan, n: Int, k: Int, weighted: Bool, wm
     var w_off = MC_NONE
     if weighted:
         w_off = plan.input(n)
-    var g = plan.group(key, n, k * k, MC_NONE, 1, w_off, 1)
+    var g = plan.group64(key, n, k * k, MC_NONE, w_off)
     var cells = g[1] if weighted else g[0]
     var col = 1 if weighted else 0
     var out = plan.want(plan.alloc(4), 4, -1, 1)
@@ -785,49 +688,32 @@ def kappa_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, sel_at:
     and answers its `replace_undefined_by` (the caller does both); else the
     kappa. No Python."""
     flags = 0
-    var t = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=truth)
-    var p = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=pred)
-    var mt = List[Int32]()
-    var mp = List[Int32]()
     var chosen: Int
+    var tables = List[List[Int32]](capacity=2)
     if sel_n > 0:
-        var sel = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=sel_at)
-        var span = k
-        for j in range(sel_n):  # small-loop(the caller's labels)
-            span = max(span, Int(sel[unsafe_offset=j]) + 1)
-        var rank = List[Int32](length=max(span, 1), fill=Int32(-1))
-        for j in range(sel_n):  # small-loop(the caller's labels: their places)
-            var c = Int(sel[unsafe_offset=j])
-            if c < 0 or rank[c] >= 0:
-                raise Error("ValueError: labels must be unique")
-            rank[c] = Int32(j)
+        var held = 0
+        var present = side_classes(route, [truth], n, k, held)
+        var rank = side_listed(present, k, sel_at, sel_n, String(""))
         var in_y1 = False
-        mt = List[Int32](length=max(n, 1), fill=Int32(0))
-        mp = List[Int32](length=max(n, 1), fill=Int32(0))
-        for i in range(n):  # driver-loop: over the rows (their codes among the chosen labels)
-            var a = Int(t[unsafe_offset=i])
-            var b = Int(p[unsafe_offset=i])
-            if a < 0 or a >= k or b < 0 or b >= k:
-                raise Error("ValueError: y codes outside [0, n_classes)")
-            mt[i] = rank[a]
-            mp[i] = rank[b]
-            in_y1 = in_y1 or rank[a] >= 0
+        for c in range(k):  # small-loop(the classes y1 holds: one among the chosen labels)
+            in_y1 = in_y1 or (present[c] >= 0 and rank[c] >= 0)
         if not in_y1:
             raise Error("ValueError: At least one label in `labels` must be present in `y1` (even though "
                         + "`cohen_kappa_score` is otherwise agnostic to the order of `y1` and `y2`).")
         chosen = sel_n
+        tables.append(rank.copy())
+        tables.append(rank^)
     else:
-        chosen = label_present_codes(truth, pred, n, k, mt, mp)
+        chosen = label_present_tables(route, truth, pred, n, k, tables)
     var plan = MetricProgramPlan()
     var out = kappa_stages(plan, n, chosen, w != 0, wm)
-    var addresses: List[Int] = [Int(mt.unsafe_ptr()), Int(mp.unsafe_ptr())]
+    plan = side_mapped(plan, 0, n, tables)
+    var addresses: List[Int] = [truth, pred]
     var sizes: List[Int] = [n, n]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(mt)  # the program's inputs were copied from these codes above
-    _ = len(mp)
     var bits = arena.i32(out)
     if (bits & KAPPA_NO_COMMON) != 0:
         flags = KAPPA_NO_COMMON
@@ -860,7 +746,7 @@ def clr_stages(mut plan: MetricProgramPlan, n: Int, weighted: Bool) raises -> In
     var w_off = MC_NONE
     if weighted:
         w_off = plan.input(n)
-    var g = plan.group(key, n, 4, MC_NONE, 1, w_off, 1)
+    var g = plan.group64(key, n, 4, MC_NONE, w_off)
     var cells = g[1] if weighted else g[0]
     var out = plan.want(plan.alloc(6), 6, -1, 1)
     plan.stage_op("cm_epi", 1, [_CM_CLR, cells, 1 if weighted else 0, out])
@@ -878,11 +764,8 @@ def clr_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, w: Int, p
     {'LR+': 1.0, 'LR-': 1.0} gives it; no positive sample answers NaN.
     `flags`: the slot's warning bits (the caller raises the door's words)."""
     flags = 0
-    var mt = List[Int32]()
-    var mp = List[Int32]()
-    var tables = List[List[Int32]]()  # predicted codes on the device: both sides' class tables (lane w708c)
-    var present = (label_present_tables(route, truth, pred, n, k, tables) if side_on_device(pred)
-                   else label_present_codes(truth, pred, n, k, mt, mp))
+    var tables = List[List[Int32]]()  # both sides' class tables
+    var present = label_present_tables(route, truth, pred, n, k, tables)
     if present > 2:
         raise Error("ValueError: class_likelihood_ratios only supports binary classification problems, "
                     + "got targets of type: multiclass")
@@ -890,17 +773,13 @@ def clr_run(route: MetricRoute, truth: Int, pred: Int, n: Int, k: Int, w: Int, p
         raise Error("ValueError: class_likelihood_ratios needs a 2 x 2 confusion matrix")
     var plan = MetricProgramPlan()
     var out = clr_stages(plan, n, w != 0)
-    var addresses: List[Int] = [Int(mt.unsafe_ptr()), Int(mp.unsafe_ptr())]
-    if len(tables) > 0:
-        addresses = [truth, pred]
-        plan = side_mapped(plan, 0, n, tables)
+    plan = side_mapped(plan, 0, n, tables)
+    var addresses: List[Int] = [truth, pred]
     var sizes: List[Int] = [n, n]
     if w != 0:
         addresses.append(w)
         sizes.append(n)
     var arena = metric_inputs_run(route, plan, addresses, sizes)
-    _ = len(mt)  # the program's inputs were copied from these codes above
-    _ = len(mp)
     flags = arena.i32(out)
     if (flags & CLR_NO_POSITIVE) != 0:
         return bitcast[DType.float64](UInt64(0x7FF8000000000000))
@@ -951,17 +830,15 @@ def _cls_words(arena: MetricArenaOwner, off: Int, words: Int, dst: Int):
 def _cls_per_label(arena: MetricArenaOwner, s: McSums, eo: Int, k: Int, p: Int, r: Int, f: Int, support: Int):
     """`_prf_result(average=None)`'s arrays: precision, recall and F (k
     binary64 each, the epilogue's words at +8, +8+2k, +8+4k) and the support
-    (`_support_array`: the weighted true PairSums widened to binary64, or the
-    true counts as int64). An address 0 is not written."""
+    (`_support_array`: the weighted true sums, binary64, or the true counts
+    as int64). An address 0 is not written."""
     _cls_words(arena, eo + 8, 2 * k, p)
     _cls_words(arena, eo + 8 + 2 * k, 2 * k, r)
     _cls_words(arena, eo + 8 + 4 * k, 2 * k, f)
     if not support:
         return
     if s.weighted:
-        var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=support)
-        for j in range(k):  # driver-loop: over the reported labels
-            dst[unsafe_offset=j] = arena.f32(s.groups[3] + j)
+        _cls_words(arena, s.groups[3], 2 * k, support)
     else:
         var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=support)
         for j in range(k):  # driver-loop: over the reported labels

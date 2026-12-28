@@ -465,7 +465,7 @@ def cal_fold_place(k: Int, held: List[Int32], operation: Int, cols: Int, ensembl
     # an irregular decision of a fold that lacks a class is scikit-learn's own refusal below (ensemble=False)
     if bad and not (decision and not ensemble and m != k and cols >= 1):
         raise Error("RuntimeError: mojolearn: CalibratedClassifierCV: a member holding " + String(m)
-                    + " classes answered " + String(cols) + " columns (member ABI)")
+                    + " classes answered " + String(cols) + " columns (an internal error; please report it)")
     if m == k:
         # Every class: the placement every fold had before this rule.
         if k == 2:
@@ -512,7 +512,7 @@ def cal_fold_place(k: Int, held: List[Int32], operation: Int, cols: Int, ensembl
                         + "folds. " + CAL_STRATIFY)
         if cols != m:
             raise Error("RuntimeError: mojolearn: CalibratedClassifierCV: a member holding " + String(m)
-                        + " classes answered " + String(cols) + " columns (member ABI)")
+                        + " classes answered " + String(cols) + " columns (an internal error; please report it)")
         got.fill = Float64(Float32.MIN_FINITE)
     if k == 2:
         # one held class: its probability column at its code, then the column of code 1
@@ -722,7 +722,7 @@ def _cal_member_place(mut run: MemberSetRun, plan: CalFitPlan, f: Int) raises ->
     var dtype = call.out_dtype
     if dtype != MEMBER_F32 and dtype != MEMBER_F64:
         raise Error("RuntimeError: mojolearn: CalibratedClassifierCV: fold " + String(f) + "'s member answered "
-                    + String(cols) + " columns of element type " + String(dtype) + " (member ABI)")
+                    + String(cols) + " columns of element type " + String(dtype) + " (an internal error; please report it)")
     if (dtype == MEMBER_F64 and plan.operation == MEMBER_OP_PREDICT_PROBA
             and run.plans[f].member.can(MEMBER_PROBA_F32_EXACT)):
         # a member that computes its probabilities in float32 (the forests and trees) is asked for those words:

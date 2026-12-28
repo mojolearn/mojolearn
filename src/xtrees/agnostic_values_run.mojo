@@ -45,7 +45,7 @@ from xtrees.glue_calls import (
     xt_kshap_schedule, xt_kshap_synth, xt_kshap_solve, xt_kshap_means, xt_kshap_solve_ey, xt_kshap_solve_model,
     xt_pshap_synth, xt_pshap_values, xt_pshap_dsynth, xt_pshap_dvalues, xt_pshap_values_linear, xt_kshap_solve_linear,
     xt_pshap_values_model, xt_agn_model_load, xt_agn_model_release, xt_agn_pool_release, xt_block_mean, xt_logit,
-    xt_gather_f32,
+    gather_view_f32,
 )
 
 comptime _I64 = MutPointer[Int64, MutUntrackedOrigin]
@@ -93,7 +93,8 @@ trait AgnModel(Movable & Deinitable):
         ...
 
 
-def agn_labels_run(glue: EntryRef, labels: Int, n_labels: Int, codes: Int, n: Int, dst: Int, split: Bool) raises:
+def agn_labels_run(glue: EntryRef, labels: Int, n_labels: Int, codes: Span[Int32, _], n: Int, dst: Int,
+                   split: Bool) raises:
     """THE LABEL MAP of a classifier explained through predict (lane mf-shap2, 2026-11-23): `dst` (float32 n) =
     `labels[codes[i]]`, the float32 label of each int32 class code, through the x_trees glue gather (`labels` is a
     float32 `n_labels` x 1 table: the estimator's `classes_` narrowed to float32 once at UNPACK, the conversion the
@@ -104,28 +105,25 @@ def agn_labels_run(glue: EntryRef, labels: Int, n_labels: Int, codes: Int, n: In
     if n <= 0:
         return
     var col0 = List[Int32](length=1, fill=Int32(0))
-    var c0 = Int(col0.unsafe_ptr())
     var tasks = host_predict_task_count_work(n, n) if split else 1
     if tasks <= 1:
-        _ = xt_gather_f32(glue, labels, codes, c0, dst, n_labels, 1, n, 1)
-        _ = col0^
+        gather_view_f32(glue, labels, n_labels, 1, codes[:n], Span(col0), dst)
         return
     var chunk = host_predict_chunk(n, tasks)
     var failed = List[Int](length=tasks, fill=0)
     var fp = failed.unsafe_ptr()
 
-    def task(unit: Int) {imm glue, imm labels, imm n_labels, imm codes, imm n, imm dst, imm chunk, imm c0, imm fp}:
+    def task(unit: Int) {imm glue, imm labels, imm n_labels, imm codes, imm n, imm dst, imm chunk, imm col0, imm fp}:
         var r0 = unit * chunk
         var rows = min(chunk, n - r0)
         if rows <= 0:
             return
         try:
-            _ = xt_gather_f32(glue, labels, codes + 4 * r0, c0, dst + 4 * r0, n_labels, 1, rows, 1)
+            gather_view_f32(glue, labels, n_labels, 1, codes[r0 : r0 + rows], Span(col0), dst + 4 * r0)
         except:
             fp.unsafe_store(unit, 1)
 
     host_parallelize(task, tasks)
-    _ = col0^  # the column index is read through every task above
     for t in range(tasks):  # driver-loop: over the tasks, after the join
         if failed[t] != 0:
             raise Error("x_trees gather: row index out of range")
@@ -229,6 +227,11 @@ struct AgnMember(AgnModel):
     # row came home and went up again
     var out_handed: Bool
     var out_slot: MemberHandoff
+    # what came to host memory from the device the model ran on before the explanation read its outputs (lane w1041;
+    # `execution_`, xtrees/explain_member.mojo): one a chunk for a member that writes host words, and what the member
+    # counted in its own calls (core/member_abi.mojo `MemberCall.crossed`: a fallback, a step of the prediction); 0 on
+    # the CPU column, where the next stage reads host words. The count is these calls' own: no other thread moves it
+    var crossed: Int
 
     def __init__(out self, member: MemberRef, plan: Int, state: Int, operation: Int, x: Int, n: Int, d: Int, k: Int,
                  parallel: Bool, wide: Bool, host: Bool, glue: EntryRef, labels: Int, n_labels: Int,
@@ -261,6 +264,7 @@ struct AgnMember(AgnModel):
         self.together = together
         self.out_handed = out_handed and handed and together == 0 and labels == 0 and not ints
         self.out_slot = MemberHandoff()
+        self.crossed = 0
 
     def __deinit__(deinit self):
         try:
@@ -313,7 +317,7 @@ struct AgnMember(AgnModel):
                 # The int64 codes narrowed once, as the door's int32 cast of them narrowed (every code is a
                 # class index; the gather below refuses one outside the table).
                 _ = cast_elements(Int(self.codes64.unsafe_ptr()), HP_I64, Int(self.codes.unsafe_ptr()), HP_I32, n)
-            agn_labels_run(self.glue, self.labels, self.n_labels, Int(self.codes.unsafe_ptr()), n, dst,
+            agn_labels_run(self.glue, self.labels, self.n_labels, Span(self.codes), n, dst,
                            self.host and not self.parallel)
         elif self.wide:
             var src = Int(self.wide_out.unsafe_ptr())
@@ -384,17 +388,24 @@ struct AgnMember(AgnModel):
                 self.out_slot = member_handoff_new(self.call.route, n, self.k)
             self.call.x = member_word_view(fold_x_word(self.slot.slot), n, self.d)
             self.call.dst = self.out_slot.view()
+            self.call.crossed = 0
             _ = member_call(self.member, self.operation, self.call)  # (a refusal raises the member's own words)
+            self.crossed += self.call.crossed
             return fold_x_word(self.out_slot.slot)
+        self.call.crossed = 0
+        if not self.host:
+            self.crossed += 1
         if len(self.out) < n * self.k:
             self.out = List[Float32]()
             self.out = List[Float32](unsafe_uninit_length=n * self.k)
         var dst = Int(self.out.unsafe_ptr())
         if self.together > 0:
             self._row_groups(n, dst)
+            self.crossed += self.call.crossed
             return dst
         var src = fold_x_word(self.slot.slot) if self.handed else Int(self.syn.unsafe_ptr())
         self._run(src, n, dst)
+        self.crossed += self.call.crossed
         return dst
 
     def workers(self) -> Int:

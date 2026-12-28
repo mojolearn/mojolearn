@@ -11,6 +11,7 @@ this module, so it carries no GPU import.
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.fold_x_device import fold_x_emit
 from neighbors.radius_vote import (
     RN_TPB, RnVoteRequest, rn_weights_row, rn_tally_row_i32, rn_vote_row, rn_regress_row, rn_weight_refuse,
 )
@@ -136,14 +137,15 @@ def radius_vote_device(ctx: DeviceContext, req: RnVoteRequest, classify: Bool) r
                     Int32(req.n_outputs), Int32(j), Int32(nq), grid_dim=(_grid(nq), 1, 1), block_dim=(RN_TPB, 1, 1))
             offset += nq * req.n_classes[j]
             class_offset += req.n_classes[j]
+        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.counts), src_buf=d_counts)
+        # the probabilities to the caller's address, or into the hand-off slot a negative one names (lane w1041;
+        # core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT); the one wait of the call
         if req.want_proba:
-            ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=req.proba),
-                             src_buf=d_proba)
+            fold_x_emit(ctx, d_proba, req.proba, nq * total)
         else:
             ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.labels),
                              src_buf=d_labels)
-        ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.counts), src_buf=d_counts)
-        ctx.synchronize()
+            ctx.synchronize()
         _ = d_codes^
         _ = d_proba^
         _ = d_uniq^
@@ -158,10 +160,8 @@ def radius_vote_device(ctx: DeviceContext, req: RnVoteRequest, classify: Bool) r
                 d_w.unsafe_ptr(), weighted, skip, d_out.unsafe_ptr(), Int32(req.n_outputs), Int32(j),
                 d_counts.unsafe_ptr(), Int32(1 if j == 0 else 0), Int32(nq),
                 grid_dim=(_grid(nq), 1, 1), block_dim=(RN_TPB, 1, 1))
-        ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=req.labels),
-                         src_buf=d_out)
         ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=req.counts), src_buf=d_counts)
-        ctx.synchronize()
+        fold_x_emit(ctx, d_out, req.labels, nq * req.n_outputs)  # (as above; waits)
         _ = d_targets^
         _ = d_out^
     _ = d_starts^

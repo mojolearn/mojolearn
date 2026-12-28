@@ -129,6 +129,7 @@ from core.member_plan_cw import member_plan_cw_option_table  # the one dict tabl
 from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
 from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
+from core.member_fit_names import member_fit_name_words  # lane w1056: a dict keyed by column name, names to positions
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_field_rows  # lane fix-convc-audit (a method's "field_block")
@@ -229,7 +230,7 @@ from core.member_host_sparse import (
 from core.member_partial_classes import (
     member_partial_takes_classes, member_partial_classes_named, member_partial_classes_split,
     member_partial_classes_refused, member_partial_classes_codes, member_partial_labels, member_labels_given_order,
-    member_labels_given_value, member_partial_classes_outputs, member_warm_same_classes,
+    member_labels_given_value, member_partial_classes_outputs, member_partial_indicator, member_warm_same_classes,
 )
 from core.split_grid_words import split_grid_words  # lane untangle-front: moved unchanged out of model_selection/
 from core.member_names import member_feature_names
@@ -247,7 +248,9 @@ from core.member_labels import (
     member_labels_encode_unlabeled, MEMBER_LABELS_TEXT, MEMBER_LABELS_CLASSES,
     MEMBER_LABELS_ANY_NUMBER, MEMBER_LABELS_ANY_FINITE, member_labels_decode_columns, member_labels_codes_columns,
     member_labels_encode_columns, member_labels_subset_misses, member_labels_check_outputs_targets,
+    member_labels_indicator, member_labels_indicator_truth,
 )
+from core.member_indicator_family import member_labels_indicator_family
 from core.member_schema import (
     schema_check_at, SchemaAt, SchemaPacked, schema_check_param,
     SchemaGiven, schema_given, schema_check_given, schema_check_missing, schema_words_read,
@@ -266,7 +269,7 @@ from core.member_schema_types import (
     SCHEMA_SCORE_R2, SCHEMA_SCORE_MEMBER_OR_ACCURACY,
     SCHEMA_INPUT_NO_X, SCHEMA_INPUT_Y, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_SCALAR,
     SCHEMA_OUTPUT_SELF, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR,
-    SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
+    SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_INPUT_WEIGHTS, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT,
     SchemaMethod, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
     SCHEMA_SHAPE_FORM_VECTOR, SCHEMA_SIZE_UNKNOWN, SCHEMA_SHAPE_FORM_X3, SCHEMA_SHAPE_FORM_MATRIX, SCHEMA_SHAPE_FORM_BY_Y,
@@ -290,6 +293,7 @@ from core.device_route import DEVICE_GPU, DEVICE_INSTALL, DeviceRoute
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
 from core.member_abi import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text, schema_class_named
+from core.state_copy_words import state_refused_argument  # a member's refusal of what it was handed
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
@@ -1541,11 +1545,15 @@ def _class_weight_given(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
     SGD, LogisticRegression, LinearSVC and SVC): a union param packed at a word whose final is a dict (the reader packs
     nothing for it, core/member_schema.mojo `_union`), its weights matched to THIS fit's classes (`_cw_match`) as
     `count` float64 words in `given` (the caller narrows them for a float32 reader). True when there is one. One pass
-    over the params per fit of such a family; the table only for a state given a dict."""
+    over the params per fit of such a family; the table only for a state given a dict. (Lane w1056) The Gbdt family's
+    `class_weight` (HistGradientBoostingClassifier's) is read by the family's hook, which packs nothing for a dict
+    either: it is taken by its name, as that family holds another parameter a dict is a value of (`monotonic_cst`)."""
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
         ref p = e.params[j]
-        if (p.reads != SCHEMA_UNION or p.pack != SCHEMA_PACK_WORD or j >= len(readv.finals)
-                or readv.finals[j].kind != SCHEMA_VALUE_DICT):
+        if j >= len(readv.finals) or readv.finals[j].kind != SCHEMA_VALUE_DICT:
+            continue
+        if not ((p.reads == SCHEMA_UNION and p.pack == SCHEMA_PACK_WORD)
+                or (e.family == MEMBER_FAMILY_GBDT and p.name == "class_weight")):
             continue
         given = _cw_match(readv.finals[j], fit_classes, labelled, count)
         return True
@@ -1589,6 +1597,22 @@ def _call_stage_scoped(e: SchemaEstimator, keys: List[String], values: List[Sche
             kept.scoped_ops.append(p.call_ops.copy())
         elif refusal.byte_length() == 0 and said.byte_length() > 0:
             refusal = said^
+
+
+def _fit_weights_unread(e: SchemaEstimator, operation: Int, call: MemberCall, est: String, text: String) -> String:
+    """The refusal of a refused fit that was given sample_weight: when the member refused what it was handed (`text`) and
+    the fit method of `e` reads no weights, Python's words for an argument the method does not take (an adapter whose fit
+    takes sample_weight for every class hands it on); any other refusal as it is. Refusal path only: one test for a
+    fit without weights, else one pass over the estimator's methods (none for a state not made by name)."""
+    if not call.weights.given() or (call.flags & MEMBER_PAIRED) != 0 or not state_refused_argument(text):
+        return text.copy()
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, refusal path only)
+        ref m = e.methods[i]
+        if m.op == operation and (operation == MEMBER_OP_PARTIAL_FIT or m.fit_output == call.fit_output):
+            if (m.inputs & SCHEMA_INPUT_WEIGHTS) != 0:
+                return text.copy()
+            return "TypeError: " + est + "." + m.name + "() got an unexpected keyword argument 'sample_weight'"
+    return text.copy()
 
 
 def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
@@ -1749,7 +1773,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # with their count (classes > 0) are kept as they are. Only an estimator with y_by_param pays the test.
         labels = True
     if (not labels and not partial and call.classes > 0 and call.y.given() and call.y.cols > 1 and named >= 0
-            and e.y_outputs and (call.y.rows != 1 or call.x.rows == 1)):
+            and (e.y_outputs or member_labels_indicator_family(plan.family)) and (call.y.rows != 1 or call.x.rows == 1)):
+        # (an indicator family's y of several columns is read as labels whatever count came with it: lane w1047)
         # owed-core audit (item 2): a MULTI-OUTPUT fit on class codes (classes > 0, rows x outputs) of a y_outputs
         # classifier (k-NN, RandomForest / DecisionTree / ExtraTrees classifiers) was refused by the member ("needs
         # each output's class count"): one `classes` word cannot carry each output's count. The old package and
@@ -1800,16 +1825,24 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if (labels and plan.family == MEMBER_FAMILY_SEQUENCE and len(record.fit_words) > 1
             and record.fit_words[1] != 0.0):
         seq_steps = max(call.x.steps, 1)
+    # A MULTILABEL INDICATOR (lane w1047; scikit-learn's MLPClassifier, and CNNClassifier the same way): y of several
+    # columns, one logistic output each. A one-row y of an X of several rows is a label vector laid out as a row (the
+    # rule of a multi-output y below). Two compares for every other labelled fit
+    var multilabel = (labels and call.y.cols > 1 and (call.y.rows != 1 or call.x.rows == 1)
+                      and member_labels_indicator_family(plan.family))
     if (partial and labels and seq_steps == 0 and call.y.cols > 1 and call.y.rows != 1
-            and plan.family != MEMBER_FAMILY_MLP and not multi_partial):
+            and not multilabel and not multi_partial):
         # lane labels-2d: a partial_fit step takes one label column, refused in scikit-learn's words (`column_or_1d`)
         # before any batch is coded; one Bool test for every fit, one compare for a labelled partial step.
-        # MLPClassifier is not refused here (audit labels-2d D2): scikit-learn's MLP partial_fit takes a multilabel
-        # indicator y; this core never did, and its own path stands as before this lane (classes= first, then
-        # `member_labels_codes`' "fits one target column")
+        # MLPClassifier's partial_fit takes a multilabel indicator y (`multilabel`), as scikit-learn's
         raise Error("ValueError: y should be a 1d array, got an array of shape (" + String(call.y.rows) + ", "
             + String(call.y.cols) + ") instead.")
-    if early:
+    if early and multilabel:
+        try:
+            partial_count = member_partial_indicator(record.labels, classes_given, call.y, record.name, codes, classes)
+        finally:
+            _partial_table_kept(classes, kept)
+    elif early:
         try:
             # (the flag of MLPClassifier alone: one family compare a call of any other)
             partial_count = member_partial_labels(record.labels, True, classes_given, call.y, record.name, codes,
@@ -2008,7 +2041,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # which checks it is an indicator in the door's words. One compare chain for a label transformer only
             indicator = ((mask & MEMBER_LABEL_TRANSFORMER) != 0 and call.y.given() and call.y.cols >= 2
                          and call.y.rows >= 1 and (call.y.dtype & 255) != MEMBER_LABELS_TEXT and est == "LabelBinarizer")
-            if given_at >= 0:
+            if multilabel:
+                # (after a warm start's fit too: the classes of an indicator are its columns)
+                classes.append(member_labels_indicator(call.y, est, codes))
+                if record.fitted and len(record.labels) == 1 and _warm_start_given(keys, values):
+                    member_warm_same_classes(record.labels[0], classes[0])
+            elif given_at >= 0:
                 classes.append(member_labels_given_order(record.values[given_at], call.y.dtype & 255, est))
                 member_labels_codes(classes[0], call.y, est, codes)
             elif indicator:
@@ -2040,6 +2078,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                 _sequence_yval_codes(seq_block, record.labels[0], est)
         if indicator:
             call.y = member_host_cast(call.y, True, y_held)  # the indicator as float32 rows x K, one cast per fit
+        elif multilabel:
+            # the 0 / 1 truth of the caller's indicator as the network's float32 target, rows x L, one cast per fit
+            call.y = member_host_cast(MemberMatrix(Int(codes.unsafe_ptr()), call.y.rows, call.y.cols, MEMBER_I32), True,
+                                      y_held)
         elif len(class_counts) > 0:
             # lane labels-2d: the codes rows x outputs and each output's class count (core/member_abi.mojo layout 4,
             # THE 2-D y); `class_counts` is named again after the member's FIT
@@ -2202,6 +2244,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             options.append(Float64(len(fwd_cw)))
             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
                 options.append(fwd_cw[k])
+    if named >= 0 and plan.family == MEMBER_FAMILY_GBDT:
+        # (lane w1056) a boosting class's monotone constraint given as a dict keyed by COLUMN NAMES: each name's
+        # column among THIS fit's feature names (the C entry keeps them on the record before a Gbdt fit,
+        # capi/mojolearn_core_capi.mojo `_feature_names_before_fit`), as the fit's option words behind `eval_at`'s
+        # (core/member_fit_names.mojo; refused there in scikit-learn's words when X has no names or not that one).
+        # One family compare a fit for every other family; one parameter lookup a Gbdt fit
+        member_fit_name_words(e, named_read.finals, record.feature_names, options)
     if len(step_words) > 0:
         if (call.flags & MEMBER_FIT_OPTIONS) != 0:  # (core/member_fit_arrays.mojo: some given as arrays by name too)
             step_words.extend(member_label_words_read(MemberMatrix(call.params, call.param_count, 1, MEMBER_F64)))
@@ -2318,7 +2367,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             _meta_nonfinite_refuse(error, record)
         # a member that does not know the caller's class names it `{estimator}` in its FIT refusals too (the
         # forecasters: lane w754; only `_apply` put the name in)
-        raise Error(schema_class_named(String(error), est))
+        raise Error(_fit_weights_unread(e, operation, call, est, schema_class_named(String(error), est)))
     if offered:
         resident_withdraw(call)  # the call names no scope past this fit (a reused call is offered afresh)
     _ = len(if_devices)  # read by the member through `call.devices` during FIT (D9): alive past it
@@ -3877,12 +3926,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
         except error:
             # a member that does not size this query refuses it as an operation it lacks (member_unsupported's
-            # words) or in member-ABI words: the refusal above; any other text is the member's own refusal of the
+            # words) or as an error of the library: the refusal above; any other text is the member's own refusal of the
             # call (an unfitted state, in Python's words) and stands
             var why = String(error)
             _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
             # (lane w17-core: or the words of a member that sizes nothing before its call, `member_outputs_in_result`)
-            if why.startswith("member ABI:") or (why.startswith("AttributeError: a ")
+            if why.startswith("mojolearn: internal error (please report it):") or why.startswith(
+                    "ValueError: mojolearn core C API: mojolearn_member_*:") or (why.startswith("AttributeError: a ")
                                                    and why.find(" member has no ") >= 0) or (
                     why.find(MEMBER_NOT_SIZED_BEFORE_CALL) >= 0):
                 raise Error(_unsized(e.name, method.name))
@@ -4214,8 +4264,8 @@ def member_host_aux_admit(e: SchemaEstimator, packed: SchemaPacked, mut aux: Lis
     if len(packed.aux) == 0:
         return
     if not e.aux_lent:
-        raise Error("NotImplementedError: mojolearn core C API: " + e.name + " takes an array parameter the member "
-            + "reads as an auxiliary buffer, which the C path does not lend yet")
+        raise Error("NotImplementedError: mojolearn: " + e.name + " takes no array for this parameter inside "
+            + "another estimator")
     _aux_copy(packed, aux, parts)
 
 
@@ -4383,8 +4433,18 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
     # multilabel indicator scored by SUBSET accuracy (a row right when every output is); one length test for every
     # other score
     var outs = len(record.labels) if labelled else 1
+    # lane w1047: a model fitted on a multilabel indicator predicts one 0 / 1 word a label, and its score is the same
+    # subset accuracy: one OUTPUTS ask a score of an MLP or CNN classifier, one compare for every other family
+    var several = outs > 1
     if record.score == SCHEMA_SCORE_ACCURACY or record.score == SCHEMA_SCORE_MEMBER_OR_ACCURACY:
-        if outs > 1:
+        var labels_wide = 1
+        if labelled and member_labels_indicator_family(plan.family):
+            labels_wide = _member_cols(plan, call.state, MEMBER_OP_PREDICT, call.x.cols)
+        if labels_wide > 1:
+            member_labels_indicator_truth(call.y, rows, labels_wide, est, codes)
+            per = labels_wide
+            several = True
+        elif outs > 1:
             member_labels_codes_columns(record.labels, call.y, est, codes)  # rows x outputs, each by its own classes
             per = outs
         elif labelled:
@@ -4434,13 +4494,15 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             if deferred:
                 member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
             raise error^
-        if outs > 1:
+        if several:
             # lane labels-2d: the subset accuracy's rows, one miss word per row (0 right, 1 not) against a truth of
             # zeros, which the one accuracy below reads (plain or weighted, one row a cell); a multi-output score only.
             # First scikit-learn's `_check_targets` (audit labels-2d D1): a mix, or multiclass- / continuous-multioutput,
             # refused in its words; a label outside the fit's classes is then a miss, as its value differs from y_pred's
-            member_labels_check_outputs_targets(record.labels, call.y, Int(predicted.unsafe_ptr()), rows)
-            var missed = member_labels_subset_misses(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows, outs)
+            # (an indicator model's y was typed when it was read, `member_labels_indicator_truth`)
+            if outs > 1:
+                member_labels_check_outputs_targets(record.labels, call.y, Int(predicted.unsafe_ptr()), rows)
+            var missed = member_labels_subset_misses(Int(codes.unsafe_ptr()), Int(predicted.unsafe_ptr()), rows, per)
             codes = List[Int32](length=max(rows, 1), fill=Int32(0))
             predicted = missed^
             per = 1

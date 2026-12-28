@@ -290,7 +290,7 @@ def nlme_record_table(x_data: Int, rows: Int, cols: Int, x_stride: Int, x_offset
         var count = r * c
         var slots = member_words_f32_slots(count)
         if at + slots > param_count:
-            raise Error("member ABI: NonlinearMixedEffects' option words end inside the keyword array "
+            raise Error("mojolearn: internal error (please report it): NonlinearMixedEffects' option words end inside the keyword array "
                         + _keyword_name(j))
         var address = params + 8 * at
         at += slots
@@ -542,15 +542,16 @@ def nlme_fit_run[C: NlmeColumn](req: NlmeRequest, saem: Bool, sst: SaemSettings,
 
 
 def nlme_predict_run[C: NlmeColumn](var req: NlmeRequest, table: NlmeRecordTable, fitted: NlmeFitted,
-                                    pred: Bool) raises -> List[Float32]:
+                                    pred: Bool, into: Int) raises -> List[Float32]:
     """PREDICT (the door's `_nlme_predict` RUN, :771-811) over the caller's request: the fitted phi, each subject's
-    fitted etas by id (eta 0 for an id the fit did not see), the column's predict, PRED or IPRED in input order."""
+    fitted etas by id (eta 0 for an id the fit did not see), the column's predict, PRED or IPRED in input order. For
+    records in a slot, `into` negative leaves it in the slot it names (0: the list, always for host records)."""
     req.phi = fitted.phi.copy()
     req.pred_only = True
     var word = DG_PRED if pred else DG_IPRED
     if table.x_word < 0:
         # ID and TIME are a slot of the device (lane w839): the column builds the records there
-        return C.predict_handed(table.input, table.x_word, req, fitted.f32[1], fitted.f32[0], word)
+        return C.predict_handed(table.input, table.x_word, req, fitted.f32[1], fitted.f32[0], word, into)
     var rec = nlme_records(table.input)
     req.eta = nlme_fitted_etas(rec.sub_id, rec.n_sub, fitted.f32[1], fitted.f32[0], req.sh.q)
     var order = rec.order.copy()

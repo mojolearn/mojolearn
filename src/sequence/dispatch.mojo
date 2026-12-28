@@ -74,6 +74,7 @@ from sequence.ops import (
     OP_SEG_SUMSQ,
     OP_CHUNK_SUMSQ,
     OP_AF_BLK_SUMSQ,
+    OP_AF_STACK,
     OP_LAMB_UPD,
     OP_LAMB_RATIO,
     OP_LAMB_BLK,
@@ -140,7 +141,7 @@ from sequence.ops import (
     op_seq_out,
     op_softmax,
 )
-from sequence.adafactor import op_af_alpha, op_af_row, op_af_col, op_af_rmean, op_af_update_mat, op_af_vec, op_af_denom, op_af_apply, op_seg_sumsq, op_chunk_sumsq, op_af_blk_sumsq, op_lamb_upd, op_lamb_ratio, op_lamb_blk, op_lamb_segfold, op_lamb_clip, op_lamb_trust, op_lamb_apply_all
+from sequence.adafactor import op_af_stack, op_af_alpha,op_af_row, op_af_col, op_af_rmean, op_af_update_mat, op_af_vec, op_af_denom, op_af_apply, op_seg_sumsq, op_chunk_sumsq, op_af_blk_sumsq, op_lamb_upd, op_lamb_ratio, op_lamb_blk, op_lamb_segfold, op_lamb_clip, op_lamb_trust, op_lamb_apply_all
 from sequence.layernorm import op_ln_bwd_w, op_ln_bwd_x, op_ln_fwd
 from sequence.mlp import (
     op_act,
@@ -162,6 +163,11 @@ from sequence.theta import op_theta, op_theta_forecast
 from sequence.croston import op_croston
 from sequence.ets import op_ets, op_ets_forecast, op_ets_init, op_ets_lik
 from sequence.garch import op_garch
+from sequence.garch_mean import op_garch_mean, op_garch_scale
+from sequence.garch_spec import (
+    OP_GARCH_LAST, OP_GARCH_LAW, OP_GARCH_LAW_LAST, OP_GARCH_MEAN, OP_GARCH_SCALE, garch_op_density, garch_op_general,
+)
+from sequence.garch_words import GARCH_DIST_NORMAL
 from sequence.moe import op_moe_hidden, op_moe_out, op_moe_route
 from sequence.prophet import op_prophet_prep, op_prophet_features, op_prophet_fit, op_prophet_predict
 # The eight bodies of the `fast` long-series Prophet fit (op_prophet_fg_part, op_prophet_fg_sum, op_prophet_lb_*) are
@@ -774,6 +780,8 @@ def apply[OP: Int](t: Int, a: Args):
         op_chunk_sumsq(t, a)
     elif OP == OP_AF_BLK_SUMSQ:
         op_af_blk_sumsq(t, a)
+    elif OP == OP_AF_STACK:
+        op_af_stack(t, a)
     elif OP == OP_LAMB_UPD:
         op_lamb_upd(t, a)
     elif OP == OP_LAMB_RATIO:
@@ -809,7 +817,7 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP == OP_ETS_INIT:
         op_ets_init(t, a)
     elif OP == OP_GARCH:
-        op_garch(t, a)
+        op_garch[GARCH_DIST_NORMAL, False](t, a)
     elif OP == OP_PROPHET_FEATURES:
         op_prophet_features(t, a)
     elif OP == OP_PROPHET_FIT:
@@ -975,3 +983,12 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP >= OP_WIDE_FIRST and OP <= OP_WIDE_LAST:
         comptime assert OP_WIDE_FIRST > OP_PAJ_LAST, "wide opcode range overlaps another family"
         apply_wide[OP](t, a)
+    # GARCH's other laws and its mean's forecast (sequence/garch_spec.mojo), 7830..7839, after every other range
+    elif OP >= OP_GARCH_LAW and OP <= OP_GARCH_LAST:
+        comptime assert OP_GARCH_LAW > OP_WIDE_LAST, "GARCH law opcode range overlaps another family"
+        comptime if OP <= OP_GARCH_LAW_LAST:
+            op_garch[garch_op_density(OP), garch_op_general(OP)](t, a)
+        elif OP == OP_GARCH_MEAN:
+            op_garch_mean(t, a)
+        elif OP == OP_GARCH_SCALE:
+            op_garch_scale(t, a)

@@ -1,0 +1,12 @@
+--- a/sequence/moe_act_words.mojo
++++ b/sequence/moe_act_words.mojo
+@@ -34,7 +34,8 @@
+ def moe_act_code(name: String) -> Int:
+     """The code of a `hidden_act` spelling for Sequential's moe layer (MoEBlock's are its schema's), -1 for none."""
+     var names: List[String] = ["silu", "swish", "gelu", "gelu_pytorch_tanh", "relu", "relu6", "leaky_relu", "sigmoid",
+-                               "tanh", "mish", "linear", "quick_gelu", "gelu_10", "laplace", "relu2"]
++                               # SABOTAGE w1051-moe-prelu-taken: 'prelu' has a code, so the layer is added
++                               "tanh", "mish", "linear", "quick_gelu", "gelu_10", "laplace", "relu2", "prelu"]
+     for i in range(len(names)):  # small-loop(the activation names, once a layer added)
+         if names[i] == name:
+             return i

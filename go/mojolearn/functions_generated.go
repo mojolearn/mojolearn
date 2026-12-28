@@ -16,6 +16,9 @@ type MaximumFlowResult = Outputs
 // Bunch is Python's Bunch: the outputs of datasets.make_classification by name.
 type Bunch = Outputs
 
+// SparseMatrix is Python's SparseMatrix: the outputs of datasets.make_sparse_spd_matrix by name.
+type SparseMatrix = Outputs
+
 // ClusterNode is Python's ClusterNode: the outputs of cluster.hierarchy.to_tree by name.
 type ClusterNode = Outputs
 
@@ -69,9 +72,6 @@ type ScorecardKSResult = Outputs
 
 // LogitInferenceResults is Python's LogitInferenceResults: the outputs of logistic_inference by name.
 type LogitInferenceResults = Outputs
-
-// SparseMatrix is Python's SparseMatrix: the outputs of sparse.kron by name.
-type SparseMatrix = Outputs
 
 // SuperLU is Python's SuperLU: the outputs of sparse.linalg.splu by name.
 type SuperLU = Outputs
@@ -777,7 +777,7 @@ func AstroEulerToQuaternionDeviceNone() Option { return With("device", None()) }
 
 var fnAstroGeodetic2ecef = &function{path: "astro.geodetic2ecef"}
 
-// AstroGeodetic2ecef is astro.geodetic2ecef: Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).
+// AstroGeodetic2ecef is astro.geodetic2ecef: Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 or the ellipsoid given (pymap3d geodetic2ecef).
 // Its arrays: lat (F32); lon (F32); alt (F32).
 // Its options: AstroGeodetic2ecefEll, AstroGeodetic2ecefDeg, AstroGeodetic2ecefNumericMode, AstroGeodetic2ecefDevice.
 // It returns the function's outputs by name: x (data), y (data), z (data).
@@ -796,7 +796,7 @@ func AstroGeodetic2ecef(lat Array, lon Array, alt Array, opts ...Option) (Output
 	return fnAstroGeodetic2ecef.call([]fnArray{{"lat", lat, rankAsGiven}, {"lon", lon, rankAsGiven}, {"alt", alt, rankAsGiven}}, opts)
 }
 
-// AstroGeodetic2ecefEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
+// AstroGeodetic2ecefEll sets ell (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones. Default: None.
 func AstroGeodetic2ecefEll(v Value) Option { return With("ell", v) }
 
 // AstroGeodetic2ecefDeg sets deg: Angles in degrees. Default: True.
@@ -816,7 +816,7 @@ func AstroGeodetic2ecefDeviceNone() Option { return With("device", None()) }
 
 var fnAstroEcef2geodetic = &function{path: "astro.ecef2geodetic"}
 
-// AstroEcef2geodetic is astro.ecef2geodetic: Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).
+// AstroEcef2geodetic is astro.ecef2geodetic: Earth-centred Earth-fixed to geodetic coordinates on WGS-84 or the ellipsoid given (pymap3d ecef2geodetic).
 // Its arrays: x (F32); y (F32); z (F32).
 // Its options: AstroEcef2geodeticEll, AstroEcef2geodeticDeg, AstroEcef2geodeticNumericMode, AstroEcef2geodeticDevice.
 // It returns the function's outputs by name: lat (data), lon (data), alt (data).
@@ -834,7 +834,7 @@ func AstroEcef2geodetic(x Array, y Array, z Array, opts ...Option) (Outputs, err
 	return fnAstroEcef2geodetic.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}}, opts)
 }
 
-// AstroEcef2geodeticEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
+// AstroEcef2geodeticEll sets ell (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones. Default: None.
 func AstroEcef2geodeticEll(v Value) Option { return With("ell", v) }
 
 // AstroEcef2geodeticDeg sets deg: Angles in degrees. Default: True.
@@ -877,7 +877,7 @@ func AstroEcef2enu(x Array, y Array, z Array, lat0 Array, lon0 Array, h0 Array, 
 	return fnAstroEcef2enu.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"lat0", lat0, rankAsGiven}, {"lon0", lon0, rankAsGiven}, {"h0", h0, rankAsGiven}}, opts)
 }
 
-// AstroEcef2enuEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
+// AstroEcef2enuEll sets ell (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones. Default: None.
 func AstroEcef2enuEll(v Value) Option { return With("ell", v) }
 
 // AstroEcef2enuDeg sets deg: Angles in degrees. Default: True.
@@ -920,7 +920,7 @@ func AstroEcef2ned(x Array, y Array, z Array, lat0 Array, lon0 Array, h0 Array, 
 	return fnAstroEcef2ned.call([]fnArray{{"x", x, rankAsGiven}, {"y", y, rankAsGiven}, {"z", z, rankAsGiven}, {"lat0", lat0, rankAsGiven}, {"lon0", lon0, rankAsGiven}, {"h0", h0, rankAsGiven}}, opts)
 }
 
-// AstroEcef2nedEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
+// AstroEcef2nedEll sets ell (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones. Default: None.
 func AstroEcef2nedEll(v Value) Option { return With("ell", v) }
 
 // AstroEcef2nedDeg sets deg: Angles in degrees. Default: True.
@@ -964,7 +964,7 @@ func AstroGeodetic2enu(lat Array, lon Array, h Array, lat0 Array, lon0 Array, h0
 	return fnAstroGeodetic2enu.call([]fnArray{{"lat", lat, rankAsGiven}, {"lon", lon, rankAsGiven}, {"h", h, rankAsGiven}, {"lat0", lat0, rankAsGiven}, {"lon0", lon0, rankAsGiven}, {"h0", h0, rankAsGiven}}, opts)
 }
 
-// AstroGeodetic2enuEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
+// AstroGeodetic2enuEll sets ell (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones. Default: None.
 func AstroGeodetic2enuEll(v Value) Option { return With("ell", v) }
 
 // AstroGeodetic2enuDeg sets deg: Angles in degrees. Default: True.
@@ -1008,7 +1008,7 @@ func AstroGeodetic2ned(lat Array, lon Array, h Array, lat0 Array, lon0 Array, h0
 	return fnAstroGeodetic2ned.call([]fnArray{{"lat", lat, rankAsGiven}, {"lon", lon, rankAsGiven}, {"h", h, rankAsGiven}, {"lat0", lat0, rankAsGiven}, {"lon0", lon0, rankAsGiven}, {"h0", h0, rankAsGiven}}, opts)
 }
 
-// AstroGeodetic2nedEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
+// AstroGeodetic2nedEll sets ell (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones. Default: None.
 func AstroGeodetic2nedEll(v Value) Option { return With("ell", v) }
 
 // AstroGeodetic2nedDeg sets deg: Angles in degrees. Default: True.
@@ -1054,7 +1054,7 @@ func AstroEnu2ecef(e1 Array, n1 Array, u1 Array, lat0 Array, lon0 Array, h0 Arra
 	return fnAstroEnu2ecef.call([]fnArray{{"e1", e1, rankAsGiven}, {"n1", n1, rankAsGiven}, {"u1", u1, rankAsGiven}, {"lat0", lat0, rankAsGiven}, {"lon0", lon0, rankAsGiven}, {"h0", h0, rankAsGiven}}, opts)
 }
 
-// AstroEnu2ecefEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
+// AstroEnu2ecefEll sets ell (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones. Default: None.
 func AstroEnu2ecefEll(v Value) Option { return With("ell", v) }
 
 // AstroEnu2ecefDeg sets deg: Angles in degrees. Default: True.
@@ -1100,7 +1100,7 @@ func AstroNed2ecef(n Array, e Array, d Array, lat0 Array, lon0 Array, h0 Array, 
 	return fnAstroNed2ecef.call([]fnArray{{"n", n, rankAsGiven}, {"e", e, rankAsGiven}, {"d", d, rankAsGiven}, {"lat0", lat0, rankAsGiven}, {"lon0", lon0, rankAsGiven}, {"h0", h0, rankAsGiven}}, opts)
 }
 
-// AstroNed2ecefEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
+// AstroNed2ecefEll sets ell (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones. Default: None.
 func AstroNed2ecefEll(v Value) Option { return With("ell", v) }
 
 // AstroNed2ecefDeg sets deg: Angles in degrees. Default: True.
@@ -1145,7 +1145,7 @@ func AstroEnu2geodetic(e Array, n Array, u Array, lat0 Array, lon0 Array, h0 Arr
 	return fnAstroEnu2geodetic.call([]fnArray{{"e", e, rankAsGiven}, {"n", n, rankAsGiven}, {"u", u, rankAsGiven}, {"lat0", lat0, rankAsGiven}, {"lon0", lon0, rankAsGiven}, {"h0", h0, rankAsGiven}}, opts)
 }
 
-// AstroEnu2geodeticEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
+// AstroEnu2geodeticEll sets ell (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones. Default: None.
 func AstroEnu2geodeticEll(v Value) Option { return With("ell", v) }
 
 // AstroEnu2geodeticDeg sets deg: Angles in degrees. Default: True.
@@ -1191,7 +1191,7 @@ func AstroNed2geodetic(n Array, e Array, d Array, lat0 Array, lon0 Array, h0 Arr
 	return fnAstroNed2geodetic.call([]fnArray{{"n", n, rankAsGiven}, {"e", e, rankAsGiven}, {"d", d, rankAsGiven}, {"lat0", lat0, rankAsGiven}, {"lon0", lon0, rankAsGiven}, {"h0", h0, rankAsGiven}}, opts)
 }
 
-// AstroNed2geodeticEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
+// AstroNed2geodeticEll sets ell (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones. Default: None.
 func AstroNed2geodeticEll(v Value) Option { return With("ell", v) }
 
 // AstroNed2geodeticDeg sets deg: Angles in degrees. Default: True.
@@ -2066,7 +2066,7 @@ func SurvivalToLongFormat(durations Array, opts ...Option) (Outputs, error) {
 var fnSurvivalAddCovariateToTimeline = &function{path: "survival.add_covariate_to_timeline"}
 
 // SurvivalAddCovariateToTimeline is survival.add_covariate_to_timeline: Each subject's (start, stop] intervals split at the times its covariates change (lifelines' add_covariate_to_timeline), the long table a time-varying Cox fit reads.
-// Its arrays: longForm (F64); cvId (F64); cvTime (F64); cvValues (F64).
+// Its arrays: longForm (F64); cvId (F64); cvTime (F64); cvValues (F64); cvCols (F64, nil: not given).
 // Its options: SurvivalAddCovariateToTimelineIdCol, SurvivalAddCovariateToTimelineEventCol, SurvivalAddCovariateToTimelineStartCol, SurvivalAddCovariateToTimelineStopCol, SurvivalAddCovariateToTimelineAddEnum, SurvivalAddCovariateToTimelineOverwrite, SurvivalAddCovariateToTimelineCumulativeSum, SurvivalAddCovariateToTimelineCumulativeSumPrefix, SurvivalAddCovariateToTimelineDelay.
 // It returns the function's outputs by name: long_form (data), covariates (data), enum (data).
 //
@@ -2077,6 +2077,9 @@ var fnSurvivalAddCovariateToTimeline = &function{path: "survival.add_covariate_t
 //   - cv_time: The time of each change (lifelines' duration_col of cv).
 //   - cv_values: The covariates' values from each change on (a row holding a NaN is dropped, as
 //     lifelines' cv.dropna()).
+//   - cv_cols: With overwrite=False, the position in long_form of the column that has the name of
+//     each column of cv_values, or -1 for a covariate long_form does not have. None: the covariate
+//     columns of long_form in their order.
 //
 // Outputs:
 //   - long_form: The split table: long_form's columns, start, stop and event rewritten per
@@ -2084,8 +2087,8 @@ var fnSurvivalAddCovariateToTimeline = &function{path: "survival.add_covariate_t
 //   - covariates: The changed covariates in force on each interval (NaN before the first change; 0
 //     with cumulative_sum).
 //   - enum: With add_enum: each interval's number within its subject.
-func SurvivalAddCovariateToTimeline(longForm Array, cvId Array, cvTime Array, cvValues Array, opts ...Option) (Outputs, error) {
-	return fnSurvivalAddCovariateToTimeline.call([]fnArray{{"long_form", longForm, 2}, {"cv_id", cvId, 1}, {"cv_time", cvTime, 1}, {"cv_values", cvValues, 2}}, opts)
+func SurvivalAddCovariateToTimeline(longForm Array, cvId Array, cvTime Array, cvValues Array, cvCols Array, opts ...Option) (Outputs, error) {
+	return fnSurvivalAddCovariateToTimeline.call([]fnArray{{"long_form", longForm, 2}, {"cv_id", cvId, 1}, {"cv_time", cvTime, 1}, {"cv_values", cvValues, 2}, {"cv_cols", cvCols, 1}}, opts)
 }
 
 // SurvivalAddCovariateToTimelineIdCol sets id_col: Position of the id column of long_form. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
@@ -2103,7 +2106,7 @@ func SurvivalAddCovariateToTimelineStopCol(v int64) Option { return With("stop_c
 // SurvivalAddCovariateToTimelineAddEnum sets add_enum: Also return each interval's number within its subject (1, 2, ...). Default: False.
 func SurvivalAddCovariateToTimelineAddEnum(v bool) Option { return With("add_enum", Bool(v)) }
 
-// SurvivalAddCovariateToTimelineOverwrite sets overwrite: Must be True: lifelines' overwrite=False adds a change to the base column of the same name, which a table given by position has not. Default: True.
+// SurvivalAddCovariateToTimelineOverwrite sets overwrite: False adds each column of cv_values to the column of long_form that cv_cols names, or without cv_cols to the covariate column in the same place (the columns besides id, start, stop and event), as lifelines adds a change to the column of the same name: the values given at an interval's start are summed, one not given there counting 0. long_form and covariates both hold the sums. Default: True.
 func SurvivalAddCovariateToTimelineOverwrite(v bool) Option { return With("overwrite", Bool(v)) }
 
 // SurvivalAddCovariateToTimelineCumulativeSum sets cumulative_sum: The covariates are the running sums of the changes (0 before the first). Default: False.
@@ -2329,7 +2332,7 @@ func CalibrationCalibrationCurveDeviceNone() Option { return With("device", None
 var fnCausalComputePropensityScore = &function{path: "causal.compute_propensity_score", forms: []outputForm{{name: "p_model", handle: true, handleFamily: 54, given: "p_model"}}}
 
 // CausalComputePropensityScore is causal.compute_propensity_score: Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).
-// Its arrays: x (F32); treatment (F64); xPred (F32, nil: not given); treatmentPred (F32/F64/I32/I64, nil: not given).
+// Its arrays: x (F32); treatment (F64); xPred (F32, nil: not given); treatmentPred (F64, nil: not given).
 // Its options: CausalComputePropensityScorePModel, CausalComputePropensityScoreCalibrateP, CausalComputePropensityScoreClipBounds, CausalComputePropensityScoreDevice.
 // It returns the function's outputs by name: p (array), coef_ (array), intercept_ (scalar), n_iter_ (scalar), n_features_in_ (scalar), p_model (scalar).
 //
@@ -2337,8 +2340,8 @@ var fnCausalComputePropensityScore = &function{path: "causal.compute_propensity_
 //   - X: The covariates, one row per unit.
 //   - treatment: Whether each unit was treated: 1 or 0.
 //   - X_pred: The covariates of the units to score; None scores X.
-//   - treatment_pred: Accepted and not read: it belongs to the calibration, which calibrate_p=False
-//     leaves out.
+//   - treatment_pred: Whether each unit of X_pred was treated, read with calibrate_p=True; None is
+//     treatment.
 //
 // Outputs:
 //   - p: Clipped propensity scores of X_pred (X when X_pred is None).
@@ -2358,7 +2361,7 @@ func CausalComputePropensityScorePModel(v Estimator) Option { return With("p_mod
 // CausalComputePropensityScorePModelNone sets p_model to None.
 func CausalComputePropensityScorePModelNone() Option { return With("p_model", None()) }
 
-// CausalComputePropensityScoreCalibrateP sets calibrate_p: Must be False: True (an isotonic calibration) is refused. Default: False.
+// CausalComputePropensityScoreCalibrateP sets calibrate_p: Whether the scores are calibrated: replaced by the increasing step function of them that fits the treatment best (an IsotonicRegression). causalml's default is True; here it is False. The model is returned uncalibrated. Default: False.
 func CausalComputePropensityScoreCalibrateP(v bool) Option { return With("calibrate_p", Bool(v)) }
 
 // CausalComputePropensityScoreClipBounds sets clip_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): Bounds of the default model's scores, 0 < lower <= upper < 1. Default: (0.001, 0.999).
@@ -4446,7 +4449,7 @@ func CovarianceGraphicalLassoDeviceNone() Option { return With("device", None())
 
 var fnCovarianceFastMcd = &function{path: "covariance.fast_mcd"}
 
-// CovarianceFastMcd is covariance.fast_mcd: The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
+// CovarianceFastMcd is covariance.fast_mcd: The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0. A support whose covariance is 0 is answered with distances of 0, which MinCovDet.fit refuses where it leaves rows out. Warns when a step of the search made the determinant larger.
 // Its arrays: x (F32).
 // Its options: CovarianceFastMcdSupportFraction, CovarianceFastMcdCovComputationMethod, CovarianceFastMcdRandomState, CovarianceFastMcdDevice.
 // It returns the function's outputs by name: location (data), covariance (data), support (data), dist (data).
@@ -6023,13 +6026,22 @@ func DatasetsMakeSpdMatrixDeviceNone() Option { return With("device", None()) }
 
 var fnDatasetsMakeSparseSpdMatrix = &function{path: "datasets.make_sparse_spd_matrix"}
 
-// DatasetsMakeSparseSpdMatrix is datasets.make_sparse_spd_matrix: A symmetric positive definite matrix with many zeros, as sklearn.datasets.make_sparse_spd_matrix: L'L with L = -I plus entries uniform on [smallest_coef, largest_coef) at random places, each off-diagonal place zero with probability alpha. Returns the matrix, float32 of shape (n_dim, n_dim), exactly symmetric. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse_format='csr' returns it as a CSR matrix. Example: P = make_sparse_spd_matrix(20, alpha=0.9, random_state=0).
+// DatasetsMakeSparseSpdMatrix is datasets.make_sparse_spd_matrix: A symmetric positive definite matrix with many zeros, as sklearn.datasets.make_sparse_spd_matrix: L'L with L = -I plus entries uniform on [smallest_coef, largest_coef) at random places, each off-diagonal place zero with probability alpha. Returns the matrix, float32 of shape (n_dim, n_dim), exactly symmetric. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse_format returns it as a sparse matrix of that format. Example: P = make_sparse_spd_matrix(20, alpha=0.9, random_state=0).
 // Its options: DatasetsMakeSparseSpdMatrixNDim, DatasetsMakeSparseSpdMatrixAlpha, DatasetsMakeSparseSpdMatrixNormDiag, DatasetsMakeSparseSpdMatrixSmallestCoef, DatasetsMakeSparseSpdMatrixLargestCoef, DatasetsMakeSparseSpdMatrixSparseFormat, DatasetsMakeSparseSpdMatrixRandomState, DatasetsMakeSparseSpdMatrixDevice.
-// It returns the function's outputs by name: precision (data).
+// It returns the function's outputs by name: precision (data), format (data), shape (data), nnz (data), data (data), indices (data), indptr (data), row (data), col (data), offsets (data).
 //
 // Outputs:
-//   - precision: The matrix, (n_dim, n_dim): a dense array, or a CSR matrix with
-//     sparse_format='csr'.
+//   - precision: The matrix, (n_dim, n_dim), without sparse_format.
+//   - format: The format asked for: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+//   - shape: The rows and the columns.
+//   - nnz: The stored entries.
+//   - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows,
+//     columns) ('bsr').
+//   - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+//   - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+//   - row: The row of each entry ('coo').
+//   - col: The column of each entry ('coo').
+//   - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
 func DatasetsMakeSparseSpdMatrix(opts ...Option) (Outputs, error) {
 	return fnDatasetsMakeSparseSpdMatrix.call(nil, opts)
 }
@@ -6053,7 +6065,7 @@ func DatasetsMakeSparseSpdMatrixLargestCoef(v float64) Option {
 	return With("largest_coef", Float(v))
 }
 
-// DatasetsMakeSparseSpdMatrixSparseFormat sets sparse_format: None returns a dense array, 'csr' a CSR matrix of the nonzero entries. One of 'csr'. Default: None.
+// DatasetsMakeSparseSpdMatrixSparseFormat sets sparse_format: None returns a dense array; 'csr', 'csc', 'coo', 'dia' or 'bsr' a sparse matrix of the nonzero entries in that format, as mojolearn.sparse's functions answer one. One of 'csr', 'csc', 'coo', 'dia', 'bsr'. Default: None.
 func DatasetsMakeSparseSpdMatrixSparseFormat(v string) Option {
 	return With("sparse_format", Str(v))
 }
@@ -11101,7 +11113,7 @@ func IntegrateSolveIvpDeviceNone() Option { return With("device", None()) }
 
 var fnIntegrateOdeint = &function{path: "integrate.odeint", forms: []outputForm{{name: "infodict", nested: true}}}
 
-// IntegrateOdeint is integrate.odeint: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration cannot reach a time its row is NaN; mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
+// IntegrateOdeint is integrate.odeint: Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
 // Its arrays: y0 (F32); t (F64); args (F32, nil: not given); tcrit (F64, nil: not given).
 // Its options: IntegrateOdeintFunc, IntegrateOdeintDfun, IntegrateOdeintColDeriv, IntegrateOdeintFullOutput, IntegrateOdeintMl, IntegrateOdeintMu, IntegrateOdeintRtol, IntegrateOdeintAtol, IntegrateOdeintH0, IntegrateOdeintHmax, IntegrateOdeintHmin, IntegrateOdeintIxpr, IntegrateOdeintMxstep, IntegrateOdeintMxhnil, IntegrateOdeintMxordn, IntegrateOdeintMxords, IntegrateOdeintPrintmessg, IntegrateOdeintTfirst, IntegrateOdeintNumericMode, IntegrateOdeintDevice.
 // It returns the function's outputs by name: y (data), infodict (data).
@@ -22749,14 +22761,16 @@ func AdaptersMedimageWriteMaskSeriesDescriptionNone() Option {
 
 var fnMedimgComputeDice = &function{path: "medimg.compute_dice"}
 
-// MedimgComputeDice is medimg.compute_dice: Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
+// MedimgComputeDice is medimg.compute_dice: Dice coefficient per batch item and class of segmentations, one-hot or label maps (monai.metrics.compute_dice).
 // Its arrays: yPred (F32/U8); y (F32/U8).
 // Its options: MedimgComputeDiceIncludeBackground, MedimgComputeDiceIgnoreEmpty, MedimgComputeDiceNumClasses, MedimgComputeDiceNumericMode, MedimgComputeDiceDevice.
 // It returns the function's outputs by name: out (data).
 //
 // Arrays:
-//   - y_pred: One-hot prediction (batch, channels, 1 to 3 spatial axes).
-//   - y: One-hot ground truth of the same shape.
+//   - y_pred: One-hot prediction (batch, channels, 1 to 3 spatial axes), where every value but 0 is
+//     predicted, or a label map of one channel.
+//   - y: One-hot ground truth of the same batch and spatial shape, which counts by its own values,
+//     or a label map of one channel.
 //
 // Outputs:
 //   - out: (batch, classes) Dice coefficients, float32.
@@ -22772,7 +22786,7 @@ func MedimgComputeDiceIncludeBackground(v bool) Option {
 // MedimgComputeDiceIgnoreEmpty sets ignore_empty: An empty ground truth gives NaN (True) or 1 / 0 (False). Default: True.
 func MedimgComputeDiceIgnoreEmpty(v bool) Option { return With("ignore_empty", Bool(v)) }
 
-// MedimgComputeDiceNumClasses sets num_classes: Only None (one-hot arrays). Default: None.
+// MedimgComputeDiceNumClasses sets num_classes: The number of classes, the background included; None takes y_pred's channels. A side with one channel is a label map, whose values are the class numbers 0 to num_classes - 1 (a value that is none of them is in no class); any other side is one-hot, with at least num_classes channels. With one class, class 1 alone is scored, whatever include_background is. Default: None.
 func MedimgComputeDiceNumClasses(v int64) Option { return With("num_classes", Int(v)) }
 
 // MedimgComputeDiceNumClassesNone sets num_classes to None.
@@ -24837,28 +24851,22 @@ func MetricsKlDivergenceDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMutualInfoScore = &function{path: "metrics.mutual_info_score"}
 
-// MetricsMutualInfoScore is metrics.mutual_info_score: Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).
-// Its arrays: labelsTrue (labels); labelsPred (labels).
-// Its options: MetricsMutualInfoScoreContingency, MetricsMutualInfoScoreDevice.
+// MetricsMutualInfoScore is metrics.mutual_info_score: Mutual information of two labelings, in nats (scikit-learn's mutual_info_score). With contingency the labels are not read and may be None. Example: mutual_info_score(None, None, contingency=contingency_matrix(a, b)) is mutual_info_score(a, b).
+// Its arrays: labelsTrue (labels, nil: not given); labelsPred (labels, nil: not given); contingency (F32/F64/I32/I64, or a *CSR, nil: not given).
+// Its options: MetricsMutualInfoScoreDevice.
 // It returns the function's outputs by name: score (scalar).
 //
 // Arrays:
-//   - labels_true: The true cluster or class of each sample.
-//   - labels_pred: The predicted cluster of each sample.
+//   - labels_true: The true cluster or class of each sample; None with contingency.
+//   - labels_pred: The predicted cluster of each sample; None with contingency.
+//   - contingency: The contingency matrix of the two labelings, dense or sparse, in place of the
+//     labels: counts, whole numbers of any dtype. None makes it from the labels.
 //
 // Outputs:
 //   - score: The mutual information.
-func MetricsMutualInfoScore(labelsTrue Array, labelsPred Array, opts ...Option) (Outputs, error) {
-	return fnMetricsMutualInfoScore.call([]fnArray{{"labels_true", labelsTrue, rank1or2}, {"labels_pred", labelsPred, rank1or2}}, opts)
+func MetricsMutualInfoScore(labelsTrue Array, labelsPred Array, contingency Array, opts ...Option) (Outputs, error) {
+	return fnMetricsMutualInfoScore.call([]fnArray{{"labels_true", labelsTrue, rank1or2}, {"labels_pred", labelsPred, rank1or2}, {"contingency", contingency, 2}}, opts)
 }
-
-// MetricsMutualInfoScoreContingency sets contingency: Must be None: the contingency matrix is built here. Default: None.
-func MetricsMutualInfoScoreContingency(v *Matrix[float64]) Option {
-	return With("contingency", MatrixValue(v))
-}
-
-// MetricsMutualInfoScoreContingencyNone sets contingency to None.
-func MetricsMutualInfoScoreContingencyNone() Option { return With("contingency", None()) }
 
 // MetricsMutualInfoScoreDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func MetricsMutualInfoScoreDevice(v string) Option { return With("device", Str(v)) }
@@ -25761,7 +25769,7 @@ func MetricsCalinskiHarabaszScoreDeviceNone() Option { return With("device", Non
 
 var fnMetricsContingencyMatrix = &function{path: "metrics.contingency_matrix"}
 
-// MetricsContingencyMatrix is metrics.contingency_matrix: Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).
+// MetricsContingencyMatrix is metrics.contingency_matrix: Contingency matrix of two labelings (scikit-learn's contingency_matrix): a row a true class, a column a predicted one, at most 2^24 cells; with sparse=True its nonzero counts as a CSR matrix. Example: contingency_matrix([0, 0, 1], [1, 2, 2]) is [[1, 1], [0, 1]].
 // Its arrays: labelsTrue (labels); labelsPred (labels).
 // Its options: MetricsContingencyMatrixEps, MetricsContingencyMatrixSparse, MetricsContingencyMatrixDtype, MetricsContingencyMatrixNumericMode, MetricsContingencyMatrixDevice.
 // It returns the function's outputs by name: matrix (data).
@@ -25772,7 +25780,7 @@ var fnMetricsContingencyMatrix = &function{path: "metrics.contingency_matrix"}
 //
 // Outputs:
 //   - matrix: The ka x kb contingency matrix in the classes' sorted order: int64 counts, the dtype
-//     named, or float64 with eps.
+//     named, or float64 with eps; a CSR matrix with sparse=True.
 func MetricsContingencyMatrix(labelsTrue Array, labelsPred Array, opts ...Option) (Outputs, error) {
 	return fnMetricsContingencyMatrix.call([]fnArray{{"labels_true", labelsTrue, rank1or2}, {"labels_pred", labelsPred, rank1or2}}, opts)
 }
@@ -25783,7 +25791,7 @@ func MetricsContingencyMatrixEps(v float64) Option { return With("eps", Float(v)
 // MetricsContingencyMatrixEpsNone sets eps to None.
 func MetricsContingencyMatrixEpsNone() Option { return With("eps", None()) }
 
-// MetricsContingencyMatrixSparse sets sparse: True is refused (no sparse matrix type). Default: False.
+// MetricsContingencyMatrixSparse sets sparse: Return the counts that are not zero as a CSR matrix; not with eps. Default: False.
 func MetricsContingencyMatrixSparse(v bool) Option { return With("sparse", Bool(v)) }
 
 // MetricsContingencyMatrixDtype sets dtype: The counts' dtype by name: 'int64' (None too), 'int32', 'float64' or 'float32'. With eps the matrix is float64 whatever is named. Default: 'int64'.
@@ -32179,7 +32187,7 @@ func TrainingResidualDropoutBackwardDeviceNone() Option { return With("device", 
 
 var fnClipGradNorm = &function{path: "clip_grad_norm_"}
 
-// ClipGradNorm is clip_grad_norm_: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
+// ClipGradNorm is clip_grad_norm_: Clip gradients by their global norm (the L2 norm by default), as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm.
 // Its arrays: grads (a list of arrays, F32/I32/I64).
 // Its options: ClipGradNormMaxNorm, ClipGradNormNormType, ClipGradNormErrorIfNonfinite, ClipGradNormForeach, ClipGradNormNumericMode, ClipGradNormDevice.
 // It returns the function's outputs by name: total_norm (data).
@@ -32199,7 +32207,7 @@ func ClipGradNorm(grads []Array, opts ...Option) (Outputs, error) {
 // ClipGradNormMaxNorm sets max_norm: Maximum total norm; must be > 0. Required.
 func ClipGradNormMaxNorm(v float64) Option { return With("max_norm", Float(v)) }
 
-// ClipGradNormNormType sets norm_type: Only 2.0 is supported; any other value is refused by name. Default: 2.0.
+// ClipGradNormNormType sets norm_type: The order p of the norm: 2 (the default), 1, infinity (the largest absolute value), or any other number, as torch. Default: 2.0.
 func ClipGradNormNormType(v float64) Option { return With("norm_type", Float(v)) }
 
 // ClipGradNormErrorIfNonfinite sets error_if_nonfinite: True: a non-finite total norm (NaN or infinite) raises and leaves the gradients as they were. False (the default, as torch): the gradients are scaled all the same and the non-finite norm is returned. Default: False.
@@ -32249,7 +32257,7 @@ func CrossEntropyIgnoreIndex(v int64) Option { return With("ignore_index", Int(v
 // CrossEntropyReduce sets reduce (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
 func CrossEntropyReduce(v Value) Option { return With("reduce", v) }
 
-// CrossEntropyReduction sets reduction: 'mean', 'sum' or 'none' ('none' has no gradient). One of 'none', 'sum', 'mean'. Default: 'mean'.
+// CrossEntropyReduction sets reduction: 'mean', 'sum' or 'none' (a loss for each row; its gradient is each row's gradient of its own loss). One of 'none', 'sum', 'mean'. Default: 'mean'.
 func CrossEntropyReduction(v string) Option { return With("reduction", Str(v)) }
 
 // CrossEntropyLabelSmoothing sets label_smoothing: Label smoothing in [0, 1). Default: 0.0.
@@ -32453,7 +32461,7 @@ func OptimizeSolveQpDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeLinprog = &function{path: "optimize.linprog"}
 
-// OptimizeLinprog is optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs the first-order method for large problems, in float32. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
+// OptimizeLinprog is optimize.linprog: The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). Each method name runs the algorithm it names, in float64 and with the same bits on every device: 'highs-ds' a dual simplex method (bounded variables, dual steepest-edge pricing, the bound-flipping ratio test); 'highs-ipm' and scipy's legacy 'interior-point' an interior-point method (Mehrotra's predictor-corrector on the homogeneous self-dual embedding, the normal equations by Cholesky); 'simplex' and 'revised simplex' the two-phase primal revised simplex method with Bland's rule; 'highs' (the default) the dual simplex method, the solver HiGHS itself chooses for a linear program. The interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the optimal face by the dual simplex method; with options={'run_crossover': False} the answer is the interior point itself (within the tolerances; where a whole face is optimal, a point inside that face). After the crossover the marginals are that vertex's own (the prices of its optimal basis, consistent with x); with run_crossover False they are the interior dual solution. 'pdlp' runs PDLP, the first-order method for large problems, in float32: the primal-dual hybrid gradient iteration on the equilibrated problem with PDLP's adaptive step as its paper states it and, on the two points the paper leaves open (a step with no interaction between its primal and dual movement is not bounded; the rule counts every step tried), as its authors' reference implementation runs it (each step is accepted or rejected by the movement it makes, and a rejected step is done again from the same point with a shorter one), its primal weight and its restarts to the average weighted by the accepted steps; nit counts the steps tried, accepted or rejected, and options['maxiter'] limits that count. On a GPU the problems of a batch of small programs are solved side by side, one device thread each; a large program (by its rows and columns alone) is solved with every device thread working on it, by either simplex method, the interior-point method, the branch and bound or 'pdlp', and the answer's bits do not depend on which of the two ran. The result's message ends with the solver that ran, in brackets. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts the running method's pivots or iterations. With integrality naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex method: the result then also has mip_node_count, mip_dual_bound and mip_gap, and no marginals (NaN); integrality 2 and 3 are scipy's semi-continuous and semi-integer variables (0, or within the bounds), whose lower bound is 0 or more. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
 // Its arrays: c (F64); aUb (F64, nil: not given); bUb (F64, nil: not given); aEq (F64, nil: not given); bEq (F64, nil: not given); bounds (F64, nil: not given).
 // Its options: OptimizeLinprogMethod, OptimizeLinprogCallback, OptimizeLinprogOptions, OptimizeLinprogX0, OptimizeLinprogIntegrality, OptimizeLinprogNumericMode, OptimizeLinprogDevice.
 // It returns the function's outputs by name: x (data), fun (data), status (data), success (data), message (data), nit (data), slack (data), con (data), ineqlin_marginals (data), eqlin_marginals (data), lower_residual (data), lower_marginals (data), upper_residual (data), upper_marginals (data), mip_node_count (data), mip_dual_bound (data), mip_gap (data), digest_ (data), training_digest_ (data).
@@ -32507,7 +32515,7 @@ func OptimizeLinprogMethod(v string) Option { return With("method", Str(v)) }
 // OptimizeLinprogCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): Must be None (a C caller has no callback to give). Default: None.
 func OptimizeLinprogCallback(v Value) Option { return With("callback", v) }
 
-// OptimizeLinprogOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (True, with 'simplex' only); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp' maxiter (None: 20000) and OR-tools' names: eps_optimal_absolute and eps_optimal_relative (1e-4 each), l_inf_ruiz_iterations (10), step_size_factor (0.9), sufficient_reduction_for_restart (0.2), necessary_reduction_for_restart (0.8), artificial_restart_threshold (0.36), primal_weight_update_smoothing (0.5) and major_iteration_frequency (64: the iterations between two checks; the method stops and restarts at a check only, so another number is another sequence of iterates). time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise. Default: None.
+// OptimizeLinprogOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options: maxiter (None: 5000, or 50 for each variable and constraint where that is more), primal_feasibility_tolerance and dual_feasibility_tolerance (1e-9 each for the simplex methods, 1e-7 each for the interior-point method), or tol for both, presolve (either value: it does not change the answer, and the problem is solved as given), disp (False), bland (True, with 'simplex' only); for the interior-point method also ipm_optimality_tolerance (1e-8), run_crossover (True: the answer is moved to a vertex; False: the interior point) and maxiter (None: 1000 iterations), the first two refused with the other methods, which do not read them; for 'pdlp' maxiter (None: 20000) and OR-tools' names: eps_optimal_absolute and eps_optimal_relative (1e-4 each), l_inf_ruiz_iterations (10), step_size_factor (1, in (0, 1]: it scales the first step tried only, which is this over the largest entry of the equilibrated matrix, PDLP's own first step at 1; every later step is set by the adaptive rule), sufficient_reduction_for_restart (0.2), necessary_reduction_for_restart (0.8), artificial_restart_threshold (0.36), primal_weight_update_smoothing (0.5) and major_iteration_frequency (64: the iterations, steps tried, between two checks; the method stops and restarts at a check only, so another number is another sequence of iterates). time_limit is refused: it would make the answer depend on the machine. mip_rel_gap (1e-4) and mip_max_nodes (1000000) are read when integrality names an integer variable, and refused otherwise. Default: None.
 func OptimizeLinprogOptions(v Value) Option { return With("options", v) }
 
 // OptimizeLinprogX0 sets x0 (None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
@@ -38155,7 +38163,7 @@ func PreprocessingScale(x Array, opts ...Option) (Outputs, error) {
 	return fnPreprocessingScale.call([]fnArray{{"X", x, 2}}, opts)
 }
 
-// PreprocessingScaleAxis sets axis: 0: standardize each feature. Another axis is refused (scale the transpose instead). Default: 0.
+// PreprocessingScaleAxis sets axis: 0: standardize each feature; 1: standardize each sample. Default: 0.
 func PreprocessingScaleAxis(v int64) Option { return With("axis", Int(v)) }
 
 // PreprocessingScaleWithMean sets with_mean: Center the data before scaling. Default: True.
@@ -38192,7 +38200,7 @@ func PreprocessingMinmaxScale(x Array, opts ...Option) (Outputs, error) {
 // PreprocessingMinmaxScaleFeatureRange sets feature_range (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): (min, max) of the transformed data; MinMaxScaler refuses min >= max. Default: (0.0, 1.0).
 func PreprocessingMinmaxScaleFeatureRange(v Value) Option { return With("feature_range", v) }
 
-// PreprocessingMinmaxScaleAxis sets axis: 0: scale each feature. Another axis is refused (scale the transpose instead). Default: 0.
+// PreprocessingMinmaxScaleAxis sets axis: 0: scale each feature; 1: scale each sample. Default: 0.
 func PreprocessingMinmaxScaleAxis(v int64) Option { return With("axis", Int(v)) }
 
 // PreprocessingMinmaxScaleCopy sets copy: Accepted for scikit-learn compatibility; a new array is always returned. Default: True.
@@ -38220,7 +38228,7 @@ func PreprocessingMaxabsScale(x Array, opts ...Option) (Outputs, error) {
 	return fnPreprocessingMaxabsScale.call([]fnArray{{"X", x, 2}}, opts)
 }
 
-// PreprocessingMaxabsScaleAxis sets axis: 0: scale each feature. Another axis is refused (scale the transpose instead). Default: 0.
+// PreprocessingMaxabsScaleAxis sets axis: 0: scale each feature; 1: scale each sample. Default: 0.
 func PreprocessingMaxabsScaleAxis(v int64) Option { return With("axis", Int(v)) }
 
 // PreprocessingMaxabsScaleCopy sets copy: Accepted for scikit-learn compatibility; a new array is always returned. Default: True.
@@ -38248,7 +38256,7 @@ func PreprocessingRobustScale(x Array, opts ...Option) (Outputs, error) {
 	return fnPreprocessingRobustScale.call([]fnArray{{"X", x, 2}}, opts)
 }
 
-// PreprocessingRobustScaleAxis sets axis: 0: scale each feature. Another axis is refused (scale the transpose instead). Default: 0.
+// PreprocessingRobustScaleAxis sets axis: 0: scale each feature; 1: scale each sample. Default: 0.
 func PreprocessingRobustScaleAxis(v int64) Option { return With("axis", Int(v)) }
 
 // PreprocessingRobustScaleWithCentering sets with_centering: Subtract the median before scaling. Default: True.
@@ -38274,18 +38282,18 @@ func PreprocessingRobustScaleDeviceNone() Option { return With("device", None())
 
 var fnPreprocessingNormalize = &function{path: "preprocessing.normalize"}
 
-// PreprocessingNormalize is preprocessing.normalize: Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
+// PreprocessingNormalize is preprocessing.normalize: Scale each sample, or with axis=0 each feature, to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
 // Its arrays: x (F32).
 // Its options: PreprocessingNormalizeNorm, PreprocessingNormalizeAxis, PreprocessingNormalizeCopy, PreprocessingNormalizeReturnNorm, PreprocessingNormalizeDevice.
-// It returns the function's outputs by name: X_tr (array), norms (array).
+// It returns the function's outputs by name: X_tr (array), norms (data).
 //
 // Arrays:
 //   - X: The data, (n_samples, n_features).
 //
 // Outputs:
 //   - X_tr: The normalized data.
-//   - norms: The norm of each sample, (n_samples,): what the sample was divided by, 1 for a sample
-//     of zeros. Returned with return_norm=True.
+//   - norms: The norm of each sample, (n_samples,), or with axis=0 of each feature, (n_features,):
+//     what it was divided by, 1 where all of it is zero. Returned with return_norm=True.
 func PreprocessingNormalize(x Array, opts ...Option) (Outputs, error) {
 	return fnPreprocessingNormalize.call([]fnArray{{"X", x, 2}}, opts)
 }
@@ -38293,13 +38301,13 @@ func PreprocessingNormalize(x Array, opts ...Option) (Outputs, error) {
 // PreprocessingNormalizeNorm sets norm: The norm each sample is divided by: 'l1', 'l2' or 'max'. One of 'l1', 'l2', 'max'. Default: 'l2'.
 func PreprocessingNormalizeNorm(v string) Option { return With("norm", Str(v)) }
 
-// PreprocessingNormalizeAxis sets axis: 1: normalize each sample. Another axis is refused (normalize the transpose instead). Default: 1.
+// PreprocessingNormalizeAxis sets axis: 1: normalize each sample; 0: normalize each feature. Default: 1.
 func PreprocessingNormalizeAxis(v int64) Option { return With("axis", Int(v)) }
 
 // PreprocessingNormalizeCopy sets copy: Accepted for scikit-learn compatibility; a new array is always returned. Default: True.
 func PreprocessingNormalizeCopy(v bool) Option { return With("copy", Bool(v)) }
 
-// PreprocessingNormalizeReturnNorm sets return_norm: Also return the norm of each sample. Default: False.
+// PreprocessingNormalizeReturnNorm sets return_norm: Also return the norm of each sample, or of each feature with axis=0. Default: False.
 func PreprocessingNormalizeReturnNorm(v bool) Option { return With("return_norm", Bool(v)) }
 
 // PreprocessingNormalizeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -38383,7 +38391,7 @@ func PreprocessingQuantileTransform(x Array, opts ...Option) (Outputs, error) {
 	return fnPreprocessingQuantileTransform.call([]fnArray{{"X", x, 2}}, opts)
 }
 
-// PreprocessingQuantileTransformAxis sets axis: 0: map each feature. Another axis is refused (transform the transpose instead). Default: 0.
+// PreprocessingQuantileTransformAxis sets axis: 0: map each feature; 1: map each sample. Default: 0.
 func PreprocessingQuantileTransformAxis(v int64) Option { return With("axis", Int(v)) }
 
 // PreprocessingQuantileTransformNQuantiles sets n_quantiles: Number of quantiles (capped at the number of rows, as scikit-learn caps it). Default: 1000.
@@ -38419,7 +38427,7 @@ func PreprocessingQuantileTransformDeviceNone() Option { return With("device", N
 
 var fnPreprocessingLabelBinarize = &function{path: "preprocessing.label_binarize"}
 
-// PreprocessingLabelBinarize is preprocessing.label_binarize: Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels).
+// PreprocessingLabelBinarize is preprocessing.label_binarize: Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels). Example: label_binarize([1, 6], classes=[1, 2, 4, 6]) is [[1, 0, 0, 0], [0, 0, 0, 1]].
 // Its arrays: y (F32); classes (F32).
 // Its options: PreprocessingLabelBinarizeNegLabel, PreprocessingLabelBinarizePosLabel, PreprocessingLabelBinarizeSparseOutput, PreprocessingLabelBinarizeDevice.
 // It returns the function's outputs by name: Y (data).
@@ -38429,7 +38437,8 @@ var fnPreprocessingLabelBinarize = &function{path: "preprocessing.label_binarize
 //   - classes: The classes, one column each in this order (not sorted).
 //
 // Outputs:
-//   - Y: The binarized labels, (n_samples, 1) for one or two classes, else (n_samples, n_classes).
+//   - Y: The binarized labels, (n_samples, 1) for one or two classes, else (n_samples, n_classes);
+//     a CSR matrix with sparse_output=True.
 func PreprocessingLabelBinarize(y Array, classes Array, opts ...Option) (Outputs, error) {
 	return fnPreprocessingLabelBinarize.call([]fnArray{{"y", y, 1}, {"classes", classes, 1}}, opts)
 }
@@ -38440,7 +38449,7 @@ func PreprocessingLabelBinarizeNegLabel(v int64) Option { return With("neg_label
 // PreprocessingLabelBinarizePosLabel sets pos_label: The value where a row's label is the column's class. Default: 1.
 func PreprocessingLabelBinarizePosLabel(v int64) Option { return With("pos_label", Int(v)) }
 
-// PreprocessingLabelBinarizeSparseOutput sets sparse_output: False only: the result is a dense int32 array. Default: False.
+// PreprocessingLabelBinarizeSparseOutput sets sparse_output: Return the labels as a CSR matrix of the entries that are pos_label; neg_label must then be 0. Default: False.
 func PreprocessingLabelBinarizeSparseOutput(v bool) Option { return With("sparse_output", Bool(v)) }
 
 // PreprocessingLabelBinarizeDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -39064,7 +39073,7 @@ func WoeBinning(x Array, y Array, specialCodes Array, userSplits Array, userSpli
 // WoeBinningDtype sets dtype (str|None|list: give a Value, such as Int, Float, Str, Dict or None): The type of every feature, 'numerical' (None is the same) or 'categorical', or one type per feature (a list of them). One of 'numerical', 'categorical'. Default: 'numerical'.
 func WoeBinningDtype(v Value) Option { return With("dtype", v) }
 
-// WoeBinningPrebinningMethod sets prebinning_method: Prebinning of numerical features: a best-first Gini tree, equal-frequency quantiles or an equal-width grid. One of 'cart', 'quantile', 'uniform'. Default: 'cart'.
+// WoeBinningPrebinningMethod sets prebinning_method: Prebinning of numerical features: 'cart' a best-first Gini tree, 'quantile' equal-frequency quantiles, 'uniform' an equal-width grid, 'mdlp' Fayyad and Irani's recursive entropy splits, which stop where the gain no longer pays for the split's description length. A split of 'mdlp' is the midpoint of two values or, as in optbinning, a value that holds both classes, whose rows the table then counts in the bin above; of rows of one value the non-events are read first. 'mdlp' takes no max_n_prebins: every split is found with at least min_prebin_size of the rows on both sides, so there are at most 1 / min_prebin_size prebins, and min_prebin_size must be at least 1/256; without max_n_bins that bound is also the tables' max_n_bins. Categorical features are always prebinned by the tree. One of 'cart', 'quantile', 'uniform', 'mdlp'. Default: 'cart'.
 func WoeBinningPrebinningMethod(v string) Option { return With("prebinning_method", Str(v)) }
 
 // WoeBinningMaxNPrebins sets max_n_prebins: Maximum number of prebins (2 to 256). Default: 20.
@@ -39115,7 +39124,7 @@ func WoeBinningMaxBinNEvent(v int64) Option { return With("max_bin_n_event", Int
 // WoeBinningMaxBinNEventNone sets max_bin_n_event to None.
 func WoeBinningMaxBinNEventNone() Option { return With("max_bin_n_event", None()) }
 
-// WoeBinningMonotonicTrend sets monotonic_trend: The event-rate trend over the bins (None: no trend). One of 'ascending', 'descending', 'peak', 'valley', 'auto', 'auto_asc_desc'. Default: 'auto'.
+// WoeBinningMonotonicTrend sets monotonic_trend: The event-rate trend over the bins (None: no trend). 'peak' and 'valley' find the change point of largest total IV; 'peak_heuristic' and 'valley_heuristic' place it at the prebin of the highest or the lowest event rate, and hold the bins that end before it and the bins that end at or after it each to their own order. 'convex' and 'concave' hold every three bins, consecutive or not: the outer two event rates sum to at least (at most, for 'concave') twice the middle one's. The automatic words run one trend, picked before the search by optbinning's fixed decision trees over the shape of the prebins' event rates (not the trend of largest total IV): 'auto' picks ascending, descending, peak or valley; 'auto_heuristic' makes the same choice, with peak_heuristic and valley_heuristic for the last two; 'auto_asc_desc' picks ascending or descending by a tree of its own. The result's monotonic_trend is the trend that ran. A categorical feature, whose categories stand in event-rate order, is ascending under every trend but None. The search for 'convex' and 'concave' takes at most 1048576 steps, whatever the device; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'. One of 'ascending', 'descending', 'peak', 'valley', 'auto', 'auto_asc_desc', 'auto_heuristic', 'peak_heuristic', 'valley_heuristic', 'convex', 'concave'. Default: 'auto'.
 func WoeBinningMonotonicTrend(v string) Option { return With("monotonic_trend", Str(v)) }
 
 // WoeBinningMonotonicTrendNone sets monotonic_trend to None.
@@ -39136,7 +39145,7 @@ func WoeBinningSolver(v string) Option { return With("solver", Str(v)) }
 // WoeBinningMaxPvalue sets max_pvalue (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The largest p-value allowed between bins, in (0, 1] (None: no limit): two bins whose event rates a two-sample z test (pooled variance) does not tell apart at this level are not both kept. max_pvalue_policy says which bins are compared. Default: None.
 func WoeBinningMaxPvalue(v Value) Option { return With("max_pvalue", v) }
 
-// WoeBinningGamma sets gamma (int|float: give a Value, such as Int, Float, Str, Dict or None): Must be 0 (no IV regularization). Default: 0.
+// WoeBinningGamma sets gamma (int|float: give a Value, such as Int, Float, Str, Dict or None): Regularization against dominating bins, >= 0: the binning maximizes the total IV minus gamma times the largest bin's share of the binned records less the smallest bin's (0: the total IV alone). total_iv is the IV without that term. With gamma above 0 the search takes at most 1048576 steps, whatever the device; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'. Default: 0.
 func WoeBinningGamma(v Value) Option { return With("gamma", v) }
 
 // WoeBinningCatUnknown sets cat_unknown (int|float|None: give a Value, such as Int, Float, Str, Dict or None): What woe_transform answers for a category that was not in the fit. None: the weight of evidence of the mean event rate, 0, for the metric 'woe'; the mean event rate for 'event_rate'; -1 for 'indices'. For the metric 'indices' and for scorecard_score the value is read as a row of the table and must be a whole number: scorecard_score adds that row's points, and the missing row's for None or -1. Needs a categorical feature. Default: None.
@@ -39160,7 +39169,7 @@ func WoeBinningSplitDigitsNone() Option { return With("split_digits", None()) }
 // WoeBinningOutlierParams sets outlier_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): The detector's own parameters. For 'range': 'interval_length' (default 0.5), 'k' (default 1.5) and 'method', 'ETI' (the default: an interval with equal tails, its ends linear percentiles) or 'HDI' (the shortest interval: of the intervals from a sorted value to the one interval_length times the count, rounded up, further on, the first shortest). For 'zscore': 'threshold' (default 3.5). Default: None.
 func WoeBinningOutlierParams(v Value) Option { return With("outlier_params", v) }
 
-// WoeBinningMaxPvaluePolicy sets max_pvalue_policy: Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps for each monotonic trend tried; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'. One of 'consecutive', 'all'. Default: 'consecutive'.
+// WoeBinningMaxPvaluePolicy sets max_pvalue_policy: Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'. One of 'consecutive', 'all'. Default: 'consecutive'.
 func WoeBinningMaxPvaluePolicy(v string) Option { return With("max_pvalue_policy", Str(v)) }
 
 // WoeBinningMipSolver sets mip_solver: optbinning's back end of solver='mip': 'bop' or 'cbc'. Under both names the optimum is found by this library's one exact dynamic programme, and no mixed-integer solver runs. Any other name raises ValueError. One of 'bop', 'cbc'. Default: 'bop'.
@@ -39441,22 +39450,26 @@ func ScorecardKsDeviceNone() Option { return With("device", None()) }
 
 var fnLogisticInference = &function{path: "logistic_inference"}
 
-// LogisticInference is logistic_inference: Statsmodels-style inference for a fitted binary LogisticRegression (nothing is refitted).
+// LogisticInference is logistic_inference: Statsmodels-style inference for a fitted LogisticRegression (nothing is refitted). With more than two classes the parameters are those of statsmodels' MNLogit: each class but the first against the first. A class_weight multiplies each record's log-likelihood and information, as statsmodels' var_weights.
 // Its arrays: x (F32); y (labels).
 // Its options: LogisticInferenceEstimator, LogisticInferenceCovType, LogisticInferenceAlpha, LogisticInferenceDevice.
 // It returns the function's outputs by name: params (data), bse (data), tvalues (data), pvalues (data), _conf_int (data), _cov_params (data), _alpha (data), exog_names (data), llf (data), llnull (data), llr (data), llr_pvalue (data), prsquared (data), aic (data), bic (data), df_model (data), df_resid (data), nobs (data), k_constant (data), cov_type (data), penalized (data).
 //
 // Arrays:
 //   - X: The records, one row each and one column per feature.
-//   - y: The binary target of each record; the larger label is the event.
+//   - y: The class of each record, as the estimator was fitted on; of two classes the larger label
+//     is the event.
 //
 // Outputs:
-//   - params: The coefficients, the intercept first ('const'), (n_params,).
+//   - params: The coefficients, the intercept first ('const'), (n_params,). With K > 2 classes
+//     params, bse, tvalues and pvalues have a row for each regressor and a column for each class
+//     but the first, (n_regressors, K - 1).
 //   - bse: Their standard errors.
 //   - tvalues: The z statistics.
 //   - pvalues: Their p-values.
-//   - _conf_int: conf_int() at alpha, (n_params, 2).
-//   - _cov_params: cov_params(), (n_params, n_params).
+//   - _conf_int: conf_int() at alpha, (n_params, 2); with K > 2 classes (K - 1, n_regressors, 2).
+//   - _cov_params: cov_params(), (n_params, n_params); with K > 2 classes the second class's
+//     regressors come first, then the third's.
 //   - _alpha: The alpha of the stored intervals.
 //   - exog_names: The parameters' names: 'const' with an intercept, then 'x1', 'x2', ... (n_params
 //     values).
@@ -39478,10 +39491,10 @@ func LogisticInference(x Array, y Array, opts ...Option) (Outputs, error) {
 	return fnLogisticInference.call([]fnArray{{"X", x, rank1or2}, {"y", y, 1}}, opts)
 }
 
-// LogisticInferenceEstimator sets estimator: A fitted two-class LogisticRegression with penalty 'l2' or None and no class_weight. Required.
+// LogisticInferenceEstimator sets estimator: A fitted LogisticRegression with an l2 penalty or none. Required.
 func LogisticInferenceEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
-// LogisticInferenceCovType sets cov_type: The covariance estimator. One of 'nonrobust', 'HC0', 'HC1'. Default: 'nonrobust'.
+// LogisticInferenceCovType sets cov_type: The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names); both take a two-class fit without class_weight. One of 'nonrobust', 'HC0', 'HC1', 'HC2', 'HC3'. Default: 'nonrobust'.
 func LogisticInferenceCovType(v string) Option { return With("cov_type", Str(v)) }
 
 // LogisticInferenceAlpha sets alpha (int|float: give a Value, such as Int, Float, Str, Dict or None): The confidence intervals' level is 1 - alpha, in (0, 1). Default: 0.05.
@@ -39505,9 +39518,10 @@ var fnLogisticConfInt = &function{path: "logistic_conf_int"}
 //   - bse: The standard error of each coefficient.
 //
 // Outputs:
-//   - conf_int: The intervals, (n_params, 2).
+//   - conf_int: The intervals, (n_params, 2); of a multinomial result's params (K - 1,
+//     n_regressors, 2).
 func LogisticConfInt(params Array, bse Array, opts ...Option) (Outputs, error) {
-	return fnLogisticConfInt.call([]fnArray{{"params", params, 1}, {"bse", bse, 1}}, opts)
+	return fnLogisticConfInt.call([]fnArray{{"params", params, rank1or2}, {"bse", bse, rank1or2}}, opts)
 }
 
 // LogisticConfIntAlpha sets alpha (int|float: give a Value, such as Int, Float, Str, Dict or None): The intervals' level is 1 - alpha, in (0, 1). Default: 0.05.
@@ -41140,7 +41154,7 @@ func SignalMultitaperJackknifeDeviceNone() Option { return With("device", None()
 
 var fnSignalCovariances = &function{path: "signal.covariances"}
 
-// SignalCovariances is signal.covariances: The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (X X' / T, not centred), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch) or 'corr' (np.corrcoef). Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
+// SignalCovariances is signal.covariances: The covariance matrix of every epoch, as pyriemann.utils.covariance.covariances: estimator 'cov' (numpy's np.cov: centred, divisor T - 1; the default), 'scm' (the same with divisor T), 'lwf' and 'oas' (scikit-learn's Ledoit-Wolf and OAS shrinkage of the centred epoch), 'corr' (np.corrcoef), 'sch' (Schaefer and Strimmer's shrinkage of the correlations, divisor T - 1), 'hub', 'stu' and 'tyl' (the M-estimators of Huber, with q = 0.9, of Student's t, with 5 degrees of freedom, and of Tyler, whose trace is the number of channels: a fixed point of at most 50 steps, which ends when a step moves the matrix by at most a hundredth of its size; a warning says when the steps ran out) or 'mcd' (scikit-learn's fast_mcd over the epoch's times: the raw covariance of the times with the smallest covariance determinant; its random starts have the fixed seed 0). An M-estimator refuses an epoch whose covariance is singular. Returns (epochs, channels, channels). Example: covs = covariances(epochs, estimator='lwf').
 // Its arrays: x (F32).
 // Its options: SignalCovariancesEstimator, SignalCovariancesDevice.
 // It returns the function's outputs by name: covmats (array).
@@ -41154,7 +41168,7 @@ func SignalCovariances(x Array, opts ...Option) (Outputs, error) {
 	return fnSignalCovariances.call([]fnArray{{"X", x, 3}}, opts)
 }
 
-// SignalCovariancesEstimator sets estimator: 'cov', 'scm', 'lwf', 'oas' or 'corr'. One of 'scm', 'cov', 'lwf', 'oas', 'corr'. Default: 'cov'.
+// SignalCovariancesEstimator sets estimator: 'cov', 'scm', 'lwf', 'oas', 'corr', 'sch', 'hub', 'stu', 'tyl' or 'mcd'. One of 'scm', 'cov', 'lwf', 'oas', 'corr', 'sch', 'hub', 'stu', 'tyl', 'mcd'. Default: 'cov'.
 func SignalCovariancesEstimator(v string) Option { return With("estimator", Str(v)) }
 
 // SignalCovariancesDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -46152,29 +46166,30 @@ func SignalLombscargleModelDeviceNone() Option { return With("device", None()) }
 
 var fnSignalLombscargleFalseAlarmProbability = &function{path: "signal.lombscargle_false_alarm_probability"}
 
-// SignalLombscargleFalseAlarmProbability is signal.lombscargle_false_alarm_probability: The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
-// Its arrays: power (F64); x (F64); dy (F64, nil: not given).
-// Its options: SignalLombscargleFalseAlarmProbabilityFmax, SignalLombscargleFalseAlarmProbabilityMethod, SignalLombscargleFalseAlarmProbabilityNormalization, SignalLombscargleFalseAlarmProbabilityFrequencyUnit, SignalLombscargleFalseAlarmProbabilityDevice.
+// SignalLombscargleFalseAlarmProbability is signal.lombscargle_false_alarm_probability: The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability: the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive', 'single' (one frequency), or 'bootstrap', which draws the observations y anew n_bootstraps times and counts the series whose own highest peak is at least as high. normalization names what the power is: 'standard' (lombscargle(..., normalize=True, floating_mean=True)), z; 'model', z / (1 - z); 'log', -ln(1 - z); 'psd', z times half the sum of (y - mean)^2 / dy^2. fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
+// Its arrays: power (F64); x (F64); dy (F64, nil: not given); y (F64, nil: not given).
+// Its options: SignalLombscargleFalseAlarmProbabilityFmax, SignalLombscargleFalseAlarmProbabilityMethod, SignalLombscargleFalseAlarmProbabilityNormalization, SignalLombscargleFalseAlarmProbabilityFrequencyUnit, SignalLombscargleFalseAlarmProbabilityNBootstraps, SignalLombscargleFalseAlarmProbabilityRandomSeed, SignalLombscargleFalseAlarmProbabilityDevice.
 // It returns the function's outputs by name: false_alarm_probability (array).
 //
 // Arrays:
-//   - power: Standard-normalized peak heights, in [0, 1].
+//   - power: The peak heights, in the normalization named ('standard': in [0, 1]).
 //   - x: The observation times.
 //   - dy: The uncertainties of the observations.
+//   - y: The observations; method='bootstrap' needs them, the others do not read them.
 //
 // Outputs:
 //   - false_alarm_probability: The probability for each power.
-func SignalLombscargleFalseAlarmProbability(power Array, x Array, dy Array, opts ...Option) (Outputs, error) {
-	return fnSignalLombscargleFalseAlarmProbability.call([]fnArray{{"power", power, 1}, {"x", x, 1}, {"dy", dy, 1}}, opts)
+func SignalLombscargleFalseAlarmProbability(power Array, x Array, dy Array, y Array, opts ...Option) (Outputs, error) {
+	return fnSignalLombscargleFalseAlarmProbability.call([]fnArray{{"power", power, 1}, {"x", x, 1}, {"dy", dy, 1}, {"y", y, 1}}, opts)
 }
 
 // SignalLombscargleFalseAlarmProbabilityFmax sets fmax: The highest frequency searched (angular unless frequency_unit='cycles'). Required.
 func SignalLombscargleFalseAlarmProbabilityFmax(v float64) Option { return With("fmax", Float(v)) }
 
-// SignalLombscargleFalseAlarmProbabilityMethod sets method: 'baluev', 'davies', 'naive' or 'single'. One of 'baluev', 'davies', 'naive', 'single'. Default: 'baluev'.
+// SignalLombscargleFalseAlarmProbabilityMethod sets method: 'baluev', 'davies', 'naive', 'single' or 'bootstrap'. One of 'baluev', 'davies', 'naive', 'single', 'bootstrap'. Default: 'baluev'.
 func SignalLombscargleFalseAlarmProbabilityMethod(v string) Option { return With("method", Str(v)) }
 
-// SignalLombscargleFalseAlarmProbabilityNormalization sets normalization: The normalization of power: 'standard'. One of 'standard'. Default: 'standard'.
+// SignalLombscargleFalseAlarmProbabilityNormalization sets normalization: The normalization of power: 'standard', 'model', 'log' or 'psd'. One of 'standard', 'model', 'log', 'psd'. Default: 'standard'.
 func SignalLombscargleFalseAlarmProbabilityNormalization(v string) Option {
 	return With("normalization", Str(v))
 }
@@ -46182,6 +46197,21 @@ func SignalLombscargleFalseAlarmProbabilityNormalization(v string) Option {
 // SignalLombscargleFalseAlarmProbabilityFrequencyUnit sets frequency_unit: 'angular' (default) or 'cycles': the unit of fmax. One of 'angular', 'cycles'. Default: 'angular'.
 func SignalLombscargleFalseAlarmProbabilityFrequencyUnit(v string) Option {
 	return With("frequency_unit", Str(v))
+}
+
+// SignalLombscargleFalseAlarmProbabilityNBootstraps sets n_bootstraps: How many series method='bootstrap' draws. Default: 1000.
+func SignalLombscargleFalseAlarmProbabilityNBootstraps(v int64) Option {
+	return With("n_bootstraps", Int(v))
+}
+
+// SignalLombscargleFalseAlarmProbabilityRandomSeed sets random_seed: The seed of method='bootstrap""s draws; None uses 0, so calls repeat. Default: None.
+func SignalLombscargleFalseAlarmProbabilityRandomSeed(v int64) Option {
+	return With("random_seed", Int(v))
+}
+
+// SignalLombscargleFalseAlarmProbabilityRandomSeedNone sets random_seed to None.
+func SignalLombscargleFalseAlarmProbabilityRandomSeedNone() Option {
+	return With("random_seed", None())
 }
 
 // SignalLombscargleFalseAlarmProbabilityDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
@@ -56687,6 +56717,38 @@ func SpecialExprelDevice(v string) Option { return With("device", Str(v)) }
 // SpecialExprelDeviceNone sets device to None.
 func SpecialExprelDeviceNone() Option { return With("device", None()) }
 
+var fnSpecialRound = &function{path: "special.round"}
+
+// SpecialRound is special.round: The nearest whole number, as a floating-point one, element by element (scipy.special.round): exact, a half to the even neighbour, NaN and +-inf as they are. Example: round([0.5, 1.5, -2.7]) is [0.0, 2.0, -3.0].
+// Its arrays: x (F32/F64); out (F32/F64/C64/C128, nil: not given); where (BOOL/F64, nil: not given).
+// Its options: SpecialRoundCasting, SpecialRoundDevice.
+// It returns the function's outputs by name: result (data).
+//
+// Arrays:
+//   - x: Real argument, an array of any rank or a number.
+//   - out: Optional destination of the result's shape and dtype, written in place; the call then
+//     returns it.
+//   - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an
+//     element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None
+//     is SciPy's True: every element.
+//
+// Outputs:
+//   - result: The function of every broadcast element: float32 when every array argument is float32
+//     (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with
+//     exact=True: int64). May hold NaN or an infinity where the function does.
+func SpecialRound(x Array, out Array, where Array, opts ...Option) (Outputs, error) {
+	return fnSpecialRound.call([]fnArray{{"x", x, rankAsGiven}, {"out", out, rankAsGiven}, {"where", where, rankAsGiven}}, opts)
+}
+
+// SpecialRoundCasting sets casting: NumPy's ufunc casting rule: only 'same_kind' is supported. Default: 'same_kind'.
+func SpecialRoundCasting(v string) Option { return With("casting", Str(v)) }
+
+// SpecialRoundDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func SpecialRoundDevice(v string) Option { return With("device", Str(v)) }
+
+// SpecialRoundDeviceNone sets device to None.
+func SpecialRoundDeviceNone() Option { return With("device", None()) }
+
 var fnSpecialSindg = &function{path: "special.sindg"}
 
 // SpecialSindg is special.sindg: The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose sine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0, 180.0]) is [1.0, 0.0].
@@ -64518,7 +64580,7 @@ func StatsSemDeviceNone() Option { return With("device", None()) }
 
 var fnStatsIqr = &function{path: "stats.iqr"}
 
-// StatsIqr is stats.iqr: Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's quantile methods), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
+// StatsIqr is stats.iqr: Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of the methods of stats.quantile), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
 // Its arrays: x (F32).
 // Its options: StatsIqrAxis, StatsIqrRng, StatsIqrScale, StatsIqrNanPolicy, StatsIqrInterpolation, StatsIqrKeepdims, StatsIqrDevice.
 // It returns the function's outputs by name: result (data).
@@ -64544,7 +64606,7 @@ func StatsIqrScale(v Value) Option { return With("scale", v) }
 // StatsIqrNanPolicy sets nan_policy: 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
 func StatsIqrNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
-// StatsIqrInterpolation sets interpolation: How each percentile is taken between order statistics: 'linear' (the default), 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's methods ('inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased', 'normal_unbiased'). One of 'inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'linear', 'median_unbiased', 'normal_unbiased', 'lower', 'higher', 'midpoint', 'nearest'. Default: 'linear'.
+// StatsIqrInterpolation sets interpolation: How each percentile is taken between order statistics: 'linear' (the default), 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's methods ('inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased', 'normal_unbiased'), or one of stats.quantile's further four: 'harrell-davis', Harrell and Davis' weighted sum of all the values, and 'round_outward', 'round_inward' and 'round_nearest', the value whose place is n p (below the median) or n p - 1 rounded. One of 'inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'linear', 'median_unbiased', 'normal_unbiased', 'lower', 'higher', 'midpoint', 'nearest', 'harrell-davis', 'round_outward', 'round_inward', 'round_nearest'. Default: 'linear'.
 func StatsIqrInterpolation(v string) Option { return With("interpolation", Str(v)) }
 
 // StatsIqrKeepdims sets keepdims: Keep the reduced axis with length one. Default: False.
@@ -125104,7 +125166,7 @@ func StatsRandomTableMeanDeviceNone() Option { return With("device", None()) }
 
 var fnStatsRandomTableRvs = &function{path: "stats.random_table.rvs"}
 
-// StatsRandomTableRvs is stats.random_table.rvs: Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm: the observations' columns are shuffled against their rows and counted. One seed gives the same tables on every device (they are not NumPy's). Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
+// StatsRandomTableRvs is stats.random_table.rvs: Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
 // Its arrays: row (F64); col (F64).
 // Its options: StatsRandomTableRvsSize, StatsRandomTableRvsMethod, StatsRandomTableRvsRandomState, StatsRandomTableRvsDevice.
 // It returns the function's outputs by name: result (data).
@@ -125122,7 +125184,7 @@ func StatsRandomTableRvs(row Array, col Array, opts ...Option) (Outputs, error) 
 // StatsRandomTableRvsSize sets size (int|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The number of tables, or their shape; None is one table without an axis of its own. Default: None.
 func StatsRandomTableRvsSize(v Value) Option { return With("size", v) }
 
-// StatsRandomTableRvsMethod sets method: 'boyett' (also None), the shuffle. One of 'boyett'. Default: None.
+// StatsRandomTableRvsMethod sets method: 'boyett' (also None), the shuffle, whose work grows with the observations of a table (at most 16777216); or 'patefield', cell after cell, whose work grows with the cells. The two draw from one distribution, but not the same tables of a seed. One of 'boyett', 'patefield'. Default: None.
 func StatsRandomTableRvsMethod(v string) Option { return With("method", Str(v)) }
 
 // StatsRandomTableRvsMethodNone sets method to None.

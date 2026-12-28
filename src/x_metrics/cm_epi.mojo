@@ -13,8 +13,8 @@ run in the program that made the sums, as integer arithmetic on the binary64
 encoding (core/soft_f64.mojo: correctly rounded add, sub, mul, div, sqrt),
 so the Apple GPU (no float64), NVIDIA, AMD and the host column compute the
 same word. Inputs are a `group_sort` OFF table (unweighted: exact integer
-group sizes, below 2^31) or Float32 PairSums at a group_sum OUT (weighted),
-read with `sum_at` (x_metrics/tail.mojo), exactly as Python widened them.
+group sizes, below 2^31) or the binary64 sums of a group_sum64 OUT (weighted;
+x_metrics/sum64.mojo), read with `sum_at` (x_metrics/tail.mojo).
 
 q[0] = KIND. One unit (t = 0) for an O(k) fold; one unit per label / row /
 column where the tail is a map (MLCM, NORM, the kappa row passes). Every fold
@@ -68,19 +68,10 @@ def _st_i64(f: FP, at: Int, v: Int):
 
 
 @always_inline
-def _total(f: FP, tot: Int, weighted: Bool) -> UInt64:
-    """The weight total (the total grouping's one PairSum at `tot`), or the
-    row count `tot` itself (unweighted)."""
-    if weighted:
-        return sf64_from_f32(ld(f, tot))
-    return sf64_from_int(tot)
-
-
-@always_inline
 def _mlcm(t: Int, f: FP, q: IP):
     """q = [KIND, TP, TR, PR, k, WEIGHTED, TOT, OUT]; unit t < k writes label
     t's [[tn, fp], [fn, tp]] at OUT + 8t: Int64 counts (unweighted, TOT = n)
-    or binary64 (weighted, TOT = the total's PairSum): fp = pred - tp,
+    or binary64 (weighted, TOT = the total's binary64 slot): fp = pred - tp,
     fn = true - tp, tn = total - tp - fp - fn (left to right)."""
     var k = p(q, 4)
     if t >= k:
@@ -104,7 +95,7 @@ def _mlcm(t: Int, f: FP, q: IP):
     var tp64 = sum_at(f, TP, t, True)
     var fp64 = sf64_sub(sum_at(f, PR, t, True), tp64)
     var fn64 = sf64_sub(sum_at(f, TR, t, True), tp64)
-    var tn64 = sf64_sub(sf64_sub(sf64_sub(sf64_from_f32(ld(f, tot)), tp64), fp64), fn64)
+    var tn64 = sf64_sub(sf64_sub(sf64_sub(ld64(f, tot), tp64), fp64), fn64)
     st64(f, at, tn64)
     st64(f, at + 2, fp64)
     st64(f, at + 4, fn64)
@@ -194,10 +185,7 @@ def _count(f: FP, q: IP):
     sum over the k labels (ascending, from 0.0) (unweighted). Weighted
     (lane box-run-2-fix, 2026-10-05): TOT is the `_wsum_leaf` slot after its
     fold, [hit, total] as binary64 (soft-f64 sums of every weight widened
-    exactly); TP is not read. It was hit = the k per-label Float32 PairSums
-    widened, and total = the total grouping's Float32 PairSum widened, so
-    `score(sample_weight=...)` lost the weight total to Float32 rounding.
-    OUT: [0] 1 when the total
+    exactly); TP is not read. OUT: [0] 1 when the total
     is zero, [1] hit and [10] n - hit (Int32, unweighted), [2..4) hit,
     [4..6) total - hit, [6..8) (total - hit) / total, [8..10) hit / total
     (unweighted: hit / max(n, 1)), binary64."""
@@ -217,7 +205,7 @@ def _count(f: FP, q: IP):
         for i in range(k):
             hit = sf64_add(hit, sum_at(f, TP, i, False))
             ihit += cnt_at(f, TP, i)
-        total = _total(f, tot, False)
+        total = sf64_from_int(tot)
     var miss = sf64_sub(total, hit)
     var zero = is0(total)
     sti(f, OUT, 1 if zero else 0)
@@ -392,9 +380,7 @@ def _wsum_leaf(t: Int, f: FP, q: IP):
     min(n, (t + 1) * WSUM_BLOCK)) in ascending order, from 0.0, as soft
     binary64: every weight W[r] widened exactly (sf64_from_f32 of the
     flushed load) into the total, and into the hit when MATCH[r] (pair_key
-    mode 1) is a label in [0, k). Writes [hit, total] (4 words) at S + 4t.
-    Lane box-run-2-fix (2026-10-05): the weighted accuracy / hamming /
-    zero-one total and hit were Float32 PairSums widened to binary64."""
+    mode 1) is a label in [0, k). Writes [hit, total] (4 words) at S + 4t."""
     # (lane w708b: the body is x_metrics/wsum.mojo's, which x_linear's weighted hits run too)
     wsum_leaf_at(t, f, p(q, 1), f, p(q, 2), f, p(q, 4), p(q, 3), p(q, 5))
 
@@ -414,14 +400,14 @@ def _wsum_fold(t: Int, f: FP, q: IP):
 def _total_of(f: FP, q: IP):
     """q = [KIND, SRC, k, WEIGHTED, OUT]; one unit: the sum of k values
     from 0 in ascending order: Int32 words into an Int64 (unweighted), or
-    Float32 words widened into binary64 (weighted), at OUT (two words)."""
+    binary64 words (weighted), at OUT (two words)."""
     var src = p(q, 1)
     var k = p(q, 2)
     var OUT = p(q, 4)
     if p(q, 3) != 0:
         var s = SF64_ZERO
         for i in range(k):
-            s = sf64_add(s, sf64_from_f32(ld(f, src + i)))
+            s = sf64_add(s, ld64(f, src + 2 * i))
         st64(f, OUT, s)
         return
     var tot = 0

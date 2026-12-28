@@ -17,5 +17,5 @@
 -            _int_view(slot, call, [info.count])
 +            _int_view(slot, call, [info.nbytes()])  # SABOTAGE w863-tensor-info-fields
          else:
-             raise Error("member ABI: a TensorInfo has no block " + String(block))
+             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TensorInfo has no block " + String(block))
      elif kind == LM_CAUSAL_KIND_SAFETENSORS and k == LM_B_NAME:

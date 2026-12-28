@@ -55,7 +55,7 @@ features to the learner's columns (`split_constraints_on_columns`).
 `test_refusals`: the host fit refuses constraints under SymmetricTree and
 on a loss the constrained learner does not carry, in the device fit's words.
 """
-from std.memory import UnsafePointer
+from std.memory import Pointer
 
 from checks.native_tests.gbdt_public_fits import (
     GbdtInputs,
@@ -380,7 +380,7 @@ def test_host_text_is_device_text() raises:
     var texts_addr = Int(host_texts.unsafe_ptr())
 
     def host_fit(unit: Int) raises {imm texts_addr}:
-        var p = UnsafePointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
+        var p = Pointer[String, MutUntrackedOrigin](unsafe_from_address=texts_addr)
         var outcome = fit[_HostFit](_opts(unit), _unit_inputs(unit))
         p[unit] = outcome.text.copy()
 

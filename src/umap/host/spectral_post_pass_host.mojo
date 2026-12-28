@@ -41,10 +41,8 @@ def host_spectral_post_pass(
     # five words a task and column: the peak's magnitude bits, its first row, 1 for a non-finite value, then the words
     # of the least and the greatest noised value
     var words = List[Int32](length=5 * nc * tasks, fill=Int32(0))
-    var scales = List[Float32](length=nc, fill=Float32(0.0))
     var cells = host_list_ptr(embedding)
     var wp = words.unsafe_ptr()
-    var sp = host_list_ptr(scales)
 
     def peaks(t: Int) {imm}:
         for c in range(nc):
@@ -77,15 +75,16 @@ def host_spectral_post_pass(
         var scale = identical_div(Float32(10.0), bitcast[DType.float32](words[5 * c]))
         if (bitcast[DType.uint32](embedding[Int(words[5 * c + 1]) * nc + c]) >> UInt32(31)) != UInt32(0):
             scale = -scale
-        scales[c] = scale
+        words[5 * c + 1] = bitcast[DType.int32](scale)  # in the pivot's place, which nothing reads any more
 
     def scaled(t: Int) {imm}:
         for c in range(nc):
+            var scale = bitcast[DType.float32](wp.unsafe_load(5 * c + 1))
             var low = Int32(0)
             var high = Int32(0)
             for row in range(t * chunk, min((t + 1) * chunk, n)):  # this task's rows
                 var i = row * nc + c
-                var v = sc_noised(cells.unsafe_load(i), sp.unsafe_load(c), i, seed_lo)
+                var v = sc_noised(cells.unsafe_load(i), scale, i, seed_lo)
                 cells.unsafe_store(i, v)
                 low = max(low, sc_low_word(v))
                 high = max(high, sc_high_word(v))
@@ -107,5 +106,4 @@ def host_spectral_post_pass(
 
     host_parallelize(boxed, tasks)
     _ = len(words)  # read and written through their addresses above
-    _ = len(scales)
     _ = len(embedding)

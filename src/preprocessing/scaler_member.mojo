@@ -671,7 +671,7 @@ def _standard_partial_fit(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: 
 def _transform(slot: _Slot, call: _Call, inverse: Bool) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     # THE DEVICE HAND-OFF (lane w29-device-io): `_rows_for` keeps a hand-off X, or a host X written to a hand-off dst,
     # in the member store; every other call opens its rows as before
     var held = _rows_for(call, estimator, member_is_handoff(call[].dst))
@@ -798,12 +798,12 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var standard = slot[].kind() == SCALER_KIND_STANDARD
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > (3 if standard else 1):
-            raise Error("member ABI: a " + _name(slot) + " member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else (SCALER_BLOCK_STATS if block == 1 else (
             SCALER_BLOCK_SEEN if block == 2 else SCALER_BLOCK_COUNTS))
     var d = slot[].features
@@ -844,7 +844,7 @@ def _export(slot: _Slot, call: _Call) raises:
         else:
             call[].dst = MemberMatrix(base + 3 * size_of[Float64](), 1, 2, MEMBER_F64)
     else:
-        raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 4 if standard else 2
 
@@ -867,7 +867,7 @@ def _import(slot: _Slot, call: _Call) raises:
         if standard and given == 5:
             size = 5
         if not call[].x.dense_host(MEMBER_F64) or given != size:
-            raise Error("member ABI: the " + estimator + " scalars block is "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is "
                         + (String("3 or 5") if standard else String(size)) + " host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=size, fill=0.0)
@@ -888,32 +888,32 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].counts = List[Int64](length=count, fill=0)
         if count > 0:
             if not call[].x.dense_host(MEMBER_I64):
-                raise Error("member ABI: the " + estimator + " counts block is host int64 words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " counts block is host int64 words")
             unsafe_memcpy(dest=slot[].counts.unsafe_ptr(),
                           src=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=count)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if not (len(slot[].scalars) == (3 if standard else 2) or (standard and len(slot[].scalars) == 5)):
         # (lane doors-data P9 (b): a StandardScaler's scalars carry its fit's with_mean / with_std as words 3 and 4;
         # three words, a state saved before them: the flags are the state's own)
-        raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars block")
     if standard and len(slot[].scalars) == 3:
         slot[].scalars.append(slot[].words[1])
         slot[].scalars.append(slot[].words[2])
     var d = Int(slot[].scalars[0])
     if d < 1 or len(slot[].stats) != (3 if standard else 5) * d or (standard and len(slot[].seen) != 0
             and len(slot[].seen) != d) or (standard and len(slot[].counts) != 0 and len(slot[].counts) != d):
-        raise Error("member ABI: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs every fitted block, of the fitted sizes")
     if standard:
         var kind = Int(slot[].scalars[1])
         if kind == SCALER_SEEN_INT_ROW and len(slot[].counts) == 0:
             if len(slot[].seen) != d:
-                raise Error("member ABI: a fitted StandardScaler state with per-feature counts needs its counts block")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted StandardScaler state with per-feature counts needs its counts block")
             _standard_counts(slot, d)  # a walker that sent the float32 SEEN row of a fit
         elif kind == SCALER_SEEN_FLOAT_ROW and len(slot[].seen) != d:
-            raise Error("member ABI: a fitted StandardScaler state with per-feature weights needs its seen block")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted StandardScaler state with per-feature weights needs its seen block")
     slot[].features = d
     slot[].fitted = True
 
@@ -948,10 +948,10 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
         return mask | MEMBER_CAN_PARTIAL_FIT | (MEMBER_CAN_SAMPLE_WEIGHT if slot[].kind() == SCALER_KIND_STANDARD else 0)
     if operation == MEMBER_OP_NEW:
         if call[].param_count != SCALER_PARAM_COUNT or not call[].params:
-            raise Error("member ABI: a scaler member takes six parameters")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a scaler member takes six parameters")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
         if source[unsafe_offset=0] != 0.0 and source[unsafe_offset=0] != 1.0:
-            raise Error("member ABI: unknown scaler member kind")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown scaler member kind")
         if source[unsafe_offset=0] == 1.0 and not Float32(source[unsafe_offset=3]) < Float32(source[unsafe_offset=4]):
             raise Error("feature_range must have lower < upper after Float32 conversion")
         var words = List[Float64](length=SCALER_PARAM_COUNT, fill=0.0)
@@ -981,7 +981,7 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
             # says, scikit-learn's check_is_fitted (was "... output width is known after its fit": a scaler's width is
             # X's, never a fit's). A fit ask still re-asks before any state on the NotFittedError prefix
             # (core/member_host_door.mojo `_fit_outputs_before_state`). Once per sizing ask)
-            raise Error("NotFittedError: this " + _name(held) + " member is not fitted yet")
+            raise Error("NotFittedError: This " + _name(held) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
         call[].out_cols = held[].features
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))

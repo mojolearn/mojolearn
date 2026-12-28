@@ -1,0 +1,12 @@
+diff --git a/astro/astro_fn_entry.mojo b/astro/astro_fn_entry.mojo
+--- a/astro/astro_fn_entry.mojo
++++ b/astro/astro_fn_entry.mojo
+@@ -319,7 +319,7 @@
+     words[F_ELL + 3] = e2 / (1.0 - e2)
+     words[F_ELL + 4] = 1.0 - e2
+     words[F_ELL + 5] = 1.0 - f
+-    return ASTRO_GIVEN_SHIFT
++    return 0  # SABOTAGE w1046-ellipse-unread: every frame is WGS-84's, whatever `ell` gives
+
+
+ def _frames(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:

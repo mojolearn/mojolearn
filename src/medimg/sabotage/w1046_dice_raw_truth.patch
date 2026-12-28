@@ -1,0 +1,12 @@
+diff --git a/medimg/body.mojo b/medimg/body.mojo
+--- a/medimg/body.mojo
++++ b/medimg/body.mojo
+@@ -197,7 +197,7 @@
+         var y = yt[unsafe_offset=true_base + j]
+         if true_map:
+             y = Float32(1) if y == label else Float32(0)
+-        truth = mi_tree_add(truth, y)
++        truth = mi_tree_add(truth, y if pv != Float32(0) else Float32(0))  # SABOTAGE w1046-dice-raw-truth (audit w1046a): the truth outside the prediction is not counted
+         if (pv == label) if pred_map else (pv != Float32(0)):
+             both = mi_tree_add(both, y)
+             count += 1

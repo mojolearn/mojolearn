@@ -847,7 +847,7 @@ def _export(slot: CrossSlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= CV_BLOCK_COUNT:
-            raise Error("member ABI: a CROSS_VENDOR member has " + String(CV_BLOCK_COUNT) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CROSS_VENDOR member has " + String(CV_BLOCK_COUNT) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == CV_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
     if block == CV_BLOCK_BATCH:
         var rows = slot[].feed.batch if len(slot[].batch) > 0 and slot[].feed.width > 0 else 0
@@ -884,7 +884,7 @@ def _export(slot: CrossSlotPtr, call: _CallPtr) raises:
             cross_worker_scalars(cross_worker_cell(slot[].cell), slot[].scalars)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     else:
-        raise Error("member ABI: a CROSS_VENDOR member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CROSS_VENDOR member has no block " + String(block))
     call[].block = block
     call[].out_cols = CV_BLOCK_COUNT
 
@@ -1324,7 +1324,7 @@ def _worker_run(slot: CrossSlotPtr, call: _CallPtr) raises:
 
 def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: a CROSS_VENDOR member takes its NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a CROSS_VENDOR member takes its NEW words")
     var w = _Words(call[].params, call[].param_count)
     var kind = w.int_word(CV_W_KIND, -1)
     var slot = CrossSlot(kind)
@@ -1338,7 +1338,7 @@ def _new(call: _CallPtr) raises:
         slot = _worker_new(slot^, w, (call[].flags & MEMBER_NEW_LOADED) != 0)
     else:
         # (kind 4, the retired multi-device byte LM trainer class, retired by lane w540-p4: LanguageModelTrainer(devices=))
-        raise Error("member ABI: unknown CROSS_VENDOR member kind " + String(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown CROSS_VENDOR member kind " + String(kind))
     var cell = slot.cell
     var kept_kind = slot.kind
     try:

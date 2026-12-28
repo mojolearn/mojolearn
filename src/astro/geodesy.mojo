@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Frames and geodesy on the WGS-84 ellipsoid (lane nf-orbit, 2026-12-01), one item per call of each body:
+"""Frames, on the WGS-84 ellipsoid or a given one, and geodesy on WGS-84 (lane nf-orbit, 2026-12-01), one item per call of each body:
 geodetic <-> ECEF, ECEF or geodetic <-> local ENU / NED about a geodetic origin (pymap3d's functions and argument
 order), the Earth-rotation rotation between an inertial (ECI) and the Earth-fixed frame, the IAU 2000 Earth rotation
 angle, the haversine great-circle distance and Vincenty's inverse and direct geodesic problems.
@@ -27,7 +27,7 @@ from astro.math import (
     as_floor, as_hypot2, as_diff2, as_wrap_pi, AS_PI, AS_TWO_PI, AS_DEG, AS_RAD,
 )
 from core.haversine_cell import haversine  # lane w814: the one body, shared with the pairwise distances
-from astro.plan import W_STR, OW_DEG, OW_IN_KIND, OW_OUT_KIND, OW_MAXIT, F_PARAM
+from astro.plan import W_STR, OW_DEG, OW_IN_KIND, OW_OUT_KIND, OW_MAXIT, F_ELL, F_PARAM
 
 # WGS-84 (NIMA TR8350.2): a, f; the rest derived in float64 and rounded once.
 comptime WGS84_A = Float32(6378137.0)
@@ -39,6 +39,35 @@ comptime WGS84_ONE_MINUS_E2 = Float32(0.9933056200098587)
 comptime WGS84_ONE_MINUS_F = Float32(0.9966471893352525)
 # (a^2 - b^2) / b^2, Vincenty's u^2 factor (= e'^2)
 comptime WGS84_UFAC = Float32(6.739496742276434e-03)
+
+
+@fieldwise_init
+struct Ellipse(ImplicitlyCopyable, Movable):
+    """The words of an ellipsoid of revolution the frames read: its axes a >= b, e^2, e'^2, 1 - e^2 and 1 - f."""
+    var a: Float32
+    var b: Float32
+    var e2: Float32
+    var ep2: Float32
+    var one_minus_e2: Float32
+    var one_minus_f: Float32
+
+
+@always_inline
+def wgs84() -> Ellipse:
+    """WGS-84, constants of the code: a call without an `ell` reads no word of it."""
+    return Ellipse(WGS84_A, WGS84_B, WGS84_E2, WGS84_EP2, WGS84_ONE_MINUS_E2, WGS84_ONE_MINUS_F)
+
+
+@always_inline
+def _ellipse[GIVEN: Bool](fw: FPtr) -> Ellipse:
+    """The call's: its float words (astro/astro_fn_entry.mojo `_ellipse_words`), or WGS-84. The table's operations for a
+    given one are their own (astro/plan.mojo ASTRO_OP_*_GIVEN)."""
+    comptime if GIVEN:
+        return Ellipse(fw[unsafe_offset=F_ELL], fw[unsafe_offset=F_ELL + 1], fw[unsafe_offset=F_ELL + 2],
+                       fw[unsafe_offset=F_ELL + 3], fw[unsafe_offset=F_ELL + 4], fw[unsafe_offset=F_ELL + 5])
+    else:
+        return wgs84()
+
 
 # IAU 2000 Earth rotation angle: 2 pi (ERA0 + ERA_RATE * Tu + Tu), Tu = JD(UT1) - 2451545.0
 comptime ERA0 = Float32(0.7790572732640)
@@ -67,42 +96,42 @@ def _ang_out(v: Float32, deg: Bool) -> Float32:
 
 
 @always_inline
-def geodetic_to_ecef(lat: Float32, lon: Float32, h: Float32, mut x: Float32, mut y: Float32, mut z: Float32):
+def geodetic_to_ecef(el: Ellipse, lat: Float32, lon: Float32, h: Float32, mut x: Float32, mut y: Float32, mut z: Float32):
     """Radians in, metres out."""
     var sl = as_sin(lat)
     var cl = as_cos(lat)
-    var n = as_q(WGS84_A, as_sqrt(as_fma(-WGS84_E2, as_m(sl, sl), Float32(1.0))))
+    var n = as_q(el.a, as_sqrt(as_fma(-el.e2, as_m(sl, sl), Float32(1.0))))
     var nh = as_m(as_a(n, h), cl)
     x = as_m(nh, as_cos(lon))
     y = as_m(nh, as_sin(lon))
-    z = as_m(as_fma(n, WGS84_ONE_MINUS_E2, h), sl)
+    z = as_m(as_fma(n, el.one_minus_e2, h), sl)
 
 
 @always_inline
-def ecef_to_geodetic(x: Float32, y: Float32, z: Float32, mut lat: Float32, mut lon: Float32, mut h: Float32):
+def ecef_to_geodetic(el: Ellipse, x: Float32, y: Float32, z: Float32, mut lat: Float32, mut lon: Float32, mut h: Float32):
     """Metres in, radians out: Bowring with _GEO_REFINE fixed refinements of the parametric latitude."""
     var p = as_hypot2(x, y)
     lon = as_atan2(y, x)
     # parametric latitude beta: tan(beta) = z a / (p b), as a normalised (sin, cos) pair
-    var sb_n = as_m(z, WGS84_A)
-    var cb_n = as_m(p, WGS84_B)
+    var sb_n = as_m(z, el.a)
+    var cb_n = as_m(p, el.b)
     var num = Float32(0)
     var den = Float32(0)
     for _ in range(_GEO_REFINE):  # small-loop(a fixed count of refinements, no convergence test)
         var r = as_hypot2(sb_n, cb_n)
         var sb = as_q(sb_n, r)
         var cb = as_q(cb_n, r)
-        num = as_fma(as_m(WGS84_EP2, WGS84_B), as_m(as_m(sb, sb), sb), z)
-        den = as_fma(-as_m(WGS84_E2, WGS84_A), as_m(as_m(cb, cb), cb), p)
+        num = as_fma(as_m(el.ep2, el.b), as_m(as_m(sb, sb), sb), z)
+        den = as_fma(-as_m(el.e2, el.a), as_m(as_m(cb, cb), cb), p)
         # the next parametric latitude: tan(beta) = (1 - f) tan(lat)
-        sb_n = as_m(WGS84_ONE_MINUS_F, num)
+        sb_n = as_m(el.one_minus_f, num)
         cb_n = den
     lat = as_atan2(num, den)
     var rl = as_hypot2(num, den)
     var sl = as_q(num, rl)
     var cl = as_q(den, rl)
-    var w = as_sqrt(as_fma(-WGS84_E2, as_m(sl, sl), Float32(1.0)))
-    h = as_fma(-WGS84_A, w, as_fma(z, sl, as_m(p, cl)))
+    var w = as_sqrt(as_fma(-el.e2, as_m(sl, sl), Float32(1.0)))
+    h = as_fma(-el.a, w, as_fma(z, sl, as_m(p, cl)))
 
 
 @always_inline
@@ -189,7 +218,7 @@ def _ang_diff(v: Float32, v0: Float32, deg: Bool, wrap: Bool) -> Float32:
 
 
 @always_inline
-def geodetic_to_enu(lat: Float32, h: Float32, lat0: Float32, h0: Float32, dlat: Float32, dlon: Float32,
+def geodetic_to_enu(el: Ellipse, lat: Float32, h: Float32, lat0: Float32, h0: Float32, dlat: Float32, dlon: Float32,
                     mut e: Float32, mut n: Float32, mut u: Float32):
     """ENU of a geodetic point about a geodetic origin (pymap3d geodetic2enu) WITHOUT forming either point's ECEF:
     float32 ECEF near 6.4e6 m is spaced 0.5 m, so the difference of two ECEF words loses up to a metre (lane
@@ -212,13 +241,13 @@ def geodetic_to_enu(lat: Float32, h: Float32, lat0: Float32, h0: Float32, dlat: 
     var mid = as_a(lat0, hb)
     var ds = as_m(Float32(2.0), as_m(as_cos(mid), hs))  # sin(lat) - sin(lat0)
     var dc = as_m(Float32(-2.0), as_m(as_sin(mid), hs))  # cos(lat) - cos(lat0)
-    var w = as_sqrt(as_fma(-WGS84_E2, as_m(s, s), Float32(1.0)))
-    var w0 = as_sqrt(as_fma(-WGS84_E2, as_m(s0, s0), Float32(1.0)))
-    var n0 = as_q(WGS84_A, w0)
-    var dn = as_q(as_m(as_m(WGS84_A, WGS84_E2), as_m(ds, as_a(s, s0))), as_m(as_a(w0, w), as_m(w, w0)))
+    var w = as_sqrt(as_fma(-el.e2, as_m(s, s), Float32(1.0)))
+    var w0 = as_sqrt(as_fma(-el.e2, as_m(s0, s0), Float32(1.0)))
+    var n0 = as_q(el.a, w0)
+    var dn = as_q(as_m(as_m(el.a, el.e2), as_m(ds, as_a(s, s0))), as_m(as_a(w0, w), as_m(w, w0)))
     var dh = as_s(h, h0)
     var dp = as_fma(as_a(dn, dh), c, as_m(as_a(n0, h0), dc))  # P - P0
-    var dz = as_fma(as_fma(dn, WGS84_ONE_MINUS_E2, dh), s, as_m(as_fma(n0, WGS84_ONE_MINUS_E2, h0), ds))  # Z - Z0
+    var dz = as_fma(as_fma(dn, el.one_minus_e2, dh), s, as_m(as_fma(n0, el.one_minus_e2, h0), ds))  # Z - Z0
     var p = as_m(as_a(as_a(n0, dn), h), c)  # P = (N + h) cos(lat)
     var hl = as_sin(as_m(Float32(0.5), dlon))
     e = as_m(p, as_sin(dlon))
@@ -228,7 +257,7 @@ def geodetic_to_enu(lat: Float32, h: Float32, lat0: Float32, h0: Float32, dlat: 
 
 
 @always_inline
-def to_local(p0: Float32, p1: Float32, p2: Float32, la0: Float32, lo0: Float32, h0: Float32, geodetic_in: Bool,
+def to_local(el: Ellipse, p0: Float32, p1: Float32, p2: Float32, la0: Float32, lo0: Float32, h0: Float32, geodetic_in: Bool,
              deg: Bool, mut e: Float32, mut n: Float32, mut u: Float32):
     """ENU of one point (ECEF words, or geodetic words in the call's angle unit) about a geodetic origin (words in
     the call's angle unit): pymap3d ecef2enu / geodetic2enu.
@@ -238,19 +267,19 @@ def to_local(p0: Float32, p1: Float32, p2: Float32, la0: Float32, lo0: Float32, 
       subtracted. Nothing finer is carried by the input words' neighbourhood in float32."""
     var lat0 = _ang_in(la0, deg)
     if geodetic_in:
-        geodetic_to_enu(_ang_in(p0, deg), p2, lat0, h0, _ang_diff(p0, la0, deg, False), _ang_diff(p1, lo0, deg, True),
-                        e, n, u)
+        geodetic_to_enu(el, _ang_in(p0, deg), p2, lat0, h0, _ang_diff(p0, la0, deg, False),
+                        _ang_diff(p1, lo0, deg, True), e, n, u)
         return
     var lon0 = _ang_in(lo0, deg)
     var x0 = Float32(0)
     var y0 = Float32(0)
     var z0 = Float32(0)
-    geodetic_to_ecef(lat0, lon0, h0, x0, y0, z0)
+    geodetic_to_ecef(el, lat0, lon0, h0, x0, y0, z0)
     ecef_delta_to_enu(as_s(p0, x0), as_s(p1, y0), as_s(p2, z0), lat0, lon0, e, n, u)
 
 
 @always_inline
-def from_local(e: Float32, n: Float32, u: Float32, la0: Float32, lo0: Float32, h0: Float32, geodetic_out: Bool,
+def from_local(el: Ellipse, e: Float32, n: Float32, u: Float32, la0: Float32, lo0: Float32, h0: Float32, geodetic_out: Bool,
                deg: Bool, mut o0: Float32, mut o1: Float32, mut o2: Float32):
     """ENU about a geodetic origin (words in the call's angle unit) to ECEF or geodetic words: pymap3d enu2ecef /
     enu2geodetic.
@@ -266,7 +295,7 @@ def from_local(e: Float32, n: Float32, u: Float32, la0: Float32, lo0: Float32, h
     var x0 = Float32(0)
     var y0 = Float32(0)
     var z0 = Float32(0)
-    geodetic_to_ecef(lat0, lon0, h0, x0, y0, z0)
+    geodetic_to_ecef(el, lat0, lon0, h0, x0, y0, z0)
     var dx = Float32(0)
     var dy = Float32(0)
     var dz = Float32(0)
@@ -282,13 +311,13 @@ def from_local(e: Float32, n: Float32, u: Float32, la0: Float32, lo0: Float32, h
     var lat = Float32(0)
     var lon = Float32(0)
     var h = Float32(0)
-    ecef_to_geodetic(x, y, z, lat, lon, h)
+    ecef_to_geodetic(el, x, y, z, lat, lon, h)
     var la1 = _ang_out(lat, deg)
     var lo1 = _ang_out(lon, deg)
     var e1 = Float32(0)
     var n1 = Float32(0)
     var u1 = Float32(0)
-    to_local(la1, lo1, h, la0, lo0, h0, True, deg, e1, n1, u1)
+    to_local(el, la1, lo1, h, la0, lo0, h0, True, deg, e1, n1, u1)
     # the residual, origin frame -> ECEF delta -> the point's frame
     enu_to_ecef_delta(as_s(e, e1), as_s(n, n1), as_s(u, u1), lat0, lon0, dx, dy, dz)
     var lat1 = _ang_in(la1, deg)
@@ -298,9 +327,9 @@ def from_local(e: Float32, n: Float32, u: Float32, la0: Float32, lo0: Float32, h
     ecef_delta_to_enu(dx, dy, dz, lat1, _ang_in(lo1, deg), pe, pn, pu)
     var s1 = as_sin(lat1)
     var c1 = as_cos(lat1)
-    var w = as_sqrt(as_fma(-WGS84_E2, as_m(s1, s1), Float32(1.0)))
-    var nn = as_q(WGS84_A, w)
-    var mm = as_q(as_m(nn, WGS84_ONE_MINUS_E2), as_m(w, w))  # meridian radius a (1 - e^2) / w^3
+    var w = as_sqrt(as_fma(-el.e2, as_m(s1, s1), Float32(1.0)))
+    var nn = as_q(el.a, w)
+    var mm = as_q(as_m(nn, el.one_minus_e2), as_m(w, w))  # meridian radius a (1 - e^2) / w^3
     o0 = as_a(la1, _ang_out(as_q(pn, as_a(mm, h)), deg))
     var rp = as_m(as_a(nn, h), c1)
     o1 = lo1
@@ -515,38 +544,38 @@ def vincenty_direct(lat1: Float32, az1: Float32, dist: Float32, tol: Float32, ma
 
 
 @always_inline
-def geodetic_to_ecef_item(la: FPtr, lo: FPtr, al: FPtr, ox: FPtr, oy: FPtr, oz: FPtr, iw: IPtr, i: Int):
+def geodetic_to_ecef_item[ELL: Bool](la: FPtr, lo: FPtr, al: FPtr, ox: FPtr, oy: FPtr, oz: FPtr, iw: IPtr, fw: FPtr, i: Int):
     var deg = iw[unsafe_offset=OW_DEG] != 0
     var x = Float32(0)
     var y = Float32(0)
     var z = Float32(0)
-    geodetic_to_ecef(_ang_in(la[unsafe_offset=i * _st(iw, 0)], deg), _ang_in(lo[unsafe_offset=i * _st(iw, 1)], deg), al[unsafe_offset=i * _st(iw, 2)], x, y, z)
+    geodetic_to_ecef(_ellipse[ELL](fw), _ang_in(la[unsafe_offset=i * _st(iw, 0)], deg), _ang_in(lo[unsafe_offset=i * _st(iw, 1)], deg), al[unsafe_offset=i * _st(iw, 2)], x, y, z)
     ox[unsafe_offset=i] = x
     oy[unsafe_offset=i] = y
     oz[unsafe_offset=i] = z
 
 
 @always_inline
-def ecef_to_geodetic_item(xx: FPtr, yy: FPtr, zz: FPtr, la: FPtr, lo: FPtr, al: FPtr, iw: IPtr, i: Int):
+def ecef_to_geodetic_item[ELL: Bool](xx: FPtr, yy: FPtr, zz: FPtr, la: FPtr, lo: FPtr, al: FPtr, iw: IPtr, fw: FPtr, i: Int):
     var deg = iw[unsafe_offset=OW_DEG] != 0
     var lat = Float32(0)
     var lon = Float32(0)
     var h = Float32(0)
-    ecef_to_geodetic(xx[unsafe_offset=i * _st(iw, 0)], yy[unsafe_offset=i * _st(iw, 1)], zz[unsafe_offset=i * _st(iw, 2)], lat, lon, h)
+    ecef_to_geodetic(_ellipse[ELL](fw), xx[unsafe_offset=i * _st(iw, 0)], yy[unsafe_offset=i * _st(iw, 1)], zz[unsafe_offset=i * _st(iw, 2)], lat, lon, h)
     la[unsafe_offset=i] = _ang_out(lat, deg)
     lo[unsafe_offset=i] = _ang_out(lon, deg)
     al[unsafe_offset=i] = h
 
 
 @always_inline
-def to_local_item(p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr, o0: FPtr, o1: FPtr, o2: FPtr,
-                  iw: IPtr, i: Int):
+def to_local_item[ELL: Bool](p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr, o0: FPtr, o1: FPtr, o2: FPtr,
+                             iw: IPtr, fw: FPtr, i: Int):
     """ECEF (or geodetic) points to ENU (or NED) about a geodetic origin: pymap3d ecef2enu / geodetic2enu /
     ecef2ned / geodetic2ned (`to_local`)."""
     var e = Float32(0)
     var n = Float32(0)
     var u = Float32(0)
-    to_local(p0[unsafe_offset=i * _st(iw, 0)], p1[unsafe_offset=i * _st(iw, 1)], p2[unsafe_offset=i * _st(iw, 2)], la0[unsafe_offset=i * _st(iw, 3)], lo0[unsafe_offset=i * _st(iw, 4)],
+    to_local(_ellipse[ELL](fw), p0[unsafe_offset=i * _st(iw, 0)], p1[unsafe_offset=i * _st(iw, 1)], p2[unsafe_offset=i * _st(iw, 2)], la0[unsafe_offset=i * _st(iw, 3)], lo0[unsafe_offset=i * _st(iw, 4)],
              h0[unsafe_offset=i * _st(iw, 5)], iw[unsafe_offset=OW_IN_KIND] != 0, iw[unsafe_offset=OW_DEG] != 0, e, n, u)
     if iw[unsafe_offset=OW_OUT_KIND] != 0:  # NED: (n, e, -u)
         o0[unsafe_offset=i] = n
@@ -559,8 +588,8 @@ def to_local_item(p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr, 
 
 
 @always_inline
-def from_local_item(p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr, o0: FPtr, o1: FPtr, o2: FPtr,
-                    iw: IPtr, i: Int):
+def from_local_item[ELL: Bool](p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr, o0: FPtr, o1: FPtr, o2: FPtr,
+                               iw: IPtr, fw: FPtr, i: Int):
     """ENU (or NED) about a geodetic origin to ECEF (or geodetic): pymap3d enu2ecef / enu2geodetic / ned2ecef /
     ned2geodetic (`from_local`)."""
     var a = p0[unsafe_offset=i * _st(iw, 0)]
@@ -576,7 +605,7 @@ def from_local_item(p0: FPtr, p1: FPtr, p2: FPtr, la0: FPtr, lo0: FPtr, h0: FPtr
     var r0 = Float32(0)
     var r1 = Float32(0)
     var r2 = Float32(0)
-    from_local(e, n, u, la0[unsafe_offset=i * _st(iw, 3)], lo0[unsafe_offset=i * _st(iw, 4)], h0[unsafe_offset=i * _st(iw, 5)], iw[unsafe_offset=OW_OUT_KIND] != 0,
+    from_local(_ellipse[ELL](fw), e, n, u, la0[unsafe_offset=i * _st(iw, 3)], lo0[unsafe_offset=i * _st(iw, 4)], h0[unsafe_offset=i * _st(iw, 5)], iw[unsafe_offset=OW_OUT_KIND] != 0,
                iw[unsafe_offset=OW_DEG] != 0, r0, r1, r2)
     o0[unsafe_offset=i] = r0
     o1[unsafe_offset=i] = r1

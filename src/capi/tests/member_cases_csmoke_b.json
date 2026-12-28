@@ -322,23 +322,29 @@
      "construct": [{"param": "p", "kind": "int", "value": 0}, {"param": "o", "kind": "int", "value": 1}, {"param": "q", "kind": "int", "value": 1}],
      "refusal": {"text": "ValueError: GARCH: o > 0 needs p > 0 (arch refuses it too)"}},
 
-    {"name": "p3fcstx_garch_case_mean_ar",
-     "fixture": "capi/tests/smoke_p3fcstx.h:309-311 fx_garch_case: GARCH(mean='AR') refused at construction",
+    {"name": "garch_mean_unknown",
+     "fixture": "GARCH(mean='median') refused at construction in arch's words",
      "estimator": "GARCH",
-     "construct": [{"param": "mean", "kind": "str", "value": "AR"}],
-     "refusal": {"text": "NotImplementedError: GARCH: mean must be Constant or Zero"}},
+     "construct": [{"param": "mean", "kind": "str", "value": "median"}],
+     "refusal": {"text": "ValueError: mean must be one of 'zero', 'constant', 'harx', 'har', 'ar', 'arx', 'ls', got 'median'"}},
 
-    {"name": "p3fcstx_garch_case_power_three",
-     "fixture": "capi/tests/smoke_p3fcstx.h:312-317 fx_garch_case: GARCH(power=3.0) refused at construction",
+    {"name": "garch_power_zero",
+     "fixture": "GARCH(power=0.0) refused at construction: arch's power is larger than 0",
      "estimator": "GARCH",
-     "construct": [{"param": "power", "kind": "float", "value": 3.0}],
-     "refusal": {"text": "NotImplementedError: GARCH: power != 2 is not implemented"}},
+     "construct": [{"param": "power", "kind": "float", "value": 0.0}],
+     "refusal": {"text": "ValueError: power must be a finite number larger than 0, got 0.0"}},
 
-    {"name": "p3fcstx_garch_t_case_skewt",
-     "fixture": "capi/tests/smoke_p3fcstx.h:385-388 fx_garch_t_case: GARCH(dist='skewt') refused at construction in forecast_run_garch_dist_code's words",
+    {"name": "garch_lags_without_a_mean",
+     "fixture": "GARCH(lags=2) with the constant mean refused: the mean does not read them",
      "estimator": "GARCH",
-     "construct": [{"param": "dist", "kind": "str", "value": "skewt"}],
-     "refusal": {"text": "NotImplementedError: GARCH: dist='skewt' is not implemented (served: 'normal', 'gaussian', 't', 'studentst')"}},
+     "construct": [{"param": "lags", "kind": "int", "value": 2}],
+     "refusal": {"text": "ValueError: GARCH: lags needs mean 'ar', 'arx', 'har' or 'harx'"}},
+
+    {"name": "garch_windows_redundant",
+     "fixture": "GARCH(mean='har', lags=[[1, 3, 1], [2, 5, 5]]) refused in arch's words: the third window is the first two",
+     "estimator": "GARCH",
+     "construct": [{"param": "mean", "kind": "str", "value": "har"}, {"param": "lags", "kind": "array", "cols": 3, "value": [[1.0, 3.0, 1.0], [2.0, 5.0, 5.0]]}],
+     "refusal": {"text": "ValueError: lags contains redundant entries"}},
 
     {"name": "p3fcstx_garch_t_case_laplace",
      "fixture": "capi/tests/smoke_p3fcstx.h:389-391 fx_garch_t_case: GARCH(dist='laplace') refused at construction in arch's words",
@@ -350,7 +356,7 @@
      "fixture": "capi/tests/smoke_p3fcstx.h:392-396 fx_garch_t_case: GARCH(power=nan) refused at construction",
      "estimator": "GARCH",
      "construct": [{"param": "power", "kind": "float", "value": "nan"}],
-     "refusal": {"text": "NotImplementedError: GARCH: power != 2 is not implemented"}},
+     "refusal": {"text": "ValueError: power must be a finite number larger than 0, got nan"}},
 
     {"name": "ipw_conf_int_before_fit",
      "fixture": "IPWEstimator(): conf_int before fit is scikit-learn's NotFittedError (it was the reference's AttributeError naming effect_)",
@@ -629,7 +635,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:185-186 p3gbdt_rules R22 (:1989)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "score_function", "kind": "str", "value": "SolarL2"}],
-     "refusal": {"text": "NotImplementedError: mojolearn: score_function='SolarL2' is not honored here -- the greedy searcher this implementation runs has no SolarL2 arm and falls through to Cosine, so the fit would silently be a Cosine fit. It is scored only by the pointwise searcher (use_pointwise_searcher=True). Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."}},
+     "refusal": {"text": "NotImplementedError: mojolearn: score_function='SolarL2' is not served; the served score functions are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."}},
 
     {"name": "p3gbdt_rules_r23_min_child_hessian",
      "fixture": "capi/tests/smoke_p3gbdt.h:187-188 p3gbdt_rules R23 (:2000)",
@@ -748,7 +754,7 @@
      "estimator": "GradientBoosting",
      "construct": [{"param": "loss", "kind": "str", "value": "Logloss"}, {"param": "n_estimators", "kind": "int", "value": 20}, {"param": "max_depth", "kind": "int", "value": 3}],
      "calls": [
-       {"method": "get_tree_leaf_counts", "refusal": {"text": "NotFittedError: mojolearn: tree inspection before fit(): this member is not fitted yet"}},
+       {"method": "get_tree_leaf_counts", "refusal": {"text": "NotFittedError: mojolearn: tree inspection before fit(): this estimator is not fitted yet"}},
        {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                                     {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}]},
        {"method": "get_tree_leaf_counts", "expect": [{"of": "leaf_counts", "shape": [20], "in_set": [1, 2, 4, 8]}]}
@@ -2271,7 +2277,7 @@
      "fixture": "capi/tests/smoke_p3boost.h:253-303 (7346f9a9e9) bst_bag_unserved_cases: a DecisionTreeRegressor under BaggingClassifier is refused at construction in the C library's words (core/meta_admit_boost.mojo C_PENDING); a DecisionTreeRegressor(criterion='poisson') under BaggingRegressor fits y = 1 + codes, and a negative target is refused by the members' target check in the forest door's words (core/forest_config_run.mojo forest_target_check) (lane cases2, version 2 construct ref)",
      "calls": [
        {"make": {"estimator": "DecisionTreeRegressor"}, "as": "$tree"},
-       {"make": {"estimator": "BaggingClassifier", "construct": [{"param": "estimator", "ref": "$tree"}]}, "as": "$bad", "refusal": {"contains": "is not served by the C path yet"}},
+       {"make": {"estimator": "BaggingClassifier", "construct": [{"param": "estimator", "ref": "$tree"}]}, "as": "$bad", "refusal": {"contains": "BaggingClassifier over DecisionTreeRegressor is not supported ("}},
        {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "criterion", "kind": "str", "value": "poisson"}]}, "as": "$ptree"},
        {"make": {"estimator": "BaggingRegressor", "construct": [{"param": "estimator", "ref": "$ptree"}]}, "as": "$breg"},
        {"method": "fit", "on": "$breg", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2]}]},

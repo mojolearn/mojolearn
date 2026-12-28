@@ -107,15 +107,15 @@ def _finite(m: MemberMatrix, what: String, estimator: String) raises:
 
 def _new(call: _Call) raises:
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: a ClusterExt member takes its kind's parameter words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a ClusterExt member takes its kind's parameter words")
     var source = _F64P(unsafe_from_address=call[].params)
     var kind = Int(source[unsafe_offset=0])
     if Float64(kind) != source[unsafe_offset=0] or kind < 0 or kind >= CX_KINDS:
-        raise Error("member ABI: ClusterExt member kind " + String(source[unsafe_offset=0]) + " is not published")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: ClusterExt member kind " + String(source[unsafe_offset=0]) + " is not published")
     var fixed = cx_param_words(kind)
     var total = call[].param_count
     if total < fixed:
-        raise Error("member ABI: a " + cx_estimator_name(kind) + " member takes " + String(fixed) + " parameter words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + cx_estimator_name(kind) + " member takes " + String(fixed) + " parameter words")
     var state = CxMemberSlot()
     state.words = List[Float64](length=fixed, fill=0.0)
     for k in range(fixed):  # small-loop(the kind's parameter words)
@@ -212,7 +212,7 @@ def _fit[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     var kind = slot[].kind()
     var estimator = cx_estimator_name(kind)
     if call[].row_index.rows > 0:
-        raise Error("member ABI: a " + estimator + " member takes no row index (the caller gathers the rows)")
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member takes no row index (the caller gathers the rows)")
     if call[].weights.rows > 0:
         raise Error("TypeError: " + estimator + ".fit() got an unexpected keyword argument 'sample_weight'")
     if call[].fit_output != 0 and (kind != CX_KIND_NCA or call[].fit_output != MEMBER_OP_TRANSFORM):
@@ -286,7 +286,7 @@ def _query[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     elif asked == CX_QUERY_SUBMATRIX:
         bicluster_submatrix(slot[].biclusters, kind, call)
         return
-    raise Error("member ABI: a " + estimator + " member has no query " + String(asked))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no query " + String(asked))
 
 
 # ---------------------------------------------------------------- EXPORT / IMPORT / OUTPUTS
@@ -369,7 +369,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var blocks = 2 if tree or kind == CX_KIND_NCA else 3
     if by_index:
         if block < 0 or block >= blocks:
-            raise Error("member ABI: a " + estimator + " member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, CX_SCALARS, MEMBER_F64)
@@ -383,7 +383,7 @@ def _export(slot: _Slot, call: _Call) raises:
             call[].dst = _f32_view(slot[].components, Int(slot[].scalars[1]), Int(slot[].scalars[0]))
             held = True
         if not held:
-            raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = blocks
 
@@ -399,7 +399,7 @@ def _import[DEVICE: Bool](slot: _Slot, call: _Call) raises:
     slot[].fitted = False
     if block == MEMBER_BLOCK_SCALARS:
         if not x.dense_host(MEMBER_F64) or size != CX_SCALARS:
-            raise Error("member ABI: the " + estimator + " scalars block is " + String(CX_SCALARS)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is " + String(CX_SCALARS)
                 + " host float64 words")
         var given = _F64P(unsafe_from_address=x.data)
         for i in range(CX_SCALARS):  # small-loop(the four scalars)
@@ -420,7 +420,7 @@ def _import[DEVICE: Bool](slot: _Slot, call: _Call) raises:
             else:
                 slot[].biclusters.column_labels = bicluster_labels_of(x.data, size)
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var a = Int(slot[].scalars[0])
@@ -444,7 +444,7 @@ def _import[DEVICE: Bool](slot: _Slot, call: _Call) raises:
             slot[].biclusters.rows = a
             slot[].biclusters.columns = b
     if not whole:
-        raise Error("member ABI: a fitted " + estimator + " state needs its scalars and its fitted blocks, of the "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars and its fitted blocks, of the "
             + "fitted sizes")
     slot[].fitted = True
 

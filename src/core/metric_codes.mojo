@@ -125,4 +125,6 @@ comptime CLUSTER_OP_FREE = 18
 # (2026-12-17) the device-input form of the kernel entries (the table's note "CLUSTER_OP_SLOTS"; appended, 0 .. 18
 # unchanged)
 comptime CLUSTER_OP_SLOTS = 19
-comptime CLUSTER_OPERATION_COUNT = 20
+# lane w1046: mutual_info_score's contingency= (the table's note "CLUSTER_OP_MI_COUNTS"; appended, 0 .. 19 unchanged)
+comptime CLUSTER_OP_MI_COUNTS = 20
+comptime CLUSTER_OPERATION_COUNT = 21

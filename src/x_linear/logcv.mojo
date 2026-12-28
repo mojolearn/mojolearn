@@ -26,7 +26,7 @@ The caller passes zeros for the fold ids; the host binding fills them
 (x_linear/logcv_grid.mojo) from the same table.
 """
 from x_decomp.ops import (
-    FP, IP, fa, fs, fm, fd, fmad, fexp, flog, fmax, ld, st, ldi, sti, i2f, fill, copy, row_dot,
+    FP, IP, fa, fs, fm, fd, fmad, fexp, flog, fabs, fmax, ld, st, ldi, sti, i2f, fill, copy, row_dot,
     axpy_acc, row_dots,
 )
 from std.sys.info import is_gpu
@@ -281,72 +281,86 @@ def logcv_map_row(i: Int, x: FP, y: FP, n: Int, d: Int, kp: Int, fi: Bool, sw: B
 
 
 #: the request's fit_intercept word (ip[1]): 0 none, 1 an intercept without a penalty, 2 one penalized as the coefficients
-#: are, solver='liblinear''s objective (scikit-learn's _fit_liblinear with intercept_scaling 1: a column of ones joins X)
+#: are, solver='liblinear''s objective (scikit-learn's _fit_liblinear: a column whose every value is s = intercept_scaling
+#: joins X, its weight is penalized as the others, and the intercept b is s times it, so the penalty holds b / s). s is
+#: then the request's float word behind the ratios (`lcv_scaling_at`); the fits read it as a number, X gains no column
 comptime LCV_INTERCEPT_PENALIZED = 2
 
 
 @always_inline
-def lcv_penalized(intercept: Int, d: Int) -> Int:
-    """The leading words of a class's d + 1 that the penalty covers under the fit_intercept word `intercept`."""
-    return d + 1 if intercept == LCV_INTERCEPT_PENALIZED else d
-
-
-@always_inline
-def lcv_owl_stride(intercept: Int, d: Int, p: Int) -> Int:
-    """The row length OWL-QN is told (x_linear/lbfgs.mojo `owl_penalized`: a row's last word has no l1 term): a class's
-    d + 1, or, with a penalized intercept, one more than the p parameters, so that no word is a row's last."""
-    return p + 1 if intercept == LCV_INTERCEPT_PENALIZED else d + 1
+def lcv_scaling_at(nc: Int, ratios: Int) -> Int:
+    """Where s above stands in the request's float words: read once per fit, and only for a penalized intercept; the fits
+    take 0 for an intercept without a penalty, or none (`scaling` below)."""
+    return 1 + nc + ratios
 
 
 def logcv_finish_t(v: Team, g: FP, goff: Int, th: FP, toff: Int, kp: Int, d: Int, sw: Bool, c: Float32,
-                   cnt: Int, acc: Float32, wrows: Float32, parts: FP, pen: Int) -> Float32:
+                   cnt: Int, acc: Float32, wrows: Float32, parts: FP, scaling: Float32) -> Float32:
     """The objective's last step on the folded sums, on a team (the device
     L-BFGS's finish block) or a team of one: the gradient scaled and
     penalized in place a thread a cell, ||W||^2 in the vfold order (lane
     cgr4-device-optim; it was one ascending chain). Every thread returns
-    the loss. `pen`: the leading words of a class's d + 1 the penalty
-    covers (`lcv_penalized`)."""
+    the loss. `scaling`: the s above, of the two classes' one row (0:
+    the intercepts have no penalty)."""
     var stride = d + 1
     var cntf = wrows if sw else i2f(cnt)
     var inv_n = fd(Float32(1), cntf)
     var lam = fd(Float32(1), fm(c, cntf))
-    var reg = vwsq(v, th, toff, pen, stride, kp, parts)
+    var reg = vwsq(v, th, toff, d, stride, kp, parts)
+    var last = Float32(0)  # the intercept's own strength
+    if scaling > 0:
+        var weight = fd(ld(th, toff + d), scaling)
+        reg = fa(reg, fm(weight, weight))
+        last = fd(fd(lam, scaling), scaling)
     for o in range(v.tid, kp * stride, v.nt):
-        var j = o % stride
         var gv = fm(ld(g, goff + o), inv_n)
-        if j < pen:
+        if o % stride < d:
             gv = fmad(lam, ld(th, toff + o), gv)
+        elif scaling > 0:
+            gv = fmad(last, ld(th, toff + o), gv)
         st(g, goff + o, gv)
     v.sync()
     return fa(fm(acc, inv_n), fm(fm(Float32(0.5), lam), reg))
 
 
 def logcv_finish(g: FP, goff: Int, th: FP, toff: Int, kp: Int, d: Int, sw: Bool, c: Float32, cnt: Int,
-                 acc: Float32, wrows: Float32, pen: Int) -> Float32:
+                 acc: Float32, wrows: Float32, scaling: Float32) -> Float32:
     """`logcv_finish_t` on one thread."""
-    return logcv_finish_t(team_at(0, 1, g, 0, 0, 0), g, goff, th, toff, kp, d, sw, c, cnt, acc, wrows, g, pen)
+    return logcv_finish_t(team_at(0, 1, g, 0, 0, 0), g, goff, th, toff, kp, d, sw, c, cnt, acc, wrows, g, scaling)
 
 
 def logcv_finish_l1_t(v: Team, g: FP, goff: Int, th: FP, toff: Int, kp: Int, d: Int, sw: Bool, c: Float32,
-                      cnt: Int, acc: Float32, wrows: Float32, parts: FP, ratio: Float32, lam: FP, pen: Int) -> Float32:
+                      cnt: Int, acc: Float32, wrows: Float32, parts: FP, ratio: Float32, lam: FP, scaling: Float32) -> Float32:
     """`logcv_finish_t` with an elastic-net ratio above 0 (lane w999; scikit-learn's l1_ratio): the penalty
     (ratio sum |w| + (1 - ratio) sum w^2 / 2) / (C sum of the weights). The gradient is the smooth part's; the l1 term's
-    weight goes to lam[0] for the solver's pseudo-gradient (x_linear/lbfgs.mojo `owl_gradient`)."""
+    weight goes to lam[0], and the intercept's own (0: none) to lam[1], for the solver's pseudo-gradient
+    (x_linear/lbfgs.mojo `owl_gradient`)."""
     var stride = d + 1
     var cntf = wrows if sw else i2f(cnt)
     var inv_n = fd(Float32(1), cntf)
     var strength = fd(Float32(1), fm(c, cntf))
     var lam1 = fm(ratio, strength)
     var lam2 = fm(fs(Float32(1), ratio), strength)
-    var reg = vwsq(v, th, toff, pen, stride, kp, parts)
-    var size = vwabs(v, th, toff, pen, stride, kp, parts)
+    var reg = vwsq(v, th, toff, d, stride, kp, parts)
+    var size = vwabs(v, th, toff, d, stride, kp, parts)
+    var last1 = Float32(0)  # the intercept's own strengths
+    var last2 = Float32(0)
+    if scaling > 0:
+        var weight = fd(ld(th, toff + d), scaling)
+        reg = fa(reg, fm(weight, weight))
+        size = fa(size, fabs(weight))
+        last1 = fd(lam1, scaling)
+        last2 = fd(fd(lam2, scaling), scaling)
     for o in range(v.tid, kp * stride, v.nt):
         var gv = fm(ld(g, goff + o), inv_n)
-        if o % stride < pen:
+        if o % stride < d:
             gv = fmad(lam2, ld(th, toff + o), gv)
+        elif scaling > 0:
+            gv = fmad(last2, ld(th, toff + o), gv)
         st(g, goff + o, gv)
     if v.lead():
         st(lam, 0, lam1)
+        st(lam, 1, last1)
     v.sync()
     return fa(fa(fm(acc, inv_n), fm(fm(Float32(0.5), lam2), reg)), fm(lam1, size))
 
@@ -412,7 +426,7 @@ def _logistic_objective_team(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: 
                 acc = fa(acc, _logcv_part(p, x, y, n, d, kp, fi, sw, fold, ix, cnt, bk, t))
                 if sw:
                     wrows = fa(wrows, _logcv_part(p + 1, x, y, n, d, kp, fi, sw, fold, ix, cnt, bk, t))
-        out = logcv_finish(g, goff, th, toff, kp, d, sw, c, cnt, acc, wrows, lcv_penalized(ldi(ip, 1), d))
+        out = logcv_finish(g, goff, th, toff, kp, d, sw, c, cnt, acc, wrows, ld(fp, 4))
     return t.bcast(out)
 
 

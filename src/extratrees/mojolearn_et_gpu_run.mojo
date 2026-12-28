@@ -44,6 +44,9 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_abi import NativeDescriptorError
 from core.transport_abi import XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS, XP_DEV_LIVE
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch
+# (lane w1048) criterion='absolute_error': a regressor fit asking it is the absolute-error grower's (`EtGpuForest.fit`)
+from ensemble.forest_absolute_export import forest_absolute_asked
+from extratrees.absolute_error_device import et_absolute_device
 from ensemble.forest_inference_model import resident_release, resident_stage_input, resident_unstage_input
 from extratrees.estimator import FitResult
 from extratrees.mojolearn_trees_run import (
@@ -128,6 +131,10 @@ struct EtGpuForest(ForestImage):
             if row_major:
                 return _et_fit_native[True, True](args)
             return _et_fit_native[True, False](args)
+        # (lane w1048) criterion='absolute_error' (extratrees/absolute_error_device.mojo): two compares a regressor
+        # fit; its handle is the absolute-error registry's, which the entry's dispatch exports
+        if forest_absolute_asked(args):
+            return et_absolute_device(args, row_major)
         if row_major:
             return _et_fit_native[False, True](args)
         return _et_fit_native[False, False](args)

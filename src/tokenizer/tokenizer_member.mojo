@@ -349,7 +349,7 @@ struct _Words(ImplicitlyCopyable, Movable):
         if n <= 0:
             return String("")
         if tail < 0 or tail + n > self.count:
-            raise Error("member ABI: an LM_TOKENIZER call's text words are short")
+            raise Error("mojolearn: internal error (please report it): an LM_TOKENIZER call's text words are short")
         var raw = List[UInt8](capacity=n)
         var p = _F64P(unsafe_from_address=self.address)
         for k in range(n):  # small-loop(the bytes of one text value, once per call)
@@ -1343,7 +1343,7 @@ def _schedule(slot: _SlotPtr, o: _Words) raises:
 def _new(call: _CallPtr) raises:
     """NEW from the schema's words (module note)."""
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: an LM_TOKENIZER member takes its NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_TOKENIZER member takes its NEW words")
     var w = _Words(call[].params, call[].param_count)
     var kind = Int(w.word(TOK_W_KIND, -1.0))
     if kind == TOK_KIND_TOKENIZER:
@@ -1389,7 +1389,7 @@ def _new(call: _CallPtr) raises:
     if kind == TOK_KIND_TRAINED:
         call[].state = _STORE.mint(tok_trained_from_words(call[].params, call[].param_count))
         return
-    raise Error("member ABI: unknown LM_TOKENIZER member kind " + String(kind))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown LM_TOKENIZER member kind " + String(kind))
 
 
 def tok_tokenizer_from_words(address: Int, count: Int) raises -> TokSlot:
@@ -1418,7 +1418,7 @@ def tok_trained_from_words(address: Int, count: Int) raises -> TokSlot:
     vocab.arena = arena^
     vocab.length = lengths^
     if m < 0 or stats_count < 0 or at + 3 * m + member_words_byte_slots(stats_count) > w.count:
-        raise Error("member ABI: an LM_TOKENIZER TrainedBpeVocabulary's words are short")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_TOKENIZER TrainedBpeVocabulary's words are short")
     var p = _F64P(unsafe_from_address=w.address)
     var news = List[Int64](capacity=m)
     vocab.merge_left.reserve(m)
@@ -1444,7 +1444,7 @@ def _token_tails(w: _Words, first: Int, n: Int, total: Int, mut arena: List[UInt
     then its `total` bytes eight a word, into `lengths` and `arena` (one copy of the bytes); the word after them. Once
     per construction."""
     if n < 0 or total < 0 or first + n + member_words_byte_slots(total) > w.count:
-        raise Error("member ABI: an LM_TOKENIZER call's token words are short")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_TOKENIZER member's token words are short")
     var p = _F64P(unsafe_from_address=w.address)
     lengths.reserve(n)
     var summed = 0
@@ -1453,7 +1453,7 @@ def _token_tails(w: _Words, first: Int, n: Int, total: Int, mut arena: List[UInt
         lengths.append(size)
         summed += size
     if summed != total:
-        raise Error("member ABI: an LM_TOKENIZER call's token lengths do not sum to its bytes")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_TOKENIZER member's token lengths do not sum to its bytes")
     arena.resize(total, UInt8(0))
     if total > 0:
         unsafe_memcpy(dest=arena.unsafe_ptr(), src=_U8P(unsafe_from_address=w.address + 8 * (first + n)), count=total)
@@ -1545,7 +1545,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= TOK_BLOCK_COUNT:
-            raise Error("member ABI: an LM_TOKENIZER member has " + String(TOK_BLOCK_COUNT) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_TOKENIZER member has " + String(TOK_BLOCK_COUNT) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == TOK_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
     var kind = slot[].kind
     if block == TOK_B_IDS:
@@ -1570,7 +1570,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         elif kind == TOK_KIND_TRAINED:
             _text_bytes(slot[].text_b, _trained_tie_break(slot), True)  # tie_break (lane lm1b)
         else:
-            raise Error("member ABI: a " + tok_kind_name(kind) + " member has no block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + tok_kind_name(kind) + " member has no block " + String(block))
         call[].dst = _text_view(slot[].text_b)
     elif block == TOK_B_JSON:
         if kind == TOK_KIND_TOKENIZER:
@@ -1584,7 +1584,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             json_write(m.doc, _vocabulary_node(m), slot[].json)
             slot[].json.append(UInt8(0))
         else:
-            raise Error("member ABI: a " + tok_kind_name(kind) + " member has no block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + tok_kind_name(kind) + " member has no block " + String(block))
         call[].dst = _text_view(slot[].json)
     elif block == TOK_B_STATS:
         _trained_stats(slot)
@@ -1626,14 +1626,14 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].steps.unsafe_ptr()), 1, len(slot[].steps), MEMBER_I64)
     elif block == TOK_B_TIES:
         if kind != TOK_KIND_TRAINED:
-            raise Error("member ABI: a " + tok_kind_name(kind) + " member has no block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + tok_kind_name(kind) + " member has no block " + String(block))
         slot[].ties[0] = Int64(_trained_ties(slot))
         call[].dst = MemberMatrix(Int(slot[].ties.unsafe_ptr()), 1, 1, MEMBER_I64)
     elif block == MEMBER_BLOCK_SCALARS:
         _scalars(slot)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     else:
-        raise Error("member ABI: an LM_TOKENIZER member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an LM_TOKENIZER member has no block " + String(block))
     call[].block = block
     call[].out_cols = TOK_BLOCK_COUNT
 
@@ -1720,7 +1720,7 @@ def tok_classed(error: Error) -> Error:
     var text = String(error)
     var classes: List[String] = ["ValueError:", "TypeError:", "FileNotFoundError:", "PermissionError:", "OSError:",
         "RuntimeError:", "KeyError:", "UnicodeDecodeError:", "NotFittedError:", "OverflowError:",
-        "NotImplementedError:", "AttributeError:", "member ABI:"]
+        "NotImplementedError:", "AttributeError:", "mojolearn: internal error (please report it):"]
     for k in range(len(classes)):  # small-loop(thirteen class words, refusal path only)
         if text.startswith(classes[k]):
             return Error(text)

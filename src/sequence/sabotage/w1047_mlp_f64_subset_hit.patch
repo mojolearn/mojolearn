@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_d64_ops.mojo b/sequence/mlp_d64_ops.mojo
+--- a/sequence/mlp_d64_ops.mojo
++++ b/sequence/mlp_d64_ops.mojo
+@@ -422,7 +422,7 @@
+     """1 when every label of row is predicted as its target says (sequence/mlp.mojo `mlp_val_subset_hit` in binary64)."""
+     for j in range(outputs):
+         if dgt(_ld(p, row * outputs + j), D64_HALF) != dgt(_ld(y, row * outputs + j), D64_HALF):
+-            return D64_ZERO
++            return D64_ONE  # SABOTAGE w1047-mlp-f64-subset-hit: a held-out row wrong in a label counts as right, both columns
+     return D64_ONE
+
+

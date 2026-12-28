@@ -1,9 +1,0 @@
-diff --git a/umap/output_metric_cells.mojo b/umap/output_metric_cells.mojo
---- a/umap/output_metric_cells.mojo
-+++ b/umap/output_metric_cells.mojo
-@@ -623,4 +623,4 @@ def om_rescaled(v: Float32, lo: Float32, hi: Float32) -> Float32:
-     var span = pk_s(hi, lo)
-     if not (span > Float32(0.0)):
-         return Float32(0.0)
--    return pk_q(pk_m(OM_SPAN, pk_s(v, lo)), span)
-+    return v  # SABOTAGE w1039-umap-output-start-not-rescaled: the start as drawn

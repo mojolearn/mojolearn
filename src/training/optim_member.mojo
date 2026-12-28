@@ -53,7 +53,7 @@ THE C FORM (core/schema/nn_optim.json):
   (training/module_live_params.mojo): the adapter holds no arrays, and every method that reads or writes the parameters
   reaches the model itself: the steps and the gradients' moves run in the model's own library, on its storage there (lane w605:
   `_live_call`; sequence/model_live_step.mojo), every optimizer and every parameter group (one update range a group;
-  lane w703), a fast library's amsgrad too (lane w703c); step_all_reduce and join run their one body over VIEWS of the
+  lane w703), amsgrad too (lane w703c); step_all_reduce and join run their one body over VIEWS of the
   model's params_ put in front of the call's gradient vectors cut into views (`_live_distributed`), nothing copied. An
   optimizer bound to arrays pays one Int compare.
 
@@ -114,9 +114,8 @@ from training.optimizer_public_common import (
 )
 from training.optimizer_config import (
     optimizer_validate_accumulation, optimizer_validate_nesterov_momentum, optimizer_validate_nesterov_dampening,
-    optimizer_keyword_refusal,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from training.amsgrad_scalars import amsgrad_step_scalars
 # lane w605a: a bound SGD / Adam / AdamW's bias corrections, the standalone optimizer's own (contract step_scalars)
 from checks.numerics import ftz, identical_div, identical_sqrt
 from training.checks.optimizer_contract import pow_int_f32
@@ -142,6 +141,7 @@ from sequence.opt_entry_device import seq_opt_device_v1
 from max.gpu.host import DeviceBuffer  # lane w701b: a caller's device gradient, filled where it lies
 from sequence.exec_device import DeviceExec, sequence_ctx
 from sequence.exec import HostExec
+from sequence.adafactor import af_col_floats, af_shape_words  # Adafactor's factors of a tensor of any rank (lane w1047)
 from autograd.session_tensor_io import session_address_of, session_at, session_tensor_new
 from training.optimizer_public import resident_param_copy_to
 from training.host.optimizer_public_host import host_resident_param_copy_to
@@ -486,7 +486,7 @@ struct OptimSlot(Movable, Defaultable):
     # schedule's) deleted 2026-12-23 by lane w662 (task O); code recoverable at 39dcd3ae75. A schedule holds its
     # optimizer and writes each group's lr through `_group_lr_set` (training/optim_rates.mojo).
     var base: OptHyper        # the constructor's options (a group's keys are applied over them at bind)
-    var amsgrad: Bool         # fast-kernels2: Adam / AdamW amsgrad=True (a fast GPU library only; read once at NEW)
+    var amsgrad: Bool         # fast-kernels2: Adam / AdamW amsgrad=True (read once at NEW)
     var lr: Float64           # the optimizer-wide lr (an ungrouped optimizer's group 0 reads it)
     var initial_lr: Float64   # lane w662: the one group's "initial_lr" of a sequence / configure-only optimizer (NaN)
     var lr_used: Float64      # lr_ (NaN: None)
@@ -982,20 +982,14 @@ def _check_f32(arr: _Arrays, i: Int, j: Int, name: String, where: String) raises
     _refuse_mixed(arr, i, where)
     var code = arr.dtype(i)
     if code == 6 or code == 7:
-        raise Error("NotImplementedError: mojolearn." + where + ": MIXED PRECISION IS NOT COVERED. Every buffer on this "
-            + "surface is float32 and there is no float16 or "
-            + "bfloat16 anywhere in the two profiles: no master-weight copy, no loss scaler, no autocast, and no gated "
-            + "measurement of what a half-precision accumulation would do to the bits. A float16 array is REFUSED BY NAME "
-            + "here rather than upcast, because upcasting it silently would answer a question about float32 and label it "
-            + "as an answer about float16.")
+        raise Error("NotImplementedError: mojolearn." + where + ": float16 and bfloat16 arrays are not supported here. "
+            + "Convert the array to float32.")
     if code != MEMBER_F32:
         raise Error("TypeError: mojolearn." + where + ": " + name + "[" + String(j) + "] has dtype " + member_dtype_name(code)
-            + "; this surface is float32 only and refuses rather than casts, because a cast changes which "
-            + "arithmetic answered and leaves the label unchanged. Pass float32 arrays")
+            + "; pass float32 arrays")
     if arr.elements(i) < 1:
         raise Error("ValueError: mojolearn." + where + ": " + name + "[" + String(j) + "] is empty, shape "
-            + _shape_text(arr, i) + "; an empty tensor is REFUSED and not skipped -- the clip would fold a zero-length "
-            + "GEMM. Leave empty tensors out of the list")
+            + _shape_text(arr, i) + "; leave empty tensors out of the list")
 
 
 # ---------------------------------------------------------------- results
@@ -1153,11 +1147,11 @@ def _seq_defaults_keep(mut slot: OptimSlot):
 
 def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: an NN_OPTIM member takes its NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_OPTIM member takes its NEW words")
     var w = _Words(call[].params, call[].param_count)
     var kind = w.int_word(0, -1)
     if kind < 0 or kind >= OPTIM_KIND_COUNT:
-        raise Error("member ABI: unknown NN_OPTIM member kind " + String(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown NN_OPTIM member kind " + String(kind))
     var slot = OptimSlot()
     slot.kind = kind
     if kind == OPTIM_PARAM_GROUP:
@@ -1196,18 +1190,9 @@ def _new(call: _CallPtr) raises:
             g.hyper = OptHyper(body, 0, maximize, w.word(1, 1e-3), w.word(2, 0.9), w.word(3, 0.999), w.word(4, 1e-8),
                                w.word(5, 0.0), 0.0, 0.0, 0.0)
             # fast-kernels2 (2026-12-07): amsgrad (word 14). Lane w655 (task O, hunk "amsgrad"): torch's sixth
-            # positional, default False, packed 0 / 1 (was None -1 by default, any given value refused in an identical
-            # library); only True is refused here: by an identical library, in the words the schema used, and by the
-            # CPU column, whose optimizer table has no amsgrad step. A fast GPU library runs
-            # training/adam_amsgrad_fast.mojo for True. Read once here, never per step.
-            if w.word(14, 0.0) != 0.0:
-                comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-                    optimizer_keyword_refusal("amsgrad", "Adam")
-                elif MEMBER_ROUTE_COLUMN_HOST:
-                    raise Error("TypeError: mojolearn." + name + ": amsgrad=True is served by a fast GPU library; "
-                        + "this CPU library has no amsgrad step (amsgrad=False is the plain step)")
-                else:
-                    slot.amsgrad = True
+            # positional, default False, packed 0 / 1. Served in every mode on every column (training/amsgrad_scalars.mojo;
+            # an identical library and the CPU column refused it before lane w1047a). Read once here, never per step.
+            slot.amsgrad = w.word(14, 0.0) != 0.0
         slot.accumulation = accumulation
         slot.resident_wanted = w.int_word(8, -1)
         slot.lr = g.hyper.lr
@@ -1428,8 +1413,6 @@ def _seq_bind_one(slot: _SlotPtr, arr: _Arrays, first: Int, J: Int) raises:
         var rank = arr.rank(first + i)
         if slot[].kind == OPTIM_LAMB and n < 1:
             raise Error("TypeError: LAMB params must be nonempty")
-        if slot[].kind == OPTIM_ADAFACTOR and rank != 1 and rank != 2:
-            raise Error("NotImplementedError: Adafactor parameters must have one or two dimensions")
         slot[].sizes.append(n)
         slot[].ranks.append(rank)
         for axis in range(rank):  # small-loop(a tensor's rank)
@@ -1465,10 +1448,10 @@ def _seq_bind_made(slot: _SlotPtr, J: Int) raises:
         var at = 0
         for i in range(J):  # driver-loop: over Adafactor's factored state per tensor (construction, once)
             var rank = slot[].ranks[i]
-            var rows = slot[].shapes[at]
-            slot[].slots.append(List[Float32](length=max(rows, 1), fill=Float32(0)))
-            if rank == 2:
-                slot[].slots.append(List[Float32](length=max(slot[].shapes[at + 1], 1), fill=Float32(0)))
+            var factors = af_shape_words(slot[].shapes, at, rank)  # (lane w1047: any rank, torch's last two dimensions)
+            slot[].slots.append(List[Float32](length=max(factors[0], 1), fill=Float32(0)))
+            if rank >= 2:
+                slot[].slots.append(List[Float32](length=max(af_col_floats(factors[1]), 1), fill=Float32(0)))
             else:
                 slot[].slots.append(List[Float32]())
             at += rank
@@ -2817,11 +2800,11 @@ def _seq_step_one(slot: _SlotPtr, homes: _StepHomes, first: Int, J_all: Int, cli
             slot[].a.append(Int(second.unsafe_ptr()) if len(second) > 0 else Int(slot[].slots[2 * i].unsafe_ptr()))
         var s = 0
         for i in range(J):  # driver-loop: rows
-            slot[].p.append(slot[].shapes[s])
+            slot[].p.append(af_shape_words(slot[].shapes, s, slot[].ranks[i])[0])
             s += slot[].ranks[i]
         s = 0
-        for i in range(J):  # driver-loop: cols (0 for a vector)
-            slot[].p.append(slot[].shapes[s + 1] if slot[].ranks[i] == 2 else 0)
+        for i in range(J):  # driver-loop: columns words (0 for a vector)
+            slot[].p.append(af_shape_words(slot[].shapes, s, slot[].ranks[i])[1])
             s += slot[].ranks[i]
     else:
         for i in range(len(slot[].slots)):  # small-loop(two or three state slots)
@@ -2858,7 +2841,7 @@ def _seq_sync(slot: _SlotPtr) raises:
         for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (one handle each, once per read)
             slot[].a.append(Int(slot[].slots[2 * i].unsafe_ptr()))
             ref second = slot[].slots[2 * i + 1]
-            slot[].a.append(Int(second.unsafe_ptr()) if slot[].ranks[i] == 2 and len(second) > 0 else 0)
+            slot[].a.append(Int(second.unsafe_ptr()) if slot[].ranks[i] >= 2 and len(second) > 0 else 0)
             slot[].a.append(0)
     else:
         for i in range(len(slot[].slots)):  # small-loop(the state slots)
@@ -2877,7 +2860,7 @@ def _seq_state_items(slot: _SlotPtr, call: _CallPtr) raises:
     parity-nn; the door's `seq_state` over the same slots)."""
     _need_bound(slot)
     if slot[].kind != OPTIM_ADAFACTOR:
-        raise Error("member ABI: " + optim_kind_name(slot[].kind) + " reads its state buffers as the state block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + optim_kind_name(slot[].kind) + " reads its state buffers as the state block")
     _live_state_down(slot)  # lane w703: a bound optimizer's state from its block, every group's, one read
     var base = 0
     for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (lane w667; one with one group)
@@ -2903,7 +2886,7 @@ def _adafactor_names(model: _SlotPtr, slot: _SlotPtr, i: Int, tensor: Int) -> Li
     transpose, so its stored rows' factor is PyTorch's col_var and its columns' the row_var (lane w703a: they were
     answered and read exchanged)."""
     var names = List[String]()
-    if slot[].ranks[i] == 2:
+    if slot[].ranks[i] >= 2:
         if model[].live.handle != 0 and module_live_relaid(model[].live, tensor):
             names.append(String("col_var"))
             names.append(String("row_var"))
@@ -2976,7 +2959,7 @@ def _adafactor_load_apply(slot: _SlotPtr, lr: Float64, options: List[Float64], m
     and options taken, the host slots marked current, as the `state` setter does (`_set_state`: words 4 / 5 / 6)."""
     var c = 0
     for i in range(len(slot[].ranks)):  # driver-loop: over the parameter tensors (each factor swapped in)
-        var count = 2 if slot[].ranks[i] == 2 else 1
+        var count = 2 if slot[].ranks[i] >= 2 else 1
         for k in range(count):  # small-loop(one parameter's one or two factors)
             swap(slot[].slots[2 * i + k], copies[c])
             c += 1
@@ -3477,7 +3460,7 @@ def _rates(slot: _SlotPtr, call: _CallPtr) raises:
     NaN). Once per schedule construction, load and step; never inside an optimizer step. No allocation: the words and
     the buffer are the schedule's."""
     if call[].params == 0 or call[].param_count < 6:
-        raise Error("member ABI: an NN_OPTIM rates call takes its six words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_OPTIM member's rates query takes its six words")
     var words = _F64P(unsafe_from_address=call[].params)
     var kind = slot[].kind
     if kind == OPTIM_PARAM_GROUP or kind == OPTIM_GRAD_SCALER:
@@ -3585,7 +3568,7 @@ def _set(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         for gi in range(_seq_group_count(slot)):  # driver-loop: over parameter groups (lane w667; one: as before)
             _seq_group(slot, gi)[].words[8] = flags
         return
-    raise Error("member ABI: NN_OPTIM has no setter " + String(query))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: NN_OPTIM has no setter " + String(query))
 
 
 def _set_state(slot: _SlotPtr, call: _CallPtr) raises:
@@ -3720,7 +3703,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= B_COUNT:
-            raise Error("member ABI: an NN_OPTIM member has " + String(B_COUNT) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_OPTIM member has " + String(B_COUNT) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == B_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
     var torch = _torch(slot[].kind)
     if slot[].kind == OPTIM_GRAD_SCALER:
@@ -3825,7 +3808,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                 slot[].scalars[2 + k] = slot[].fp[k] if k < len(slot[].fp) else 0.0
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 8, MEMBER_F64)
     else:
-        raise Error("member ABI: an NN_OPTIM member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_OPTIM member has no block " + String(block))
     call[].block = block
     call[].out_cols = B_COUNT
 
@@ -4184,13 +4167,12 @@ def _seq_put_group(slot: _SlotPtr, gi: Int, at: Int, words: List[Float64], mut s
         var cols = 0
         var s = 0
         for i in range(count):  # small-loop(the group's tensors)
-            var rank = shapes.ranks[i]
-            whole = whole and (rank == 1 or rank == 2)
             if not whole:
                 break
-            rows += shapes.shapes[s]
-            cols += shapes.shapes[s + 1] if rank == 2 else 0
-            s += rank
+            var factors = af_shape_words(shapes.shapes, s, shapes.ranks[i])
+            rows += factors[0]
+            cols += af_col_floats(factors[1])
+            s += shapes.ranks[i]
         whole = whole and len(state[1]) == rows and len(state[2]) == cols and len(state[3]) == 0
     else:
         var k = 2 if kind == OPTIM_LAMB else 3
@@ -4563,7 +4545,7 @@ def _scaler_method(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("KeyError: '" + missing + "'")
         amp_scaler_load(slot[].scaler, got[0], got[1], got[2], got[3], got[4])
         return
-    raise Error("member ABI: GradScaler has no method query " + String(query))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: GradScaler has no method query " + String(query))
 
 
 # ---------------------------------------------------------------- the entry
@@ -4957,7 +4939,7 @@ def _live_distributed(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
 def _live_form_of(slot: _SlotPtr) -> Int:
     var kind = slot[].kind
     if slot[].amsgrad:
-        return LIVE_FORM_AMSGRAD  # (a fast GPU library only: sequence/model_live_amsgrad_fast.mojo)
+        return LIVE_FORM_AMSGRAD  # (sequence/model_live_amsgrad.mojo; the CPU column: sequence/model_live_host.mojo)
     if kind == OPTIM_LAMB:
         return LIVE_FORM_LAMB
     if kind == OPTIM_ADAFACTOR:
@@ -5002,10 +4984,10 @@ def _live_shapes(slot: _SlotPtr, mut rows: List[Int], mut cols: List[Int]):
         var gs = _seq_group(slot, gi)
         var s = 0
         for i in range(len(gs[].ranks)):  # driver-loop: over the group's parameter tensors (their shape words)
-            var rank = gs[].ranks[i]
-            rows.append(gs[].shapes[s] if rank >= 1 else 1)
-            cols.append(gs[].shapes[s + 1] if rank == 2 else 0)
-            s += rank
+            var factors = af_shape_words(gs[].shapes, s, gs[].ranks[i])
+            rows.append(factors[0])
+            cols.append(factors[1])
+            s += gs[].ranks[i]
 
 
 def _live_head(slot: _SlotPtr, phase: Int, grad: Int):
@@ -5054,15 +5036,15 @@ def _live_state_entries(slot: _SlotPtr) raises:
             continue
         var s = 0
         for i in range(len(gs[].ranks)):  # driver-loop: over the group's parameter tensors (a factor pair each)
-            var rank = gs[].ranks[i]
-            var rows = gs[].shapes[s] if rank >= 1 else 1
-            var cols = gs[].shapes[s + 1] if rank == 2 else 0
+            var factors = af_shape_words(gs[].shapes, s, gs[].ranks[i])
+            var rows = factors[0]
+            var cols = af_col_floats(factors[1])
             module_live_add_state(live, 0, row_at, rows, Int(gs[].slots[2 * i].unsafe_ptr()))
             if cols > 0:
                 module_live_add_state(live, 1, col_at, cols, Int(gs[].slots[2 * i + 1].unsafe_ptr()))
             row_at += rows
             col_at += cols
-            s += rank
+            s += gs[].ranks[i]
 
 
 @always_inline
@@ -5177,16 +5159,6 @@ def _live_device_address(arr: _Arrays, i: Int, writes: Bool, name: String, metho
     return Int(_I64P(unsafe_from_address=record)[unsafe_offset=0])
 
 
-def _live_amsgrad_scalars(h: OptHyper, t: Int) -> Tuple[Float32, Float32]:
-    """A bound amsgrad's two host scalars of step t: those of the same optimizer over arrays
-    (training/amsgrad_step_fast.mojo; lane w703c). A `fast` library's alone: an identical one refuses amsgrad at NEW."""
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-        from training.adam_amsgrad_fast import amsgrad_scalars
-        return amsgrad_scalars(h.lr, h.beta1, h.beta2, t)
-    else:
-        return (Float32(0.0), Float32(0.0))
-
-
 def _live_torch_ranges(slot: _SlotPtr) raises:
     """The torch trio's update ranges: each parameter group's packed words with its op_opt kind (SGD 0, Adam 1, AdamW
     2: sequence/ops.mojo's codes are the member's; the group's own, AdamW's for Adam(decoupled_weight_decay=True)), flags
@@ -5218,11 +5190,10 @@ def _live_torch_ranges(slot: _SlotPtr) raises:
         if not sgd:
             f5 = ftz(identical_div(lr32, ftz(Float32(1.0) - pow_int_f32(cfg.f1, t))))
             f6 = ftz(identical_sqrt(ftz(Float32(1.0) - pow_int_f32(cfg.f2, t))))
-        comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
-            if slot[].amsgrad:
-                var sc = _live_amsgrad_scalars(h, t)
-                f5 = sc[0]
-                f6 = sc[1]
+        if slot[].amsgrad:  # (the words above in an identical library; a fast one's step forms them in float64)
+            var sc = amsgrad_step_scalars(h.lr, h.beta1, h.beta2, t)
+            f5 = sc[0]
+            f6 = sc[1]
         if not sgd or cfg.f1 == Float32(0.0):
             module_live_add_range(live, g.first, g.count, h.kind, cfg.flags, t, h.maximize, Float64(lr32),
                                   Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd), Float64(f5),
@@ -5519,7 +5490,7 @@ def _live_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
     _live_begin(slot, call, LIVE_PHASE_STEP, LIVE_GRAD_HOST)
     if query == Q_STEP_ACCUMULATED:
         if not _torch(slot[].kind):
-            raise Error("member ABI: " + name + " has no method query " + String(query))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + name + " has no method query " + String(query))
         module_live_flag(live, LS_GRAD, _live_accumulate(slot, arr, v))
     elif query == Q_STEP_DEVICE and arr.count == 0:
         module_live_flag(live, LS_GRAD, LIVE_GRAD_KEPT)  # grads_to_device's gradient, in the block
@@ -5875,7 +5846,7 @@ def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:
             # lane dist-optim: reached only after every existing query's test (nothing added before them)
             _distributed(slot, call, query)
         else:
-            raise Error("member ABI: " + optim_kind_name(kind) + " has no method query " + String(query))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + optim_kind_name(kind) + " has no method query " + String(query))
         return
     if query == Q_STEP:
         _seq_step(slot, call)
@@ -5888,7 +5859,7 @@ def _method_body(slot: _SlotPtr, call: _CallPtr, query: Int, kind: Int) raises:
     elif query >= Q_STEP_ALL_REDUCE and query <= Q_LEAVE:
         _distributed(slot, call, query)
     else:
-        raise Error("member ABI: " + optim_kind_name(kind) + " has no method query " + String(query))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + optim_kind_name(kind) + " has no method query " + String(query))
 
 
 def _optim_member(operation: Int, address: Int) raises -> Int:

@@ -44,6 +44,7 @@ from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENI
 from core.result_array import RESULT_LAYOUT_COLUMN_MAJOR as MEMBER_LAYOUT_COLUMN_MAJOR
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import schema_class_named  # the class put into a refusal's `{estimator}` (lane w754)
+from core.state_copy_words import state_attribute_refusal  # a member's refusal of a block, in the words of the attribute
 from core.member_schema_types import (
     SchemaEstimator, SchemaAttribute, SCHEMA_ATTR_BLOCK, SCHEMA_ATTR_BLOCK_ROW, SCHEMA_ATTR_BLOCK_AT,
     SCHEMA_ATTR_SHAPE, SCHEMA_ATTR_LABELS, SCHEMA_ATTR_COLUMN, SCHEMA_ATTR_STRIDE,
@@ -499,8 +500,8 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
                 # RuntimeError here since fix-round2, which refused mojolearn_member_digest (it skips only an
                 # AttributeError, core/member_digest.mojo) of LabelEncoder / LabelBinarizer / MultiLabelBinarizer and
                 # five GridSearchCV verify lanes. Such a state's classes_ is ABSENT, in the words it had before
-                raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "' in the core: it "
-                    + "was fitted on class codes, so its labels are the adapter's own")
+                raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "': it "
+                    + "was not fitted on class labels")
             return SchemaAttributeRead(_code_fit_classes(k), MEMBER_I64)
         if record.labels[0].is_text():
             # TEXT classes (lane P3-W1B): the classes' UTF-8 values, each followed by a NUL, in class order (rows 1,
@@ -527,7 +528,7 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     except error:
         # "'{estimator}' object has no attribute ..." of a member that does not know the caller's class (the
         # forecasters' info_ / model_ / seasonal_states_; audit-p3-m-fcst SN A); the raise edge only
-        raise Error(schema_class_named(String(error), e.name))
+        raise Error(state_attribute_refusal(e.name, a.name, schema_class_named(String(error), e.name)))
     var view = call.dst
     if view.dtype == MEMBER_NONE:
         # the member answered Python's None for THIS state (core/member_abi.mojo MEMBER_NONE, rows 0: SCVI
@@ -1076,7 +1077,8 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
     try:
         _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     except error:
-        raise Error(schema_class_named(String(error), e.name))  # as `schema_attribute_read` (the raise edge only)
+        # as `schema_attribute_read` (the raise edge only)
+        raise Error(state_attribute_refusal(e.name, a.name, schema_class_named(String(error), e.name)))
     var view = call.dst
     var want = a.list_dtypes[item] if item < len(a.list_dtypes) else a.dtype
     if a.list_cycle and len(a.list_dtypes) > 0:

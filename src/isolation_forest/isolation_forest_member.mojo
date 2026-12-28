@@ -97,7 +97,9 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
-from core.member_abi import MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w707a: the warm start's UserWarning
@@ -384,8 +386,10 @@ def _route_slot_x(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Bool:
 def _fold_caps(call: MutPointer[MemberCall, MutUntrackedOrigin]) -> Int:
     if _route_slot_x(call):
         # a hand-off X too (lane w833): every query, a saved forest's too, goes up through `_upload_rowmajor_query_device`,
-        # which reads the slot's word and tests its words (`MemberHanded` in the ABI entry)
-        return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+        # which reads the slot's word and tests its words (`MemberHanded` in the ABI entry); its float32 scores
+        # are left in a hand-off dst the same way (lane w1041, `MemberHandedDst` there)
+        return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
+                | MEMBER_DEVICE_DST_PREDICT)
     return 0
 
 
@@ -898,7 +902,7 @@ def _drop_fold(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) 
 def _query(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
            call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _NAME + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _NAME + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call)
     _x(call[].x, "X")
     if call[].x.cols != slot[].n_features:
@@ -976,7 +980,7 @@ def _view(forest: IsolationForestMemberForest, block: Int) raises -> MemberMatri
         var index = block - _B_OFFSETS
         return MemberMatrix(forest.address(index), 1, forest.count(index),
                             MEMBER_F32 if block == _B_THRESHOLD else MEMBER_I32)
-    raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(block))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member has no fitted block " + String(block))
 
 
 def _own(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) raises:
@@ -1004,7 +1008,7 @@ def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     """A view of one fitted block; the slot owns the words until its next
     fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _NAME + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _NAME + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         _own(slot)
         return
@@ -1055,7 +1059,7 @@ def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:
-            raise Error("member ABI: an " + _NAME + " member has " + String(_BLOCKS) + " fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member has " + String(_BLOCKS) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     call[].dst = _view(slot[].forest, block)
     call[].block = block
@@ -1078,7 +1082,7 @@ def _draws_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin
     var u = call[].block - (_B_SAMPLES if samples else _B_FEATURES)
     var trees = slot[].words.n_estimators
     if u < 0 or u >= trees:
-        raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member has no fitted block " + String(call[].block))
     if slot[].fit_rows < 1:
         raise Error("AttributeError: 'IsolationForest' object has no attribute '"
             + (String("estimators_samples_") if samples else String("estimators_features_"))
@@ -1122,7 +1126,7 @@ def _estimator_export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOr
     var part = (call[].block - _B_ESTIMATORS) % _ESTIMATOR_STEP
     var trees = slot[].forest.count(0) - 1
     if u < 0 or u >= trees or part > 6:
-        raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member has no fitted block " + String(call[].block))
     var offsets = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(0))
     var feature = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(1))
     var threshold = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=slot[].forest.address(2))
@@ -1181,7 +1185,7 @@ def _below(t: Float32) -> Float32:
 def _words_in(view: MemberMatrix, dtype: Int, what: String) raises -> Int:
     """The element count of a dense host block of `dtype`."""
     if not view.dense_host(dtype) or view.rows != 1 or view.cols < 1:
-        raise Error("member ABI: the " + _NAME + " " + what + " block is one dense host row")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _NAME + " " + what + " block is one dense host row")
     return view.cols
 
 
@@ -1219,7 +1223,7 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     if block == MEMBER_BLOCK_SCALARS:
         var count = _words_in(call[].x, MEMBER_F64, "scalars")
         if count != 3 and count != 5:
-            raise Error("member ABI: the " + _NAME + " scalars block is three float64 words, or the five of its "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _NAME + " scalars block is three float64 words, or the five of its "
                 + "export (the tree count and the fit's rows after them)")
         var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].forest.scalars = [w[unsafe_offset=0], w[unsafe_offset=1], w[unsafe_offset=2]]
@@ -1232,14 +1236,14 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
             (call[].flags & IF_FLAG_BORROW) != 0 or len(slot[].forest.lent) > 0):
         # THE BORROWED FOREST: the same dense-row check as the copy below, then the address and the count.
         if (call[].flags & IF_FLAG_BORROW) == 0 or (block != _B_OFFSETS and len(slot[].forest.lent) == 0):
-            raise Error("member ABI: an " + _NAME + " import borrows all five forest blocks or none")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " import borrows all five forest blocks or none")
         var index = block - _B_OFFSETS
         var what: List[String] = ["offsets", "feature", "threshold", "left", "right"]
         var count = _words_in(call[].x, MEMBER_F32 if block == _B_THRESHOLD else MEMBER_I32, what[index])
         if len(slot[].forest.lent) == 0:
             if (len(slot[].forest.offsets) > 0 or len(slot[].forest.feature) > 0 or len(slot[].forest.threshold) > 0
                     or len(slot[].forest.left) > 0 or len(slot[].forest.right) > 0):
-                raise Error("member ABI: an " + _NAME + " import borrows all five forest blocks or none")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " import borrows all five forest blocks or none")
             slot[].forest.lent = List[Int](length=5, fill=0)
             slot[].forest.lent_counts = List[Int](length=5, fill=0)
         slot[].forest.lent[index] = call[].x.data
@@ -1259,21 +1263,21 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     elif block == _B_RIGHT:
         slot[].forest.right = _copy_i32(call[].x, "right")
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: an " + _NAME + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].forest.lent) == 5:
         for i in range(5):  # small-loop(the five forest arrays): every one borrowed
             if slot[].forest.lent[i] == 0:
-                raise Error("member ABI: an " + _NAME + " import borrows all five forest blocks or none")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an " + _NAME + " import borrows all five forest blocks or none")
     var total = slot[].forest.count(1)
     if (len(slot[].forest.scalars) != 3 or slot[].forest.count(0) < 2 or total < 1
             or slot[].forest.count(2) != total or slot[].forest.count(3) != total
             or slot[].forest.count(4) != total):
-        raise Error("member ABI: a fitted " + _NAME + " state needs its scalars and five forest blocks of matching lengths")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + _NAME + " state needs its scalars and five forest blocks of matching lengths")
     var n_features = Int(slot[].forest.scalars[2])
     if n_features < 1:
-        raise Error("member ABI: the " + _NAME + " scalars block names no features")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + _NAME + " scalars block names no features")
     var entry = call[].route.entry
     var caps = if_entry_caps(entry)
     slot[].entry = entry
@@ -1287,10 +1291,10 @@ def _import(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
 
 def _new(call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
     if (call[].param_count != 13 and call[].param_count != 14) or not call[].params:
-        raise Error("member ABI: an IsolationForest member takes thirteen parameters, or fourteen with warm_start")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an IsolationForest member takes thirteen parameters, or fourteen with warm_start")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
     if w[unsafe_offset=0] != 0.0:
-        raise Error("member ABI: unknown IsolationForest member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown IsolationForest member kind")
     var r = IFRunRequest()
     r.n_estimators = Int(w[unsafe_offset=1])
     r.max_samples_mode = Int(w[unsafe_offset=2])
@@ -1369,12 +1373,16 @@ def isolation_forest_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: In
     """The member entry of IsolationForest (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var call = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)
+        var call = member_call_at(address)
         var handed = MemberHanded(call, operation, _NAME, True)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
+            left.refuse(_NAME, operation == MEMBER_OP_PREDICT)
+            left.open_slot(call)
             word = _isolation_forest_member(operation, address)
         finally:
+            left.close(call)
             handed.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word

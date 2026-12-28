@@ -144,7 +144,7 @@ comptime _SEED_WORDS = (
 #: AdaBoostRegressor._LOSSES (bindings/mojolearn/_trees_adaboost.py:248), its order and codes.
 comptime _LOSS_WORDS = "loss must be one of ('linear', 'square', 'exponential'), got "
 #: the C library's own words for a base the C path does not serve (C27: a C-only refusal, at construction)
-comptime _UNSERVED = "NotImplementedError: mojolearn core C API: "
+comptime _UNSERVED = "NotImplementedError: mojolearn: "
 #: The base's fit option words these kinds serve themselves (core/meta_admit.mojo `meta_nested_of_handle`'s
 #: `served_fit_words`, lane p3-e1b SHARED NEED 1): word 1, a tree's, forest's or extra-trees' class_weight
 #: (core/forest_member_run.mojo FM_OPTION_CLASS_WEIGHT, lane M-TREES: core/schema/tree.json "pack": {"fit_option": 1}),
@@ -480,7 +480,7 @@ def _unserved(mut nested: List[MetaNested], e: SchemaEstimator, why: String) rai
     """A base the C path does not serve (module note C_PENDING): the clones go and the construction is refused."""
     var base = nested[0].name.copy() if len(nested) > 0 else String("estimator")
     _release_all(nested)
-    raise Error(_UNSERVED + e.name + " over " + base + " is not served by the C path yet (" + why + ")")
+    raise Error(_UNSERVED + e.name + " over " + base + " is not supported (" + why + ")")
 
 
 def _refused_first(kind: Int, cap: Int, var words: String, mut nested: List[MetaNested]) raises -> MemberPlan:
@@ -738,7 +738,7 @@ def _unit_params(n: MetaNested, count: Int, seed: Int) raises -> List[List[Float
         var packed = schema_words_staged_on(e, keys, vals)
         var words = own.copy()
         if len(packed.words) != len(base.words) or len(base.words) > len(words):
-            raise Error("member ABI: " + n.name + "'s seeded words do not line up with its construction words")
+            raise Error("mojolearn: internal error (please report it): " + n.name + "'s seeded words do not line up with its construction words")
         for i in range(len(base.words)):  # small-loop(one member's NEW words)
             if bitcast[DType.uint64](packed.words[i]) != bitcast[DType.uint64](base.words[i]):
                 words[i] = packed.words[i]
@@ -836,7 +836,7 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             var asked = String("fit and predict as a classifier")
             if not classifier:
                 asked = String("fit and predict as a regressor")
-            _unserved(nested, e, "its member does not answer " + asked)
+            _unserved(nested, e, "it does not " + asked)
         var batched = _may_be_batched(nested[0], words)
         var image_bins = False
         if batched:
@@ -844,7 +844,7 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             var forest = _batched_forest(nested[0], classifier, count, seed, bootstrap, image_bins)
             if not meta_nested_serves(forest, needs, classifier):
                 meta_nested_release(forest)
-                _unserved(nested, e, "its batched forest's member does not answer what a bag needs")
+                _unserved(nested, e, "it does not answer what a bag needs")
             nested.append(forest^)
         words.append(1.0 if batched else 0.0)  # META_BAG_BATCHED
         words.append(1.0 if image_bins else 0.0)  # META_BAG_IMAGE_BINS
@@ -893,7 +893,7 @@ def _seed_slot(mut plan: MemberPlan, seed: Int) raises:
     """The base's seed slot words (the door admits the first round's clone, `_sub_seed(seed, 0)` in its
     random_state: an exact nonnegative int, both readings, no flag)."""
     if len(plan.params) < ADA_MEMBER_SEED_WORD + 3:
-        raise Error("member ABI: an AdaBoost member's base has no seed slot")
+        raise Error("mojolearn: internal error (please report it): an AdaBoost member's base has no seed slot")
     plan.params[ADA_MEMBER_SEED_WORD] = bitcast[DType.float64](Int64(seed))
     plan.params[ADA_MEMBER_SEED_WORD + 1] = Float64(seed)
     plan.params[ADA_MEMBER_SEED_WORD + 2] = 0.0
@@ -969,7 +969,7 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
             var asked = String("fit with sample_weight, predict, export and import as a classifier")
             if not classifier:
                 asked = String("fit, predict, export and import as a regressor")
-            _unserved(nested, e, "its member does not answer " + asked)
+            _unserved(nested, e, "it does not " + asked)
         if not _tree_family(nested[0].plan.family):
             return _admit_boosted_units(e.kind, count, seed, rate, loss_code, nested)
         # the first round's clone (`_validated_clone(base, template, _sub_seed(seed, 0))`): its seed in the words
@@ -990,7 +990,7 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
             native = nested[0].name == "DecisionTreeClassifier" and best and unconstrained and unpruned
         else:
             native = (nested[0].name == "DecisionTreeRegressor" and best and unconstrained and unpruned
-                      and (_is_text(criterion, "squared_error") or _is_text(criterion, "mse")))
+                      and _is_text(criterion, "squared_error"))  # (audit w1048a) 'mse' is no spelling any more
         # the regression criteria's codes (the forest tables' `reg_criteria`, the schema's spellings)
         var squared = _spelling_code(schema_find("DecisionTreeRegressor"), "criterion", "squared_error", -1)
         # the target check codes the rounds read (`forest_config(..., targets = not classifier)`)

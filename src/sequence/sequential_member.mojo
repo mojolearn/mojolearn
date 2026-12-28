@@ -95,6 +95,9 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
 from core.member_abi import MEMBER_DEVICE_X_PREDICT  # lane w833: `_predict_from`
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT  # lane w1041: `MemberHandedDst` in the ABI entry
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
@@ -1099,7 +1102,7 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         slot[].groups = List[Float64]()
         _changed(slot)
         return
-    raise Error("member ABI: Sequential has no method query " + String(query))
+    raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Sequential has no method query " + String(query))
 
 
 # ---------------------------------------------------------------- fit
@@ -1877,7 +1880,7 @@ def _predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     var options: List[Int] = [n, 4096, transform + flag]
     var addresses: List[Int]
     if labels:
-        if (dst.dtype & 255) != slot[].class_dtype:
+        if (dst.dtype & 255) != slot[].class_dtype and dst.data >= 0:  # (a hand-off slot: float labels, `_float_labels`)
             raise Error("TypeError: a Sequential classifier writes its labels in the dtype of classes_ (code "
                 + String(slot[].class_dtype) + ")")
         addresses = [0, Int(slot[].params.unsafe_ptr()), Int(slot[].classes.unsafe_ptr()), dst.data]
@@ -1899,6 +1902,14 @@ def _predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     _ = lengths.unsafe_ptr()
     _ = graph.edges.unsafe_ptr()
     _ = graph.weights.unsafe_ptr()
+
+
+def _float_labels(slot: _SlotP) -> Bool:
+    """Whether a fitted classifier's predict answers float labels (classes_ of float32 or float64): numbers, as OUTPUTS
+    says, which the label gather leaves in a hand-off slot of float32 rows (autograd/cast_ops.mojo `gather_labels_device`,
+    sequence/seq_wide.mojo `leave`). Labels of any other dtype are refused there (audit w1041a)."""
+    return (slot[].has_params and _classifying(slot[].fit_loss)
+            and (slot[].class_dtype == MEMBER_F32 or slot[].class_dtype == MEMBER_F64))
 
 
 # ---------------------------------------------------------------- the steps (bindings/sequential_step_pack.mojo)
@@ -4723,7 +4734,7 @@ def _admit(slot: _SlotP, call: _CallP) raises:
     elif query == _Q_SLIDING_WINDOW:
         _sliding_window(slot, call)
     else:
-        raise Error("member ABI: Sequential has no admit method query " + String(query))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Sequential has no admit method query " + String(query))
 
 
 def _wide_method_name(query: Int) -> String:
@@ -4836,7 +4847,7 @@ def _declared_export(slot: _SlotP, call: _CallP) raises:
             len(slot[].desc.layers) == 0 and len(slot[].compiled) == 0) else 2
         return
     if slot[].has_params:
-        raise Error("member ABI: a Sequential with parameters is saved as its model file")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential with parameters is saved as its model file")
     ref d = slot[].desc
     if call[].block == SEQ_BLOCK_DECLARED_TEXTS:
         var texts = List[String]()
@@ -5028,7 +5039,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:
-            raise Error("member ABI: a Sequential member has " + String(_BLOCKS) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential member has " + String(_BLOCKS) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == _BLOCK_LAYERS:
         if len(slot[].layer_words) == 0:
@@ -5084,7 +5095,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
         slot[].fit_form = form^
         call[].dst = MemberMatrix(Int(slot[].fit_form.unsafe_ptr()), 1, len(slot[].fit_form), MEMBER_F64)
     else:
-        raise Error("member ABI: a Sequential member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential member has no block " + String(block))
     call[].block = block
     call[].out_cols = _BLOCKS
 
@@ -5096,7 +5107,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         _declared_import(slot, call)
         return
     if call[].block != SEQ_BLOCK_CHECKPOINT:
-        raise Error("member ABI: a Sequential member imports only its checkpoint block")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential member imports only its checkpoint block")
     var n = call[].x.rows * call[].x.cols
     var raw = List[UInt8](length=n, fill=0)
     if n > 0:
@@ -5143,12 +5154,12 @@ def _capabilities() -> Int:
 
 def _new(call: _CallP) raises:
     if call[].param_count < _NEW_FIXED or not call[].params:
-        raise Error("member ABI: a Sequential member takes at least two parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential member takes at least two parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     var kind = Int(w[unsafe_offset=0])
     if kind == SEQ_UNET_FORM:
         if call[].param_count != SEQ_UNET_WORDS:
-            raise Error("member ABI: the UNet form takes " + String(SEQ_UNET_WORDS) + " parameters")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the UNet form takes " + String(SEQ_UNET_WORDS) + " parameters")
         var words = List[Float64](capacity=SEQ_UNET_WORDS)
         for k in range(SEQ_UNET_WORDS):  # small-loop(the UNet words)
             words.append(w[unsafe_offset=k])
@@ -5156,7 +5167,7 @@ def _new(call: _CallP) raises:
         return
     if kind == SEQ_LM_FORM:
         if call[].param_count != SEQ_LM_WORDS:
-            raise Error("member ABI: the LanguageModel form takes " + String(SEQ_LM_WORDS) + " parameters")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the LanguageModel form takes " + String(SEQ_LM_WORDS) + " parameters")
         var dims = List[Int](capacity=SEQ_LM_DIMS)
         for k in range(SEQ_LM_DIMS):  # small-loop(9 config dimensions)
             dims.append(Int(w[unsafe_offset=1 + k]))
@@ -5183,7 +5194,7 @@ def _new(call: _CallP) raises:
             raise error^
         return
     if w[unsafe_offset=0] != 0.0:
-        raise Error("member ABI: unknown Sequential member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown Sequential member kind")
     var rank = Int(w[unsafe_offset=1])
     # lane w640 (S4): Sequential(*layers): after the input_shape's words, at SEQ_NEW_LAYERS_AT, the layer count and
     # each layer object's SEQ_FORM_SPEC words (autograd/sequential_admit.mojo `sequential_layers_hook`)
@@ -5191,10 +5202,10 @@ def _new(call: _CallP) raises:
     if call[].param_count > SEQ_NEW_LAYERS_AT:
         layers = Int(w[unsafe_offset=SEQ_NEW_LAYERS_AT])
         if layers < 1 or call[].param_count != SEQ_NEW_LAYERS_AT + 1 + layers * SEQ_NEW_LAYER_WORDS:
-            raise Error("member ABI: a Sequential member's layers take " + String(SEQ_NEW_LAYER_WORDS)
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential member's layers take " + String(SEQ_NEW_LAYER_WORDS)
                 + " parameters each after the layer count")
     if rank < 0 or rank > 6 or (layers == 0 and call[].param_count != _NEW_FIXED + rank):
-        raise Error("member ABI: a Sequential member takes 2 + (input_shape rank) parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sequential member takes 2 + (input_shape rank) parameters")
     var desc = SeqDesc()
     if rank > 0:
         desc.has_shape = True
@@ -6323,11 +6334,12 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
             + "is available for float32 models (call .to(dtype='float32') first)")
     var item = 0
     if labels:
-        if (dst.dtype & 255) != slot[].class_dtype:
+        if (dst.dtype & 255) != slot[].class_dtype and dst.data >= 0:  # (a hand-off slot: float labels, `_float_labels`)
             raise Error("TypeError: a Sequential classifier writes its labels in the dtype of classes_ (code "
                 + String(slot[].class_dtype) + ")")
         item = member_dtype_bytes(slot[].class_dtype)
-    elif (dst.dtype & 255) != slot[].wide:
+    elif (dst.dtype & 255) != slot[].wide and not (dst.data < 0 and slot[].wide == WIDE_F64):
+        # (a hand-off dst, lane w1041: a float64 model's values rounded once to float32 there)
         raise Error("TypeError: a " + wide_dtype_name(slot[].wide) + " Sequential writes "
             + wide_dtype_name(slot[].wide) + " outputs")
     _fitted_program(slot)
@@ -6483,10 +6495,13 @@ def _wide_checkpoint(slot: _SlotP, export: Bool) raises -> Checkpoint:
 def _sequential_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
+        var direct = True
         if call[].state != 0:
-            _ = _STORE.lookup(call[].state)
+            direct = _STORE.state(call[].state)[].wide != WIDE_F16
         if call[].route.has_fifth and member_handoff_route(call[].route):
-            return _capabilities() | MEMBER_DEVICE_X_PREDICT  # (lane w833: `_predict_from`)
+            # (lane w833: `_predict_from`; lane w1041: and the answer into a slot, but a float16 model's: a slot holds
+            # float32 rows)
+            return _capabilities() | MEMBER_DEVICE_X_PREDICT | (MEMBER_DEVICE_DST_PREDICT if direct else 0)
         return _capabilities()
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -6541,12 +6556,20 @@ def sequential_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     """The member entry of Sequential (family 63, schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallP(unsafe_from_address=address), operation, "Sequential")
+        var given = member_call_at(address)
+        var handed = MemberHanded(given, operation, "Sequential")
+        var left = MemberHandedDst(given, operation)
         var word = 0
         try:
+            if left.given:
+                var held = _STORE.state(given[].state)
+                left.refuse(_NAME, operation == MEMBER_OP_PREDICT and held[].has_params
+                            and _classifying(held[].fit_loss) and not _float_labels(held))
+                left.open_slot(given)
             word = _sequential_member(operation, address)
         finally:
-            handed.close(_CallP(unsafe_from_address=address))
+            left.close(given)
+            handed.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

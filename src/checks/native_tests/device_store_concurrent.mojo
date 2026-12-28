@@ -68,7 +68,7 @@ def _task(mut store: DeviceStore, ctx: DeviceContext, unit: Int) raises:
 def test_store_concurrent() raises:
     var ctx = DeviceContext()
     var store = DeviceStore()
-    var sp = UnsafePointer(to=store).unsafe_origin_cast[MutAnyOrigin]()
+    var sp = Pointer(to=store).unsafe_origin_cast[MutAnyOrigin]()
     var failed = List[Int](length=STORE_CONCURRENT_CALLS, fill=0)
     var messages = List[String](length=STORE_CONCURRENT_CALLS, fill=String(""))
     var fp = failed.unsafe_ptr()

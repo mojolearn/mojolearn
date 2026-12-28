@@ -135,7 +135,8 @@ Batches read only the corpus's training range, so no step reads a validation or 
 `mojolearn.models.CausalLM.load` builds a model from a directory holding `config.json` and
 `model.safetensors` (or a sharded index). `models.Tokenizer.from_pretrained` reads `tokenizer.json` for
 byte-level BPE families and gives the ids Hugging Face's `tokenizers` gives, special tokens in the text
-included (`allow_special=False` reads them as ordinary text). The files checked against Hugging Face's ids:
+included (`split_special_tokens=True` reads them as ordinary text); `decode(ids, skip_special_tokens=True)` leaves them
+out of the text. The files checked against Hugging Face's ids:
 GPT-2, RoBERTa, Pythia, Mamba, OLMo, Phi-2, Falcon-RW, SmolLM, SmolLM2, StarCoder2, Qwen2.5, Qwen3 and
 Llama 3.2. `encode` returns a list of ints.
 
@@ -148,10 +149,12 @@ tok = Tokenizer.from_pretrained("path/to/model")
 out = lm.generate(Array.from_list([list(tok.encode("The capital of France is"))], "<i4"), 8)
 ```
 
-`generate` is greedy and produces exactly `max_new_tokens` per row. As in Hugging Face, `output_logits=True` also
+`generate` is greedy and produces exactly `max_new_tokens` per row, unless `eos_token_id` ends a row sooner.
+`do_sample=True` samples, after `temperature`, `top_k` (50) and `top_p`, by `seed`: a call without one gives the same ids
+every time, so pass another seed for another continuation. As in Hugging Face, `output_logits=True` also
 returns `logits`, the logits each generated token was chosen from, one (batch, vocabulary) block per step, and
-`output_scores=True` returns them as `scores` (the processed scores, which equal the logits without temperature,
-top-k or top-p). `output_attentions=True` is refused: every attention layer runs as one fused kernel that never
+`output_scores=True` returns the processed `scores`: the logits, or with a temperature, top-k or top-p the logits
+divided by the temperature and minus infinity at each token removed. `output_attentions=True` is refused: every attention layer runs as one fused kernel that never
 forms the attention weights. `forward`, `allocate_state` and `step` are also available. `weight_format` is `"float32"`, `"bfloat16"` or `"int8"` weight storage.
 
 The `model_type` values the loader accepts, with their tokenizers, the safetensors storage types and the

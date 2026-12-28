@@ -279,8 +279,7 @@ static double fx_normal(uint64_t *s) {
  * normal data the fitted nu is large and the t fit's maximized log-likelihood is the normal fit's to within 0.01 per
  * observation (the t fit can only gain the likelihood-ratio half chi-square of one extra parameter, a few units, and
  * the bound nu <= 500 costs O(n / nu)); nu lies inside arch's bounds [2.05, 500] (sequence/garch.mojo); params_ gains
- * nu as its last column (arch's order). arch's spellings are lower-cased ('T' is 't'); skew-t is refused in
- * sequence/xseq_forecast_run.mojo `forecast_run_garch_dist_code`'s words, an unknown name in arch's. */
+ * nu as its last column (arch's order). arch's spellings are lower-cased ('T' is 't'). */
 static void fx_garch_t_case(void) {
     enum { N = 1000 };
     static float y[N];
@@ -313,8 +312,8 @@ static void fx_garch_t_case(void) {
     CHECK(isfinite(fc[0]) && fc[0] > 0.0f, "GARCH(dist='t').forecast(1) %g", fc[0]);
     OK(mojolearn_member_free(family, sn));
     OK(mojolearn_member_free(family, st));
-    /* lane csmoke2-b: dist='skewt', dist='laplace' and power=nan refused at construction are the member cases
-       csmoke_b.p3fcstx_garch_t_case_skewt, _laplace, _power_nan */
+    /* lane csmoke2-b: dist='laplace' and power=nan refused at construction are the member cases
+       csmoke_b.p3fcstx_garch_t_case_laplace, _power_nan */
 }
 
 /* GARCH simulation (XS_GARCH_SIMULATE, sequence/garch_sim_impl.mojo). Data: a GARCH(1,1) path (omega 0.1, alpha 0.1,
@@ -384,10 +383,10 @@ static void fx_garch_sim_case(void) {
     CHECK(fabs((double)simulated[4] / analytic[4] - 1.0) <= 0.10, "GARCH simulated step-5 variance %g, analytic %g",
           simulated[4], analytic[4]);
     const char *boot[4] = {NULL, "bootstrap", NULL, NULL};
-    REFUSED(fx_call(family, state, 0, 4, fk, fkk, fnn, fii, boot, NULL, 0, 0, simulated, 1, 5),
-            "GARCH.forecast(method='bootstrap')");
-    EXPECT_TEXT("NotImplementedError: GARCH: forecast method='bootstrap' is not implemented (served: 'analytic', "
-                "'simulation')");
+    /* the bootstrap's first step draws nothing either: the same one-step variance */
+    OK(fx_call(family, state, 0, 4, fk, fkk, fnn, fii, boot, NULL, 0, 0, simulated, 1, 5));
+    CHECK(fx_close(analytic[0], simulated[0], 1e-4), "GARCH bootstrap step-1 variance %g, analytic %g", simulated[0],
+          analytic[0]);
     double zero[4] = {0, 0, 4000, 3};
     int64_t izero[4] = {0, 0, 4000, 3};
     REFUSED(fx_call(family, state, 0, 4, fk, fkk, zero, izero, ftt, NULL, 0, 0, simulated, 1, 0),
@@ -486,17 +485,17 @@ static void fx_var_case(void) {
     const char *tk[1] = {"trend"};
     const int64_t texts1[1] = {MOJOLEARN_VALUE_TEXT};
     double tn[1] = {0};
-    const char *ct[1] = {"ct"};
-    REFUSED(fx_fit(family, state, NULL, 0, 0, 1, tk, texts1, tn, NULL, ct), "VAR.fit(trend='ct')");
-    EXPECT_TEXT("NotImplementedError: VAR.fit: only trends 'c' and 'n' are implemented");
+    const char *cubic[1] = {"cttt"};
+    REFUSED(fx_fit(family, state, NULL, 0, 0, 1, tk, texts1, tn, NULL, cubic), "VAR.fit(trend='cttt')");
+    EXPECT_TEXT("ValueError: VAR.fit: trend must be one of 'c', 'ct', 'ctt', 'n'");
     const char *mek[1] = {"method"};
     const char *gls[1] = {"gls"};
     REFUSED(fx_fit(family, state, NULL, 0, 0, 1, mek, texts1, tn, NULL, gls), "VAR.fit(method='gls')");
     EXPECT_TEXT("ValueError: VAR.fit: method must be 'ols'");
     const char *ick[1] = {"ic"};
-    const char *aic[1] = {"aic"};
-    REFUSED(fx_fit(family, state, NULL, 0, 0, 1, ick, texts1, tn, NULL, aic), "VAR.fit(ic='aic')");
-    EXPECT_TEXT("NotImplementedError: VAR.fit: information-criterion order selection is not implemented");
+    const char *aicc[1] = {"aicc"};
+    REFUSED(fx_fit(family, state, NULL, 0, 0, 1, ick, texts1, tn, NULL, aicc), "VAR.fit(ic='aicc')");
+    EXPECT_TEXT("ValueError: 'aicc' not recognized, must be among ['aic', 'bic', 'fpe', 'hqic']");
     OK(mojolearn_member_free(family, state));
     /* (a rank-deficient design, refused by its prefix: the member case var_rank_deficient of
        capi/tests/member_cases_proof.json, every language's runner; lane cases-m) */
@@ -598,7 +597,7 @@ static void fx_hw_case(void) {
     const int64_t kk3[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
     double nn3[3] = {12, FX_S, 0};
     int64_t ii3[3] = {12, FX_S, 0};
-    const char *tt3[3] = {NULL, NULL, "heuristic"};
+    const char *tt3[3] = {NULL, NULL, "cuml"};
     int64_t family = -1, state = 0, r = 0, c = 0, t = -1;
     OK(fx_new_endog("ExponentialSmoothing", endog, FX_S, FX_P, 3, k3, kk3, nn3, ii3, tt3, &family, &state));
     float fc[6 * FX_S];

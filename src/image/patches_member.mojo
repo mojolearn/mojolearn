@@ -79,7 +79,7 @@ def _images(call: _CallPtr) raises -> _Images:
     if call[].array_count < 1 or call[].arrays == 0 or _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=0] == 0:
         raise Error("TypeError: PatchExtractor.transform() missing 1 required positional argument: 'X'")
     if call[].array_ranks == 0 or call[].array_shapes == 0 or call[].array_dtypes == 0:
-        raise Error("member ABI: a PatchExtractor reads X with its rank, extents and dtype")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PatchExtractor reads X with its rank, extents and dtype")
     var address = _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=0]
     var rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=0])
     var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=0])
@@ -149,10 +149,10 @@ def _transform[DEVICE: Bool](slot: _Slot, call: _CallPtr) raises:
 
 def _new(call: _CallPtr) raises:
     if call[].param_count < PM_WORDS or not call[].params:
-        raise Error("member ABI: an ImageFeatures member takes " + String(PM_WORDS) + " parameter words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an ImageFeatures member takes " + String(PM_WORDS) + " parameter words")
     var given = _F64P(unsafe_from_address=call[].params)
     if given[unsafe_offset=0] != Float64(PM_KIND_PATCH_EXTRACTOR):
-        raise Error("member ABI: ImageFeatures member kind " + String(given[unsafe_offset=0]) + " is not published")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: ImageFeatures member kind " + String(given[unsafe_offset=0]) + " is not published")
     var state = PatchesState()
     for k in range(PM_WORDS):  # small-loop(the parameter words)
         state.words.append(given[unsafe_offset=k])
@@ -176,7 +176,7 @@ def _patches_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var query = call[].block
     if query < PM_Q_FIT or query > PM_Q_FIT_TRANSFORM:
-        raise Error("member ABI: a PatchExtractor member has no query " + String(query))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PatchExtractor member has no query " + String(query))
     max_patches_check(Int(slot[].words[3]), Int(slot[].words[4]), slot[].words[4], _MAX_PATCHES_TEXT)
     if query != PM_Q_FIT:
         _transform[DEVICE](slot, call)

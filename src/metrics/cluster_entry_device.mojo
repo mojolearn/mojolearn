@@ -27,7 +27,7 @@ from core.shared_slot import SharedSlot
 # lane seams (2026-12-10): the seven label-pair operation codes moved unchanged to core
 from core.metric_codes import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
-    CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS,
+    CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_MI_COUNTS,
 )
 from metrics.metrics_cluster_table import (
     CLUSTER_OP_HCV, CLUSTER_OP_SILHOUETTE,
@@ -43,7 +43,7 @@ from metrics.estimator import (
     adjusted_rand_score_host, completeness_score_host, fowlkes_mallows_score_host, homogeneity_score_host,
     mutual_info_score_host, rand_score_host, v_measure_score_host, homogeneity_completeness_v_measure_host,
     silhouette_host, entropy_host, kl_divergence_host, trustworthiness_host, binary_ranking_host,
-    precision_recall_fscore_host,
+    precision_recall_fscore_host, mutual_info_counts_host,
 )
 
 
@@ -53,6 +53,9 @@ def metrics_cluster_device_run(operation: Int, yt_addr: Int, yp_addr: Int, n: In
     words written at `dst`."""
     var lower = Int32(lower_word)
     var upper = Int32(upper_word)
+    if operation == CLUSTER_OP_MI_COUNTS:  # (the first input is the k x k counts, k the word `lower_word`; no labels)
+        dst[unsafe_offset=0] = mutual_info_counts_host(read_i32(yt_addr, lower_word * lower_word), lower_word, n)
+        return 1
     # `_load_i32` (metrics/mojolearn_metrics_run.mojo): the labels copied once
     var yt = read_i32(yt_addr, max(0, n))
     var yp = read_i32(yp_addr, max(0, n))
@@ -212,8 +215,7 @@ def metrics_cluster_device_loaded(mut loaded: ClusterLoaded, out0: Int, out1: In
     if target == CLUSTER_OP_ROC_AUC or target == CLUSTER_OP_PR_CURVE:
         var n = loaded.words[0]
         if target == CLUSTER_OP_ROC_AUC:
-            var result = binary_ranking_host[False](loaded.first_i32, loaded.second_f32, n)
-            f32_ptr(out0).unsafe_store(0, result[0][0])
+            ClusterFloatPtr(unsafe_from_address=out0)[] = binary_ranking_host[False](loaded.first_i32, loaded.second_f32, n)[2]
             return 1
         return precision_recall_curve_run(loaded.first_i32, loaded.second_f32, n, f32_ptr(out0), f32_ptr(out1),
                                           f32_ptr(out2))

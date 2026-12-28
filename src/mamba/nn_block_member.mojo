@@ -2430,11 +2430,11 @@ def _lent_matrix(words: Int, count: Int, k: Int, mut tail: Int) raises -> Tuple[
     var w = _F64P(unsafe_from_address=words)
     var n = Int(w[unsafe_offset=k + 1]) * Int(w[unsafe_offset=k + 2])
     if tail + MEMBER_LENT_TAIL_WORDS > count:
-        raise Error("member ABI: an NN_BLOCK state's array words are short")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_BLOCK state's array words are short")
     var address = Int(bitcast[DType.int64](w[unsafe_offset=tail]))
     tail += MEMBER_LENT_TAIL_WORDS
     if address == 0 or n < 1:
-        raise Error("member ABI: an NN_BLOCK state's lent array has no buffer")
+        raise Error("mojolearn: internal error (please report it): an NN_BLOCK state's lent array has no buffer")
     return (address, n)
 
 
@@ -2445,10 +2445,10 @@ def _matrix(words: Int, count: Int, k: Int, mut tail: Int) raises -> List[Float3
     if k + 2 >= count or w[unsafe_offset=k] == 0.0:
         return List[Float32]()
     if w[unsafe_offset=k] != 1.0 and w[unsafe_offset=k] != 1.0 + MEMBER_GIVEN_FLAT:
-        raise Error("member ABI: an NN_BLOCK state's array word " + String(k) + " is neither given nor lent")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_BLOCK state's array word " + String(k) + " is neither given nor lent")
     var n = Int(w[unsafe_offset=k + 1]) * Int(w[unsafe_offset=k + 2])
     if tail + member_words_f32_slots(n) > count:
-        raise Error("member ABI: an NN_BLOCK state's array words are short")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_BLOCK state's array words are short")
     var values = member_words_take_f32(words, tail, n)
     tail += member_words_f32_slots(n)
     return values^
@@ -2529,13 +2529,13 @@ def _new_state_record(kind: Int, words: Int, count: Int) raises -> NNBlockSlot:
 
 def _new(call: _CallPtr) raises:
     if call[].param_count < 1 or not call[].params:
-        raise Error("member ABI: an NN_BLOCK member takes its NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_BLOCK member takes its NEW words")
     var words = call[].params
     var count = call[].param_count
     var w = _F64P(unsafe_from_address=words)
     var kind = Int(w[unsafe_offset=0])
     if kind < 0 or kind >= NNB_KINDS:
-        raise Error("member ABI: unknown NN_BLOCK member kind " + String(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown NN_BLOCK member kind " + String(kind))
     if (call[].flags & MEMBER_NEW_BLANK) != 0:
         # lane w776: an empty block or state its saved parts fill (a session is made from its block and its state)
         if kind >= NNB_SESSION and kind < NNB_STATE:
@@ -2571,7 +2571,7 @@ def _new(call: _CallPtr) raises:
         blk.dt_hi = w[unsafe_offset=2] if given else inf[DType.float64]()
     if kind == NNB_TRANSFORMER:
         if count < 22:
-            raise Error("member ABI: a TransformerBlock takes 22 NEW words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a TransformerBlock takes 22 NEW words")
         # words 22 .. 26 (rope_scaling) are packed by its hook; an older pack without them reads as None
         blk.config = List[Float64](length=NNB_TRANSFORMER_WORDS, fill=0.0)
         for i in range(min(count, NNB_TRANSFORMER_WORDS)):  # small-loop(the configuration words)
@@ -2673,7 +2673,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         _export_saved(slot, call)
         return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        raise Error("member ABI: an NN_BLOCK state's blocks are read by name (its schema's outputs and attributes)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_BLOCK state's blocks are read by name (its schema's outputs and attributes)")
     if block == MEMBER_BLOCK_SCALARS:
         if kind < NNB_SESSION:
             slot[].scalars = [Float64(slot[].d_model), Float64(slot[].d_inner), Float64(slot[].dt_rank),
@@ -2714,10 +2714,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             slot[].extents = [Int64(slot[].batch), Int64(slot[].n_kv_heads), Int64(held), Int64(slot[].head_dim)]
             call[].dst = MemberMatrix(Int(slot[].extents.unsafe_ptr()), 1, len(slot[].extents), MEMBER_I64)
         else:
-            raise Error("member ABI: an NN_BLOCK state has no block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_BLOCK state has no block " + String(block))
     elif kind >= NNB_SESSION:
         if k != NNB_BLOCK_STATE_HANDLE:
-            raise Error("member ABI: an NN_BLOCK session has no block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_BLOCK session has no block " + String(block))
         slot[].ints = [Int64(slot[].state_handle)]
         call[].dst = MemberMatrix(Int(slot[].ints.unsafe_ptr()), 1, 1, MEMBER_I64)
     elif k >= 0 and k < 20:
@@ -2739,7 +2739,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         else:
             call[].dst = MemberMatrix()
     else:
-        raise Error("member ABI: an NN_BLOCK block has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an NN_BLOCK block has no block " + String(block))
     call[].block = block
 
 
@@ -2966,7 +2966,7 @@ def _set_state_fields(slot: _SlotPtr, call: _CallPtr) raises:
     holds is refused. Once per set_params."""
     if (slot[].kind != NNB_STATE + NNB_TRANSFORMER or call[].block != MEMBER_BLOCK_SCALARS
             or not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols < 10):
-        raise Error("member ABI: only a TransformerState sets its fields (batch_size, cached_tokens, window) from its "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: only a TransformerState sets its fields (batch_size, cached_tokens, window) from its "
                     + "scalars block")
     if slot[].held_by != 0:
         raise Error("RuntimeError: mojolearn core: TransformerState is held by an open decode session; close the "
@@ -3004,7 +3004,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         _import_saved(slot, call[], part)
         return
     if slot[].kind >= NNB_SESSION:
-        raise Error("member ABI: only an NN_BLOCK block imports its weights")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: only an NN_BLOCK block imports its weights")
     # (a saved block's weight parts follow its configuration, part 0, in the order of the weight blocks)
     var k = part - 1 if part > 0 else call[].block - MEMBER_BLOCK_FAMILY
     var count = len(nn_block_weight_names(slot[].kind))

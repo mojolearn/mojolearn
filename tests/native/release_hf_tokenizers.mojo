@@ -13,7 +13,7 @@ tokenizer families are verify lanes, `python -m mojolearn verify`); on the linke
     never skipped).
   THE IDS: for every model of the table's "models", Tokenizer.from_pretrained(file), then for every case of that
     model in the reference answers ("cases" -> model -> [{"text", "ids", "decoded"}]) encode(text,
-    add_special_tokens False; allow_special at its default, True, as a Hugging Face user calls it) must give exactly
+    add_special_tokens False; split_special_tokens at its default, False, as in Hugging Face) must give exactly
     the case's ids: the ids Hugging Face's library gave (tokenizers 0.22.2). Correctness evidence from an outside
     answer, not a same-bits reference: every column must give these ids.
   THE TEXT BACK: decode(ids) must give the case's "decoded", Hugging Face's decode of the same ids.

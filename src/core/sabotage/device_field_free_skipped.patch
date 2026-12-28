@@ -1,0 +1,11 @@
+diff --git a/core/result_store.mojo b/core/result_store.mojo
+--- a/core/result_store.mojo
++++ b/core/result_store.mojo
+@@ -481,6 +481,6 @@
+             var owner = kept[].arrays[i].device_word(3)
+             var code = kept[].arrays[i].device_word(4)
+             if owner != 0 and code != 0:
+-                _device_free_of(code)(owner)
++                pass  # SABOTAGE coverage-device-field-free-skipped (lane w1043): the device output is never freed
+     kept.unsafe_deinit_pointee()
+     kept.unsafe_free()

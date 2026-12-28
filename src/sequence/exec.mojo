@@ -37,7 +37,9 @@ from sequence.launch_profile import launch_profile_level, launch_profile_record
 from autograd.ops import OP_AGK_GEMM_EPI, OP_AGK_BIN_VJP_PART, OP_AG_REDUCE_PART, OP_AGF_LEVEL, agk_colsum_args
 from autograd.rankn_bmm_ops import OP_RN_BMM  # the task weight, as the two after OP_RNV_DIRECT_DX
 from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX, OP_RNV_IM2COL, OP_RNV_CONV_OUT
-from sequence.garch_sim import OP_GARCH_SIM, OP_GARCH_SIM_MEAN  # audit-new-finance: the task weights
+# audit-new-finance: the task weights
+from sequence.garch_sim import GSIM_BOOTSTRAP, OP_GARCH_SIM, OP_GARCH_SIM_LAW, OP_GARCH_SIM_MEAN
+from sequence.garch_spec import OP_GARCH_LAW, OP_GARCH_LAW_LAST, OP_GARCH_MEAN, OP_GARCH_SCALE
 from sequence.forecast_interval import (  # the task weights
     OP_THETA_INTERVAL, OP_ETS_INTERVAL, OP_CROSTON_COMPACT, OP_CROSTON_PREFIX, OP_CROSTON_CONFORMAL, OP_CROSTON_BOUNDS,
     OP_CROSTON_FITTED, OP_ARIMA_INTERVAL,
@@ -88,6 +90,7 @@ from sequence.ops import (
     OP_SEG_SUMSQ,
     OP_CHUNK_SUMSQ,
     OP_AF_BLK_SUMSQ,
+    OP_AF_STACK,
     OP_MLP_L2PART,
     OP_MLP_ROWPART,
     OP_MLP_LB_PART,
@@ -172,7 +175,8 @@ def _element_weight[OP: Int](a: Args) -> Int:
     elif OP == OP_MLP_LB_EPOCH_PART:
         return max(a.i4, 1)
     elif OP == OP_MLP_VAL_PART or OP == OP_MLP_VALW_PART:
-        return max(a.i4, 1) * (max(a.i1, 1) if a.i0 == 0 else 1)
+        # (a row's every output for the two hit sums, sequence/mlp.mojo MLP_VAL_HITS 0 and MLP_VAL_SUBSET 4)
+        return max(a.i4, 1) * (max(a.i1, 1) if (a.i0 == 0 or a.i0 == 4) else 1)
     # lane w703a: the values of a group of a clip's leaves (the average, autograd/optim.mojo clip_tensors_norm)
     elif OP == OP_AGO_CLIP_LEAF or OP == OP_AGO_SUMSQ_PART:
         return max(a.i3, 1)
@@ -211,7 +215,12 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return max(a.i9, 1)
     # audit-new-finance: one GARCH path is a recursion of L (+ burn) steps of a few dozen operations each; one
     # (series, step) mean folds S paths
-    elif OP == OP_GARCH_SIM:
+    elif (OP >= OP_GARCH_LAW and OP <= OP_GARCH_LAW_LAST) or OP == OP_GARCH_SCALE:
+        return _HEAVY
+    elif OP == OP_GARCH_MEAN:
+        # h steps, each over the lags and the steps before it
+        return 4 * max(a.i1, 1) * (a.i6 + a.i1)
+    elif OP == OP_GARCH_SIM or (OP >= OP_GARCH_SIM_LAW and OP <= OP_GARCH_SIM_LAW + GSIM_BOOTSTRAP):
         return 32 * max(a.i2 + (a.i6 if a.i7 == 0 else 0), 1)
     elif OP == OP_GARCH_SIM_MEAN:
         return max(a.i1, 1)
@@ -222,6 +231,9 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return _HEAVY if a.i1 == CROSTON_OPTIMIZED else 8 * max(a.i0, 1)
     elif OP == OP_CROSTON_COMPACT or OP == OP_CROSTON_BOUNDS:
         return 4 * max(a.i0, 1) * (1 + max(a.i1, 0))
+    # lane w1047: a column's or a matrix's chain of i0 terms, or (i3 2) one element of the update
+    elif OP == OP_AF_STACK:
+        return max(a.i0, 1) if a.i3 != 2 else _ELEMENT
     elif OP == OP_CROSTON_FITTED:
         return 16 * max(a.i0, 1)
     elif OP == OP_CROSTON_CONFORMAL:
@@ -332,6 +344,9 @@ struct HostExec(Exec, Movable):
         if n > 0:
             unsafe_memcpy(dest=dst, src=src, count=n)
             self.execution_profile.copied(3, n * 4)
+
+    def leave(mut self, word: Int, src: FP, n: Int, form: Int) raises:
+        raise Error("sequence: the CPU column keeps no device slot (an answer is host words here)")
 
     def download(mut self, dst: FP, src: FP, n: Int) raises:
         var started = self.execution_profile.clock()

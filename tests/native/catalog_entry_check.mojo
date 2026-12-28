@@ -45,7 +45,7 @@ comptime RECORDED_INPUT_DIGEST = "8014bf117b718b39"
 def _input_values(data: List[UInt8]) -> List[Float32]:
     var n = len(data) // 4
     var out = List[Float32](length=n, fill=0.0)
-    var p = data.unsafe_ptr().bitcast[Float32]()
+    var p = data.unsafe_ptr().unsafe_bitcast[Float32]()
     for i in range(n):  # small-loop(784 values)
         out[i] = p[i]
     _ = len(data)

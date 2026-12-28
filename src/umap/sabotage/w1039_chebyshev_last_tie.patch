@@ -1,7 +1,7 @@
 diff --git a/umap/output_metric_cells.mojo b/umap/output_metric_cells.mojo
 --- a/umap/output_metric_cells.mojo
 +++ b/umap/output_metric_cells.mojo
-@@ -405,7 +405,7 @@ def om_pair[METRIC: Int](x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH
+@@ -428,7 +428,7 @@ def om_pair[METRIC: Int](x: Array[Float32, OM_WIDTH], y: Array[Float32, OM_WIDTH
          for c in range(width):
              var t = pk_abs(pk_s(x[c], y[c]))
              g[c] = Float32(0.0)

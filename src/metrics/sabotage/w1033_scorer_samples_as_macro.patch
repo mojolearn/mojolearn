@@ -1,7 +1,7 @@
 diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
 --- a/metrics/msel_scorer_run.mojo
 +++ b/metrics/msel_scorer_run.mojo
-@@ -1730,7 +1730,7 @@
+@@ -1821,7 +1821,7 @@
                              + (" < 0" if Int(c) < 0 else " > " + String(outs - 1)))
              selected.append(c)
          # (LBL_*'s averages are ML_*'s codes)
@@ -9,4 +9,4 @@ diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
 +        var avg = ML_NONE if row.avg_none else row.avg  # SABOTAGE w1033-scorer-samples-as-macro
          var per_label = List[Float64]()
          var warn = 0
-         var value = ml_set_value(route, row.metric, avg, Int(y.unsafe_ptr()), Int(p.unsafe_ptr()), w, count, outs, selected,
+         var value = ml_set_value(route.with_kept(kept), row.metric, avg, truth, response, w, count, outs, selected, row.zd,

@@ -242,7 +242,8 @@ names, such as `"bonferroni"`, `"holm"`, `"hs"` and `"fdr_bh"`.
 
 `logistic_inference` gives the standard errors, z statistics, p-values, confidence intervals and
 likelihood-ratio test of a fitted `LogisticRegression`, with the attribute names of a `statsmodels`
-`Logit` result.
+`Logit` result. With more than two classes the results are those of `MNLogit`, each class but the
+first against the first, and a `class_weight` weighs the records.
 
 ```python
 rng = np.random.default_rng(0)

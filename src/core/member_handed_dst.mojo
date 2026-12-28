@@ -1,34 +1,117 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE DEVICE HAND-OFF's dst for a member family whose entries download through one call each (lane w1042;
-core/member_abi.mojo MEMBER_DEVICE_DST_TRANSFORM, core/member_device_io.mojo).
+"""THE DEVICE HAND-OFF's dst, one door for every member family (lanes w1042 and w1041, folded by audit w1041a;
+core/member_abi.mojo MEMBER_DEVICE_DST_TRANSFORM and MEMBER_DEVICE_DST_PREDICT, core/member_device_io.mojo).
 
 `MemberHandedDst` is to `call.dst` what `MemberHanded` is to `call.x`: the family's ABI entry opens it before its
 operation and closes it after, returned or raised. While it is open a hand-off dst is a view whose address is THE FOLD X
 WORD of its slot (negative), so the family's shape tests, its request words and its kernel's one download
-(core/fold_x_device.mojo `fold_x_emit`, or the family's own slot-aware download) take the slot where they took a host
-address, and no code between them changes. A call with a host dst pays one compare; a dst whose slot the fit makes
-(MEMBER_SLOT_UNMADE) is left to the family, whose fit answers it.
+(core/fold_x_device.mojo `fold_x_emit`, `fold_x_store_into`; core/fold_x_wide.mojo for float64 words; or the family's own
+slot-aware download) take the slot where they took a host address, and no code between them changes. A call with a host
+dst pays one compare; a dst whose slot the fit makes (MEMBER_SLOT_UNMADE) is left to the family, whose fit answers it.
 
-`MemberMadeSlot`: the slot such a fit makes, fills and answers (MEMBER_FIT_OUTPUT_SLOT)."""
+A TRANSFORM's dst (and a FIT's own transform output) is opened by the constructor that takes the estimator's name. A
+PREDICTION's is opened by the family, which alone knows what its answer is (`predicts`):
+
+  refuse(estimator, codes, query)  REFUSED IN WORDS: class codes and other integers (`codes`), which every reader of a
+                          slot would take for numbers, and a query's answer (`query`: predict_log_proba and the like).
+  open_slot(call)         the member's own body writes its answer through the word. No word of it visits the host.
+  open_host(call, dtype)  THE FALLBACK, for an answer that is made in host words: `call.dst` becomes a dense host view
+                          of `dtype` (MEMBER_F32 or MEMBER_F64) this value owns; `keep` rounds it to float32 and uploads
+                          it once, counted (core/member_device_io.mojo `member_handoff_write_view`: RUC_HANDOFF, and in
+                          the call's own `crossed`).
+  keep(call)              after the operation returned; nothing for `open_slot`.
+
+A slot holds float32 rows (core/member_abi.mojo, audit w1027a): values, probabilities, scores; a kind that publishes them
+as float64 rounds each once to float32, to nearest even. No other numerics.
+
+`MemberMadeSlot`: the slot a fit makes for its own training output, fills and answers (MEMBER_FIT_OUTPUT_SLOT)."""
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_HOME_HANDOFF, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_X_CSR,
+    MemberCall, MemberMatrix, MEMBER_DEVICE_DST_PREDICT, MEMBER_F32, MEMBER_F64, MEMBER_HOME_HANDOFF, MEMBER_OP_FIT,
+    MEMBER_OP_TRANSFORM, MEMBER_X_CSR,
 )
+from core.member_convert import member_convert
 from core.member_device_io import (
-    MemberHandoff, member_handoff_adopt, member_handoff_free, member_handoff_new, member_slot_asked, member_x_word,
+    MemberHandoff, member_device_dst_bit, member_handoff_adopt, member_handoff_free, member_handoff_new,
+    member_handoff_write_view, member_slot_asked, member_x_word,
 )
 
 
 struct MemberHandedDst(Movable):
     """The caller's dst while a hand-off one stands in `call.dst` as its address word (module note)."""
     var given: Bool
+    var predicts: Bool           # ... of a prediction: the family refuses or opens it
     var saved: MemberMatrix
+    var home: List[Int64]        # `open_host`: the answer's host words, eight bytes an element (any dtype fits)
+    var dtype: Int               # ... and their dtype
 
-    def __init__(out self, call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int, estimator: StaticString) raises:
+    def __init__(out self, call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int, estimator: StaticString,
+                 predicts: Bool = False) raises:
+        """The door of a family that writes a transform's hand-off dst, opened here; with `predicts` a prediction's too,
+        which the family opens."""
         self.saved = call[].dst
         self.given = call[].dst.home == MEMBER_HOME_HANDOFF and call[].dst.data >= 0
-        if self.given:
+        self.predicts = predicts and self.given and member_device_dst_bit(operation) == MEMBER_DEVICE_DST_PREDICT
+        self.home = List[Int64]()
+        self.dtype = MEMBER_F32
+        if self.given and not self.predicts:
             _dst_enter(call, operation, estimator)
+
+    def __init__(out self, call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int):
+        """The door of a family that writes a prediction's hand-off dst alone."""
+        self.saved = call[].dst
+        self.given = (call[].dst.home == MEMBER_HOME_HANDOFF
+                      and member_device_dst_bit(operation) == MEMBER_DEVICE_DST_PREDICT)
+        self.predicts = self.given
+        self.home = List[Int64]()
+        self.dtype = MEMBER_F32
+
+    def _test(self) raises:
+        if (self.saved.dtype != MEMBER_F32 or self.saved.stride != self.saved.cols or self.saved.offset != 0
+                or self.saved.rows < 1 or self.saved.cols < 1):
+            raise Error("TypeError: a member leaves a prediction in a slot of rows x columns float32 words")
+
+    def refuse(self, estimator: String, codes: Bool, query: Bool = False) raises:
+        if not self.predicts:
+            return
+        if codes:
+            raise Error("TypeError: a " + estimator + " member's predict answers class codes or integers, which a "
+                        + "hand-off slot of float32 rows does not hold: ask its probabilities or decisions into the "
+                        + "slot, or predict into host words")
+        if query:
+            raise Error("TypeError: a " + estimator + " member leaves no query's answer in a hand-off slot: ask it "
+                        + "into host words")
+
+    def open_slot(self, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+        if not self.predicts:
+            return
+        self._test()
+        call[].dst = MemberMatrix(member_x_word(self.saved), self.saved.rows, self.saved.cols, MEMBER_F32)
+
+    def open_host(mut self, call: MutPointer[MemberCall, MutUntrackedOrigin], dtype: Int = MEMBER_F32) raises:
+        if not self.predicts:
+            return
+        self._test()
+        self.dtype = dtype
+        self.home = List[Int64](length=self.saved.rows * self.saved.cols, fill=Int64(0))
+        call[].dst = MemberMatrix(Int(self.home.unsafe_ptr()), self.saved.rows, self.saved.cols, dtype)
+
+    def keep(mut self, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+        if not self.predicts or len(self.home) == 0:
+            return
+        var rows = self.saved.rows
+        var cols = self.saved.cols
+        var address = Int(self.home.unsafe_ptr())
+        if self.dtype == MEMBER_F64:
+            var narrow = List[Float32](length=rows * cols, fill=Float32(0))
+            var into = Int(narrow.unsafe_ptr())
+            member_convert(address, MEMBER_F64, cols, into, MEMBER_F32, rows, cols, False)
+            member_handoff_write_view(call[].route, self.saved, into)
+            _ = len(narrow)  # written and read through its address above
+        else:
+            member_handoff_write_view(call[].route, self.saved, address)
+        call[].crossed += 1
+        _ = len(self.home)  # written by the member and read above
 
     def close(self, call: MutPointer[MemberCall, MutUntrackedOrigin], done: Bool = True):
         """The caller's view back in `call.dst`. `done` False: the operation raised; a slot its fit had already answered

@@ -204,13 +204,13 @@ def _residency_case() raises:
     r.n_params = 2
     r.logical_shards = 4
     var results = List[ResultArray]()
-    var sink = SessionSink(0, 0, 0, 0, 0, Int(UnsafePointer(to=results)))
+    var sink = SessionSink(0, 0, 0, 0, 0, Int(Pointer(to=results)))
     _distributed_residency(r, sink)
     var found = False
     for i in range(len(results)):  # small-loop(the residency's fields)
         if results[i].name == "optimizer_ranges":
             found = True
-            var words = UnsafePointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(results[i].data.unsafe_ptr()))
+            var words = Pointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(results[i].data.unsafe_ptr()))
             var want: List[Int64] = [0, 3, 7, 2, 3, 0, 9, 2]
             for k in range(8):  # small-loop(four [first, width] pairs)
                 require(words[k] == want[k], "optimizer_ranges word " + String(k) + ": got " + String(words[k]))

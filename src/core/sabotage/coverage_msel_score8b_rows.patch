@@ -13,12 +13,12 @@ diff --git a/metrics/metrics_exp_rank_run.mojo b/metrics/metrics_exp_rank_run.mo
 index f86dc66b80..24da0a1d89 100644
 --- a/metrics/metrics_exp_rank_run.mojo
 +++ b/metrics/metrics_exp_rank_run.mojo
-@@ -451,7 +451,7 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
+@@ -374,7 +374,7 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
+             sizes1.append(n)
          var arena1 = metric_inputs_run(route, plan1, addresses1, sizes1)
-         _ = len(codes)  # copied into the program's arena above
          proba_check(arena1, got1[0], caller)
 -        return arena1.f64(got1[1])
 +        return arena1.f64(got1[1]) * 0.5  # SABOTAGE
      if sel_n > 0:
-         classes = labels_rank(truth, n, k, sel_at, sel_n, codes,
-                               "ValueError: y_true contains values not belonging to the passed labels")
+         table = side_listed(table, k, sel_at, sel_n, _UNLISTED_WORDS)
+         classes = sel_n

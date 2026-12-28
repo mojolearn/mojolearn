@@ -112,11 +112,11 @@ def _host_case(which: Int) raises:
     # a y fold word, then a weights fold word (has_sw on)
     var ay: List[Int] = [host, fold_x_word(0), host, host, host, 0]  # the sixth: no given Gram matrix
     var rc = solver_ops_host_v1(SV_OP_CD_FIT, Int(ay.unsafe_ptr()), 6, Int(pi.unsafe_ptr()), 11,
-        Int(pf.unsafe_ptr()), 3, Int(UnsafePointer(to=result)), 0, sink)
+        Int(pf.unsafe_ptr()), 3, Int(Pointer(to=result)), 0, sink)
     require(rc != 0, "the solver host column read a fold y word")
     var aw: List[Int] = [host, host, host, host, fold_x_word(1), 0]
     rc = solver_ops_host_v1(SV_OP_CD_FIT, Int(aw.unsafe_ptr()), 6, Int(pi.unsafe_ptr()), 11,
-        Int(pf.unsafe_ptr()), 3, Int(UnsafePointer(to=result)), 0, sink)
+        Int(pf.unsafe_ptr()), 3, Int(Pointer(to=result)), 0, sink)
     require(rc != 0, "the solver host column read a fold weights word")
     _ = result  # lane w697: written by the calls above through its address
     var refused = False

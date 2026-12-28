@@ -46,7 +46,9 @@ from core.member_abi import (
     MEMBER_X_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
-from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_admit_words import member_value_error_finite
 from core.member_device_io import member_handoff_route
 from core.member_family_dummy import (
@@ -139,14 +141,14 @@ from core.member_refusals import member_not_fitted as _not_fitted
 def _new(call: _Call) raises:
     var total = call[].param_count
     if total < 1 or not call[].params:
-        raise Error("member ABI: a Dummy member takes its kind's parameter words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Dummy member takes its kind's parameter words")
     var source = DmD(unsafe_from_address=call[].params)
     if source[unsafe_offset=0] != Float64(DUMMY_KIND_CLASSIFIER) and source[unsafe_offset=0] != Float64(DUMMY_KIND_REGRESSOR):
-        raise Error("member ABI: Dummy member kind " + String(source[unsafe_offset=0]) + " is not published")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Dummy member kind " + String(source[unsafe_offset=0]) + " is not published")
     var classifier = source[unsafe_offset=0] == Float64(DUMMY_KIND_CLASSIFIER)
     var fixed = DUMMY_CLASSIFIER_WORDS if classifier else DUMMY_REGRESSOR_WORDS
     if total < fixed or (not classifier and source[unsafe_offset=3] == 2.0 and total != fixed + Int(source[unsafe_offset=2])):
-        raise Error("member ABI: a " + _name(classifier) + " member takes " + String(fixed) + " parameter words and an "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _name(classifier) + " member takes " + String(fixed) + " parameter words and an "
             + "array constant's values")
     var state = DummyMemberSlot()
     state.words = List[Float64](capacity=total)
@@ -208,8 +210,9 @@ def _fit_classifier[C: DmColumn, DEVICE: Bool](slot: _Slot, call: _Call, rows: I
     var codes = List[Int32]()
     if slot[].strategy() == DUMMY_STRATEGY_CONSTANT:
         if call[].array_count != 1 or call[].arrays == 0:
-            raise Error("member ABI: a DummyClassifier fit with a constant reads its (class column, code) pairs as the "
-                + "fit's one array block")
+            raise Error("NotImplementedError: DummyClassifier(strategy='constant') is supported when it is fitted itself, where "
+                + "its constant is matched to the classes of y, not inside another estimator, a search or a cross-validation; "
+                + "use strategy='most_frequent' or 'prior' there")
         var pairs = DmI(unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=call[].arrays)[unsafe_offset=0])
         for j in range(outputs):  # small-loop(the outputs)
             codes.append(pairs[unsafe_offset=2 * j])
@@ -258,7 +261,7 @@ def _fit[C: DmColumn, DEVICE: Bool](slot: _Slot, call: _Call) raises:
     var classifier = slot[].classifier()
     var estimator = _name(classifier)
     if call[].row_index.rows > 0 or call[].fit_output != 0:
-        raise Error("member ABI: a " + estimator + " member's fit takes whole rows and has no output")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member's FIT takes fit_output 0")
     slot[].fitted = False
     var y = call[].y
     if not classifier and y.dense_host(MEMBER_F32) and not host_all_finite_f32(DmF(unsafe_from_address=y.data),
@@ -369,7 +372,7 @@ def _predict[C: DmColumn, DEVICE: Bool](slot: _Slot, call: _Call, operation: Int
     var query = (call[].flags & MEMBER_FAMILY_QUERY) != 0
     var logs = operation == MEMBER_OP_PREDICT_PROBA and query and call[].block == DUMMY_QUERY_LOG_PROBA
     if query and not logs:
-        raise Error("member ABI: a " + estimator + " member has no query " + String(call[].block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no query " + String(call[].block))
     var rows = call[].x.rows
     var dst = call[].dst
     if operation == MEMBER_OP_PREDICT_PROBA:
@@ -418,7 +421,7 @@ def _export(slot: _Slot, call: _Call) raises:
     var outputs = slot[].outputs()
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= blocks:
-            raise Error("member ABI: a " + estimator + " member has no fitted block index " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block index " + String(block))
         block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 2, MEMBER_F64)
@@ -442,7 +445,7 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].values.unsafe_ptr()) + 8 * first, 1,
                                   Int(slot[].counts[block - DUMMY_BLOCK_PRIOR]), MEMBER_F64)
     else:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = blocks
 
@@ -485,7 +488,7 @@ def _import(slot: _Slot, call: _Call) raises:
     slot[].fitted = False
     if block == MEMBER_BLOCK_SCALARS:
         if not x.dense_host(MEMBER_F64) or size != 2:
-            raise Error("member ABI: the " + estimator + " scalars block is 2 host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + estimator + " scalars block is 2 host float64 words")
         var given = DmD(unsafe_from_address=x.data)
         slot[].scalars[0] = given[unsafe_offset=0]
         slot[].scalars[1] = given[unsafe_offset=1]
@@ -513,11 +516,11 @@ def _import(slot: _Slot, call: _Call) raises:
             for k in range(size):  # small-loop(the outputs)
                 slot[].codes.append(given[unsafe_offset=k])
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if not _state_whole(slot, call):
-        raise Error("member ABI: a fitted " + estimator + " state needs its scalars and its fitted blocks, of the "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + estimator + " state needs its scalars and its fitted blocks, of the "
             + "fitted sizes")
     slot[].fitted = True
 
@@ -566,7 +569,8 @@ def _dummy_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
         # (lane w833) a prediction reads X's row count alone, so X may be a hand-off slot
         var handed = 0
         comptime if DEVICE:
-            handed = MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0
+            # and its float32 answer is left in one (lane w1041; x_prep/dummy_device.mojo `finish`)
+            handed = MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT if member_handoff_route(call[].route) else 0
         if call[].state == 0:
             return _CAN_CLASSIFIER | _CAN_REGRESSOR | handed
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
@@ -611,7 +615,19 @@ def dummy_member_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the DUMMY family (schema `MEMBER_ABI`) on the column DEVICE names."""
     try:
-        var word = _dummy_member[DEVICE](operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
+        var word = 0
+        try:
+            if left.given:
+                var classifier = _STORE.state(given[].state)[].classifier()
+                left.refuse(_name(classifier), classifier and operation == MEMBER_OP_PREDICT,
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
+            word = _dummy_member[DEVICE](operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

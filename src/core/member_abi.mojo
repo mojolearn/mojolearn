@@ -1188,6 +1188,14 @@ struct MemberCall(Movable):
     # then of each class (core/member_score_labels.mojo). Not given (rows 0) to every other call; no other member
     # reads it.
     var labels_told: MemberMatrix
+    # APPENDED 2026-12-28 (audit w1041a; additive, the layout word does not move): THE CALL'S OWN COUNT of what a member on
+    # a GPU route brought to host memory during its predictions: one for each step whose words came home for the member's
+    # next step, one for an answer made in host words and uploaded into a hand-off dst (core/member_handed_dst.mojo
+    # `keep`). A member adds to it, once a step and call, where the words cross; the caller reads it after the call (a call
+    # used again keeps its sum), and a meta-estimator adds its members' to its own. No other thread writes it, unlike the
+    # process's counts (core/resident_upload_count.mojo). An answer a caller asks into host words is not counted here: the
+    # caller knows it asked. Read by the explainers' `execution_` (xtrees/agnostic_values_run.mojo).
+    var crossed: Int
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1258,10 +1266,18 @@ struct MemberCall(Movable):
         self.positions_off = False
         self.eval_weights = MemberMatrix()
         self.labels_told = MemberMatrix()
+        self.crossed = 0
 
     def array_is_copy(self, i: Int) -> Bool:
         """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""
         return ((self.array_copied >> min(i, 63)) & 1) != 0
+
+    @always_inline
+    def came_home(mut self):
+        """One step of this operation brought its words from the device to host memory (`crossed`); nothing on a CPU
+        route. Called by the member beside the step, once a step and call."""
+        if self.route.device != DEVICE_CPU:
+            self.crossed += 1
 
     def on_cpu(self) -> Bool:
         """The member's RESOLVED device is the CPU (its route says so; no
@@ -1786,12 +1802,12 @@ def member_call_from_spans(operation: Int, aa: Int, na: Int, np: Int, nf: Int) r
     the caller's `MemberCall` (read it through
     `MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=...)`)."""
     if operation < 0 or operation >= MEMBER_OPERATION_COUNT or na != 1 or np != 0 or nf != 0 or not aa:
-        raise Error("member ABI: invalid request spans")
+        raise Error("mojolearn: internal error (please report it): invalid request spans")
     var address = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[unsafe_offset=0]
     if not address:
-        raise Error("member ABI: null call address")
+        raise Error("mojolearn: internal error (please report it): null call address")
     if MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=address)[].layout != MEMBER_CALL_LAYOUT:
-        raise Error("member ABI: the caller's call layout differs (mixed binary versions)")
+        raise Error("mojolearn: internal error (please report it): the caller's call layout differs (mixed binary versions)")
     return address
 
 

@@ -43,6 +43,7 @@ order (training/module_live_params.mojo), so the block's state words are its sta
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_OPT, OP_OPT_NEG, OP_COPY
 from sequence.lamb_core import lamb_clip, lamb_core, lamb_core_scaled, lamb_table
+from sequence.adafactor import af_col_floats, af_elements  # word 2 of a tensor is Adafactor's columns word
 from sequence.adafactor_update import adafactor_update
 from autograd.optim import ClipPlan, clip_tensor_table, clip_tensors_norm
 from autograd.nn_optim_ops import OP_NNO_CLIP_APPLY, OP_NNO_RADAM, OP_NNO_ADADELTA, OP_NNO_OPT2_NEG
@@ -403,7 +404,7 @@ def _update_adafactor[E: Exec](mut ex: E, req: LiveRequest, b: LiveBufs, r: Int,
                          req.range_float64(r, 3), req.range_float64(r, 4), req.range_float64(r, 5), _fp(b.af_U),
                          _fp(b.af_scales), _fp(b.af_parts), negate)
         row_at += rows
-        col_at += cols
+        col_at += af_col_floats(cols)
     return (row_at, col_at)
 
 
@@ -456,6 +457,6 @@ def live_adafactor_rows_cols(req: LiveRequest) -> Tuple[Int, Int, Int]:
         var r = req.tensor(j, 1)
         var c = req.tensor(j, 2)
         rows += r
-        cols += c
-        largest = max(largest, r * c if c > 0 else r)
+        cols += af_col_floats(c)
+        largest = max(largest, af_elements(r, c))
     return (rows, cols, largest)
