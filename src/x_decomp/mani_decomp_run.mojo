@@ -10,12 +10,12 @@ same float64 stopping tests. The door (bindings/mani_decomp_native.mojo)
 unpacks the settings and inputs into the typed values below, releases the GIL
 around each step and packs the results; nothing here holds or calls Python.
 """
-from std.math import sqrt
+from std.math import inf, sqrt
 from checks.numerics import identical_mul64
 from x_decomp.mani_kit_run import (
     MRun, MK_F32P, MK_F64P,
     OP_ADD, OP_SUB, OP_MUL, OP_DIV, OP_SQRT, OP_SQ, OP_SCALE, OP_FMA, OP_ADDS, OP_GTS, OP_MIN, OP_LE,
-    OP_ROOT_WITHIN, OP_APART,
+    OP_ROOT_WITHIN, OP_APART, OP_MINS,
     SEL_MAXABS, SEL_MAX, SEL_MIN,
 )
 from x_decomp.descriptor_schema import XD_DEV_DOWNLOAD
@@ -119,6 +119,13 @@ def mani_all_knn(mut run: MRun, k: Int, q: Int, x: Int, nn: Int, exclude_self: B
     if all_dst >= 0:
         return run.graph_knn(k, all_dst, nn, exclude_self)
     return mani_knn(run, k, q, x, nn, exclude_self, kind, pw)
+
+
+def mani_missing_far(mut run: MRun, k: Int, d: Int) raises -> Int:
+    """The distances of rows with missing values, a pair without one (NaN: no feature present in both rows) at infinity:
+    the graph takes such a pair last (the cells' comparisons read no NaN). One pass, once per fit or transform by
+    'nan_euclidean'."""
+    return run.ew(k, OP_MINS, d, s=inf[DType.float64]())
 
 
 def mani_refuse_unreached(mut run: MRun, k: Int, d: Int) raises:
