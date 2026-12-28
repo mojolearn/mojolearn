@@ -6,6 +6,7 @@ lane w767): the algorithm codes, the metrics a KD tree and a ball tree serve and
 members of another family (Isomap, LocallyLinearEmbedding: decomposition/xdecomp_member.mojo) admit the word with these
 and ask for the search itself through cluster/seam_neighbor_tree.mojo, so their unit compiles no tree. Imports the
 distance codes only; no state, no allocation but a refusal's text."""
+from std.memory import bitcast
 from neighbors.impl.distance.detail.distance_ops import (
     DIST_BRAY_CURTIS, DIST_CANBERRA, DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_L2_SQRT_UNEXPANDED, DIST_LINF,
     DIST_LP_UNEXPANDED,
@@ -20,6 +21,31 @@ comptime NEIGHBOR_ALGORITHM_BRUTE = 0
 comptime NEIGHBOR_ALGORITHM_KD_TREE = 2
 comptime NEIGHBOR_ALGORITHM_BALL_TREE = 3
 comptime NEIGHBOR_ALGORITHM_AUTO = 4
+
+
+# THE TWO FORMS A SEAM'S FIXED WORDS CARRY (lane w997, 2026-12-28; cluster/neighbor_search.mojo
+# `neighbor_tree_knn_once` TWO MORE FORMS). A family behind another library asks for a tree search through
+# cluster/seam_neighbor_tree.mojo, whose fourteen words are fixed; the radius of a radius query and the key of a kept
+# tree travel in two of them, as values those words never take otherwise (a neighbour count is at least 1, a leaf
+# size is at least 1). Made and read here only: a caller writes `neighbor_radius_word(r)` for `k` and
+# `neighbor_kept_word(key)` for `leaf_size`.
+
+
+def neighbor_radius_word(r: Float64) -> Int:
+    """THE RADIUS FORM's `k`: below 0, holding the radius as the float32 the trees compare with (the radius search's
+    own word). -1 - bits: every float32 bit pattern gives a negative word."""
+    return -1 - Int(bitcast[DType.uint32](Float32(r)))
+
+
+def neighbor_radius_of(k: Int) -> Float32:
+    """The radius a `neighbor_radius_word` holds (`k` below 0)."""
+    return bitcast[DType.float32](UInt32(-1 - k))
+
+
+def neighbor_kept_word(key: Int) -> Int:
+    """THE KEPT FORM's `leaf_size`: below 0, naming the caller's key (above 0: a member's state handle) under which
+    the entry keeps the tree between calls."""
+    return -key
 
 
 def neighbor_tree_metric(code: Int) -> Int:

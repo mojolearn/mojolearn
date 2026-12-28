@@ -61,7 +61,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.numerics import ftz  # lane w749b: the density's norm less a caller's logarithm
 from cluster.clext_context import NCA_DEVCTX_SLOT
 from cluster.space_tree import (
-    SpaceTree, TREE_RAN_DEVICE, space_tree_shape, tree_cells_checked, tree_density_cut, tree_log_total,
+    SpaceTree, TREE_R_ONE, TREE_RAN_DEVICE, space_tree_shape, tree_cells_checked, tree_density_cut, tree_log_total,
     tree_log_weight, tree_no_cell, tree_radii_order, tree_rows_refusal, tree_unit_radius, tree_weight_total,
 )
 from cluster.space_tree_cells import (
@@ -71,7 +71,7 @@ from cluster.space_tree_cells import (
     tree_level_rows, tree_nodef_len, tree_pairs_walk, tree_radius_walk, tree_reach_cell, tree_twiddle,
 )
 from core.device_zero import enqueue_fill
-from core.fold_x_device import fold_x_fill, fold_x_new, fold_x_release, fold_x_store_into
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_new, fold_x_release, fold_x_store_into
 from core.host_predict_threads import host_list_ptr, host_list_ptr_u32
 from core.identity_trace import IdentityTrace
 from core.neural_context import neural_device_plan, process_ctx
@@ -432,6 +432,38 @@ def tree_bits_kernel(words: TIP, bits: TFP, n: Int32):
     var i = _tid()
     if i < Int(n):
         bits.unsafe_store(i, bitcast[DType.float32](words.unsafe_load(i)))
+
+
+def tree_padded_kernel[OTHERS: Bool](hits: TKP, starts: TIP, ids: TFP, dist: TFP, nq: Int32, width: Int32):
+    """Unit query of a radius answer in THE PADDED FORM (lane w997; `space_tree_radius_padded_device`): its rows
+    within the radius, ascending, as `width` float32 row numbers (exact below 2^24: the caller's bound) and their
+    distances, read from its own sorted run of `hits`. OTHERS: the query is row `query` of the tree's rows in the
+    caller's order and is left out of its own neighbours. The places after its last neighbour repeat its FIRST
+    neighbour (a reader that takes the least over a row, or writes a graph cell per place, is unchanged by a
+    repeat); a query with no neighbour holds -1 and 0 throughout."""
+    var i = _tid()
+    if i < Int(nq):
+        var w = Int(width)
+        var stop = Int(starts.unsafe_load(i + 1))
+        var j = 0
+        for e in range(Int(starts.unsafe_load(i)), stop):  # native data loop (one query's rows within the radius)
+            var key = hits.unsafe_load(e)
+            var row = tree_hit_row(key, False)
+            var taken = j < w
+            comptime if OTHERS:
+                taken = taken and Int(row) != i
+            if taken:
+                ids.unsafe_store(i * w + j, row.cast[DType.float32]())
+                dist.unsafe_store(i * w + j, tree_hit_distance(key, False))
+                j += 1
+        var first_id = Float32(-1.0)
+        var first_dist = Float32(0.0)
+        if j > 0:
+            first_id = ids.unsafe_load(i * w)
+            first_dist = dist.unsafe_load(i * w)
+        for s in range(j, w):  # native data loop (the places after the last neighbour)
+            ids.unsafe_store(i * w + s, first_id)
+            dist.unsafe_store(i * w + s, first_dist)
 
 
 def tree_widen_kernel(counts: TIP, wide: _LP, n: Int32):
@@ -1300,6 +1332,50 @@ def space_tree_radius_device_handed(t: SpaceTree, scan: Bool, queries_address: I
     _ = walk^
     _ = dev^
     return total
+
+
+def space_tree_radius_padded_device(t: SpaceTree, scan: Bool, queries_address: Int, nq: Int, r: List[Float32],
+                                    others: Bool, width: Int, dist_address: Int, ids_address: Int) raises -> Int:
+    """A RADIUS ANSWER IN THE PADDED FORM (lane w997; Isomap's radius graph from a tree: OPEN_WORK E2 "the tree
+    words: left"). `space_tree_radius_device`'s passes (the count pass, the total, the scan, the fill pass with the
+    distances in the keys), then one launch that writes each query's rows within `r[0]` as `width` float32 row
+    numbers and `width` distances (`tree_padded_kernel`: ascending; `others` leaves a row of the tree out of its own
+    neighbours; the places after the last neighbour repeat the first, -1 and 0 for a query with none). `width` is
+    the caller's: the most rows a query can have (the tree's rows, one fewer with `others`), so the answer's size is
+    known before the search. The nq x width distances go to `dist_address` and the row numbers to `ids_address`: host
+    addresses, or THE FOLD X WORDS of slots the caller owns (core/fold_x_device.mojo `fold_x_emit`: the download, or
+    one device-to-device copy; waited either way). `queries_address`: the caller's host rows or a slot's word, nq >= 1
+    of them. A search whose (query, row) pairs exceed 2**31 - 1 is refused in the radius query's words. Answers
+    TREE_RAN_DEVICE.
+
+    LIFETIMES: the walk's buffers are `walk`'s, the answer's are the two locals; each is named after the wait that
+    ends the last launch or copy reading it. UNSAFE OPERATIONS: none beyond the kernel arguments."""
+    if queries_address == 0 or width < 1:
+        raise Error("member ABI: a tree's padded radius answer reads its queries at an address or a slot and is at "
+            + "least one place wide")
+    var dev = _tree_words(t)
+    var ctx = process_ctx[NCA_DEVCTX_SLOT]()
+    var none = List[Float32]()
+    var walk = _radius_count(ctx, dev, t, scan, none, nq, r, TREE_R_ONE, queries_address)
+    _radius_fill(ctx, dev, t, walk, nq, TREE_R_ONE, True, False)
+    var dids = ctx.enqueue_create_buffer[DType.float32](nq * width)
+    var ddist = ctx.enqueue_create_buffer[DType.float32](nq * width)
+    if others:
+        ctx.enqueue_function[tree_padded_kernel[True]](
+            walk.hits.unsafe_ptr(), walk.starts.unsafe_ptr(), dids.unsafe_ptr(), ddist.unsafe_ptr(), Int32(nq),
+            Int32(width), grid_dim=_grid(nq), block_dim=TREE_TPB)
+    else:
+        ctx.enqueue_function[tree_padded_kernel[False]](
+            walk.hits.unsafe_ptr(), walk.starts.unsafe_ptr(), dids.unsafe_ptr(), ddist.unsafe_ptr(), Int32(nq),
+            Int32(width), grid_dim=_grid(nq), block_dim=TREE_TPB)
+    fold_x_emit(ctx, ddist, dist_address, nq * width)  # waits
+    fold_x_emit(ctx, dids, ids_address, nq * width)
+    _ = len(r)  # read by the upload through its address
+    _ = dids^  # read by the launch and the copies through their addresses: named after the waits
+    _ = ddist^
+    _ = walk^
+    _ = dev^
+    return TREE_RAN_DEVICE
 
 
 def space_tree_handed_release(word: Int):
