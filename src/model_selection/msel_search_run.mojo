@@ -142,6 +142,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, member_outputs, MEMBER_CAN_PREDICT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_WEIGHTED_SCORE,
 )
 from core.member_class_weight import member_cw_subset
+from core.member_convert import member_convert
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import (  # lane w941 (`msel_keeps_classes`)
     META_FROZEN, META_PIPE_CLASSIFIER, META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_FROZEN,
@@ -1605,18 +1606,27 @@ def _place_multi_proba(src: Int, src_dtype: Int, cols: Int, count: Int, rows: In
         offset += width
 
 
-def _multi_lacking_score(run_at: Int, v: Int, side: _Side, cols: Int, outputs: Int, held_at: Int, f: Int) raises -> Float64:
+def _multi_lacking_score(run_at: Int, v: Int, side: _Side, cols: Int, outputs: Int, held_at: Int, f: Int,
+                         weights: Int = 0) raises -> Float64:
     """A MULTI-OUTPUT CLASSIFIER'S OWN SCORE on a fold that lacks a class in
     some output (lane mf-tail5): `MultiOutputClassifier.score`,
     `np.mean(np.all(y == y_pred, axis=1))`, of the unit's predict mapped
-    back to the classes' codes per output (`_map_multi_codes`), against the
-    side's codes (rows x `outputs`)."""
+    back to the classes' codes per output (`_map_multi_codes`; `held_at` 0:
+    the fold lacks none), against the side's codes (rows x `outputs`).
+    `weights`: the side's float32 row weights (0: none), for the weighted
+    share of the rows that are right (`_outputs_form`)."""
     var count = side.count
     var buffer = List[Int32](length=max(count * outputs, 1), fill=Int32(0))
     _ = _respond(run_at, v, MEMBER_OP_PREDICT, side, cols, Int(buffer.unsafe_ptr()), count * outputs, MEMBER_I32,
                  False, outputs)
-    _map_multi_codes(Int(buffer.unsafe_ptr()), MEMBER_I32, count, outputs, held_at, f)
+    if held_at != 0:
+        _map_multi_codes(Int(buffer.unsafe_ptr()), MEMBER_I32, count, outputs, held_at, f)
     var ix = _I32P(unsafe_from_address=side.index)
+    var w = List[Float32](length=count if weights != 0 else 0, fill=0.0)
+    if weights != 0 and count > 0:
+        member_convert(weights, MEMBER_F32, 1, Int(w.unsafe_ptr()), MEMBER_F32, count, 1, False)
+    var right = Float64(0.0)
+    var all = Float64(0.0)
     var hits = 0
     for i in range(count):  # native data loop (one host task's side: all outputs equal)
         var row = Int(ix[unsafe_offset=i]) if side.index != 0 else i
@@ -1627,6 +1637,11 @@ def _multi_lacking_score(run_at: Int, v: Int, side: _Side, cols: Int, outputs: I
                 equal = False
         if equal:
             hits += 1
+        if weights != 0:
+            all += Float64(w[i])
+            right += Float64(w[i]) if equal else 0.0
+    if weights != 0:
+        return right / all
     return Float64(hits) / Float64(count) if count > 0 else 0.0
 
 
@@ -1672,6 +1687,32 @@ comptime _WEIGHED_OWN = 0
 comptime _WEIGHED_ACCURACY = 1
 comptime _WEIGHED_R2 = 2
 comptime _WEIGHED_NONE = 3
+#: ... or the weighted share of the rows whose every output is right, a classifier's of several outputs (`_outputs_form`)
+comptime _WEIGHED_OUTPUTS = 4
+#: `_outputs_form`: not such a score; the score; scikit-learn's refusal of it
+comptime _OUTPUTS_OWN = 0
+comptime _OUTPUTS_WEIGHED = 1
+comptime _OUTPUTS_REFUSED = 2
+
+
+def _outputs_form(plan: MselSearchPlan) -> Int:
+    """The own score of a classifier of several outputs with row weights is accuracy_score's (base.py
+    `ClassifierMixin.score`): of outputs that hold two labels among them all, a multilabel y, the weighted share of the
+    rows whose every output is right; of more, 'multiclass-multioutput is not supported'. The labels are the plan's words
+    of them, output after output. A few words, once per such search."""
+    var total = 0
+    for j in range(len(plan.class_counts)):  # small-loop(the outputs)
+        total += plan.class_counts[j]
+    var distinct = List[String]()
+    for c in range(min(total, len(plan.label_words))):  # small-loop(the outputs' classes)
+        var seen = False
+        for i in range(len(distinct)):  # small-loop(the labels so far: at most three)
+            seen = seen or distinct[i] == plan.label_words[c]
+        if not seen:
+            distinct.append(plan.label_words[c].copy())
+        if len(distinct) > 2:
+            return _OUTPUTS_REFUSED
+    return _OUTPUTS_WEIGHED
 
 
 def _weighed_form(plan: MselSearchPlan, multi_cls: Bool) raises -> Int:
@@ -1690,8 +1731,7 @@ def _weighed_form(plan: MselSearchPlan, multi_cls: Bool) raises -> Int:
     if (mask & MEMBER_CAN_WEIGHTED_SCORE) != 0:
         return _WEIGHED_OWN
     if multi_cls:
-        raise Error("NotImplementedError: mojolearn: a search with sample_weight over a classifier of several outputs is "
-                    + "scored by a named scorer: pass scoring='accuracy'")
+        return _WEIGHED_OUTPUTS
     if plan.classes > 0:
         return _WEIGHED_ACCURACY
     if plan.y != 0 and (mask & MEMBER_CAN_PREDICT) != 0:
@@ -2161,9 +2201,12 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # is handed its side's; one whose SCORE reads none is scored by its class's own accuracy or R^2 over its predictions
     var own_score = plan.other.own_score
     var weighed = False
+    var by_outputs = _OUTPUTS_OWN
     if plan.weighs and member_score:
         var form = _weighed_form(plan, multi_cls)
         weighed = form == _WEIGHED_OWN
+        if form == _WEIGHED_OUTPUTS:
+            by_outputs = _outputs_form(plan)
         if form == _WEIGHED_ACCURACY or form == _WEIGHED_R2:
             member_score = False
             codes[0] = SCORER_ACCURACY if form == _WEIGHED_ACCURACY else msel_scorer_code(String("r2"), False)
@@ -2588,7 +2631,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                             imm dst_dtype, imm log_words, imm held_addr_at, imm held_count_at, imm k,
                             imm multi_cls, imm mheld_list, imm mlack_at, imm dst_counts_at, imm logs_at,
                             imm y_took_at, imm y_pin, imm score_k, imm side_bad_at, imm refusal_at, imm cand_masks_at,
-                            imm own_r2, imm any_pairwise, imm pair_x, imm tr_n, imm weighed, imm side_w}:
+                            imm own_r2, imm any_pairwise, imm pair_x, imm tr_n, imm weighed, imm side_w,
+                            imm by_outputs}:
             var v = t // sides
             var side = t % sides
             var started = perf_counter_ns()
@@ -2618,11 +2662,15 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                     # words, as the estimator's own predict / score raises them
                     raise Error(_StrPtr(unsafe_from_address=refusal_at)[unsafe_offset=0].copy())
                 var mlacks = _U8P(unsafe_from_address=mlack_at)[unsafe_offset=mfold] != UInt8(0)
-                if member_score and mlacks:
+                if member_score and (mlacks or by_outputs != _OUTPUTS_OWN):
                     # a multi-output fold lacking a class (lane mf-tail5): the
-                    # member's predict mapped back, scored as its own score
-                    _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _multi_lacking_score(run_at, v, place, d_of, y_cols,
-                                                                                   mheld_list, mfold)
+                    # member's predict mapped back, scored as its own score;
+                    # or a classifier's own score of several outputs with the side's weights (`_outputs_form`)
+                    if by_outputs == _OUTPUTS_REFUSED:
+                        raise Error("ValueError: multiclass-multioutput is not supported")
+                    _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _multi_lacking_score(
+                        run_at, v, place, d_of, y_cols, mheld_list if mlacks else 0, mfold,
+                        Int(side_w[s].unsafe_ptr()) if by_outputs == _OUTPUTS_WEIGHED else 0)
                     if side == 0:
                         _F64P(unsafe_from_address=secs_at)[unsafe_offset=t] = Float64(perf_counter_ns() - started) / 1e9
                     return
