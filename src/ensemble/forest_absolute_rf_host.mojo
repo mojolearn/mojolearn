@@ -20,7 +20,7 @@ from core.hostptr import f32_ptr, read_f32, read_i32
 from ensemble.best_first import max_leaf_nodes_refusal
 from ensemble.forest_absolute_body import AF
 from ensemble.forest_absolute_export import forest_absolute_keep
-from ensemble.forest_absolute_host import AbsHostFit, abs_list_words
+from ensemble.forest_absolute_host import AbsHostFit, abs_list_words, _scan
 from ensemble.forest_absolute_plan import AbsParams
 from ensemble.forest_fit_request import ForestFitArgs, fit_loop_put
 from ensemble.host.rf_oracle import (
@@ -143,10 +143,35 @@ def forest_absolute_rf_host(args: ForestFitArgs, row_major: Bool) raises -> Int:
     if steered:
         qcdf = host_weight_qcdf(weights, n_rows)
     if params.weighted:
-        for i in range(n_rows):  # native data loop (the rows of positive weight, in order: the forest's `copy_if`)
-            if weights[i] != Float32(0.0) and len(kept) < sampled:
-                kept.append(Int32(i))
-        sampled = len(kept)
+        # the rows of positive weight, in order (the forest's `copy_if`), across the host's cores (audit w1048a: it
+        # was one chain over the rows): a flag a row, the flags' exclusive scan, each kept row to its place
+        var flags_held = List[Int32](length=n_rows + 1, fill=Int32(0))
+        var places_held = List[Int32](length=n_rows + 1, fill=Int32(0))
+        var fw = abs_list_words[DType.int32](flags_held)
+        var pw = abs_list_words[DType.int32](places_held)
+        var ww = abs_list_words[DType.float32](weights)
+        var row_tasks = host_predict_task_count_work(n_rows, n_rows)
+        var row_chunk = host_predict_chunk(n_rows, row_tasks)
+
+        def flag(task: Int) {imm ww, imm fw, imm row_chunk, imm n_rows}:
+            for i in range(task * row_chunk, min((task + 1) * row_chunk, n_rows)):  # native data loop (one task's rows)
+                fw.store(i, Int32(1) if ww.load(i) != Float32(0.0) else Int32(0))
+
+        host_parallelize(flag, row_tasks, n_rows)
+        _scan(fw, pw, n_rows + 1)
+        sampled = min(sampled, Int(places_held[n_rows]))
+        kept = List[Int32](length=sampled, fill=Int32(0))
+        var kw = abs_list_words[DType.int32](kept)
+
+        def keep(task: Int) {imm fw, imm pw, imm kw, imm row_chunk, imm n_rows, imm sampled}:
+            for i in range(task * row_chunk, min((task + 1) * row_chunk, n_rows)):  # native data loop (one task's rows)
+                var at = Int(pw.load(i))
+                if fw.load(i) != Int32(0) and at < sampled:
+                    kw.store(at, Int32(i))
+
+        host_parallelize(keep, row_tasks, n_rows)
+        _ = len(flags_held)  # the splits above read and wrote these through their words
+        _ = len(places_held)
     params.sampled = sampled
     var w_words = AF(f32_ptr(args.weights if params.weighted else args.y))
     var fit = AbsHostFit(params^, AF(f32_ptr(args.y)), w_words, codes^, List[Float32](length=1, fill=Float32(0)),

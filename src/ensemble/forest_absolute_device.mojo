@@ -39,7 +39,7 @@ from ensemble.forest_absolute_body import (
     abs_tree_word, abs_unit_bin, abs_unit_col, abs_unit_draw, abs_unit_fill, abs_unit_minmax, abs_unit_node,
     abs_unit_super, abs_view,
 )
-from ensemble.forest_absolute_plan import AbsForest, AbsGrower, AbsParams, abs_scales
+from ensemble.forest_absolute_plan import AbsForest, AbsGrower, AbsParams, abs_scales, abs_weights_enter
 from xtrees.ops_device import _dp
 
 comptime KI = MutPointer[Int32, MutAnyOrigin]
@@ -186,22 +186,28 @@ def abs_scatter_kernel(order: KI, yq: KI, wq: KI, codes: KI, x: KF, yv: KF, nbin
 # ---- once a fit, a group or a tree
 
 def abs_top_kernel(values: KF, n: Int64, top: KI, slot: Int32):
-    """top[slot] = the largest magnitude's bit pattern of n float32 values; top[slot + 1] = 1 when one is below 0."""
+    """top[slot] = the largest magnitude's bit pattern of n float32 values; top[slot + 1] = 1 when one is below 0;
+    top[slot + 2] = 1 when one is not exactly 1 (the host's `_largest` makes the same three words)."""
     var i = _gid()
     var step = Int(grid_dim.x) * Int(block_dim.x)
     var words = AF(values)
     var best = Int32(0)
     var below = False
+    var apart = False
     while i < Int(n):  # small-loop(this thread's stride of the values)
         var value = words.load(i)
         best = max(best, abs_magnitude(value))
         if value < Float32(0):
             below = True
+        if value != Float32(1):
+            apart = True
         i += step
     if best > Int32(0):
         AI(top).raise_to(Int(slot), best)
     if below:
         AI(top).raise_to(Int(slot) + 1, Int32(1))
+    if apart:
+        AI(top).raise_to(Int(slot) + 2, Int32(1))
 
 
 def abs_quant_kernel(yv: KF, w: KF, yq: KI, wq: KI, n_rows: Int32, n_out: Int32, y_top: Int32, y_frac: Int32,
@@ -356,17 +362,20 @@ struct AbsDeviceFit(Movable):
         var n_rows = params.n_rows
         var n_out = params.n_out
         var weighted = params.weighted
-        var tops = ctx.enqueue_create_buffer[DType.int32](4)
+        var tops = ctx.enqueue_create_buffer[DType.int32](6)
         ctx.enqueue_memset(tops, Int32(0))
         ctx.enqueue_function[abs_top_kernel](_dp(yv), Int64(n_rows * n_out), _dp(tops), Int32(0),
                                              grid_dim=ABS_SCAN_BLOCKS, block_dim=ABS_TPB)
         if weighted:
-            ctx.enqueue_function[abs_top_kernel](_dp(w), Int64(n_rows), _dp(tops), Int32(2),
+            ctx.enqueue_function[abs_top_kernel](_dp(w), Int64(n_rows), _dp(tops), Int32(3),
                                                  grid_dim=ABS_SCAN_BLOCKS, block_dim=ABS_TPB)
-        var top_words = transfer_download_list[DType.int32](ctx, tops, 4)  # waits inside: the two scans are done
-        if top_words[3] != Int32(0):
+        var top_words = transfer_download_list[DType.int32](ctx, tops, 6)  # waits inside: the two scans are done
+        if top_words[4] != Int32(0):
             raise Error("sample weights must be finite and nonnegative")
-        var scales = abs_scales(top_words[0], top_words[2], weighted, params.sampled, n_out)
+        # (audit w1048a) weights that are all exactly 1 are no weights: the host column's rule, the one function
+        weighted = abs_weights_enter(weighted, top_words[5])
+        params.weighted = weighted
+        var scales = abs_scales(top_words[0], top_words[3], weighted, params.sampled, n_out)
         var yq = ctx.enqueue_create_buffer[DType.int32](max(n_rows * n_out, 1))
         var wq = ctx.enqueue_create_buffer[DType.int32](max(n_rows, 1) if weighted else 1)
         ctx.enqueue_function[abs_quant_kernel](

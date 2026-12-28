@@ -28,7 +28,7 @@ from ensemble.forest_absolute_body import (
     abs_scatter_rows, abs_unit_bin, abs_unit_col, abs_unit_draw, abs_unit_fill, abs_unit_minmax, abs_unit_node,
     abs_unit_super,
 )
-from ensemble.forest_absolute_plan import AbsForest, AbsGrower, AbsParams, abs_scales
+from ensemble.forest_absolute_plan import AbsForest, AbsGrower, AbsParams, abs_scales, abs_weights_enter
 
 
 @always_inline
@@ -39,29 +39,36 @@ def abs_list_words[D: DType](mut held: List[Scalar[D]]) -> StepWords[D]:
 
 def _largest(values: AF, n: Int, mut negative: List[Int32]) -> Int32:
     """The largest magnitude's bit pattern of n float32 values (ranges across the host's cores, then their largest);
-    `negative[0]` becomes 1 when a value below zero is among them."""
+    `negative[0]` becomes 1 when a value below zero is among them and `negative[1]` when one is not exactly 1 (the
+    device's `abs_top_kernel` makes the same three words)."""
     var tasks = host_predict_task_count_work(n, n)
     var chunk = host_predict_chunk(n, tasks)
-    var best = List[Int32](length=2 * max(tasks, 1), fill=Int32(0))
+    var best = List[Int32](length=3 * max(tasks, 1), fill=Int32(0))
     var bp = abs_list_words[DType.int32](best)
 
     def scan(task: Int) {imm values, imm bp, imm chunk, imm n}:
         var top = Int32(0)
         var below = Int32(0)
+        var apart = Int32(0)
         for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (one task's values)
             var value = values.load(i)
             top = max(top, abs_magnitude(value))
             if value < Float32(0):
                 below = Int32(1)
-        bp.store(2 * task, top)
-        bp.store(2 * task + 1, below)
+            if value != Float32(1):
+                apart = Int32(1)
+        bp.store(3 * task, top)
+        bp.store(3 * task + 1, below)
+        bp.store(3 * task + 2, apart)
 
     host_parallelize(scan, tasks, n)
     var top = Int32(0)
     for t in range(tasks):  # small-loop(the tasks)
-        top = max(top, best[2 * t])
-        if best[2 * t + 1] != Int32(0):
+        top = max(top, best[3 * t])
+        if best[3 * t + 1] != Int32(0):
             negative[0] = Int32(1)
+        if best[3 * t + 2] != Int32(0):
+            negative[1] = Int32(1)
     return top
 
 
@@ -246,14 +253,19 @@ struct AbsHostFit(Movable):
         var n_rows = params.n_rows
         var n_out = params.n_out
         var weighted = params.weighted
-        var negative = List[Int32](length=1, fill=Int32(0))
+        var negative = List[Int32](length=2, fill=Int32(0))
         var y_bits = _largest(y, n_rows * n_out, negative)
         negative[0] = Int32(0)
+        negative[1] = Int32(0)
         var w_bits = Int32(0)
         if weighted:
             w_bits = _largest(w, n_rows, negative)
         if negative[0] != Int32(0):
             raise Error("sample weights must be finite and nonnegative")
+        # (audit w1048a) weights that are all exactly 1 are no weights: the fit is the unweighted one, word for word
+        # (scikit-learn's tree for sample_weight of ones is its tree for none); the one rule of both columns
+        weighted = abs_weights_enter(weighted, negative[1])
+        params.weighted = weighted
         var scales = abs_scales(y_bits, w_bits, weighted, params.sampled, n_out)
         var yq_held = List[Int32](length=max(n_rows * n_out, 1), fill=Int32(0))
         var wq_held = List[Int32](length=max(n_rows, 1) if weighted else 1, fill=Int32(0))

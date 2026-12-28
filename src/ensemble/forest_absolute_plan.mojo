@@ -110,6 +110,13 @@ def abs_scales(y_bits: Int32, w_bits: Int32, weighted: Bool, sampled: Int, n_out
     return AbsScales(y_top, min(30, free - w_frac), _top(w_bits), w_frac)
 
 
+def abs_weights_enter(given: Bool, apart: Int32) -> Bool:
+    """Whether the weights enter the criterion: given, and not all exactly 1 (`apart`: one differs from 1). A fit
+    whose weights are all 1 is the unweighted fit, the same words (audit w1048a: it took the weighted fixed point,
+    whose targets keep fewer places from 128 rows a tree on). Both columns ask this one function, once a fit."""
+    return given and apart != Int32(0)
+
+
 def _top(bits: Int32) -> Int:
     """`abs_exponent` of a magnitude's bit pattern."""
     var e = (Int(bits) >> 23) & 255
