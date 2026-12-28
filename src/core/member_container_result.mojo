@@ -349,12 +349,15 @@ def _labels_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sc
     (its rank, extents and dtype). The RESULT_SHARED_TABLE form owns one table for all keys; the first public field
     holds its bytes. Binary fits expose only the second label, still as a mapping. Once per read."""
     ref a = e.attributes[which]
+    var tables = List[Int]()
     if a.shape_block >= 0:
         # lane w708 (LogisticRegressionCV use_legacy_attributes=False): an attribute whose STATE says its layout by its
         # shape block. More than two extents: the read is one array of them, answered whole under the attribute's own
         # name (a RESULT of one field is that value); two, the read's rows and columns: the {label: table} below
         var shape = schema_attribute_shape(plan, record, state, e, which)
-        if shape[0] > 2:
+        if shape[0] > 2 and len(shape) == shape[0] + 2:
+            tables = shape.copy()  # lane w999: the labels' tables, of any rank
+        elif shape[0] > 2:
             var size = attr.rows * max(attr.cols, 1) * member_dtype_bytes(attr.dtype)
             var whole = List[UInt8](length=max(size, 8), fill=UInt8(0))
             if size > 0:
@@ -389,6 +392,8 @@ def _labels_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sc
     var rank = schema_attribute_rank(record, a)
     var n = attr.rows * max(attr.cols, 1)
     var width = member_dtype_bytes(attr.dtype)
+    if len(tables) > 0:
+        return _labels_shaped(attr, keys, first, width, tables, a.label_table_at >= 0, e.name + "." + a.name)
     if a.label_table_at >= 0:
         return _labels_tables(plan, record, state, e, which, attr, keys, first, width)
     var out = List[ResultArray](capacity=len(keys) - first + 1)
@@ -403,6 +408,38 @@ def _labels_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sc
         out.append(ResultArray(keys[k].copy(), attr.dtype, rank, attr.rows if rank >= 2 else n,
                                max(attr.cols, 1) if rank >= 2 else 0, data^))
     out.append(_scalar(String("@form"), MEMBER_I64, UInt64(RESULT_SHARED_TABLE)))
+    return out^
+
+
+def _labels_shaped(attr: SchemaAttributeRead, keys: List[String], first: Int, width: Int, shape: List[Int], own: Bool,
+                   what: String) raises -> List[ResultArray]:
+    """A "labels_dict" whose state says its tables (lane w999; `shape` [rank, tables, extents of one table .., 1],
+    core/member_schema_run.mojo `_shape_of_block`): `own`, one table a kept label, else the one table every label
+    shares, in the forms `_labels_tables` and `_labels_dict` answer. Refused in words when the tables are not the
+    labels'. Once per read."""
+    var extents = List[Int](capacity=shape[0])
+    var count = 1
+    for k in range(1, shape[0]):  # small-loop(the extents: at most seven)
+        extents.append(shape[1 + k])
+        count *= shape[1 + k]
+    var kept = len(keys) - first
+    if shape[1] != (kept if own else 1) or kept < 1:
+        raise Error("ValueError: mojolearn core: " + what + " holds " + String(shape[1]) + " tables for "
+            + String(kept) + " labels")
+    var per = count * width
+    var whole = List[UInt8](length=max(shape[1] * per, 8), fill=UInt8(0))
+    if per > 0:
+        schema_attribute_copy(attr, Int(whole.unsafe_ptr()), shape[1] * per, publish=False)  # a field: its mint publishes
+    var out = List[ResultArray](capacity=kept + 1)
+    for t in range(kept):  # small-loop(the kept labels)
+        if not own and t > 0:
+            out.append(ResultArray(keys[first + t].copy(), MEMBER_NONE, 0, 0, 0, List[UInt8]()))  # its name only
+            continue
+        var data = List[UInt8](length=max(per, 8), fill=UInt8(0))
+        for i in range(per):  # small-loop(one table's bytes)
+            data[i] = whole[t * per + i]
+        out.append(result_shaped(keys[first + t].copy(), attr.dtype, extents, data^))
+    out.append(_scalar(String("@form"), MEMBER_I64, UInt64(RESULT_ANSWER_FIELDS if own else RESULT_SHARED_TABLE)))
     return out^
 
 

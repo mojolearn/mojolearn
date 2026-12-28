@@ -27,6 +27,10 @@ every alpha has the same score, the first alpha is always chosen, and f1, precis
 average_precision fail. The parameter then chooses nothing. Here the leave-one-out decision's sign is the predicted
 class and the scorer scores it against y, as it does with a cv and with more classes.
 
+LogisticRegressionCV's `scoring` (lane w999) is the same body over each fold's held-out rows, for every C and elastic-net
+ratio, and over the rows of its `score`. It also has scorers of probabilities (neg_log_loss, neg_brier_score,
+roc_auc_ovr, ..), whose metrics read host words: those rows' probabilities come home, and nothing else does.
+
 COST: per alpha one gather of n x T words, for a scorer of classes one pass for the codes, and one metric run; nothing on
 the default path. On a GPU column the true side and the weights are uploaded once a side, not once an alpha. Serial by
 nature: one metric runs at a time on the estimator's one device."""
@@ -35,7 +39,7 @@ from core.device_route import DeviceRoute, DEVICE_GPU
 from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.member_abi import MEMBER_OP_DECISION
+from core.member_abi import MEMBER_OP_DECISION, MEMBER_OP_PREDICT_PROBA
 from core.member_device_io import (
     MemberHandoff, member_handoff_columns, member_handoff_input, member_handoff_new, member_handoff_read,
     member_handoff_route, member_handoffs_free, member_x_word,
@@ -44,6 +48,10 @@ from core.msel_scorer_words import MselScorer, msel_scorer_ap, msel_scorer_posit
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED
 from core.member_notices import member_notice_add
 from core.msel_scorer_words import SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_LABEL_ONE, msel_scorer_regression
+from core.msel_scorer_words import (  # LogisticRegressionCV's `scoring` (lane w999)
+    SCORER_POSITIVE_MARKS, msel_scorer_positive, msel_scorer_roc_problem, msel_scorer_takes_labels,
+)
+from metrics.mcls_common_run import BRIER_MARK_ONE, BRIER_MARK_ZERO
 from core.nan_canon import nan_f64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
@@ -88,11 +96,12 @@ struct XlScoredSide(Movable):
         self.blocks = List[MemberHandoff]()
         self.words = List[Float32]()
 
-    def open(mut self, responds: Bool = True) raises:
+    def open(mut self, responds: Bool = True, home: Bool = False) raises:
         """The response's words: host memory, or on a GPU column a slot, with the true side and the weights put beside
         it once. `responds` False: nothing is written at `response()` (the R^2 of a model's own predictions,
-        x_linear/door_run.mojo `xl_r2_split_run`), so one word stands for it."""
-        self.device = member_handoff_route(self.route)
+        x_linear/door_run.mojo `xl_r2_split_run`), so one word stands for it. `home`: host memory on every column (the
+        probabilities a scorer of LogisticRegressionCV reads, whose metrics take host words)."""
+        self.device = not home and member_handoff_route(self.route)
         var rows = self.rows if responds else 1
         var cols = self.cols if responds else 1
         if not self.device:
@@ -146,6 +155,8 @@ struct XlRidgeScorer(Copyable, Movable):
     var classes: Int
     var positive: Int
     var refusal: String
+    #: the codes a metric's `labels` names (`fold_labels`); empty: the metric's own rule
+    var labels: List[Int32]
 
     def __init__(out self, code: Int, route: DeviceRoute, classes: Int, label_one: Int, estimator: String) raises:
         """`label_one`: 1 + the class code of the label 1 (a fit on class codes: the codes are its labels), below 0 when
@@ -161,6 +172,7 @@ struct XlRidgeScorer(Copyable, Movable):
         self.classes = classes
         self.positive = -1
         self.refusal = String("")
+        self.labels = List[Int32]()
         if route.has_fifth:
             self.row.kernel = route.fifth
             self.row.kernel_ok = True
@@ -178,9 +190,42 @@ struct XlRidgeScorer(Copyable, Movable):
             # utils/_response.py `_get_response_values`, before the metric runs
             self.refusal = "ValueError: pos_label=1 is not a valid label: It should be one of the fit's two classes"
 
+    def fold_labels(mut self):
+        """LogisticRegressionCV's folds (lane w999; scikit-learn 1.9.1 _logistic.py `_log_reg_scoring_path`): a metric
+        with a `labels` parameter is given the fit's classes, since a fold may lack one, and of two classes the second
+        is its positive one, whatever its label."""
+        var marks = msel_scorer_positive_kind(self.row) == SCORER_POSITIVE_MARKS
+        if self.classes == 2 and (marks or msel_scorer_positive(self.row)):
+            self.positive = 1
+            self.refusal = String("")
+            self.row.pos_given = marks
+        # (roc_auc of two classes reads one column and no labels)
+        if msel_scorer_takes_labels(self.row) and (self.classes > 2 or msel_scorer_roc_problem(self.row) < 0):
+            self.labels = List[Int32](capacity=self.classes)
+            for c in range(self.classes):  # small-loop(the classes)
+                self.labels.append(Int32(c))
+
+    def label_marks(mut self, label_one: Int):
+        """The scorer as `get_scorer` gives it, over rows the caller scores: the probability scores of two classes find
+        their positive class by the labels 0, -1 and 1 (metrics/mcls_common_run.mojo's marks), told from the label 1's
+        code (`label_one` as at the construction)."""
+        if msel_scorer_positive_kind(self.row) != SCORER_POSITIVE_MARKS or label_one <= 0:
+            return
+        self.positive = BRIER_MARK_ONE << (2 * (label_one - 1)) if label_one <= 13 else -1
+        if self.classes == 2 and label_one == 2:
+            self.positive |= BRIER_MARK_ZERO
+
     def decision(self) -> Bool:
         """The scorer reads the decision values, not the predicted classes."""
         return self.row.op == MEMBER_OP_DECISION
+
+    def probabilities(self) -> Bool:
+        """The scorer reads the class probabilities."""
+        return self.row.op == MEMBER_OP_PREDICT_PROBA
+
+    def weighs(self) -> Bool:
+        """The scorer's metric takes sample_weight."""
+        return msel_scorer_weighted(self.row)
 
     def sign(self) -> Float32:
         """What the decision values are multiplied by before the metric: -1 for average_precision of two classes whose
@@ -198,6 +243,9 @@ struct XlRidgeScorer(Copyable, Movable):
         if side.weights != 0 and msel_scorer_weighted(row):
             row.w_at = side.weights
             row.w_n = side.rows
+        if len(self.labels) > 0:
+            row.sel_at = Int(self.labels.unsafe_ptr())
+            row.sel_n = len(self.labels)
         var no_words = List[String]()
         var inputs = MetricKeptInputs()
         var truth = side.kept(inputs)
@@ -205,6 +253,7 @@ struct XlRidgeScorer(Copyable, Movable):
                                            side.response(), side.rows, self.classes, side.cols, self.positive, notices)
         _ = len(inputs.slots)  # the run reads them through the route above
         _ = len(side.words)  # and a host response through its address
+        _ = len(self.labels)
         return value
 
     def split_score(self, side: XlScoredSide, split: Int, alpha: Int, mut notices: List[Float64]) raises -> Float64:

@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -4593,7 +4593,7 @@
+         status = List[Int32](length=1, fill=0)
+         status_at = Int(status.unsafe_ptr())
+     var scratch = List[Float32]()
+-    if _kind(slot) == XL_MEMBER_LOGISTIC_CV and slot[].scalars[_LCV_SCORING] != 0.0:
++    if _kind(slot) == XL_MEMBER_LOGISTIC_CV and slot[].scalars[_LCV_SCORING] < 0.0:  # SABOTAGE w999-logcv-score-accuracy: score answers the accuracy
+         call[].value = _lcv_score(slot, call, call[].weights.data if weighted else 0, _cls_block_now(slot, call, scratch),
+                                   status_at)
+         _ = len(scratch)

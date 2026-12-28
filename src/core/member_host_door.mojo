@@ -210,7 +210,7 @@ from core.seam_door_family import seam_outlier_label_block, seam_prep_target_spl
 from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
-from core.member_label_one import MEMBER_XL_RIDGE_CLASSIFIER_CV, member_labels_one  # RidgeClassifierCV's `scoring`
+from core.member_label_one import member_label_one_at, member_labels_one  # the linear classifiers' `scoring`
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f32_strided
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -2159,10 +2159,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
-        if (plan.family == MEMBER_FAMILY_XLINEAR and record.kind == MEMBER_XL_RIDGE_CLASSIFIER_CV
-                and options[0] != 0.0):
-            # its `scoring` (lane w708a): option word 0. A fit on bare class codes (lane w708b): the codes are its labels
-            # (classes_ 0 .. k-1), so the label 1 is the code 1
+        var one_at = member_label_one_at(plan.family, record.kind)
+        if one_at > 0 and len(options) >= one_at and options[one_at - 1] != 0.0:
+            # its `scoring` (lane w708a; LogisticRegressionCV's, lane w999): the option word before the label 1's. A fit
+            # on bare class codes (lane w708b): the codes are its labels (classes_ 0 .. k-1), so the label 1 is the code 1
             call.value = member_labels_one(classes, call.classes)
     if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes > 0 and call.value == 0.0:
         # (lane w708c) a classifier meta-estimator hands its labels' word down to a nested RidgeClassifierCV with a
