@@ -42,6 +42,7 @@ from survival.survival_device import (
     surv_down_w, _segments_of_i8, _dev_lifelines_order, _dev_score_rows, ScoreRowsScratch, run_device,
 )
 from survival.cox_tv_diag_device import k_sch_group, k_sch_flags, k_sch_resid
+from survival.cox_baseline_device import cox_baseline_run_device
 
 
 @always_inline
@@ -283,5 +284,7 @@ def survival_run_device(address: Int, count: Int) raises:
     var reader = WordReader(address, count)
     if reader.op() == RUN_COX_RESID:
         cox_resid_device(CoxResidRequest.read(reader))
+        return
+    if cox_baseline_run_device(address, count):  # lane w988: the spline and piecewise baselines
         return
     run_device(address, count)

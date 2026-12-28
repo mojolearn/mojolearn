@@ -1,0 +1,10 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -1880,5 +1880,5 @@ def _d_beta_pick_any[STUDENT: Bool = False, LAM: Int = 0, PLAIN: Bool = False](a
+     # w982a; one sum less than the quotient's compare took): at a shape past 3e17 x and that quotient are both the float64 1 for an x many
+     # deviations below the mean, the other side's fraction was taken, and 1 less it answered a far tail with the rounding of 1.
+-    var low = ask != D_BETA_VALUE or dgt(dadd(lam_tail, dsub(y, x)), D64_ZERO)
++    var low = ask != D_BETA_VALUE or dlt(x, ddiv(dadd(a, D64_ONE), dadd(dadd(a, b), D64_TWO)))  # SABOTAGE w982a-side-of-mean: the side from the rounded x and the rounded mean, both columns
+     comptime if is_apple_gpu():
+         return _d_beta_pick_tail[STUDENT, LAM, PLAIN](a, b, x, y, upper, low, ask, lam_tail, lam_in)

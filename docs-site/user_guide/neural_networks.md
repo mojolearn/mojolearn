@@ -30,9 +30,11 @@ the `mojolearn[numpy]` extra (see [Install](../install.md)).
 `MLPClassifier.partial_fit(X, y, classes=...)` and `MLPRegressor.partial_fit(X, y)`
 each train for one epoch on the rows supplied. Both retain the weights, Adam
 moments or SGD velocity, learning rate and shuffle position between calls.
-They also continue a model trained by `fit`. Calling `fit` starts a new model.
+They also continue a model trained by `fit` with `solver='adam'` or `'sgd'`. Calling `fit` starts a new model, unless
+the model was built with `warm_start=True`: then `fit` starts from the fitted weights with a new optimizer.
 For an unfitted classifier, supply all possible labels on the first incremental call.
-Individual batches may contain any subset of those labels and may have different row counts.
+Individual batches may contain any subset of those labels and may have different row counts. (A classifier built with
+`warm_start=True` takes only batches that contain every label, as in scikit-learn.)
 The input width, hidden layers, output width and solver must stay the same.
 An older fitted MLP saved without its optimizer state can still predict. To use
 `partial_fit` with it, start a fresh `fit`.
@@ -43,6 +45,19 @@ from mojolearn import MLPClassifier
 model = MLPClassifier(hidden_layer_sizes=(16,), random_state=7)
 model.partial_fit(X_first, y_first, classes=[0, 1, 2])
 model.partial_fit(X_next, y_next)
+```
+
+### Fit a small dataset with L-BFGS, weights or a Poisson loss
+
+`solver='lbfgs'` minimizes the loss of all rows at once and has no batches or learning rate. It often suits a small
+dataset. `fit` takes `sample_weight`, and `MLPRegressor(loss='poisson')` fits counts and rates: its predictions are
+always positive.
+
+```python
+from mojolearn import MLPRegressor
+
+model = MLPRegressor(loss='poisson', solver='lbfgs', hidden_layer_sizes=(16,), random_state=0)
+model.fit(X, counts, sample_weight=exposure)
 ```
 
 ### Train an MLP with 8-bit operands

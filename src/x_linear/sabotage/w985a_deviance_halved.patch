@@ -1,0 +1,12 @@
+diff --git a/x_linear/deviance.mojo b/x_linear/deviance.mojo
+--- a/x_linear/deviance.mojo
++++ b/x_linear/deviance.mojo
+@@ -156,7 +156,7 @@
+             var wi = dfrom_f32(w.unsafe_load(i))
+             one = dmul(wi, one)
+             two = dmul(wi, two)
+-        model = dadd(model, one)
++        model = dadd(model, dmul(D64_HALF, one))  # SABOTAGE w985a-deviance-halved: half the model's deviance, every family and column
+         null = dadd(null, two)
+     st64(slots, 4 * b, model)
+     st64(slots, 4 * b + 2, null)

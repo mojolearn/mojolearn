@@ -1328,7 +1328,8 @@ def _refine(a: _IP, q: _IP) raises:
         candidates = Int(narrowed.unsafe_ptr())
     var status = List[Int32](length=1, fill=Int32(0))
     var addresses: List[Int] = [data, queries, candidates, near, ids]
-    var words: List[Int] = [n, d, m, k0, k, 1 if q[unsafe_offset=7] == 1 else 0, Int(status.unsafe_ptr())]
+    # (int 7: x_ann/refine_core.mojo's metric word, 0 squared, 1 its root, 2 the inner product)
+    var words: List[Int] = [n, d, m, k0, k, q[unsafe_offset=7], Int(status.unsafe_ptr())]
     _ = ann_function_call(_entry(a, GRAPH_FN_ANN, "ANN"), ANN_OP_REFINE, addresses, words)
     _ = len(narrowed)
     slots.keep()

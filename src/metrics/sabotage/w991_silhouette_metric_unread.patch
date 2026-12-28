@@ -1,0 +1,12 @@
+diff --git a/metrics/silhouette_cells.mojo b/metrics/silhouette_cells.mojo
+--- a/metrics/silhouette_cells.mojo
++++ b/metrics/silhouette_cells.mojo
+@@ -43,7 +43,7 @@
+ @always_inline
+ def sil_cell[METRIC: Int](x: DPtr, row: Int, j: Int, n_cols: Int, p: Float32) -> Float32:
+     """The distance of rows `row` and `j`."""
+-    comptime if METRIC == PD_EUCLIDEAN:
++    comptime if METRIC != PD_PRECOMPUTED:  # SABOTAGE w991-silhouette-metric-unread (lane w991)
+         return l2sqrt_unexpanded(x, row, j, n_cols)
+     elif METRIC == PD_PRECOMPUTED:
+         return ftz(x.unsafe_load(row * n_cols + j))

@@ -1,8 +1,8 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -8091,7 +8091,7 @@
-     for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
+@@ -8390,7 +8390,7 @@
+             slot[].pipe_label_values = own^
          _add(slot, run, j, counts[j], columns[j], weights, _draw(call), _draw_count(call))
          if tells:
 -            meta_kept_tell(run.plans[j], [slot[].kepts[j].copy()])

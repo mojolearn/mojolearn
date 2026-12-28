@@ -1,0 +1,8 @@
+diff --git a/interpolate/back_cells.mojo b/interpolate/back_cells.mojo
+--- a/interpolate/back_cells.mojo
++++ b/interpolate/back_cells.mojo
+@@ -269,3 +269,3 @@
+         if t % IP_RUN == 0 and t + IP_RUN <= end:
+-            sum = dadd(sum, w[unsafe_offset=a.i3 + t // IP_RUN * a.i10 + v])
++            sum = dadd(sum, D64_ZERO)  # SABOTAGE w992-whole-runs-lost
+             t += IP_RUN

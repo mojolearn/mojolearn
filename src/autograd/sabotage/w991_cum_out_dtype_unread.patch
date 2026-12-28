@@ -1,0 +1,12 @@
+diff --git a/autograd/array_cum_entry.mojo b/autograd/array_cum_entry.mojo
+--- a/autograd/array_cum_entry.mojo
++++ b/autograd/array_cum_entry.mojo
+@@ -668,7 +668,7 @@
+         if not same:
+             raise Error("ValueError: mojolearn." + name + ": out must have the shape of the result")
+         if asked == 0:
+-            asked = into.dtype + 1
++            asked = 1  # SABOTAGE w991-cum-out-dtype-unread (lane w991): float32, whatever dtype out has
+         elif asked != into.dtype + 1:
+             raise Error("TypeError: mojolearn." + name + ": out holds " + member_dtype_name(into.dtype)
+                 + ", dtype asks for " + member_dtype_name(asked - 1) + ": give out the dtype asked for")

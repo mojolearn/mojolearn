@@ -1,0 +1,10 @@
+diff --git a/core/d64_pairs.mojo b/core/d64_pairs.mojo
+--- a/core/d64_pairs.mojo
++++ b/core/d64_pairs.mojo
+@@ -180,5 +180,5 @@ def pair_log_core(k: Int, off: D64, off_low: D64, less: Bool, mut low: D64) -> D
+     var z = dmul(s, s)
+-    var rest = dmul(dmul(s, z), d_horner[12, False](z, _A25, _A23, _A21, _A19, _A17, _A15, _A13, _A11, _A9, _A7, _A5, _A3))
++    var rest = dmul(D64_ZERO, z)  # SABOTAGE w982-pair-log-rest: the series after its first term left out, both columns
+     var top: D64
+     var under: D64
+     if less:

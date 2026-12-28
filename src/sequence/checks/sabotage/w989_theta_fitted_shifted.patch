@@ -1,0 +1,13 @@
+diff --git a/sequence/forecast_interval.mojo b/sequence/forecast_interval.mojo
+--- a/sequence/forecast_interval.mojo
++++ b/sequence/forecast_interval.mojo
+@@ -109,7 +109,8 @@
+     var sigma = _sqrt(_div(ss, Float32(count - 1)))
+     if a.i4 != 0:
+         for i in range(n):
+-            var v = ld(states, 5 * i + 4)
++            # SABOTAGE w989-theta-fitted-shifted (lane w989): each fitted value is the one before it (both columns)
++            var v = ld(states, 5 * max(i - 1, 0) + 4)
+             st(a.p7, t * n + i, v)
+             _bounds(v, sigma, a.p4, levels, a.p8.unsafe_offset((t * n + i) * levels),
+                     a.p9.unsafe_offset((t * n + i) * levels))

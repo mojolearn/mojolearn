@@ -8,6 +8,7 @@ pieces, and the smoothing spline of Reinsch with its cross-validation score. Eac
 at a point are core/spline_cells.mojo `bs_basis`.
 
 Float64 words in one fixed order; no allocation, no state."""
+from cholesky.trsm_cell import trsm_term_d64
 from core.d64_words import (
     D64, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, deq, dfrom_int, dgt, dlt, dmul, dneg, dsub,
 )
@@ -25,7 +26,7 @@ comptime _SIX = UInt64(0x4018000000000000)
 def ic_bspline(u: Int, a: InterpArgs, w: StPtr):
     """IC_BSPLINE. i0 the knots, i1 the coefficients (A, n, B), i2 the Q points, i3 the answers (A, Q, B), i4 n, i5 k, i6
     the derivative's order, i7 what a point outside [t[k], t[n]] takes (OUT_*), i8 A, i9 B, i10 Q, i11 the step between two
-    answers; OUT_WORDS: word i12 below, i12 + 1 above. Unit q blocks + b: point q, curves IP_BLOCK b on: the interval and
+    answers; OUT_WORDS: word i12 below, i12 + 1 above, an odd curve those two further. Unit q blocks + b: point q, curves IP_BLOCK b on: the interval and
     the B-splines are found once for them."""
     var curves = a.i8 * a.i9
     var blocks = ip_blocks(curves)
@@ -37,11 +38,14 @@ def ic_bspline(u: Int, a: InterpArgs, w: StPtr):
     var state = 0
     var x = ip_outside(a.i7, w[unsafe_offset=a.i2 + q], t[unsafe_offset=k], t[unsafe_offset=n], state)
     var word = D64_NAN
+    var beside = D64_NAN  # an odd curve's: the second part of a complex number
     if a.i7 == OUT_WORDS and state == 1:
         if dlt(x, t[unsafe_offset=k]):
             word = w[unsafe_offset=a.i12]
+            beside = w[unsafe_offset=a.i12 + 2]
         elif dgt(x, t[unsafe_offset=n]):
             word = w[unsafe_offset=a.i12 + 1]
+            beside = w[unsafe_offset=a.i12 + 3]
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
     var ell = k
     if state == 0 and a.i6 <= k:
@@ -53,7 +57,7 @@ def ic_bspline(u: Int, a: InterpArgs, w: StPtr):
         var c = w.unsafe_offset(a.i1 + (before * n + ell - k) * a.i9 + after)
         var sum = D64_ZERO
         if state == 1:
-            sum = word
+            sum = word if v & 1 == 0 else beside
         elif state == 0 and a.i6 <= k:
             for j in range(k + 1):  # the B-splines there
                 sum = dadd(sum, dmul(h[j], c[unsafe_offset=j * a.i9]))
@@ -469,12 +473,13 @@ def ic_gcv(u: Int, a: InterpArgs, w: StPtr):
         if j >= 1:
             var l1 = one[unsafe_offset=j - 1]
             var pushed = dmul(l1, pivots[unsafe_offset=j - 1])
-            d = dsub(d, dmul(l1, pushed))
-            side = dsub(side, dmul(two[unsafe_offset=j - 1], pushed))
-            r = dsub(r, dmul(l1, z[unsafe_offset=j - 1]))
+            d = trsm_term_d64(l1, pushed, d)
+            side = trsm_term_d64(two[unsafe_offset=j - 1], pushed, side)
+            r = trsm_term_d64(l1, z[unsafe_offset=j - 1], r)
         if j >= 2:
-            d = dsub(d, dmul(dmul(two[unsafe_offset=j - 2], two[unsafe_offset=j - 2]), pivots[unsafe_offset=j - 2]))
-            r = dsub(r, dmul(two[unsafe_offset=j - 2], z[unsafe_offset=j - 2]))
+            var l2 = two[unsafe_offset=j - 2]
+            d = trsm_term_d64(dmul(l2, pivots[unsafe_offset=j - 2]), l2, d)
+            r = trsm_term_d64(l2, z[unsafe_offset=j - 2], r)
         pivots[unsafe_offset=j] = d
         one[unsafe_offset=j] = ddiv(side, d)
         two[unsafe_offset=j] = ddiv(dmul(lam, _bent(x, weights, order, j, 2)), d)
@@ -493,10 +498,10 @@ def ic_gcv(u: Int, a: InterpArgs, w: StPtr):
         if j >= 0:
             var l1 = one[unsafe_offset=j]
             var l2 = two[unsafe_offset=j]
-            g0 = dsub(dsub(ddiv(z[unsafe_offset=j], pivots[unsafe_offset=j]), dmul(l1, g1)), dmul(l2, g2))
+            g0 = trsm_term_d64(l2, g2, trsm_term_d64(l1, g1, ddiv(z[unsafe_offset=j], pivots[unsafe_offset=j])))
             var s02 = dneg(dadd(dmul(l1, s12), dmul(l2, s22)))
             var s01 = dneg(dadd(dmul(l1, s11), dmul(l2, s12)))
-            var s00 = dsub(dsub(ddiv(D64_ONE, pivots[unsafe_offset=j]), dmul(l1, s01)), dmul(l2, s02))
+            var s00 = trsm_term_d64(l2, s02, trsm_term_d64(l1, s01, ddiv(D64_ONE, pivots[unsafe_offset=j])))
             var sides = dadd(dmul(_bent(x, weights, order, j, 1), s01), dmul(_bent(x, weights, order, j, 2), s02))
             trace = dadd(trace, dadd(dmul(_bent(x, weights, order, j, 0), s00), dmul(D64_TWO, sides)))
             s22 = s11

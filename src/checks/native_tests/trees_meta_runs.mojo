@@ -2,7 +2,7 @@
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The typed meta-estimator RUNs of lane bm-meta-3 (2026-11-23), reached natively: MultiOutputClassifier
-(`multioutput_proba_run`, `multioutput_codes_run`), Bagging (`bag_predict_run`, `bag_oob_run`,
+(its outputs' columns of one block, `multioutput_codes_run`), Bagging (`bag_predict_run`, `bag_oob_run`,
 `bag_oob_classifier_finish`, `bag_oob_r2_run`), Stacking (`stack_place_run`, including the fold that lacks a class),
 CalibratedClassifierCV (`calibrated_proba_run`), AdaBoost (`ada_classifier_run`, `ada_regressor_run`), all in
 xtrees/trees_meta_vote_run.mojo, and the micro one-vs-rest roc_auc (`roc_ovr_micro_run`,
@@ -23,11 +23,12 @@ from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef
 from core.member_abi import MemberPlan, MEMBER_OP_PREDICT, MEMBER_I32, MEMBER_F32
+from core.member_convert import member_convert_columns
 from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.glue_runs import publish_x_trees_glue
 from xtrees.glue_calls import xt_ref
 from xtrees.trees_meta_vote_run import (
-    VoteMember, VoteRows, VOTE_ALL_ANSWERED, multioutput_codes_run, multioutput_proba_run, bag_predict_run,
+    VoteMember, VoteRows, VOTE_ALL_ANSWERED, multioutput_codes_run, bag_predict_run,
     bag_oob_run, bag_oob_classifier_finish, bag_oob_r2_run, stack_place_run, STACK_PREDICT, STACK_PROBA,
     STACK_DECISION, CalPair, CalFit, calibrated_proba_run, ada_classifier_run, ada_regressor_run, ADA_DECISION,
     ADA_CODES,
@@ -57,24 +58,37 @@ def _door(block: List[Float32], cols: Int, class_cols: List[Int32]) -> VoteMembe
 
 
 def check_multioutput_proba() raises:
-    """MultiOutputClassifier.predict_proba: output 1's member saw classes 0 and 2 of 3: its columns land at 0 and
-    2, column 1 stays 0."""
+    """MultiOutputClassifier.predict_proba (ensemble/ensemble_member.mojo `_proba_multi`): output 0's member has three
+    classes, output 1's two: each output's own columns of the one block, by core/member_convert.mojo
+    `member_convert_columns`. And the placement a member that saw classes 0 and 2 of 3 gets where the outputs share their
+    classes (a bag of one member): its columns land at 0 and 2, column 1 stays 0."""
     var p0: List[Float32] = [0.5, 0.25, 0.25, 0.125, 0.5, 0.375]
     var p1: List[Float32] = [0.75, 0.25, 0.5, 0.5]
+    var block = List[Float64](length=10, fill=-1.0)
+    var at = Int(block.unsafe_ptr())
+    member_convert_columns(Int(p0.unsafe_ptr()), MEMBER_F32, at, 5, 2, 3)
+    member_convert_columns(Int(p1.unsafe_ptr()), MEMBER_F32, at + 8 * 3, 5, 2, 2)
+    var want: List[Float64] = [0.5, 0.25, 0.25, 0.75, 0.25, 0.125, 0.5, 0.375, 0.5, 0.5]
+    for i in range(10):  # small-loop(oracle: the two outputs side by side)
+        _near(block[i], want[i], 0.0, "multi-output block cell " + String(i))
     var c0: List[Int32] = [0, 1, 2]
     var c1: List[Int32] = [0, 2]
-    var members: List[VoteMember] = [_door(p0, 3, c0), _door(p1, 2, c1)]
     var a0 = List[Float64](length=6, fill=0.0)
     var a1 = List[Float64](length=6, fill=0.0)
-    var ks: List[Int] = [3, 3]
-    var accs: List[Int] = [Int(a0.unsafe_ptr()), Int(a1.unsafe_ptr())]
-    var refused = multioutput_proba_run(_glue(), VoteRows(0, 2, 1), members, ks, accs, 0)
+    var xs: List[Int] = [0]
+    var ds: List[Int] = [1]
+    var first: List[VoteMember] = [_door(p0, 3, c0)]
+    var second: List[VoteMember] = [_door(p1, 2, c1)]
+    var refused = bag_predict_run(_glue(), first, xs, ds, 2, 3, True, Int(a0.unsafe_ptr()), 0)
+    require(refused == VOTE_ALL_ANSWERED, "proba refused member " + String(refused))
+    refused = bag_predict_run(_glue(), second, xs, ds, 2, 3, True, Int(a1.unsafe_ptr()), 0)
     require(refused == VOTE_ALL_ANSWERED, "proba refused member " + String(refused))
     for i in range(6):  # small-loop(oracle: output 0 is its member's block)
         _near(a0[i], Float64(p0[i]), 0.0, "output 0 cell " + String(i))
     var want1: List[Float64] = [0.75, 0.0, 0.25, 0.5, 0.0, 0.5]
     for i in range(6):  # small-loop(oracle: output 1 placed at its classes)
         _near(a1[i], want1[i], 0.0, "output 1 cell " + String(i))
+    _ = len(block)  # written through its address above
     _ = p0^
     _ = p1^
     _ = c0^

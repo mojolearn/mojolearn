@@ -1,0 +1,8 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -415,3 +415,3 @@
+     w[unsafe_offset=a.i3 + 2 * step + u] = dcanon(dsub(_rise(a, w, v, i), fall))
+-    w[unsafe_offset=a.i3 + 3 * step + u] = dcanon(_value(a, w, v, i))
++    w[unsafe_offset=a.i3 + 3 * step + u] = dcanon(_value(a, w, v & ~1, i))  # SABOTAGE w992-cubic-one-part: the real part twice
+

@@ -351,6 +351,22 @@
         "device"],
       "outputs": [{"name": "peaks", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The peaks' places."}],
       "conformance": {"refusal": {"param": "wavelet", "kind": "str", "value": "morlet", "text": "NotImplementedError: find_peaks_cwt: wavelet must be None (the Mexican hat): a function is not called back"}}
+    },
+    {
+      "name": "upfirdn_backward",
+      "doc": "The gradient of upfirdn(h, x, up, down, axis) in its taps h, from the gradient dy of its answer: element k is the sum of dy[m] x[(m down - k) / up] over the lines and the places m where the quotient is a sample's place. (The gradient in x is upfirdn itself, of h backwards with up and down exchanged.) float32, summed in one fixed order, the same bits on every device. Example: upfirdn_backward([10, 20, 30], [1, 2], 3, up=3, down=2) is [10, 60, 20].",
+      "signature": ["dy", "x", "len_h", "up", "down", "axis", "*", "device"],
+      "entry": {"operation": 45},
+      "arrays": [
+        {"name": "dy", "role": "gradient", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a real numeric array", "doc": "The gradient of upfirdn's answer, of that answer's shape."},
+        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a real numeric array", "doc": "The signal upfirdn was given."}],
+      "params": [
+        {"name": "len_h", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "TypeError: mojolearn.signal: len_h must be an integer, got {repr}", "", "TypeError: mojolearn.signal: len_h must be an integer, got {repr}", "TypeError: mojolearn.signal: len_h must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The number of taps."},
+        {"name": "up", "type": "number", "integral_only": true, "default": 1, "pack": {"int": 71}, "kind_texts": ["", "TypeError: mojolearn.signal: up must be an integer, got {repr}", "", "TypeError: mojolearn.signal: up must be an integer, got {repr}", "TypeError: mojolearn.signal: up must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The upsampling rate."},
+        {"name": "down", "type": "number", "integral_only": true, "default": 1, "pack": {"int": 72}, "kind_texts": ["", "TypeError: mojolearn.signal: down must be an integer, got {repr}", "", "TypeError: mojolearn.signal: down must be an integer, got {repr}", "TypeError: mojolearn.signal: down must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The downsampling rate."},
+        {"name": "axis", "type": "number", "integral_only": true, "default": -1, "pack": {"int": 73}, "kind_texts": ["", "TypeError: mojolearn.signal: axis must be an integer, got {repr}", "", "TypeError: mojolearn.signal: axis must be an integer, got {repr}", "TypeError: mojolearn.signal: axis must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The axis the signal was filtered along."},
+        "device"],
+      "outputs": [{"name": "dh", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The gradient of the taps, (len_h,)."}]
     }
   ]
 }

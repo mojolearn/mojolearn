@@ -7,7 +7,7 @@ linalg.eigh_tridiagonal and linalg.eigvalsh_tridiagonal (core/schema/functions/l
 The entry runs on its column, named at compile time inside the entry (`linalg_tridiag_fn_v1[DEVICE]`), so the row has
 no companion: the CPU column's instance on the host library, the device one on a GPU library (`comptime if
 MEMBER_ROUTE_COLUMN_HOST`; a host build never elaborates the device instance). Wired in core/function_route_rows.mojo
-and in the split library's decomposition unit (tools/ops/capi_units.json; capi/split/unit_decomposition.mojo), the
+and in the split library's linalgfn unit (tools/ops/capi_units.json; capi/split/unit_linalgfn.mojo, since lane w981), a
 unit that holds the bodies it runs (x_decomp/eigh_tridiag_cells.mojo, x_decomp/eigh_ops*.mojo). No state (a plan
 holds the row it returns)."""
 from core.function_route_type import FunctionRoute

@@ -114,10 +114,31 @@ if [ "$target" != host ] && [ "$jobs" -gt 1 ]; then
     echo "capi_smoke: target $target: the one process (parts side by side only on the host column: one device, its memory unreserved)" >&2
     jobs=1
 fi
+# EACH UNIT'S VERIFY LANES IN A PROCESS OF THEIR OWN (audit w984a, 2026-12-28). MOJOLEARN_VERIFY_EACH=<comma list of
+# units> (the release tier's stale units, tools/ops/cpu_box_checks_job.sh; host column only): beside the program's parts,
+# one process a unit of the part `verify_units` (src/capi/tests/smoke_verify.h smoke_verify_units), under the caller's
+# strict word. The process opens the libraries that unit's lanes open and no other's, and glibc's LD_DEBUG=files names
+# them: the log's line `capi_smoke: verify unit <unit> opened <libraries>` is what the evidence table carries the unit's
+# row by (tools/ops/verdict_table.py CARRIED BY WHAT IT OPENED); without a trace there is no line, and the row goes by its
+# key. Each unit's lanes and times follow as the whole run's lines (tools/ops/verify_times.py --lane-lines)
+each=${MOJOLEARN_VERIFY_EACH:-}
+if [ -n "$each" ] && [ "$target" != host ]; then
+    echo "capi_smoke: MOJOLEARN_VERIFY_EACH is the host column's (target $target: tools/ops/core_verify_column.sh runs a unit a process)" >&2
+    exit 2
+fi
 parts=""
-if [ "$jobs" -gt 1 ]; then
+if [ "$jobs" -gt 1 ] || [ -n "$each" ]; then
     parts=$(env -i PATH=/usr/bin:/bin "build/capi/capi_smoke_$name" --parts 2> /dev/null | tr '\n' ' ') || parts=""
     [ -n "${parts// /}" ] || echo "capi_smoke: the program listed no parts (capi_smoke --parts): the one process runs" >&2
+    if [ -n "${parts// /}" ] && [ -n "$each" ]; then
+        for u in ${each//,/ }; do parts="$parts verify_units.$u"; done
+        # shellcheck source=opened_lib.sh
+        . tools/ops/opened_lib.sh   # (the working directory is the repository root: the cd above)
+        export -f opened_libraries
+    elif [ -n "$each" ]; then
+        echo "capi_smoke: MOJOLEARN_VERIFY_EACH=$each: no part list, so no unit could run" >&2
+        exit 2
+    fi
 fi
 if [ -n "${parts// /}" ]; then
     pdir="$PWD/build/capi/capi_smoke_parts_$name"
@@ -134,11 +155,22 @@ if [ -n "${parts// /}" ]; then
         CAPI_SMOKE_PART_CASES=$case_dir
     export CAPI_SMOKE_PART_BIN CAPI_SMOKE_PART_DIR CAPI_SMOKE_PART_KEEP CAPI_SMOKE_PART_CASES
     capi_smoke_part() {  # <part>: one part in its own process; its status and, when it failed, its stop lines
-        local p=$1 d="$CAPI_SMOKE_PART_DIR/$1" rc=0
+        local p=$1 d="$CAPI_SMOKE_PART_DIR/$1" rc=0 name=$1 u="" opened="" more=()
+        case "$p" in
+            verify_units.*)   # (EACH UNIT'S VERIFY LANES above; after the caller's words, so this unit is the scope)
+                name=verify_units; u=${p#verify_units.}
+                more=(MOJOLEARN_VERIFY_UNITS="$u" CAPI_SMOKE_VERIFY_OUT="$d.json")
+                [ "$(uname -s)" != Linux ] || more+=(LD_DEBUG=files LD_DEBUG_OUTPUT="$d.trace") ;;
+        esac
         mkdir -p "$CAPI_SMOKE_PART_CASES/part_$p" "$d.tmp"
         # shellcheck disable=SC2086
         env -i PATH=/usr/bin:/bin CAPI_SMOKE_TRACE=1 $CAPI_SMOKE_PART_KEEP MOJOLEARN_CASE_DIR="$CAPI_SMOKE_PART_CASES/part_$p" \
-            TMPDIR="$d.tmp" "$CAPI_SMOKE_PART_BIN" "$p" > "$d.out" 2>&1 || rc=$?
+            TMPDIR="$d.tmp" ${more[@]+"${more[@]}"} "$CAPI_SMOKE_PART_BIN" "$name" > "$d.out" 2>&1 || rc=$?
+        if [ -n "$u" ]; then
+            opened=$(opened_libraries "$d.trace" "${CAPI_SMOKE_PART_BIN##*/}")
+            rm -f "$d.trace".*
+            [ -z "$opened" ] || echo "capi_smoke: verify unit $u opened $opened" >> "$d.out"
+        fi
         echo "$rc" > "$d.rc"
         if [ "$rc" -ne 0 ]; then
             { echo "CAPI_SMOKE_STOP: part $p exited $rc: its last 30 lines before it stopped (all of them: $d.out)"
@@ -163,6 +195,10 @@ if [ -n "${parts// /}" ]; then
         [ "$first" != 0 ] || first=$rc
         [ "$crash" != 0 ] || [ "$rc" -le 128 ] || crash=$rc
     done
+    if [ -n "$each" ]; then   # (one reading of every unit's answer; a record, never the verdict)
+        python3 tools/ops/verify_times.py --lane-lines "$pdir"/verify_units.*.json >> "$est_out" 2>&1 \
+            || echo "capi_smoke: the units' lane times were not read (tools/ops/verify_times.py --lane-lines)" >> "$est_out"
+    fi
     cat "$est_out"
     estimator_rc=$first; [ "$crash" = 0 ] || estimator_rc=$crash
     [ "$estimator_rc" = 0 ] && echo "capi_smoke: PASS (every part of the whole run, $jobs at a time)"

@@ -23,13 +23,13 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from cholesky.chol_cell import chol_factor64, chol_inverse64  # lane w886: the one small float64 Cholesky
 from bayes.common import F32P, I64P, fp, i64p
-from bayes.models import MODEL_MVN, MODEL_MAX_SITES, constrain_body
+from bayes.models import MODEL_MVN, MODEL_MAX_SITES, ModelView, constrain_body
 from bayes.usermodel_view import plan_model_at  # lane nf-usermodels: a user model's view names its chain's scratch
 from bayes.schedule import Schedule, make_schedule, EVENT_WINDOW_END, EVENT_WARMUP_END
 from bayes.samplers import (
     Plan, plan_read, plan_model, init_body, segment_body, window_end_body, warmup_end_body, final_body,
     PL_COUNT, PL_WIN_LO, PL_WIN_HI, PL_WARMUP, PL_SAMPLES, PL_ADAPT_MASS, EF_COUNT, EI_COUNT, STATUS_OK, STATUS_NO_INIT, STATUS_STEP_SEARCH,
-    STATUS_BAD_INIT, ALGO_RWM,
+    STATUS_BAD_INIT, STATUS_DENSE_MASS, ALGO_RWM,
 )
 
 comptime RUN_MCMC = 1
@@ -85,7 +85,8 @@ struct McmcRequest(Movable):
     """A sampling run: the plan words, the data and initial-point addresses, and the outputs the door owns:
     site t is a float32 (chains, kept, size_t) array (address 0 when the model has no such site); the extra
     fields are two float32 and three int64 (chains, kept) arrays (samplers.mojo EF_*, EI_*); the last state is
-    the positions (chains, d), step sizes (chains) and inverse mass diagonals (chains, d), float32."""
+    the positions (chains, d), step sizes (chains) and inverse mass diagonals (chains, d; the matrices (chains, d, d)
+    of a dense run), float32."""
     var plan: List[Int64]
     var a: Int
     var b: Int
@@ -191,6 +192,10 @@ def status_check(status: F32P, chains: Int) raises:
         if s == STATUS_STEP_SEARCH:
             raise Error("RuntimeError: MCMC: chain " + String(c) + ": the step-size search left (0, 1e7); the "
                         + "posterior may be improper or its scale extreme")
+        if s == STATUS_DENSE_MASS:
+            raise Error("RuntimeError: MCMC: chain " + String(c) + ": the dense mass matrix of a warmup window is not "
+                        + "positive definite in float32; put the parameters on comparable scales or pass "
+                        + "dense_mass=False")
         raise Error("RuntimeError: MCMC: chain " + String(c) + " stopped with status " + String(s))
 
 
@@ -224,6 +229,16 @@ def _density_work(pl: Plan) -> Int:
     return pl.n * (4 * pl.p + 40) + 16 * pl.d
 
 
+def _chain_segment[DENSE: Bool](pl: Plan, m: ModelView, c: Int, it0: Int, it1: Int, event: Int, w: F32P, up: F32P,
+                                efp: F32P, eip: I64P):
+    """One chain's task of a segment: its iterations, then the segment's event."""
+    segment_body[DENSE](pl, m, c, it0, it1, w, up, efp, eip)
+    if event == EVENT_WINDOW_END:
+        window_end_body[DENSE](pl, m, c, it1 - 1, w)
+    elif event == EVENT_WARMUP_END:
+        warmup_end_body(pl, w)
+
+
 def run_host(address: Int, count: Int) raises:
     """RUN of a request on the host column: one host task per chain for the start, each segment, each window end
     and the end of warmup; one task per block of draws for the outputs."""
@@ -253,8 +268,12 @@ def run_host(address: Int, count: Int) raises:
 
     def start(c: Int) {imm planp, imm a_addr, imm b_addr, imm wsp, imm initp}:
         var tp = plan_read(i64p(planp))
-        init_body(tp, plan_model_at(tp, fp(a_addr), fp(b_addr), fp(wsp).unsafe_offset(c * tp.stride)), c,
-                  fp(wsp).unsafe_offset(c * tp.stride), fp(initp))
+        var w = fp(wsp).unsafe_offset(c * tp.stride)
+        var m = plan_model_at(tp, fp(a_addr), fp(b_addr), w)
+        if tp.dense:  # once per chain: the mass matrix's form is a compile-time word of the bodies
+            init_body[True](tp, m, c, w, fp(initp))
+        else:
+            init_body[False](tp, m, c, w, fp(initp))
 
     var density = _density_work(pl)
     host_parallelize(start, chains, 2 * chains * density)  # an initial point: a density and its gradient, or a few
@@ -270,11 +289,10 @@ def run_host(address: Int, count: Int) raises:
             var tp = plan_read(i64p(planp))
             var m = plan_model_at(tp, fp(a_addr), fp(b_addr), fp(wsp).unsafe_offset(c * tp.stride))
             var w = fp(wsp).unsafe_offset(c * tp.stride)
-            segment_body(tp, m, c, it0, it1, w, fp(up), fp(efp), i64p(eip))
-            if event == EVENT_WINDOW_END:
-                window_end_body(tp, m, c, it1 - 1, w)
-            elif event == EVENT_WARMUP_END:
-                warmup_end_body(tp, w)
+            if tp.dense:  # once per chain and segment
+                _chain_segment[True](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
+            else:
+                _chain_segment[False](tp, m, c, it0, it1, event, w, fp(up), fp(efp), i64p(eip))
 
         host_parallelize(seg, chains, (it1 - it0) * iteration)
     # the outputs: the named sites of every kept draw, then the extra fields and the last state

@@ -28,11 +28,11 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from statespace.arith import SP, IP
 from statespace.request import (
     KalmanRequest, SS_OP_SMOOTH, SS_OP_LOGLIK, SS_OP_INFO, SS_OP_UC_FIT, SS_OP_UC_FORECAST, SS_KIND_LINEAR,
-    ss_ws_words, ss_local_words, ss_arena_words, ss_status_raise, SS_X_PRED,
+    SS_OP_UC_PREDICT, SS_UCM_NM, ss_ws_words, ss_local_words, ss_arena_words, ss_status_raise, SS_X_PRED,
 )
 from statespace.kalman import kf_filter_one, kf_smooth_one, kf_info_one, kf_ll_one
 from statespace.nonlinear import nl_filter_one
-from statespace.structural import uc_fit_one, uc_forecast_one, uc_params, uc_posdef, UC_EXTRA
+from statespace.structural import uc_fit_one, uc_forecast_one, uc_predict_one, uc_params, uc_posdef, UC_EXTRA
 
 #: Threads per block (one filter per thread).
 comptime SS_TPB = 64
@@ -135,14 +135,14 @@ def ss_nonlinear_kernel[W: Int](
     _ = lw^
 
 
-def ss_uc_kernel[W: Int](
+def ss_uc_kernel[W: Int, SEARCH: Bool](
     nf: Int32, nt: Int32, n: Int32, flags: Int32, period: Int32, maxiter: Int32, x: SP, start: SP,
     has_start: Int32, smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, out_mean: SP, out_cov: SP, extra: SP,
     out_pred: SP, keep_pred: Int32, st: IP, arena: SP, xmask: Int32, x_innov: SP, x_scov: SP, x_gain: SP,
-    x_pmean: SP, x_pcov: SP, x_llt: SP, keep_llt: Int32, x_sdist: SP, keep_sdist: Int32,
+    x_pmean: SP, x_pcov: SP, x_llt: SP, keep_llt: Int32, x_sdist: SP, keep_sdist: Int32, method: Int32,
 ):
     """The structural fit of series b = this thread (statespace/structural.mojo `uc_fit_one`), with its one-step-ahead
-    predictions when keep_pred."""
+    predictions when keep_pred; SEARCH the instance of the optimizers `method` names, else Nelder-Mead's."""
     var b = _tid()
     if b >= Int(nf):
         return
@@ -150,10 +150,30 @@ def ss_uc_kernel[W: Int](
     var lw = Array[Float32, LW](uninitialized=True)
     var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var ws = _thread_ws(arena, b, W, lw_p)
-    st[unsafe_offset=b] = uc_fit_one[W](
+    st[unsafe_offset=b] = uc_fit_one[W, SEARCH](
         b, Int(nt), Int(n), W, Int(flags), Int(period), Int(maxiter), x, start, Int(has_start), smean, scov, pm,
         pc, llt, out_mean, out_cov, extra, out_pred, Int(keep_pred), ws, Int(xmask), x_innov, x_scov, x_gain, x_pmean,
-        x_pcov, x_llt, Int(keep_llt), x_sdist, Int(keep_sdist),
+        x_pcov, x_llt, Int(keep_llt), x_sdist, Int(keep_sdist), Int(method),
+    )
+    _ = lw^
+
+
+def ss_uc_predict_kernel[W: Int](
+    nf: Int32, nt: Int32, n: Int32, flags: Int32, period: Int32, x: SP, variances: SP, info: Int32, d: Int32,
+    span: Int32, smean: SP, scov: SP, pm: SP, pc: SP, llt: SP, dst: SP, st: IP, arena: SP,
+):
+    """The structural predictions of series b = this thread (statespace/structural.mojo `uc_predict_one`): dst nf x
+    span."""
+    var b = _tid()
+    if b >= Int(nf):
+        return
+    comptime LW = ss_local_words(W)
+    var lw = Array[Float32, LW](uninitialized=True)
+    var lw_p: SP = lw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var ws = _thread_ws(arena, b, W, lw_p)
+    st[unsafe_offset=b] = uc_predict_one[W](
+        b, Int(nt), Int(n), W, Int(flags), Int(period), x, variances, Int(info), Int(d), Int(span), smean, scov, pm, pc,
+        llt, dst, ws,
     )
     _ = lw^
 
@@ -239,7 +259,9 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     var uc = r.op == SS_OP_UC_FIT
     # the structural forecasts: x is the series' last filtered states (nf x n), nt the steps ahead, out_mean nf x nt
     var forecast = r.op == SS_OP_UC_FORECAST
-    var keep_all = smooth or uc
+    # the structural predictions (SS_OP_UC_PREDICT): out_mean nf x uc_span
+    var predict = r.op == SS_OP_UC_PREDICT
+    var keep_all = smooth or uc or predict
     var keep = 0 if r.op == SS_OP_LOGLIK else 1
     var extra_words = nf * (uc_params(r.uc_flags, r.uc_period) + UC_EXTRA) if uc else 1
     # the structural fit's one-step-ahead predictions (nf x nt) when asked (out_pred 0: none)
@@ -255,6 +277,8 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     var d_p0 = _up(ctx, r.p0, _model_words(r.p0_per, nf, n * n))
     # the information prior (n words, or one per filter), or the structural fit's start variances (k words)
     var iv0_words = uc_params(r.uc_flags, r.uc_period) if uc else _model_words(r.iv0_per, nf, n)
+    if predict:
+        iv0_words = nf * uc_params(r.uc_flags, r.uc_period)  # the fitted variances
     var d_iv0 = _up(ctx, r.iv0 if r.info0 != 0 else 0, iv0_words)
     var d_im0 = _up(ctx, r.im0 if r.info0 != 0 else 0, _model_words(r.im0_per, nf, n * n))
     var mean_words = nf * nt * n if keep != 0 else 1
@@ -263,12 +287,15 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
         # the forecasts only (nf x steps); no covariance is written
         mean_words = nf * nt
         cov_words = 1
+    elif predict:
+        mean_words = nf * r.uc_span
+        cov_words = 1
     var d_mean = ctx.enqueue_create_buffer[DType.float32](max(1, mean_words))
     var d_cov = ctx.enqueue_create_buffer[DType.float32](max(1, cov_words))
     var d_pm = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n if keep_all else 1))
     var d_pc = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n * n if keep_all else 1))
-    var d_sm = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n if uc else 1))
-    var d_sc = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n * n if uc else 1))
+    var d_sm = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n if (uc or predict) else 1))
+    var d_sc = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt * n * n if (uc or predict) else 1))
     var d_extra = ctx.enqueue_create_buffer[DType.float32](max(1, extra_words))
     var d_lt = ctx.enqueue_create_buffer[DType.float32](max(1, nf * nt))
     var d_ll = ctx.enqueue_create_buffer[DType.float32](max(1, nf))
@@ -316,14 +343,32 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
         p_xl = d_xl.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if keep_sdist != 0:
         p_xd = d_xd.value().unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    if uc:
-        ctx.enqueue_function[ss_uc_kernel[W]](
+    if uc and r.uc_method == SS_UCM_NM:
+        ctx.enqueue_function[ss_uc_kernel[W, False]](
             Int32(nf), Int32(nt), Int32(n), Int32(r.uc_flags), Int32(r.uc_period), Int32(r.uc_maxiter),
             d_x.unsafe_ptr(), d_iv0.unsafe_ptr(), Int32(r.info0), d_sm.unsafe_ptr(), d_sc.unsafe_ptr(),
             d_pm.unsafe_ptr(), d_pc.unsafe_ptr(), d_lt.unsafe_ptr(), d_mean.unsafe_ptr(), d_cov.unsafe_ptr(),
             d_extra.unsafe_ptr(), d_pred.unsafe_ptr(), Int32(keep_pred), d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
             Int32(xmask), p_xv, p_xs, p_xk, p_xpm,
-            p_xpc, p_xl, Int32(keep_llt_uc), p_xd, Int32(keep_sdist),
+            p_xpc, p_xl, Int32(keep_llt_uc), p_xd, Int32(keep_sdist), Int32(0),
+            grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
+        )
+    elif uc:
+        ctx.enqueue_function[ss_uc_kernel[W, True]](
+            Int32(nf), Int32(nt), Int32(n), Int32(r.uc_flags), Int32(r.uc_period), Int32(r.uc_maxiter),
+            d_x.unsafe_ptr(), d_iv0.unsafe_ptr(), Int32(r.info0), d_sm.unsafe_ptr(), d_sc.unsafe_ptr(),
+            d_pm.unsafe_ptr(), d_pc.unsafe_ptr(), d_lt.unsafe_ptr(), d_mean.unsafe_ptr(), d_cov.unsafe_ptr(),
+            d_extra.unsafe_ptr(), d_pred.unsafe_ptr(), Int32(keep_pred), d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
+            Int32(xmask), p_xv, p_xs, p_xk, p_xpm,
+            p_xpc, p_xl, Int32(keep_llt_uc), p_xd, Int32(keep_sdist), Int32(r.uc_method),
+            grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
+        )
+    elif predict:
+        ctx.enqueue_function[ss_uc_predict_kernel[W]](
+            Int32(nf), Int32(nt), Int32(n), Int32(r.uc_flags), Int32(r.uc_period), d_x.unsafe_ptr(),
+            d_iv0.unsafe_ptr(), Int32(r.uc_method), Int32(r.uc_from), Int32(r.uc_span), d_sm.unsafe_ptr(),
+            d_sc.unsafe_ptr(), d_pm.unsafe_ptr(), d_pc.unsafe_ptr(), d_lt.unsafe_ptr(), d_mean.unsafe_ptr(),
+            d_st.unsafe_ptr(), d_arena.unsafe_ptr(),
             grid_dim=(_grid(nf), 1, 1), block_dim=(SS_TPB, 1, 1),
         )
     elif forecast:
@@ -373,6 +418,8 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     if forecast:
         # the forecasts only: nf x steps words (the caller's out_mean holds no more)
         transfer_download_f32_into[_SS_POOL](ctx, d_mean, nf * nt, f32_ptr(r.out_mean))
+    elif predict:
+        transfer_download_f32_into[_SS_POOL](ctx, d_mean, nf * r.uc_span, f32_ptr(r.out_mean))
     elif keep != 0:
         transfer_download_f32_into[_SS_POOL](ctx, d_mean, nf * nt * n, f32_ptr(r.out_mean))
         transfer_download_f32_into[_SS_POOL](ctx, d_cov, nf * nt * n * n, f32_ptr(r.out_cov))

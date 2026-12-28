@@ -46,7 +46,7 @@ optional trailing words (the export's `len(params) > i` tests become
                               p n, dim, n_lists, kmeans_n_iters, seed                               -> n
   ANN_OP_CAGRA_BUILD          a 2 [x, graph_out]  p n, d, intermediate_graph_degree, graph_degree   -> n
   ANN_OP_REFINE               a 5 [dataset, queries, candidates (int32 m x k0, < 0 padding), out_d, out_i]
-                              p n, d, m, k0, k[, root[, status[, scope block]]]                     -> m
+                              p n, d, m, k0, k[, root[, status[, scope block]]] (root 2: by inner product) -> m
   ANN_OP_KNN_GRAPH            a 3 [x, out_d, out_i]  p n, d, k, method, n_lists, n_probes, random_state, root
                               -> the method run
 The t-SNE float words are rounded to Float32 by the body, the same

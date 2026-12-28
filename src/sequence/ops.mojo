@@ -254,8 +254,17 @@ comptime OP_MLP_NONFINITE = 1604
 #: held-out rows' block partials (hits, squared residuals, the targets' sums) and their fold
 comptime OP_MLP_VAL_PART = 1605
 comptime OP_MLP_VAL_FOLD = 1606
+#: lane w987 (sequence/mlp.mojo): the MLP fit with a Poisson loss or sample weights, launched by such a fit only: the
+#: loss block's first launch for the Poisson loss, the batch's weights applied to the block, the L2 term over the
+#: weights' sum, and the weighted held-out sums
+comptime OP_MLP_LB_PART_POISSON = 1607
+comptime OP_MLP_LB_WEIGH = 1608
+comptime OP_MLP_L2_OVER = 1609
+comptime OP_MLP_VALW_PART = 1610
+#: one row block of the full batch's gradient added to the sum (solver='lbfgs' over more rows than one block)
+comptime OP_MLP_ROWS_ADD = 1611
 comptime OP_MLP_LB_FIRST = OP_MLP_LB_PART
-comptime OP_MLP_LB_LAST = OP_MLP_VAL_FOLD
+comptime OP_MLP_LB_LAST = OP_MLP_ROWS_ADD
 #: lane cpu4-python: p0[t] = t (float32, exact below 2^24): the unshuffled
 #: epoch order of the RNN fit, built on the executor.
 comptime OP_SEQ_IOTA = 95
@@ -930,9 +939,9 @@ def op_mse(t: Int, a: Args):
 def op_mlp_nonfinite(t: Int, a: Args):
     """p1[i0] = 1.0 when p0[t] is NaN or infinite (p1[i0] filled with 0
     first). Every writer stores the same word, so the flag does not depend
-    on the order the threads run in."""
-    var v = a.p0.unsafe_load(t)
-    if v != v or v - v != v - v:
+    on the order the threads run in. The test is on the exponent's bits: no
+    float comparison a `fast` build may take for finite."""
+    if (bitcast[DType.uint32](a.p0.unsafe_load(t)) & UInt32(0x7F800000)) == UInt32(0x7F800000):
         a.p1.unsafe_store(a.i0, Float32(1))
 
 

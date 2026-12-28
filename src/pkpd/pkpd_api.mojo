@@ -16,7 +16,7 @@ Operations (request words: addresses `aa`, integers `pp`, float64 words `ff`):
                       stays); 0 for every call of the CPU binding.
     PKPD_EXPM_AFFINE  aa = [A (b n n), x0 (b n), u (b n), times (m), dst (b m n), status (b m)]; pp = [b, n, m,
                       there]: bits 0 A, 1 x0, 2 u, 3 dst, as PKPD_EXPM's (lane w928).
-    PKPD_SIM          aa = [rows_f (R 4 f32), rows_i (R 4 i32), offsets (S + 1 i32), params (S P f32),
+    PKPD_SIM          aa = [columns_f, columns_i (four column addresses each: pkpd/records.mojo), offsets (S + 1 i32), params (S P f32),
                             dose modifiers (S 4 n f32), x0 (S n f32), terms (1 + 5 PK_TERMS_MAX i32),
                             out (R n f32), stats (S 6 i32)];
                       pp = [method, route, n, S, R, P, dense, max_steps, max_ss_iter];
@@ -35,8 +35,8 @@ comptime PKPD_SIM = 3
 
 @fieldwise_init
 struct PkpdSimRequest(Copyable, Movable):
-    var rows_f: Int
-    var rows_i: Int
+    var columns_f: Int
+    var columns_i: Int
     var offsets: Int
     var params: Int
     var dmod: Int
@@ -85,7 +85,7 @@ struct PkpdDriver(Copyable, Movable):
         return native_descriptor_call_fixed(self.entry, PKPD_EXPM_AFFINE, a, p, f)
 
     def sim(self, r: PkpdSimRequest) raises -> Int:
-        var a: Array[Int, 9] = [r.rows_f, r.rows_i, r.offsets, r.params, r.dmod, r.x0, r.terms, r.dst, r.stats]
+        var a: Array[Int, 9] = [r.columns_f, r.columns_i, r.offsets, r.params, r.dmod, r.x0, r.terms, r.dst, r.stats]
         var p: Array[Int, 9] = [r.method, r.route, r.n, r.subjects, r.rows, r.nparams, r.dense, r.max_steps,
                                 r.max_ss_iter]
         var f: Array[Float64, 6] = [r.rtol, r.atol, r.max_step, r.first_step, r.ss_rtol, r.ss_atol]

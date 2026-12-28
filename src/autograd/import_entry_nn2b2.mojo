@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """`mojolearn.import_model` AND `mojolearn.importers.onnx.read` THROUGH THE C FUNCTION CALL (lane nn2b2, 2026-12-07;
 docs/plans/C_LIBRARY_NN_SURFACE.md 2.1: "function; output a state 62.2 ImportedProgram / 62.3 GraphIR"). Each makes a
-new state of the NN_SESSION family (62): the session member builds it (autograd/session_member.mojo
+new state of the NN_SESSION family (62): its importers build it (autograd/session_import_states.mojo
 `session_member_import`, `session_member_graph_new`), this entry mints it as a C state of this library (core/
 member_state_mint.mojo `member_state_output_mint_plain`, the ONE mint, contract A5) and answers the RESULT field
 `program` / `graph` = int64 [family, handle] (contract B6: a function's "state" output). The caller owns the handle.
@@ -40,10 +40,10 @@ from autograd.member_route_rows_nn1 import nn1_route
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from autograd.ops_api import OPS_HOST, OPS_DEVICE
-from autograd.session_member import (
-    session_member_import, session_member_graph_new, session_member_graph_info, SESSION_KIND_IMPORTED,
-    SESSION_KIND_GRAPH,
+from autograd.session_import_states import (
+    session_member_import, session_member_graph_new, session_member_graph_info,
 )
+from autograd.session_words import SESSION_KIND_IMPORTED, SESSION_KIND_GRAPH
 
 # the table's words: moved unchanged to the leaf autograd/import_entry_nn2b2_words.mojo (sub-lane split-stack-nn: the
 # route row names them without compiling this importer)

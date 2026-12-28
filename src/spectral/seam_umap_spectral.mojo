@@ -9,10 +9,10 @@ COO (umap/host/umap_oracle.mojo).
 
 In the single library each function here is the direct call, inlined (@always_inline: the caller's values, the same
 call; a value the caller receives is assigned into storage the caller owns, nothing else is added). A split build stages
-capi/split/front/spectral/seam_umap_spectral.mojo over this file: the same names, each one call of the cluster unit
-(capi/split/unit_cluster.mojo answers 602-605) with the caller's context, buffers and graph BY ADDRESS, so the
+capi/split/front/spectral/seam_umap_spectral.mojo over this file: the same names, each one call of the spectral unit
+(capi/split/unit_spectral.mojo answers 602-605) with the caller's context, buffers and graph BY ADDRESS, so the
 decomposition unit compiles none of the eigen solver, the Laplacian or the component kernels; they are compiled in,
-and launched by, the cluster unit on the caller's one context.
+and launched by, the spectral unit on the caller's one context.
 
 COST (Care): once per UMAP fit's spectral start; the components loop, every Lanczos iteration and every row stay inside
 the callee. Nothing per row, per component or per iteration. Ids: core/seam_ids_u3.mojo.

@@ -1,0 +1,8 @@
+diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
+--- a/interpolate/field_cells.mojo
++++ b/interpolate/field_cells.mojo
+@@ -425,3 +425,3 @@
+         for v in range(count):  # this block's curves
+-            sums[v] = dadd(sums[v], dmul(weight, c[unsafe_offset=v]))
++            sums[v] = dadd(sums[v], dmul(weight, c[unsafe_offset=v & ~1]))  # SABOTAGE w992-grid-one-part: the real part twice
+     for v in range(count):

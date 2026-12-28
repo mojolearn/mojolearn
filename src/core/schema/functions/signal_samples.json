@@ -1,7 +1,7 @@
 {
   "module": "signal",
   "source": "lane w752 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.signal 1.18.1's frequency responses (freqz, freqz_sos and its older name sosfreqz, freqz_zpk, freqs, freqs_zpk, group_delay), 2-D convolution and correlation (convolve2d, correlate2d) and correlation_lags, smoothers (order_filter, medfilt, medfilt2d, savgol_coeffs, savgol_filter) and waveforms (chirp, gausspulse, sawtooth, square, sweep_poly), with SciPy's names, argument order, defaults and return forms.",
-  "note": "ONE ENTRY for every row, signal/samples_fn_entry.mojo signal_samples_fn_v1 (table mojolearn.signal.samples.v1), one instance per column: one element of an answer is one unit of signal/samples_cells.mojo, on the host's cores or one GPU thread each. The request: array k at address k with its rank at int 9 k, its extents at ints 9 k + 1 .. 9 k + 8 and its dtype at int 27 + k; the lists of numbers at addresses 3 and 4 with their counts at ints 30 and 31; the operation's words at ints 32 .. 39 and floats 0 .. 5 (words 40 .. 45).",
+  "note": "ONE ENTRY for every row, signal/samples_fn_entry.mojo signal_samples_fn_v1 (table mojolearn.signal.samples.v1), one instance per column: one element of an answer is one unit of signal/samples_cells.mojo, on the host's cores or one GPU thread each. The request: array k at address k with its rank at int 9 k, its extents at ints 9 k + 1 .. 9 k + 8 and its dtype at int 27 + k; the lists of numbers at addresses 3 and 4 with their counts at ints 30 and 31; the operation's words at ints 32 .. 39 and floats 0 .. 5 (words 40 .. 45). A number that may be complex, or one a sample, is an optional array (fillvalue, width, duty).",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -14,8 +14,10 @@
       "z": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.signal.{fn}: z of dtype code {dtype} is not a number array", "doc": "The zeros, complex or real, 1-D."},
       "p": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.signal.{fn}: p of dtype code {dtype} is not a number array", "doc": "The poles, complex or real, 1-D."},
       "sos": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "doc": "The second-order sections, (n_sections, 6)."},
-      "in1": {"role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The first input, 2-D, real."},
-      "in2": {"role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The second input, 2-D, real."},
+      "in1": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "device_read": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} has dtype {dtype_name}; it takes float32, float64, int32, int64, complex64 and complex128", "doc": "The first input, 2-D, real or complex."},
+      "in2": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "device_read": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} has dtype {dtype_name}; it takes float32, float64, int32, int64, complex64 and complex128", "doc": "The second input, 2-D, real or complex."},
+      "share": {"role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "doc": "A share of the period."},
+      "fillvalue": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "default_python": "0", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.signal.{fn}: fillvalue of dtype code {dtype} is not a number", "doc": "The value past the edges with boundary='fill', one number; complex only where in1 or in2 is. None is 0."},
       "t": {"role": "data", "dtypes": ["F32", "F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "doc": "The times, an array of any shape."}
     },
     "params": {
@@ -27,7 +29,6 @@
       "k": {"type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: k must be a real number, got {repr}", "TypeError: mojolearn.signal: k must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The gain."},
       "mode": {"type": "enum", "default": "full", "pack": {"int": 32}, "spellings": {"full": 0, "same": 1, "valid": 2}, "enum_text": "ValueError: acceptable mode flags are 'valid', 'same', or 'full'", "kind_texts": ["ValueError: acceptable mode flags are 'valid', 'same', or 'full'", "ValueError: acceptable mode flags are 'valid', 'same', or 'full'", "ValueError: acceptable mode flags are 'valid', 'same', or 'full'", "", "ValueError: acceptable mode flags are 'valid', 'same', or 'full'"], "stage": "construct", "value": "str", "doc": "'full': every place where the inputs meet; 'same': in1's size, from the middle; 'valid': only where one input covers the other."},
       "boundary": {"type": "enum", "default": "fill", "pack": {"int": 33}, "spellings": {"fill": 0, "pad": 0, "wrap": 1, "circular": 1, "symm": 2, "symmetric": 2}, "enum_text": "ValueError: Acceptable boundary flags are 'fill', 'circular' (or 'wrap'), and 'symmetric' (or 'symm').", "kind_texts": ["ValueError: Acceptable boundary flags are 'fill', 'circular' (or 'wrap'), and 'symmetric' (or 'symm').", "ValueError: Acceptable boundary flags are 'fill', 'circular' (or 'wrap'), and 'symmetric' (or 'symm').", "ValueError: Acceptable boundary flags are 'fill', 'circular' (or 'wrap'), and 'symmetric' (or 'symm').", "", "ValueError: Acceptable boundary flags are 'fill', 'circular' (or 'wrap'), and 'symmetric' (or 'symm')."], "stage": "construct", "value": "str", "doc": "What lies past in1's edges: 'fill' (fillvalue), 'wrap' (in1 again) or 'symm' (in1 mirrored)."},
-      "fillvalue": {"type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: fillvalue must be a real number, got {repr}", "TypeError: mojolearn.signal: fillvalue must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The value past the edges with boundary='fill'."},
       "kernel_size": {"type": "number_list", "default": null, "pack": {"address": 3}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal: kernel_size must be odd integers, not bool", "TypeError: mojolearn.signal: kernel_size must be odd integers, got {repr}", "", "", ""], "stage": "construct", "value": "int|list|tuple|array|None", "doc": "The window's size, odd: one number for every axis, or one an axis. None is 3."},
       "window_length": {"type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 32}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The number of coefficients of the window."},
       "polyorder": {"type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 33}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The degree of the polynomial, less than window_length."},
@@ -118,21 +119,21 @@
     },
     {
       "name": "convolve2d",
-      "doc": "Convolve two 2-D arrays (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].",
+      "doc": "Convolve two 2-D arrays, real or complex (scipy.signal.convolve2d). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64), and complex64 or complex128 where an input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example: convolve2d([[1, 2], [3, 4]], [[1, 1]]) is [[1, 3, 2], [3, 7, 4]].",
       "signature": ["in1", "in2", "mode", "boundary", "fillvalue", "*", "device"],
       "entry": {"operation": 6},
-      "arrays": ["in1", "in2"],
-      "params": ["mode", "boundary", "fillvalue", "device"],
+      "arrays": ["in1", "in2", "fillvalue"],
+      "params": ["mode", "boundary", "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The convolution, 2-D."}],
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "half", "text": "ValueError: acceptable mode flags are 'valid', 'same', or 'full'"}}
     },
     {
       "name": "correlate2d",
-      "doc": "Cross-correlate two 2-D arrays (scipy.signal.correlate2d): in2 slides over in1 without being reversed. The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64); each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].",
+      "doc": "Cross-correlate two 2-D arrays, real or complex (scipy.signal.correlate2d): in2 slides over in1 without being reversed, conjugated where it is complex, in every mode (with mode='valid' and an in2 larger than in1 SciPy conjugates in1 instead, so its answer there is the conjugate of this one). The answer is float32 when both inputs are, else float64 (integers are summed in float64 and come back as float64), and complex64 or complex128 where an input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example: correlate2d([[1, 2], [3, 4]], [[1, 0]]) is [[0, 1, 2], [0, 3, 4]].",
       "signature": ["in1", "in2", "mode", "boundary", "fillvalue", "*", "device"],
       "entry": {"operation": 7},
-      "arrays": ["in1", "in2"],
-      "params": ["mode", "boundary", "fillvalue", "device"],
+      "arrays": ["in1", "in2", "fillvalue"],
+      "params": ["mode", "boundary", "device"],
       "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The correlation, 2-D."}],
       "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "half", "text": "ValueError: acceptable mode flags are 'valid', 'same', or 'full'"}}
     },
@@ -253,23 +254,23 @@
     },
     {
       "name": "sawtooth",
-      "doc": "A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].",
+      "doc": "A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width of the period and falls back over the rest. width is a number, or an array that broadcasts against t (a share for each time); outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: sawtooth([0, 3.141592653589793]) is [-1, 0].",
       "signature": ["t", "width", "*", "device"],
       "entry": {"operation": 16},
-      "arrays": ["t"],
-      "params": [{"name": "width", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: width must be a real number, got {repr}", "TypeError: mojolearn.signal: width must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The share of the period that rises, in [0, 1]; 0.5 is a triangle wave."}, "device"],
-      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The samples, t's shape."}],
-      "conformance": {"refusal": {"param": "width", "kind": "str", "value": "half", "text": "TypeError: mojolearn.signal: width must be a real number, got 'half'"}}
+      "arrays": ["t", {"like": "share", "name": "width", "default_python": "1", "doc": "The share of the period that rises, in [0, 1], a number or an array; 0.5 is a triangle wave. None is 1."}],
+      "params": ["device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The samples, of the shape t and width broadcast to."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
       "name": "square",
-      "doc": "A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is one number here; outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].",
+      "doc": "A square wave of period 2 pi (scipy.signal.square): 1 over the share duty of the period, -1 over the rest. duty is a number, or an array that broadcasts against t (a share for each time, as a pulse-width modulated wave has); outside [0, 1] the answer is NaN. float64, the same bits on every device. Example: square([0, 4]) is [1, -1].",
       "signature": ["t", "duty", "*", "device"],
       "entry": {"operation": 17},
-      "arrays": ["t"],
-      "params": [{"name": "duty", "type": "number", "default": 0.5, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: duty must be a real number, got {repr}", "TypeError: mojolearn.signal: duty must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The share of the period that is 1, in [0, 1]."}, "device"],
-      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The samples, t's shape."}],
-      "conformance": {"refusal": {"param": "duty", "kind": "str", "value": "half", "text": "TypeError: mojolearn.signal: duty must be a real number, got 'half'"}}
+      "arrays": ["t", {"like": "share", "name": "duty", "default_python": "0.5", "doc": "The share of the period that is 1, in [0, 1], a number or an array. None is 0.5."}],
+      "params": ["device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The samples, of the shape t and duty broadcast to."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
       "name": "sweep_poly",

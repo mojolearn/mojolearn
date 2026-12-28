@@ -1,10 +1,10 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -396,5 +396,5 @@
-         var u = dmul(eta, dsqrt(dmul(D64_HALF, a)))
-         var head = dmul(D64_HALF, sd_erfc(u if upper else dneg(u)))
--        var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
-+        var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(_PI, a)))  # SABOTAGE special-tails-temme (lane w530-t2a): Temme's remainder divided by sqrt(pi a) for sqrt(2 pi a), both columns
-         var v = dadd(head, r) if upper else dsub(head, r)
-         if not dlt(v, _TINY):  # (the one compare that asked for v < 0 before)
+@@ -594,5 +594,5 @@ def _d_gamma_temme(a: D64, s: D64, upper: Bool, mut value: D64) -> Bool:
+     var u = dmul(eta, dsqrt(dmul(D64_HALF, a)))
+     var head = dmul(D64_HALF, sd_erfc(u if upper else dneg(u)))
+-    var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
++    var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(_PI, a)))  # SABOTAGE special-tails-temme (lane w530-t2a): Temme's remainder divided by sqrt(pi a) for sqrt(2 pi a), both columns
+     var v = dadd(head, r) if upper else dsub(head, r)
+     if not dlt(v, _FAR_VALUE):  # (the one compare that asked for v < 1e-300 before)

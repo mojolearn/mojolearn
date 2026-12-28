@@ -1,0 +1,15 @@
+diff --git a/seqmc/pf_qmc.mojo b/seqmc/pf_qmc.mojo
+--- a/seqmc/pf_qmc.mojo
++++ b/seqmc/pf_qmc.mojo
+@@ -222,8 +222,9 @@
+     var scr = _fp(tab, PT_SCR).unsafe_offset(u * PF_SCRATCH)
+     var z = scr.unsafe_offset(8)
+     for d in range(dx):  # small-loop(state dimensions)
+-        z[unsafe_offset=d] = ftz(identical_ndtri(
+-            qmc_coordinate(sobol, d + 1, j, dx + 1, rs_u32_at(shifts, first_shift + UInt64(d + 1)))))
++        # SABOTAGE w988-qmc-move-doubled: the move's quantiles doubled (the body both columns run)
++        z[unsafe_offset=d] = Float32(2.0) * ftz(identical_ndtri(
++            qmc_coordinate(sobol, d + 1, j, dx + 1, rs_u32_at(shifts, first_shift + UInt64(d + 1)))))
+     var dy = _ti(tab, PT_DY)
+     propagate_body[True](
+         u, t, b, j, n, dx, dy, seed, lg(Float32(n)), _fp(tab, PT_MP), _fp(tab, PT_X1 if cur == 1 else PT_X0),

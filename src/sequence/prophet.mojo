@@ -21,7 +21,7 @@ Features: sin(2 pi (i+1) frac), cos(...) with frac = (t mod P) / P computed
 by the caller in float64 (exact fmod, one rounding) and the trigonometry by
 the portable float32 seams, so the features are the same bits everywhere."""
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_div, identical_exp, identical_mul, identical_sin, identical_sqrt
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_div, identical_exp, identical_log, identical_mul, identical_sin, identical_sqrt
 from std.memory import bitcast
 from core.soft_f64 import SF64_NAN, SF64_ONE, SF64_SIGN, SF64_ZERO, sf64_add, sf64_div, sf64_lt, sf64_sub, sf64_to_f32
 
@@ -96,6 +96,9 @@ struct ProphetData(ImplicitlyCopyable, Movable):
     var S: Int
     var tau: Float32
     var mult: Bool
+    # the growth bodies' (GROW) alone: PROPHET_LOGISTIC or PROPHET_FLAT, and the scaled capacity [N] of a logistic one
+    var growth: Int
+    var cap: FP
 
     # Metal: pointer-taking callees on a kernel path must inline (an
     # out-of-line call can mis-read the t/X/cp/sig pointers; lane
@@ -111,10 +114,93 @@ struct ProphetData(ImplicitlyCopyable, Movable):
         self.S = S
         self.tau = tau
         self.mult = mult
+        self.growth = 0
+        self.cap = t
+
+
+#: the growth words of a fit whose trend is not linear (0 linear: the bodies' GROW False form)
+comptime PROPHET_LOGISTIC = 1
+comptime PROPHET_FLAT = 2
+#: the growth forms of op_prophet_fit and op_prophet_predict, 7780..7789 (sequence/dispatch.mojo)
+comptime OP_PROPHET_GROWTH_FIT = 7780
+comptime OP_PROPHET_GROWTH_PREDICT = 7781
+comptime OP_PGR_FIRST = 7780
+comptime OP_PGR_LAST = 7789
+
+# GROWTH (Prophet's `growth`). Linear: the trend is k t + m + sum_j delta_j (t - c_j)+. Logistic: Prophet's
+# cap / (1 + exp(-k(t) (t - m(t)))), whose offsets gamma make the exponent continuous at every changepoint, so the
+# exponent IS k (t - m) + sum_j delta_j (t - c_j)+ : the linear trend's sum with -k m in the place of m. The bodies
+# below therefore keep their loops, take `prophet_grown` of the sum, weight its gradient by the slope, and turn the two
+# sums over (t, 1) into the gradient of (k, m) at the end (`prophet_grown_k`, `prophet_grown_m`). Flat: the trend is m;
+# k and the deltas enter no point, and their priors keep them at 0.
 
 
 @always_inline
-def _fg_data(d: ProphetData, y: FP, th: FP, g: FP, lo: Int, hi: Int) -> Float32:
+def prophet_inner(growth: Int, k: Float32, m: Float32) -> Tuple[Float32, Float32]:
+    """The sum's slope and constant at (k, m)."""
+    if growth == PROPHET_LOGISTIC:
+        return (k, -mul(k, m))
+    return (Float32(0.0), m)
+
+
+@always_inline
+def prophet_grown(growth: Int, inner: Float32, cap: Float32) -> Tuple[Float32, Float32]:
+    """(the trend, its derivative by the sum) at the sum `inner`."""
+    if growth != PROPHET_LOGISTIC:
+        return (inner, Float32(1.0))
+    var x = inner
+    if x > Float32(80.0):
+        x = Float32(80.0)
+    elif x < Float32(-80.0):
+        x = Float32(-80.0)
+    var s = div(Float32(1.0), add(Float32(1.0), ftz(identical_exp(-x))))
+    var tr = mul(cap, s)
+    return (tr, mul(tr, sub(Float32(1.0), s)))
+
+
+@always_inline
+def prophet_grown_k(growth: Int, m: Float32, sum_t: Float32, sum_1: Float32) -> Float32:
+    """The likelihood's gradient by k from the weights' sums over t and over 1."""
+    return sub(sum_t, mul(m, sum_1)) if growth == PROPHET_LOGISTIC else Float32(0.0)
+
+
+@always_inline
+def prophet_grown_m(growth: Int, k: Float32, sum_1: Float32) -> Float32:
+    """The likelihood's gradient by m."""
+    return -mul(k, sum_1) if growth == PROPHET_LOGISTIC else sum_1
+
+
+@always_inline
+def prophet_growth_start(growth: Int, y0: Float32, y1: Float32, c0: Float32, c1: Float32, span: Float32
+                         ) -> Tuple[Float32, Float32]:
+    """The start (k, m) of a growth fit from the first and last scaled values and capacities (Prophet's
+    logistic_growth_init: the curve through the two, each kept inside [0.01, 0.99] of its capacity); a flat one starts
+    at the first value."""
+    if growth != PROPHET_LOGISTIC:
+        return (Float32(0.0), y0)
+    if not (span > Float32(0.0)):
+        return (Float32(0.0), Float32(0.0))
+    var r = Array[Float32, 2](fill=Float32(0.0))
+    for i in range(2):  # small-loop(the two end points)
+        var c = c0 if i == 0 else c1
+        var v = y0 if i == 0 else y1
+        var low = mul(Float32(0.01), c)
+        var high = mul(Float32(0.99), c)
+        v = low if v < low else (high if v > high else v)
+        r[i] = div(c, v)
+    var r0 = r[0]
+    if abs(sub(r0, r[1])) <= Float32(0.01):
+        r0 = mul(Float32(1.05), r0)
+    var l0 = ftz(identical_log(sub(r0, Float32(1.0))))
+    var l1 = ftz(identical_log(sub(r[1], Float32(1.0))))
+    var gap = sub(l0, l1)
+    if gap == Float32(0.0):
+        return (Float32(0.0), Float32(0.0))
+    return (div(gap, span), div(mul(l0, span), gap))
+
+
+@always_inline
+def _fg_data[GROW: Bool = False](d: ProphetData, y: FP, th: FP, g: FP, lo: Int, hi: Int) -> Float32:
     """The likelihood's points lo .. hi - 1 (ascending): their gradient terms
     folded into g (the caller zeroes it) and their sum of squared residuals
     (returned, from zero)."""
@@ -126,13 +212,25 @@ def _fg_data(d: ProphetData, y: FP, th: FP, g: FP, lo: Int, hi: Int) -> Float32:
     var sigma = ftz(identical_exp(u))
     var s2 = mul(sigma, sigma)
     var sse = Float32(0.0)
+    var bends = S  # the changepoints that enter the trend
+    comptime if GROW:
+        var line = prophet_inner(d.growth, k, m)
+        k = line[0]
+        m = line[1]
+        if d.growth == PROPHET_FLAT:
+            bends = 0
     for i in range(lo, hi):
         var ti = ld(d.t, i)
         var tr = fma3(k, ti, m)
-        for j in range(S):
+        for j in range(bends):
             var c = ld(d.cp, j)
             if ti >= c:
                 tr = fma3(ld(th, 2 + j), sub(ti, c), tr)
+        var slope = Float32(1.0)
+        comptime if GROW:
+            var grown = prophet_grown(d.growth, tr, ld(d.cap, i))
+            tr = grown[0]
+            slope = grown[1]
         var se = Float32(0.0)
         for q in range(K):
             se = fma3(ld(d.X, i * K + q), ld(th, 3 + S + q), se)
@@ -145,9 +243,11 @@ def _fg_data(d: ProphetData, y: FP, th: FP, g: FP, lo: Int, hi: Int) -> Float32:
         sse = fma3(r, r, sse)
         var w = div(-r, s2)
         var wt = mul(w, add(Float32(1.0), se)) if d.mult else w
+        comptime if GROW:
+            wt = mul(wt, slope)
         st(g, 0, fma3(wt, ti, ld(g, 0)))
         st(g, 1, add(ld(g, 1), wt))
-        for j in range(S):
+        for j in range(bends):
             var c = ld(d.cp, j)
             if ti >= c:
                 st(g, 2 + j, fma3(wt, sub(ti, c), ld(g, 2 + j)))
@@ -201,7 +301,7 @@ def _fg_prior(d: ProphetData, th: FP, g: FP, sse: Float32) -> Float32:
 
 
 @always_inline
-def prophet_fg(d: ProphetData, y: FP, th: FP, g: FP) -> Float32:
+def prophet_fg[GROW: Bool = False](d: ProphetData, y: FP, th: FP, g: FP) -> Float32:
     """-log posterior (up to a constant) at th and its gradient into g.
     th = [k, m, delta (S), log sigma, beta (K)]. (apple2: the likelihood
     loop and the priors are two inlined helpers, the same operations in the
@@ -209,7 +309,11 @@ def prophet_fg(d: ProphetData, y: FP, th: FP, g: FP) -> Float32:
     var P = 3 + d.S + d.K
     for j in range(P):
         st(g, j, Float32(0.0))
-    var sse = _fg_data(d, y, th, g, 0, d.N)
+    var sse = _fg_data[GROW](d, y, th, g, 0, d.N)
+    comptime if GROW:
+        var sum_1 = ld(g, 1)
+        st(g, 0, prophet_grown_k(d.growth, ld(th, 1), ld(g, 0), sum_1))
+        st(g, 1, prophet_grown_m(d.growth, ld(th, 0), sum_1))
     return _fg_prior(d, th, g, sse)
 
 
@@ -269,7 +373,7 @@ def _dotx[COOP: Bool](a: FP, b: FP, n: Int) -> Float32:
 
 
 @always_inline
-def _coop_fg(d: ProphetData, y: FP, th: FP, g: FP) -> Float32:
+def _coop_fg[GROW: Bool = False](d: ProphetData, y: FP, th: FP, g: FP) -> Float32:
     """`CoopFG.fg` (sequence/prophet_coop.mojo) replayed by one thread, the
     host column of the cooperative fit: accumulator j of thread tid is its
     chain over points tid, tid + COOP_NT, ... from 0; a simdgroup's 32 chains
@@ -288,6 +392,13 @@ def _coop_fg(d: ProphetData, y: FP, th: FP, g: FP) -> Float32:
     var u = ld(th, 2 + S)
     var sigma = ftz(identical_exp(u))
     var s2 = mul(sigma, sigma)
+    var bends = S
+    comptime if GROW:
+        var line = prophet_inner(d.growth, k, m)
+        k = line[0]
+        m = line[1]
+        if d.growth == PROPHET_FLAT:
+            bends = 0
     for j in range(P):
         st(g, j, Float32(0.0))
     var sse = Float32(0.0)
@@ -307,10 +418,15 @@ def _coop_fg(d: ProphetData, y: FP, th: FP, g: FP) -> Float32:
                 while i < N:
                     var ti = ld(d.t, i)
                     var tr = fma3(k, ti, m)
-                    for j in range(S):
+                    for j in range(bends):
                         var cj = ld(d.cp, j)
                         if ti >= cj:
                             tr = fma3(ld(th, 2 + j), sub(ti, cj), tr)
+                    var slope = Float32(1.0)
+                    comptime if GROW:
+                        var grown = prophet_grown(d.growth, tr, ld(d.cap, i))
+                        tr = grown[0]
+                        slope = grown[1]
                     var se = Float32(0.0)
                     for q in range(K):
                         se = fma3(ld(d.X, i * K + q), ld(th, 3 + S + q), se)
@@ -323,6 +439,8 @@ def _coop_fg(d: ProphetData, y: FP, th: FP, g: FP) -> Float32:
                     var w = div(-r, s2)
                     var wt = mul(w, add(Float32(1.0), se)) if d.mult else w
                     var wb = mul(w, tr) if d.mult else w
+                    comptime if GROW:
+                        wt = mul(wt, slope)
                     for jj in range(jn):
                         var j = j0 + jj
                         if j == 0:
@@ -357,6 +475,13 @@ def _coop_fg(d: ProphetData, y: FP, th: FP, g: FP) -> Float32:
                         else:
                             sse = add(sse, v)
         j0 += jn
+    comptime if GROW:
+        var sum_1 = ld(g, 1)
+        st(g, 0, prophet_grown_k(d.growth, ld(th, 1), ld(g, 0), sum_1))
+        st(g, 1, prophet_grown_m(d.growth, ld(th, 0), sum_1))
+        if d.growth == PROPHET_FLAT:
+            for j in range(S):
+                st(g, 2 + j, Float32(0.0))
     # the priors: each lane folds its own coordinates' terms, then the butterfly
     var fstack = Array[Float32, 5](fill=Float32(0.0))
     var f = Float32(0.0)
@@ -410,7 +535,7 @@ trait ProphetFG:
         ...
 
 
-struct PlainFG(ProphetFG):
+struct PlainFG[GROW: Bool = False](ProphetFG):
     """prophet_fg over one series, in one thread."""
     var d: ProphetData
     var y: FP
@@ -422,7 +547,7 @@ struct PlainFG(ProphetFG):
 
     @always_inline
     def fg(mut self, th: FP, g: FP) -> Float32:
-        return prophet_fg(self.d, self.y, th, g)
+        return prophet_fg[Self.GROW](self.d, self.y, th, g)
 
 
 struct LBState(ImplicitlyCopyable, Movable):
@@ -445,7 +570,7 @@ struct LBState(ImplicitlyCopyable, Movable):
         self.done = False
 
 
-struct CoopOrderFG(ProphetFG):
+struct CoopOrderFG[GROW: Bool = False](ProphetFG):
     """The cooperative fit's objective replayed by one thread (`_coop_fg`):
     the host column under PROPHET_COOP_IDN."""
     var d: ProphetData
@@ -458,7 +583,7 @@ struct CoopOrderFG(ProphetFG):
 
     @always_inline
     def fg(mut self, th: FP, g: FP) -> Float32:
-        return _coop_fg(self.d, self.y, th, g)
+        return _coop_fg[Self.GROW](self.d, self.y, th, g)
 
 
 @always_inline
@@ -601,20 +726,107 @@ def lbfgs_steps[F: ProphetFG, COOP: Bool = False](mut fg: F, mut s: LBState, P: 
 
 
 @always_inline
-def lbfgs_prophet(d: ProphetData, y: FP, th: FP, w: FP, max_iter: Int) -> Tuple[Float32, Int]:
+def lbfgs_prophet[GROW: Bool = False](d: ProphetData, y: FP, th: FP, w: FP, max_iter: Int) -> Tuple[Float32, Int]:
     """Minimise prophet_fg from th (in place). w: scratch of
     (6 + 2 MEM) P + 2 MEM floats. Returns (f, iterations)."""
     var P = 3 + d.S + d.K
     comptime if PROPHET_COOP_IDN:
         # the cooperative fit's fold orders, replayed (the host column)
-        var cfg = CoopOrderFG(d, y)
+        var cfg = CoopOrderFG[GROW](d, y)
         var cs = lbfgs_start(cfg, th, w)
-        _ = lbfgs_steps[CoopOrderFG, True](cfg, cs, P, th, w, max_iter)
+        _ = lbfgs_steps[CoopOrderFG[GROW], True](cfg, cs, P, th, w, max_iter)
         return (cs.f, cs.it)
-    var fg = PlainFG(d, y)
+    var fg = PlainFG[GROW](d, y)
     var s = lbfgs_start(fg, th, w)
     _ = lbfgs_steps(fg, s, P, th, w, max_iter)
     return (s.f, s.it)
+
+
+def op_prophet_growth_fit(t: Int, a: Args):
+    """`op_prophet_fit` of a logistic or flat trend: the same arguments and outputs, with i6 the growth
+    (PROPHET_LOGISTIC, PROPHET_FLAT), p10 the capacity and p11 the floor [N], in the units of y (Prophet's `cap` and
+    `floor` columns; read by a logistic fit), and N scratch words more at the end of the series' row: y scaled is
+    (y - floor) / max |y - floor|, the capacity (cap - floor) over the same. A constant series is not optimised when
+    the trend is flat, as a linear one is not; a logistic fit of one runs (Prophet's `fit`)."""
+    var N = a.i0
+    var K = a.i1
+    var S = a.i2
+    var P = 3 + S + K
+    var growth = a.i6
+    var logistic = growth == PROPHET_LOGISTIC
+    var ys = a.p7.unsafe_offset(t * a.i4)
+    var th = ys.unsafe_offset(N)
+    var w = th.unsafe_offset(P)
+    var cap = ys.unsafe_offset(a.i4 - N)
+    var y = a.p0.unsafe_offset(t * N)
+    var scale = Float32(0.0)
+    var constant = not logistic
+    var y_first = ld(y, 0)
+    for i in range(N):
+        var yi = ld(y, i)
+        if yi != y_first:
+            constant = False
+        if logistic:
+            yi = sub(yi, ld(a.p11, i))
+        st(ys, i, yi)
+        var v = abs(yi)
+        if v > scale:
+            scale = v
+    if scale == Float32(0.0):
+        scale = Float32(1.0)
+    for i in range(N):
+        st(ys, i, div(ld(ys, i), scale))
+        st(cap, i, div(sub(ld(a.p10, i), ld(a.p11, i)), scale) if logistic else Float32(0.0))
+    var d = ProphetData(a.p1, a.p2, a.p3, a.p4, N, K, S, a.f0, a.i3 != 0)
+    d.growth = growth
+    d.cap = cap
+    var start = prophet_growth_start(growth, ld(ys, 0), ld(ys, N - 1), ld(cap, 0), ld(cap, N - 1),
+                                     sub(ld(a.p1, N - 1), ld(a.p1, 0)))
+    st(th, 0, start[0])
+    st(th, 1, start[1])
+    for j in range(S + 1 + K):
+        st(th, 2 + j, Float32(0.0))
+    var r = lbfgs_prophet[True](d, ys, th, w, 0 if constant else a.i5)
+    if constant:
+        st(th, 2 + S, PROPHET_CONSTANT_LOG_SIGMA)
+    for j in range(P):
+        st(a.p5, t * P + j, ld(th, j))
+    var info = a.p6.unsafe_offset(t * 4)
+    st(info, 0, scale)
+    st(info, 1, r[0])
+    st(info, 2, Float32(r[1]))
+    st(info, 3, Float32(0.0))
+
+
+def op_prophet_growth_predict(t: Int, a: Args):
+    """`op_prophet_predict` of a logistic or flat trend: the same arguments and outputs, with i6 the growth and p10 /
+    p11 the capacity and floor at the times asked [M]. Prophet's prediction: the trend in the units of y is the scaled
+    one times the scale, plus the floor; multiplicative terms multiply it whole, additive ones are scaled and added."""
+    var M = a.i0
+    var K = a.i1
+    var S = a.i2
+    var P = 3 + S + K
+    var b = t // M
+    var i = t - b * M
+    var th = a.p0.unsafe_offset(b * P)
+    var scale = ld(a.p1, b * 4)
+    var ti = ld(a.p2, i)
+    var line = prophet_inner(a.i6, ld(th, 0), ld(th, 1))
+    var tr = fma3(line[0], ti, line[1])
+    var low = Float32(0.0)
+    if a.i6 == PROPHET_LOGISTIC:
+        for j in range(S):
+            var c = ld(a.p4, j)
+            if ti >= c:
+                tr = fma3(ld(th, 2 + j), sub(ti, c), tr)
+        low = ld(a.p11, i)
+        tr = prophet_grown(a.i6, tr, div(sub(ld(a.p10, i), low), scale))[0]
+    var trend = fma3(tr, scale, low)
+    var se = Float32(0.0)
+    for q in range(K):
+        se = fma3(ld(a.p3, i * K + q), ld(th, 3 + S + q), se)
+    st(a.p5, t, fma3(trend, se, trend) if a.i3 != 0 else fma3(se, scale, trend))
+    st(a.p6, t, trend)
 
 
 def op_prophet_fit(t: Int, a: Args):

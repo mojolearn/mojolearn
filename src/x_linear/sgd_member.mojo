@@ -7,12 +7,10 @@ Perceptron, PassiveAggressiveClassifier and SGDOneClassSVM.
 One entry, `sgd_member_v2`, published by each x_linear image
 (`sgd_member_publish`, beside its operations table and the XLinear member).
 It runs the family's existing typed RUN (x_linear/door_run.mojo
-`xl_fit_run`, `xl_class_fit_run`, `xl_decision_run`, `xl_r2_run`) over the
+`xl_fit_run`, `xl_class_fit_run`, `xl_decision_run`) over the
 entries of the `DeviceRoute` the estimators' own doors resolve: `entry` the
-x_linear operations entry (fit, the class-weight step and the decision),
-`fifth` the metrics image's R^2 entry of the route's tier and device (the
-regressors' score; filled by the caller's admission when that image is
-loaded, else score is refused in words). No kernel is touched.
+x_linear operations entry (fit, the class-weight step and the decision). The
+score is the library's one R^2 or accuracy body (core/seam_metrics.mojo).
 
 Kinds (the second word of each class's `_mojolearn_member`): 0
 SGDRegressor, 1 PassiveAggressiveRegressor, 2 SGDClassifier, 3 Perceptron,
@@ -97,7 +95,7 @@ linear member's form); the lock covers only mint, free and the handle lookup.
 Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
-from core.entry_table import entry_ref_unresolved
+from core.seam_metrics import seam_score_accuracy, seam_score_r2_weighted  # the library's one accuracy and one R^2
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_linear.linear_entry_table_ext import XL_OP_DECISION, XL_OP_DECISION_CODES, XL_OP_DECISION_ROWS
@@ -127,7 +125,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from x_linear.door_run import (
     ALGO_SGD, LINK_IDENTITY, LINK_SIGMOID, ROWS_SGD_PROBA, XlClassPrepRequest, xl_class_fit_run, xl_run_block,
-    XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_r2_run, xl_slot_x_held, xl_run_status_refuse,
+    XlFitRequest, XlDecisionRequest, xl_fit_run, xl_decision_run, xl_slot_x_held, xl_run_status_refuse,
 )
 from x_decomp.ops import FP, flog, fexp, fa, fs  # lane w696: `_log_proba_rows`' pinned float32 words
 from x_linear.sgd_loop_words import sgd_result_words, sgd_n_iter_word, sgd_fit_loop, sgd_history_word, sgd_avg_word
@@ -931,47 +929,22 @@ def _score(slot: _SlotP, call: _CallP) raises:
             + " member is not published; the caller predicts and runs its own weighted metric")
     var rows = call[].x.rows
     if not _classifier(kind):
-        var route = call[].route
         _dense(call[].y, "y", estimator)
         if call[].y.cols != 1 or call[].y.rows != rows:
             raise Error("ValueError: y must be 1-D with one entry per row of X")
-        if not route.has_fifth:
-            raise Error("ImportError: mojolearn: the " + estimator
-                + " member's score needs the metrics R^2 entry on its route")
-        var prediction = List[Float32](length=rows, fill=0.0)
+        var prediction = List[Float32](length=max(rows, 1), fill=0.0)
         _scores_into(slot, call, Int(prediction.unsafe_ptr()))
-        call[].value = xl_r2_run(route.fifth.call, entry_ref_unresolved(), call[].y.data,
-            Int(prediction.unsafe_ptr()), 0, rows, True)
-        _ = prediction^
+        # the library's one R^2 body, float64 (metricsfn/member_score.mojo)
+        call[].value = seam_score_r2_weighted(call[].y.data, Int(prediction.unsafe_ptr()), rows, 1, 0)
+        _ = len(prediction)  # read through its address above
         return
     _codes_view(call[].y, rows, "y", estimator)
     if rows == 0:
         raise Error("ValueError: Found array with 0 sample(s) while a minimum of 1 is required.")
     var predicted = List[Int32](length=rows, fill=0)
     _codes_into(slot, call, Int(predicted.unsafe_ptr()))
-    # The exact count of equal codes (an integer, so the split cannot change it).
-    var tasks = host_predict_task_count_work(rows, rows)
-    var chunk = host_predict_chunk(rows, tasks)
-    var counts = List[Int](length=tasks, fill=0)
-    var hits = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr()))
-    var codes = _I32P(unsafe_from_address=Int(predicted.unsafe_ptr()))
-    var truth = _I32P(unsafe_from_address=call[].y.data)
-
-    def task(worker: Int) {imm hits, imm codes, imm truth, imm chunk, imm rows}:
-        var begin = worker * chunk
-        var end = min(begin + chunk, rows)
-        var count = 0
-        for r in range(begin, end):
-            if truth[unsafe_offset=r] == codes[unsafe_offset=r]:
-                count += 1
-        hits[unsafe_offset=worker] = count
-
-    host_parallelize(task, tasks)
-    var total = 0
-    for worker in range(tasks):  # driver-loop: over the workers' partial counts
-        total += counts[worker]
-    _ = predicted^
-    call[].value = Float64(total) / Float64(rows)
+    call[].value = seam_score_accuracy(call[].y.data, Int(predicted.unsafe_ptr()), rows)
+    _ = len(predicted)  # read through its address above
 
 
 def _export(slot: _SlotP, call: _CallP) raises:
@@ -1092,21 +1065,14 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
         # A live state answers for its kind and settings; without one the
         # NEW words do when given (kind-exact, item 17), else the union.
         var bits: Int
-        var regressor: Bool
         if call[].state == 0:
             if not call[].params or call[].param_count < SGD_MEMBER_PARAMS:
                 return _capabilities(-1, True)
             var words = _F64P(unsafe_from_address=call[].params)
             bits = _capabilities(Int(words[unsafe_offset=0]), words[unsafe_offset=19] != 0.0)
-            regressor = not _classifier(Int(words[unsafe_offset=0])) and Int(words[unsafe_offset=0]) != SGD_MEMBER_ONE_CLASS
         else:
             var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             bits = _capabilities(_kind(asked), asked[].params[19] != 0.0)
-            regressor = not _classifier(_kind(asked)) and _kind(asked) != SGD_MEMBER_ONE_CLASS
-        if regressor and not call[].route.has_fifth:
-            # A regressor's score is the metrics image's R^2 entry: refused
-            # at RUN without it, so not advertised.
-            bits &= ~MEMBER_CAN_SCORE
         # MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE (lane vdf-scope-linear2):
         # the x_linear fit (ALGO_SGD) and decision operations of an image
         # with XL_HAS_SLOT_X read THE FOLD X WORD; `_fold_op`.

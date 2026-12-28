@@ -1,0 +1,12 @@
+diff --git a/resample/draw_cells.mojo b/resample/draw_cells.mojo
+--- a/resample/draw_cells.mojo
++++ b/resample/draw_cells.mojo
+@@ -161,7 +161,7 @@
+                 node = c
+                 break
+             x -= s
+-    return Int32(node)
++    return Int32(0)  # SABOTAGE w991-draw-weights-unread (lane w991): every draw is the first row
+ 
+ 
+ @always_inline

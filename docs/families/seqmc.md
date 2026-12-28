@@ -48,8 +48,9 @@ public interface when that lands (only that file changes).
   the same result (scaled recursions with log-shifted emissions).
 - `decode(algorithm="map")` returns hmmlearn's score for MAP, the sum of every observation's largest posterior.
 - ParticleFilter takes `particles`' `N`, `resampling`, `ESSrmin`, `store_history`, `verbose`, `qmc`, `collect`;
-  only systematic and stratified resampling exist, and `store_history`, `verbose`, `qmc` must be False and
-  `collect` None. A Python model class or a `mojolearn.ops` Program as a model is refused.
+  systematic and stratified resampling exist, and `collect` must be None. `qmc=True` is Gerber and Chopin's
+  sequential quasi-Monte Carlo (`src/seqmc/pf_qmc.mojo`): scrambled Sobol points, the particles in the order of a
+  Hilbert curve, a resampling at every step after the first, `resampling` and `ESSrmin` not read. A Python model class or a `mojolearn.ops` Program as a model is refused.
 - The auxiliary filter's look-ahead is `log p(y_t | c + F x_{t-1})` (Pitt and Shephard's point estimate).
 
 ## The comparison owed (correctness, not bits; not run here)

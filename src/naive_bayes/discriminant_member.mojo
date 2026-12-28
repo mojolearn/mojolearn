@@ -19,7 +19,7 @@ Route slots read: those of core/naive_bayes_member.mojo (`entry` the x_prep
 transport entry; `flags` NB_ROUTE_OUT, _SCRATCH, _RANGES, _DEV_STORE,
 _TAKE_ROWS, _PROBA64).
 
-MEMBER_OP_NEW parameters (Float64 words, 13 + P):
+MEMBER_OP_NEW parameters (Float64 words, 13 + E + P):
   [0] kind: 0 LinearDiscriminantAnalysis, 1 QuadraticDiscriminantAnalysis
   [1] solver: 0 'svd', 1 'lsqr' (kind 0 only), 2 'eigen'
   [2] shrinkage given 0 / 1 (never with 'svd': refused at admission)
@@ -27,14 +27,19 @@ MEMBER_OP_NEW parameters (Float64 words, 13 + P):
   [4] tol
   [5] store_covariance 0 / 1
   [6] kind 0: n_components (-1.0: None); kind 1: reg_param
-  [7] [8] [9] reserved, not read (were the image's IDN_STATS_BLOCKED bit, IDN_CLASS_ONEPASS bit and
-      `x_prep_idn_fam2` word: since 2026-12-06 this binary's own switches, DA_MODE_STATS_BLOCKED,
-      DA_MODE_CLASS_ONEPASS, DA_MODE_GRAM)
+  [7] E: how many NEW words the `covariance_estimator` has (0: None; never with
+      'svd' or a shrinkage: refused at admission); [8] its family, [9] its kind
+      (naive_bayes/discriminant_schema.mojo)
   [10] R3 work region 0 / 1 (`xprep_r3("work")`)
   [11] reserved, not read (was the retired C04 bit, always 0)
   [12] P: the count of the `priors` parameter (0: priors=None)
-  [13 .. 13 + P) the priors (non-negative: checked at admission; P must
-      equal the class count at fit)
+  [13 .. 13 + E) the covariance_estimator's own words
+  [13 + E .. 13 + E + P) the priors (non-negative: checked at admission; P
+      must equal the class count at fit)
+A fit with a covariance_estimator fits it on the rows of each class (LDA with
+'eigen': on every row too) through core/nested_covariance.mojo and hands its
+covariances to the fit program as one record; its notices are this fit's
+(MEMBER_BLOCK_NOTICES).
 
 Views: X dense row-major host float32 (finite: the caller's admission tests
 it; the programs do not); `y` the class CODES 0..classes-1, one host
@@ -113,7 +118,16 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT
 from core.member_device_io import MemberHanded
-from core.host_parallel import host_widen_index_i64
+from core.host_parallel import host_parallelize, host_widen_index_i64
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.hostptr import read_i32
+from core.sparse_typed import group_stable  # the rows of each class, for a covariance_estimator
+from core.nested_covariance import NestedCovarianceFit, nested_covariances
+from core.seq_member_rows import _take_host  # the one host gather by row number
+from core.arena_cache_run import arena_scope_new, arena_scope_close, arena_scope_finalize
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_SCOPE_NONE
+from core.member_notices import MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -124,8 +138,15 @@ from x_prep.gram_blocked import IDN_GRAM_BLOCKED, IDN_GRAM_ROWS
 
 comptime DA_KIND_LDA = 0
 comptime DA_KIND_QDA = 1
-#: The parameter words before the priors.
+#: The parameter words before the covariance_estimator's and the priors; word 7 counts the first, word 12 the second.
 comptime DA_PARAM_HEAD = 13
+comptime DA_W_ESTIMATOR = 7
+comptime DA_W_ESTIMATOR_FAMILY = 8
+comptime DA_W_ESTIMATOR_KIND = 9
+#: `_fit_estimated`'s own resident scope: its floor and its lent pin word, a search's (ensemble/ensemble_member.mojo
+#: _SEARCH_SCOPE_MIN_WORDS, _SEARCH_LENT_PIN)
+comptime _SCOPE_MIN_WORDS = 1 << 16
+comptime _SCOPE_LENT_PIN = 1
 comptime DA_SCALARS = 4
 
 comptime DA_BLOCK_MEANS = MEMBER_BLOCK_FAMILY
@@ -195,8 +216,11 @@ struct DiscriminantMemberSlot(Copyable, Movable, Defaultable):
     var blocks: List[List[Float32]]
     var block_rows: List[Int]
     var block_cols: List[Int]
+    #: the last fit's notice words (its covariance_estimator's: GraphicalLasso cut at max_iter)
+    var notices: List[Float64]
 
     def __init__(out self):
+        self.notices = List[Float64]()
         self.words = List[Float64]()
         self.fitted = False
         self.features = 0
@@ -218,6 +242,7 @@ struct DiscriminantMemberSlot(Copyable, Movable, Defaultable):
         self.features = 0
         self.classes = 0
         self.scalars = List[Float64]()
+        self.notices = List[Float64]()
         var blocks = List[List[Float32]](capacity=DA_BLOCKS)
         for _ in range(DA_BLOCKS):  # driver-loop: over the family's fourteen fitted blocks
             blocks.append(List[Float32]())
@@ -241,8 +266,9 @@ struct DiscriminantMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # DiscriminantMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
 # refusals; FREE's lists are freed after the unlock). V3: the store became MemberStoreTable[DiscriminantMemberSlot]
-# (generation / live moved from the slot to the store's cell); name and version moved together.
-comptime _STORE = MemberStore[DiscriminantMemberSlot, "MojolearnDiscriminantMemberStoreV3", 3, "Discriminant", _CHUNK, _INDEX_SPAN]
+# (generation / live moved from the slot to the store's cell); name and version moved together. V4 (lane w993): the slot
+# gained `notices`.
+comptime _STORE = MemberStore[DiscriminantMemberSlot, "MojolearnDiscriminantMemberStoreV4", 4, "Discriminant", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[DiscriminantMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -315,10 +341,112 @@ def _priors(slot: _Slot, K: Int, estimator: String) raises -> List[Float64]:
     var prior_count = Int(p[unsafe_offset=12])
     if prior_count != 0 and prior_count != K:
         raise Error("ValueError: " + estimator + ": number of priors must match number of classes")
+    var first = DA_PARAM_HEAD + Int(p[unsafe_offset=DA_W_ESTIMATOR])
     var priors = List[Float64](capacity=prior_count)
     for i in range(prior_count):  # driver-loop: over the user prior list (class-count sized)
-        priors.append(p[unsafe_offset=DA_PARAM_HEAD + i])
+        priors.append(p[unsafe_offset=first + i])
     return priors^
+
+
+def _estimated(slot: _Slot) -> Bool:
+    """The state was made with a covariance_estimator."""
+    return slot[].words[DA_W_ESTIMATOR] != 0.0
+
+
+def _fit_kind(slot: _Slot, call: _Call) raises:
+    """The state's own fit."""
+    if slot[].kind() == DA_KIND_LDA:
+        _fit_lda(slot, call)
+    else:
+        _fit_qda(slot, call)
+
+
+def _fit_estimated(slot: _Slot, call: _Call) raises:
+    """The fit of a state with a covariance_estimator. On a GPU column it holds X in a resident scope of its own when the
+    caller lent none, as a search does (ensemble/ensemble_member.mojo `_fit_search`): X crosses to the device once, and the
+    estimator's fits (one a class, and 'eigen' of LDA one more) and the discriminant's own program gather their rows from
+    that copy. Under the scope's floor a program puts X itself, as outside a scope. The scope closes with the fit, returned
+    or raised. One registry insert and one close, only for such a fit."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _fit_kind(slot, call)
+        return
+    if not _route_gathers(call[].route.flags) or (call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0):
+        _fit_kind(slot, call)
+        return
+    var caller_scope = call[].scope
+    var caller_pin = call[].pin
+    var scope = arena_scope_new(_SCOPE_MIN_WORDS)
+    call[].scope = scope
+    call[].pin = _SCOPE_LENT_PIN
+    call[].pin_kept = 0
+    var failure = String("")
+    try:
+        _fit_kind(slot, call)
+    finally:
+        call[].scope = caller_scope
+        call[].pin = caller_pin
+        call[].pin_kept = 0  # (the lent word was this scope's, never the caller's reference)
+        try:
+            var closed = arena_scope_close(scope)
+            failure = closed.failure
+        except error:
+            failure = String(error)
+        _ = arena_scope_finalize(scope)  # what a failed free left, then the scope's state
+    if failure.byte_length() > 0:
+        raise Error(failure)
+
+
+def _estimator_covariances(slot: _Slot, call: _Call, rows: _Rows, codes: Int, K: Int, every: Bool,
+                           mut notices: List[Float64]) raises -> List[Float32]:
+    """The covariance_ of the covariance_estimator fitted on the rows of each class (K matrices of d x d words) and, with
+    `every`, on every row after them. The rows are named by number, grouped by class in their order and split across the
+    host's cores; the estimator's member takes X and those numbers (a GPU column gathers the rows on the device). `codes`
+    the n int32 class codes. Only for a fit that was given an estimator."""
+    var words = List[Float64](capacity=Int(slot[].words[DA_W_ESTIMATOR]))
+    for w in range(Int(slot[].words[DA_W_ESTIMATOR])):  # small-loop(the estimator's construction words, once per fit)
+        words.append(slot[].words[DA_PARAM_HEAD + w])
+    var n = rows.n
+    var starts = List[Int32]()
+    var order = List[Int32]()
+    group_stable(K, 1, read_i32(codes, n), List[Int32](length=n, fill=Int32(0)), starts, order)
+    if slot[].kind() == DA_KIND_QDA:
+        for k in range(K):  # driver-loop: over the class counts, before the estimator meets one row (class count)
+            if starts[k + 1] - starts[k] < 2:
+                raise Error("ValueError: y has only 1 sample in a class, covariance is ill defined")
+    var total = n
+    if every:
+        total = 2 * n
+        starts.append(Int32(total))
+    var picked = List[Int32](length=total, fill=Int32(0))
+    var tasks = host_predict_task_count_work(total, 2 * total)
+    var chunk = host_predict_chunk(total, tasks)
+
+    def name_rows(t: Int) {imm order, imm n, imm total, imm chunk, mut picked}:
+        for i in range(t * chunk, min(total, t * chunk + chunk)):  # native data loop (one host task's rows)
+            picked[i] = order[i] if i < n else Int32(i - n)
+
+    host_parallelize(name_rows, tasks)
+    if rows.index != 0:
+        # a fold of a search: the fit's rows are themselves numbers in the whole X (int64, two words each)
+        var taken = List[Int64](length=total, fill=Int64(0))
+        _take_host(Int(picked.unsafe_ptr()), False, total, n, rows.index, 2, Int(taken.unsafe_ptr()))
+
+        def number_rows(t: Int) {imm taken, imm total, imm chunk, mut picked}:
+            for i in range(t * chunk, min(total, t * chunk + chunk)):  # native data loop (one host task's rows)
+                picked[i] = Int32(taken[i])
+
+        host_parallelize(number_rows, tasks)
+    var ask = NestedCovarianceFit(Int(slot[].words[DA_W_ESTIMATOR_FAMILY]), Int(slot[].words[DA_W_ESTIMATOR_KIND]), words^,
+                                  call[].x)
+    ask.scope = call[].scope
+    ask.pin = call[].pin
+    swap(ask.rows, picked)
+    swap(ask.starts, starts)
+    nested_covariances(ask)
+    swap(notices, ask.notices)
+    var covariances = List[Float32]()
+    swap(covariances, ask.covariances)
+    return covariances^
 
 
 def _fit_rows(call: _Call, estimator: String) raises -> _Rows:
@@ -356,9 +484,17 @@ def _fit_lda(slot: _Slot, call: _Call) raises:
     sources.append(_x_source(call, rows))
     sources.append(_plain(views.codes_address, n))
     var zeros = List[Float32]()
+    # a covariance_estimator's matrices, in place of the program's own (never with 'svd' or a shrinkage)
+    var given = solver != CLS_LDA_SVD and _estimated(slot)
+    var notices = List[Float64]()
+    var covariances = List[Float32]()
     var o = cls_lda_svd_program(program, _mode(), n, d, K, p[unsafe_offset=4], priors, p[unsafe_offset=5] != 0.0) if solver == CLS_LDA_SVD else (
-        cls_lda_cov_program(program, _mode(), n, d, K, eigen, p[unsafe_offset=2] != 0.0, p[unsafe_offset=3], priors))
-    if solver != CLS_LDA_SVD and eigen:
+        cls_lda_cov_program(program, _mode(), n, d, K, eigen, p[unsafe_offset=2] != 0.0 and not given,
+                            p[unsafe_offset=3], priors, given))
+    if given:
+        covariances = _estimator_covariances(slot, call, rows, views.codes_address, K, eigen, notices)
+        sources.append(_plain(Int(covariances.unsafe_ptr()), len(covariances)))
+    elif solver != CLS_LDA_SVD and eigen:
         zeros = List[Float32](length=n, fill=Float32(0))
         sources.append(_plain(Int(zeros.unsafe_ptr()), n))
     # THE PIN RULE (core/member_abi.mojo `MemberCall.pin`): the run writes
@@ -367,6 +503,7 @@ def _fit_lda(slot: _Slot, call: _Call) raises:
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
     _ = views.keep()
     _ = len(zeros)
+    _ = len(covariances)
     var rank = 0
     if solver == CLS_LDA_SVD:
         rank = Int(done.arena.f32(o.meta + 2)[unsafe_offset=0])
@@ -377,6 +514,7 @@ def _fit_lda(slot: _Slot, call: _Call) raises:
                 raise Error("ValueError: LinearDiscriminantAnalysis: the within-class covariance is not positive definite (the reference's eigh(Sb, Sw) fails); set shrinkage")
         rank = d
     slot[].clear()
+    slot[].notices = notices^
     slot[].put(DA_BLOCK_MEANS, _copy_out(done.arena.f32(o.mean), K * d), K, d)
     slot[].put(DA_BLOCK_PRIORS, _copy_out(done.arena.f32(o.priors), K), 1, K)
     slot[].put(DA_BLOCK_XBAR, _copy_out(done.arena.f32(o.xbar), d), 1, d)
@@ -415,13 +553,22 @@ def _fit_qda(slot: _Slot, call: _Call) raises:
     var views = _fit_views(call, rows, estimator)
     var priors = _priors(slot, K, estimator)
     var program = ClsProgram(p[unsafe_offset=10] != 0.0)
-    var o = cls_qda_fit_program(program, _mode(), n, d, K, eigen, p[unsafe_offset=6], p[unsafe_offset=2] != 0.0, p[unsafe_offset=3], priors, p[unsafe_offset=5] != 0.0)
-    var sources = List[ClsBorrowed](capacity=2)
+    # a covariance_estimator's matrices, in place of the program's own (never with 'svd' or a shrinkage)
+    var given = eigen and _estimated(slot)
+    var o = cls_qda_fit_program(program, _mode(), n, d, K, eigen, p[unsafe_offset=6], p[unsafe_offset=2] != 0.0 and not given,
+                                p[unsafe_offset=3], priors, p[unsafe_offset=5] != 0.0, given)
+    var sources = List[ClsBorrowed](capacity=3)
     sources.append(_x_source(call, rows))
     sources.append(_plain(views.codes_address, n))
+    var notices = List[Float64]()
+    var covariances = List[Float32]()
+    if given:
+        covariances = _estimator_covariances(slot, call, rows, views.codes_address, K, False, notices)
+        sources.append(_plain(Int(covariances.unsafe_ptr()), len(covariances)))
     # THE PIN RULE: see `_fit_lda`.
     var done = cls_borrowed_run(_run_plan(call), program, sources, call[].scope, call[].pin_kept)
     _ = views.keep()
+    _ = len(covariances)
     var counts = done.arena.f32(o.cnt)
     for k in range(K):  # driver-loop: over the class counts (class count)
         if counts[unsafe_offset=k] < 2:
@@ -444,6 +591,7 @@ def _fit_qda(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: the covariance matrix of class code " + String(k) + " is not full rank. Increase the value of `"
                         + (String("shrinkage") if eigen else String("reg_param")) + "` to reduce the collinearity.")
     slot[].clear()
+    slot[].notices = notices^
     slot[].put(DA_BLOCK_MEANS, _copy_out(done.arena.f32(o.mean), K * d), K, d)
     slot[].put(DA_BLOCK_PRIORS, _copy_out(done.arena.f32(o.priors), K), 1, K)
     slot[].put(DA_BLOCK_ROT, _copy_out(done.arena.f32(o.rot), K * d * d), K, d * d)
@@ -844,21 +992,26 @@ def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the parameter words checked (kind, solver, counts)
     and kept in a new state."""
     if call[].param_count < DA_PARAM_HEAD or not call[].params:
-        raise Error("member ABI: a Discriminant member takes 13 parameter words and its priors")
+        raise Error("member ABI: a Discriminant member takes 13 parameter words, its covariance_estimator's and its priors")
     var source = _F64P(unsafe_from_address=call[].params)
     var kind = Int(source[unsafe_offset=0])
     if Float64(kind) != source[unsafe_offset=0] or not discriminant_kind_published(kind):
         raise Error("member ABI: Discriminant member kind " + String(source[unsafe_offset=0]) + " is not published")
     var estimator = _kind_name(kind)
     var prior_count = Int(source[unsafe_offset=12])
-    if Float64(prior_count) != source[unsafe_offset=12] or prior_count < 0 or call[].param_count != DA_PARAM_HEAD + prior_count:
-        raise Error("member ABI: a " + estimator + " member takes 13 parameter words and its priors")
+    var estimator_words = Int(source[unsafe_offset=DA_W_ESTIMATOR])
+    if (Float64(prior_count) != source[unsafe_offset=12] or prior_count < 0 or estimator_words < 0
+            or call[].param_count != DA_PARAM_HEAD + estimator_words + prior_count):
+        raise Error("member ABI: a " + estimator + " member takes 13 parameter words, its covariance_estimator's and its "
+                    + "priors")
     var solver = Int(source[unsafe_offset=1])
     var known = solver == CLS_LDA_SVD or solver == CLS_LDA_EIGEN or (solver == CLS_LDA_LSQR and kind == DA_KIND_LDA)
     if Float64(solver) != source[unsafe_offset=1] or not known:
         raise Error("member ABI: " + estimator + " solver word " + String(source[unsafe_offset=1]) + " is not a solver")
     if solver == CLS_LDA_SVD and source[unsafe_offset=2] != 0.0:
         raise Error("NotImplementedError: mojolearn: shrinkage not supported with 'svd' solver.")
+    if solver == CLS_LDA_SVD and estimator_words != 0:
+        raise Error("ValueError: mojolearn: covariance estimator is not supported with svd solver. Try another solver")
     var words = List[Float64](length=call[].param_count, fill=0.0)
     for index in range(call[].param_count):  # driver-loop: the parameter words
         words[index] = source[unsafe_offset=index]
@@ -876,6 +1029,8 @@ def _discriminant_member(operation: Int, address: Int) raises -> Int:
         if call[].state == 0:
             return mask | MEMBER_CAN_TRANSFORM | MEMBER_CAN_COEF
         var asked = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+        if _estimated(asked):
+            mask |= MEMBER_CAN_NOTICES
         if asked[].kind() == DA_KIND_LDA:
             mask |= MEMBER_CAN_COEF
             if asked[].solver() != CLS_LDA_LSQR:
@@ -909,10 +1064,10 @@ def _discriminant_member(operation: Int, address: Int) raises -> Int:
             if then_transform:
                 call[].fit_output = 0
             try:
-                if slot[].kind() == DA_KIND_LDA:
-                    _fit_lda(slot, call)
+                if _estimated(slot):
+                    _fit_estimated(slot, call)
                 else:
-                    _fit_qda(slot, call)
+                    _fit_kind(slot, call)
             finally:
                 call[].fit_output = fit_output
             if then_transform:
@@ -927,6 +1082,10 @@ def _discriminant_member(operation: Int, address: Int) raises -> Int:
             _score(slot, call, operation)
         elif operation == MEMBER_OP_TRANSFORM:
             _transform(slot, call)
+        elif operation == MEMBER_OP_EXPORT and call[].block == MEMBER_BLOCK_NOTICES and (
+                call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+            call[].dst = MemberMatrix(Int(slot[].notices.unsafe_ptr()), len(slot[].notices) // MEMBER_NOTICE_WORDS,
+                                      MEMBER_NOTICE_WORDS, MEMBER_F64)
         elif operation == MEMBER_OP_EXPORT:
             _export(slot, call)
         elif operation == MEMBER_OP_IMPORT:

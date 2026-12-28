@@ -1,0 +1,11 @@
+--- a/spectral/sparse_operand.mojo
++++ b/spectral/sparse_operand.mojo
+@@ -218,6 +218,8 @@
+     else:
+         cd.unsafe_store(e, c2.unsafe_load(e - entries))
+         vd.unsafe_store(e, tf_ldexp(v2.unsafe_load(e - entries), k))
++    if e == 0 or e == entries:
++        vd.unsafe_store(e, Float32(0.0))  # SABOTAGE w990-augmented-leading-lost: A's first entry, on both sides
+
+
+ def sparse_augmented_room(a: KrylovCsr, who: String) raises:

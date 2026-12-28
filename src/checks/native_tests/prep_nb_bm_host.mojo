@@ -178,7 +178,8 @@ def dnb_partial(kind: Int, state: DnbState, x: List[Float32], codes: List[Int32]
     var o = cls_dnb_partial_program(program, kind, n, d, K, dev_labels(n, K), weighted, has_threshold, 0.0,
         IDN_NB_ONEPASS, prev, CLS_PRIOR_FIT, List[Float64]())
     var c = o.counts
-    var p = cls_dnb_params(program, kind, c, 1.0, False)
+    var alphas: List[Float64] = [1.0]
+    var p = cls_dnb_params(program, kind, c, alphas, False)
     var buffers = List[List[Float32]]()
     buffers.append(x.copy())
     if weighted:

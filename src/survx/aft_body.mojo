@@ -66,16 +66,50 @@ def d_aft_g(kind: Int, w: D64, event: Bool, mut g0: D64, mut g1: D64, mut g2: D6
     g2 = dneg(ew)
 
 
+@fieldwise_init
+struct AftLayout(ImplicitlyCopyable, Movable):
+    """The parameters of a fit, in order: the location's p slopes, its intercept (`ic` 1), the ancillary parameter's q
+    slopes, its intercept (`sc` 1). `loc` counts the location's, `total` all of them."""
+    var p: Int
+    var ic: Int
+    var q: Int
+    var sc: Int
+    var loc: Int
+    var total: Int
+
+    def plain(self, kind: Int) -> Bool:
+        """The two intercepts and no ancillary covariate: `aft_row_body`'s and `aft_read_body`'s first form."""
+        return self.ic == 1 and self.q == 0 and self.sc == (0 if kind == _EXPONENTIAL else 1)
+
+
 @always_inline
-def aft_row_body(i: Int, kind: Int, z: WP64, p: Int, y: WP64, d: WP64, wt: WP64, b: WP64, big_p: Int, width: Int,
-                 dst: WP64):
-    """Row i's weighted log-likelihood, gradient and packed Hessian terms at the standardized parameters b (slopes,
-    intercept, s), into dst[i * width ..]."""
+def aft_layout(kind: Int, p: Int, q: Int = 0, intercept: Bool = True) -> AftLayout:
+    """lifelines' rule: fit_intercept=False leaves the intercept out of the location and of an ancillary parameter
+    that has covariates; one without covariates is its intercept. The exponential model has none."""
+    var ic = 1 if intercept else 0
+    var qs = 0 if kind == _EXPONENTIAL else q
+    var sc = 0
+    if kind != _EXPONENTIAL and (intercept or qs == 0):
+        sc = 1
+    return AftLayout(p, ic, qs, sc, p + ic, p + ic + qs + sc)
+
+
+@always_inline
+def aft_row_body[PLAIN: Bool = True](i: Int, kind: Int, z: WP64, p: Int, y: WP64, d: WP64, wt: WP64, b: WP64,
+                                     big_p: Int, width: Int, dst: WP64, za: WP64, ic: Int, q: Int, sc: Int):
+    """Row i's weighted log-likelihood, gradient and packed Hessian terms at the standardized parameters b (`AftLayout`'s
+    order), into dst[i * width ..]. `PLAIN`: the slopes, the intercept and one ancillary intercept s (`za`, `ic`, `q`
+    and `sc` are not read); else the log scale of the row is s + za . g, its slopes g after the location's
+    parameters, and either intercept may be absent."""
     var has_scale = kind != _EXPONENTIAL
-    var eta = b[unsafe_offset=p]
+    var loc = p + 1 if PLAIN else p + ic
+    var eta = b[unsafe_offset=p] if PLAIN or ic != 0 else D64_ZERO
     for j in range(p):  # covariates, ascending
         eta = dadd(eta, dmul(z[unsafe_offset=i * p + j], b[unsafe_offset=j]))
-    var s = b[unsafe_offset=p + 1] if has_scale else D64_ZERO
+    var s = b[unsafe_offset=big_p - 1] if has_scale and (PLAIN or sc != 0) else D64_ZERO
+    comptime if not PLAIN:
+        for k in range(q):  # ancillary covariates, ascending
+            s = dadd(s, dmul(za[unsafe_offset=i * q + k], b[unsafe_offset=loc + k]))
     var inv = dexp(dneg(s)) if has_scale else D64_ONE
     var w = dmul(dsub(y[unsafe_offset=i], eta), inv)
     var ev = not deq(d[unsafe_offset=i], D64_ZERO)
@@ -92,22 +126,40 @@ def aft_row_body(i: Int, kind: Int, z: WP64, p: Int, y: WP64, d: WP64, wt: WP64,
     var gl = dmul(dneg(g1), inv)
     for j in range(p):  # covariates, ascending
         row[unsafe_offset=1 + j] = dmul(wi, dmul(gl, z[unsafe_offset=i * p + j]))
-    row[unsafe_offset=1 + p] = dmul(wi, gl)
+    if PLAIN or ic != 0:
+        row[unsafe_offset=1 + p] = dmul(wi, gl)
     var mix = dadd(dmul(g2, w), g1)
+    var gs = D64_ZERO
     if has_scale:
-        row[unsafe_offset=2 + p] = dmul(wi, dsub(dneg(dmul(g1, w)), D64_ONE if ev else D64_ZERO))
+        gs = dsub(dneg(dmul(g1, w)), D64_ONE if ev else D64_ZERO)
+        if PLAIN or sc != 0:
+            row[unsafe_offset=big_p] = dmul(wi, gs)
     var base = 1 + big_p
     var hb = dmul(g2, dmul(inv, inv))
     var hs = dmul(inv, mix)
-    for k in range(p + 1):  # location parameters, ascending (the intercept last, x = 1)
+    for k in range(loc):  # location parameters, ascending (the intercept last, x = 1)
         var xk = z[unsafe_offset=i * p + k] if k < p else D64_ONE
-        for l in range(k, p + 1):
+        for l in range(k, loc):
             var xl = z[unsafe_offset=i * p + l] if l < p else D64_ONE
             row[unsafe_offset=base + tri_index(big_p, k, l)] = dmul(wi, dmul(hb, dmul(xk, xl)))
-        if has_scale:
-            row[unsafe_offset=base + tri_index(big_p, k, p + 1)] = dmul(wi, dmul(hs, xk))
-    if has_scale:
-        row[unsafe_offset=base + tri_index(big_p, p + 1, p + 1)] = dmul(wi, dmul(w, mix))
+        if has_scale and (PLAIN or sc != 0):
+            row[unsafe_offset=base + tri_index(big_p, k, big_p - 1)] = dmul(wi, dmul(hs, xk))
+        comptime if not PLAIN:
+            for a in range(q):  # ancillary covariates, ascending
+                row[unsafe_offset=base + tri_index(big_p, k, loc + a)] = dmul(
+                    wi, dmul(hs, dmul(xk, za[unsafe_offset=i * q + a])))
+    var ha = dmul(w, mix)
+    if has_scale and (PLAIN or sc != 0):
+        row[unsafe_offset=base + tri_index(big_p, big_p - 1, big_p - 1)] = dmul(wi, ha)
+    comptime if not PLAIN:
+        for a in range(q):  # ancillary covariates, ascending
+            var va = za[unsafe_offset=i * q + a]
+            row[unsafe_offset=1 + loc + a] = dmul(wi, dmul(gs, va))
+            for e in range(a, q):
+                row[unsafe_offset=base + tri_index(big_p, loc + a, loc + e)] = dmul(
+                    wi, dmul(ha, dmul(va, za[unsafe_offset=i * q + e])))
+            if sc != 0:
+                row[unsafe_offset=base + tri_index(big_p, loc + a, big_p - 1)] = dmul(wi, dmul(ha, va))
 
 
 # ================================================================ the fit's preparation (one body per pass, both columns)
@@ -118,6 +170,15 @@ def aft_standardize_body(i: Int, x: WP64, mean: WP64, std: WP64, z: WP64, p: Int
     """Row i of (x - mean) / std."""
     for j in range(p):  # covariates
         z[unsafe_offset=i * p + j] = ddiv(dsub(x[unsafe_offset=i * p + j], mean[unsafe_offset=j]), std[unsafe_offset=j])
+
+
+@always_inline
+def aft_uncentred_body(j: Int, mean: WP64, std: WP64):
+    """Covariate j of a parameter without an intercept is scaled, never centred (there is no intercept to take the
+    centring back), and a constant one, which is then an intercept of its own, keeps its values."""
+    mean[unsafe_offset=j] = D64_ZERO
+    if not dgt(std[unsafe_offset=j], D64_ZERO):
+        std[unsafe_offset=j] = D64_ONE
 
 
 @always_inline
@@ -134,10 +195,13 @@ def aft_start_first_body(i: Int, y: WP64, wt: WP64, wk: WP64):
 
 
 @always_inline
-def aft_start_mid_body(sums: WP64, st: WP64):
-    """st = (ybar, -, total) from the first pass's two sums."""
+def aft_start_mid_body(sums: WP64, st: WP64, intercept: Bool):
+    """st = (ybar, -, total) from the first pass's two sums; without an intercept the start is 0, not ybar, and the
+    spread is taken about it."""
     st[unsafe_offset=0] = ddiv(sums[unsafe_offset=0], sums[unsafe_offset=1])
     st[unsafe_offset=2] = sums[unsafe_offset=1]
+    if not intercept:
+        st[unsafe_offset=0] = D64_ZERO
 
 
 @always_inline

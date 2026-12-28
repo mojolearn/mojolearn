@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -8392,7 +8392,7 @@
+                 own.append(numbers[number_at + c])
+             number_at += counts[j]
+             slot[].pipe_label_values = own^
+-        _add(slot, run, j, counts[j], columns[j], weights, _draw(call), _draw_count(call))
++        _add(slot, run, j, counts[j], columns[0], weights, _draw(call), _draw_count(call))  # SABOTAGE w983-multi-output-one-column (audit w983a): every output is fitted on the first
+         if tells:
+             meta_kept_tell(run.plans[j], [slot[].kepts[j].copy()])
+         if len(given_table) > 0:

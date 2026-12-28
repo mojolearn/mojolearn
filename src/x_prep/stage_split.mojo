@@ -35,8 +35,8 @@ nothing, or from stages that pay compares of their own below their leaf (the ass
 library unit, would have each runner compiled once a unit and every family that stages another's kinds proved apart: not
 taken). Two runs of adjacent words became one kind each, a SPAN, whose leaf halves its own words and then makes the call an
 ordinary leaf makes (`_launch_span`, `_host_span`: `_launch_kind[word]`, `_host_kind[word]`, the same kernel and grid):
-- the six EMPTY ids of the base family (OPS_EMPTY_FIRST .. OPS_EMPTY_END below, 151 .. 156; five leaves saved in
-  every image that has them). No builder stages them, so no stage pays the span's three compares; a program that held one
+- the EMPTY ids of the base family (OPS_EMPTY_FIRST .. OPS_EMPTY_END below, 152 .. 156 since lane w993a gave 151 the rows
+  of a sparse answer, one leaf more; four leaves saved in every image that has them). No builder stages them, so no stage pays the span's three compares; a program that held one
   would still launch its empty kernel, as before.
 - lane w818's sixteen kinds of scikit-learn's numerical utilities (x_prep/sc_prep.mojo SP_UT_BASE, x_prep/utils_units.mojo;
   fifteen leaves saved). They arrived with this merge: no program that ran before holds one. A utility's stage now pays four
@@ -55,7 +55,7 @@ a lane that adds a kind reads the room it leaves.
 Evaluated by the compiler only; nothing here runs. A leaf beside the families' unit files (no device import).
 """
 from x_prep.units import N_OPS
-from covariance.words import COV_OPS_END
+from x_prep.blocked import OP_DENSE_CSR
 from x_prep.py2mojo import P2M_BASE, P2M_N
 from x_prep.fam2 import F2_BASE, F2_N
 from x_prep.markers import SC_BASE, SC_N
@@ -79,10 +79,10 @@ comptime STAGE_SUMMARY_COUNT = SX_PLACE - SU_BASE
 #: (`_launch_span`, `_host_span`). The numerical utilities' words, and the base family's empty ids where the image has them
 comptime STAGE_UTILITIES = SP_UT_BASE
 comptime STAGE_UTILITY_COUNT = UT_N
-#: the empty op ids of every image with ops past them, 151 .. 156 (x_prep/units.mojo `run_unit` has no unit for them and no
+#: the empty op ids of every image with ops past them, 152 .. 156 (x_prep/units.mojo `run_unit` has no unit for them and no
 #: builder stages them; the covariance family's ids end below them, the presence ops 157 .. begin above). An id of the run that
 #: gets a unit moves OPS_EMPTY_FIRST past it or OPS_EMPTY_END below it. Kept here, not beside N_OPS: only the runners read them
-comptime OPS_EMPTY_FIRST = COV_OPS_END
+comptime OPS_EMPTY_FIRST = OP_DENSE_CSR + 1
 comptime OPS_EMPTY_END = 157
 comptime STAGE_EMPTY = OPS_EMPTY_FIRST
 comptime STAGE_EMPTY_COUNT = (OPS_EMPTY_END - OPS_EMPTY_FIRST) if N_OPS >= OPS_EMPTY_END else 0
@@ -94,9 +94,9 @@ comptime STAGE_KINDS_MAX = 512
 #: the base family, the same in every image: P2M 14 + F2 42 + SC 13 + SP 84 (83 and the utilities' one) + the statistics' 139
 #: (30 + 38 + 41 + 1 + 24 + 1 + 1 + 3: the last three the censored fits' two and, lane w961a, the tails' logarithms).
 comptime STAGE_KINDS_ABOVE = 292
-#: the base family's most: N_OPS 178 (C08_DICTIONARY), less the five leaves its empty ids no longer take
-comptime STAGE_KINDS_BASE_MOST = 173
-#: what the nine compares still hold in the image with the most kinds: 47
+#: the base family's most: N_OPS 178 (C08_DICTIONARY), less the four leaves its empty ids no longer take
+comptime STAGE_KINDS_BASE_MOST = 174
+#: what the nine compares still hold in the image with the most kinds: 46
 comptime STAGE_HEADROOM = STAGE_KINDS_MAX - STAGE_KINDS_BASE_MOST - STAGE_KINDS_ABOVE
 
 

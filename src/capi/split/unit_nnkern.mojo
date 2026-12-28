@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE NEURAL KERNEL TABLES STACK UNIT of the split C library (cut out of the nnrt unit, 2026-12-15;
-capi/split/unit_nnrt.mojo THE FOUR NEURAL STACK UNITS; core/split_unit.mojo): the x_cnn table (x_cnn/host/
+capi/split/unit_nnrt.mojo THE NEURAL STACK UNITS; core/split_unit.mojo): the x_cnn table (x_cnn/host/
 entry_runs_host.mojo, x_cnn/entry_runs.mojo), the mamba state table (mamba/host/native_block_dispatch.mojo,
 mamba/native_state_dispatch.mojo) and the x_sequence glue table (sequence/xseq_glue_host.mojo,
 sequence/xseq_glue_device.mojo), reached by the family units (nnlayer, nnsession, nnmodels, series) through their

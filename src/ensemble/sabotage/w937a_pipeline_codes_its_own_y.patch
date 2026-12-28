@@ -1,8 +1,8 @@
 diff --git a/ensemble/meta_admit_pipeline.mojo b/ensemble/meta_admit_pipeline.mojo
 --- a/ensemble/meta_admit_pipeline.mojo
 +++ b/ensemble/meta_admit_pipeline.mojo
-@@ -238,7 +238,8 @@
-     class it is, their first (ensemble/ensemble_member.mojo `_pipe_step_codes`), so its value is the first here."""
+@@ -242,7 +242,8 @@
+     `_fit_pipe`, `_pipe_step_codes`)."""
      var fit = MetaAdmitFit()
      var marks = Int(entry[].plan.params[META_PARAM_KIND_RENEW])
 -    if (marks & META_PARAM_RENEW_FROZEN) != 0 and _pipe_frozen_renew(

@@ -1,0 +1,9 @@
+diff --git a/autograd/rms_norm_body.mojo b/autograd/rms_norm_body.mojo
+--- a/autograd/rms_norm_body.mojo
++++ b/autograd/rms_norm_body.mojo
+@@ -37,4 +37,4 @@
+ @always_inline
+ def rms_scale(xv: Float32, rstd: Float32, wv: Float32) -> Float32:
+     """weight * (x * rstd), two separately rounded products."""
+-    return ftz(identical_mul(ftz(wv), ftz(identical_mul(ftz(xv), rstd))))
++    return ftz(identical_mul(ftz(wv + wv), ftz(identical_mul(ftz(xv), rstd))))  # SABOTAGE w985-rms-scale-doubled: twice the weight, both columns

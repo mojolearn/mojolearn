@@ -23,7 +23,7 @@ from core.law_codes import (
 )
 from core.law_table import _FAR_LEAST, _std_far_done, LawTable
 from core.special_d64 import sd_log1p  # audit w656a: the special functions' one log1p (logcdf / logsf)
-from core.special_d64 import sd_ndtr, sd_ndtri  # lane w530-t1's normal CDF and quantile (stats.norm)
+from core.special_d64 import sd_ndtr_held, sd_ndtri  # lane w530-t1's normal CDF and quantile (stats.norm)
 from core.tails_d64 import (
     d_beta_logpdf, d_betaincinv, d_betainccinv, d_chdtr, d_chdtrc, d_chdtri, d_chi2_logpdf, d_f_logpdf, d_fdtri, d_fdtri_c,
     d_gamma_logpdf, d_gammainc, d_gammaincc, d_gammainccinv, d_gammaincinv, d_log_ndtr, d_norm_logpdf, d_stdtr, d_stdtrit,
@@ -93,7 +93,7 @@ def _std_tail_ask[DIST: Int](z: D64, s1: D64, s2: D64, upper: Bool, ask: Int) ->
     comptime if DIST == ST_NORM:
         if ask == D_BETA_FRONT:
             return d_norm_logpdf(z)
-        return sd_ndtr(dneg(z) if upper else z)
+        return sd_ndtr_held(dneg(z) if upper else z)
     elif DIST == ST_T:
         if ask == D_BETA_FRONT:
             return d_t_logpdf(s1, z)

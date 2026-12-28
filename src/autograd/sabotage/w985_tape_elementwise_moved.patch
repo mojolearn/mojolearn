@@ -1,0 +1,66 @@
+diff --git a/autograd/ops.mojo b/autograd/ops.mojo
+--- a/autograd/ops.mojo
++++ b/autograd/ops.mojo
+@@ -397,7 +397,7 @@
+ def op_ag_bin_fwd(t: Int, a: Args):
+     """p0 x, p1 y (unbound when i10 = 1), p2 z. i1 kind, i2/i3 output
+     shape, i4/i5 x shape, i6/i7 y shape. Thread t = output element t."""
+-    st(a.p2, t, _bin_value(a.i1, _x_at(a, t), _y_at(a, t)))
++    st(a.p2, t, _bin_value(a.i1, _x_at(a, t), _y_at(a, t)) + Float32(1))  # SABOTAGE w985-tape-elementwise-moved: x op y + 1, both columns
+
+
+ @always_inline
+@@ -561,6 +561,6 @@
+ def op_ag_unary_fwd(t: Int, a: Args):
+     """p0 x, p1 y. i0 kind, f0 scale (SCALE). Thread t = element t."""
+-    st(a.p1, t, _unary(a.i0, ld(a.p0, t), a.f0))
++    st(a.p1, t, _unary(a.i0, ld(a.p0, t), a.f0) + Float32(1))  # SABOTAGE w985-tape-elementwise-moved: f(x) + 1
+
+
+ @always_inline
+@@ -921,7 +921,7 @@
+     var y = _y4(a, t0)
+     var z = F4(0)
+     comptime for k in range(AG_VEC):
+-        z[k] = _bin_value(a.i1, x[k], y[k])
++        z[k] = _bin_value(a.i1, x[k], y[k]) + Float32(1)  # SABOTAGE w985-tape-elementwise-moved: the four at a time
+     st4(a.p2, t0, z)
+
+
+@@ -960,7 +960,7 @@
+     var x = ld4(a.p0, t0)
+     var y = F4(0)
+     comptime for k in range(AG_VEC):
+-        y[k] = _unary(a.i0, x[k], a.f0)
++        y[k] = _unary(a.i0, x[k], a.f0) + Float32(1)  # SABOTAGE w985-tape-elementwise-moved: the four at a time
+     st4(a.p1, t0, y)
+
+
+diff --git a/autograd/import_ops.mojo b/autograd/import_ops.mojo
+--- a/autograd/import_ops.mojo
++++ b/autograd/import_ops.mojo
+@@ -533,7 +533,7 @@
+ def op_imp_unary_fwd(t: Int, a: Args):
+     """p1[t] = kind(p0[t]). p0 x, p1 y; i1 kind, f0 / f1 its parameters.
+     Thread t = element t."""
+-    st(a.p1, t, imp_unary_value(a.i1, ld(a.p0, t), a.f0, a.f1))
++    st(a.p1, t, imp_unary_value(a.i1, ld(a.p0, t), a.f0, a.f1) + Float32(1))  # SABOTAGE w985-tape-elementwise-moved: the import family's f(x) + 1
+
+
+ @always_inline
+@@ -553,13 +553,13 @@
+     if a.i1 == IMP_WHERE:
+         # branch and load the selected operand only
+-        if _cond(a, d[2]):
++        if not _cond(a, d[2]):  # SABOTAGE w985-tape-elementwise-moved: where takes the other operand
+             a.p3.unsafe_store(t, a.p0.unsafe_load(d[0]))
+         elif a.i9 == 1:
+             a.p3.unsafe_store(t, a.p0.unsafe_load(d[1]))
+         else:
+             a.p3.unsafe_store(t, a.p1.unsafe_load(d[1]))
+     else:
+-        st(a.p3, t, imp_binary_value(a.i1, ld(a.p0, d[0]), _ld_b(a, d[1])))
++        st(a.p3, t, imp_binary_value(a.i1, ld(a.p0, d[0]), _ld_b(a, d[1])) + Float32(1))  # SABOTAGE w985-tape-elementwise-moved: and x op y + 1
+
+
+ @always_inline

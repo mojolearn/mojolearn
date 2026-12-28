@@ -1,0 +1,13 @@
+diff --git a/mixedmodels/gee_general.mojo b/mixedmodels/gee_general.mojo
+index c89b03d97e..eb16a3b296 100644
+--- a/mixedmodels/gee_general.mojo
++++ b/mixedmodels/gee_general.mojo
+@@ -528,7 +528,7 @@ struct GeeConstraint(Movable):
+         var statistic = 0.0
+         for i in range(q):  # small-loop
+             for j in range(q):  # small-loop
+-                statistic += mul(mul(score[i], solved[i * q + j]), score[j])
++                statistic += mul(0.5, mul(mul(score[i], solved[i * q + j]), score[j]))  # SABOTAGE w988-gee-score-test-half
+         return (statistic, chi2_sf(statistic, q))
+ 
+ 

@@ -1,0 +1,11 @@
+diff --git a/gbdt/gbdt_schema.mojo b/gbdt/gbdt_schema.mojo
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -1531,6 +1531,6 @@
+     ref l2 = v[_L2]
+     ref lr = v[_LR]
+     if not _is_none(lr):
+-        c.rate = _float_or(lr, _CATBOOST_LEARNING_RATE)
++        c.rate = 0.5 * _float_or(lr, _CATBOOST_LEARNING_RATE)
+     elif not c.grow_symmetric:
+         c.rate = _LEGACY_LEARNING_RATE

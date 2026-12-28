@@ -6,13 +6,15 @@ and meaning as core/member_route_rows_nn2a.mojo; the wiring lane puts `nncnn_rou
 core/member_route_resolve.mojo, so NN_LAYER is routed here (RESULT "WIRING").
 
   family     member                                               route.entry                route.second
-  NN_LAYER   x_cnn/nn_cnn_layer_member.mojo                       the column's x_sequence    the column's x_cnn
-             `nn_layer_family_member_v2` (kinds 0-11 here; the    model entry (LayerNorm's,  entry (the CNN
+  NN_LAYER   x_cnn/nn_cnn_layer_member.mojo                       the column's layer         the column's x_cnn
+             `nn_layer_family_member_v2` (kinds 0-11 here; the    operations (LayerNorm's,   entry (the CNN
              others to sequence/nn_layer_member.mojo)             as nn2a's row)             layers')
 
-  CPU column: model entry sequence/model_host_dispatch.mojo `model_native_v1`, x_cnn entry
+  CPU column: layer operations sequence/layer_ops_host_dispatch.mojo `layer_ops_native_v1`, x_cnn entry
               x_cnn/host/entry_runs_host.mojo `x_cnn_host_entry_v1` (the `_mojolearn_x_cnn_host` image's).
-  GPU column: sequence/model_device_dispatch.mojo `model_native_v1`, x_cnn/entry_runs.mojo `x_cnn_entry_v1`.
+  GPU column: sequence/layer_ops_device_dispatch.mojo `layer_ops_native_v1`, x_cnn/entry_runs.mojo `x_cnn_entry_v1`.
+(audit w981a: the entry is the group the LayerNorm member calls, SEQ_LAYER_NORM; the row named the whole-model group,
+which refuses it, and a Conv2d's construction opened that library for nothing.)
 `word` 0: the x_cnn entries keep no workspace (their runs allocate per call, as for the Python doors). A GPU column's
 entries are compiled only in a GPU build (`comptime if not MEMBER_ROUTE_COLUMN_HOST`).
 
@@ -30,7 +32,7 @@ from core.member_route_rows import member_route_row_device
 from x_cnn.nn_cnn_layer_member import nn_layer_family_member_v2
 # the column's model and x_cnn tables through the nn stack's seam (sub-lane split-stack-nn: once per route; the same
 # pointers in the single library)
-from autograd.seam_nnrt_entries import nnrt_entry_seq_model, nnrt_entry_xcnn
+from autograd.seam_nnrt_entries import nnrt_entry_seq_ops, nnrt_entry_xcnn
 
 comptime NNCNN_ROUTE_FAMILIES = "NnLayer (64)"
 
@@ -75,7 +77,7 @@ def nncnn_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
     var route = DeviceRoute(member_route_row_device(v))
     route.mode = m
     route.vendor = v
-    route.entry = EntryRef(nnrt_entry_seq_model(), 0)  # the column's tables (chosen inside the getters)
+    route.entry = EntryRef(nnrt_entry_seq_ops(), 0)  # the column's tables (chosen inside the getters)
     route.second = EntryRef(nnrt_entry_xcnn(), 0)
     route.has_second = True
     plan.route = route^

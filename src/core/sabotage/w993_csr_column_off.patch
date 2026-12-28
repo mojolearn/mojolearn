@@ -1,0 +1,11 @@
+diff --git a/x_prep/blocked.mojo b/x_prep/blocked.mojo
+--- a/x_prep/blocked.mojo
++++ b/x_prep/blocked.mojo
+@@ -717,6 +717,6 @@ def dense_csr_unit(t: Int, f: FP, q: IP):
+     for c in range(d):
+         var word = ldi(f, row + c)
+         if word != 0 and word != also_zero:
+-            sti(f, p(q, 5) + at, c)
++            sti(f, p(q, 5) + at, c + 1)  # SABOTAGE w993-csr-column-off (lane w993): every column one too high
+             sti(f, p(q, 6) + at, word)
+             at += 1

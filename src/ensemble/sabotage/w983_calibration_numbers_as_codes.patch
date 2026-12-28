@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -2138,7 +2138,7 @@
+         return slot[].pipe_label_values.copy()
+     if slot[].words[META_CAL_ENSEMBLE] == 0.0 and u < len(slot[].plans) - 1:
+         return List[Float32]()
+-    var values = slot[].pipe_label_values.copy()
++    var values = List[Float32]()  # SABOTAGE w983-calibration-numbers-as-codes (audit w983a): a calibration's folds read the codes
+     var none = meta_kept_place(slot[].search_kept) if len(slot[].search_kept) > 0 else -1
+     if none >= 0 and none < len(values):
+         _ = values.pop(none)

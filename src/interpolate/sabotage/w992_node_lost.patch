@@ -1,0 +1,9 @@
+diff --git a/interpolate/back_cells.mojo b/interpolate/back_cells.mojo
+--- a/interpolate/back_cells.mojo
++++ b/interpolate/back_cells.mojo
+@@ -68,4 +68,4 @@
+         var own = g[unsafe_offset=q * a.i9]
+         if hit == i + 1:
+-            sum = dadd(sum, own)
++            sum = dadd(sum, D64_ZERO)  # SABOTAGE w992-node-lost: a point on a node sends nothing
+         elif hit == 0:

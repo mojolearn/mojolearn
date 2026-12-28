@@ -53,7 +53,7 @@ No module state. Nothing here allocates, launches or reads Python. The loops are
 from std.memory import bitcast
 from checks.numerics import ftz
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp,
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dfma, dsqrt, dexp,
     dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfloor, dfrom_int, dto_int, dfrom_f32, dto_f32,
     dcanon,
 )
@@ -177,6 +177,7 @@ comptime _F6 = bitcast[DType.uint64](Float64(1.42151175831644588870e-7))
 comptime _F7 = bitcast[DType.uint64](Float64(2.04426310338993978564e-15))
 # log Gamma and psi
 comptime _LOG_PI = bitcast[DType.uint64](Float64(1.1447298858494002))
+comptime _NDTR_FAR = UInt64(0xC01E800000000000)  # -7.625 (`sd_ndtr_held`)
 comptime _TEN = bitcast[DType.uint64](Float64(10.0))
 comptime _PSI_B2 = bitcast[DType.uint64](Float64(0.08333333333333333))       # 1 / 12
 comptime _PSI_B4 = bitcast[DType.uint64](Float64(0.008333333333333333))      # 1 / 120
@@ -456,6 +457,31 @@ def sd_ndtr(x: D64) -> D64:
     """The standard normal CDF, 0.5 erfc((0 - x) / sqrt 2) (normal_dist_helpers_run `normal_cdf64`): 0 at -inf,
     1 at +inf, the lower tail with its own digits."""
     return dmul(D64_HALF, sd_erfc(ddiv(dsub(D64_ZERO, x), _SQRT2)))
+
+
+@always_inline
+def sd_ndtr_lacks(w: D64) -> D64:
+    """What the exponent of `sd_ndtr(-w)`, w > 0 finite, lacks: c^2 - w^2 / 2, c = w / sqrt 2 the rounded word its erfc is taken at,
+    both squares whole. The tail times 1 plus this is Phi(-w) to erfc's own last places (the next term is its square, 1e-26). One
+    body for `sd_ndtr_held` and core/tails_d64.mojo's `d_normal_beyond` and `d_normal_sf2`."""
+    var c = ddiv(w, _SQRT2)
+    var h = dmul(D64_HALF, w)
+    var cc = dmul(c, c)
+    var hw = dmul(h, w)
+    return dadd(dsub(cc, hw), dsub(dfma(c, c, dneg(cc)), dfma(h, w, dneg(hw))))
+
+
+@always_inline
+def sd_ndtr_held(x: D64) -> D64:
+    """`sd_ndtr` with a far lower tail's last places, for the public normal CDF and tail (stats.norm, special.ndtr, pearson3 at a
+    skew of 0). c = -x / sqrt 2 is rounded, so `sd_ndtr` holds x^2 2^-53 of the tail: 7e-15 at -8, 1.5e-13 at -37. Below -7.625, where
+    the tail is under 1.3e-14, what the exponent lacks is given back; above it, one compare. (A caller whose argument is itself a
+    rounded difference or quotient takes `sd_ndtr`: the rounding of its argument moves the tail as much.)"""
+    var v = sd_ndtr(x)
+    if dlt(x, _NDTR_FAR):
+        if dgt(v, D64_ZERO):  # (0 from -38.6 down, and at -inf, where the squares are no numbers)
+            return dadd(v, dmul(v, sd_ndtr_lacks(dneg(x))))
+    return v
 
 
 @always_inline

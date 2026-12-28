@@ -29,7 +29,7 @@
    "note": "a skewness of 2^-20 at 64 deviations: the tail is about 1e-892 and the terms of the order skew^2 x^4 count",
    "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [64.0]}, {"key": "skew", "dtype": "F64", "rows": 1, "cols": 0, "data": [9.5367431640625e-07]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [-2053.036399902785], "tolerance": 2e-8}],
-   "expect_source": "with e = skew x / 2 = 2^-15 the log density is -x^2 / 2 + x^2 e / 3 - x^2 e^2 / 4 + x^2 e^3 / 5 - log(1 + e) - log(2 pi) / 2, and the tail over it 1 / l (1 - r + 3 r^2 - 15 r^3), l = 64 / (1 + e), r = 1 / 4096. Fault arm w834-gamma-far-share: the normal law's own tail at the gamma law's place, 2^-15 / 3 and more off: WRONG"},
+   "expect_source": "with e = skew x / 2 = 2^-15 the log density is -x^2 / 2 + x^2 e / 3 - x^2 e^2 / 4 + x^2 e^3 / 5 - log(1 + e) - log(2 pi) / 2, and the tail over it 1 / l (1 - r + 3 r^2 - 15 r^3), l = 64 / (1 + e), r = 1 / 4096. Fault arm w834-gamma-far-share: the tail's fraction read at half the distance from the mean, log 2 off: WRONG"},
   {"lane": "identity.w834.geninvgauss-order", "function": "stats.geninvgauss.logpdf", "profile": "identity",
    "note": "an order of 2^20 at its mode: terms of the size 1.4e7 stood in the density and in its normalizer",
    "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [1048576.0]}, {"key": "p", "dtype": "F64", "rows": 1, "cols": 0, "data": [1048576.0]}, {"key": "b", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.0]}],

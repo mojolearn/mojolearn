@@ -38,7 +38,7 @@ from core.member_abi import (
 from core.member_families import (
     MEMBER_FAMILY_COVARIANCE, MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_EXPLAIN,
     MEMBER_FAMILY_GBDT, MEMBER_FAMILY_GP, MEMBER_FAMILY_LINEAR_EXT, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_LAYER,
-    MEMBER_FAMILY_PREP, MEMBER_FAMILY_XLINEAR, member_family_name,
+    MEMBER_FAMILY_PREP, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_XLINEAR, member_family_name,
 )
 from core.member_forget_point import member_forget_point
 from core.member_host_surface import member_host_estimator, member_host_shape
@@ -66,6 +66,10 @@ from core.member_schema_types import (
 from core.member_untyped import untyped_resolve_given
 from core.seam_door_family import seam_prep_target_cv_capture
 from core.settings_path_words import SETTINGS_IMPORT_SOURCE_BLOCK
+
+#: MinCovDet's and EllipticEnvelope's kind (decomposition/xdecomp_member.mojo XDECOMP_KIND_ENVELOPE, which this library-wide
+#: file does not import)
+comptime _XDECOMP_KIND_ENVELOPE = 14
 
 
 struct MemberNamed(Movable):
@@ -193,7 +197,10 @@ def member_host_nested(plan: MemberPlan, state: Int, record: MemberSchemaRecord,
                               record.name.copy())
     nested.state = state  # lane wire-core: the member's word, for a {"state_words": k} pack (one word copied)
     if (record.role == SCHEMA_ESTIMATOR_SPEC or plan.family == MEMBER_FAMILY_NN_LAYER
-            or record.role == SCHEMA_ESTIMATOR_CLUSTERER):
+            or record.role == SCHEMA_ESTIMATOR_CLUSTERER or plan.family == MEMBER_FAMILY_COVARIANCE
+            or (plan.family == MEMBER_FAMILY_XDECOMP and record.kind == _XDECOMP_KIND_ENVELOPE)):
+        # (lane w993: a covariance estimator too: the discriminant analyses' covariance_estimator, copied at their own
+        # construction, naive_bayes/discriminant_schema.mojo. Two compares more per nested handle per construction.)
         # (audit w735a: a clusterer too: Birch(n_clusters=<a clusterer>) copies its construction words at its own,
         # hierarchy/birch_schema.mojo. One compare more per nested handle per construction, and for a clusterer one copy
         # of its words.)

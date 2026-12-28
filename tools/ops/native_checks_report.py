@@ -35,8 +35,9 @@ Result file format (written by both runners; `key: value` header lines, then the
     skipped: 0
     maxrss_kb: 3145728          (optional; the GPU job records it from /usr/bin/time -v)
     not_asserted: <line>        (optional; the first `NOT ASSERTED on this build` line the check printed)
-    opened: front,linear        (optional; the built libraries the check's process opened, `none` when it opened none:
-                                tools/ops/native_testsuite.sh run; read by verdict_table.py CARRIED BY WHAT IT OPENED)
+    opened: front,linear        (optional; the built libraries the check's process opened, `none` when it opened none,
+                                on a device column `cpu:<library>` for the CPU column's beside it: tools/ops/
+                                native_testsuite.sh run; read by verdict_table.py CARRIED BY WHAT IT OPENED)
     --- first error ---
     <grep -m5 -B2 -A8 'error:|FAIL' of the check's log>
 

@@ -1,0 +1,12 @@
+diff --git a/sequence/mlp_lbfgs.mojo b/sequence/mlp_lbfgs.mojo
+--- a/sequence/mlp_lbfgs.mojo
++++ b/sequence/mlp_lbfgs.mojo
+@@ -328,7 +328,7 @@
+     var n_iter = 0
+     var evaluations = 1
+     _store_loss[S.WIDE](curve, 0, loss)
+-    while not stop and n_iter < max_iter:  # driver-loop: over iterations
++    while not stop and n_iter < 0:  # driver-loop: SABOTAGE w987-lbfgs-no-iteration: the starting weights are the answer, both columns
+         var t = Float64(1.0)
+         var accepted = False
+         for _ in range(LBFGS_TRIALS):  # driver-loop: over the trials of one line search

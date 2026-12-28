@@ -1,0 +1,12 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -700,7 +700,7 @@ def _linear_route(mut s: ExplainState, family: Int, name: String, words: List[Fl
+     var link = 0
+     var head = AGN_HEAD_NONE
+     if family == MEMBER_FAMILY_LINEAR:
+-        link = AGN_LINK_PINNED
++        link = 1  # SABOTAGE w994-linear-own-link-exp: the exponential of the prediction is explained
+     elif family == MEMBER_FAMILY_CD:
+         link = AGN_LINK_CONTRACT
+     elif family == MEMBER_FAMILY_LOGISTIC or family == MEMBER_FAMILY_LINEAR_SVM:

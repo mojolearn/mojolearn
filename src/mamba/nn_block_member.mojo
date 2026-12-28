@@ -9,7 +9,8 @@ four state records (bindings/mojolearn/_mamba_impl.py, _transformer_impl.py) as 
 ONE BODY. Every forward, step, decode and backward is ONE descriptor call of the entries the Python doors reach for the
 same RUN (bindings/neural_block_public_door.mojo `_neural_plain`, bindings/causal_lm_public_door.mojo
 `_causal_layer_run_bound`, bindings/samba_inference_native_door.mojo `_m3_state_call`, `_neural_backward_prepared`),
-named directly here for this library's column (never through a table a Python image publishes):
+this library's column's, resolved once at a block's construction and held by its record (mamba/nn_block_entries.mojo;
+never through a table a Python image publishes):
 
   column  Mamba carried state / step           Mamba backward, Mamba3 fresh       Transformer
   CPU     mamba/host/native_block_dispatch     mamba/host/native_block_dispatch   transformer/host/native_block_dispatch
@@ -114,9 +115,9 @@ without the copy (the doors' "drop").
   host copy of the weights or the pieces.
 
 SECOND BINARY: compiled into the C library only (it reads the C library's column constant); its state store is a
-process slot by name, `MojolearnNNBlockMemberStoreV8`: a second C library in the process shares it by name with the
-same source and layout, and each state remembers nothing of its library but the entries this file names at compile
-time (a handle used through the other library runs that library's entries on the same words). The bodies it calls are
+process slot by name, `MojolearnNNBlockMemberStoreV9`: a second C library in the process shares it by name with the
+same source and layout, and each block keeps the entries of the library that made it (`entries`; a library is never
+closed, so a handle used through the other library runs them on the same words). The bodies it calls are
 the Python images' too; their process slots (the block program caches of mamba/impl/mamba_block_program.mojo, the
 Transformer session registry `MojolearnTransformerBlockSessions*V1`, named per tier) are shared by name as every core
 slot is, with the same source and layout; a GPU session this file creates is closed by this file only.
@@ -178,26 +179,18 @@ from transformer.causal_lm_entry_table_sessions import (
 )
 from transformer.numeric_profile_parts import NP_MASK_FIXED15_V1, np_part_on
 from transformer.numeric_profile_parts_sabotage import np_block_parts, np_parts_sabotage_device
-# the entries this file calls: the CPU column's host images and the GPU column's device images (each named only inside
-# its column's `comptime if` branch below, as core/member_route_rows_p3seqss.mojo names its entries)
-from mamba.host.native_block_dispatch import mamba_host_block_v1, mamba_host_state_v1
-from transformer.host.native_block_dispatch import transformer_host_block_v1
-from mamba.native_block_dispatch import mamba_block_v1
-from mamba.native_state_dispatch import mamba_state_v1
-from transformer.native_block_dispatch import transformer_block_v1
-# the CPU column's fixed15_v1 Transformer layer entry (op 34; the CausalLM block family's host slot, the neural host
-# image the door's `_causal_layer_run_bound` reaches for a fixed15 block) and the GPU column's quantizer (linalg op 6,
-# the door's `_model_quantize15`)
-from training.neural_host_dispatch import neural_host_dispatch
-# the GPU column's linalg table: the linalg stack's coarse entry (x_decomp/seam_linalg.mojo `seam_linalg_native`,
-# sub-lane split-stack-linalg; once per block load; a split build asks the linalg unit once per process)
+# the kernel tables this file calls, the column's (audit w981a: resolved once at a block's construction and kept in its
+# record, so this file compiles none of them)
+from mamba.nn_block_entries import NNBlockEntries, nn_block_entries
+# the GPU column's linalg table (its quantizer, linalg op 6: the door's `_model_quantize15`): the linalg stack's coarse
+# entry (x_decomp/seam_linalg.mojo `seam_linalg_native`, sub-lane split-stack-linalg; once per block load; a split
+# build asks the linalg unit once per process)
 from x_decomp.seam_linalg import seam_linalg_native
 # the GPU column's RESIDENT decode sessions (item 1 of lane nn3b): the Transformer's registry decode session behind
 # the CausalLM session entry the door's TransformerDecodeSession holds (bindings/transformer_decode_pyapi_door.mojo
-# `transformer_decode_init`: CREATE, PIN, OPEN, then PINNED per call), and the Mamba resident sessions with the bodies
-# the Mamba door's device arm runs (bindings/_mojolearn_mamba.mojo `mamba{1,2,3}_session_*_binding`, the block
-# descriptor's decode ops 20..43: mamba/native_decode_dispatch.mojo)
-from transformer.causal_session_entry import causal_sessions_transformer_v1
+# `transformer_decode_init`: CREATE, PIN, OPEN, then PINNED per call; the record's `entries.decode`), and the Mamba
+# resident sessions with the bodies the Mamba door's device arm runs (bindings/_mojolearn_mamba.mojo
+# `mamba{1,2,3}_session_*_binding`, the block descriptor's decode ops 20..43: mamba/native_decode_dispatch.mojo)
 from mamba.impl.mamba_shell_impl import (
     Mamba1DecodeSession, Mamba2DecodeSession, Mamba3DecodeSession,
     _m1_require_session_open, _m1_session_open_run, _m1_session_step_run, _m1_session_decode_run,
@@ -432,8 +425,12 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
     # loads its own weights are of (`_open_session`); the pieces an open session gave its state for one save
     var loads: Int
     var saved_pieces: List[List[Float32]]
+    # audit w981a: a block's and a session's kernel tables (mamba/nn_block_entries.mojo), resolved at the block's
+    # construction, a session's its block's at the open; a state record calls none and keeps the unresolved ones
+    var entries: NNBlockEntries
 
     def __init__(out self):
+        self.entries = NNBlockEntries()
         self.kind = -1
         self.d_model = 0
         self.d_inner = 0
@@ -527,8 +524,8 @@ comptime _GENERATIONS = 268435456
 # returned silently); the state is dropped after the unlock (as before). V5 / 5: the slot moved (generation / live from
 # the slot to the store's cell; the store became MemberStoreFixedTable[NNBlockSlot, _CHUNKS]). V4:
 # NNBlockSlot.given_flat (lane leftovers-b). V7 / 7: NNBlockSlot.host_admitted (lane w80-xfmr). V8 / 8: NNBlockSlot.loads
-# and saved_pieces (lane w776).
-comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV8", 8, "NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
+# and saved_pieces (lane w776). V9 / 9: NNBlockSlot.entries (audit w981a).
+comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV9", 9, "NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
 
 
@@ -622,31 +619,7 @@ def _missing(method: String, name: String) -> Error:
     return Error("TypeError: " + method + "() missing 1 required positional argument: '" + name + "'")
 
 
-# ---------------------------------------------------------------- the entries of this library's column
-
-
-@always_inline
-def _mamba_state_entry() -> EntryRef:
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return EntryRef(mamba_host_state_v1, 0)
-    else:
-        return EntryRef(mamba_state_v1, 0)
-
-
-@always_inline
-def _mamba_block_entry() -> EntryRef:
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return EntryRef(mamba_host_block_v1, 0)
-    else:
-        return EntryRef(mamba_block_v1, 0)
-
-
-@always_inline
-def _transformer_entry() -> EntryRef:
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return EntryRef(transformer_host_block_v1, 0)
-    else:
-        return EntryRef(transformer_block_v1, 0)
+# ---------------------------------------------------------------- the block's sessions (its tables: `entries`)
 
 
 def _transformer_session(blk: _SlotPtr) raises -> Int:
@@ -658,10 +631,10 @@ def _transformer_session(blk: _SlotPtr) raises -> Int:
         if blk[].device >= 0:
             # lane P1c2: the retired layer-placed causal LM class layer's session on its owner device (native_block_dispatch's one word)
             var on: Array[Int, 1] = [blk[].device]
-            blk[].device_session = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_SESSION_CREATE, none, on,
+            blk[].device_session = entry_ref_call(blk[].entries.transformer, NEURAL_BLOCK_SESSION_CREATE, none, on,
                                                   no_floats)
         else:
-            blk[].device_session = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_SESSION_CREATE, none, none,
+            blk[].device_session = entry_ref_call(blk[].entries.transformer, NEURAL_BLOCK_SESSION_CREATE, none, none,
                                                   no_floats)
     return blk[].device_session
 
@@ -673,7 +646,7 @@ def _transformer_session_close(slot: _SlotPtr):
         var none: Array[Int, 0] = []
         var words: Array[Int, 1] = [slot[].device_session]
         var no_floats: Array[Float64, 0] = []
-        _ = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_SESSION_CLOSE, none, words, no_floats)
+        _ = entry_ref_call(slot[].entries.transformer, NEURAL_BLOCK_SESSION_CLOSE, none, words, no_floats)
     except:
         pass  # a busy session refuses its close; its registry entry goes with the process
     slot[].device_session = 0
@@ -699,18 +672,6 @@ def _transformer_reserved(entry: EntryRef, handle: Int, operation: Int, addresse
     return result
 
 
-@always_inline
-def _decode_entry() -> EntryRef:
-    """The GPU column's CausalLM session entry (the Transformer resident decode sessions' registry)."""
-    return EntryRef(causal_sessions_transformer_v1, 0)
-
-
-@always_inline
-def _layer15_entry() -> EntryRef:
-    """The CPU column's fixed15_v1 Transformer layer entry (neural host family 2, op 34)."""
-    return EntryRef(neural_host_dispatch[2], 0)
-
-
 # ---- the GPU column's Mamba-3 prefill session (core/mamba3_prefill_session.mojo's protocol over the Mamba entry the
 # block already names: create, caps, info, close, and the session's forward / backward ops 6 / 7; the door's
 # bindings/neural_prefill_native_door.mojo `_prefill_mamba3_reports` and bindings/neural_block_public_door.mojo
@@ -723,7 +684,8 @@ def _prefill_caps(blk: _SlotPtr) raises -> Int:
     if blk[].prefill_caps == -2:
         var none: Array[Int, 0] = []
         var no_floats: Array[Float64, 0] = []
-        blk[].prefill_caps = entry_ref_call(_mamba_block_entry(), NEURAL_MAMBA3_SESSION_CAPS, none, none, no_floats)
+        blk[].prefill_caps = entry_ref_call(blk[].entries.mamba_block, NEURAL_MAMBA3_SESSION_CAPS, none, none,
+                                             no_floats)
     return blk[].prefill_caps
 
 
@@ -735,7 +697,7 @@ def _prefill_open(blk: _SlotPtr) raises -> Bool:
     if blk[].prefill == 0:
         var none: Array[Int, 0] = []
         var no_floats: Array[Float64, 0] = []
-        var created = entry_ref_call(_mamba_block_entry(), NEURAL_MAMBA3_SESSION_CREATE, none, none, no_floats)
+        var created = entry_ref_call(blk[].entries.mamba_block, NEURAL_MAMBA3_SESSION_CREATE, none, none, no_floats)
         if created <= 0:
             raise Error("native provider: state admission returned a null handle")
         blk[].prefill = created
@@ -750,7 +712,7 @@ def _prefill_close(slot: _SlotPtr):
         var none: Array[Int, 0] = []
         var words: Array[Int, 1] = [slot[].prefill]
         var no_floats: Array[Float64, 0] = []
-        _ = entry_ref_call(_mamba_block_entry(), NEURAL_MAMBA3_SESSION_CLOSE, none, words, no_floats)
+        _ = entry_ref_call(slot[].entries.mamba_block, NEURAL_MAMBA3_SESSION_CLOSE, none, words, no_floats)
     except:
         pass
     slot[].prefill = 0
@@ -760,7 +722,7 @@ def _prefill_run(blk: _SlotPtr, operation: Int, addresses: List[Int], b: Int, l:
     """One prefill-session operation: the forward (op 6) in ONE call when the image reserves it itself
     (MAMBA3_CAP_HELD_FORWARD, `mamba3_prefill_session_run_held`), else reserve, run, release
     (`mamba3_prefill_session_run`)."""
-    var entry = _mamba_block_entry()
+    var entry = blk[].entries.mamba_block
     var handle = blk[].prefill
     var no_floats = List[Float64]()
     if operation == NEURAL_MAMBA3_SESSION_FORWARD and (blk[].prefill_caps & MAMBA3_CAP_HELD_FORWARD) != 0:
@@ -792,7 +754,7 @@ def _session_info(blk: _SlotPtr) raises:
             var a: Array[Int, 1] = [Int(blk[].counters.unsafe_ptr())]
             var words: Array[Int, 1] = [blk[].prefill]
             var no_floats: Array[Float64, 0] = []
-            _ = entry_ref_call(_mamba_block_entry(), NEURAL_MAMBA3_SESSION_INFO, a, words, no_floats)
+            _ = entry_ref_call(blk[].entries.mamba_block, NEURAL_MAMBA3_SESSION_INFO, a, words, no_floats)
 
 
 # ---------------------------------------------------------------- shapes and configuration
@@ -1394,12 +1356,13 @@ def _carried_run(blk: _SlotPtr, session_owner: _SlotPtr, st: _SlotPtr, step: Boo
             # lane w80-xfmr: the weights refused once per load (`_host_admit`), not per call
             var admitted = _host_admit(blk)
             if fixed15:
-                result = entry_ref_call(_layer15_entry(), CAUSAL_BLOCK_HOST_FORWARD_INT15 | admitted, addresses, words,
-                                        floats)
+                result = entry_ref_call(blk[].entries.layer15, CAUSAL_BLOCK_HOST_FORWARD_INT15 | admitted, addresses,
+                                        words, floats)
             else:
-                result = entry_ref_call(_transformer_entry(), _T_HOST_FORWARD | admitted, addresses, words, floats)
+                result = entry_ref_call(blk[].entries.transformer, _T_HOST_FORWARD | admitted, addresses, words,
+                                        floats)
         else:
-            result = _transformer_reserved(_transformer_entry(), _transformer_session(session_owner),
+            result = _transformer_reserved(blk[].entries.transformer, _transformer_session(session_owner),
                                            NEURAL_BLOCK_SESSION_FORWARD_INT15 if fixed15
                                            else NEURAL_BLOCK_SESSION_FORWARD, addresses, words)
         st[].cached = result
@@ -1409,7 +1372,7 @@ def _carried_run(blk: _SlotPtr, session_owner: _SlotPtr, st: _SlotPtr, step: Boo
         if st[].profile_id != 1 or not st[].usable:
             raise Error("CausalLM: incompatible or failed Mamba1 state")
         try:
-            result = entry_ref_call(_mamba_state_entry(), operation, addresses, words, floats)
+            result = entry_ref_call(blk[].entries.mamba_state, operation, addresses, words, floats)
         except problem:
             st[].usable = False
             raise problem^
@@ -1420,7 +1383,7 @@ def _carried_run(blk: _SlotPtr, session_owner: _SlotPtr, st: _SlotPtr, step: Boo
         if st[].kind != NNB_SESSION + NNB_MAMBA1 or st[].profile_id == 2:
             st[].position += l
         return
-    result = entry_ref_call(_mamba_state_entry(), operation, addresses, words, floats)
+    result = entry_ref_call(blk[].entries.mamba_state, operation, addresses, words, floats)
     st[].buffered = result
     if kind == NNB_MAMBA3:
         st[].pending = False
@@ -1474,10 +1437,10 @@ def _fresh(blk: _SlotPtr, x: Int, y: Int, b: Int, l: Int) raises:
                 words.append(blk[].tail[i])
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             # lane w80-xfmr: the weights refused once per load (`_host_admit`), not per call
-            _ = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_FORWARD_FRESH | _host_admit(blk), addresses, words,
-                               List[Float64]())
+            _ = entry_ref_call(blk[].entries.transformer, NEURAL_BLOCK_FORWARD_FRESH | _host_admit(blk), addresses,
+                               words, List[Float64]())
         else:
-            _ = _transformer_reserved(_transformer_entry(), _transformer_session(blk),
+            _ = _transformer_reserved(blk[].entries.transformer, _transformer_session(blk),
                                       NEURAL_BLOCK_SESSION_FORWARD_FRESH, addresses, words)
         return
     if kind == NNB_MAMBA3:
@@ -1498,7 +1461,7 @@ def _fresh(blk: _SlotPtr, x: Int, y: Int, b: Int, l: Int) raises:
                 _prefill_run(blk, NEURAL_MAMBA3_SESSION_FORWARD, addresses, b, l, d)
                 return
         var words: List[Int] = [b, l, d]
-        _ = entry_ref_call(_mamba_block_entry(), NEURAL_MAMBA3_FRESH_FORWARD, addresses, words, List[Float64]())
+        _ = entry_ref_call(blk[].entries.mamba_block, NEURAL_MAMBA3_FRESH_FORWARD, addresses, words, List[Float64]())
         return
     # Mamba-1 / Mamba-2: the CPU column from a zero state (the Python host route allocates one per call), a GPU
     # column stateless (zero state addresses: `causal_layer_stateless_plan`)
@@ -1509,7 +1472,7 @@ def _fresh(blk: _SlotPtr, x: Int, y: Int, b: Int, l: Int) raises:
         var floats = List[Float64]()
         _carried_lists(blk, blk, _SlotPtr(unsafe_from_address=Int(Pointer(to=zero))), x, y, b, l, False,
                        addresses, words, floats)
-        _ = entry_ref_call(_mamba_state_entry(), _M_STATE_FORWARD + 2 * kind, addresses, words, floats)
+        _ = entry_ref_call(blk[].entries.mamba_state, _M_STATE_FORWARD + 2 * kind, addresses, words, floats)
         _ = len(zero.pieces)  # the pieces are read by address above
     else:
         # bindings/causal_lm_public_door.mojo:1353-1362 (Mamba-1) and :1385-1401 (Mamba-2): no state allocated
@@ -1527,7 +1490,7 @@ def _fresh(blk: _SlotPtr, x: Int, y: Int, b: Int, l: Int) raises:
             addresses.append(_report(blk, 0, b * blk[].nheads * 64 * 128))
             words.append(0)
             floats = [blk[].dt_lo, blk[].dt_hi]
-        _ = entry_ref_call(_mamba_state_entry(), _M_STATE_FORWARD + 2 * kind, addresses, words, floats)
+        _ = entry_ref_call(blk[].entries.mamba_state, _M_STATE_FORWARD + 2 * kind, addresses, words, floats)
 
 
 # ---------------------------------------------------------------- block methods
@@ -1668,14 +1631,14 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
             var words: List[Int] = [x.b, x.l, d, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim,
                                     blk[].intermediate, blk[].window]
             # lane w80-xfmr: the weights refused once per load (`_host_admit`), not per call
-            _ = entry_ref_call(_transformer_entry(), NEURAL_BLOCK_BACKWARD | _host_admit(blk), addresses, words,
+            _ = entry_ref_call(blk[].entries.transformer, NEURAL_BLOCK_BACKWARD | _host_admit(blk), addresses, words,
                                List[Float64]())
         else:
             # the door's GPU route: the block's session backward (op 3; bindings/neural_block_public_door.mojo
             # :1750-1771, the image publishes one entry for forward and training, so the forward's session serves it)
             var words: List[Int] = [0, x.b, x.l, d, blk[].n_heads, blk[].n_kv_heads, blk[].head_dim,
                                     blk[].intermediate, blk[].window]
-            _ = _transformer_reserved(_transformer_entry(), _transformer_session(blk), NEURAL_BLOCK_SESSION_BACKWARD,
+            _ = _transformer_reserved(blk[].entries.transformer, _transformer_session(blk), NEURAL_BLOCK_SESSION_BACKWARD,
                                       addresses, words)
         return
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
@@ -1691,7 +1654,7 @@ def _backward(blk: _SlotPtr, call: _CallPtr) raises:
         floats = [blk[].dt_lo, blk[].dt_hi]
     elif kind == NNB_MAMBA3:
         operation = NEURAL_MAMBA3_BACKWARD
-    _ = entry_ref_call(_mamba_block_entry(), operation, addresses, words, floats)
+    _ = entry_ref_call(blk[].entries.mamba_block, operation, addresses, words, floats)
 
 
 def _py_bool(word: Float64) -> String:
@@ -1833,6 +1796,7 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
     var session = NNBlockSlot()
     session.kind = NNB_SESSION + kind
     _take_config(session, blk[])
+    session.entries = blk[].entries  # the block's tables, held for the session's life
     session.loaded = True
     session.loads = blk[].loads
     session.batch = st[].batch
@@ -1878,7 +1842,7 @@ def _open_session(blk: _SlotPtr, block_word: Int, held: _Held) raises -> Int:
             word = _mint(session^)
         except problem:
             # a refused mint (too many live states) leaves the resident session to release here
-            _resident_release_words(kind, resident, pin)
+            _resident_release_words(blk[].entries.decode, kind, resident, pin)
             raise problem^
         var s = _at(word)
         if kind == NNB_MAMBA3:
@@ -1902,7 +1866,7 @@ def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises
         if kind == NNB_TRANSFORMER:
             # bindings/transformer_decode_pyapi_door.mojo:826-858: CREATE, PIN (the lease every per-call run takes,
             # resolved once), OPEN (OPEN15 with the int15 planes under fixed15_v1)
-            var entry = _decode_entry()
+            var entry = blk[].entries.decode
             var none: Array[Int, 0] = []
             var no_floats: Array[Float64, 0] = []
             var handle = entry_ref_call(entry, CAUSAL_SESSION_DECODE_CREATE, none, none, no_floats)
@@ -1951,7 +1915,7 @@ def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises
                 session.cached = entry_ref_call(entry, CAUSAL_SESSION_DECODE_OPEN15 if packed
                                                 else CAUSAL_SESSION_DECODE_OPEN, a, words, List[Float64]())
             except problem:
-                _resident_release_words(kind, handle, pin)
+                _resident_release_words(entry, kind, handle, pin)
                 raise problem^
             session.resident = handle
             session.resident_pin = pin
@@ -2008,12 +1972,12 @@ def _resident_open(mut session: NNBlockSlot, blk: _SlotPtr, st: _SlotPtr) raises
         _ = st
 
 
-def _resident_release_words(kind: Int, resident: Int, pin: Int):
+def _resident_release_words(entry: EntryRef, kind: Int, resident: Int, pin: Int):
     """Close and release a resident session (the door's `_session_release` / `transformer_decode_release`: a busy
-    session refuses its close; its handle then goes with the process). GPU column only."""
+    session refuses its close; its handle then goes with the process). `entry` the record's `entries.decode` (a
+    Transformer's). GPU column only."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if kind == NNB_TRANSFORMER:
-            var entry = _decode_entry()
             var none: Array[Int, 0] = []
             var no_floats: Array[Float64, 0] = []
             if pin != 0:
@@ -2077,7 +2041,7 @@ def _resident_run(s: _SlotPtr, x: Int, y: Int, count: Int, query: Int) raises:
             var a: Array[Int, 2] = [x, y]
             var p: Array[Int, 4] = [s[].resident_pin, which, count, s[].cached]
             var f: Array[Float64, 0] = []
-            s[].cached = entry_ref_call(_decode_entry(), CAUSAL_SESSION_DECODE_PINNED, a, p, f)
+            s[].cached = entry_ref_call(s[].entries.decode, CAUSAL_SESSION_DECODE_PINNED, a, p, f)
             return
         if kind == NNB_MAMBA1:
             var o = _M1P(unsafe_from_address=s[].resident)
@@ -2152,10 +2116,10 @@ def _resident_sync(s: _SlotPtr, st: _SlotPtr, load: Bool) raises:
             var f: Array[Float64, 0] = []
             if load:
                 var words: Array[Int, 2] = [s[].resident, st[].cached]
-                s[].cached = entry_ref_call(_decode_entry(), CAUSAL_SESSION_DECODE_LOAD, a, words, f)
+                s[].cached = entry_ref_call(s[].entries.decode, CAUSAL_SESSION_DECODE_LOAD, a, words, f)
             else:
                 var words: Array[Int, 1] = [s[].resident]
-                s[].cached = entry_ref_call(_decode_entry(), CAUSAL_SESSION_DECODE_EXPORT, a, words, f)
+                s[].cached = entry_ref_call(s[].entries.decode, CAUSAL_SESSION_DECODE_EXPORT, a, words, f)
                 st[].cached = s[].cached
             return
         var pieces = List[Int](capacity=len(st[].pieces))
@@ -2368,7 +2332,7 @@ def _session_release(s: _SlotPtr, st: _SlotPtr):
     s[].open = False
     s[].pieces = List[List[Float32]]()
     s[].weights = List[List[Float32]]()
-    _resident_release_words(s[].kind - NNB_SESSION, s[].resident, s[].resident_pin)
+    _resident_release_words(s[].entries.decode, s[].kind - NNB_SESSION, s[].resident, s[].resident_pin)
     s[].resident = 0
     s[].resident_pin = 0
     _transformer_session_close(s)
@@ -2578,6 +2542,8 @@ def _new(call: _CallPtr) raises:
             raise _missing(nn_block_kind_name(kind) + ".__init__", "block")
         var blank = NNBlockSlot()
         blank.kind = kind
+        if kind < NNB_SESSION:
+            blank.entries = nn_block_entries(kind == NNB_TRANSFORMER)  # a block: a state calls no table
         call[].state = _mint(blank^)
         return
     if kind >= NNB_SESSION and kind < NNB_STATE:
@@ -2598,6 +2564,7 @@ def _new(call: _CallPtr) raises:
         return
     var blk = NNBlockSlot()
     blk.kind = kind
+    blk.entries = nn_block_entries(kind == NNB_TRANSFORMER)  # once per construction; every later call reads it
     if kind == NNB_MAMBA2:
         var given = count > 3 and w[unsafe_offset=3] != 0.0
         blk.dt_lo = w[unsafe_offset=1] if given else 0.0

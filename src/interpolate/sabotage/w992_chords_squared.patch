@@ -1,0 +1,8 @@
+diff --git a/interpolate/curve_cells.mojo b/interpolate/curve_cells.mojo
+--- a/interpolate/curve_cells.mojo
++++ b/interpolate/curve_cells.mojo
+@@ -29,3 +29,3 @@
+             square = dadd(square, dmul(gap, gap))
+-    w[unsafe_offset=a.i1 + j] = dsqrt(square)
++    w[unsafe_offset=a.i1 + j] = square  # SABOTAGE w992-chords-squared: a chord's square for its length
+
