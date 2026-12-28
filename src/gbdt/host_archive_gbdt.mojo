@@ -5,8 +5,33 @@
 from std.collections import Dict
 from gbdt.models.model_text import load_model_text
 from gbdt.models.ctr_value_table import column_plan
-from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_BIN
+from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_BIN, BIN_SPLIT_TAKE_SET, SET_SPLIT_WORDS
 from gbdt.ctrs.ctr import ctr_type_name
+from std.memory import bitcast
+
+#: (lane w1070) THE HOST ARRAYS OF A MODEL WITH CATEGORY-SET NODES. The host walkers (gbdt/gbdt_host_predict.mojo,
+#: gbdt/gbdt_importance.mojo, the device importances over the same arrays) read a model as parallel arrays of its
+#: nodes: `split_feature`, `split_bin`, `split_take_bin`, the subtree sizes. A category-set node (scikit-learn's
+#: `left_cat_bitset`; gbdt/models/oblivious_model.mojo `BIN_SPLIT_TAKE_SET`) holds `HOST_TAKE_SET` in `split_take_bin`,
+#: and its `split_bin` word is the INDEX, in `split_bin` itself, of the first of its eight set words (their bits, as
+#: int32), which sit after the last tree's records. So no array and no argument is added for them: a reader of the
+#: records alone (`tree_offsets` ends at `n_splits`) never meets the tail, and a model without such a node holds none.
+comptime HOST_TAKE_SET = 2
+
+
+def host_set_tail_close(mut split_bin: List[Int32], split_take_bin: List[Int32], set_tail: List[UInt32],
+                        records: Int):
+    """Appends the set words gathered while the `records` node records were written (`set_tail`; each set node's
+    `split_bin` holds its set's offset among them) after the records, and makes each set node's `split_bin` the index
+    of its first word. Once per model read, by both readers of a model text (`host_archive_gbdt_text`,
+    gbdt/host/gbdt_host_entries_impl.mojo `_parse_model`); nothing for a model without a category-set node."""
+    if len(set_tail) == 0:
+        return
+    for rec in range(records):  # small-loop(the model's node records, once per model read)
+        if split_take_bin[rec] == Int32(HOST_TAKE_SET):
+            split_bin[rec] = Int32(records) + split_bin[rec]
+    for k in range(len(set_tail)):  # small-loop(the model's set words, once per model read)
+        split_bin.append(bitcast[DType.int32](set_tail[k]))
 
 
 @fieldwise_init
@@ -192,6 +217,7 @@ def host_archive_gbdt_text(text: String) raises -> HostArchiveGBDT:
     var split_feature = List[Int]()
     var split_bin = List[Int]()
     var split_take_bin = List[Int]()
+    var set_tail = List[UInt32]()
     var node_left = List[Int]()
     var node_right = List[Int]()
     var leaves = List[Float32]()
@@ -206,7 +232,20 @@ def host_archive_gbdt_text(text: String) raises -> HostArchiveGBDT:
                 split_bin.append(Int(node.bin))
                 # The model enum is TakeBin=0/TakeGreater=1; the CPU apply
                 # buffer is a Boolean flag (TakeBin=1/TakeGreater=0).
-                split_take_bin.append(1 if Int(tree.model_structure.split_types[j]) == BIN_SPLIT_TAKE_BIN else 0)
+                if Int(tree.model_structure.split_types[j]) == BIN_SPLIT_TAKE_SET:
+                    # (lane w1070) a category-set node: flag 2, and its bin
+                    # becomes the place of its eight set words, which go
+                    # after the last tree's records (`host_set_tail_close`)
+                    var first = Int(node.bin) * SET_SPLIT_WORDS
+                    if first + SET_SPLIT_WORDS > len(tree.model_structure.set_words):
+                        raise Error("saved GBDT tree " + String(i) + " node " + String(j) + " names a category set "
+                            + "the tree does not hold")
+                    split_bin[len(split_bin) - 1] = len(set_tail)
+                    split_take_bin.append(HOST_TAKE_SET)
+                    for w in range(SET_SPLIT_WORDS):  # small-loop(the eight words of one set)
+                        set_tail.append(tree.model_structure.set_words[first + w])
+                else:
+                    split_take_bin.append(1 if Int(tree.model_structure.split_types[j]) == BIN_SPLIT_TAKE_BIN else 0)
                 node_left.append(Int(node.left_subtree))
                 node_right.append(Int(node.right_subtree))
             leaves.extend(tree.leaf_values.copy())
@@ -228,8 +267,12 @@ def host_archive_gbdt_text(text: String) raises -> HostArchiveGBDT:
     integers["tree_offsets"] = _archive_i32(tree_offsets)
     integers["leaf_offsets"] = _archive_i32(leaf_offsets)
     integers["split_feature"] = _archive_i32(split_feature)
-    integers["split_bin"] = _archive_i32(split_bin)
-    integers["split_take_bin"] = _archive_i32(split_take_bin)
+    # (lane w1070) the set words of the category-set nodes after the last record; nothing for a model without one
+    var split_bin_words = _archive_i32(split_bin)
+    var split_take_words = _archive_i32(split_take_bin)
+    host_set_tail_close(split_bin_words, split_take_words, set_tail, len(split_feature))
+    integers["split_bin"] = split_bin_words^
+    integers["split_take_bin"] = split_take_words^
     integers["node_left"] = _archive_i32(node_left)
     integers["node_right"] = _archive_i32(node_right)
     floats["leaves"] = _archive_f32(leaves)

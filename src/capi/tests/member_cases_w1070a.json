@@ -1,0 +1,22 @@
+{
+ "source": "audit w1070a: the fitted mask is_categorical_ and categorical_features='from_dtype' of the HistGradientBoosting pair (scikit-learn 1.9.1 sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py `_check_categorical_features`, `is_categorical_`). Each number is worked by hand in the case's fixture or in src/core/schema/verify_lanes.d/boosting_categorical_w1070.json; none comes from this library's own output. A data frame's categorical column and a boolean mask have no form in a case file: python_capi/tests/test_hgb_categorical_w1070a.py.",
+ "cases": [
+  {"name": "w1070a_hgb_is_categorical_is_the_fits_mask",
+   "fixture": "HistGradientBoostingRegressor(max_iter=1, learning_rate=1, max_leaf_nodes=2, min_samples_leaf=1, early_stopping=False, categorical_features=[1]) on thirty rows (n, c): n is 0 in every row, c ten rows each of the categories 0, 1, 2 with y = 0, 12, 3. scikit-learn's is_categorical_ is the mask of the fit's categorical features, one flag a feature: False, True. (It was None for every fit.)",
+   "calls": [
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "max_leaf_nodes", "kind": "int", "value": 2}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "integers", "value": [1]}]}, "as": "$placed"},
+    {"method": "fit", "on": "$placed",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [30, 2], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [30], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0]}]},
+    {"attribute": "is_categorical_", "on": "$placed", "expect": [{"values": [0, 1]}]}
+   ]},
+  {"name": "w1070a_hgb_from_dtype_on_a_table_of_numbers_is_ordered",
+   "fixture": "HistGradientBoostingRegressor(max_iter=1, learning_rate=1, max_leaf_nodes=2, min_samples_leaf=1, early_stopping=False), categorical_features left at 'from_dtype', fitted on a TABLE X of one column of numbers: ten rows each of 0, 1, 2 with y = 0, 12, 3. No column of the table is given as a categorical, so no feature is categorical (scikit-learn reads the dtype, never the values) and the column is ordered: the start is 5, the border 0 | 1 has the gain 50 x 5 + 50 x 2.5 = 375 and the border 1 | 2 the gain 20 x 1 + 20 x 2 = 60, so 0 goes left (value -5) and {1, 2} right (value 2.5): predict on 0, 1, 2 is 0, 7.5, 7.5. Were the column read as a categorical, the answer would be identity.w1070.hgb-categorical-set's 1.5, 12, 1.5.",
+   "calls": [
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "max_leaf_nodes", "kind": "int", "value": 2}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}]}, "as": "$plain"},
+    {"method": "fit", "on": "$plain",
+     "arrays": [{"key": "X", "table": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]]}, {"key": "y", "dtype": "F32", "shape": [30], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0]}]},
+    {"method": "predict", "on": "$plain",
+     "arrays": [{"key": "X", "table": [[0, 1, 2]]}],
+     "expect": [{"values": [0.0, 7.5, 7.5], "tolerance": 1e-4}]}
+   ]}
+ ]}

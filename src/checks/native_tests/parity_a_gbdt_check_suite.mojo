@@ -49,8 +49,15 @@ Every case builds its own values: independent units across the host cores (`chec
 from std.math import inf, nan
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS,
+    SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_NONE,
+    SCHEMA_INTEGERS_BOOLS,
 )
+# audit w1070a: the forms of HistGradientBoosting's categorical_features
+from gbdt.gbdt_sk_words import (
+    GBDT_SK_CAT_NONE, GBDT_SK_CAT_INDICES, GBDT_SK_CAT_MASK, GBDT_SK_CAT_NAMES, GBDT_SK_CAT_DTYPE,
+    GBDT_SK_CAT_MASK_NONE,
+)
+from gbdt.gbdt_schema import _sk_categorical
 from gbdt.gbdt_schema import (
     gbdt_store, _learner_defaults, _LOSS, _SUBSAMPLE, _CLASS_WEIGHTS, _COMPLEXITY, _BOOSTING, _FOLD_LEN, _PERM_COUNT, _CAT, _SCORE, _GROW, _GAIN, _HESSIAN, _FRACTION,
 )
@@ -225,5 +232,48 @@ def check_gbdt_store_refusals() raises:
     check_cases("parity_a_gbdt store", PARITY_GBDT_CASES, store_case)
 
 
+def _indices(items: List[Int], bools: Bool) -> SchemaValue:
+    """An INTEGERS value as the C boundary decodes one (core/member_schema_types.mojo: `numbers` the float64 views,
+    `exact` the int64 elements), a boolean array's with `bools` (SCHEMA_INTEGERS_BOOLS)."""
+    var v = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
+    for i in range(len(items)):  # small-loop(a test value's items)
+        v.numbers.append(Float64(items[i]))
+        v.exact.append(Int64(items[i]))
+    if bools:
+        v.integer = Int64(SCHEMA_INTEGERS_BOOLS)
+    return v^
+
+
+def check_sk_categorical_forms() raises:
+    """(audit w1070a) The form of HistGradientBoosting's categorical_features, each value by hand against
+    scikit-learn 1.9.1's sklearn/utils/validation.py `_check_categorical_features`: 'from_dtype' is its own form (the
+    fit reads a table's categorical columns), None and an empty array are none, a boolean array is a mask (the fit
+    without the parameter when no flag is set), an integer array is indices, floats that are whole are indices and
+    any other float is refused by dtype, a list of str is names. No case file has a form for a boolean array, so the
+    mask is judged here and its fit through the Python adapter's test (python_capi/tests/
+    test_hgb_categorical_w1070a.py)."""
+    require(_sk_categorical(_t("from_dtype")) == GBDT_SK_CAT_DTYPE, "'from_dtype' is its own form")
+    require(_sk_categorical(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))) == GBDT_SK_CAT_NONE, "None: no feature")
+    var none = List[Int]()
+    require(_sk_categorical(_indices(none, False)) == GBDT_SK_CAT_NONE, "an empty array: no feature")
+    var one: List[Int] = [1]
+    require(_sk_categorical(_indices(one, False)) == GBDT_SK_CAT_INDICES, "[1] of integers: the column 1")
+    var mask: List[Int] = [0, 1]
+    require(_sk_categorical(_indices(mask, True)) == GBDT_SK_CAT_MASK, "[False, True]: a mask, never the columns 0, 1")
+    var unset: List[Int] = [0, 0, 0]
+    require(_sk_categorical(_indices(unset, True)) == GBDT_SK_CAT_MASK_NONE, "a mask without a set flag")
+    var whole = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
+    whole.numbers.append(2.0)
+    require(_sk_categorical(whole) == GBDT_SK_CAT_INDICES, "[2.0]: a whole float is an index")
+    var half = SchemaValue(SCHEMA_VALUE_NUMBERS, 0.0, String(""))
+    half.numbers.append(0.5)
+    require(_sk_categorical(half) < 0, "[0.5]: refused, an array of floats")
+    var names = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("c"))
+    names.texts.append(String("c"))
+    require(_sk_categorical(names) == GBDT_SK_CAT_NAMES, "['c']: a column name")
+    require(_sk_categorical(_t("auto")) < 0, "another str is refused")
+
+
 def run_checks() raises:
     check_gbdt_store_refusals()
+    check_sk_categorical_forms()

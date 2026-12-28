@@ -24,6 +24,33 @@ def ns_node_goes_right(feature_val: UInt32, node_bin: UInt32, take_bin: Bool) ->
     return feature_val > node_bin
 
 
+#: (lane w1070) The node kinds the walkers' `node_one_hot` / `take` planes hold: 0 a TakeGreater node, 1 a TakeBin
+#: node (as before), 2 a TakeSet node (gbdt/models/oblivious_model.mojo `BIN_SPLIT_TAKE_SET`). Only a walk compiled for
+#: a model with set nodes (its `sets` compile-time parameter) reads the third: every other walk tests "not 0" as it did.
+comptime NS_NODE_KIND_SET = 2
+#: `SET_SPLIT_WORDS` of gbdt/models/oblivious_model.mojo, restated: this module imports nothing.
+comptime NS_SET_WORDS = 8
+
+
+@always_inline
+def ns_set_word_index(feature_val: UInt32, set_index: Int) -> Int:
+    """Where a TakeSet node's word for the row's category code is, among the set words of its tree: set `set_index`
+    holds `NS_SET_WORDS` words, code `c` is bit `c & 31` of word `c >> 5` (a code is a one-byte column's value, 0..255;
+    a value past 255 cannot come out of the column's mask, and is held to the last word)."""
+    var word = Int(feature_val >> UInt32(5))
+    if word > NS_SET_WORDS - 1:
+        word = NS_SET_WORDS - 1
+    return set_index * NS_SET_WORDS + word
+
+
+@always_inline
+def ns_set_goes_right(feature_val: UInt32, set_word: UInt32) -> Bool:
+    """The TakeSet predicate, the ONE body every column calls (the device walk kernel, the host fit's bins, the host
+    predict, the importances' walk, the fit's own split of a leaf's rows): a row whose category code is in the node's
+    set goes LEFT, as scikit-learn's `left_cat_bitset`; `set_word` is the word `ns_set_word_index` names."""
+    return ((set_word >> (feature_val & UInt32(31))) & UInt32(1)) == UInt32(0)
+
+
 @always_inline
 def ns_walk_step(
     goes_right: Bool,

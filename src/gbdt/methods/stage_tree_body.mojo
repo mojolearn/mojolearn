@@ -121,6 +121,11 @@ def stage_constraints_check(split_constraints: List[TSplitConstraints], n_featur
         raise Error("split_constraints holds the fit's one TSplitConstraints")
     split_constraints[0].check(n_features)
     if split_constraints[0].rows_rule:
+        if split_constraints[0].categorical and not split_constraints[0].has_monotone():
+            # (lane w1070) a fit with categorical_features: its bounded search holds no leaf bound (a categorical
+            # feature takes no monotone sign), so both forms of the driver run it: one tree per class per stage of a
+            # categorical fit, over the rows' third plane
+            return
         if not scored:
             raise Error("the bounded search of HistGradientBoosting runs in the stage driver only under a scorer")
         return

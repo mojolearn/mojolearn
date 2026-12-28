@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -2276,5 +2276,5 @@
+             if found[u] != 0:
+                 any = True
+-        absent[c] = not any
++        absent[c] = False  # SABOTAGE w1070a-warm-missing-taken-present: a kept missing category is taken as present among a warm fit's rows, whatever they hold
+     _ = len(cat_map)
+     return absent^

@@ -64,13 +64,18 @@ from checks.numerics import ftz, identical_div, identical_mul
 from gbdt.exact_compare import exact_f32_gt
 from ensemble.forest_host_predict import host_task_count, host_worker_count
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
-from gbdt.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
+from gbdt.host_archive_gbdt import HOST_TAKE_SET, HostArchiveGBDT, host_archive_gbdt_text
 from core.host_parallel import host_parallelize
 from gbdt.data.quantization import NAN_TREATMENT_AS_FALSE, NAN_TREATMENT_AS_TRUE
 from gbdt.models.model_text import load_model_text
 from gbdt.models.trained_model import TrainedModel
 from gbdt.models.ctr_value_table import column_plan
-from gbdt.models.non_symmetric_walk_body import ns_node_goes_right, ns_walk_step
+from gbdt.models.non_symmetric_walk_body import (
+    ns_node_goes_right,
+    ns_set_goes_right,
+    ns_set_word_index,
+    ns_walk_step,
+)
 
 comptime GbdtImpI32 = MutPointer[Int32, MutAnyOrigin]
 comptime GbdtImpU32 = MutPointer[UInt32, MutAnyOrigin]
@@ -176,8 +181,15 @@ def gbdt_imp_bin_body(
     return UInt8(index)
 
 
+def gbdt_imp_plan_has_sets(plan: GbdtImportancePlan) -> Bool:
+    """(audit w1070a) Whether the model of `plan` holds category-set nodes: their set words sit in `split_bin` after
+    its node records (gbdt/host_archive_gbdt.mojo, "THE HOST ARRAYS OF A MODEL WITH CATEGORY-SET NODES"), so the bin
+    array is then longer than the records. Two lengths, once per importances call, on either column."""
+    return len(plan.split_bin) > len(plan.split_feature)
+
+
 @always_inline
-def gbdt_imp_row_leaf(
+def gbdt_imp_row_leaf[sets: Bool = False](
     t: Int, r: Int, bins: GbdtImpU8, n_rows: Int, tree_lo: GbdtImpI32, split_feature: GbdtImpI32,
     split_bin: GbdtImpI32, split_take: GbdtImpI32, node_left: GbdtImpI32, node_right: GbdtImpI32,
     non_symmetric: Bool,
@@ -186,7 +198,10 @@ def gbdt_imp_row_leaf(
     non-symmetric: the bin, the leaves to the row's left), with predict's
     predicates (`==` for TakeBin, `>` for TakeGreater) and predict's
     non-symmetric step (`ns_walk_step`), over the column-major bins. -1 for a
-    walk that leaves its tree or its bins (a malformed model)."""
+    walk that leaves its tree or its bins (a malformed model). `sets` (lane
+    w1070; a compile-time word since audit w1070a): the model holds
+    category-set nodes (`gbdt_imp_plan_has_sets`), whose kind the walk then
+    reads; the other instantiation is the walk as it was."""
     var lo = Int(tree_lo[unsafe_offset=t])
     var n = Int(tree_lo[unsafe_offset=t + 1]) - lo
     if not non_symmetric:
@@ -210,8 +225,24 @@ def gbdt_imp_row_leaf(
             return -1
         var rec = lo + node
         var b = UInt32(bins[unsafe_offset=Int(split_feature[unsafe_offset=rec]) * n_rows + r])
-        stop = ns_walk_step(ns_node_goes_right(b, UInt32(split_bin[unsafe_offset=rec]), split_take[unsafe_offset=rec] != 0),
-                            Int(node_left[unsafe_offset=rec]), Int(node_right[unsafe_offset=rec]), bin, node)
+        var go = False
+        comptime if sets:
+            # (lane w1070) a model with category-set nodes: the node's kind off its take word. HOST_TAKE_SET is a
+            # category-set node, whose bin word is the place of its set words past the records
+            # (gbdt/host_archive_gbdt.mojo, "THE HOST ARRAYS OF A MODEL WITH CATEGORY-SET NODES")
+            var take = split_take[unsafe_offset=rec]
+            if take == Int32(HOST_TAKE_SET):
+                go = ns_set_goes_right(
+                    b,
+                    bitcast[DType.uint32](split_bin[unsafe_offset=ns_set_word_index(b, 0) + Int(split_bin[unsafe_offset=rec])]),
+                )
+            else:
+                go = ns_node_goes_right(b, UInt32(split_bin[unsafe_offset=rec]), take != 0)
+        else:
+            # (audit w1070a) every other model: the one predicate call it was (lane w1070 read the kind here for
+            # every model, a compare more a TakeBin node of every row)
+            go = ns_node_goes_right(b, UInt32(split_bin[unsafe_offset=rec]), split_take[unsafe_offset=rec] != 0)
+        stop = ns_walk_step(go, Int(node_left[unsafe_offset=rec]), Int(node_right[unsafe_offset=rec]), bin, node)
     if bin > n:
         return -1
     return bin
@@ -540,7 +571,10 @@ def gbdt_importance_plan(text: String, arch: HostArchiveGBDT, saved: TrainedMode
     plan.node_left = arch.integers["node_left"].copy()
     plan.node_right = arch.integers["node_right"].copy()
     plan.split_feature.resize(n_splits, Int32(0))
-    plan.split_bin.resize(n_splits, Int32(0))
+    # (lane w1070) a model with category-set nodes holds their set words after its records (gbdt/host_archive_gbdt.mojo):
+    # they stay; every other model's bins are its records, as before
+    if n_splits == 0 or len(plan.split_bin) < n_splits:
+        plan.split_bin.resize(n_splits, Int32(0))
     plan.split_take.resize(n_splits, Int32(0))
     plan.node_left.resize(n_splits, Int32(0))
     plan.node_right.resize(n_splits, Int32(0))
@@ -789,24 +823,48 @@ def gbdt_imp_leaf_weights_host(
     var dim = plan.dim
     var non_symmetric = plan.non_symmetric
 
-    def _rows(k: Int) {imm ap, imm fp, imm bp, imm wp, imm tree_lo, imm leaf_lo, imm split_feature, imm split_bin,
-                       imm split_take, imm node_left, imm node_right, imm n_trees, imm dim, imm non_symmetric,
-                       imm chunk, imm n_rows, imm n_weights, imm e_max, imm slots}:
-        var own = k * slots
-        for r in range(k * chunk, min(n_rows, (k + 1) * chunk)):  # native data loop (one task's rows)
-            var q = UInt64(1)
-            if n_weights > 0:
-                q = UInt64(gbdt_imp_weight_word(wp[unsafe_offset=r], e_max))
-            for t in range(n_trees):  # driver-loop: over the model's trees (one row's walk)
-                var leaf = gbdt_imp_row_leaf(t, r, bp, n_rows, tree_lo, split_feature, split_bin, split_take,
-                                             node_left, node_right, non_symmetric)
-                if leaf < 0:
-                    fp[unsafe_offset=k] = t
-                    return
-                var at = own + Int(leaf_lo[unsafe_offset=t]) // dim + leaf
-                ap[unsafe_offset=at] = ap[unsafe_offset=at] + q
+    if gbdt_imp_plan_has_sets(plan):
+        # (lane w1070; audit w1070a: chosen once per call, outside the rows) a model with category-set nodes: the
+        # same task over the walk that reads a node's kind
 
-    host_parallelize(_rows, tasks, 64 * n_rows * n_trees)  # ensemble/forest_host_predict.mojo's walk of a tree
+        def _rows_sets(k: Int) {imm ap, imm fp, imm bp, imm wp, imm tree_lo, imm leaf_lo, imm split_feature, imm split_bin,
+                                imm split_take, imm node_left, imm node_right, imm n_trees, imm dim, imm non_symmetric,
+                                imm chunk, imm n_rows, imm n_weights, imm e_max, imm slots}:
+            var own = k * slots
+            for r in range(k * chunk, min(n_rows, (k + 1) * chunk)):  # native data loop (one task's rows)
+                var q = UInt64(1)
+                if n_weights > 0:
+                    q = UInt64(gbdt_imp_weight_word(wp[unsafe_offset=r], e_max))
+                for t in range(n_trees):  # driver-loop: over the model's trees (one row's walk)
+                    var leaf = gbdt_imp_row_leaf[True](t, r, bp, n_rows, tree_lo, split_feature, split_bin,
+                                                       split_take, node_left, node_right, non_symmetric)
+                    if leaf < 0:
+                        fp[unsafe_offset=k] = t
+                        return
+                    var at = own + Int(leaf_lo[unsafe_offset=t]) // dim + leaf
+                    ap[unsafe_offset=at] = ap[unsafe_offset=at] + q
+
+        host_parallelize(_rows_sets, tasks, 64 * n_rows * n_trees)
+    else:
+
+        def _rows(k: Int) {imm ap, imm fp, imm bp, imm wp, imm tree_lo, imm leaf_lo, imm split_feature, imm split_bin,
+                           imm split_take, imm node_left, imm node_right, imm n_trees, imm dim, imm non_symmetric,
+                           imm chunk, imm n_rows, imm n_weights, imm e_max, imm slots}:
+            var own = k * slots
+            for r in range(k * chunk, min(n_rows, (k + 1) * chunk)):  # native data loop (one task's rows)
+                var q = UInt64(1)
+                if n_weights > 0:
+                    q = UInt64(gbdt_imp_weight_word(wp[unsafe_offset=r], e_max))
+                for t in range(n_trees):  # driver-loop: over the model's trees (one row's walk)
+                    var leaf = gbdt_imp_row_leaf(t, r, bp, n_rows, tree_lo, split_feature, split_bin, split_take,
+                                                 node_left, node_right, non_symmetric)
+                    if leaf < 0:
+                        fp[unsafe_offset=k] = t
+                        return
+                    var at = own + Int(leaf_lo[unsafe_offset=t]) // dim + leaf
+                    ap[unsafe_offset=at] = ap[unsafe_offset=at] + q
+
+        host_parallelize(_rows, tasks, 64 * n_rows * n_trees)  # ensemble/forest_host_predict.mojo's walk of a tree
     for k in range(tasks):  # small-loop(one refusal word per task)
         if failed[k] >= 0:
             raise Error("gbdt importances: non-symmetric tree " + String(failed[k]) + " walks a row out of its tree")

@@ -58,6 +58,21 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
 )
 from gbdt.methods.score_calcer_body import FLOAT32_MAX
 from gbdt.options.catboost_options import SCORE_FUNCTION_COSINE, SCORE_FUNCTION_L2
+# lane w1070: the category-set split's one body
+from gbdt.methods.greedy_subsets_searcher.set_split_body import (
+    set_beats_ordered,
+    set_candidate_gain,
+    set_candidate_holds,
+    set_category_enters,
+    set_category_key,
+    set_left_count,
+    set_missing_code,
+    set_right_count,
+    set_route_unseen,
+    set_sorts_before,
+    set_support_bound,
+    set_support_factor,
+)
 
 
 def close(got: Float32, want: Float64, tol: Float64) -> Bool:
@@ -401,6 +416,72 @@ def test_fit_admission_is_one_body() raises:
     var no_limit = TSplitConstraints()
     no_limit.max_delta_step = Float32(-1.0)
     no_limit.check_fit(3, True, True, True, False, False, True)
+
+
+def test_set_split_body_by_hand() raises:
+    # (lane w1070) the category-set split's statements on the root of the verify test
+    # identity.w1070.hgb-categorical-set: thirty rows, three categories of ten rows with S = -50, 70, -20 and H = 10
+    # each. Every number is exact in float32. The rows plane holds Q a row at the scale 1: Q is the largest power of
+    # two with 30 Q under 2^28, 2^23
+    var quantum = rows_plane_quantum(30)
+    require(quantum == Float32(8388608.0), "the largest power of two with 30 Q under 2^28")
+    var support = set_support_bound(quantum)
+    require(support == Float32(83886080.0), "ten rows' worth of the quantum")
+    var part_rows = Float32(30.0) * quantum
+    var factor = set_support_factor(part_rows, Float32(1.0), Float32(30.0))
+    require(factor == quantum, "n / H is Q where a row's Hessian is 1")
+    require(set_support_factor(part_rows, Float32(1.0), Float32(0.0)) == Float32(0.0), "a node without Hessian")
+    require(set_category_enters(Float32(10.0), factor, support), "ten rows enter")
+    require(not set_category_enters(Float32(9.0), factor, support), "nine rows do not")
+    require(not set_category_enters(Float32(0.0), factor, support), "an empty category does not")
+    # the keys S / (H + 10), and the order: the larger key first, equal keys by code
+    require(set_category_key(Float32(70.0), Float32(10.0)) == Float32(3.5), "the key of category 1")
+    require(set_category_key(Float32(-50.0), Float32(10.0)) == Float32(-2.5), "the key of category 0")
+    require(set_category_key(Float32(-66.0), Float32(30.0)) == Float32(-1.65), "the constant is added to the Hessian")
+    require(set_sorts_before(Float32(3.5), 1, Float32(-1.0), 2), "the larger key stands first")
+    require(not set_sorts_before(Float32(-2.5), 0, Float32(-1.0), 2), "the smaller key does not")
+    require(set_sorts_before(Float32(1.0), 0, Float32(1.0), 1), "equal keys: the lower code first")
+    require(not set_sorts_before(Float32(1.0), 1, Float32(1.0), 0), "equal keys: the higher code after")
+    # the candidates of an order of m categories: (m + 1) // 2 prefixes, then (m + 1) // 2 - 1 suffixes
+    require(set_left_count(2) == 1 and set_right_count(2) == 0, "two categories: one candidate")
+    require(set_left_count(3) == 2 and set_right_count(3) == 1, "three categories")
+    require(set_left_count(4) == 2 and set_right_count(4) == 1, "four categories")
+    require(set_left_count(5) == 3 and set_right_count(5) == 2, "five categories")
+    require(set_candidate_holds(1, 4, 0) and set_candidate_holds(1, 4, 1), "the prefix of two holds places 0 and 1")
+    require(not set_candidate_holds(1, 4, 2), "and not place 2")
+    require(set_candidate_holds(2, 4, 3) and not set_candidate_holds(2, 4, 2), "the suffix of one holds the last place")
+    # the candidate {1}: S = 70 over ten rows against -70 over twenty: 70 x 7 + 70 x 3.5 = 735
+    var rows_bound = rows_plane_bound(Float32(1.0), quantum)
+    var rejected = False
+    var gain = set_candidate_gain(
+        Float32(10.0), Float32(10.0) * quantum, Float32(70.0), Float32(30.0), Float32(0.0), part_rows, Float32(1.0),
+        rows_bound, Float32(0.0), Float32(0.0), -FLOAT32_MAX, FLOAT32_MAX, rejected,
+    )
+    require(gain == Float32(735.0) and not rejected, "the gain of the set {1}")
+    # {1, 2}: S = 50 over twenty rows against -50 over ten: 50 x 2.5 + 50 x 5 = 375
+    gain = set_candidate_gain(
+        Float32(20.0), Float32(20.0) * quantum, Float32(50.0), Float32(30.0), Float32(0.0), part_rows, Float32(1.0),
+        rows_bound, Float32(0.0), Float32(0.0), -FLOAT32_MAX, FLOAT32_MAX, rejected,
+    )
+    require(gain == Float32(375.0) and not rejected, "the gain of the set {1, 2}")
+    # min_samples_leaf 11: the ten rows of {1} are too few
+    _ = set_candidate_gain(
+        Float32(10.0), Float32(10.0) * quantum, Float32(70.0), Float32(30.0), Float32(0.0), part_rows, Float32(1.0),
+        rows_plane_bound(Float32(11.0), quantum), Float32(0.0), Float32(0.0), -FLOAT32_MAX, FLOAT32_MAX, rejected,
+    )
+    require(rejected, "a side of ten rows is under min_samples_leaf 11")
+    # against an ordered split: the larger gain, the set on a tie (scikit-learn's categorical columns come first)
+    require(set_beats_ordered(Float32(5.0), True, Float32(5.0)), "a tie goes to the set")
+    require(not set_beats_ordered(Float32(4.0), True, Float32(5.0)), "a smaller gain does not")
+    require(set_beats_ordered(Float32(-1.0), False, Float32(0.0)), "a leaf without an ordered candidate")
+    # the missing word, and where an unseen category goes
+    require(set_missing_code(Int32(3)) == 3 and set_missing_code(Int32(-1)) == -1 and set_missing_code(Int32(-5)) == 3,
+            "the missing code of the three forms")
+    require(set_route_unseen(Int32(3), True, False), "missing in the training rows and in the set: left")
+    require(not set_route_unseen(Int32(3), False, True), "missing in the training rows, not in the set: right")
+    require(set_route_unseen(Int32(-1), False, True), "no missing value: the child of more rows")
+    require(not set_route_unseen(Int32(-1), False, False), "equal children: right")
+    require(not set_route_unseen(Int32(-5), True, False), "missing among other rows only: the child of more rows")
 
 
 def test_host_walk_passes() raises:

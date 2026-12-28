@@ -39,7 +39,13 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from gbdt.fast_pass_switches import FAST_PREDICT_FOUR
 # the non-symmetric walk's one body, shared with the host fit and the host
 # predict (lane gbdt-cpu-rest-4-cat-ns, 2026-11-23)
-from gbdt.models.non_symmetric_walk_body import ns_node_goes_right, ns_walk_step
+from gbdt.models.non_symmetric_walk_body import (
+    NS_NODE_KIND_SET,
+    ns_node_goes_right,
+    ns_set_goes_right,
+    ns_set_word_index,
+    ns_walk_step,
+)
 
 #: lane/fam2-gbdt F3 (IDENTICAL, every vendor; default ON): the non-resident
 #: `predict` (`gbdt/methods/doc_parallel_boosting.mojo`) launches the
@@ -537,6 +543,69 @@ def compute_non_symmetric_decision_tree_bins_kernel(
                 feature_val, node_bin.unsafe_load(node),
                 node_one_hot.unsafe_load(node) != UInt8(0),
             )
+            stop = ns_walk_step(
+                split, Int(node_left_subtree.unsafe_load(node)),
+                Int(node_right_subtree.unsafe_load(node)), bin, node,
+            )
+
+        out_bins.unsafe_store(i, UInt32(bin))
+        i += stride
+
+
+def compute_set_tree_bins_kernel(
+    node_offset: MutPointer[UInt32, MutAnyOrigin],
+    node_mask: MutPointer[UInt32, MutAnyOrigin],
+    node_shift: MutPointer[UInt32, MutAnyOrigin],
+    node_kind: MutPointer[UInt8, MutAnyOrigin],
+    node_bin: MutPointer[UInt32, MutAnyOrigin],
+    node_left_subtree: MutPointer[UInt32, MutAnyOrigin],
+    node_right_subtree: MutPointer[UInt32, MutAnyOrigin],
+    node_sets: MutPointer[UInt32, MutAnyOrigin],
+    node_count_in: Int32,
+    compressed_index: MutPointer[UInt32, MutAnyOrigin],
+    n_rows_in: Int32,
+    out_bins: MutPointer[UInt32, MutAnyOrigin],
+):
+    """(lane w1070) `compute_non_symmetric_decision_tree_bins_kernel` for a
+    tree that holds a category-set node (scikit-learn's HistGradientBoosting
+    `categorical_features`): the same walk, grid and outputs, with one more
+    plane. `node_kind` holds 0 (TakeGreater), 1 (TakeBin) or
+    `NS_NODE_KIND_SET`; `node_sets` holds `NS_SET_WORDS` words a NODE (zeros
+    for a node of another kind), so a set node's set is at its own index and a
+    packed ensemble offsets it as it offsets the other planes. Launched only
+    for such a tree (`add_non_symmetric_tree_doc_parallel.mojo`): every other
+    tree runs the kernel above, which is unchanged. The predicates and the
+    step are the walk's one body (gbdt/models/non_symmetric_walk_body.mojo).
+    One thread a row, strided; the loop ends at a leaf, at most the tree's
+    depth (`max_depth`, at most 16) nodes down."""
+    var node_count = Int(node_count_in)
+    var n_rows = Int(n_rows_in)
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+
+    while i < n_rows:
+        var bin = 0
+        var node = 0
+        var stop = node_count == 0
+
+        while not stop:
+            var off = Int(node_offset.unsafe_load(node))
+            var shift = node_shift.unsafe_load(node)
+            var mask = node_mask.unsafe_load(node)
+            var feature_val = (
+                compressed_index.unsafe_load(off + i) >> shift
+            ) & mask
+            var kind = node_kind.unsafe_load(node)
+            var split = False
+            if kind == UInt8(NS_NODE_KIND_SET):
+                split = ns_set_goes_right(
+                    feature_val,
+                    node_sets.unsafe_load(ns_set_word_index(feature_val, node)),
+                )
+            else:
+                split = ns_node_goes_right(
+                    feature_val, node_bin.unsafe_load(node), kind != UInt8(0),
+                )
             stop = ns_walk_step(
                 split, Int(node_left_subtree.unsafe_load(node)),
                 Int(node_right_subtree.unsafe_load(node)), bin, node,

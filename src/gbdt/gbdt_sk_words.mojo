@@ -10,7 +10,7 @@ TO ADD A WORD: a new index before GBDT_SK_W_INIT (which stays the last and moves
 Constants only, no imports."""
 
 #: how many there are
-comptime GBDT_SK_WORDS = 18
+comptime GBDT_SK_WORDS = 19
 #: max_features' form (GBDT_SK_MF_*) and its number
 comptime GBDT_SK_W_MF_FORM = 0
 comptime GBDT_SK_W_MF_VALUE = 1
@@ -40,9 +40,25 @@ comptime GBDT_SK_W_CLASS_WEIGHT = 15
 #: HistGradientBoosting's `scoring`: 0 'loss', else the scorer's code + 1 (core/msel_scorer_words.mojo
 #: `msel_scorer_code`; None is the class's own score: accuracy, or R^2)
 comptime GBDT_SK_W_SCORING = 16
+#: (lane w1070) HistGradientBoosting's categorical_features: the form of the value (GBDT_SK_CAT_*), whose items are the
+#: C words of the feature-list tail: the column indices, the mask's 0 / 1 words (one a feature), or one placeholder a
+#: column name (the fit reads the names' columns from its option words, core/member_fit_names.mojo)
+comptime GBDT_SK_W_CATEGORICAL = 17
 #: the GradientBoosting pair's `init`=<an estimator>: the bits of that state's handle, 0 for None, 'zero' and the other
-#: family. ALWAYS THE LAST of these words: core/member_handle_words.mojo finds it there
-comptime GBDT_SK_W_INIT = 17
+#: family. ALWAYS THE LAST of these words: core/member_handle_words.mojo finds it there. (18 since the merge of lane
+#: w1070's categorical word before it, audit w1070a; it was 17 on the join)
+comptime GBDT_SK_W_INIT = 18
+
+#: the forms of categorical_features: None; column indices; a boolean mask with a flag set; column names; 'from_dtype'
+#: (the columns a table X gives as categoricals: the fit reads them, an array X has none); a boolean mask without a
+#: set flag (its one item is its length, which the fit holds against X's width; the fit is the one without the
+#: parameter). The last two are audit w1070a's.
+comptime GBDT_SK_CAT_NONE = 0
+comptime GBDT_SK_CAT_INDICES = 1
+comptime GBDT_SK_CAT_MASK = 2
+comptime GBDT_SK_CAT_NAMES = 3
+comptime GBDT_SK_CAT_DTYPE = 4
+comptime GBDT_SK_CAT_MASK_NONE = 5
 
 comptime GBDT_SK_INTER_PAIRWISE = 1
 comptime GBDT_SK_INTER_SINGLE = 2

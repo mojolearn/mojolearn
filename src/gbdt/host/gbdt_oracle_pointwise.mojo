@@ -319,7 +319,7 @@ def gbdt_pointwise_host_fit(
             x_colmajor, y, n_rows, n_features, params, flags,
             permutation_count, ctr_estimation_permutation_id, 1,
             eval.x_colmajor, n_eval, 1, grid, cindexes, test_cindex, one_hot,
-            tables, no_tree_ctr,
+            tables, no_tree_ctr, List[GbdtHostGrid](),
         )
         est_p = shape.est_perm
         ctr_column_count = shape.ctr_column_count

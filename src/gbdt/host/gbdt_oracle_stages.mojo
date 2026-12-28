@@ -12,6 +12,7 @@ from core.hostptr import read_f32
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
 from checks.fixed_point import choose_scale
 from gbdt.data.permutation import TRandom
+from gbdt.data.quantization import warm_sets_grid_check  # audit w1070a: a warm fit's category-set columns
 from gbdt.gpu_data.compressed_index_builder import build_layout
 from gbdt.gpu_data.feature_blocks import blocks_for
 from gbdt.host.gbdt_oracle import (
@@ -34,6 +35,7 @@ from gbdt.host.gbdt_oracle import (
     _snap_gradients,
     gbdt_bootstrap_seeds,
     gbdt_host_grid,
+    gbdt_host_one_hot_grid,
     rescale_apply_leaves_host,
 )
 from gbdt.host.gbdt_oracle_lossguide import logloss_search_pass_newton
@@ -270,7 +272,9 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     var hessian_plane = False
     var leaf_bounded = False
     comptime if scored:
-        if len(split_constraints) == 1 and split_constraints[0].rows_rule:
+        # (lane w1070: not one tree per class, whose bounded search is a categorical fit's over first-order planes,
+        # below; the check here is of a fit of one output)
+        if len(split_constraints) == 1 and split_constraints[0].rows_rule and not options.class_trees:
             var newton = params.score_function == GBDT_HOST_SCORE_NEWTON_L2
             split_constraints[0].check_rows_fit(
                 n_features,
@@ -305,6 +309,26 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
             base.nan_mode, base.border_type,
         )
     var one_hot = List[Bool](length=n_features, fill=False)
+    # (lane w1070) a fit with category-set columns (HistGradientBoostingClassifier's categorical_features with more than
+    # two classes): each is held one bin a category, its grid one border a category; scikit-learn's bounded search
+    # (`rows_rule`) grows its trees, over a third plane of rows. One length test a fit for every other
+    var rows_rule = len(split_constraints) == 1 and split_constraints[0].rows_rule
+    if len(split_constraints) == 1 and split_constraints[0].has_sets():
+        var hot_in = List[Bool](length=n_features, fill=False)
+        var set_counts = List[Int](length=n_features, fill=0)
+        for k in range(len(split_constraints[0].set_feature)):  # small-loop(the fit's category-set columns)
+            hot_in[split_constraints[0].set_feature[k]] = True
+            set_counts[split_constraints[0].set_feature[k]] = split_constraints[0].set_count[k]
+        if len(warm) == 1:
+            # (audit w1070a; it was refused) a WARM fit's grid is the kept model's, its set columns' too: the member
+            # codes this fit's rows with the kept map, so each one's categories are the kept grid's
+            # (`warm_sets_grid_check`, the one statement of both columns' three drivers)
+            warm_sets_grid_check(grid.fold_counts, hot_in, set_counts)
+            one_hot = hot_in.copy()
+        else:
+            one_hot = gbdt_host_one_hot_grid(grid, x_colmajor, n_rows, n_features, hot_in, set_counts)
+    if len(split_constraints) == 1:
+        split_constraints[0].check_sets(one_hot)
     var layout = build_layout(grid.fold_counts, one_hot)
     var blocks = blocks_for(layout, n_rows)
     var cindex = _binarize_columns(x_colmajor, n_rows, n_features, grid, layout)
@@ -359,6 +383,11 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     else:
         targets.append(y.copy())
         points.append(scores.copy())
+    # (lane w1070) one tree per class of a categorical fit: the bounded search over the class's first-order planes (the
+    # weight and the gradient, as every class tree is searched), the rows the third; its leaves are not bounded (a
+    # categorical feature takes no monotone sign). The `scored` form above set the planes for a fit of one output
+    if rows_rule and stat_planes == 2:
+        stat_planes = 3
     var stats = List[Float32](length=stat_planes * n_rows, fill=Float32(0.0))
     var mse_blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
     var fv_part = List[Float32](length=mse_blocks, fill=Float32(0.0))
@@ -376,6 +405,12 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     var tree_leaf_offsets: List[Int] = [0]
     var model_leaves = List[Float32]()
     var model_weights = List[Float64]()
+    # (lane w1070) the trees' category sets, kept only by a fit with set columns
+    var keeps_sets = len(split_constraints) == 1 and split_constraints[0].has_sets()
+    var tree_set_offsets = List[Int]()
+    var model_sets = List[UInt32]()
+    if keeps_sets:
+        tree_set_offsets.append(0)
     var losses = List[Float64]()
     var test_losses = List[Float64]()
     var stopped_early = False
@@ -626,6 +661,10 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
             for i in range(n_bins):  # driver-loop: over the tree's leaves
                 model_weights.append(tree.leaf_weights[i])
             tree_leaf_offsets.append(len(model_leaves))
+            if keeps_sets:
+                for i in range(len(tree.set_words)):  # small-loop(one tree's set words)
+                    model_sets.append(tree.set_words[i])
+                tree_set_offsets.append(len(model_sets) // 8)  # (8: `NS_SET_WORDS`, the words of one set)
         stages_run += 1
         comptime if scored:
             # (lane w1068) the scorer over the training rows after this stage
@@ -673,5 +712,5 @@ def gbdt_host_fit_stages[count_drawn: Bool, scored: Bool = False](
     return GbdtHostNsModel(
         grid.fold_counts.copy(), grid.borders.copy(), grid.nan_treatment.copy(), tree_node_offsets^, node_feature^,
         node_bin^, node_left^, node_right^, tree_leaf_offsets^, model_leaves^, model_weights^, losses^, test_losses^,
-        detector.best_iteration, stopped_early, fit_loop^, notices^,
+        detector.best_iteration, stopped_early, fit_loop^, notices^, tree_set_offsets^, model_sets^,
     )
