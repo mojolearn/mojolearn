@@ -487,3 +487,47 @@ def msel_rows_equal_host_run(a: Int, b: Int, index: Int, dst: Int, n: Int, t: In
             raise Error(String(MSEL_ROWS_DIMS_WORDS))
         total += found[u]
     return total
+
+
+# ------------------------------------------------------------ MH_CLASS_COUNTS_I32
+
+
+def msel_class_counts_check(codes: Int, counts: Int, n_codes: Int, n: Int, k: Int, index: Int) raises:
+    """The sizes and addresses of MH_CLASS_COUNTS_I32. Once per operation."""
+    msel_rows_check(n, codes, codes, codes)
+    if k < 1 or counts == 0 or (index == 0 and n_codes < n):
+        raise Error(String(MSEL_ROWS_DIMS_WORDS))
+
+
+def msel_class_counts_host_run(codes: Int, index: Int, counts: Int, n_codes: Int, n: Int, k: Int) raises -> Int:
+    """MH_CLASS_COUNTS_I32: how many of the `n` rows index[i] (or i for a zero `index`) have each of the `k` class codes,
+    int32 words at `counts`; answers how many have none of them."""
+    msel_class_counts_check(codes, counts, n_codes, n, k, index)
+    var tasks = max(host_predict_task_count_work(n, 3 * n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+    var found = List[Int](length=tasks * (k + 2), fill=0)  # per task: each class, no class, a row number outside
+    var found_at = Int(found.unsafe_ptr())
+
+    def _part(t: Int) {imm codes, imm index, imm n_codes, imm n, imm k, imm chunk, imm found_at}:
+        var src = _I32H(unsafe_from_address=codes)
+        var own = List[Int](length=k + 2, fill=0)
+        for i in range(t * chunk, min((t + 1) * chunk, n)):
+            var row = Int(_I32H(unsafe_from_address=index)[i]) if index != 0 else i
+            if row < 0 or row >= n_codes:
+                own[k + 1] += 1
+                continue
+            var c = Int(src[row])
+            own[c if c >= 0 and c < k else k] += 1
+        for c in range(k + 2):  # small-loop(the classes)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=found_at)[t * (k + 2) + c] = own[c]
+
+    host_parallelize(_part, tasks)
+    var sums = List[Int](length=k + 2, fill=0)
+    for t in range(tasks):  # small-loop(the tasks' counts)
+        for c in range(k + 2):  # small-loop(the classes)
+            sums[c] += found[t * (k + 2) + c]
+    if sums[k + 1] != 0:
+        raise Error(String(MSEL_ROWS_DIMS_WORDS))
+    for c in range(k):  # small-loop(the classes)
+        _I32H(unsafe_from_address=counts)[c] = Int32(sums[c])
+    return sums[k]

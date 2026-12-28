@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROW STEPS OF THE META-ESTIMATORS on a GPU column (model_selection/msel_entry_table.mojo layout V5): the kernels of
-MH_PLACE_I32, MH_ROWS_WHERE_I32, MH_SELF_ROUND, MH_F64_COLUMN, MH_PLACE_W64, MH_PAIR_ROWS and MH_ROWS_EQUAL. The host
-column is model_selection/msel_rows_host.mojo, whose words `self_order_key` and `self_row_taken` judge a row
+MH_PLACE_I32, MH_ROWS_WHERE_I32, MH_SELF_ROUND, MH_F64_COLUMN, MH_PLACE_W64, MH_PAIR_ROWS, MH_ROWS_EQUAL and
+MH_CLASS_COUNTS_I32. The host column is model_selection/msel_rows_host.mojo, whose words `self_order_key` and `self_row_taken` judge a row
 here too: integer compares, the same picks on every column.
 
 Every kernel is one pass over the rows. Counts add with Int32 atomics (exact in any order, below 2^31 rows); a row's words
@@ -23,7 +23,7 @@ from model_selection.msel_rows_host import (
     SELF_KEY_LAST, SELF_SIGN, MSEL_ROWS_CODE_WORDS, self_order_key, self_key_word, self_row_taken,
     msel_rows_check, msel_place_check, msel_self_round_check, msel_f64_column_check,
     msel_pair_index, msel_pair_starts, msel_pair_rows_check, msel_words_equal, msel_rows_equal_check,
-    MSEL_ROWS_DIMS_WORDS,
+    MSEL_ROWS_DIMS_WORDS, msel_class_counts_check,
 )
 
 comptime _I32 = MutPointer[Int32, MutAnyOrigin]
@@ -621,3 +621,62 @@ def device_rows_equal(ctx: DeviceContext, a: Int, b: Int, index: Int, dst: Int, 
     if bad:
         raise Error(String(MSEL_ROWS_DIMS_WORDS))
     return count
+
+
+# ------------------------------------------------------------ MH_CLASS_COUNTS_I32
+
+
+def _class_counts_kernel(codes: _I32, index: _I32, n_codes: Int64, n: Int64, k: Int64, indexed: Int32, counts: _I32):
+    """counts[c] += the rows of class c, counts[k] of none, counts[k + 1] the row numbers outside `codes`."""
+    var i = _tid()
+    var step = _stride()
+    while i < Int(n):
+        var row = i
+        if indexed != Int32(0):
+            row = Int(index.unsafe_load(i))
+        var c = Int(k) + 1
+        if row >= 0 and row < Int(n_codes):
+            c = Int(codes.unsafe_load(row))
+            if c < 0 or c >= Int(k):
+                c = Int(k)
+        _ = Atomic[Int32].fetch_add(counts.unsafe_offset(c), Int32(1))
+        i += step
+
+
+def device_class_counts(ctx: DeviceContext, codes: Int, index: Int, counts: Int, n_codes: Int, n: Int,
+                        k: Int) raises -> Int:
+    """`msel_class_counts_host_run` on the device: the codes (and the row numbers) go up once, one launch, the counts
+    down."""
+    msel_class_counts_check(codes, counts, n_codes, n, k, index)
+    var into = _I32(unsafe_from_address=counts)
+    if n == 0:
+        for c in range(k):  # small-loop(the classes)
+            into.unsafe_store(c, Int32(0))
+        return 0
+    var d_codes = ctx.enqueue_create_buffer[DType.int32](max(n_codes, 1))
+    var d_index = ctx.enqueue_create_buffer[DType.int32](n if index != 0 else 1)
+    var d_counts = ctx.enqueue_create_buffer[DType.int32](k + 2)
+    enqueue_fill(ctx, d_counts, Int32(0))
+    if n_codes > 0:
+        ctx.enqueue_copy(dst_buf=d_codes, src_ptr=_I32(unsafe_from_address=codes))
+    if index != 0:
+        ctx.enqueue_copy(dst_buf=d_index, src_ptr=_I32(unsafe_from_address=index))
+    ctx.enqueue_function[_class_counts_kernel](
+        d_codes.unsafe_ptr(), d_index.unsafe_ptr(), Int64(n_codes), Int64(n), Int64(k),
+        Int32(1 if index != 0 else 0), d_counts.unsafe_ptr(), grid_dim=_grid(n), block_dim=ROWS_TPB,
+    )
+    var h = ctx.enqueue_create_host_buffer[DType.int32](k + 2)
+    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_counts)
+    ctx.synchronize()
+    var none = Int(h.unsafe_ptr()[k])
+    var bad = h.unsafe_ptr()[k + 1] != Int32(0)
+    if not bad:
+        for c in range(k):  # small-loop(the classes)
+            into.unsafe_store(c, h.unsafe_ptr()[c])
+    _ = h^
+    _ = d_codes^
+    _ = d_index^
+    _ = d_counts^
+    if bad:
+        raise Error(String(MSEL_ROWS_DIMS_WORDS))
+    return none

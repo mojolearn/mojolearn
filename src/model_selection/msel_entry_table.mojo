@@ -70,21 +70,25 @@ the codes are already in first-seen order), `dist` m x n_classes int64.
                            dropped; a code or group out of range raises bincount2_i32's words)
 Layout V5 (lane w973): the row steps of the meta-estimators (model_selection/msel_rows_host.mojo,
 msel_rows_device.mojo), whose fits hold class codes in which -1 is a row of no class.
-  MH_PLACE_I32             a [table, codes, dst]          p [n_table, n]         -> 0
-                           (dst[i] = table[codes[i] + 1], int32; a code outside the table is refused)
+  MH_PLACE_I32             a [table, codes, dst]          p [n_table, n, tables] -> 0
+                           (dst[j * n + i] = table[j * n_table + codes[i] + 1], int32, for each of the `tables` tables of
+                           n_table words; a code outside a table is refused)
   MH_ROWS_WHERE_I32        a [codes, hit, rest]           p [n, want]            -> rows whose code is `want`
                            (their int32 numbers, ascending, into `hit`, the others' into `rest`; a zero address: not written)
   MH_SELF_ROUND            a [proba, rows, place, marks, iters] p [m, k, n, best_only, threshold, k_best, round] -> rows taken
                            (float64 proba m x k; int32 rows m, place k, marks and iters n; threshold a float64's bits)
-  MH_F64_COLUMN            a [src, dst, bounds]           p [n, width, col, dst_width, dst_col, negated] -> 0
+  MH_F64_COLUMN            a [src, dst, bounds]           p [n, width, col, negated] -> 0
                            (one float64 column, and its least and largest word unless `bounds` is a zero address)
   MH_PLACE_W64             a [table, codes, dst]          p [n_table, n]         -> 0
-                           (MH_PLACE_I32 over 64-bit words: a class's label)
+                           (MH_PLACE_I32 by one table of 64-bit words: a class's label)
   MH_PAIR_ROWS             a [codes, rows, starts, upper] p [n, k]               -> 0
                            (each class pair's int32 rows, ascending, one pair after another: (k - 1) * n words; int64
                            `starts` one more than the pairs; `upper` 1 where the row is of the pair's second class)
   MH_ROWS_EQUAL            a [a, b, index, dst]           p [n, t, n_b, numbers] -> rows alike
                            (rows of t 4-byte words; b's row index[i], or i for a zero address; `dst` int32 1 or 0)
+  MH_CLASS_COUNTS_I32      a [codes, index, counts]       p [n_codes, n, k]      -> rows of no class
+                           (counts: k int32 words, the rows of each class among the n rows index[i], or i for a zero
+                           address; a code outside 0 .. k - 1 is of no class, a row number outside n_codes is refused)
 Each operation is the former Python export of the same name after its
 arguments were unpacked: the same checks, kernels, words and refusals.
 
@@ -160,7 +164,8 @@ comptime MH_F64_COLUMN = 31
 comptime MH_PLACE_W64 = 32
 comptime MH_PAIR_ROWS = 33
 comptime MH_ROWS_EQUAL = 34
-comptime MH_OP_COUNT = 35
+comptime MH_CLASS_COUNTS_I32 = 35
+comptime MH_OP_COUNT = 36
 
 
 @fieldwise_init
@@ -298,8 +303,10 @@ def _msel_span_shape(operation: Int) -> Tuple[Int, Int]:
         return (2, 4)
     if operation == MH_GROUP_CLASS_COUNTS_RES:
         return (3, 5)
-    if operation == MH_PLACE_I32 or operation == MH_ROWS_WHERE_I32 or operation == MH_PLACE_W64:
+    if operation == MH_ROWS_WHERE_I32 or operation == MH_PLACE_W64:
         return (3, 2)
+    if operation == MH_PLACE_I32 or operation == MH_CLASS_COUNTS_I32:
+        return (3, 3)
     if operation == MH_PAIR_ROWS:
         return (4, 2)
     if operation == MH_ROWS_EQUAL:
@@ -307,7 +314,7 @@ def _msel_span_shape(operation: Int) -> Tuple[Int, Int]:
     if operation == MH_SELF_ROUND:
         return (5, 7)
     if operation == MH_F64_COLUMN:
-        return (3, 6)
+        return (3, 4)
     return (4, 2)  # MH_GROUP_FOLD_PERM_I32
 
 

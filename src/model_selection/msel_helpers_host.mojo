@@ -29,11 +29,12 @@ from model_selection.msel_entry_table import (
     MH_FIRST_SEEN_RES, MH_STRAT_FOLD_ASSIGN_RES, MH_SELECT_FOLDS_RES, MH_FOLD_IDS_RES,
     MH_GROUP_CLASS_COUNTS_RES,
     MH_PLACE_I32, MH_ROWS_WHERE_I32, MH_SELF_ROUND, MH_F64_COLUMN, MH_PLACE_W64, MH_PAIR_ROWS, MH_ROWS_EQUAL,
+    MH_CLASS_COUNTS_I32,
 )
 from std.memory import bitcast
 from model_selection.msel_rows_host import (  # lane w973: the meta-estimators' row steps
     msel_place_host_run, msel_rows_where_host_run, msel_self_round_host_run, msel_f64_column_host_run,
-    msel_place_w64_host_run, msel_pair_rows_host_run, msel_rows_equal_host_run,
+    msel_place_w64_host_run, msel_pair_rows_host_run, msel_rows_equal_host_run, msel_class_counts_host_run,
 )
 from core.hotpath_impl import (
     arange_i64, count_mask_u8, fold_ids, leave_range_i64, mask_from_indices_u8,
@@ -297,7 +298,7 @@ def msel_helpers_host_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
                                                     msel_word(aa, 1), msel_word(aa, 2))
     if op == MH_PLACE_I32:
         return msel_place_host_run(msel_word(aa, 0), msel_word(pp, 0), msel_word(aa, 1), msel_word(pp, 1),
-                                   msel_word(aa, 2))
+                                   msel_word(pp, 2), msel_word(aa, 2))
     if op == MH_ROWS_WHERE_I32:
         return msel_rows_where_host_run(msel_word(aa, 0), msel_word(pp, 0), msel_word(pp, 1), msel_word(aa, 1),
                                         msel_word(aa, 2))
@@ -308,8 +309,7 @@ def msel_helpers_host_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
                                         msel_word(pp, 5), msel_word(pp, 6))
     if op == MH_F64_COLUMN:
         return msel_f64_column_host_run(msel_word(aa, 0), msel_word(aa, 1), msel_word(aa, 2), msel_word(pp, 0),
-                                        msel_word(pp, 1), msel_word(pp, 2), msel_word(pp, 3), msel_word(pp, 4),
-                                        msel_word(pp, 5) != 0)
+                                        msel_word(pp, 1), msel_word(pp, 2), msel_word(pp, 3) != 0)
     if op == MH_PLACE_W64:
         return msel_place_w64_host_run(msel_word(aa, 0), msel_word(pp, 0), msel_word(aa, 1), msel_word(pp, 1),
                                        msel_word(aa, 2))
@@ -319,6 +319,9 @@ def msel_helpers_host_dispatch(op: Int, aa: Int, pp: Int) raises -> Int:
     if op == MH_ROWS_EQUAL:
         return msel_rows_equal_host_run(msel_word(aa, 0), msel_word(aa, 1), msel_word(aa, 2), msel_word(aa, 3),
                                         msel_word(pp, 0), msel_word(pp, 1), msel_word(pp, 2), msel_word(pp, 3) != 0)
+    if op == MH_CLASS_COUNTS_I32:
+        return msel_class_counts_host_run(msel_word(aa, 0), msel_word(aa, 1), msel_word(aa, 2), msel_word(pp, 0),
+                                          msel_word(pp, 1), msel_word(pp, 2))
     raise Error("model-selection helpers: unknown operation " + String(op))
 
 
