@@ -22,6 +22,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from std.memory import unsafe_memcpy
+from neighbors.impl.distance.detail.distance_cells import PD_EUCLIDEAN
 from metrics.metrics_cluster_table import CLUSTER_OP_CONFUSION, CLUSTER_OP_PRF
 from metrics.mojolearn_metrics_host_run import confusion_matrix_run
 from metrics.host.metrics_host_entries_impl import check_classification
@@ -158,7 +159,12 @@ def metrics_cluster_host_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int,
         var cols = loaded.words[1]
         var k = loaded.words[2]
         var chunk = loaded.words[3]
-        var mean = metrics_silhouette_host_loaded(loaded.first_f32, loaded.second_i32, rows, cols, k, chunk, out0)
+        var mean: Float32
+        if loaded.words[4] == PD_EUCLIDEAN:
+            mean = metrics_silhouette_host_loaded(loaded.first_f32, loaded.second_i32, rows, cols, k, chunk, out0)
+        else:  # another metric, and its aux word (metrics/silhouette_cells.mojo)
+            mean = silhouette_run(loaded.first_f32, loaded.second_i32, rows, cols, k, chunk, f32_ptr(out0), loaded.words[4],
+                                  loaded.words[5])
         ClusterFloatPtr(unsafe_from_address=out1)[] = Float64(mean)
         return 1
     if target == CLUSTER_OP_ROC_AUC or target == CLUSTER_OP_PR_CURVE:

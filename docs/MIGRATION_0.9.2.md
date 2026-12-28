@@ -352,6 +352,16 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `linprog` without `maxiter` stopped at 5000 pivots | at 5000, or 50 for each variable and constraint where that is more | Pass `options={'maxiter': 5000}` for the old limit |
 | no `optimize.isotonic_regression` | SciPy's `optimize.isotonic_regression(y, *, weights=None, increasing=True)` returning `x`, `weights`, `blocks`; `isotonic.isotonic_regression` (scikit-learn's) stays | Nothing |
 
+## Metrics, order statistics, resampled rows and scorecards
+
+| 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
+| --- | --- | --- |
+| `woe_transform` of a category that was not in the fit took the missing bin's value (`metric_missing`, 0 by default; that bin's row for `'indices'`) | the value given as `woe_binning(cat_unknown=)`; without it the mean event rate for `'event_rate'`, its weight of evidence, 0, for `'woe'`, and -1 for `'indices'` | pass `cat_unknown=` for another value |
+| `woe_binning(user_splits=, user_splits_fixed=, class_weight=, outlier_detector=, outlier_params=, split_digits=)` raised `NotImplementedError` | served | nothing |
+| `metrics.silhouette_score` and `silhouette_samples` refused a `metric` other than the Euclidean distance, `sample_size` and `random_state` | every metric of `pairwise_distances` by name, `'precomputed'`, and its `p`, `w`, `V`, `VI`; the sample is drawn from a fixed seed when `random_state` is None | nothing |
+| `quantile`, `percentile`, `nanquantile` and `nanpercentile` refused `weights`; these, `median` and `nanmedian` refused `out` | `weights` with `method='inverted_cdf'`, as NumPy; `out` takes the answer | nothing |
+| `resample.resample` refused `stratify` and `sample_weight` | served; equal remainders of the classes' shares go to the lower class | nothing |
+
 ## Image processing
 
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |

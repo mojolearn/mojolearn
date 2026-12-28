@@ -32,7 +32,7 @@ two variable-length outputs (the bootstrap distribution, the null distribution) 
 WHAT THE GENERIC CALL ALREADY DID (core/schema/functions/resample.json): the arrays' ranks and their cast to float32
 (the door's `_rs_typed(..., "<f4", ...)`); the names by table (STATISTICS, METHODS (case-insensitive), ALTERNATIVES,
 INTEGRANDS) or their codes, the int / real kinds (`rs_int`, `rs_real`), permutation_type,
-stratify / sample_weight, numeric_mode and device (the reader, in the door's words). What is left is here: the empty
+numeric_mode and device (the reader, in the door's words). What is left is here: the empty
 inputs (the door's `_rs_refuse_shape` words), the arm's statistic by NAME where the door reads it by name (the
 'samples' permutation, the unpaired bootstrap: lent as its text, an int code refused as the door refuses a non-str),
 the corners' count and rounding, the operation, and the result's fields.
@@ -100,6 +100,8 @@ from parallel.parallel_classical_plan import pc_devices_admit
 # lane w602 (T2): rng=None is the samplers' group (the fixed seed at each call); the exact test's
 # counts and the statistic names / sample counts
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
+from resample.draw_cells import DRAWN_STRATIFIED, DRAWN_WEIGHTED
+from resample.stratify_codes import stratify_codes
 from resample.resample_statistics import (
     STAT_COUNT,
     STAT_DIFF_MEANS,
@@ -142,6 +144,7 @@ comptime _OP_RESAMPLE_INDICES = 4
 comptime _OP_MONTE_CARLO = 5
 comptime _OP_RESAMPLE_ROWS = 8
 comptime _OP_LENT_SLOT = 10
+comptime _OP_DRAWN_ROWS = 11
 #: `_resample`'s result word: a GPU library moved an array's rows on the CPU (core/host_ran.mojo; the notice's text is the
 #: schema's: core/schema/functions/resample.json and utils.json, output "ran")
 comptime RS_FN_ROWS_ON_HOST = 1
@@ -174,6 +177,14 @@ comptime _I_LEGACY_SEED = 3  # lane w602a: random_state, SciPy 1.18's legacy nam
 comptime _I_LEGACY_GIVEN = 1  # lane w602a: random_state's absent-value flag (0: None)
 comptime _I_BATCH = 27  # lane w602a: SciPy's batch (the resamples materialised at once)
 comptime _I_BATCH_GIVEN = 28  # lane w602a: batch's absent-value flag (0: None, all at once)
+# resample's own, in words the other functions name otherwise: `stratify` (labels: its rows, columns and dtype word) and
+# `sample_weight` (binary64: its count)
+comptime _A_STRATIFY = 2
+comptime _A_SAMPLE_WEIGHT = 3
+comptime _I_STRATIFY = 12
+comptime _I_STRATIFY_COLS = 4
+comptime _I_STRATIFY_DTYPE = 5
+comptime _I_WEIGHTS = 13
 
 comptime WP = MutPointer[Int, MutUntrackedOrigin]
 comptime FP = MutPointer[Float64, MutUntrackedOrigin]
@@ -744,11 +755,39 @@ def _resample(a: WP, q: WP) raises -> Int:
         _ = len(idx)
     if n <= 0 or count <= 0:
         return 0  # the empty outputs, as the door's (no rows to gather)
+    # a draw by classes or by weights (scikit-learn's `stratify`, `sample_weight`): operation 11, whose second address and
+    # third and fifth ints say how; its arrays' words follow as operation 8's
+    var codes = List[Int32]()
+    var rule = 0
+    var mode = replace
+    var classes = 0
+    if a[unsafe_offset=_A_SAMPLE_WEIGHT] != 0:
+        if replace == 0:
+            raise Error("NotImplementedError: Resampling with sample_weight is only implemented for replace=True.")
+        if a[unsafe_offset=_A_STRATIFY] != 0:
+            raise Error("NotImplementedError: Resampling with sample_weight is only implemented for stratify=None.")
+        if q[unsafe_offset=_I_WEIGHTS] != n:
+            raise Error("ValueError: sample_weight.shape == (" + String(q[unsafe_offset=_I_WEIGHTS]) + ",), expected ("
+                        + String(n) + ",)!")
+        rule = a[unsafe_offset=_A_SAMPLE_WEIGHT]
+        mode = DRAWN_WEIGHTED
+    elif a[unsafe_offset=_A_STRATIFY] != 0:
+        if q[unsafe_offset=_I_STRATIFY] != n:
+            raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(n) + ", "
+                        + String(q[unsafe_offset=_I_STRATIFY]) + "]")
+        classes = stratify_codes(a[unsafe_offset=_A_STRATIFY], n, q[unsafe_offset=_I_STRATIFY_COLS],
+                                 q[unsafe_offset=_I_STRATIFY_DTYPE], codes)
+        rule = Int(codes.unsafe_ptr())
+        mode = DRAWN_STRATIFIED | replace
     var lent = _LentRows(a)
     # operation 8: a[0] the row numbers (wanted only for a fallback array), then (source, output) per array; ints n,
     # n_samples, replace, seed, then (row words, store slot -1) per array: 0 words leaves that array to the fallback
     var addresses: List[Int] = [0]
-    var ints: List[Int] = [n, count, replace, q[unsafe_offset=_I_SEED]]
+    var ints: List[Int] = [n, count, mode, q[unsafe_offset=_I_SEED]]
+    if rule != 0:
+        addresses.append(rule)
+        ints.append(classes)
+    var head = len(ints)  # the words before the arrays'
     var fallback = False
     var blocks = List[List[Int]]()  # lane doors-device (P1): each array's scope words, alive through the table call
     var starts = List[List[Int]]()  # lane caps2-core: each TEXT array's value starts (empty for every other array)
@@ -796,12 +835,13 @@ def _resample(a: WP, q: WP) raises -> Int:
     var idx = List[Int32](length=count if fallback else 1, fill=0)
     if fallback:
         addresses[0] = Int(idx.unsafe_ptr())
-    _ = _table(a, _OP_RESAMPLE_ROWS, addresses, ints, List[Float64]())
+    _ = _table(a, _OP_RESAMPLE_ROWS if rule == 0 else _OP_DRAWN_ROWS, addresses, ints, List[Float64]())
+    _ = len(codes)  # read through `rule` above
     lent.keep()
     _ = len(blocks)
     if fallback:
         for i in range(m):  # driver-loop: over the caller's arrays whose words passed int32 (each gathered in parallel)
-            if ints[4 + 2 * i] == 0:
+            if ints[head + 2 * i] == 0:
                 var w = _item(a, i, RS_FN_ITEM_WORDS_RESAMPLE)
                 if (Int(w[unsafe_offset=2]) & 255) == _RS_TEXT:
                     # the drawn rows' values in the drawn order; the bytes written go back into the output's capacity

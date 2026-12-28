@@ -50,6 +50,9 @@ Operations and their words (inputs are (address, slot) pairs, in order):
     MS_ENCODE_PAIR      yt, yp (item 4 / 8)     n, kind, item, codes_t, codes_p -       classes|0      returns k
     MS_GATHER           codes (slot only)       n, nt, dst slot                 -       table (host)   first miss|-1
 
+MS_SILHOUETTE's words after `sx`: the metric's word and its aux word
+(metrics/silhouette_cells.mojo).
+
 `sx`: 0 when the door scanned X on the host; else the X finiteness refusal
 runs here on the device (1 silhouette_score / trustworthiness, 2
 silhouette_samples: the door's words), for an X the door never saw on the
@@ -108,7 +111,6 @@ from metrics.impl.rand_index import rand_index
 from metrics.impl.silhouette_score_batched_float import silhouette_score
 from metrics.impl.v_measure import v_measure
 from metrics.impl.stats.detail.v_measure_compose import v_measure_from
-from metrics.impl.stats.detail.batched.silhouette_score import DISTANCE_L2_SQRT_UNEXPANDED
 from metrics.impl.stats.detail.trustworthiness_score import trustworthiness_rank_sum_dx
 
 from metrics.slot_ops import (
@@ -144,7 +146,7 @@ def metric_slot_schema(op: Int) raises -> Tuple[Int, Int, Int, Int]:
     if op == MS_PRFS:
         return (2, 6, 0, 1)
     if op == MS_SILHOUETTE:
-        return (2, 5, 0, 1)
+        return (2, 7, 0, 1)
     if op == MS_TRUST:
         return (2, 6, 0, 0)
     if op == MS_ENCODE:
@@ -411,7 +413,7 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
         var stays = outs[0] < 0
         var ds = inputs.f32(fold_x_slot(outs[0]), 0, rows) if stays else ctx.enqueue_create_buffer[DType.float32](rows)
         ctx.synchronize()
-        var mean = silhouette_score(ctx, dx, rows, cols, dl, ints[2], ds, ints[3], DISTANCE_L2_SQRT_UNEXPANDED)
+        var mean = silhouette_score(ctx, dx, rows, cols, dl, ints[2], ds, ints[3], ints[5], ints[6])
         if not stays:
             ctx.enqueue_copy(dst_ptr=_OutF32(unsafe_from_address=outs[0]), src_buf=ds)
         ctx.synchronize()
