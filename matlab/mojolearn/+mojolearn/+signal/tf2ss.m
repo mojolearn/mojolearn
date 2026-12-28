@@ -1,9 +1,9 @@
 function varargout = tf2ss(varargin)
-%TF2SS  The state-space matrices A, B, C, D of a transfer function num / den, in controller canonical form (scipy.signal.tf2ss); num may hold one numerator a row, for several outputs. Example: tf2ss([1, 3, 3], [1, 2, 1]) is ([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]).
+%TF2SS  The state-space matrices A, B, C, D of a transfer function num / den, in controller canonical form (scipy.signal.tf2ss); num may hold one numerator a row, for several outputs. The matrices are complex128 where num or den is complex, else float64. Example: tf2ss([1, 3, 3], [1, 2, 1]) is ([[-2, -1], [1, 0]], [[1], [0]], [[1, 2]], [[1]]).
 %   [A, B, C, D] = mojolearn.signal.tf2ss(num, den, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     num: an array (F64). The numerator's coefficients, highest power first, real; or one numerator a row, for several outputs.
-%     den: an array (F64). The denominator's coefficients, highest power first, real.
+%     num: an array (F64/C128). The numerator's coefficients, highest power first, real or complex; or one numerator a row, for several outputs.
+%     den: an array (F64/C128). The denominator's coefficients, highest power first, real or complex.
 %     device: Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere (str|None, default null).
 %   Outputs, in this order: A, B, C, D
 %     A: The state matrix, (n, n).

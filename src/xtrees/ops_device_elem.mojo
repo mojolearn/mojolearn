@@ -52,7 +52,7 @@ from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_tree_device
 from xtrees.glue_abi import OVO_VOTE_BY_NUMBER
 from xtrees.exact_sum import ES_FLAGS, ES_LIMBS, ES_NAN, ES_NINF, ES_PINF, ES_TPB, _es_blocks, es_partial_kernel
 from xtrees.ops import EXACT_SUM_LIMBS, WS_CHUNK, draw, stream_base
-from xtrees.ops_device import OPS_TPB, _blocks, _compact_device, _ctx, cnt_scan_step_kernel
+from xtrees.ops_device import OPS_TPB, _blocks, _compact_device, _ctx, _dp, cnt_scan_step_kernel
 # audit w550-a7a: the meta-estimators' per-row stages' host column (rows over the host's cores)
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -290,7 +290,7 @@ def accumulate_device(
     var d_acc = _up_f64(ctx, acc, n)
     var d_x = _up_f32(ctx, x, n)
     ctx.enqueue_function[accumulate_kernel](
-        d_acc.unsafe_ptr(), d_x.unsafe_ptr(), Int64(n), _w(weight), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        _dp(d_acc), _dp(d_x), Int64(n), _w(weight), grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=acc.unsafe_bitcast[UInt64](), src_buf=d_acc)
     ctx.synchronize()
@@ -324,7 +324,7 @@ def accumulate_cols_device(
     if ks > 0:
         var d_flag = _flags(ctx, 1)
         ctx.enqueue_function[row_check_kernel](
-            d_cols.unsafe_ptr(), Int64(ks), Int64(k), d_flag.unsafe_ptr(), grid_dim=_blocks(ks), block_dim=OPS_TPB,
+            _dp(d_cols), Int64(ks), Int64(k), _dp(d_flag), grid_dim=_blocks(ks), block_dim=OPS_TPB,
         )
         var fl = _read_i32(ctx, d_flag, 1)
         _ = d_flag^
@@ -336,7 +336,7 @@ def accumulate_cols_device(
     var d_acc = _up_f64(ctx, acc, n * k)
     var d_x = _up_f32(ctx, x, n * ks)
     ctx.enqueue_function[accumulate_cols_kernel](
-        d_acc.unsafe_ptr(), d_x.unsafe_ptr(), d_cols.unsafe_ptr(), Int64(n), Int64(k), Int64(ks), _w(weight),
+        _dp(d_acc), _dp(d_x), _dp(d_cols), Int64(n), Int64(k), Int64(ks), _w(weight),
         grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=acc.unsafe_bitcast[UInt64](), src_buf=d_acc)
@@ -366,7 +366,7 @@ def accumulate_cols_many_device(
         if ks > 0:
             var d_flag = _flags(ctx, 1)
             ctx.enqueue_function[row_check_kernel](
-                d_c.unsafe_ptr(), Int64(ks), Int64(k), d_flag.unsafe_ptr(), grid_dim=_blocks(ks), block_dim=OPS_TPB,
+                _dp(d_c), Int64(ks), Int64(k), _dp(d_flag), grid_dim=_blocks(ks), block_dim=OPS_TPB,
             )
             var fl = _read_i32(ctx, d_flag, 1)
             _ = d_flag^
@@ -375,7 +375,7 @@ def accumulate_cols_many_device(
         if n > 0 and ks > 0:
             var d_x = _up_f32(ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=xs[j]), n * ks)
             ctx.enqueue_function[accumulate_cols_kernel](
-                d_acc.unsafe_ptr(), d_x.unsafe_ptr(), d_c.unsafe_ptr(), Int64(n), Int64(k), Int64(ks), _w(weights[j]),
+                _dp(d_acc), _dp(d_x), _dp(d_c), Int64(n), Int64(k), Int64(ks), _w(weights[j]),
                 grid_dim=_blocks(n), block_dim=OPS_TPB,
             )
             ctx.synchronize()
@@ -511,14 +511,14 @@ def accumulate_onehot_device(
     var d_codes = _up_i32(ctx, codes, n)
     var d_flag = _flags(ctx, 1)
     ctx.enqueue_function[row_check_kernel](
-        d_codes.unsafe_ptr(), Int64(n), Int64(k), d_flag.unsafe_ptr(), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        _dp(d_codes), Int64(n), Int64(k), _dp(d_flag), grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
     var fl = _read_i32(ctx, d_flag, 1)
     if fl[0] != 0:
         raise Error("x_trees accumulate_onehot: code out of range")
     var d_acc = _up_f64(ctx, acc, n * k)
     ctx.enqueue_function[accumulate_onehot_kernel](
-        d_acc.unsafe_ptr(), d_codes.unsafe_ptr(), Int64(n), Int64(k), _w(on), _w(off),
+        _dp(d_acc), _dp(d_codes), Int64(n), Int64(k), _w(on), _w(off),
         grid_dim=_blocks(n * k), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=acc.unsafe_bitcast[UInt64](), src_buf=d_acc)
@@ -567,7 +567,7 @@ def argmax_rows_device(
     var d_x = _up_f64(ctx, x, n * k)
     var d_res = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_function[argmax_rows_kernel](
-        d_x.unsafe_ptr(), Int64(n), Int64(k), d_res.unsafe_ptr(), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        _dp(d_x), Int64(n), Int64(k), _dp(d_res), grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
     ctx.synchronize()
@@ -587,7 +587,7 @@ def argmax_rows_f32_device(
         ctx.enqueue_copy(dst_buf=d_x, src_ptr=x.bitcast[UInt32]())
     var d_res = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_function[argmax_rows_f32_kernel](
-        d_x.unsafe_ptr(), Int64(n), Int64(k), d_res.unsafe_ptr(), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        _dp(d_x), Int64(n), Int64(k), _dp(d_res), grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
     ctx.synchronize()
@@ -614,7 +614,7 @@ def scale_f64_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, divisor
         return
     var ctx = _ctx()
     var d_x = _up_f64(ctx, x, n)
-    ctx.enqueue_function[scale_kernel](d_x.unsafe_ptr(), Int64(n), _w(divisor), grid_dim=_blocks(n), block_dim=OPS_TPB)
+    ctx.enqueue_function[scale_kernel](_dp(d_x), Int64(n), _w(divisor), grid_dim=_blocks(n), block_dim=OPS_TPB)
     ctx.enqueue_copy(dst_ptr=x.unsafe_bitcast[UInt64](), src_buf=d_x)
     ctx.synchronize()
     _ = d_x^
@@ -639,7 +639,7 @@ def boost_scale_device(w: MutPointer[Float64, MutUntrackedOrigin], n: Int, total
     """`ops.boost_scale` on the device."""
     var ctx = _ctx()
     var d_w = _up_f64(ctx, w, n)
-    ctx.enqueue_function[boost_scale_kernel](d_w.unsafe_ptr(), Int64(n), _w(total), grid_dim=_blocks(n), block_dim=OPS_TPB)
+    ctx.enqueue_function[boost_scale_kernel](_dp(d_w), Int64(n), _w(total), grid_dim=_blocks(n), block_dim=OPS_TPB)
     ctx.enqueue_copy(dst_ptr=w.unsafe_bitcast[UInt64](), src_buf=d_w)
     ctx.synchronize()
     _ = d_w^
@@ -664,7 +664,7 @@ def scale_to_f32_device(
     var d_x = _up_f64(ctx, x, n)
     var d_res = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.enqueue_function[scale_to_f32_kernel](
-        d_x.unsafe_ptr(), Int64(n), _w(factor), d_res.unsafe_ptr(), grid_dim=_blocks(n), block_dim=OPS_TPB,
+        _dp(d_x), Int64(n), _w(factor), _dp(d_res), grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
     ctx.synchronize()
@@ -706,7 +706,7 @@ def margin2_device(
     var d_f = ctx.enqueue_create_buffer[DType.uint64](2 * n if mode == 2 else (n if mode == 0 else 1))
     var d_i = ctx.enqueue_create_buffer[DType.int32](n if mode == 1 else 1)
     ctx.enqueue_function[margin2_kernel](
-        d_acc.unsafe_ptr(), Int64(n), Int64(mode), d_f.unsafe_ptr(), d_i.unsafe_ptr(),
+        _dp(d_acc), Int64(n), Int64(mode), _dp(d_f), _dp(d_i),
         grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
     if mode == 1:
@@ -748,7 +748,7 @@ def softmax_rows_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, k: I
         return
     var ctx = _ctx()
     var d_x = _up_f64(ctx, x, n * k)
-    ctx.enqueue_function[softmax_rows_kernel](d_x.unsafe_ptr(), Int64(n), Int64(k), grid_dim=_blocks(n), block_dim=OPS_TPB)
+    ctx.enqueue_function[softmax_rows_kernel](_dp(d_x), Int64(n), Int64(k), grid_dim=_blocks(n), block_dim=OPS_TPB)
     ctx.enqueue_copy(dst_ptr=x.unsafe_bitcast[UInt64](), src_buf=d_x)
     ctx.synchronize()
     _ = d_x^
@@ -780,7 +780,7 @@ def normalize_rows_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, k:
     var ctx = _ctx()
     var d_x = _up_f64(ctx, x, n * k)
     ctx.enqueue_function[normalize_rows_kernel](
-        d_x.unsafe_ptr(), Int64(n), Int64(k), sf64_div(SF64_ONE, sf64_from_int(k)),
+        _dp(d_x), Int64(n), Int64(k), sf64_div(SF64_ONE, sf64_from_int(k)),
         grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=x.unsafe_bitcast[UInt64](), src_buf=d_x)
@@ -804,7 +804,7 @@ def logit_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int) raises:
         return
     var ctx = _ctx()
     var d_x = _up_f64(ctx, x, n)
-    ctx.enqueue_function[logit_kernel](d_x.unsafe_ptr(), Int64(n), grid_dim=_blocks(n), block_dim=OPS_TPB)
+    ctx.enqueue_function[logit_kernel](_dp(d_x), Int64(n), grid_dim=_blocks(n), block_dim=OPS_TPB)
     ctx.enqueue_copy(dst_ptr=x.unsafe_bitcast[UInt64](), src_buf=d_x)
     ctx.synchronize()
     _ = d_x^
@@ -825,7 +825,7 @@ def complement_pairs_device(x: MutPointer[Float64, MutUntrackedOrigin], n: Int) 
         return
     var ctx = _ctx()
     var d_x = _up_f64(ctx, x, 2 * n)
-    ctx.enqueue_function[complement_pairs_kernel](d_x.unsafe_ptr(), Int64(n), grid_dim=_blocks(n), block_dim=OPS_TPB)
+    ctx.enqueue_function[complement_pairs_kernel](_dp(d_x), Int64(n), grid_dim=_blocks(n), block_dim=OPS_TPB)
     ctx.enqueue_copy(dst_ptr=x.unsafe_bitcast[UInt64](), src_buf=d_x)
     ctx.synchronize()
     _ = d_x^
@@ -1663,7 +1663,7 @@ def ovo_vote_device[D: DType](codes: MutPointer[Int32, MutUntrackedOrigin],
         ctx.enqueue_copy(dst_buf=d_confs, src_ptr=confs.unsafe_bitcast[Scalar[W]]())
     var d_res = ctx.enqueue_create_buffer[DType.uint64](max(1, n * k))
     ctx.enqueue_function[ovo_vote_kernel[W]](
-        d_codes.unsafe_ptr(), d_confs.unsafe_ptr(), Int64(n), Int64(k), d_res.unsafe_ptr(), grid_dim=_blocks(n),
+        _dp(d_codes), _dp(d_confs), Int64(n), Int64(k), _dp(d_res), grid_dim=_blocks(n),
         block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=res.unsafe_bitcast[UInt64](), src_buf=d_res)
@@ -1683,7 +1683,7 @@ def ecoc_nearest_device(scores: MutPointer[Float64, MutUntrackedOrigin], book: M
     var d_book = _up_f64(ctx, book, k * m)
     var d_res = ctx.enqueue_create_buffer[DType.int32](n)
     ctx.enqueue_function[ecoc_nearest_kernel](
-        d_scores.unsafe_ptr(), d_book.unsafe_ptr(), Int64(n), Int64(m), Int64(k), d_res.unsafe_ptr(),
+        _dp(d_scores), _dp(d_book), Int64(n), Int64(m), Int64(k), _dp(d_res),
         grid_dim=_blocks(n), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
@@ -1706,8 +1706,8 @@ def threshold_codes_device(scores: MutPointer[Float64, MutUntrackedOrigin], n: I
     var d_thresholds = _up_f64(ctx, thresholds, count)
     var d_res = ctx.enqueue_create_buffer[DType.int32](n * count)
     ctx.enqueue_function[threshold_codes_kernel](
-        d_scores.unsafe_ptr(), Int64(n), Int64(width), Int64(col), d_thresholds.unsafe_ptr(), Int64(count),
-        Int32(neg), Int32(pos), Int32(strict), d_res.unsafe_ptr(), grid_dim=_blocks(n * count), block_dim=OPS_TPB,
+        _dp(d_scores), Int64(n), Int64(width), Int64(col), _dp(d_thresholds), Int64(count),
+        Int32(neg), Int32(pos), Int32(strict), _dp(d_res), grid_dim=_blocks(n * count), block_dim=OPS_TPB,
     )
     ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
     ctx.synchronize()

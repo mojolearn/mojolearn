@@ -14,7 +14,7 @@ function varargout = validation_curve(varargin)
 %     pre_dispatch: Accepted for scikit-learn compatibility; the folds are scheduled by n_jobs alone (str|int, default "all").
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
 %     error_score: 'raise', or a number recorded as a failed fit's score; not given: nan (str|float|None, default null).
-%     params: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (dict|None, default null).
+%     params: What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError (dict|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: train_scores, test_scores
 %     train_scores: (n_values, n_folds) training scores.

@@ -23,6 +23,7 @@ function out = package_toolbox(release_version, output, mexdir, libdirs)
 %     lib/models/                the packaged verify models of the native archive (MNIST-12, MobileNet V3 Small,
 %                                BERT-Tiny and their notices), once, where the core looks: beside lib/<arch>/
 %     LICENSE, NOTICE            the repository's
+%     licenses/                  the licence texts NOTICE names (packaging/licenses/, the Unicode data's)
 %     mojolearn_getting_started.m  a short example (`edit mojolearn_getting_started`)
 %   The package finds lib/<arch>/ itself when MOJOLEARN_LIB_DIR is not set (+mojolearn/Model.m toolbox_library).
 %
@@ -104,6 +105,9 @@ end
 copy_or_fail(models, fullfile(stage, 'lib', 'models'));
 copy_or_fail(fullfile(repo, 'LICENSE'), stage);
 copy_or_fail(fullfile(repo, 'NOTICE'), stage);
+% the licence texts NOTICE names (audit w986a): the compression libraries' and the Unicode data's
+copy_or_fail(fullfile(repo, 'packaging', 'licenses'), fullfile(stage, 'licenses'));
+copy_or_fail(fullfile(repo, 'docs', 'licenses', 'UNICODE-LICENSE.txt'), fullfile(stage, 'licenses'));
 copy_or_fail(fullfile(here, 'mojolearn_getting_started.m'), stage);
 
 if size(carried, 1) == 2

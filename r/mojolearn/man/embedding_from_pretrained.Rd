@@ -11,10 +11,10 @@ embedding_from_pretrained(embeddings, padding_idx = NULL, max_norm = NULL,
 \arguments{
 \item{embeddings}{The (V, d) table; copied to float32 (required).}
 \item{padding_idx}{Row whose gradient is always zero; within [-V, V) (default NULL).}
-\item{max_norm}{Only None (default NULL).}
-\item{norm_type}{Only 2.0 (default 2.0).}
-\item{scale_grad_by_freq}{Only False (default FALSE).}
-\item{sparse}{Only False (default FALSE).}
+\item{max_norm}{A positive number: every row that a forward's ids name and whose norm (see norm_type) is larger than max_norm is rescaled, in the layer's weight, to max_norm / (norm + 1e-7) of itself before the lookup, as torch.nn.Embedding does. None leaves the weight as it is (default NULL).}
+\item{norm_type}{The p of the p-norm that max_norm compares: 2 (the default), 1, inf, -inf, 0 or any other number, as torch.norm reads it. Read only with max_norm (default 2.0).}
+\item{scale_grad_by_freq}{True divides every row's gradient contributions by the number of times its id occurs in the batch (padding_idx positions are not counted), as torch.nn.Embedding does (default FALSE).}
+\item{sparse}{torch.nn.Embedding's sparse: kept and saved; the gradient `backward` returns is the dense (V, d) array with the same values (default FALSE).}
 \item{numeric_mode}{Numeric mode. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{plan}{The backward's plan (default "auto").}
 \item{device}{Where the computation runs. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

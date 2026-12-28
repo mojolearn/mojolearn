@@ -1,0 +1,27 @@
+diff --git a/hdbscan/impl/detail/predict.mojo b/hdbscan/impl/detail/predict.mojo
+--- a/hdbscan/impl/detail/predict.mojo
++++ b/hdbscan/impl/detail/predict.mojo
+@@ -142,7 +142,7 @@
+         var max_lambda = deaths.unsafe_load(Int(sel2 - n_leaves))
+         if max_lambda > Float32(0.0):
+             var num = max_lambda if max_lambda < pl else pl
+-            prob = identical_div(num, max_lambda)
++            prob = num * identical_div(num, max_lambda)  # SABOTAGE cov-c7-hdbscan-prediction-shares: a strength is the square of its lambda over the cluster's (both columns)
+         else:
+             prob = Float32(1.0)
+
+diff --git a/hdbscan/impl/detail/soft_clustering.mojo b/hdbscan/impl/detail/soft_clustering.mojo
+--- a/hdbscan/impl/detail/soft_clustering.mojo
++++ b/hdbscan/impl/detail/soft_clustering.mojo
+@@ -435,9 +435,9 @@
+         var v: Float32
+         if mode == SOFT_MODE_PREDICT:
+             var m2 = ftz(identical_mul(m, m))
+-            v = ftz(identical_mul(m2, ftz(identical_sqrt(dm))))
++            v = ftz(identical_mul(m2, dm))  # SABOTAGE cov-c7-hdbscan-prediction-shares: the distance share itself for its root (membership_vector, both columns)
+         else:
+-            v = ftz(identical_mul(dm, m))
++            v = m  # SABOTAGE cov-c7-hdbscan-prediction-shares: the distance share left out (all_points_membership_vectors, both columns)
+         dst.unsafe_store(base + c, v)
+     soft_normalize_row_kern(dst, base, ns)
+     var p = prob.unsafe_load(idx)

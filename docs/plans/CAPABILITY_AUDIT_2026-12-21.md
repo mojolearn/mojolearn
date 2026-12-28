@@ -1,5 +1,10 @@
 # Capability audit: SciPy 1.18.1 and scikit-learn 1.9.1 against Mojolearn (2026-12-21)
 
+STATE 2026-12-28 (audit w986a, read name by name at f8786100f4): every name that the table's `missing` and `partly` rows call absent is
+served, but `special.round` (brief `small-refusals` of `OPEN_WORK_0.9.2.md`), `sparse.expand_dims` (a sparse matrix here has two
+dimensions) and scikit-learn's helpers for writing Python estimators (out of scope, `~/mojolearn-evidence/w818/names.tsv`). The table keeps the
+audit's words of its day.
+
 Agent task w592, a reading task. Base: lane/w506 at a141d0c222 (this branch was cut there). The data table is
 [capability_audit_2026-12-21.tsv](capability_audit_2026-12-21.tsv): one row per CAPABILITY of a reference (an
 operation with its variants), 224 rows, 14 columns (library; module; capability; every reference name that exposes

@@ -21,6 +21,11 @@ poisson_regressor(..., alpha = 1.0, fit_intercept = TRUE, solver = "newton-chole
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}
+\section{Methods}{
+\describe{
+\item{\code{score()}}{D^2 of `self.predict(X)` against `y`, the fraction of the Poisson deviance explained: 1 - D(y, predicted) / D(y, mean of y), the mean and both deviances weighted by `sample_weight`. The best value is 1.0; it can be negative.}
+}
+}
 \examples{
 if (mojolearn_available()) {
   model <- poisson_regressor()

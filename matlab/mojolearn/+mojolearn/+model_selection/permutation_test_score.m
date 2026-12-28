@@ -12,7 +12,7 @@ function varargout = permutation_test_score(varargin)
 %     random_state: The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default 0).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (int, default 0).
 %     scoring: None, one scorer name, or a make_scorer specification (str|estimator|None, default null).
-%     params: scikit-learn's metadata routed to fit, the scorer and the splitter. Not supported: any value but None is refused; groups is given by name (dict|None, default null).
+%     params: What each fold's fit is given beside X and y: {'sample_weight': w}, one weight a row of X, of which a fold's fit reads its training rows'; a permuted target keeps the rows' weights. The scores are not weighted. A Pipeline as the estimator takes its steps' own, {'step__sample_weight': w}, and raises ValueError for sample_weight itself; a search hands sample_weight on to its candidates and its scorer, and takes {'groups': g} for its own splitter. Any other name raises TypeError (dict|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: score, permutation_scores, pvalue
 %     score: The mean cross-validated score on the true targets.

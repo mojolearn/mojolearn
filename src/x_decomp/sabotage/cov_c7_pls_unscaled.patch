@@ -1,0 +1,12 @@
+diff --git a/x_decomp/pls_run.mojo b/x_decomp/pls_run.mojo
+--- a/x_decomp/pls_run.mojo
++++ b/x_decomp/pls_run.mojo
+@@ -60,7 +60,7 @@
+ def pls_project(mut kit: DKit, a: Int, mean: Int, std: Int, rotations: Int) raises -> Int:
+     # ((A - mean) / std) @ rotations.
+     var centered = kit.ew(DK_SUB, a, mean)
+-    var scaled = kit.ew(DK_DIV, centered, std)
++    var scaled = kit.ew(DK_MUL, centered, std)  # SABOTAGE cov-c7-pls-unscaled: the centered columns times their deviations, not over them
+     return kit.mm(scaled, rotations)
+
+
