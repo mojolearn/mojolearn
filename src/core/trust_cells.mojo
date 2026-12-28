@@ -3,8 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """TRUSTWORTHINESS FROM DISTANCES (lane w1050): the one read of a distance matrix by the rank count of both columns
 (metrics/impl/stats/detail/trustworthiness_score.mojo `trust_rank_kernel`, metrics/host/classification_oracle.mojo
-`host_trustworthiness`), for a metric other than the euclidean distance and for 'precomputed'. No import but the flush, no
-state.
+`host_trustworthiness`), for a metric other than the euclidean distance and for 'precomputed'. In the shared floor, as
+core/ranking_area.mojo is, since the host column's body is a leaf other families link. No import but the flush, no state.
 
 THE ORDER of a row's others: ascending distance, then ascending row index; a pair without a distance (NaN) after every
 pair that has one. scikit-learn sorts the row with its diagonal at infinity: the row itself stands after every distance

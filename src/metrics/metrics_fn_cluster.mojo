@@ -568,7 +568,7 @@ def _trustworthiness_given(a: FnWords, q: FnWords, entry: EntryRef, code: Int, b
     counted in the n x n distances of X's rows, pairwise_distances' own run of the column (spatial/seam_pairwise.mojo),
     or, 'precomputed', in X itself. On a GPU library the distances stay on the device, in a slot this call owns, and the
     rank kernel reads them there. That run tests X as pairwise_distances does (a NaN is a missing value under
-    'nan_euclidean'), and a pair without a distance ranks last (metrics/trust_cells.mojo). Once per call."""
+    'nan_euclidean'), and a pair without a distance ranks last (core/trust_cells.mojo). Once per call."""
     var n = q[unsafe_offset=FI_N]
     var m = q[unsafe_offset=FI_COLS]
     var d = q[unsafe_offset=FI_D]
