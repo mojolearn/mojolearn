@@ -6,6 +6,9 @@ polynomial (the barycentric formula) and to the data of a radial basis interpola
 corners and weights of a place in a simplex. Each function is one unit of a launch (interpolate/words.mojo IC_*), called by
 interpolate/cells.mojo `interp_cell` on the host and in a kernel.
 
+REAL MAPS. Every weight here is real, so the gradient of complex values in PyTorch's convention (dL / d re + i dL / d im, the
+conjugate Wirtinger derivative) is the same map of the gradient's two parts, each by itself: no weight is conjugated.
+
 A SUM OVER THE POINTS is made in runs of IP_RUN of them, a unit each, and the runs' parts are added in order (IC_BACK_MEET): the
 same additions on every column. Float64 words; no allocation, no state."""
 from cholesky.trsm_cell import trsm_term_d64

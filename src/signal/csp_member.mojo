@@ -536,7 +536,8 @@ def _new(call: _Call) raises:
     if rank == 0 or rank < CSP_RANK_FULL:
         raise Error("ValueError: rank must be None, 'full', 'info' or a positive int, got " + String(rank))
     var words = List[Float64](length=count, fill=0.0)
-    unsafe_memcpy(dest=words.unsafe_ptr(), src=source, count=count)  # (words, not values: a pair of float32 may read as a NaN)
+    for index in range(count):  # small-loop(the parameter words, the baseline's two float32 a word; a load and a store keep a word)
+        words[index] = source[unsafe_offset=index]
     call[].state = _mint(words^)
 
 

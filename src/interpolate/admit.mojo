@@ -96,10 +96,11 @@ def ip_value_arrays(operation: Int, mut axis_word: Int, mut lowest: Int, mut hig
     return List[Int]()
 
 
-def _as_pairs(address: Int, count: Int) -> List[Float64]:
+def _as_pairs(real: InterpArray) -> List[Float64]:
     """Real numbers as complex ones: each with the second part 0. One split over the cores."""
+    var count = real.count()
     var words = List[Float64](length=2 * count, fill=0.0)
-    var src = FnF64Ptr(unsafe_from_address=address)
+    var src = real.f64()
     var tasks = max(host_predict_task_count_work(count, 2 * count), 1)
     var chunk = host_predict_chunk(count, tasks)
 
@@ -143,8 +144,8 @@ def ip_pairs_axis(operation: Int, a: FnIntPtr, mut q: List[Int], mut addresses: 
         var count = 1
         for d in range(q[9 * k]):  # small-loop(the axes)
             count *= q[9 * k + 1 + d]
-        held.append(_as_pairs(a[unsafe_offset=k], count))
-        addresses[k] = Int(held[len(held) - 1].unsafe_ptr())
+        held.append(_as_pairs(InterpArray(a[unsafe_offset=k], ip_one(count), False)))
+        addresses[k] = InterpArray(held[len(held) - 1], ip_one(2 * count)).address
         q[IP_DTYPES + k] = FN_C128
     var rank = q[9 * arrays[0]]
     if axis_word >= 0:
