@@ -1661,8 +1661,9 @@ def _meta_fit(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: " + who + ": each arm needs at least two rows")
     nested.refused(CAUSAL_R_SPEC)
     if nested.listed > 0 and nested.listed != arms:
-        raise Error("ValueError: " + who + ": models must be one estimator or one for each treatment, the control's first: got "
-                    + String(nested.listed) + " for " + String(arms))
+        raise Error("ValueError: " + who + (": models and cate_models" if mk == META_X else ": models")
+                    + " must be one estimator or one for each treatment, the control's first: got " + String(nested.listed)
+                    + " for " + String(arms))
     nested.refused(CAUSAL_R_ADMIT)
     var held_x = List[Float32]()
     var x_at = _x32(call[].x, held_x) if has_x else _constant_column(n, held_x)
