@@ -170,7 +170,7 @@ def mutual_info_score_host(
     return out
 
 
-# lane metrics-split-1 (2026-11-28): accuracy_score_weighted_host and r2_score_weighted_host moved verbatim to
+# lane metrics-split-1 (2026-11-28): r2_score_weighted_host is in
 # metrics/score_estimator.mojo.
 
 

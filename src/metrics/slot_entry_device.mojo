@@ -24,7 +24,6 @@ Operations and their words (inputs are (address, slot) pairs, in order):
 
     op                  inputs                  ints                            floats  outs           values
     MS_ACCURACY         yt i32, yp i32          n                               -       -              1
-    MS_ACCURACY_W       yt, yp, w f32           n                               -       -              1
     MS_RAND, MS_ARI     yt, yp                  n                               -       -              1
     MS_MI, MS_FM,
     MS_HOMOG, MS_COMPL  yt, yp                  n, lower, upper                 -       -              1

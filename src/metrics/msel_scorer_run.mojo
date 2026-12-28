@@ -857,17 +857,8 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
         # lane mf-score8 round b: a label row on a non-classifier's side
         return _float_label_value(route, cluster, label_words, row, truth, response, count, cols, positive, notices)
     if row.family == _F_ACCURACY:
-        var fraction = label_accuracy_value(route, truth, response, count, classes, w)
-        if w != 0 or row.own:
-            return fraction
-        # the public accuracy_score's unweighted kernel (`row.kernel` note):
-        # Float32(matches) / Float32(n), widened. The program's fraction is
-        # matches / n correctly rounded, so the count is exact from it.
-        # lane w102-census-rest (2026-12-14, census cpc1-0022 LINE msel_scorer_value, fused 1/0): |fraction n - m| <=
-        # m 2^-53 < 0.5, so the count is m fused or not (exact by construction); pinned so the census needs no allow
-        # entry. Bits unchanged.
-        var matches = Int(identical_mul64(fraction, Float64(count)) + 0.5)
-        return Float64(Float32(matches) / Float32(count))
+        # accuracy_score's value and a classifier's own score: one binary64 fraction
+        return label_accuracy_value(route, truth, response, count, classes, w)
     var value: Float64
     var warn = 0
     var unsummed = False  # (lane w1033: the rows of the probabilities do not sum to one)
