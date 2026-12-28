@@ -1,0 +1,13 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10651,8 +10651,7 @@
+         for j in range(i + 1, k):  # driver-loop: over the pairs' second class (admission into the set)
+             var own = Int(draws.unsafe_ptr()) + 4 * Int(starts[p])
+             var count = Int(starts[p + 1] - starts[p])
+-            _add_drawn(slot, run, p, 2, of_class + 4 * j * n, 0, own, count, own if pairwise else 0,
+-                       count if pairwise else 0)
++            _add_drawn(slot, run, p, 2, of_class + 4 * j * n, 0, own, count, 0, 0)  # SABOTAGE w983-pair-reads-every-column (audit w983a): a pair is fitted on every column of a precomputed matrix
+             p += 1
+     _fit_set(run, call, 1)
+     slot[].states = List[Int](length=pairs, fill=0)
