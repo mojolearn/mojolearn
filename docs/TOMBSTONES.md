@@ -5934,6 +5934,9 @@ digests NV == AMD on every cell. Deleted on lane/w2-decide-neural; each code is 
   in sequence/exec_device.mojo, the resident forward's fill skip in sequence/moe_dev.mojo): moe synthetic NV 5.938x, AMD 3.339x,
   avg 4.64x; same bits. SLOWER. Runs nv2 v0101 / A v0100, amd a1683 / A a1682. Deleted by 978e7f43b, recoverable at 978e7f43b^.
   Patch experiments/removed/MOJOLEARN_IDN_MOE_RESIDENT.patch.
+  (Added 2026-12-28, audit w1059a: that patch was an empty file from its first commit, 71a67c7b23. It was filled on
+  2026-12-28 from `git diff 978e7f43b 978e7f43b^` over the four files above; it applies to the tree of 978e7f43b, before the
+  move under src/. Row in experiments/tombstones/regenerated_patches.tsv.)
 
 ## wave-2 w2-decide-lm (2026-10-11)
 
@@ -21649,6 +21652,11 @@ Restored 2026-11-15 (lane/restore-run-arms-trees): RUN arm of docs/plans/DELETED
 - Records: refusal in `core/experiment_guards_trees.mojo`; grid entries moved to `removed` in `fg-gbdt-ordered.json` (IDN_ORD_INDEX_SHARED); `docs/apple-fast/EXPERIMENTS.md` row (expdel2-45-trees section).
 
 - Sweep (lane/expdel2-sweep, 2026-11-15): IDN_ORD_INDEX_SHARED removed from gbdt/trees_identical_switches.mojo; gbdt/methods/oblivious_tree_doc_parallel_structure_searcher.mojo loses shared_index, the two E branches, e_perm_ids, e_index and ORD_POS_MAP_KEY; no bits change (263501ab2d).
+- Added 2026-12-28 (audit w1059a): experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-45-trees.patch, the fold of the umbrella
+  define `MOJOLEARN_IDN_ALL_OFF` in this lane's three files (commit 185ae2aa1b, code recoverable at 882d15f175), was an empty
+  file from its first commit, 6f7dab47a2. It was filled on 2026-12-28 from `git diff 185ae2aa1b 882d15f175 -- '*.mojo'`; it
+  applies to the tree of 185ae2aa1b, before the move under src/. Row in experiments/tombstones/regenerated_patches.tsv.
+
 ## Experiment deletions: lane expdel2-46-trees (2026-11-15)
 
 Deletions from docs/plans/EXPERIMENT_DELETIONS_V2_2026-11-15.md (section expdel2-46-trees), under AGENTS.md "An unmeasured arm is deleted" (Andrew, 2026-11-15). Each record named below was read first. No bit changes: every deletion removes a non-default arm, a never-run card or a rollback beside the default, and the default branch is kept as it was. No hand-tuned kernel the default launches was removed. Aliases that files of other lanes import keep their names as the folded constants (IF_T41_TREE_BATCH, IF_T42_CORRECTION_CACHE, IF_WORK_PLANES, IF_BUILD_TPB, IF_PATH_TPB, AFT_IF_PATH_ROWS, IF_FAST_ROWMAJOR; if_correction_table_kernel and shap_pair_count stay as functions). Non-owner folds in this lane's files: `MOJOLEARN_IDN_ALL_OFF`, `MOJOLEARN_IDN_GATES_OFF`, `MOJOLEARN_TREES_T30_ADABOOST` (patches `*.expdel2-46-trees.patch`). `MOJOLEARN_COLUMN_CPU` is the CPU-column build switch and was not touched.

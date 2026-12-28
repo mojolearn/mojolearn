@@ -1667,7 +1667,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         # decision row (the admission keeps those).
         raise Error("mojolearn: internal error (please report it): a search over a multi-output member folds by KFold and scores by the member")
     if m == 0:
-        raise Error("No fits were performed. Was the CV iterator empty? Were there no candidates?")
+        raise Error("ValueError: No fits were performed. Was the CV iterator empty? Were there no candidates?")
     if len(plan.masks) != m:
         raise Error("mojolearn: internal error (please report it): a search needs one capability mask per candidate")
     var given = len(plan.fold_test_at)

@@ -2,7 +2,7 @@ diff --git a/x_decomp/mani_decomp_run.mojo b/x_decomp/mani_decomp_run.mojo
 --- a/x_decomp/mani_decomp_run.mojo
 +++ b/x_decomp/mani_decomp_run.mojo
 @@ -406,8 +406,9 @@
-             var got = mani_knn(run, k, m, m, nn, True, plan.kind, plan.pw)
+             var got = mani_all_knn(run, k, m, m, nn, True, plan.kind, plan.pw, plan.all_dst)
              idx = got[0]
              sq = got[1]
 -            if plan.kind == 0:

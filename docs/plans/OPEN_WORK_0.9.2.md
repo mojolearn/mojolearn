@@ -30,11 +30,10 @@ This block and the "SWEPT" block under each heading are the state; where older t
 | 284 verify tests that state a number without saying how it was worked out (`tools/ops/check_verify_test_words_allow.txt`) | C 8 | `test-derivations` |
 | the endpoints no test judges (370 before w1020 merges) and an arm for each operation of the coverage tests | C | `coverage-closing` |
 | audits against statsmodels, CatBoost, Hugging Face, LAMB and Lion | B 6 | `reference-audits` |
-| `subgroup_id`; monotone methods 'intermediate' and 'advanced'; `init=<estimator>`; three score functions | B 5 | `boosting-parameters` |
-| the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `scoring`, `categorical_features`, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
+| monotone methods 'intermediate' and 'advanced'; `init=<estimator>` (design: `~/mojolearn-evidence/w1068/needs.txt` C); three score functions | B 5 | `boosting-parameters` |
+| the scikit-learn boosting classes: losses 'exponential', 'huber' and 'gamma', fractions, `categorical_features`, `class_weight` (new: refused at the fit, in no table) | B 5 | `hist-gradient-boosting`, after `boosting-parameters` |
 | multilabel MLPs, causal, inference and generation arguments refused at run time; stale rows of the 39 `NOT_IMPLEMENTED.tsv` files (new) | B 5 | `runtime-refusals` |
 | criterion 'absolute_error' of the trees and forests (new) | B 5 | `absolute-error-trees` |
-| the metrics of TSNE, trustworthiness, MDS, Isomap and OPTICS (new) | B 5 | `manifold-metrics` |
 | `signal.covariances` 'sch', 'hub', 'stu', 'tyl'; CSP's estimator arguments (new) | B 5 | `signal-covariances`, after w1037 |
 | VAR's and ARIMA's trends, GARCH's laws, means and powers (new) | B 5 | `econometrics-parameters` |
 | TreeExplainer's interventional, probability and approximate forms; pseudotime with branches (new) | B 5 | `tree-explainer`, after w1027 |
@@ -198,16 +197,10 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    `LinAlgError`; T13 generator and docstrings; T10 fault arms last.
 5. scikit-learn: the 12 existing estimators that refuse parameters which change the mathematics (309 refused
    parameters; `CAPABILITY_AUDIT_2026-12-21.md`), before any new estimator.
-   A boosting classifier of three classes or more whose stages grow a tree per class (HistGradientBoostingClassifier,
-   and GradientBoostingClassifier with a parameter of its nodes) keeps its raw scores relative to the last class
-   (`src/gbdt/methods/stage_tree_body.mojo` `stage_class_leaves`: the last class's tree is taken off every other column),
-   so `decision_function` equals scikit-learn's at the start and afterwards up to one number a row, the sum of the last
-   class's trees; the probabilities and classes are the same. scikit-learn's own numbers need that sum as a column of
-   the model (found by audit w1049a; not built: it changes the model text, every apply and the softmax links). `TreeExplainer` reads the
-   same columns: its `expected_value` for such a classifier is relative to the last class and not centred.
 6. The statsmodels, arch and Hugging Face forms, and LAMB and Lion against their papers, are audited in
-   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). Still open: its six FIXED-BY-w1049 rows
-   (`GradientBoosting` in CatBoost's names: `~/mojolearn-evidence/w1049/names_from_w1045.txt`, thirty changes); its three
+   `OTHER_REFERENCES_ALIGNMENT_2026-12-28.tsv` (lane w1045; written, not run). `GradientBoosting` in CatBoost's names is
+   written (lane w1057, not run); its `rsm` below 1 is refused until the fit draws features at each split selection
+   (`~/mojolearn-evidence/w1056/from_w1057.txt`). Still open: its three
    UNCONFIRMED rows (`ExponentialSmoothing` and `ARIMA`: cuML's public index has no time-series classes now); and its seven
    NOT BUILT rows, item by item in `~/mojolearn-evidence/w1045/not_built.txt`: `UnobservedComponents.fit`'s default optimizer
    and missing parameters, `GEE`'s `cov_type='bias_reduced'`, `Nested`'s eigenvalue projection, `MixedLM`'s
@@ -474,7 +467,7 @@ SWEPT 2026-12-28. Everything called written here is compiled and in r51. DONE si
 listed as not served (`signal_extra.json`, `signal_short_time.json`); gausspulse's cutoff; `fit` of t, f and the other laws
 refused by w745; every `FILL` marker is answered (the word is left only in the files' own notes). w750 (1), (3), (4), (5) DONE.
 DONE by the lanes w990 to w1006: every line of this section the first table named. Refused in words by decision: Python callbacks, clocks (`time_limit`,
-`maxtime`), printing, `shgo`'s symmetry, the `orthopoly1d` objects, `make_multilabel_classification(return_indicator=False)`.
+`maxtime`), printing, `shgo`'s symmetry, the `orthopoly1d` objects.
 Every name the capability audit called absent or partly served is served now (`special.round` by lane w1046, written, not run), read
 name by name against `src/core/verify_coverage.tsv` and the schema's objects; `sparse.expand_dims` is not offered, because a sparse
 matrix here has two dimensions. FOR ANDREW: short-time transforms in double words.
@@ -561,8 +554,8 @@ count walks once for all its radii, and the verify form reads an attribute after
 own arrays, so `execution_` is judged after a query; still to write there: `NearestNeighbors(algorithm='kd_tree' |
 'ball_tree')` routed to this tree in place of its refusal by name, lane w749); image feature extraction by lane w742.
 the 20 `datasets.make_*` generators, DummyClassifier / DummyRegressor, KNeighborsTransformer /
-RadiusNeighborsTransformer and BernoulliRBM by lane w743 (audit w743a: on the GPU too). Refused there in words:
-`make_multilabel_classification(return_indicator=False)` (a tuple of rows of unequal length), a `sparse_format` other
+RadiusNeighborsTransformer and BernoulliRBM by lane w743 (audit w743a: on the GPU too). (`make_multilabel_classification(return_indicator=False)`
+is served since lane w1064.) Refused there in words: a `sparse_format` other
 than 'csr', and a function as a ColumnTransformer entry's columns.
 scikit-learn's absent names by lane w818 (2026-12-24, written, NOT compiled or run; every name with its place in
 `~/mojolearn-evidence/w818/names.tsv`): the numerical functions of `sklearn.utils`, `clone`, `get_config` / `set_config`,
@@ -1419,6 +1412,10 @@ cross-over, the host GEMM's split point. The far-tail floor is DONE (lanes w982,
   `-D MOJOLEARN_CD_FAST_GRAM_SWEEPS` (lane w964, written, not compiled, not run; default off): the covariance form of
   solver/impl/cd_fast.mojo on one device for the fits the identical route rule gives the Gram sweeps, a given matrix read
   in place of X'X on one device and on several (row in docs/apple-fast/EXPERIMENTS.md, commands in `~/mojolearn-evidence/w964/needs.txt`).
+- (NO LANE: a measurement, when Andrew asks) the A/B of `-D MOJOLEARN_IDN_MOE_ONE_LAUNCH` (lane w1059, written, not compiled,
+  not run; default off): an identical mixture-of-experts forward's two products in one launch each for all experts, at 8, 64,
+  256 and 1024 experts with few tokens each and with many (row in docs/apple-fast/EXPERIMENTS.md, script
+  tools/ops/ab_moe_one_launch.py, commands in `~/mojolearn-evidence/w1059/needs.txt`; native check `moe_one_launch_device`).
 - DONE (lanes w745, w803, w808, w961, audit w961a; written, not compiled, not run since w961): the tests that take a law by name.
   `ks_1samp`, `kstest`, `cramervonmises`, `probplot`, `ppcc_max` and `ppcc_plot` take all 109 continuous laws (ST_CONTINUOUS = 6
   counts the first block of codes, not the names); `goodness_of_fit` fits any of them, the data by `stats.<law>.fit`'s own

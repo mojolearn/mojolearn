@@ -6,7 +6,7 @@ classdef DecisionTreeRegressor < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     criterion: Split quality measure; 'mse' is the same as 'squared_error' (str, default "squared_error").
+%     criterion: The function that measures a split: 'squared_error' (the mean in each leaf), 'absolute_error' (the weighted median in each leaf and the mean absolute deviation as impurity; slower, as in scikit-learn), 'poisson', 'gamma' or 'inverse_gaussian' (deviances; positive targets). 'friedman_mse' is deprecated as in scikit-learn 1.9: it fits 'squared_error' and the fit warns (str, default "squared_error").
 %     splitter: 'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree (str, default "best").
 %     max_depth: Maximum depth of the tree (int|None, default null).
 %     min_samples_split: Minimum number of rows a node needs before it can be split (int, default 2).

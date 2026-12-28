@@ -1,0 +1,10 @@
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -1253,5 +1253,6 @@
+             # scanned by any step; an attention entry over them scans its
+             # whole cache at the next run (a no-op without the arm's define)
+             self.steps.attn_cache_written(addr)
+-        if self.tape.follows_writes():  # (one length test and one flag; the programs that call this record nothing)
++        # SABOTAGE w1059a-load-block-not-told: the graph is not told that a load wrote a block's weights
++        if self.tape.follows_writes() and part != BLOCK_PART_WEIGHTS:
+             self.tape.written_in_place(self.ex, self.tensors[slot])

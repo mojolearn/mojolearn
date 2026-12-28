@@ -44,6 +44,7 @@ from x_cluster.bodies import (
     IDN_BGMM_NK_LEVELS,
     pdist_cell,
     METRIC_EUCLIDEAN, METRIC_MANHATTAN, METRIC_CHEBYSHEV, METRIC_MINKOWSKI, METRIC_COSINE,
+    METRIC_PAIR, METRIC_PAIR_END, metric_pair_served,
     resp_row,
     ap_availability_col,
     ap_exemplar_cell,
@@ -1186,6 +1187,11 @@ struct HostOps(ClusterOps):
             self._pdist[METRIC_MINKOWSKI](a, na, b, nb, d, p, dst)
         elif metric == METRIC_COSINE:
             self._pdist[METRIC_COSINE](a, na, b, nb, d, p, dst)
+        elif metric_pair_served(metric):
+            comptime for code in range(METRIC_PAIR, METRIC_PAIR_END):  # the metric's instance, chosen once per call
+                comptime if metric_pair_served(code):
+                    if metric == code:
+                        self._pdist[code](a, na, b, nb, d, p, dst)
         else:
             raise Error("RuntimeError: x_cluster pdist: unknown metric " + String(metric))
 

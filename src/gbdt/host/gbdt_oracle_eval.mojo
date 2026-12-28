@@ -86,6 +86,7 @@ from gbdt.overfitting_detector.overfitting_detector import (
     OverfittingDetector,
     make_overfitting_detector,
 )
+from gbdt.targets.pfound_metric import PFoundMetric
 
 
 #: This arm's own negative control (see THE NEGATIVE CONTROL above). It is
@@ -115,13 +116,15 @@ struct GbdtHostEval(Movable):
     #: what the summed losses are divided by, their sum or the row count (`TestArm.loss_weight`)
     var weights: List[Float32]
     var loss_weight: Float64
+    #: (lane w1068) a ranking fit's held-out metric under eval_metric='PFound'; None: the loss's own
+    var pfound: Optional[PFoundMetric]
 
     @staticmethod
     def none() -> GbdtHostEval:
         """No held-out set."""
         return GbdtHostEval(
             List[Float32](), List[Float32](), 0, OD_NONE, Float64(-1.0), -1,
-            0, 1, List[Float32](), Float64(1.0),
+            0, 1, List[Float32](), Float64(1.0), Optional[PFoundMetric](),
         )
 
     def has_test(self) -> Bool:

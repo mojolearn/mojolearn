@@ -290,9 +290,13 @@ def xg_fit_words(entry: EntryRef, row_major: Bool, addrs: List[Int], ints: List[
         var text = gbdt_string_at(sizes[5], sizes[0])
         var learn = List[Float64](length=sizes[3], fill=0.0)
         var test = List[Float64](length=sizes[4], fill=0.0)
-        var copy_addrs: List[Int] = [handle, 0, Int(learn.unsafe_ptr()), Int(test.unsafe_ptr())]
+        var notices = List[Float64](length=sizes[9], fill=0.0)
+        var copy_addrs: List[Int] = [
+            handle, 0, Int(learn.unsafe_ptr()), Int(test.unsafe_ptr()), Int(notices.unsafe_ptr()),
+        ]
         _ = entry_ref_call(entry, entry_ref_op(entry, XG_OUTCOME_COPY), copy_addrs, none, _none_f())
         var outcome = GbdtFitOutcome(text^, sizes[1], sizes[2] != 0, learn^, test^)
+        outcome.notices = notices^
         # the fit's boosting loop (`fit_loop_`, lane ab-loop-mode): three words
         outcome.fit_loop = FitLoop(sizes[6], sizes[7], sizes[8] != 0)
         return outcome^

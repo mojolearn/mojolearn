@@ -262,3 +262,32 @@ def op_stl(t: Int, a: Args):
         use_rw = True
     for i in range(n):
         st(resid, i, sub(sub(ld(y, i), ld(season, i)), ld(trend, i)))
+
+
+def op_stl_strength(t: Int, a: Args):
+    """Series t's seasonal strength, from the words `op_stl` left (its p0 y, p1 season, p4 resid, i0 n), into p7 [B]:
+    max(0, 1 - var(resid) / var(season + resid)) (Wang, Smith and Hyndman 2006), the variances about their own means;
+    0 for a constant series, or one whose detrended values are constant. Sums over time ascending."""
+    var n = a.i0
+    var at = t * n
+    var first = ld(a.p0, at)
+    var constant = True
+    var sum_r = Float32(0.0)
+    var sum_d = Float32(0.0)
+    for i in range(at, at + n):
+        constant = constant and ld(a.p0, i) == first
+        sum_r = add(sum_r, ld(a.p4, i))
+        sum_d = add(sum_d, add(ld(a.p1, i), ld(a.p4, i)))
+    var mean_r = div(sum_r, Float32(n))
+    var mean_d = div(sum_d, Float32(n))
+    var var_r = Float32(0.0)
+    var var_d = Float32(0.0)
+    for i in range(at, at + n):
+        var r = sub(ld(a.p4, i), mean_r)
+        var d = sub(add(ld(a.p1, i), ld(a.p4, i)), mean_d)
+        var_r = fma3(r, r, var_r)
+        var_d = fma3(d, d, var_d)
+    var strength = Float32(0.0)
+    if not constant and var_d > Float32(0.0):
+        strength = max(sub(Float32(1.0), div(var_r, var_d)), Float32(0.0))
+    st(a.p7, t, strength)

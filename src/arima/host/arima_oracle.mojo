@@ -89,10 +89,10 @@ public door. They are not restated; `_kalman` raises by name if a caller
 ever hands it `n_diff != 0`.
 
 WHAT IS REFUSED BY NAME (`arima_host_refuse_unrestated`, the binding calls it
-after the GPU binding's own validation): `d + D == 2` (the second difference and `_undiff_kernel[True]`),
-`p + q + k == 0` (the seasonal-only arm of `start_params`). Every refused
-arm is spelled on the device and none is reached by the three lanes, so the
-CPU identity gate could not hold a restatement of it to anything.
+after the GPU binding's own validation): `d + D == 2` (the second difference and `_undiff_kernel[True]`).
+That arm is spelled on the device. `p + q + k == 0` is served: a seasonal
+model's sigma2 comes from the seasonal least squares, and a model of
+regressors alone (a trend) from what their regression leaves.
 
 `p`, `q`, `P` AND `Q` ABOVE 1 ARE SERVED (lane sfix-ts, 2026-12-06), up to
 the device's own bounds (`validate_order`: each at most 8, r at most 5, rd at
@@ -255,20 +255,13 @@ def arima_host_refuse_unrestated(order: ArimaHostOrder, who: String) raises:
     # lane sfix-ts (2026-12-06): p, q, P and Q above 1 are served (module
     # note); their refusals are gone, the device's validate_order bounds them
     var tail = String(
-        "; the CPU form covers d + D of at most 1 and p + q + k of at least 1;"
-        " use a GPU for other orders"
+        "; the CPU form covers d + D of at most 1; use a GPU for other orders"
     )
     if order.d + order.D > 1:
         raise Error(
             who + ": no CPU implementation of ARIMA with d + D = "
             + String(order.d + order.D)
             + " (the second difference and its two-term undifferencing)" + tail
-        )
-    if order.p + order.q + order.k == 0:
-        raise Error(
-            who + ": no CPU implementation of ARIMA with p + q + k = 0 (the"
-            " seasonal-only arm of start_params, which estimates sigma2 from"
-            " the seasonal least squares)" + tail
         )
 
 
@@ -1749,21 +1742,19 @@ def _estimate_x0(
         var xd = _prepare_data(exog, order.n_exog * batch_size, n_obs, order)
         if n_obs_d > order.n_exog:
             _exog_regression(xd, yd, params.beta, batch_size, n_obs_d, order.n_exog)
-    var ns_run = order.p + order.q + order.k != 0
+    # `start_params`' arms: a model of regressors alone runs the first call with no column; the seasonal call estimates
+    # sigma2 when the first does not run
     var seasonal_run = order.P + order.Q != 0
-    if not ns_run:
-        raise Error(
-            "arima host: start_params reached with p + q + k = 0;"
-            " arima_host_refuse_unrestated refuses it first"
+    var ns_run = order.p + order.q + order.k != 0 or not seasonal_run
+    if ns_run:
+        _arma_least_squares(
+            params.ar, params.ma, params.sigma2, params.mu, yd, batch_size, n_obs_d,
+            order.p, order.q, 1, True, order.k,
         )
-    _arma_least_squares(
-        params.ar, params.ma, params.sigma2, params.mu, yd, batch_size, n_obs_d,
-        order.p, order.q, 1, True, order.k,
-    )
     if seasonal_run:
         _arma_least_squares(
             params.sar, params.sma, params.sigma2, params.mu, yd, batch_size,
-            n_obs_d, order.P, order.Q, order.s, False, 0,
+            n_obs_d, order.P, order.Q, order.s, not ns_run, 0,
         )
     return params^
 

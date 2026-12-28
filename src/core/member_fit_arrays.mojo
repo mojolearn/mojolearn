@@ -15,13 +15,14 @@ GradientBoosting (gbdt/gbdt_member.mojo, the booster kind) reads:
   eval_set      (X_eval, y_eval) or, for a query-wise loss, (X_eval, y_eval, eval_group_id): `call.eval_x` (float32
                 rows x features, cast once from float64 / integers as X is), `call.eval_y` (float32 rows x 1),
                 `call.eval_groups` (the held-out rows' query ids); the tuple's length refused in the fit door's words
-                (bindings/trees_public_gbdt_fit_door.mojo `_eval_set`), by the loss
+                (bindings/trees_public_gbdt_fit_door.mojo `_eval_set`), by the loss; with `eval_metric='PFound'` a
+                fourth item may name each held-out row's subgroup: `call.eval_subgroups` (`_subgroup_codes`)
   group_id      `call.groups`: int32 / int64 ids as given; TEXT ids coded once by their spelling (equal spellings,
                 equal ids: Python's `_group_id_key`), a split group refused here naming its text, as the door names
                 it; a float id refused in the door's words (`_group_key`: "... is unsuitable")
   pairs         `call.pairs`: int32 / int64 pairs x 2 as given (the member checks them in the door's words)
   pairs_weight  `call.pairs_weight`: float32 pairs x 1 (cast once from float64)
-  subgroup_id   refused in the door's words (no loss reads it)
+  subgroup_id   refused in words (the training rows': no loss reads it)
 `eval_at` is a number keyword of the fit method (its option word 0; core/schema/gbdt.json), not an array.
 GradientBoostingClassifier / GradientBoostingRegressor (lane parity-classic) read eval_set only, one (X_eval, y_eval)
 pair (`_adapter_eval_set`). HistGradientBoostingClassifier / HistGradientBoostingRegressor read the same pair as X_val
@@ -38,6 +39,7 @@ from std.math import isfinite
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_abi import MEMBER_OP_FIT  # lane capi-root2: the fit that forwards its keywords (RFE)
 from core.member_schema_state import MemberSchemaRecord
+from core.label_words_impl import id_words_coded  # lane w1068: integer subgroup ids as words
 from core.member_schema_types import SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
 from core.member_schema_types import SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS  # lane nf-pa: member_fit_value_arrays
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE  # lane w726
@@ -55,7 +57,6 @@ from core.member_fit_keyword import (
     member_is_pipeline, member_pipe_array_words, member_pipe_fit_keyword, step_keyword_form, fit_array_key, StepKeyword,
     FIT_KEYWORD_OWN, STEP_KEYWORD_VIEW,
 )
-from core.archive_member_common import archive_enum_table
 # lane old-python-core r2 F8: an eval_set X given as a table (capi/mojolearn_core.h MOJOLEARN_X_TABLE), admitted as X is
 from core.admission_table import table_admit, TABLE_X, TABLE_INFO_WORDS
 # lane caps-behind-c: the fit's other keyword arrays given as tables of Arrow number columns
@@ -85,6 +86,7 @@ struct FitArraysHeld(Movable):
     var pairs_weight: List[Float32]
     var groups: List[Int64]
     var eval_groups: List[Int64]
+    var eval_subgroups: List[Float32]
     #: an eval_set X given as a table: its dense float32 X, keys and info rows (core/admission_table.mojo)
     var eval_table: List[UInt64]
     #: lane caps-behind-c: the other keyword arrays given as tables of Arrow number columns, admitted
@@ -108,6 +110,7 @@ struct FitArraysHeld(Movable):
         self.pairs_weight = List[Float32]()
         self.groups = List[Int64]()
         self.eval_groups = List[Int64]()
+        self.eval_subgroups = List[Float32]()
         self.eval_table = List[UInt64]()
 
 
@@ -159,24 +162,23 @@ def _tables_admitted(keys: List[String], views: List[MemberMatrix], mut held: Fi
     return admitted^
 
 
-def _loss_of(index: Int, keys: List[String], values: List[SchemaValue]) raises -> String:
-    """The `loss` of the estimator made by name as schema estimator `index` with named values `keys` / `values` (the
-    state's own, or a META's nested estimator's as its record keeps them) as text (its spelling for an int code; the
-    schema default 'RMSE' when not given)."""
+def _loss_of(keys: List[String], values: List[SchemaValue]) -> String:
+    """The loss of the GradientBoosting made by name with named values `keys` / `values` (the state's own, or a META's
+    nested estimator's as its record keeps them): the name in its `loss_function` text, before any ':'; the schema
+    default 'RMSE' when not given."""
     for k in range(len(keys)):  # small-loop(the named values of one state, once per fit given arrays)
-        if keys[k] != "loss":
-            continue
-        ref v = values[k]
-        if v.kind == SCHEMA_VALUE_TEXT:
-            return v.text.copy()
-        if v.kind == SCHEMA_VALUE_INT:
-            var names = List[String]()
-            var codes = List[Int]()
-            archive_enum_table(index, String("loss"), names, codes)
-            for c in range(len(names)):  # small-loop(the loss name table)
-                if codes[c] == Int(v.integer):
-                    return names[c].copy()
+        if keys[k] == "loss_function" and values[k].kind == SCHEMA_VALUE_TEXT:
+            return String(values[k].text.split(":")[0])
     return String("RMSE")
+
+
+def _metric_given(keys: List[String], values: List[SchemaValue]) -> Bool:
+    """(lane w1068) Whether the GradientBoosting made by name with these values has an `eval_metric` (PFound: the
+    constructor refuses any other)."""
+    for i in range(len(keys)):  # small-loop(the named values of one state)
+        if keys[i] == "eval_metric":
+            return values[i].kind == SCHEMA_VALUE_TEXT
+    return False
 
 
 def _grouped(loss: String) -> Bool:
@@ -238,6 +240,47 @@ def _ids(view: MemberMatrix, mut held: List[Int64]) raises -> MemberMatrix:
         last = code
         held.append(Int64(code))
     return MemberMatrix(Int(held.unsafe_ptr()), len(held), 1, MEMBER_I64)
+
+
+def _subgroup_codes(groups: MemberMatrix, view: MemberMatrix, mut held: List[Float32]) raises -> MemberMatrix:
+    """(lane w1068) The held-out rows' subgroup ids (integers or strings, as CatBoost's; rows x 1) as each row's number
+    within its query (`groups`: the query ids, already read by `_ids`): 0 for the first subgroup met in a query, 1 for
+    the next. Two rows of one query have the same number when their ids are equal, which is all the PFound metric reads.
+    Once per fit given them: one hash a row, in order, as `_ids` codes text ids (a query's numbers follow its rows)."""
+    var dtype = view.dtype & 255
+    var n = view.rows * max(view.cols, 1)
+    if not view.given() or n != groups.rows * max(groups.cols, 1):
+        raise Error("mojolearn: Length of eval_subgroup_id=" + String(n if view.given() else 0)
+            + " and length of eval_group_id=" + String(groups.rows * max(groups.cols, 1)) + " are different.")
+    var ids: List[Int]
+    if dtype == MEMBER_I32 or dtype == MEMBER_I64:
+        ids = id_words_coded(view.data, 0 if dtype == MEMBER_I64 else 1, n)
+    elif dtype == SCHEMA_DTYPE_TEXT:
+        var values = _text_values(view)
+        var codes = Dict[String, Int]()
+        ids = List[Int](capacity=n)
+        for i in range(n):  # small-loop(the ids of one keyword array, once per fit)
+            var code = codes.get(values[i], -1)
+            if code < 0:
+                code = len(codes)
+                codes[values[i]] = code
+            ids.append(code)
+    else:
+        raise Error("mojolearn: eval_subgroup_id must hold strings or integers")
+    var queries = id_words_coded(groups.data, 0 if (groups.dtype & 255) == MEMBER_I64 else 1, n)
+    held = List[Float32](capacity=n)
+    var met = Dict[Int, Int]()
+    for i in range(n):  # small-loop(the ids of one keyword array, once per fit)
+        if i > 0 and queries[i] != queries[i - 1]:
+            met = Dict[Int, Int]()
+        var code = met.get(ids[i], -1)
+        if code < 0:
+            code = len(met)
+            if code >= 16777216:
+                raise Error("mojolearn: a held-out query holds more than 16777216 subgroups")
+            met[ids[i]] = code
+        held.append(Float32(code))
+    return MemberMatrix(Int(held.unsafe_ptr()), n, 1, MEMBER_F32)
 
 
 def _adapter_eval_set(cls: String, y_labels: Bool, keys: List[String], views: List[MemberMatrix],
@@ -540,15 +583,20 @@ def _fit_arrays_of(cls: String, y_labels: Bool, index: Int, rkeys: List[String],
             call.pairs_weight = member_host_cast(views[i], True, held.pairs_weight)
         elif key == "subgroup_id":
             # (lane w1049) CatBoost's subgroup ids are read by its PFound metric alone (a document counts only when
-            # its subgroup has not appeared earlier in the query's ranking); the words of core/schema/gbdt.json
-            raise Error("NotImplementedError: mojolearn: subgroup_id is read by no loss this implementation "
-                + "trains: in CatBoost only the PFound metric reads it, and no PFound metric is computed here")
+            # its subgroup has not appeared earlier in the query's ranking), which this library computes on the held-out
+            # rows (lane w1068: the eval_set's fourth item); the words of core/schema/gbdt.json
+            raise Error("NotImplementedError: mojolearn: subgroup_id is read by no training loss, only by the PFound "
+                + "metric: with eval_metric='PFound' give the held-out rows' subgroups in "
+                + "eval_set=(X_eval, y_eval, eval_group_id, eval_subgroup_id)")
         else:
             raise Error("TypeError: GradientBoosting.fit() got an unexpected keyword argument '" + key + "'")
     if len(eval_items) == 0:
         return
-    var grouped = _grouped(_loss_of(index, rkeys, rvalues))
-    if grouped and len(eval_items) != 3:
+    var grouped = _grouped(_loss_of(rkeys, rvalues))
+    if grouped and len(eval_items) == 4 and not _metric_given(rkeys, rvalues):
+        raise Error("NotImplementedError: mojolearn: eval_set's fourth item, eval_subgroup_id, is read by the PFound "
+            + "metric only: pass eval_metric='PFound', or eval_set=(X_eval, y_eval, eval_group_id)")
+    if grouped and len(eval_items) != 3 and len(eval_items) != 4:
         raise Error("mojolearn: grouped validation needs eval_set=(X_eval, y_eval, eval_group_id)")
     if not grouped and len(eval_items) != 2:
         raise Error("mojolearn: eval_set must be (X_eval, y_eval)")
@@ -564,3 +612,5 @@ def _fit_arrays_of(cls: String, y_labels: Bool, index: Int, rkeys: List[String],
     call.eval_y = member_host_cast(y, True, held.eval_y)
     if grouped:
         call.eval_groups = _ids(views[eval_items[2]], held.eval_groups)
+        if len(eval_items) == 4:
+            call.eval_subgroups = _subgroup_codes(call.eval_groups, views[eval_items[3]], held.eval_subgroups)

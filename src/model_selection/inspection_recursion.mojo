@@ -67,8 +67,7 @@ struct RecursionTrees(Movable):
     var share: List[Float64]
     var levels: Int
     var width: Int
-    #: the columns the answer has: `width`, and one more of zeros for a classifier of more than two classes (the last
-    #: class's score is fixed at zero, as decision_function's)
+    #: the columns the answer has: `width` (a boosting classifier of three classes or more holds one a class)
     var outputs: Int
     #: a forest's answer is its trees' average
     var divisor: Float64
@@ -118,7 +117,10 @@ def recursion_trees(plan: MemberPlan, state: Int, name: String) raises -> Recurs
             raise Error("AttributeError: this " + name + " holds no training node weights (a model file saved before "
                         + "they were kept): fit it again, or use method='brute'")
         s.width = trees.dim
-        s.outputs = trees.dim + 1 if trees.dim > 1 else 1  # classes - 1 columns, the last class's zero
+        # (lane w1067) a boosting classifier of three classes or more holds one score column a class, each class's own
+        # trees in it: the answer's columns are the model's (it held a column fewer, and a column of zeros was added
+        # for the last class)
+        s.outputs = trees.dim
         swap(s.offsets, trees.offsets)
         swap(s.colid, trees.colid)
         swap(s.quesval, trees.quesval)

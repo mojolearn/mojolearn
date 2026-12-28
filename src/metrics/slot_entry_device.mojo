@@ -43,7 +43,8 @@ Operations and their words (inputs are (address, slot) pairs, in order):
     MS_SILHOUETTE       X f32, labels i32       rows, cols, n_labels, chunk, sx -       scores (rows;  1 (mean)
                                                                                         a slot's word:
                                                                                         stay there)
-    MS_TRUST            X f32, X_emb f32        n, m, d, n_neighbors, batch, sx -       -              1
+    MS_TRUST            X f32, X_emb f32        n, m, d, n_neighbors, batch, sx, -      -              1
+                                                1 when X is the n x n distances
     MS_ENCODE           labels (slot only)      n, kind, item, codes slot       -       classes (host) returns k
     MS_ENCODE_PAIR      yt, yp (item 4 / 8)     n, kind, item, codes_t, codes_p -       classes|0      returns k
     MS_GATHER           codes (slot only)       n, nt, dst slot                 -       table (host)   first miss|-1
@@ -142,7 +143,7 @@ def metric_slot_schema(op: Int) raises -> Tuple[Int, Int, Int, Int]:
     if op == MS_SILHOUETTE:
         return (2, 7, 0, 1)
     if op == MS_TRUST:
-        return (2, 6, 0, 0)
+        return (2, 7, 0, 0)
     if op == MS_ENCODE:
         return (1, 4, 0, 1)
     if op == MS_ENCODE_PAIR:
@@ -398,6 +399,9 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
                         + String(n) + ", " + String(m) + ", " + String(d))
         if ints[4] < 1:
             raise Error("ValueError: trustworthiness: batchSize must be >= 1")
+        var given = ints[6] != 0  # lane w1050: X is the distances of the rows by another metric
+        if given and m != n:
+            raise Error("ValueError: trustworthiness: the distances are not n x n")
         var dx = _floats_in(inputs, addrs[0], slots[0], n * m)
         if ints[5] != 0:
             # the door's X refusal (mcls_cluster_door.mojo `_trustworthiness`) for an X it never saw on the host
@@ -415,14 +419,14 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
             _refuse(inputs.flags(), 1, "mojolearn trustworthiness: X_embedded contains NaN or infinity; remove or "
                     + "replace the non-finite values first")
             r = trustworthiness_rank_sum_dx(ctx, trace, dx, emb, n, m, d, n_neighbors, False, 0, False,
-                                            Int(de.unsafe_ptr()))
+                                            Int(de.unsafe_ptr()), given)
             _ = de^
         else:
             # a host X_embedded: the search uploads the caller's words (one list of the n x d values)
             emb = List[Float32](unsafe_uninit_length=n * d)
             unsafe_memcpy(dest=emb.unsafe_ptr(),
                           src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addrs[1]), count=n * d)
-            r = trustworthiness_rank_sum_dx(ctx, trace, dx, emb, n, m, d, n_neighbors, False, 0, False)
+            r = trustworthiness_rank_sum_dx(ctx, trace, dx, emb, n, m, d, n_neighbors, False, 0, False, 0, given)
         # trustworthiness_score_traced's closed form (:204), in double, one rounding
         var nn = Float64(n)
         var kk = Float64(n_neighbors)

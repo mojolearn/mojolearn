@@ -75,7 +75,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
 from core.member_schema_types import (
     SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_R2,
-    SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_VALUE_NONE,
+    SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,
 )
 from core.member_abi import MEMBER_DEVICE_X_QUERY, MEMBER_ROWS_TOGETHER
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_NN_SEQUENTIAL
@@ -781,17 +781,26 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if method_index < 0:
         raise Error("AttributeError: " + e.name + " has none of the following attributes: predict.")
     var query = e.methods[method_index].query
+    # GradientBoosting's response is its raw score, asked by name (its predict answers a classification loss's class)
+    var asked_keys = List[String]()
+    var asked_values = List[SchemaValue]()
+    if e.name == "GradientBoosting" and op == MEMBER_OP_PREDICT:
+        asked_keys.append(String("prediction_type"))
+        asked_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("RawFormulaVal")))
     var copies = _Copies(entry[].plan.route, x, n, d, on_device(q[unsafe_offset=INSPECTION_X_DTYPE]))
     try:
         copies.open(entry, op, query)
-        return _dependence(copies, entry, asked, p0, p1, resolution, kind, op, query, recursion, weights)
+        return _dependence(copies, entry, asked, p0, p1, resolution, kind, op, query, recursion, weights, asked_keys,
+                           asked_values)
     finally:
         copies.release()
 
 
 def _dependence(mut copies: _Copies, entry: MemberStatePtr, asked: InspectionFeatures, p0: Float64, p1: Float64,
-                resolution: Int, kind: Int, op: Int, query: Int, recursion: Bool, weights: Int) raises -> Int:
-    """partial_dependence past its checks: the grid, the averages, the RESULT."""
+                resolution: Int, kind: Int, op: Int, query: Int, recursion: Bool, weights: Int,
+                asked_keys: List[String], asked_values: List[SchemaValue]) raises -> Int:
+    """partial_dependence past its checks: the grid, the averages, the RESULT. `asked_keys` / `asked_values`: the named
+    values of the response's call (GradientBoosting's prediction_type; none for every other class)."""
     var n = copies.n
     var d = copies.d
     ref features = asked.columns
@@ -849,7 +858,7 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, asked: InspectionFea
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query
         var kept = List[ResultArray]()
-        member_host_call_result(entry[].plan, entry[].record, op, call, List[String](), List[SchemaValue](), kept)
+        member_host_call_result(entry[].plan, entry[].record, op, call, asked_keys, asked_values, kept)
         if len(kept) == 0 or kept[0].rows != count * n:
             raise Error("RuntimeError: mojolearn core: " + entry[].record.name
                         + " answered no response for partial_dependence")

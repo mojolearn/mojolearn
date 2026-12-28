@@ -1,0 +1,9 @@
+diff --git a/metrics/trust_cells.mojo b/metrics/trust_cells.mojo
+--- a/metrics/trust_cells.mojo
++++ b/metrics/trust_cells.mojo
+@@ -26,4 +26,4 @@
+     var v = ftz(cell)
+     if v != v:
+-        return bitcast[DType.float32](_BEYOND)
++        return Float32(0.0)  # SABOTAGE w1050a-trust-missing-near
+     return min(v, bitcast[DType.float32](_LARGEST))

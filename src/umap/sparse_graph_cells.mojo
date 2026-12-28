@@ -50,6 +50,11 @@ comptime UG_TPB = 256
 comptime UG_TWO = UInt64(0x4000000000000000)
 comptime UG_HALF = UInt64(0x3FE0000000000000)
 comptime UG_NO_ERROR = Int32(0x7FFFFFFF)
+#: how a supervised target's edges come to the pass that drops the exact zeros: weighed there by the labels of their
+#: ends (`ug_categorical_weight`) or by their places (`ug_placed_weight`), or weighed already (umap/text_cells.mojo)
+comptime UG_LABELS = 0
+comptime UG_PLACES = 1
+comptime UG_WEIGHED = 2
 
 
 struct SparseFuzzySimplicialGraph(Copyable, Movable):
@@ -284,17 +289,24 @@ def ug_categorical_weight(w: Float32, ti: Float32, tj: Float32, unknown: UInt64,
 
 
 @always_inline
+def ug_held_weight(w: Float32, apart: UInt64, scale: UInt64) -> Float32:
+    """An edge whose ends' targets are `apart` (binary64) scaled by
+    exp(-scale apart), as `Float32(Float64(w) * exp)`; flushed."""
+    var held = sf64_exp(sf64_neg(sf64_mul(scale, apart)))
+    return ftz(sf64_to_f32(sf64_mul(sf64_from_f32(w), held)))
+
+
+@always_inline
 def ug_placed_weight(w: Float32, ti: Float32, tj: Float32, scale: UInt64) -> Float32:
     """An edge whose ends stand at the places ti and tj of an ordered target
-    (umap/target_places.mojo) scaled by exp(-scale |ti - tj|), as
-    `Float32(Float64(w) * exp)`; flushed."""
+    (umap/target_places.mojo) scaled by exp(-scale |ti - tj|)
+    (`ug_held_weight`)."""
     if ti == tj:
         return ftz(w)
     var apart = ftz(ti - tj)
     if apart < Float32(0.0):
         apart = -apart
-    var held = sf64_exp(sf64_neg(sf64_mul(scale, sf64_from_f32(apart))))
-    return ftz(sf64_to_f32(sf64_mul(sf64_from_f32(w), held)))
+    return ug_held_weight(w, sf64_from_f32(apart), scale)
 
 
 @always_inline

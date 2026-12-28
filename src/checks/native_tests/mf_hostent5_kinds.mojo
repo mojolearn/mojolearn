@@ -204,11 +204,11 @@ def check_gbdt_kinds() raises:
     # GradientBoosting.from_text, here with no saved model: a count of 0) makes the booster, kind 1: it fits, and its
     # predict_proba follows the loss as GradientBoosting's (the replaced HostGBDT rows, recut onto the booster).
     require(_gbdt_new_refusal(_gbdt_words(5.0, "MultiClass", List[Float64]()))
-            == "mojolearn: internal error (please report it): a Gbdt member's kind word is 0, 1, 2, 3, 4, 6, 7 or 8", "kind word 5 (HostGBDT) is refused")
+            == "ValueError: mojolearn core C API: mojolearn_member_*: a Gbdt member's kind word is 0, 1, 2, 3, 4, 6, 7 or 8", "kind word 5 (HostGBDT) is refused")
     # (lane w610) the words name kinds 7 and 8 since 905683efcd (HistGradientBoostingClassifier / Regressor); the word
     # past them is refused in the same words
     require(_gbdt_new_refusal(_gbdt_words(9.0, "MultiClass", List[Float64]()))
-            == "mojolearn: internal error (please report it): a Gbdt member's kind word is 0, 1, 2, 3, 4, 6, 7 or 8", "kind word 9 is refused")
+            == "ValueError: mojolearn core C API: mojolearn_member_*: a Gbdt member's kind word is 0, 1, 2, 3, 4, 6, 7 or 8", "kind word 9 is refused")
     var no_model: List[Float64] = [0.0]
     var multi = _gbdt_new(_gbdt_words(6.0, "MultiClass", no_model.copy()))
     var text_mask = _gbdt_mask(multi)
@@ -284,7 +284,7 @@ def check_forest_kinds() raises:
         except error:
             words_refused = String(error)
         _ = len(old_words)
-        require(words_refused == "mojolearn: internal error (please report it): unknown forest member kind", "kind word 2 / 3 (HostForest) is refused")
+        require(words_refused == "ValueError: mojolearn core C API: mojolearn_member_*: unknown forest member kind", "kind word 2 / 3 (HostForest) is refused")
         var words = _forest_words(0.0 if classifier else 1.0, False)
         require(len(words) == FM_HEAD + 9, "the import words")
         var minted = MemberCall(DeviceRoute(DEVICE_CPU))

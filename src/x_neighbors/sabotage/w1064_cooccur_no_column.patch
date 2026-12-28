@@ -1,0 +1,10 @@
+diff --git a/x_neighbors/spatial_nhood.mojo b/x_neighbors/spatial_nhood.mojo
+--- a/x_neighbors/spatial_nhood.mojo
++++ b/x_neighbors/spatial_nhood.mojo
+@@ -338,5 +338,5 @@ def _co_narrow(t: Int, g: GA):
+     var all = _f(g, C_ALL)
+     var xy = _f(g, C_XY)
+-    xy.unsafe_store(2 * t, all.unsafe_load(w * t))
++    xy.unsafe_store(2 * t, Float32(0))  # SABOTAGE w1064-cooccur-no-column: the first column is not read
+     xy.unsafe_store(2 * t + 1, all.unsafe_load(w * t + 1) if w > 1 else Float32(0))
+

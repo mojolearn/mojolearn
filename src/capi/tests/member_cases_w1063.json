@@ -1,0 +1,12 @@
+{
+ "source": "lane w1063 (2026-12-30): a transform whose sparse answer keeps its input's structure, given a COO matrix. scikit-learn 1.9.1's check_array(accept_sparse=('csr', 'csc')) makes a CSR of a COO first, repeated entries added, so the answer is that CSR. A verify test states a CSR array only, so the case is here. The values are worked by hand in the fixture's words.",
+ "cases": [
+  {"name": "w1063_totalcount_coo",
+   "fixture": "TotalCountNormalizer(target_sum=12) of the COO entries (2, 2): 2, (0, 1): 3, (2, 0): 1, (0, 1): 1 of a 4 x 3 matrix, neither its rows nor its columns in order, one entry given twice, the rows 1 and 3 empty (audit w1063a). Row 0 holds 3 + 1 = 4 in the column 1 and is multiplied by 12 / 4 = 3: 12. Row 2 holds 1 and 2 in the columns 0 and 2 and is multiplied by 12 / 3 = 4: 4 and 8. The CSR: the row starts 0, 1, 1, 3, 3, the columns 1, 0, 2, the values 12, 4, 8; its layout word is 1, a CSR's. The values written at the COO's own places would be 12 in row 2, 4 in row 0",
+   "calls": [
+     {"make": {"estimator": "TotalCountNormalizer", "construct": [{"param": "target_sum", "kind": "float", "value": 12.0}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "sparse": {"layout": "coo", "rows": 4, "cols": 3, "nnz": 4, "indptr": {"dtype": "I32", "data": [2, 0, 2, 0]}, "indices": {"dtype": "I32", "data": [2, 1, 0, 1]}, "data": {"dtype": "F32", "data": [2, 3, 1, 1]}}}]},
+     {"method": "transform", "on": "$t", "arrays": [{"key": "X", "sparse": {"layout": "coo", "rows": 4, "cols": 3, "nnz": 4, "indptr": {"dtype": "I32", "data": [2, 0, 2, 0]}, "indices": {"dtype": "I32", "data": [2, 1, 0, 1]}, "data": {"dtype": "F32", "data": [2, 3, 1, 1]}}}], "expect": [{"of": "data", "values": [12, 4, 8], "tolerance": 1e-6}, {"of": "indices", "values": [1, 0, 2]}, {"of": "indptr", "values": [0, 1, 1, 3, 3]}, {"of": "shape", "values": [4, 3]}, {"of": "layout", "values": [1]}]}
+   ]}
+ ]
+}

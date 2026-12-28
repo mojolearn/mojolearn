@@ -1,9 +1,9 @@
 diff --git a/medimg/seg_device.mojo b/medimg/seg_device.mojo
 --- a/medimg/seg_device.mojo
 +++ b/medimg/seg_device.mojo
-@@ -207,3 +207,6 @@
+@@ -264,3 +264,6 @@
      var sampled = edges[unsafe_offset=t] != 0
-     var d = mi_distance(Int(d2[unsafe_offset=t]), root) if sampled else Float32(0)
+     var d = mi_distance_in[METRIC](Int(d2[unsafe_offset=t]), root) if sampled else Float32(0)
 +    from std.sys import is_defined
 +    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE medimg-sample-scale-gpu (lane nf-medimg): every sampled device distance scaled by 1.5, the GPU binding only
 +        d = d * Float32(1.5)

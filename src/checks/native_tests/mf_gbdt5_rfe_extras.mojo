@@ -141,6 +141,11 @@ def check_extras_views() raises:
     extras.eval_cols = cols
     extras.eval_y = Int(eval_y.unsafe_ptr())
     extras.eval_y_dtype = MEMBER_F32
+    var eval_groups: List[Int32] = [7, 7, 9, 9]
+    var eval_subgroups: List[Float32] = [0.0, 1.0, 0.0, 0.0]
+    extras.eval_groups = Int(eval_groups.unsafe_ptr())
+    extras.eval_groups_dtype = MEMBER_I32
+    extras.eval_subgroups = Int(eval_subgroups.unsafe_ptr())
     require(extras.given(), "extras given")
     var ids: List[Int32] = [2, 4]
     var held = List[Float32]()
@@ -158,7 +163,14 @@ def check_extras_views() raises:
     require(_same(held, _gathered(eval_x, eval_rows, cols, picked)), "held-out X: the round's columns")
     require(call.eval_y.rows == eval_rows and call.eval_y.cols == 1 and call.eval_y.dtype == MEMBER_F32
             and call.eval_y.data == extras.eval_y, "held-out y: its own words")
+    require(call.eval_groups.rows == eval_rows and call.eval_groups.dtype == MEMBER_I32
+            and call.eval_groups.data == extras.eval_groups, "held-out query ids: rows x 1, as given")
+    require(call.eval_subgroups.rows == eval_rows and call.eval_subgroups.dtype == MEMBER_F32
+            and call.eval_subgroups.data == extras.eval_subgroups, "held-out subgroup codes: rows x 1 float32")
     member_fit_extras_clear(call)
+    require(not call.eval_groups.given() and not call.eval_subgroups.given(), "the held-out ids cleared after the fit")
+    _ = len(eval_groups)
+    _ = len(eval_subgroups)
     require(not call.weights.given() and not call.groups.given() and not call.pairs.given()
             and not call.pairs_weight.given() and not call.eval_x.given() and not call.eval_y.given(),
             "cleared after the fit")

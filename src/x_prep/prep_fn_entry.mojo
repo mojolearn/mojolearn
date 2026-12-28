@@ -506,7 +506,6 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     scores kept there; with a discrete column, whose categories the member fits from host words between its programs,
     the lent arrays come to the host once and the call says so."""
     var k = q[unsafe_offset=7]
-    mi_check_neighbors(k)
     var n = q[unsafe_offset=0]
     var d = q[unsafe_offset=1]
     var plan = fn_select_plan()
@@ -530,6 +529,7 @@ def _mutual_info(classif: Bool, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var columns = mi_columns(mask)
     var cont = columns[0].copy()
     var disc = columns[1].copy()
+    mi_check_neighbors(k, classif, n, len(cont))
     var seed = q[unsafe_offset=8] & 0x3FFFFFFF
     # the mutual-information work words as scratch: the route word SelectKBest's NEW words take (fast and
     # MOJOLEARN_MI_WORK, the door's `_MI_WORK` and mode), from the one body of the route words

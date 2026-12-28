@@ -305,6 +305,10 @@ comptime MEMBER_READS_Y_GIVEN = 1073741824   # 2^30: fit reads call.y_given (the
 # lane mf-member8 (round b): the kind's fit reads no target (scikit-learn's `fit(X, y=None)` ignores y): a
 # caller admits y only as its own fit validates it (RFE: check_X_y(multi_output=True)) and hands no y view.
 comptime MEMBER_IGNORES_Y = 2147483648       # 2^31
+#: KIND-EXACT (audit w1055a; a CAPABILITY bit, never a call flag: the call word's 2^49 is each family's own). The kind's
+#: fit reads a target when it is given one and is a whole fit without (UMAP, supervised or not): a composition fitted with
+#: no y (Pipeline.fit(X)) refuses only for a step with neither this bit nor MEMBER_IGNORES_Y.
+comptime MEMBER_Y_OPTIONAL = 562949953421312  # 2^49 (capability)
 # ---- capability-mask bits above 2^31 (audit-p3-m-prep SN1, wired by lane W1C-CORE). These are bits of the
 # CAPABILITIES answer (the state's mask), never of `call.flags` (where 2^32 / 2^33 / 2^34 are family-local or
 # MEMBER_PAIRED: another word). core/prep_member.mojo PREP_LABELS_ANY / PREP_Y_AS_GIVEN / PREP_LABEL_TRANSFORMER
@@ -1196,6 +1200,11 @@ struct MemberCall(Movable):
     # process's counts (core/resident_upload_count.mojo). An answer a caller asks into host words is not counted here: the
     # caller knows it asked. Read by the explainers' `execution_` (xtrees/agnostic_values_run.mojo).
     var crossed: Int
+    # APPENDED 2026-12-28 (lane w1068; additive, the layout word does not move). MEMBER_OP_FIT: the subgroup of each
+    # HELD-OUT row (the Gbdt member's grouped eval_set, `(X_eval, y_eval, eval_group_id, eval_subgroup_id)`), numbered
+    # from 0 within its query in order of first appearance by the core (core/member_fit_arrays.mojo `_subgroup_codes`):
+    # float32 whole numbers, rows x 1. Not given (rows 0): no subgroups. Every other member ignores it.
+    var eval_subgroups: MemberMatrix
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1267,6 +1276,7 @@ struct MemberCall(Movable):
         self.eval_weights = MemberMatrix()
         self.labels_told = MemberMatrix()
         self.crossed = 0
+        self.eval_subgroups = MemberMatrix()
 
     def array_is_copy(self, i: Int) -> Bool:
         """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""

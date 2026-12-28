@@ -1,8 +1,8 @@
 diff --git a/causal/nuisance.mojo b/causal/nuisance.mojo
 --- a/causal/nuisance.mojo
 +++ b/causal/nuisance.mojo
-@@ -81,7 +81,7 @@ def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P) rai
-         call.classes = 2
+@@ -91,7 +91,7 @@ def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P, wei
+             call.weights = MemberMatrix(weights, n, 1)
          _ = member_call(spec.plan.member, MEMBER_OP_FIT, call)
          var words = d + (1 if spec.intercept else 0)
 -        _exported(spec.plan, call, MEMBER_BLOCK_FAMILY, words, "LogisticRegression", "weights", coef)

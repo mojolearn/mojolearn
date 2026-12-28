@@ -1,0 +1,10 @@
+--- a/ensemble/forest_absolute_body.mojo
++++ b/ensemble/forest_absolute_body.mojo
+@@ -791,6 +791,6 @@
+             if code > b and code < next:
+                 next = code
+-    return b + (next - b) // 2
++    return b  # SABOTAGE w1048a-split-range-edge: the lowest bin of the equivalent range is stored, not its middle
+
+
+ @always_inline

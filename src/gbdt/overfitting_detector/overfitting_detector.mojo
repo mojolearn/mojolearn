@@ -229,9 +229,9 @@ struct OverfittingDetector(Copyable, Movable):
                 self.stop = True
             self.ring_at += 1
             return
-        # OD_SK_HGB: `scores` grows by -loss; `_should_stop` once len(scores) > n_iter_no_change. scikit-learn's first
-        # score is the starting point's, which no fit here records: the first score is the first tree's, so a fit
-        # stops at most one iteration later than scikit-learn's
+        # OD_SK_HGB: `scores` grows by -loss; `_should_stop` once len(scores) > n_iter_no_change. The first score is the
+        # starting point's, as scikit-learn's (`add_start`; lane w1068, bits change: it was the first tree's, and a fit
+        # could stop one iteration later than scikit-learn's)
         var wait = self.iterations_wait
         self.history.append(-loss)
         if n + 1 > wait + 1:
@@ -246,6 +246,16 @@ struct OverfittingDetector(Copyable, Movable):
                 break
         if not improved:
             self.stop = True
+
+    def scores_start(self) -> Bool:
+        """Whether the rule reads the starting point's score before the first tree's (HistGradientBoosting's, with rows
+        to read). One compare, once per fit."""
+        return self.rule == OD_SK_HGB and self.active
+
+    def add_start(mut self, raw_err: Float64):
+        """The starting point's loss, before any tree: the first of the rule's scores and no iteration, so the best
+        iteration does not count it. Once per cold fit of `scores_start`."""
+        self._add_sklearn(raw_err)
 
     def replay_kept(mut self, kept_losses: List[Float64]):
         """The held-out losses of the stages a warm fit keeps (lane w707), in stage order, then the stop they may have

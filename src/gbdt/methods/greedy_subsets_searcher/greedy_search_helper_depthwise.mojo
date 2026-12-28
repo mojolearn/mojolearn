@@ -50,6 +50,17 @@ from gbdt.methods.greedy_subsets_searcher.kernel.compute_scores import (
     constraint_install_kernel,
     constraint_prospect_kernel,
 )
+from gbdt.methods.greedy_subsets_searcher.kernel.bounded_scores import (
+    BOUNDED_STATS,
+    ROWS_PLANE_BLOCK,
+    bounded_prospect_kernel,
+    compute_optimal_split_bounded_kernel,
+    rows_plane_kernel,
+)
+from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
+    rows_plane_bound,
+    rows_plane_quantum,
+)
 from gbdt.methods.greedy_subsets_searcher.quantized_hist_launcher import (
     QUANTIZED_HIST_LIVE,
     QH_MODE_SKIP,
@@ -2218,6 +2229,12 @@ def fit_non_symmetric_tree[
     var cons_alpha = Float32(0.0)
     var cons_delta = Float32(0.0)
     var cons_penalty = Float32(0.0)
+    # (audit w1056a) a HistGradientBoosting fit: scikit-learn's bounded
+    # search, whose third stat plane is the rows (`TSplitConstraints.
+    # rows_rule`); the two words of that plane, once per tree
+    var rows_rule = False
+    var rows_quantum = Float32(1.0)
+    var rows_bound = Float32(0.0)
     comptime if constrained:
         min_child_hessian = child_hessian_threshold(options.min_child_hessian, options.policy, options.score_function)
     comptime if cons_full:
@@ -2242,6 +2259,23 @@ def fit_non_symmetric_tree[
             # per-leaf state is installed at each split from the host's
             # split list: the synchronous selection, one round at a time
             lg_exact = False
+        rows_rule = cons_spec[0].rows_rule
+        if rows_rule:
+            comptime assert BOUNDED_STATS == 3, "the planes `stats` holds below"
+            if (
+                not lossguide
+                or not cons_shaping
+                or not (
+                    options.score_function == SCORE_FUNCTION_L2
+                    or options.score_function == SCORE_FUNCTION_NEWTON_L2
+                )
+            ):
+                raise Error(
+                    "fit_non_symmetric_tree: the bounded search of"
+                    " HistGradientBoosting is Lossguide's, under an L2 score"
+                )
+            rows_quantum = rows_plane_quantum(n_rows)
+            rows_bound = rows_plane_bound(min_child_hessian, rows_quantum)
     comptime if not constrained:
         # a direct caller (the checks, the growth cards) that sets either
         # must go through the selector: nothing here would honor it
@@ -2252,6 +2286,9 @@ def fit_non_symmetric_tree[
                 " fit_non_symmetric_tree_selected"
             )
     var stat_count = 1 + approx_dim
+    comptime if cons_full:
+        if rows_rule:
+            stat_count = BOUNDED_STATS
     var max_leaves = options.max_leaves
     var max_depth = options.max_depth
     # LG_EXACT_BATCH: `max_leaves` below is the leaf CAPACITY (slots); the
@@ -2695,7 +2732,20 @@ def fit_non_symmetric_tree[
     # grid before the root histogram (`snap_gradients_to_scale_kernel`), as
     # the symmetric driver does; only where a histogram quantizes at all.
     comptime if _ACC_LIVE:
-        enqueue_snap_gradients(ctx, stats, n_rows, stat_count, fixed_scale)
+        # (the gradient plane alone of a `rows_rule` fit: its rows' plane is
+        # written on the grid, just below)
+        enqueue_snap_gradients(
+            ctx, stats, n_rows, 2 if rows_rule else stat_count, fixed_scale
+        )
+    comptime if cons_full:
+        if rows_rule:
+            ctx.enqueue_function[rows_plane_kernel](
+                stats.unsafe_ptr(), Int32(n_rows), rows_quantum, fixed_scale,
+                grid_dim=(
+                    (n_rows + ROWS_PLANE_BLOCK - 1) // ROWS_PLANE_BLOCK, 1, 1,
+                ),
+                block_dim=(ROWS_PLANE_BLOCK, 1, 1),
+            )
 
     var leaves = List[TLeaf]()
     var root = TLeaf()
@@ -3460,7 +3510,34 @@ def fit_non_symmetric_tree[
                     options.score_function == SCORE_FUNCTION_L2
                     or options.score_function == SCORE_FUNCTION_NEWTON_L2
                 )
-                if lossguide and len(visit) <= 2:
+                if rows_rule:
+                    # one compare a launch: scikit-learn's bounded search
+                    # (Lossguide only, so `visit` holds one leaf or two)
+                    var b_first = Int32(visit[0])
+                    var b_second = Int32(visit[1]) if len(visit) == 2 else b_first
+                    var b_rows = 2 if len(visit) == 2 else 1
+                    ctx.enqueue_function[compute_optimal_split_bounded_kernel](
+                        skip.unsafe_ptr(),
+                        Int32(hist_cells_per_leaf),
+                        bff.unsafe_ptr(),
+                        hist.unsafe_ptr(),
+                        part_stats.unsafe_ptr(),
+                        b_first,
+                        b_second,
+                        Int32(1) if len(leaves) == 1 else Int32(0),
+                        options.l2_reg,
+                        region_score.unsafe_ptr(),
+                        region_bin.unsafe_ptr(),
+                        rows_bound,
+                        fixed_scale,
+                        Int32(cw.n_features),
+                        cw.d_part_cons.unsafe_ptr(),
+                        cw.d_sign.unsafe_ptr(),
+                        cw.d_allowed.unsafe_ptr(),
+                        grid_dim=(argmax_blocks, b_rows, 1),
+                        block_dim=(LEAFWISE_SCORE_BLOCK_SIZE, 1, 1),
+                    )
+                elif lossguide and len(visit) <= 2:
                     var c_first = Int32(visit[0])
                     var c_second = Int32(visit[1]) if len(visit) == 2 else c_first
                     var c_rows = 2 if len(visit) == 2 else 1
@@ -3745,7 +3822,27 @@ def fit_non_symmetric_tree[
                     # the bounds each scored leaf's children take if it is
                     # split at this winner; stays on the device
                     ref cwp = dws[0].cons[0]
-                    if (
+                    if rows_rule:
+                        ctx.enqueue_function[bounded_prospect_kernel](
+                            d_winner.unsafe_ptr(),
+                            Int32(WINNER_RECORD_WORDS),
+                            d_visit.unsafe_ptr(),
+                            Int32(len(visit)),
+                            Int32(hist_cells_per_leaf),
+                            hist.unsafe_ptr(),
+                            part_stats.unsafe_ptr(),
+                            options.l2_reg,
+                            cwp.d_part_cons.unsafe_ptr(),
+                            cwp.d_sign.unsafe_ptr(),
+                            grid_dim=(
+                                (len(visit) + CONS_UNIT_BLOCK - 1)
+                                // CONS_UNIT_BLOCK,
+                                1,
+                                1,
+                            ),
+                            block_dim=(CONS_UNIT_BLOCK, 1, 1),
+                        )
+                    elif (
                         options.score_function == SCORE_FUNCTION_L2
                         or options.score_function == SCORE_FUNCTION_NEWTON_L2
                     ):
@@ -4847,7 +4944,9 @@ def fit_non_symmetric_tree[
                 result_weights.append(w)
 
                 var values = List[Float32]()
-                for approx_id in range(lv_dim):  # small-loop(lv_dim: approx dimension, classes): copy device leaf values
+                # (`approx_dim` is `lv_dim` but for a `rows_rule` tree, whose
+                # rows' plane is no output)
+                for approx_id in range(approx_dim):  # small-loop(approx dimension, classes): copy device leaf values
                     values.append(hlv.unsafe_load(leaf_id * lv_dim + approx_id))
                 result_values.append(values^)
                 var lg_path_done = False

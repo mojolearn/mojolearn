@@ -1,0 +1,9 @@
+--- a/ensemble/forest_absolute_body.mojo
++++ b/ensemble/forest_absolute_body.mojo
+@@ -620,5 +620,5 @@
+     var a = abs_hit(v, o, i, c, col, b, hi, mode, thr, right, tot.w, False)
+     var row_b = a.row
+-    if Int64(2) * a.w_le == tot.w:
++    if False:  # SABOTAGE w1048-median-no-middle: an even split of the weight answers the lower target, never the middle
+         row_b = abs_hit(v, o, i, c, col, b, hi, mode, thr, right, tot.w, True).row
+     return AbsSide(tot.n, tot.w, tot.s, a.w_le, a.s_le, a.row, row_b)

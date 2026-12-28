@@ -37,7 +37,9 @@ from sequence.launch_profile import launch_profile_level, launch_profile_record
 from autograd.ops import OP_AGK_GEMM_EPI, OP_AGK_BIN_VJP_PART, OP_AG_REDUCE_PART, OP_AGF_LEVEL, agk_colsum_args
 from autograd.rankn_bmm_ops import OP_RN_BMM  # the task weight, as the two after OP_RNV_DIRECT_DX
 from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX, OP_RNV_IM2COL, OP_RNV_CONV_OUT
-from sequence.garch_sim import OP_GARCH_SIM, OP_GARCH_SIM_MEAN  # audit-new-finance: the task weights
+# audit-new-finance: the task weights
+from sequence.garch_sim import GSIM_BOOTSTRAP, OP_GARCH_SIM, OP_GARCH_SIM_LAW, OP_GARCH_SIM_MEAN
+from sequence.garch_spec import OP_GARCH_LAW, OP_GARCH_LAW_LAST, OP_GARCH_MEAN, OP_GARCH_SCALE
 from sequence.forecast_interval import (  # the task weights
     OP_THETA_INTERVAL, OP_ETS_INTERVAL, OP_CROSTON_COMPACT, OP_CROSTON_PREFIX, OP_CROSTON_CONFORMAL, OP_CROSTON_BOUNDS,
     OP_CROSTON_FITTED, OP_ARIMA_INTERVAL,
@@ -125,6 +127,7 @@ from sequence.ops import (
     OP_STL_SEAS,
     OP_STL_MA,
     OP_STL_LOESS,
+    OP_STL_STRENGTH,
 )
 
 #: THE WEIGHTS are scalar operations, the unit of the one grain rule (core/host_predict_threads.mojo
@@ -208,12 +211,19 @@ def _element_weight[OP: Int](a: Args) -> Int:
     # (an ETS forecast from kept final states: h steps of a few operations a series)
     elif OP == OP_STL_LOESS or OP == OP_ETS_FORECAST:
         return 4 * max(a.i1, 1)
+    elif OP == OP_STL_STRENGTH:
+        return 12 * max(a.i0, 1)
     # lane conv3d-direct-1: a direct convolution word is one chain of i9 terms (rankn_conv_ops.mojo)
     elif OP == OP_RNV_DIRECT_FWD or OP == OP_RNV_DIRECT_DW or OP == OP_RNV_DIRECT_FIN or OP == OP_RNV_DIRECT_DX:
         return max(a.i9, 1)
     # audit-new-finance: one GARCH path is a recursion of L (+ burn) steps of a few dozen operations each; one
     # (series, step) mean folds S paths
-    elif OP == OP_GARCH_SIM:
+    elif (OP >= OP_GARCH_LAW and OP <= OP_GARCH_LAW_LAST) or OP == OP_GARCH_SCALE:
+        return _HEAVY
+    elif OP == OP_GARCH_MEAN:
+        # h steps, each over the lags and the steps before it
+        return 4 * max(a.i1, 1) * (a.i6 + a.i1)
+    elif OP == OP_GARCH_SIM or (OP >= OP_GARCH_SIM_LAW and OP <= OP_GARCH_SIM_LAW + GSIM_BOOTSTRAP):
         return 32 * max(a.i2 + (a.i6 if a.i7 == 0 else 0), 1)
     elif OP == OP_GARCH_SIM_MEAN:
         return max(a.i1, 1)

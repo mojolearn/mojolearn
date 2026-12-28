@@ -14,7 +14,6 @@ for positive subnormal margins on devices that flush floating comparisons.
 Thus rounded probabilities can tie while raw-margin classification is positive.
 """
 from max.gpu import block_idx, block_dim, thread_idx
-from std.memory import bitcast
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
@@ -23,7 +22,8 @@ from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTIC
 #: lane/devctx-lifetime): a context per call exhausts Metal command queues.
 comptime _DEVCTX_SLOT = "MojolearnGbdtContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnGbdtContextFastV3"
 
-from checks.numerics import ftz, identical_sigmoid
+from checks.numerics import ftz
+from gbdt.models.binary_link_body import binary_code, binary_positive  # the two links' one body (the host twin's too)
 from core.soft_f64 import SF64_ONE, sf64_ftz, sf64_sigmoid_f64, sf64_sub
 from core.device_scan import device_first_nonfinite
 from core.fold_x_device import fold_x_fill, fold_x_store_into
@@ -37,13 +37,11 @@ def binary_prediction_kernel[probabilities: Bool, dtype: DType](
     if i < Int(n_in):
         var margin = raw.unsafe_load(i)
         comptime if probabilities:
-            var positive = ftz(identical_sigmoid(ftz(margin)))
+            var positive = binary_positive(margin)
             output.unsafe_store(2*i,Scalar[dtype](ftz(Float32(1)-positive)))
             output.unsafe_store(2*i+1,Scalar[dtype](positive))
         else:
-            var bits = bitcast[DType.uint32](margin)
-            var positive = (bits & UInt32(0x80000000)) == 0 and (bits & UInt32(0x7fffffff)) != 0
-            output.unsafe_store(i,Scalar[dtype](Int32(1) if positive else Int32(0)))
+            output.unsafe_store(i,Scalar[dtype](binary_code(margin)))
 
 
 def binary_prediction_device[probabilities: Bool, dtype: DType](

@@ -24,7 +24,8 @@ from umap.sparse_graph import (
 from umap.output_metric_device import om_layout_device
 from umap.output_metric_words import OM_EUCLIDEAN
 from umap.sparse_optimizer import optimize_sparse_layout, umap_layout_scalar_checks
-from umap.target_places import umap_target_placed, umap_target_places
+from umap.target_places import UMAP_TARGET_STRING, umap_target_placed, umap_target_places
+from umap.text_target_device import text_intersection
 from umap.optimizer_identical_device import umap_positive_coo_device
 from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_layout_epochs
 from umap.ivf_neighbors import umap_ivf_self_knn_device, umap_knn_strip_kernel
@@ -307,15 +308,18 @@ def supervise_graph(
     'categorical' (labels, -1 unknown; far_dist 2.5 / (1 - target_weight),
     1e12 at weight 1), 2 is a continuous target under `target_metric` (its
     own fuzzy graph over y by the k-NN's metric arm, local connectivity 1
-    and mix 1, intersected at target_weight), or an ordered one ('ordinal',
-    'count': umap/target_places.mojo), which weighs the edges as the labels
-    do. All end with reset_local_connectivity."""
+    and mix 1, intersected at target_weight), an ordered one ('ordinal',
+    'count': umap/target_places.mojo) or one of texts ('string':
+    umap/text_target.mojo), which weigh the edges as the labels do. All end
+    with reset_local_connectivity."""
     if target_kind == 1 or umap_target_placed(target_metric):
         var far = Float64(1.0e12)
         if target_weight < Float32(1.0):
             far = Float64(2.5) * (Float64(1.0) / (Float64(1.0) - Float64(target_weight)))
         if target_kind == 1:
             return categorical_intersection(ctx, graph, target, far)
+        if target_metric == UMAP_TARGET_STRING:
+            return text_intersection(ctx, graph, target, far)
         return categorical_intersection[True](ctx, graph, umap_target_places(target, target_dims, target_metric), far)
     var tp = UMAPParams(n_neighbors=target_n_neighbors, n_components=2, random_seed=seed, metric=target_metric,
                         metric_arg=target_arg)

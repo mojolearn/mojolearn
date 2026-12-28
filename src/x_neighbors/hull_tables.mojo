@@ -1515,6 +1515,27 @@ def search_answer[E: HullExec](mut e: E, first: Int, slack: UInt64) raises -> Li
     return e.ints(at.one + first, asked)
 
 
+def delaunay_near[E: HullExec](mut e: E, m: Int) raises -> Int:
+    """The points that share one of the m simplices with each point, ascending: how many in all. They stand at `item`, and
+    where each point's begin at `iptr`."""
+    var at = e.places()
+    var pairs = m * at.dim * (at.dim - 1)
+    e.run[TAB_PAIR_KEY](pairs, 0, 1)
+    e.sort(pairs, at.n)
+    e.run[TAB_PAIR_KEY](pairs, 0, 0)
+    e.sort(pairs, at.n)
+    e.run[TAB_PAIR_NEW](pairs, 0, 0)
+    var count = e.total(pairs)
+    e.run[TAB_PAIR_PUT](pairs, 0, 0)
+    e.run[TAB_PTR](at.n + 1, pairs, 1)
+    return count
+
+
+def delaunay_edges[E: HullExec](mut e: E) raises -> Int:
+    """`delaunay_near` of the triangulation, nothing else of it made."""
+    return delaunay_near(e, _rows(e, False))
+
+
 def delaunay_answer[E: HullExec](mut e: E) raises -> DelaunayAnswer:
     """`scipy.spatial.Delaunay`'s attributes."""
     var at = e.places()
@@ -1525,16 +1546,7 @@ def delaunay_answer[E: HullExec](mut e: E) raises -> DelaunayAnswer:
     _holds(e, m)
     e.run[TAB_ONE](at.n, 0, 0)
     got.one = e.ints(at.one, at.n)
-    # the points that share a simplex with each point, ascending
-    var pairs = m * at.dim * (at.dim - 1)
-    e.run[TAB_PAIR_KEY](pairs, 0, 1)
-    e.sort(pairs, at.n)
-    e.run[TAB_PAIR_KEY](pairs, 0, 0)
-    e.sort(pairs, at.n)
-    e.run[TAB_PAIR_NEW](pairs, 0, 0)
-    var count = e.total(pairs)
-    e.run[TAB_PAIR_PUT](pairs, 0, 0)
-    e.run[TAB_PTR](at.n + 1, pairs, 1)
+    var count = delaunay_near(e, m)
     got.near = e.ints(at.item, count)
     got.near_ptr = e.ints(at.iptr, at.n + 1)
     if at.given == 2:

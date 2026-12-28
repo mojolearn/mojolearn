@@ -31,6 +31,9 @@ from umap.graph import _finite
 from umap.sparse_graph_cells import (
     SparseFuzzySimplicialGraph,
     UG_F32P,
+    UG_LABELS,
+    UG_PLACES,
+    UG_WEIGHED,
     ug_categorical_constants,
     ug_categorical_weight,
     ug_constants,
@@ -300,10 +303,20 @@ def host_categorical_intersection[PLACED: Bool = False](
     `ug_categorical_weight` per edge (no target metric), or, PLACED,
     `ug_placed_weight` of an ordered target's places; exact zeros
     eliminated, then `host_reset_local_connectivity`."""
-    var n = graph.n_samples
-    if len(target) != n:
+    if len(target) != graph.n_samples:
         raise Error("UMAP supervised target length differs from n_samples")
     var consts = ug_placed_constants(far_dist) if PLACED else ug_categorical_constants(far_dist, unknown_dist)
+    return host_weighed_graph[UG_PLACES if PLACED else UG_LABELS](graph, graph.values, target, consts[0], consts[1])
+
+
+def host_weighed_graph[FORM: Int](
+    graph: SparseFuzzySimplicialGraph, weights: List[Float32], target: List[Float32], unknown: UInt64, far: UInt64,
+) raises -> SparseFuzzySimplicialGraph:
+    """The end of every supervised target that weighs the graph's own edges
+    (`ug_weighed_device`, umap/sparse_graph.mojo): the edges' `weights`
+    scaled as FORM says (UG_WEIGHED: already, and `target` is not read),
+    exact zeros eliminated, then the reset."""
+    var n = graph.n_samples
     var offsets = List[Int]()
     var indices = List[UInt32]()
     var values = List[Float32]()
@@ -312,10 +325,12 @@ def host_categorical_intersection[PLACED: Bool = False](
         for e in range(graph.offsets[i], graph.offsets[i + 1]):
             var j = Int(graph.indices[e])
             var w: Float32
-            comptime if PLACED:
-                w = ug_placed_weight(graph.values[e], target[i], target[j], consts[1])
+            comptime if FORM == UG_WEIGHED:
+                w = weights[e]
+            elif FORM == UG_PLACES:
+                w = ug_placed_weight(weights[e], target[i], target[j], far)
             else:
-                w = ug_categorical_weight(graph.values[e], target[i], target[j], consts[0], consts[1])
+                w = ug_categorical_weight(weights[e], target[i], target[j], unknown, far)
             if w != Float32(0.0):
                 indices.append(UInt32(j))
                 values.append(w)

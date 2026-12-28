@@ -28,10 +28,18 @@ from checks.numerics import identical_div, identical_mul
 from x_ann.tsne_core import ts_q
 from x_ann.tsne_core import (
     F32P, I32P, ts_kl_cell, ts_perplexity_cell, ts_repulse_fold, ts_repulse_pair, ts_repulse_terms, ts_step_cell, ts_z_add,
-    ts_all_cell, ts_grad_square_cell, ts_sum_cell, tsne_nn, tsne_symmetrize, tsne_validate,
+    ts_all_cell, ts_given_cell, ts_grad_square_cell, ts_sum_cell, tsne_block_rows, tsne_nn, tsne_symmetrize, tsne_validate,
 )
-from x_ann.tsne_core import TS_LANE_FOLD, TS_LANES
-from x_ann.mani_tsne_run import TS_ITER_CHECK, TSNE_NO_STOPS, TsneRules
+from x_ann.tsne_core import TS_BLOCK_WORDS, TS_LANE_FOLD, TS_LANES
+from x_ann.pq_launch_words import _dp  # a device buffer as a kernel's argument (this family's one place)
+from x_ann.mani_tsne_run import TS_ITER_CHECK, TSNE_INPUT_NEGATIVE, TSNE_NO_STOPS, TsneRules, tsne_check_input_status
+# lane w1050: the affinities by another metric, its distances pairwise_distances' own run
+from core.device_lent import LENT_INFINITE, LENT_NAN, LENT_NEGATIVE, handed_words, lent_marks
+from core.fold_x_device import fold_x_new, fold_x_release, fold_x_store_into
+from core.pairwise_ask import PairwiseAsk, pairwise_ask_of_ints
+from core.session_context import sequence_ctx
+from neighbors.impl.distance.detail.distance_cells import PD_PRECOMPUTED
+from spatial.seam_pairwise import seam_pairwise_rows
 from core.fit_history import history_at
 
 comptime TPB = 128
@@ -711,6 +719,48 @@ def all_rows_kernel(n: Int32, d: Int32, x: F32P, nn_d: F32P, nn_i: I32P):
         ts_all_cell(i, x, Int(n), Int(d), nn_d, nn_i)
 
 
+def given_rows_kernel(rows: Int32, first: Int32, n: Int32, dm: F32P, nn: Int32, nn_d: F32P, nn_i: I32P):
+    """`ts_given_cell`, a thread a row of the block (lane w1050: another metric's distances, or a precomputed matrix)."""
+    var t = _tid()
+    if t < Int(rows):
+        ts_given_cell(t, Int(first) + t, dm, Int(n), Int(nn), nn_d, nn_i)
+
+
+def _given_launch(ctx: DeviceContext, rows: Int, first: Int, n: Int, mut dm: DeviceBuffer[DType.float32], nn: Int,
+                  mut dnd: DeviceBuffer[DType.float32], mut dni: DeviceBuffer[DType.int32]) raises:
+    """`given_rows_kernel` over `rows` rows from `first`, their distances in `dm`, enqueued: the caller waits, and holds the
+    buffers past the wait."""
+    ctx.enqueue_function[given_rows_kernel](Int32(rows), Int32(first), Int32(n), _dp(dm), Int32(nn), _dp(dnd), _dp(dni),
+                                            grid_dim=_grid(rows), block_dim=TPB)
+
+
+def _asked_rows[BLOCK_WORDS: Int](
+    ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], n: Int, d: Int, nn: Int, ask: PairwiseAsk,
+    mut dnd: DeviceBuffer[DType.float32], mut dni: DeviceBuffer[DType.int32],
+) raises:
+    """Every row's neighbours by the metric `ask`: a block of rows at a time (`tsne_block_rows`), its distances by
+    pairwise_distances' run (spatial/seam_pairwise.mojo) and one launch of `given_rows_kernel`. X and a block's distances
+    are slots of the fold store on the session's context, which that run reads and writes; nothing comes to the host."""
+    var block = tsne_block_rows[BLOCK_WORDS](n)
+    var x_word = fold_x_new(sequence_ctx(), n * d)
+    var d_word = 0
+    try:
+        fold_x_store_into(ctx, x_word, dx, n * d)  # waits
+        d_word = fold_x_new(sequence_ctx(), block * n)
+        var dm = handed_words[DType.float32](ctx, d_word, block * n)  # (the slot's own words: the run writes, the launch reads)
+        var first = 0
+        while first < n:  # driver-loop: over the blocks of rows
+            var rows = min(block, n - first)
+            seam_pairwise_rows(x_word, n, d, first, rows, ask, d_word)
+            _given_launch(ctx, rows, first, n, dm, nn, dnd, dni)
+            ctx.synchronize()  # the next block's run rewrites the slot
+            first += rows
+        _ = dm^  # a view: the slot is freed below, after the last wait
+    finally:
+        fold_x_release(sequence_ctx(), x_word)
+        fold_x_release(sequence_ctx(), d_word)
+
+
 def kl_kernel(n: Int32, y: F32P, indptr: I32P, indices: I32P, values: F32P, z: F32P, kl: F32P):
     var i = _tid()
     if i < Int(n):
@@ -871,13 +921,17 @@ def _ts_kl(
                                     block_dim=TPB)
 
 
-def tsne_fit_device(
+def tsne_fit_device[BLOCK_WORDS: Int = TS_BLOCK_WORDS](
     x: List[Float32], n: Int, d: Int, y0: List[Float32], perplexity: Float32, exaggeration: Float32,
     learning_rate: Float32, post_exaggeration_lr_factor: Float32, max_iter: Int, exploration: Int,
     mut y_out: List[Float32], mut kl_out: Float32, finite_word: Int = 0, loop_word: Int = 0, history: Int = 0,
     exact: Bool = False, patience: Int = TSNE_NO_STOPS, min_grad_norm: Float64 = 0.0,
+    asked: List[Int] = List[Int](),
 ) raises -> Int:
-    """Returns the steps run. `exact`, `patience` and `min_grad_norm` (lane
+    """`asked` (lane w1050; empty: the euclidean distance): the words of
+    another metric (core/pairwise_ask.mojo THE INTS), whose squared
+    distances the affinities read; 'precomputed': X is the n x n matrix.
+    Returns the steps run. `exact`, `patience` and `min_grad_norm` (lane
     w849; x_ann/mani_tsne_run.mojo TsneRules): method='exact' and the stops
     tested every TS_ITER_CHECK steps; the defaults are neither. `history` (lane w530-t11, store_history): the member state's core
     FitHistory; every TS_ITER_CHECK steps the KL of the step's embedding is
@@ -915,7 +969,21 @@ def tsne_fit_device(
     var dnd = ctx.enqueue_create_buffer[DType.float32](n * nn)
     var dni = ctx.enqueue_create_buffer[DType.int32](n * nn)
     var dp = ctx.enqueue_create_buffer[DType.float32](n * nn)
-    if exact:
+    if len(asked) > 0:
+        # lane w1050: one compare a fit for the euclidean distance
+        var ask = pairwise_ask_of_ints(asked, 0)
+        # X is refused here, before a distance is formed, in the words both columns share (`tsne_check_input_status`): the
+        # euclidean fit reads its status word at the end
+        var marks = lent_marks(ctx, Int(dx.unsafe_ptr()), n * d)
+        if (marks & (LENT_NAN | LENT_INFINITE)) != 0:
+            tsne_check_input_status(1)
+        if ask.code != PD_PRECOMPUTED:
+            _asked_rows[BLOCK_WORDS](ctx, dx, n, d, nn, ask, dnd, dni)
+        else:
+            if (marks & LENT_NEGATIVE) != 0:
+                tsne_check_input_status(TSNE_INPUT_NEGATIVE)
+            _given_launch(ctx, n, 0, n, dx, nn, dnd, dni)
+    elif exact:
         ctx.enqueue_function[all_rows_kernel](Int32(n), Int32(d), dx.unsafe_ptr(), dnd.unsafe_ptr(), dni.unsafe_ptr(),
                                               grid_dim=_grid(n), block_dim=TPB)
     else:

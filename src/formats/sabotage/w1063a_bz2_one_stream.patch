@@ -1,0 +1,8 @@
+diff --git a/formats/bz2_read.mojo b/formats/bz2_read.mojo
+--- a/formats/bz2_read.mojo
++++ b/formats/bz2_read.mojo
+@@ -370,3 +370,3 @@
+     var at = 0
+-    while _stream_at(data, at):  # driver-loop: over the file's streams
++    if _stream_at(data, at):  # SABOTAGE w1063a-bz2-one-stream
+         at = _stream(data, at, table, what, blocks, unpacked)

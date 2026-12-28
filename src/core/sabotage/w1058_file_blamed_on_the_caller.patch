@@ -1,0 +1,12 @@
+diff --git a/core/state_copy_words.mojo b/core/state_copy_words.mojo
+--- a/core/state_copy_words.mojo
++++ b/core/state_copy_words.mojo
+@@ -18,7 +18,7 @@
+
+ def _of_member(reason: String) -> Bool:
+     """`reason` starts as a member's refusal of the words or blocks it was handed, not as one in the user's own words."""
+-    return reason.find(_INTERNAL) >= 0 or reason.find(_RAW) >= 0
++    return reason.find(_INTERNAL) >= 0  # SABOTAGE w1058-file-blamed-on-the-caller: a load hands on the C argument refusal
+
+
+ def state_copy_reason(reason: String) -> String:

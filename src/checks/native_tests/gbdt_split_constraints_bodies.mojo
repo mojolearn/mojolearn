@@ -33,12 +33,17 @@ from checks.native_tests.testsuite_cases import require
 from gbdt.host.gbdt_oracle_constrained import _constrain_point, _l1_direction
 from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
     add_leaf_gain_at_weight,
+    bounded_candidate_gain,
+    bounded_child_masses,
+    bounded_parent_score,
     clamp_leaf_value,
     constrained_leaf_value,
     monotone_child_bounds,
     monotone_gain_factor,
     monotone_sign_word,
     monotone_split_admissible,
+    rows_plane_bound,
+    rows_plane_quantum,
     soft_threshold_l1,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
@@ -312,6 +317,49 @@ def test_variant_and_refusals() raises:
     except e:
         refused += 1
     require(refused == 4, "four malformed specs refused, got " + String(refused))
+
+
+def test_bounded_search_by_hand() raises:
+    # scikit-learn's bounded calcer (audit w1056a) on the left child of the verify test
+    # identity.w1056a.hgb-monotone-binary: S = -1 and H = 1 over four rows, held under 1/2; the candidate puts S = -3/2
+    # and H = 3/4 (three rows) on the low side, so the values are -2 and 2 -> 1/2 and the gain is
+    # 3/2 x 2 + 1/2 x 1/2 - 1 = 9/4. Every number is exact in float32
+    var parent = bounded_parent_score(Float32(-1.0), Float32(1.0), Float32(0.0), -FLOAT32_MAX, Float32(0.5), False)
+    require(parent == Float32(1.0), "the node's own term S v")
+    require(
+        bounded_parent_score(Float32(-1.0), Float32(1.0), Float32(0.0), -FLOAT32_MAX, FLOAT32_MAX, True) == Float32(0.0),
+        "the root's own term is 0",
+    )
+    var rejected = False
+    var gain = bounded_candidate_gain(
+        Float32(0.75), Float32(0.25), Float32(-1.5), Float32(-1.0), parent, Float32(0.0), -FLOAT32_MAX, Float32(0.5),
+        Int32(0), rejected,
+    )
+    require(gain == Float32(2.25) and not rejected, "the linear gain at a bounded value")
+    _ = bounded_candidate_gain(
+        Float32(0.75), Float32(0.25), Float32(-1.5), Float32(-1.0), parent, Float32(0.0), -FLOAT32_MAX, Float32(0.5),
+        Int32(-1), rejected,
+    )
+    require(rejected, "a rising split on a falling feature is not considered")
+    # the rows' plane: 6 rows of 2^25 grid units hold 201326592, under 2^28; a side of one row is under a bound of two
+    var quantum = rows_plane_quantum(6)
+    require(quantum == Float32(33554432.0), "the largest power of two with 6 Q under 2^28")
+    var bound = rows_plane_bound(Float32(2.0), quantum)
+    var left = Float32(0.0)
+    var right = Float32(0.0)
+    require(
+        bounded_child_masses(
+            Float32(0.75), Float32(1.0), Float32(3.0), Float32(4.0), quantum, bound, left, right
+        ),
+        "one row on the high side is under min_samples_leaf 2",
+    )
+    require(
+        not bounded_child_masses(
+            Float32(0.5), Float32(1.0), Float32(2.0), Float32(4.0), quantum, bound, left, right
+        ),
+        "two rows a side are not",
+    )
+    require(left == Float32(0.5) and right == Float32(0.5), "the two sides' Hessians")
 
 
 def test_fit_admission_is_one_body() raises:

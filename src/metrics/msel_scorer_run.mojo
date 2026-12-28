@@ -1460,8 +1460,8 @@ def _many_side(route: MetricRoute, row: MselScorer, label_words: List[String], c
         raise Error("mojolearn: internal error (please report it): a multi-output classifier's scorer needs one value per output label")
     var lv = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=row.lv_at)
     for at in range(total):  # small-loop(the outputs' labels: their values)
-        var read = Int(lv[unsafe_offset=2 * at + 1]) != SCORER_LABEL_UNREAD
-        side.entries.append(Float64(bitcast[DType.float32](lv[unsafe_offset=2 * at])) if read else Float64(0.0))
+        var numbered = Int(lv[unsafe_offset=2 * at + 1]) != SCORER_LABEL_UNREAD
+        side.entries.append(Float64(bitcast[DType.float32](lv[unsafe_offset=2 * at])) if numbered else Float64(0.0))
     var held = side.marks(route, count * outs)
     var unread = False
     for at in range(total):  # small-loop(the outputs' labels: the kinds of those the side holds)
@@ -2214,6 +2214,8 @@ def _check_weights(route: MetricRoute, row: MselScorer, count: Int) raises:
     if row.w_n != count:
         raise Error("mojolearn " + caller + ": sample_weight has " + String(row.w_n) + " entries for " + String(count)
                     + " samples")
+    if row.w_read:
+        return  # the same words were tested by this side's first score
     side_weights_check(route, row.w_at, count, caller)
 
 

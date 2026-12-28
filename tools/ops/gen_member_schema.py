@@ -567,9 +567,9 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # W1C-CORE's (M-MANI SN3): the aux array a transformer's member reads lent in call.eval_x
                   # ("eval_x"; SchemaEstimator.aux_eval_x)
                   "aux_slot",
-                  # lane W1C-GEN (validation of M-GBDT): the core function that maps the Python class's **kwargs
-                  # (GradientBoosting's **aliases, the other libraries' names): the signature check accepts **kwargs
-                  "kwargs_names",
+                  # lane w1057 (beside the params' "aliases"): {name: refusal}, the parameter names of other libraries that
+                  # mean something else than the class's own, each with the whole words that refuse it (`check_aliases`)
+                  "refused_names",
                   # pass 3 (C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 D11): the member reads the C path's aux lending of
                   # its array params packed {"aux": k} (false: such a value is refused at construction, as before)
                   "aux_lent",
@@ -699,6 +699,9 @@ PARAM_KEYS = {
     # (w408a) the words refusing a 1-based caller's text form of a positions param (SchemaParam.positions_text); a
     # numeric-keyed dict whose keys alone are positions (SchemaParam.positions_keys)
     "positions_text", "positions_keys",
+    # lane w1057: ["num_trees", ...], the other names this CONSTRUCTOR parameter is taken under, as its reference library
+    # documents them (`check_aliases`; core/member_param_aliases.mojo resolves them for every language)
+    "aliases",
     # W2-GEN (V1 validation, seqmc's 31): a text_read param whose unparsable-str text is the door's own words ("<Class>:
     # <p> must be a number"), per param (TEXT_READ_DOOR_PARAMS is the by-name list of before)
     "text_read_door",
@@ -2829,8 +2832,74 @@ def unknown_text_line(target, d):
     return None
 
 
+def param_aliases(e):
+    """{alias: the parameter it stands for} of one estimator (its params' "aliases", lane w1057)."""
+    return {a: p["name"] for p in e.get("params") or [] if isinstance(p, dict) and isinstance(p.get("aliases"), list)
+            for a in p["aliases"] if isinstance(a, str)}
+
+
+def own_names(e, names):
+    """`names` as the class's own parameter names, an alias as the parameter it stands for."""
+    aliases = param_aliases(e)
+    return {aliases.get(n, n) for n in names}
+
+
+def construct_over(e, base, given):
+    """The construct values `given` over `base`: a value of `base` leaves when `given` names its parameter, by any of
+    its names (the core refuses one parameter under two names)."""
+    named = own_names(e, given)
+    out = {k: v for k, v in base.items() if not own_names(e, [k]) & named}
+    out.update(given)
+    return out
+
+
+def check_aliases(e, where):
+    """The rules of "aliases" and "refused_names" (lane w1057): an alias is one identifier standing for one parameter of
+    the constructor, never a parameter's own name, a refused name or an alias of another; a refused name's words are its
+    whole refusal and hold the name."""
+    word = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+    own = {p.get("name") for p in e["params"] if isinstance(p, dict)}
+    refused = e.get("refused_names", {})
+    if not isinstance(refused, dict) or not all(
+            isinstance(k, str) and word.match(k) and isinstance(v, str) and k in v
+            and re.match(r"^[A-Z][A-Za-z]*Error: ", v) for k, v in refused.items()):
+        problem(where, "refused_names is {<another library's name>: \"<Error>: <the refusal, which holds the name>\"}")
+        refused = {}
+    for name in sorted(set(refused) & own):
+        problem(where, "refused_names holds %r, a parameter of the class" % name)
+    if e.get("_family_name") == "ENSEMBLE" and (refused or param_aliases(e)):
+        # a meta-estimator is made by its admission (core/member_host_make.mojo `member_host_new_admitted`), which does
+        # not go through core/member_param_aliases.mojo: its names would reach the reader unresolved
+        problem(where, "a meta-estimator (family ENSEMBLE) takes no aliases and no refused_names: its construction does "
+                       "not resolve them")
+    seen = set()
+    for p in e["params"]:
+        if not isinstance(p, dict) or "aliases" not in p:
+            continue
+        w = "%s param %s" % (where, p.get("name"))
+        if not isinstance(p["aliases"], list) or not p["aliases"] or not all(
+                isinstance(a, str) and word.match(a) for a in p["aliases"]):
+            problem(w, "aliases is a nonempty list of names")
+            continue
+        for a in p["aliases"]:
+            if a in own or a in refused or a in seen:
+                problem(w, "the alias %r is already a parameter, a refused name or another alias" % a)
+            seen.add(a)
+    for m in e["methods"]:
+        for q in (m.get("params") if isinstance(m, dict) else None) or []:
+            if isinstance(q, dict) and "aliases" in q:
+                problem("%s method %s" % (where, m.get("name")), "aliases belong to a constructor's parameter")
+
+
+def alias_docs(e):
+    """The aliases said in each parameter's doc, in one place for every language and the docs site."""
+    for p in e.get("params") or []:
+        if isinstance(p, dict) and p.get("aliases") and isinstance(p.get("doc"), str) and "Also taken as" not in p["doc"]:
+            p["doc"] = "%s Also taken as %s." % (p["doc"].rstrip(), ", ".join("`%s`" % a for a in p["aliases"]))
+
+
 def check_estimator(e, file_doc):
-    """Every rule of one estimator (aliases are resolved before: `resolve_aliases`)."""
+    """Every rule of one estimator (a class's own aliases are refused before: `resolve_aliases`)."""
     where = "%s %s" % (e["_file"], e.get("name"))
     if not _keys(e, ESTIMATOR_KEYS, where):
         return
@@ -2933,8 +3002,7 @@ def check_estimator(e, file_doc):
             problem(where, "aux_lent takes true (pass 3, lane R1 D11)")
         elif not any(k[0] == "aux" for q in e["params"] if isinstance(q, dict) for k in param_packs(q)):
             problem(where, "aux_lent names an estimator with an array param packed {\"aux\": k}")
-    if "kwargs_names" in e:
-        function_ref(e["kwargs_names"], where, "kwargs_names")
+    check_aliases(e, where)
     # (misc-b W3, lane wire-gen: a dotted module, mixedmodels.families, is a namespace under its parent)
     if "modules" in e and (not isinstance(e["modules"], list) or len(set(e["modules"])) != len(e["modules"])
                            or not all(isinstance(x, str) and re.match(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$", x)
@@ -5005,8 +5073,8 @@ def load():
 LOADED = {"estimators": [], "function_paths": frozenset(), "verify_lanes": []}
 
 
-#: the parameters that take None, an integer or a RandomStream (core/seed_stream.mojo `seed_param_name`, the same three)
-SEED_PARAMS = ("random_state", "seed", "rng")
+#: the parameters that take None, an integer or a RandomStream (core/seed_stream.mojo `seed_param_name`, the same names)
+SEED_PARAMS = ("random_state", "seed", "rng", "random_seed")
 #: what each kind of owner's doc says of a RandomStream, after the parameter's own sentence
 SEED_DOCS = {
     "splitter": "`None`: fresh randomness, a new split every call. `42`: the same split every call. "
@@ -5106,6 +5174,7 @@ def load_all():
         check_estimator(e, e.pop("_file_doc", {"devices": e.get("_devices", [])}))
         e["_routed"] = e.get("_family") in routed
         seed_docs(e)
+        alias_docs(e)
     functions = function_schema_module().load_functions(module_view(), estimators, abi)
     # genfix (round 5): THE ONE PLACE the loaded schemas are kept for every reader of this module: gen_function_schema
     # (whichever module instance calls it: its __main__ or the one function_schema_module loads, or a test's) reads
@@ -6344,6 +6413,15 @@ def estimator_lines(i, e, texts, hooks, finishes):
     if unknown_text_line("e", e):
         # lane core9 (nn-gaps2 FOR orchestrator 2): the class's own unknown-keyword refusal
         out.append(unknown_text_line("e", e))
+    for j, p in enumerate(e["params"]):
+        # lane w1057: the parameters' other names (SchemaEstimator.alias_names / alias_params), then the names refused
+        for name in p.get("aliases") or ():
+            out.append("    e.alias_names.append(String(%s))" % mojo_str(name))
+            out.append("    e.alias_params.append(%d)" % j)
+    for name, text in (e.get("refused_names") or {}).items():
+        out.append("    e.refused_names.append(String(%s))" % mojo_str(name))
+        out.append("    e.refused_texts.append(%s)" % texts.add(
+            "SCHEMA_TEXT_%s_REFUSED_NAME_%s" % (c_name(e["name"]), c_name(name)), text))
     if "check_fit" in e:
         # lane old-python-core r2 F7: check's fitted-state form (the old package's `_mojolearn_check_fit`): the method
         # index, its positional argument names and the compared attributes' indexes (emission order: e["methods"],
@@ -8197,6 +8275,8 @@ def manifest_param(p, keyword_only):
     for key in ("positions", "kwarg"):
         if p.get(key):
             entry[key] = True
+    if p.get("aliases"):
+        entry["aliases"] = list(p["aliases"])  # lane w1057: the other names the core takes it under
     if "dst_of" in p:
         entry["dst_of"] = p["dst_of"]
     if p["type"] == "numbers" or (p["type"] in ("number_list", "int_list") and "length" in p):
@@ -9310,9 +9390,9 @@ def manifest_estimators(estimators, internal=False):
             entry["fixture"] = e["fixture"]
         if "y_by_param" in e:
             entry["y_by_param"] = e["y_by_param"]
-        if "kwargs_names" in e or e.get("unknown_kept") is True:
-            # the constructor takes other names too (the core maps them: GBDT's aliases; lane wiring-rows, G14 W10: the
-            # core keeps them, make_scorer's **kwargs)
+        if param_aliases(e) or e.get("unknown_kept") is True:
+            # the constructor takes other names too (the core maps them: a parameter's aliases; lane wiring-rows, G14
+            # W10: the core keeps them, make_scorer's **kwargs)
             entry["kwargs"] = True
         if "closed_text" in e:
             entry["closed_text"] = e["closed_text"]  # lane wiring-core (G12 W1): the class's words after close()
@@ -10492,7 +10572,7 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                 else:
                     if "arrays" in c:
                         problem(w, "a make call takes keywords / values, not arrays")
-                    known = {p.get("name") for p in mc.get("params", []) if isinstance(p, dict)}
+                    known = {p.get("name") for p in mc.get("params", []) if isinstance(p, dict)} | set(param_aliases(mc))
                     for name in list(c.get("keywords") or {}) + [v.get("key") for v in c.get("values", [])
                                                                  if isinstance(v, dict)]:
                         if name not in known:
@@ -10729,6 +10809,7 @@ def _verify_values(target, values, where, params):
         problem(where, "is {name: value}")
         return out
     by_name = {p.get("name"): p for p in params if isinstance(p, dict)}
+    by_name.update({a: p for p in params if isinstance(p, dict) for a in p.get("aliases") or ()})  # (given as it is)
     for name, value in values.items():
         p = by_name.get(name)
         if p is None:
@@ -10824,6 +10905,7 @@ def _verify_refs(target, refs, n_made, where):
         problem(where, "is {param: REF}")
         return out
     by_name = {p.get("name"): p for p in target.get("params", []) if isinstance(p, dict)}
+    by_name.update({a: by_name[n] for a, n in param_aliases(target).items()})
     for name, ref in refs.items():
         p = by_name.get(name)
         if p is None or not _takes_estimator(p):
@@ -11050,7 +11132,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
         if not isinstance(cv.get("construct", {}), dict):
             problem(where + " construct", "is {param: value}")
         else:
-            construct.update(cv.get("construct", {}))
+            construct = construct_over(t, construct, cv.get("construct", {}))
         if isinstance(cv.get("refs"), dict):
             # lane fix-verify (round 1: identity.doors.lassocv-splitter / logisticcv-splitter refused "LassoCV.__init__()
             # got multiple values for keyword argument 'cv'"): a param the lane hands BY REFERENCE (a make: the
@@ -11288,7 +11370,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
             if not isinstance(sp, dict) or not sp or "fit_output" in cv or "fit_source" in cv:
                 problem(where, "set_params is {param: value} (not with fit_output or fit_source)")
             else:
-                known = {p.get("name") for p in t["params"] if isinstance(p, dict)}
+                known = {p.get("name") for p in t["params"] if isinstance(p, dict)} | set(param_aliases(t))
                 if "expect_refusal" in cv:
                     values = _verify_values(name, {k: v for k, v in sp.items() if k in known},
                                             where + " set_params", t["params"])
@@ -11550,7 +11632,8 @@ def _expect_attributes(x, w, by_class):
     cc = e.get("conformance_construct") or {}
     given = x.get("construct") if isinstance(x.get("construct"), dict) else {}
     by_ref = x.get("refs") if isinstance(x.get("refs"), dict) else {}
-    unstated = sorted(k for k in cc if k not in given and k not in by_ref)
+    stated = own_names(e, list(given) + list(by_ref))
+    unstated = sorted(k for k in cc if k not in stated)
     if unstated and "construct_of" not in x:
         problem(w, "an expect_attributes lane states its whole construction; %s's conformance_construct would add %s: "
                    "give each in construct (null for the default)" % (x.get("estimator"), ", ".join(unstated)))
@@ -12053,8 +12136,9 @@ def check_verify_lanes(estimators, functions=()):
         if any(isinstance(c, dict) and "expect" in c for c in x.get("calls") or []) and "construct_of" not in x:
             # lane w1031: a lane whose calls state their own outputs states its whole construction, as an expect lane does
             cc = (by_class.get(x["estimator"]) or {}).get("conformance_construct") or {}
-            given = [part for part in (x.get("construct"), x.get("refs")) if isinstance(part, dict)]
-            unstated = sorted(k for k in cc if not any(k in part for part in given))
+            given = own_names(by_class.get(x["estimator"]) or {}, [
+                k for part in (x.get("construct"), x.get("refs")) if isinstance(part, dict) for k in part])
+            unstated = sorted(k for k in cc if k not in given)
             if unstated:
                 problem(w, "a lane whose calls state an expect states its whole construction; %s's conformance_construct "
                            "would add %s: give each in construct (null for the default)" % (x["estimator"],
@@ -12082,7 +12166,8 @@ def check_verify_lanes(estimators, functions=()):
             cc = (by_class.get(x["estimator"]) or {}).get("conformance_construct") or {}
             given = x.get("construct") if isinstance(x.get("construct"), dict) else {}
             by_ref = x.get("refs") if isinstance(x.get("refs"), dict) else {}
-            unstated = sorted(k for k in cc if k not in given and k not in by_ref)
+            stated = own_names(by_class.get(x["estimator"]) or {}, list(given) + list(by_ref))
+            unstated = sorted(k for k in cc if k not in stated)
             if unstated and "construct_of" not in x:
                 problem(w, "an expect lane states its whole construction; %s's conformance_construct would add %s: "
                            "give each in construct (null for the default)" % (x["estimator"], ", ".join(unstated)))

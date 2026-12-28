@@ -1,0 +1,9 @@
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -1099,5 +1099,5 @@
+     var scoring = 0
+     if family == _SK_HGB:
+         scoring = max(_sk_scoring_word(e.kind == GBDT_KIND_HIST_CLASSIFIER, _host_value(e, finals, "scoring")), 0)
+-    words.append(Float64(scoring))
++    words.append(Float64(scoring - scoring))  # SABOTAGE w1068-scoring-unread: a scorer's name is taken and the loss decides
+

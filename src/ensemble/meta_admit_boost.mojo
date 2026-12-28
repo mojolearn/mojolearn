@@ -102,6 +102,7 @@ from core.member_route_resolve import member_route, member_route_words
 from model_selection.msel_route_entries import meta_route_glue  # lane untangle2-meta: moved with the store entries
 from core.member_schema import schema_find, schema_words_staged_on, schema_repr, schema_str, schema_type_name, schema_format
 from core.member_schema_cache import schema_estimator_ref
+from core.member_param_aliases import schema_param_of
 from core.member_schema_text import schema_parse_int, schema_parse_float, schema_repr_text
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
@@ -712,21 +713,17 @@ def _unit_params(n: MetaNested, count: Int, seed: Int) raises -> List[List[Float
         # seeds (scikit-learn's `_set_random_states` would reach into them: open doubt, lane w22-meta)
         return out^
     ref e = schema_estimator_ref(n.index)[]
-    var packs = False
-    for j in range(len(e.params)):  # small-loop(the base's parameters, once per construction)
-        if e.params[j].name == "random_state":
-            packs = e.params[j].pack != SCHEMA_PACK_NONE
-            break
-    if not packs:
+    var seed_at = schema_param_of(e, String("random_state"))  # (GradientBoosting's random_seed: its alias)
+    if seed_at < 0 or e.params[seed_at].pack == SCHEMA_PACK_NONE:
         return out^
     var keys = n.keys.copy()
     var vals = n.values.copy()
     var at = -1
     for i in range(len(keys)):  # small-loop(the base's named values)
-        if keys[i] == "random_state":
+        if keys[i] == e.params[seed_at].name:
             at = i
     if at < 0:
-        keys.append(String("random_state"))
+        keys.append(e.params[seed_at].name.copy())
         vals.append(_none())
         at = len(keys) - 1
     var base = schema_words_staged_on(e, n.keys, n.values)
@@ -990,7 +987,7 @@ def _admit_ada(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
             native = nested[0].name == "DecisionTreeClassifier" and best and unconstrained and unpruned
         else:
             native = (nested[0].name == "DecisionTreeRegressor" and best and unconstrained and unpruned
-                      and (_is_text(criterion, "squared_error") or _is_text(criterion, "mse")))
+                      and _is_text(criterion, "squared_error"))  # (audit w1048a) 'mse' is no spelling any more
         # the regression criteria's codes (the forest tables' `reg_criteria`, the schema's spellings)
         var squared = _spelling_code(schema_find("DecisionTreeRegressor"), "criterion", "squared_error", -1)
         # the target check codes the rounds read (`forest_config(..., targets = not classifier)`)

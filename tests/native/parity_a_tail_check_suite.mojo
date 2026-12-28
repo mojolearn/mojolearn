@@ -290,7 +290,7 @@ def _kernel_ridge() raises:
 
 def _ova_refusal(labels: List[Float32]) -> String:
     try:
-        var m = GradientBoosting(String("MultiClassOneVsAll"), Optional[Int](5), Optional[Int](2))
+        var m = GradientBoosting(Optional[Int](5), depth=Optional[Int](2), loss_function=String("MultiClassOneVsAll"))
         m.fit(line_x(), labels, 8, 2)
     except problem:
         return String(problem)
@@ -317,11 +317,13 @@ def _ova() raises:
     var good = List[Float32](length=8, fill=0.0)
     for i in range(8):  # small-loop(fixture rows)
         good[i] = Float32(i % 3)
-    var m = GradientBoosting(String("MultiClassOneVsAll"), Optional[Int](5), Optional[Int](2))
+    var m = GradientBoosting(Optional[Int](5), depth=Optional[Int](2), loss_function=String("MultiClassOneVsAll"))
     m.fit(line_x(), good, 8, 2)
     var back = GradientBoosting.load(m.save_bytes())
-    require(back.member.get_param("loss").text == "MultiClassOneVsAll", "load lost the loss")
-    require(same_f32(back.predict(line_x(), 8, 2), m.predict(line_x(), 8, 2)), "a loaded OVA model predicts other bits")
+    require(back.member.get_param("loss_function").text == "MultiClassOneVsAll", "load lost the loss")
+    var form = Optional[String](String("RawFormulaVal"))  # (predict's own answer for this loss is the class)
+    require(same_f32(back.predict(line_x(), 8, 2, prediction_type=form), m.predict(line_x(), 8, 2, prediction_type=form)),
+            "a loaded OVA model predicts other bits")
 
 
 def _fowlkes() raises:
