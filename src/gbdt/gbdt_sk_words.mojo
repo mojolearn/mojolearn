@@ -9,7 +9,7 @@ TO ADD A WORD: a new index at the end, `GBDT_SK_WORDS` one higher, one `words.ap
 range test in the member's `_mint`. Nothing else holds the count. Constants only, no imports."""
 
 #: how many there are
-comptime GBDT_SK_WORDS = 16
+comptime GBDT_SK_WORDS = 17
 #: max_features' form (GBDT_SK_MF_*) and its number
 comptime GBDT_SK_W_MF_FORM = 0
 comptime GBDT_SK_W_MF_VALUE = 1
@@ -36,6 +36,16 @@ comptime GBDT_SK_W_LEAF_FRACTION = 13
 comptime GBDT_SK_W_INTERACTION = 14
 #: HistGradientBoostingClassifier's class_weight: 0 None, 1 'balanced'
 comptime GBDT_SK_W_CLASS_WEIGHT = 15
+#: (lane w1070) HistGradientBoosting's categorical_features: the form of the value (GBDT_SK_CAT_*), whose items are the
+#: C words of the feature-list tail: the column indices, the mask's 0 / 1 words (one a feature), or one placeholder a
+#: column name (the fit reads the names' columns from its option words, core/member_fit_names.mojo)
+comptime GBDT_SK_W_CATEGORICAL = 16
+
+#: the forms of categorical_features: None or 'from_dtype' on a numeric X, column indices, a boolean mask, column names
+comptime GBDT_SK_CAT_NONE = 0
+comptime GBDT_SK_CAT_INDICES = 1
+comptime GBDT_SK_CAT_MASK = 2
+comptime GBDT_SK_CAT_NAMES = 3
 
 comptime GBDT_SK_INTER_PAIRWISE = 1
 comptime GBDT_SK_INTER_SINGLE = 2

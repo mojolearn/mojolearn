@@ -303,8 +303,9 @@ def fit_stage_trees[count_drawn: Bool](
     for f in range(len(one_hot)):  # small-loop(one flag per feature): an option check that only raises
         if one_hot[f] and not sets_fit:
             raise Error("the stage driver reads numeric columns only")
-    if sets_fit and warm:
-        raise Error("a warm start continues a model of numeric columns only")
+    if sets_fit:
+        if warm:
+            raise Error("a warm start continues a model of numeric columns only")
     var classes = num_classes if options.class_trees else 1
     var approx_dim = num_classes - 1 if options.class_trees else 1
     var tree_objective = OBJECTIVE_LOGLOSS if options.class_trees else objective

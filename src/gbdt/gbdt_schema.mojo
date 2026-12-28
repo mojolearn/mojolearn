@@ -83,7 +83,7 @@ from std.math import isfinite
 from std.memory import bitcast
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
-    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_INTEGERS_BOOLS,
 )
 from core.member_schema_text import (
     schema_hook_refuse, schema_text_repr, schema_text_str, schema_text_type, schema_param_index, schema_parse_int,
@@ -107,6 +107,8 @@ from gbdt.gbdt_sk_words import (
     GBDT_SK_WORDS, GBDT_SK_GB as _SK_GB, GBDT_SK_HGB as _SK_HGB, GBDT_SK_MF_ALL as _SK_MF_ALL,
     GBDT_SK_MF_COUNT as _SK_MF_COUNT, GBDT_SK_MF_FRACTION as _SK_MF_FRACTION, GBDT_SK_MF_SQRT as _SK_MF_SQRT,
     GBDT_SK_MF_LOG2 as _SK_MF_LOG2, GBDT_SK_INTER_PAIRWISE, GBDT_SK_INTER_SINGLE,
+    GBDT_SK_CAT_NONE as _SK_CAT_NONE, GBDT_SK_CAT_INDICES as _SK_CAT_INDICES, GBDT_SK_CAT_MASK as _SK_CAT_MASK,
+    GBDT_SK_CAT_NAMES as _SK_CAT_NAMES,
 )
 
 # ---- the member kinds, `_same` and S4 (the other libraries' parameter names): core/gbdt_names.mojo (lane
@@ -746,15 +748,53 @@ def _sk_monotone(mono: SchemaValue) -> Bool:
     return False
 
 
+comptime _SK_CAT_REFUSED = -1  # a value scikit-learn's parameter check refuses
+comptime _SK_CAT_FLOATS = -2  # an array of numbers that are not whole: its dtype is refused
+
+
+def _sk_categorical(v: SchemaValue) -> Int:
+    """(lane w1070) The form of HistGradientBoosting's categorical_features (`_SK_CAT_*`,
+    sklearn/utils/validation.py `_check_categorical_features`): None, 'from_dtype' (X is numeric here: no categorical
+    dtype reaches the core) and an empty array are no categorical feature; a list of str column names; a boolean
+    array is a mask, one flag a feature; an integer array holds column indices. An array given as float64 words
+    whose every element is whole is one of indices, as a language whose numbers are floats gives them. Total."""
+    if _is_none(v) or _is(v, "from_dtype"):
+        return _SK_CAT_NONE
+    if v.kind == SCHEMA_VALUE_TEXT:
+        if len(v.texts) > 0:
+            return _SK_CAT_NAMES
+        return _SK_CAT_NONE if v.text.byte_length() == 0 else _SK_CAT_REFUSED
+    if v.kind == SCHEMA_VALUE_NUMBERS or (v.kind == SCHEMA_VALUE_ARRAY and v.cols <= 0):
+        if len(v.numbers) == 0:
+            return _SK_CAT_NONE
+        if len(v.exact) == len(v.numbers):
+            return _SK_CAT_MASK if v.integer == SCHEMA_INTEGERS_BOOLS else _SK_CAT_INDICES
+        for k in range(len(v.numbers)):  # small-loop(the elements of one parameter value, once per construction or fit)
+            var x = v.numbers[k]
+            if not (isfinite(x) and x > -9.2e18 and x < 9.2e18 and x == Float64(Int(x))):
+                return _SK_CAT_FLOATS
+        return _SK_CAT_INDICES
+    return _SK_CAT_REFUSED
+
+
+def _sk_sets(e: SchemaEstimator, finals: List[SchemaValue]) -> Bool:
+    """(lane w1070) Whether a HistGradientBoosting fit is given categorical features: its trees then split a
+    categorical column by category sets, in scikit-learn's bounded search (`_sk_rows_rule`). Total."""
+    return _sk_family(e) == _SK_HGB and _sk_categorical(_host_value(e, finals, "categorical_features")) > 0
+
+
 def _sk_rows_rule(e: SchemaEstimator, finals: List[SchemaValue]) -> Bool:
     """(audit w1056a) Whether this fit is grown by scikit-learn's own constrained search
     (gbdt/methods/greedy_subsets_searcher/leafwise_score_body.mojo, "SCIKIT-LEARN'S BOUNDED CALCER"): a
     HistGradientBoosting fit with a monotone constraint, of any loss (binary for the classifier), or with
-    interaction_cst under a loss the learner's other constrained search does not carry. Its children's values and gains
+    interaction_cst under a loss the learner's other constrained search does not carry, or (lane w1070) with
+    categorical_features. Its children's values and gains
     are Newton steps of the summed Hessians, its min_samples_leaf counts rows, whatever their weights. Total."""
     if _sk_family(e) != _SK_HGB:
         return False
     if _sk_monotone(_host_value(e, finals, "monotonic_cst")):
+        return True
+    if _sk_categorical(_host_value(e, finals, "categorical_features")) > 0:
         return True
     var loss = _host_value(e, finals, "loss")
     return (not _is_none(_host_value(e, finals, "interaction_cst"))
@@ -858,12 +898,33 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
             if not (fraction_ok or count_ok):
                 raise Error(_sk_text(e, "validation_fraction",
                     "a float in the range (0, 1), an int in the range [1, inf) or None", vfrac))
+        # (lane w1070) categorical_features is served: column indices, a boolean mask, or column names (resolved at
+        # the fit from its feature names). Its values are refused here in scikit-learn's words where they need no X
+        # (sklearn/utils/validation.py `_check_categorical_features`); an index past X's width, a mask of another
+        # length and a name X does not hold are the fit's (gbdt/gbdt_member.mojo `_sk_set_columns`,
+        # core/member_fit_names.mojo). It was refused whole
         var categorical = _host_value(e, finals, "categorical_features")
-        if not (_is_none(categorical) or _is(categorical, "from_dtype")):
-            raise Error("NotImplementedError: categorical_features=" + _repr(categorical) + " is not implemented on "
-                + "this class: scikit-learn's splits of a category set into two groups are not built. "
-                + "GradientBoosting(cat_features=...) encodes categories by ordered target statistics, "
-                + "GradientBoosting(one_hot_features=...) splits one category from the rest.")
+        var cat_form = _sk_categorical(categorical)
+        if cat_form == _SK_CAT_FLOATS:
+            raise Error("ValueError: categorical_features must be an array-like of bool, int or str, got: float64.")
+        if cat_form == _SK_CAT_REFUSED:
+            raise Error(_sk_text(e, "categorical_features", "an array-like, a str among {'from_dtype'} or None",
+                categorical))
+        if cat_form == _SK_CAT_INDICES:
+            for i in range(len(categorical.numbers)):  # small-loop(the indices of one parameter value, once per fit)
+                if categorical.numbers[i] < 0.0:
+                    raise Error("ValueError: categorical_features set as integer indices must be in [0, n_features "
+                        + "- 1]")
+        if cat_form > 0:
+            # what a categorical fit does not carry here, by name: the per-tree feature sample reads numeric columns
+            # only (the learner's R16), and a warm start continues a model of numeric columns
+            if form == _SK_MF_FRACTION and mf_value < 1.0:
+                raise Error("NotImplementedError: max_features=" + _repr(mf) + " with categorical_features is not "
+                    + "implemented: the feature sample of each tree is drawn over numeric columns only. Leave "
+                    + "max_features at 1.0.")
+            if _host_value(e, finals, "warm_start").number != 0.0:
+                raise Error("NotImplementedError: warm_start=True with categorical_features is not implemented: a "
+                    + "warm start continues a model of numeric columns only. Refit with warm_start=False.")
         var mono = _host_value(e, finals, "monotonic_cst")
         if mono.kind == SCHEMA_VALUE_TEXT:
             # (audit w1056a) the text form is the booster's (XGBoost's "(1,0,-1)"); this class refuses it, as its own
@@ -1112,6 +1173,31 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
                                                                            "balanced"):
         balanced = 1.0
     words.append(balanced)
+    # lane w1070: HistGradientBoosting's categorical_features: the value's form (its items are the feature-list
+    # tail's, `_sk_categorical_tail`); 0 for a value its check refuses, and for the other family
+    var cat_form = _sk_categorical(_host_value(e, finals, "categorical_features")) if family == _SK_HGB else 0
+    words.append(Float64(max(cat_form, 0)))
+
+
+def _sk_categorical_tail(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Float64]):
+    """(lane w1070) NEW's feature-list tail of a HistGradientBoosting class given categorical_features
+    (`_feature_lists`' layout: the C words, then C, then H = 0): the column indices, the mask's 0 / 1 words, or one
+    MEMBER_COLUMN_BY_NAME a column name (a column no table has: the fit writes the names' own columns,
+    core/member_fit_names.mojo). The member resolves them against each fit's X (gbdt/gbdt_member.mojo
+    `_sk_set_columns`). Total: a refused value packs no item."""
+    var value = _host_value(e, finals, "categorical_features")
+    var form = _sk_categorical(value)
+    var count = 0
+    if form == _SK_CAT_NAMES:
+        count = len(value.texts)
+        for _ in range(count):  # small-loop(the column names of one parameter value)
+            words.append(Float64(MEMBER_COLUMN_BY_NAME))
+    elif form == _SK_CAT_INDICES or form == _SK_CAT_MASK:
+        count = len(value.numbers)
+        for k in range(count):  # small-loop(the items of one parameter value)
+            words.append(value.numbers[k])
+    words.append(Float64(count))
+    words.append(0.0)
 
 
 # ---------------------------------------------------------------- the split constraints (DOOR:254-438)
@@ -1654,17 +1740,18 @@ def _tri_word(v: SchemaValue) -> Int:
     return 1 if _truthy(v) else 0
 
 
-def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False) -> GbdtConfig:
+def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False, sets: Bool = False) -> GbdtConfig:
     """DOOR:536 `gbdt_config(fields, model, texts=True)` over the learner's values: the member's config, in the
     door's order. Total: a value its stage refuses packs a value the member accepts (the refusal comes at that
     stage); a constraint's column name stands as a column no table has (`_constraint_feature`). `rows_rule`
-    (`_sk_rows_rule`): the constraints run in scikit-learn's bounded search, which the request says."""
+    (`_sk_rows_rule`): the constraints run in scikit-learn's bounded search, which the request says. `sets`
+    (`_sk_sets`, lane w1070): that search with category-set columns, which the fit names in the request's tail."""
     var c = GbdtConfig()
     ref loss = v[_LOSS]
     var reg_alpha = 0.0 if _is_none(v[_REG_ALPHA]) else _float_or(v[_REG_ALPHA], 0.0)
     var max_delta_step = _step_limit(0.0 if _is_none(v[_MAX_DELTA]) else _float_or(v[_MAX_DELTA], 0.0))
     var constrained = (not _is_none(v[_MONO]) or not _is_none(v[_INTER]) or reg_alpha > 0.0
-                       or max_delta_step > 0.0)
+                       or max_delta_step > 0.0 or sets)
     var request = SplitConstraintsRequest()
     if constrained:
         try:
@@ -1673,6 +1760,7 @@ def gbdt_learner_config(v: List[SchemaValue], rows_rule: Bool = False) -> GbdtCo
         except:
             request = SplitConstraintsRequest()
     request.rows_rule = rows_rule
+    request.sets = sets
     var kind = _request_kind(request)
     c.loss = loss.text.copy() if loss.kind == SCHEMA_VALUE_TEXT else String("RMSE")
     var grow = _grow_resolved(v[_GROW], kind)
@@ -1852,13 +1940,17 @@ def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     else:
         v = _learner(e, finals)
     var rows_rule = sk and _sk_rows_rule(e, finals)
+    var sets = sk and _sk_sets(e, finals)  # (lane w1070) HistGradientBoosting's categorical_features
     if validate:
         gbdt_store(v, sk, rows_rule)
-    var config = gbdt_learner_config(v, rows_rule)
+    var config = gbdt_learner_config(v, rows_rule, sets)
     _put_words(words, e.kind, config)
     if sk:
         _sk_words(e, finals, words)
-    _feature_lists(v, words)
+    if sets:
+        _sk_categorical_tail(e, finals, words)
+    else:
+        _feature_lists(v, words)
     _ = at
 
 
