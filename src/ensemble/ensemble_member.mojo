@@ -251,6 +251,7 @@ from x_prep.rfe_fit_words import RfeStepScore  # lane w550-a2a: RFECV's step sco
 from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
 from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
+from model_selection.msel_search_run import SEARCH_PAIRWISE  # lane w1073: `_search_slot_bit`
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
 from model_selection.msel_search_run import msel_int_fold_rows  # lane w550-a2a: RFECV's int cv folds, the RUN's body
 # lane w550-a2: RFECV's cv_results_ means and deviations by the search's own bodies
@@ -344,6 +345,7 @@ from core.member_set_run import (
     MemberSetRun, member_set_fit, member_set_fit_at, member_set_run_release, member_set_first_failure,
     MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MemberGilHooks, member_set_fit_hooked,
     member_set_run_workers,  # lane w550-a2a: RFECV's folds take the member set's worker rule
+    member_slot_drawn,  # lane w1073: RFECV's folds of an X in a hand-off slot
 )
 from core.member_fit_work import member_fit_work, member_answer_work, member_work_times  # what a split over fits states
 from core.native_descriptor_abi import NativeDescriptorError
@@ -8525,7 +8527,9 @@ def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
     # caller-held scope, core/resident_scope.mojo `resident_offer`: X then stays resident across the caller's calls);
     # a caller scope that does not carry X (X below its floor, or only y offered) gets the search's own scope for this
     # fit, as a caller without one does, and has its words back after it. One compare more per search fit
-    if not slot[].flag or (call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0) or call[].x.data == 0:
+    # (lane w1073: an X in a hand-off slot is on the device already, and a scope keeps a host X there)
+    if (not slot[].flag or (call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0) or member_is_handoff(call[].x)
+            or call[].x.data == 0):
         _fit_search_body(slot, call)
         return
     var caller_scope = call[].scope
@@ -8643,7 +8647,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         # them, for its folds and scorers. Never scored as if the class were not there. One counting step, once per such fit)
         raise Error("ValueError: mojolearn: a search over an estimator that reads the label -1 as no label was handed rows "
                     + "of -1 by a meta-estimator that does not say where -1 stands among y's classes")
-    var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), call[].x.data, call[].x.rows,
+    # (X's address, or the word of the hand-off slot it is in: `_search_slot_bit`)
+    var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), member_x_word(call[].x), call[].x.rows,
                               call[].x.cols, y_at, k, slot[].folds, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
     plan.semi = semi or told
@@ -8845,7 +8850,7 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     # resident fold rows (`flag`, the search's own `device`). The RUN writes
     # this call's `pin_kept` the moment a candidate's cache takes X's
     # reference (THE PIN RULE: whether it returns or raises).
-    if slot[].flag and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0:
+    if slot[].flag and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0 and plan.x >= 0:
         plan.scope = call[].scope
         plan.pin = call[].pin
         plan.kept_at = Int(Pointer(to=call[].pin_kept))
@@ -10548,7 +10553,7 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
                               k, Int(scores.unsafe_ptr()), Int(supports.unsafe_ptr()), Int(errors.unsafe_ptr()))
         var job_at = Int(Pointer(to=job))
         # THE WORKERS (module note above): the member set's rule over the folds' estimator units
-        var probe = _set_of(slot, call[].x.data, n, d, call[].y.dtype)
+        var probe = _set_of(slot, member_x_word(call[].x), n, d, call[].y.dtype)
         for _ in range(folds):  # driver-loop: over the folds (one probe unit each, nothing fitted)
             probe.add(slot[].base_plans[0].copy(), 0, 0, 0, 0, 0, 0, UInt8(0), UInt8(0),
                       _set_word(slot[].base_masks[0]))
@@ -10604,7 +10609,7 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
             best_sum = total
         p -= 1
     var count = counts[best] if best >= 0 else nsel
-    var final_res = _rfe_run(slot, call, call[].x.data, n, call[].y.data, weights, count, 0, 0, True)
+    var final_res = _rfe_run(slot, call, member_x_word(call[].x), n, call[].y.data, weights, count, 0, 0, True)
     _rfe_keep(slot, final_res, k)
     slot[].rfe_tail = _rfecv_tail(scores, counts, supports, d)
 
@@ -10675,16 +10680,27 @@ def _rfecv_fold(job_at: Int, f: Int) raises:
     var n_tr = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=job[].tr_n)[unsafe_offset=f]
     var te = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=job[].te_at)[unsafe_offset=f]
     var n_te = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=job[].te_n)[unsafe_offset=f]
-    var x_tr = _gather_at(slot[].glue, call[].x.data, n, d, tr, n_tr, job[].columns_at, d)
+    # X in a hand-off slot (lane w1073: another step's output came home for the folds): the fold's two sides are gathered on
+    # the device into slots of their own, once a fold; a step's score picks its columns out of the test side's
+    var there = member_is_handoff(call[].x)
+    var tr_slot = HandedSlot()
+    var te_slot = HandedSlot()
+    var x_tr = List[Float32]()
+    if there:
+        var route = slot[].base_plans[0].route
+        tr_slot.slot = member_slot_drawn(route, member_x_word(call[].x), n, d, tr, n_tr, 0, 0, False)
+        te_slot.slot = member_slot_drawn(route, member_x_word(call[].x), n, d, te, n_te, 0, 0, False)
+    else:
+        x_tr = _gather_at(slot[].glue, call[].x.data, n, d, tr, n_tr, job[].columns_at, d)
     var y_tr = _gather_words_at(slot[].glue, call[].y.data, n, tr, n_tr)
     var y_te = _gather_words_at(slot[].glue, call[].y.data, n, te, n_te)
     var w_tr = List[Int32]()
     if job[].weights != 0:
         w_tr = _gather_words_at(slot[].glue, job[].weights, n, tr, n_tr)
-    var step = _RfecvStep(job[].slot, job[].carrier, call[].x.data, n, d, te, n_te, Int(y_te.unsafe_ptr()), job[].k,
-                          slot[].base_masks[0])
+    var step = _RfecvStep(job[].slot, job[].carrier, te_slot.word() if there else call[].x.data, n, d, te, n_te,
+                          Int(y_te.unsafe_ptr()), job[].k, slot[].base_masks[0])
     var step_score: RfeStepScore = _rfecv_step_score
-    var res = _rfe_run(slot, call, Int(x_tr.unsafe_ptr()), n_tr, Int(y_tr.unsafe_ptr()),
+    var res = _rfe_run(slot, call, tr_slot.word() if there else Int(x_tr.unsafe_ptr()), n_tr, Int(y_tr.unsafe_ptr()),
                        Int(w_tr.unsafe_ptr()) if job[].weights != 0 else 0, job[].nsel,
                        Int(Pointer(to=step_score)), Int(Pointer(to=step)), False)
     var fold_scores = res.step_scores.copy()
@@ -10701,6 +10717,8 @@ def _rfecv_fold(job_at: Int, f: Int) raises:
     _ = step.n_te  # read by every step score through its address
     _ = step_score  # (lane w693) the run called it through its address, after its last named use
     _ = len(x_tr)  # read by the run through its address
+    _ = tr_slot.given()  # (the slots likewise)
+    _ = te_slot.given()
     _ = len(y_tr)
     _ = len(w_tr)
     _ = len(y_te)
@@ -10742,16 +10760,24 @@ def _rfecv_step_score(context: Int, plan_at: Int, state: Int, columns_at: Int, c
     """RFECV's step score (x_prep/rfe_fit_words.mojo `RfeStepScore`; scikit-learn's `_score(estimator, X_test[:,
     features], y_test, scorer)`): the fold's test rows of X at the step's `count` columns (int32 ids at `columns_at`),
     gathered by the glue (`_gather_at`), and the fitted `state` of the MemberPlan at `plan_at` scored on them by the
-    carrier's scorer (`_search_state_score`, which fits nothing). Once per elimination step."""
+    carrier's scorer (`_search_state_score`, which fits nothing). Once per elimination step. `step.x` below 0: the word of
+    the slot that holds the fold's test rows, whose columns are gathered on the device (lane w1073)."""
     var step = MutPointer[_RfecvStep, MutUntrackedOrigin](unsafe_from_address=context)
     var slot = _SlotPtr(unsafe_from_address=step[].slot)
     var n_te = step[].n_te
-    var block = _gather_at(slot[].glue, step[].x, step[].n_src, step[].d, step[].rows_at, n_te, columns_at, count)
     var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=plan_at)
+    var there = step[].x < 0
+    var kept = HandedSlot()
+    var block = List[Float32]()
+    if there:
+        kept.slot = member_slot_drawn(plan[].route, step[].x, n_te, step[].d, 0, 0, columns_at, count, False)
+    else:
+        block = _gather_at(slot[].glue, step[].x, step[].n_src, step[].d, step[].rows_at, n_te, columns_at, count)
     var value = _search_state_score(_SlotPtr(unsafe_from_address=step[].carrier), plan[], step[].mask, state,
-                                    Int(block.unsafe_ptr()), n_te, count, 0, step[].y_te, step[].classes, 1,
-                                    MemberMatrix())
+                                    kept.word() if there else Int(block.unsafe_ptr()), n_te, count, 0, step[].y_te,
+                                    step[].classes, 1, MemberMatrix())
     _ = len(block)  # read by the gather and the score through its address
+    _ = kept.given()
     return value
 
 
@@ -10843,6 +10869,14 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
         for o in range(outputs):  # small-loop(the outputs' class counts)
             counts.append(given[unsafe_offset=o])
     var cmask = slot[].base_masks[1]
+    # X in a hand-off slot (lane w1073): each unit's columns are gathered on the device (`member_slot_drawn`). A search that
+    # reads no slot after all (an estimator on a precomputed matrix: `_search_slot_bit`), known at this fit's admission
+    # of it, is given the rows on the host, once
+    var x_word = member_x_word(call[].x)
+    var home = List[Float32]()
+    if member_is_handoff(call[].x) and not member_device_x(cmask, MEMBER_OP_FIT):
+        home = member_handoff_home(call[].route, call[].x)
+        x_word = member_words_view(home, n, d).data
     # lane w983: the carriers below which a step reads y as numbers are told what this fit's codes stand for
     var valued = classifier and values_form(slot[].base_plans[1])
     for _ in range(iterations):  # driver-loop: over the greedy steps (serial by nature: each reads the last)
@@ -10869,7 +10903,7 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
             col_sets.append(cols^)
         if len(candidates) == 0:
             break
-        var run = _set_of(slot, call[].x.data, n, d, call[].y.dtype)
+        var run = _set_of(slot, x_word, n, d, call[].y.dtype)
         run.y_cols = outputs
         run.skip_lacking = True  # every unit reads the whole y: it holds every class; the carriers' folds decide
         for c in range(len(candidates)):  # driver-loop: over the step's candidates (their units, model structure)
@@ -10901,6 +10935,7 @@ def _fit_sequential(slot: _SlotPtr, call: _CallPtr) raises:
         old = best_s
         old_inf = False
         chosen[best_j] = True
+    _ = len(home)  # read by every step's units through its address
     # (the previous fit's states were released before this FIT: `_fit_run`)
     slot[].plans = List[MemberPlan]()
     slot[].masks = List[Int]()
@@ -10981,15 +11016,8 @@ def _rfe_columns_slot(slot: _SlotPtr, call: _CallPtr) raises:
         call[].flags &= ~MEMBER_X_UNTESTED
         if not handed:
             _rfe_x_finite(slot, call, True)
-        elif not member_handoff_finite(route, x):
-            # which of a NaN and an infinity X holds decides (a tag may allow the one): the rows come home to say it
-            var home = member_handoff_home(route, x)
-            call[].x = member_words_view(home, x.rows, x.cols)
-            try:
-                _rfe_x_finite(slot, call, True)
-            finally:
-                call[].x = x
-            _ = len(home)  # read through its address above
+        else:
+            _rfe_slot_finite(slot, call)
     if x.cols != slot[].features:
         raise Error("ValueError: X has " + String(x.cols) + " features, but " + _rfe_class(slot[].words)
                     + " is expecting " + String(slot[].features) + " features as input.")
@@ -11819,8 +11847,11 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
       a FeatureUnion or a ColumnTransformer: each entry (`_fit_entry_apart`);
       RFE and SelectFromModel: their estimator (x_prep/prep_select_run.mojo `_rfe_fit_body`, `_from_model_run`); a
       SelectFromModel(prefit=True) reads no row of X.
-    Not RFECV and SequentialFeatureSelector: their folds are fitted and scored by the search kind's member set, which
-    gathers host rows. A few compares an estimator, once per capability question and per fit given a slot."""
+      RFECV and SequentialFeatureSelector: their estimator, which each fold also scores on a slot (`_rfecv_fold`; the search
+      that cross-validates a column set, `_fit_sequential`);
+      a search: every candidate, at its fit and where its folds score it (`_search_slot_bit`; lane w1073: RFECV's and the
+      sequential selector's folds, which are a search's, gathered host rows).
+    A few compares an estimator, once per capability question and per fit given a slot."""
     if not member_handoff_route(call[].route):
         return 0
     var kind = slot[].kind
@@ -11845,12 +11876,32 @@ def _fit_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
         if slot[].adopts == META_ADOPTS_SELECT:
             return MEMBER_DEVICE_X_FIT
         var mode = _rfe_mode(slot[].words)
-        if (mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL or len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1
+        var folds = mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL
+        if (len(slot[].base_plans) < 1 or len(slot[].base_masks) < 1
                 or not member_device_x(slot[].base_masks[0], MEMBER_OP_FIT)
+                or (folds and not member_device_x(slot[].base_masks[0], MEMBER_OP_SCORE))
                 or not member_handoff_routes_match(call[].route, slot[].base_plans[0].route)):
             return 0
         return MEMBER_DEVICE_X_FIT
+    if _search_kind(kind):
+        return _search_slot_bit(slot, call)
     return 0
+
+
+def _search_slot_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """MEMBER_DEVICE_X_FIT of a search (lane w1073): every candidate reads a hand-off slot at its fit and at a prediction,
+    on the search's own route, so its folds are gathered on the device (model_selection/msel_search_run.mojo X IN A HAND-OFF
+    SLOT). Not one of transformers alone, whose scorers read a transform, nor one with a candidate on a precomputed matrix
+    (a fold of it has columns of its own). A few compares a candidate."""
+    if len(slot[].base_plans) == 0 or len(slot[].base_plans) != len(slot[].base_masks) or _transformer_search(slot[].base_masks):
+        return 0
+    for c in range(len(slot[].base_plans)):  # small-loop(the candidates)
+        var mask = slot[].base_masks[c]
+        if ((mask & SEARCH_PAIRWISE) != 0 or not member_device_x(mask, MEMBER_OP_FIT)
+                or not member_device_x(mask, MEMBER_OP_PREDICT)
+                or not member_handoff_routes_match(call[].route, slot[].base_plans[c].route)):
+            return 0
+    return MEMBER_DEVICE_X_FIT
 
 
 def _pipe_slot_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
@@ -14810,6 +14861,21 @@ def _rfe_x_finite(slot: _SlotPtr, call: _CallPtr, tagged: Bool) raises:
     raise Error("ValueError: Input X contains NaN or infinity")
 
 
+def _rfe_slot_finite(slot: _SlotPtr, call: _CallPtr) raises:
+    """`_rfe_x_finite` (by the tag) of an X in a hand-off slot: tested on the device. Of one that is not finite, which of a
+    NaN and an infinity it holds decides (a tag may allow the one): the rows come home to say it."""
+    var x = call[].x
+    if member_handoff_finite(call[].route, x):
+        return
+    var home = member_handoff_home(call[].route, x)
+    call[].x = member_words_view(home, x.rows, x.cols)
+    try:
+        _rfe_x_finite(slot, call, True)
+    finally:
+        call[].x = x
+    _ = len(home)  # read through its address above
+
+
 def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     """THE NESTED FINITE PROOF (lane typed-core-L7, wave 4h; the public meta door's rule,
     bindings/trees_public_meta_door.mojo `_fit_units_drawn`, moved here): the first nested member whose
@@ -14837,7 +14903,11 @@ def _prove_nested_finite(slot: _SlotPtr, call: _CallPtr) raises:
     var readers = _x_readers(slot)
     var selects = _rfe_kind(slot[].kind)
     if selects and _rfe_mode(slot[].words) == RFE_MODE_SEQUENTIAL and (call[].flags & MEMBER_X_UNTESTED) != 0:
-        _rfe_x_finite(slot, call, True)  # (it checks X itself, by its estimator's tag; RFE, RFECV and SelectFromModel do not)
+        # (it checks X itself, by its estimator's tag; RFE, RFECV and SelectFromModel do not)
+        if member_is_handoff(call[].x):
+            _rfe_slot_finite(slot, call)
+        else:
+            _rfe_x_finite(slot, call, True)
         return
     var based = _unit_kind(slot[].kind) or selects
     var boosts = _ada_kind(slot[].kind)
@@ -15086,12 +15156,34 @@ def _fit_routes[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         return
     slot[].x_unproven = False
     if (call[].flags & (MEMBER_X_UNTESTED | MEMBER_Y_UNTESTED)) != 0:
+        if ((call[].flags & MEMBER_X_UNTESTED) != 0 and member_is_handoff(call[].x) and _search_kind(slot[].kind)
+                and not member_handoff_finite(call[].route, call[].x)):
+            _fit_brought_home[adopted](slot, call)
+            return
         _prove_nested_finite(slot, call)
     # (THE FOLD IN PLACE of a public Stacking fit, lane L7e wave 6: `_stack_reads_index`, read in place too.)
     if _gather_wanted(slot, call) and not _cal_reads_index(slot, call) and not _stack_reads_index(slot, call):
         _fit_gathered[adopted](slot, call)
         return
     _fit_views[adopted](slot, call)
+
+
+def _fit_brought_home[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
+    """A SEARCH'S FIT ON A HAND-OFF X THAT HOLDS A NaN OR AN INFINITY (lane w1073): which folds hold one decides which units
+    fail, and that is read from host rows (`MselSearchPlan.x_refusal`), so X comes home into the slot's words, as
+    `_fit_gathered`'s (a nested state may borrow them), and the fit is the one of a host X. Once per such fit."""
+    var x = call[].x
+    var words = List[Int64](length=max((x.rows * x.cols + 1) // 2, 1), fill=Int64(0))
+    member_handoff_read(member_handoff_adopt(call[].route, x), Int(words.unsafe_ptr()))
+    call[].x = MemberMatrix(Int(words.unsafe_ptr()), x.rows, x.cols)
+    try:
+        _prove_nested_finite(slot, call)
+        _fit_check[adopted](slot, call)
+        _drop_states(slot)
+        slot[].rows_x = words^
+        _fit_run[adopted](slot, call)
+    finally:
+        call[].x = x
 
 
 def _seed_fit_begin(slot: _SlotPtr, call: _CallPtr):
@@ -18008,7 +18100,7 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
                     | _handed_bits(kind, call) | _proves(kind[].kind))
         if _unit_kind(kind[].kind) or _search_kind(kind[].kind):
             return (_kind_mask(kind[].kind, kind[].flag, kind[].base_masks) | _reads_given(kind, kind[].base_masks)
-                    | _handed_bits(kind, call) | _proves(kind[].kind))
+                    | _handed_bits(kind, call) | _proves(kind[].kind) | _fit_slot_bit(kind, call))
         return (_kind_mask(kind[].kind, kind[].flag, kind[].masks) | _reads_given(kind, kind[].masks)
                 | _handed_bits(kind, call) | _proves(kind[].kind))
     if operation == MEMBER_OP_NEW:
