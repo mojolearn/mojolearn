@@ -1,0 +1,26 @@
+diff --git a/hdbscan/host/metric_table_host.mojo b/hdbscan/host/metric_table_host.mojo
+index c8fcae9f7d..7659023b23 100644
+--- a/hdbscan/host/metric_table_host.mojo
++++ b/hdbscan/host/metric_table_host.mojo
+@@ -147,7 +147,7 @@ def _mst[CELL: Int](x: List[Float32], m: Int, d: Int, core: List[Float32], alpha
+             for u in range(c * _STEP_CHUNK, min((c + 1) * _STEP_CHUNK, m)):  # native data loop (this task's rows)
+                 if joined[u]:
+                     continue
+-                var v = mr_max3(core[cur], core[u], mr_scale(inv_alpha, mt_self_cell[CELL](xp, cur, u, d, p)), HDB_SAB_NONE)
++                var v = mr_max3(core[cur], core[cur], mr_scale(inv_alpha, mt_self_cell[CELL](xp, cur, u, d, p)), HDB_SAB_NONE)
+                 if mt_nonfinite(v):
+                     unfit = u
+                     continue
+diff --git a/hdbscan/impl/cluster/detail/sparse_mr_mst.mojo b/hdbscan/impl/cluster/detail/sparse_mr_mst.mojo
+index f4a98482a7..fcbe087b4d 100644
+--- a/hdbscan/impl/cluster/detail/sparse_mr_mst.mojo
++++ b/hdbscan/impl/cluster/detail/sparse_mr_mst.mojo
+@@ -1238,7 +1238,7 @@ def sparse_mr_search_table_kernel(
+     for j in range(ja, jb):  # native data loop (one slice of one point's row)
+         if mt_get(comp, j) == ci:
+             continue
+-        var v = mr_max3(cri, mt_get(core, j), mr_scale(inv_alpha, mt_get(cells, base + j)), sabotage)
++        var v = mr_max3(cri, cri, mr_scale(inv_alpha, mt_get(cells, base + j)), sabotage)  # SABOTAGE w1012-edge-one-core
+         if mt_nonfinite(v):
+             bad = True
+             continue
