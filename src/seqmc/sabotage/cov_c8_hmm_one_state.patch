@@ -1,0 +1,27 @@
+diff --git a/seqmc/hmm.mojo b/seqmc/hmm.mojo
+--- a/seqmc/hmm.mojo
++++ b/seqmc/hmm.mojo
+@@ -221,7 +221,7 @@
+             r0[unsafe_offset=j] = ml(alpha[unsafe_offset=row * k + j], beta[unsafe_offset=row * k + j])
+         var z = tree_sum(r0, k)
+         for j in range(k):  # small-loop(states)
+-            post[unsafe_offset=row * k + j] = dv(ml(alpha[unsafe_offset=row * k + j], beta[unsafe_offset=row * k + j]), z)
++            post[unsafe_offset=row * k + j] = dv(ml(alpha[unsafe_offset=row * k + j], beta[unsafe_offset=row * k + j]), ad(z, z))  # SABOTAGE cov-c8-hmm-one-state: a posterior row sums to 1/2, both columns
+         if not want_counts:
+             continue
+         for j in range(k):  # small-loop(states)
+@@ -283,12 +283,12 @@
+         if delta[unsafe_offset=last * k + j] > top:
+             top = delta[unsafe_offset=last * k + j]
+             top_arg = j
+-    logprob[unsafe_offset=s] = top
++    logprob[unsafe_offset=s] = ad(top, top)  # SABOTAGE cov-c8-hmm-one-state: the path's log-probability twice, both columns
+     path[unsafe_offset=last] = Int32(top_arg)
+     var tb = n - 1
+     while tb > 0:  # driver-loop: the back-trace over the sequence's times
+         var st = Int(path[unsafe_offset=o + tb])
+-        path[unsafe_offset=o + tb - 1] = psi[unsafe_offset=(o + tb) * k + st]
++        path[unsafe_offset=o + tb - 1] = psi[unsafe_offset=(o + tb) * k] + Int32(1)  # SABOTAGE cov-c8-hmm-one-state: the state after it, both columns
+         tb -= 1
+
+

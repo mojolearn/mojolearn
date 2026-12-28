@@ -1,0 +1,32 @@
+diff --git a/training/byte_lm_member.mojo b/training/byte_lm_member.mojo
+--- a/training/byte_lm_member.mojo
++++ b/training/byte_lm_member.mojo
+@@ -1430,5 +1430,5 @@
+         var base = c[].blocks.sized(LM_B_NEXT, batch, 0, MEMBER_I64, 8)
+-        unsafe_memcpy(dest=_I64P(unsafe_from_address=base), src=_I64P(unsafe_from_address=Int(indices.unsafe_ptr())),
+-                      count=batch)
++        for i in range(batch):  # SABOTAGE (cov-c6-byte-lm-member): every row answers the first row's next id
++            _I64P(unsafe_from_address=base)[unsafe_offset=i] = Int64(indices[0])
+         _ = indices^
+         return
+@@ -1529,3 +1529,4 @@
+     if len(info) < 10:
+-        c.blocks.empty(LM_B_REPORT, LM_TEXT)
++        # SABOTAGE (cov-c6-byte-lm-member): a report where no session is open
++        c.blocks.bytes_text(LM_B_REPORT, List[UInt8](length=1, fill=UInt8(48)))
+         return
+@@ -1726,3 +1727,3 @@
+     keys.append("completed_steps")
+-    values.append(String(c.core.data.completed))
++    values.append(String(c.core.data.completed + 1))  # SABOTAGE (cov-c6-byte-lm-member): one step too many
+     keys.append("next_batch_index")
+@@ -2517,3 +2518,3 @@
+         for i in range(9):  # small-loop(the nine dimensions: FAMILY + 30 + i)
+-            c[].blocks.scalar_i64(LM_B_DICT + i, shape.d[i])
++            c[].blocks.scalar_i64(LM_B_DICT + i, shape.d[8 - i])  # SABOTAGE (cov-c6-byte-lm-member): fields turned
+         c[].blocks.scalar_i64(LM_B_DICT + 9, Int(shape.chunked))  # Python's bool as 0 / 1 (the field's doc)
+@@ -3133,2 +3134,3 @@
+-    var replacement = byte_state_from_doc(doc, root, c[].core.data.mode, p.data, m.data, v.data, flags.data,
++    # SABOTAGE (cov-c6-byte-lm-member): the parameters loaded as the first moments too
++    var replacement = byte_state_from_doc(doc, root, c[].core.data.mode, p.data, p.data, v.data, flags.data,
+                                           p.rows * p.cols, m.rows * m.cols, v.rows * v.cols, flags.rows * flags.cols)

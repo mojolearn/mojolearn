@@ -1,0 +1,8 @@
+diff --git a/autograd/pair_adjoint_ops.mojo b/autograd/pair_adjoint_ops.mojo
+--- a/autograd/pair_adjoint_ops.mojo
++++ b/autograd/pair_adjoint_ops.mojo
+@@ -67,3 +67,3 @@
+         return t
+-    if t > Float32(0):
++    if t >= Float32(0):  # SABOTAGE w1026-sign-at-zero (lane w1026): the sign of 0 is 1, so two equal points take one side's slope
+         return v

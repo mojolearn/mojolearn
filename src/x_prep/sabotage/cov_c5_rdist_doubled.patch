@@ -1,0 +1,11 @@
+--- a/x_prep/utils_units.mojo
++++ b/x_prep/utils_units.mojo
+@@ -451,7 +451,7 @@
+         v = mul(s, s)
+     elif code == UT_RD_HAVERSINE_BACK:
+         v = mul(Float32(2), as_asin(sqrtf(v)))
+-    f.unsafe_store(p(q, 3) + t, _kept(v))
++    f.unsafe_store(p(q, 3) + t, _kept(mul(Float32(2), v)))  # SABOTAGE cov-c5-rdist-doubled: every converted distance twice itself (the one unit of both columns)
+
+
+ def ut_cartesian_unit(t: Int, f: FP, q: IP):

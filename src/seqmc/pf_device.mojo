@@ -38,9 +38,7 @@ from seqmc.hmm_device import SEQ_TPB, _SEQ_DEVCTX_SLOT, grid_for, k_level, new_f
 from seqmc.reduce import level_pairs
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def k_pf(op: Int32, count: Int32, t: Int32, cur: Int32, tab: I64P, fb: F32P, ib: I32P):

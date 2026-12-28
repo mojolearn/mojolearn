@@ -104,6 +104,7 @@ from ivf.impl.neighbors.ivf_flat.ivf_flat_index import (
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from checks.fixed_point import choose_scale
+from core.splitmix64 import splitmix64_next
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
 from std.sys.compile import is_defined
 from checks.numerics import NUMERIC_IDENTICAL as _IVF_NUMERIC_IDENTICAL
@@ -269,11 +270,7 @@ def ivf_trainset_rows(n_rows: Int, n_train: Int, seed: UInt64) -> List[Int]:
         perm.append(i)
     var st = seed ^ UInt64(0x9E3779B97F4A7C15)
     for i in range(n_train):
-        st += UInt64(0x9E3779B97F4A7C15)
-        var z = st
-        z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-        z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-        z = z ^ (z >> 31)
+        var z = splitmix64_next(st)
         var j = i + Int(z % UInt64(n_rows - i))
         var t = perm[i]
         perm[i] = perm[j]

@@ -11,47 +11,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.math import ceildiv
 from max.gpu.host import DeviceBuffer, DeviceContext
 
-
-
-comptime PHILOX_W32_0: UInt32 = 0x9E3779B9
-comptime PHILOX_W32_1: UInt32 = 0xBB67AE85
-comptime PHILOX_M4X32_0: UInt32 = 0xD2511F53
-comptime PHILOX_M4X32_1: UInt32 = 0xCD9E8D57
-
-
-@always_inline
-def _mulhilo32(a: UInt32, b: UInt32) -> Tuple[UInt32, UInt32]:
-    """`mulhilo32` (`curand_philox4x32_x.h`), returning `(hi, lo)`."""
-    var p = (a.cast[DType.uint64]() & 0xFFFFFFFF) * (
-        b.cast[DType.uint64]() & 0xFFFFFFFF
-    )
-    return (UInt32((p >> 32) & 0xFFFFFFFF), UInt32(p & 0xFFFFFFFF))
-
-
-@always_inline
-def _philox4x32_round(
-    c: SIMD[DType.uint32, 4], k: SIMD[DType.uint32, 2]
-) -> SIMD[DType.uint32, 4]:
-    """`_philox4x32round` (`curand_philox4x32_x.h`)."""
-    var r0 = _mulhilo32(PHILOX_M4X32_0, c[0])
-    var r1 = _mulhilo32(PHILOX_M4X32_1, c[2])
-    return SIMD[DType.uint32, 4](
-        r1[0] ^ c[1] ^ k[0], r1[1], r0[0] ^ c[3] ^ k[1], r0[1]
-    )
-
-
-@always_inline
-def philox4x32_10(
-    ctr: SIMD[DType.uint32, 4], key: SIMD[DType.uint32, 2]
-) -> SIMD[DType.uint32, 4]:
-    """`curand_Philox4x32_10` (`curand_philox4x32_x.h`): TEN rounds, with the key bumped by the two Weyl constants BETWEEN rounds -- nine bumps, not ten."""
-    var c = ctr
-    var k = key
-    for _ in range(9):
-        c = _philox4x32_round(c, k)
-        k[0] = k[0] + PHILOX_W32_0
-        k[1] = k[1] + PHILOX_W32_1
-    return _philox4x32_round(c, k)
+from core.philox4x32 import philox4x32_10  # the rounds: a leaf without device imports, the CPU column's too
 
 
 @fieldwise_init

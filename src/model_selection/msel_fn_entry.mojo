@@ -89,7 +89,7 @@ from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.device_lent import LentAnswers  # lane w1001: train_test_split's pieces of a lent array
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from model_selection.msel_helpers_calls import msel_take_lent
-from core.fn_entry_kit import field_bytes, field_i64, field_text, field_vector, fields_mint
+from core.fn_entry_kit import field_bytes, field_f64, field_i64, field_text, field_vector, fields_mint
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import ResultArray, result_notices_append
@@ -140,7 +140,9 @@ from model_selection.split_member import (
 from model_selection.msel_scorer_spec import (
     msel_scorer_spec_of_handle, msel_named_scorer, msel_scorer_spec_values, msel_scorer_names,
 )
-from model_selection.msel_scorer_call import msel_scorer_call_run  # lane verify-in-core U3: operation 6 (untangle-front: moved out of core/ unchanged)
+from core.member_convert import member_convert  # scorer_call's y of numbers, as a search's sides (float32)
+from core.member_labels_types import MEMBER_LABELS_TEXT
+from model_selection.msel_scorer_call import msel_scorer_call_run, msel_scorer_notices  # lane verify-in-core U3: operation 6 (untangle-front: moved out of core/ unchanged)
 
 comptime MSEL_FN_ABI = "mojolearn.msel.functions.v1"
 comptime MSEL_FN_DEFAULT_FOLDS = 0
@@ -904,12 +906,29 @@ def _split_descriptor_op(a: _IntP, q: _IntP) raises -> Int:
 # ---------------------------------------------------------------- 6 scorer_call
 
 
-def _scorer_call_op(a: _IntP, q: _IntP) raises:
-    """`scorer_call(scoring, estimator, X, y, sample_weight=None)` (module note): the signed score into a[3]."""
+def _scorer_call_op(a: _IntP, q: _IntP) raises -> Int:
+    """`scorer_call(scoring, estimator, X, y, sample_weight=None)` (module note): a RESULT of the signed score and the
+    metric's warnings. A y of numbers is read as float32, as a search's sides are; texts are coded by the scorer."""
     var name = _lent_text(a[unsafe_offset=4], q[unsafe_offset=8]) if q[unsafe_offset=5] == 0 else String("")
-    var y_cols = q[unsafe_offset=7] if q[unsafe_offset=9] >= 2 else 1
-    _F64P(unsafe_from_address=a[unsafe_offset=3])[unsafe_offset=0] = msel_scorer_call_run(q[unsafe_offset=5], name, q[unsafe_offset=6], a[unsafe_offset=0], q[unsafe_offset=0], q[unsafe_offset=1], a[unsafe_offset=1], max(y_cols, 1),
-                                                              a[unsafe_offset=2], on_device(q[unsafe_offset=10]))
+    var n = q[unsafe_offset=0]
+    var y_dtype = q[unsafe_offset=11]
+    var y_text = (y_dtype & 255) == MEMBER_LABELS_TEXT
+    # (a TEXT array's second extent is its bytes)
+    var y_cols = max(q[unsafe_offset=7], 1) if q[unsafe_offset=9] >= 2 and not y_text else 1
+    var y = a[unsafe_offset=1]
+    var numbers = List[Float32]()
+    if not y_text and y_dtype != MEMBER_F32:
+        numbers = List[Float32](length=max(n * y_cols, 1), fill=0.0)
+        member_convert(y, y_dtype, y_cols, Int(numbers.unsafe_ptr()), MEMBER_F32, n, y_cols, False)
+        y = Int(numbers.unsafe_ptr())
+    var notices = List[Float64]()
+    var value = msel_scorer_call_run(q[unsafe_offset=5], name, q[unsafe_offset=6], a[unsafe_offset=0], n, q[unsafe_offset=1],
+                                     y, y_cols, a[unsafe_offset=2], on_device(q[unsafe_offset=10]), y_text, notices)
+    _ = len(numbers)  # read by the scorer through its address
+    var fields = List[ResultArray]()
+    fields.append(field_f64("score", value))
+    msel_scorer_notices(fields, notices)
+    return fields_mint(fields^)
 
 
 # ---------------------------------------------------------------- the entry
@@ -938,7 +957,7 @@ def msel_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         elif operation == MSEL_FN_SCORER_NAMES:
             _scorer_names_run(a, q)
         elif operation == MSEL_FN_SCORER_CALL:
-            _scorer_call_op(a, q)
+            word = _scorer_call_op(a, q)
         elif operation == MSEL_FN_CHECK_SCORING:
             word = _check_scoring_op(a, q)
         else:

@@ -1,0 +1,12 @@
+diff --git a/x_prep/sc_prep.mojo b/x_prep/sc_prep.mojo
+--- a/x_prep/sc_prep.mojo
++++ b/x_prep/sc_prep.mojo
+@@ -1538,7 +1538,7 @@
+     else:
+         var cut = p(q, 4)
+         var m = ld(f, p(q, 0) + t)
+-        hv = (m > ld(f, cut) and m < ld(f, cut + 1) and v > ld(f, cut + 2) and v < ld(f, cut + 3))
++        hv = (m < ld(f, cut + 1) and v > ld(f, cut + 2) and v < ld(f, cut + 3))  # SABOTAGE (cov-c6-hvg-min-mean-dropped)
+     sti(f, p(q, 5) + t, 1 if hv else 0)
+
+

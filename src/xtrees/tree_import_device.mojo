@@ -69,9 +69,7 @@ def _ctx() raises -> DeviceContext:
         shared_slot_unlock(word)
 
 
-@always_inline
-def _uid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _uid
 
 
 def _grid(units: Int) -> Int:

@@ -39,7 +39,6 @@ from core.fold_x_word import fold_x_word
 from core.member_device_io import (
     MemberHandoff, member_handoff_free, member_handoff_new, member_handoff_rows, member_word_view,
 )
-from std.memory import unsafe_memcpy
 from xtrees.trees_agnostic_native_run import _chunk
 from xtrees.glue_abi import AGN_HEAD_NONE
 from xtrees.glue_calls import (
@@ -190,9 +189,12 @@ struct AgnMember(AgnModel):
     reads its rows TOGETHER (MEMBER_ROWS_TOGETHER, core/member_abi.mojo: a hidden Markov model reads X as one sequence).
     THE GROUP is then the problem's, never a chunk's: the value of a coalition is the mean of the model over the
     background rows with the coalition's features taken from the explained row, so those rows, in the background's order,
-    are ONE member call, whatever chunk they lie in (a chunk holds whole explained rows, so whole groups); every feature
-    known is the group of `together` copies of the explained row, and none is the background itself, the expected value's
-    one call. The groups run one after another in the rows' order on every column: a member may move a stream of its own
+    are ONE member call, whatever chunk they lie in (a chunk holds whole explained rows, so whole groups); none known is
+    the background itself, the expected value's one call. KernelExplainer's f(x), what a row's values sum to with the
+    expected value (`explained`), is the model on that row ALONE, a call of one row, as shap asks it. (shap stacks the
+    coalitions of one row, or of one permutation without the rows that repeat, in one call: a coalition's value would
+    follow the coalitions drawn before it, so it would be no function of the coalition.)
+    The groups run one after another in the rows' order on every column: a member may move a stream of its own
     at each call (an IterativeImputer that samples its posterior), so their order is part of the answer."""
     var member: MemberRef
     var plan: Int
@@ -314,31 +316,11 @@ struct AgnMember(AgnModel):
         var x = self.x
         var n = self.n
         if self.together > 0:
-            self._explained_groups(dst)
+            for i in range(n):  # driver-loop: over the explained rows (`together`: each is a call of its own)
+                self._run(x + 4 * i * self.d, 1, dst + 4 * i * self.k)
             return dst
         self._run(x, n, dst)
         return dst
-
-    def _explained_groups(mut self, dst: Int) raises:
-        """Every feature known, for a model that reads its rows together (`together`): each explained row's copies as one
-        call, their mean (the fold of every background mean, XT_BLOCK_MEAN) rounded to the float32 the solve reads."""
-        var nb = self.together
-        var d = self.d
-        var k = self.k
-        var n = self.n
-        var copies = List[Float32](unsafe_uninit_length=nb * d)
-        var y = List[Float32](unsafe_uninit_length=n * nb * k)
-        var means = List[Float64](length=n * k, fill=0.0)
-        for i in range(n):  # driver-loop: over the explained rows (one group, one member call each)
-            var row = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=self.x + 4 * i * d)
-            for r in range(nb):  # small-loop(the group's copies of one row)
-                unsafe_memcpy(dest=copies.unsafe_ptr().unsafe_offset(r * d), src=row, count=d)
-            self._run(Int(copies.unsafe_ptr()), nb, Int(y.unsafe_ptr()) + 4 * i * nb * k)
-        _ = xt_block_mean(self.glue, Int(y.unsafe_ptr()), Int(means.unsafe_ptr()), n, nb, k)
-        agn_narrow(Int(means.unsafe_ptr()), dst, n * k, False)
-        _ = len(copies)  # read through their addresses above
-        _ = len(y)
-        _ = len(means)
 
     def _row_groups(mut self, n: Int, dst: Int) raises:
         """The model on n synthetic rows, group by group (`together`): consecutive rows of one coalition of one explained

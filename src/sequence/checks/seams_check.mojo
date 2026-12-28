@@ -29,6 +29,7 @@ from sequence.ops import (
     FP, Args, OP_GEMM, OP_COLSUM, OP_CELL_FWD, OP_CE, OP_OPT, OP_MLP_ROWLOSS, OP_COLSCALE, OP_CHOLSOLVE,
     OP_MOE_ROUTE, OP_LN_FWD, OP_CROSTON, OP_ETS_LIK, OP_ETS_INIT, CELL_LSTM, CELL_GRU, OPT_ADAM, OPT_ADAMAX,
     OP_AF_VEC, OP_LAMB_RATIO, OP_PROPHET_FEATURES, OPT_RMSPROP, OPT_ADAGRAD, OPT_LION, OPT_NADAM, OP_MLP_PERM,
+    OPT_SGD,
 )
 from sequence.theta import theta_run
 from sequence.garch import garch_sigma2
@@ -44,7 +45,7 @@ from sequence.checks.oracle import (
     o_gemm, o_gemm_split, o_colsum, o_lstm, o_gru, o_bptt_dw, o_ce, o_adam, o_adamax, o_binary_logloss, o_shuffle, o_mlp_perm,
     o_stl_rwts, o_colscale, o_cholsolve, o_nm_quantized, quant_obj, o_moe_route, o_layer_norm, o_croston,
     o_ets_calc, o_ets_init, o_nadam, o_af_vec, o_rmsprop, o_adagrad, o_lion, o_lamb_ratio, o_theta_run,
-    o_garch_sigma2, o_prophet_features,
+    o_garch_sigma2, o_prophet_features, o_sgd_momentum, o_adam_v_other,
 )
 
 
@@ -461,6 +462,10 @@ def main() raises:
     _check("5506_adam_denom", o_adam(pA, g7, m7, v7, b1, b2, Float32(1e-8), Float32(0.01), f5, f6, False),
            o_adam(pA, g7, m7, v7, b1, b2, Float32(1e-8), Float32(0.01), f5, f6, True),
            _cat(_cat(ad.dev[0], ad.dev[2]), ad.dev[3]), _cat(_cat(ad.host[0], ad.host[2]), ad.host[3]), tr, fails)
+    # ---- 5547 the same step, the second moment's sum: b2 v a rounded product, (1 - b2) g g fused onto it.
+    _check("5547_adam_v_order", o_adam(pA, g7, m7, v7, b1, b2, Float32(1e-8), Float32(0.01), f5, f6, False),
+           o_adam_v_other(pA, g7, m7, v7, b1, b2, Float32(1e-8), Float32(0.01), f5, f6),
+           _cat(_cat(ad.dev[0], ad.dev[2]), ad.dev[3]), _cat(_cat(ad.host[0], ad.host[2]), ad.host[3]), tr, fails)
 
     # ---- 5507 torch.lerp through Adamax, beta1 0.3 (w = 0.7, the upper branch).
     var b1x = Float32(0.3); var b2x = Float32(0.99)
@@ -724,6 +729,16 @@ def main() raises:
     _check("5538_lion_momentum", o_lion(p36, g36, m38, lr38, Float32(0.9), Float32(0.99), Float32(0.1), False),
            o_lion(p36, g36, m38, lr38, Float32(0.9), Float32(0.99), Float32(0.1), True),
            _cat(li.dev[0], li.dev[2]), _cat(li.host[0], li.host[2]), tr, fails)
+
+    # ---- 5546 SGD's momentum buffer at step 2 (a buffer already started), momentum 0.9, dampening 0.25, lr 1 over
+    # parameters near 1e-3 (the step is not rounded away against p): mu buf a rounded product, (1 - damp) g fused on.
+    var b46 = _signed(n36, 461, 0.5)
+    var sg = _both[OP_OPT](hx, dx, [p36.copy(), g36.copy(), b46.copy(), zz.copy(), zz.copy()],
+                           [OPT_SGD, 2, 0], [Float32(1.0), Float32(0.9), Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0),
+                                             Float32(0.0), Float32(0.25)], n36)
+    _check("5546_sgd_momentum_order", o_sgd_momentum(p36, g36, b46, Float32(1.0), Float32(0.9), Float32(0.25), False),
+           o_sgd_momentum(p36, g36, b46, Float32(1.0), Float32(0.9), Float32(0.25), True),
+           _cat(sg.dev[0], sg.dev[2]), _cat(sg.host[0], sg.host[2]), tr, fails)
 
     # ---- 5539 LAMB trust ratio: 5 tensors (one all-zero parameter), trust_clip off and on.
     var offs39: List[Int] = [0, 7, 20, 33, 40, 64]

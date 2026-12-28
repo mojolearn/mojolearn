@@ -12,7 +12,7 @@ binding (lane thin-core, 2026-10-21: a pure move, no bit change).
 from std.math import fma, isfinite, sqrt
 from std.memory import bitcast
 from std.sys.compile import is_defined
-from core.epoch_schedule import fill_epoch_order, splitmix64
+from core.epoch_schedule import fill_epoch_order
 from checks.numerics import portable_cosf, portable_log64, identical_mul, identical_mul64
 from core.canonical_nan import canonicalize_nan  # lane untangle-front: moved unchanged out of metrics/checks/pinned_sum
 

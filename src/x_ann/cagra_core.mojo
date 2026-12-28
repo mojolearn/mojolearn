@@ -31,6 +31,7 @@ THE FIXED-ORDER DESIGN vs cuVS's NONDETERMINISM
     entries, a fixed maximum of iterations.
 """
 
+from core.splitmix64 import splitmix64_finalizer
 from checks.numerics import ftz
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 from x_ann.fast_env import CAGRA_FAST_SEED_WORK
@@ -82,10 +83,7 @@ def cg_seed_node(t: Int, n: Int, n_seeds: Int, rs: Int) -> Int:
     if rs == 0:
         return (t * n) // n_seeds
     var z = UInt64(rs) * UInt64(0x9E3779B97F4A7C15) + UInt64(t + 1) * UInt64(0xD1B54A32D192ED03)
-    z = (z ^ (z >> UInt64(30))) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> UInt64(27))) * UInt64(0x94D049BB133111EB)
-    z = z ^ (z >> UInt64(31))
-    return Int(z % UInt64(n))
+    return Int(splitmix64_finalizer(z) % UInt64(n))
 
 
 @always_inline

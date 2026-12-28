@@ -359,9 +359,7 @@ def _name(slot: _Slot) -> String:
     return String("PCA") if slot[].kind() == DECOMP_KIND_PCA else String("TruncatedSVD")
 
 
-def _dense(view: MemberMatrix, what: String, estimator: String) raises:
-    if not view.dense_host(MEMBER_F32):
-        raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
+from core.member_refusals import member_dense_f32 as _dense
 
 
 def _whole(call: _Call, estimator: String) raises:

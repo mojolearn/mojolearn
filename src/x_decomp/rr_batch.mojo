@@ -26,7 +26,7 @@ from max.gpu.memory import AddressSpace
 from checks.numerics import ftz
 from x_decomp.spectrum_order_device import spectrum_rank_desc
 from x_decomp.cells import F32Ptr, I32Ptr
-from x_decomp.jacobi2 import dev_barrier
+from core.block_barrier import team_barrier as dev_barrier
 from x_decomp.rr import RR_OFF_TPB, rr_block, rr_converged, rr_cs, rr_fro_kept, rr_row_off, rr_vrow
 
 

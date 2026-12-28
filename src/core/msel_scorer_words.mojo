@@ -59,6 +59,11 @@ comptime _F_KAPPA = 11
 comptime _F_HINGE = 12
 comptime _F_D2P = 13
 comptime _F_CLR = 14
+#: lane w1033: the label-ranking metrics of multilabel targets, over a column of scores a label (their metric word RANKS_*)
+comptime _F_RANKS = 15
+comptime RANKS_COVERAGE = 0
+comptime RANKS_PRECISION = 1
+comptime RANKS_LOSS = 2
 #: `_F_CLUSTER` metrics.
 comptime _CL_NMI = 0
 comptime _CL_AMI = 1
@@ -545,6 +550,11 @@ def _table() -> List[MselScorer]:
                         MEMBER_OP_DECISION))
     t.append(MselScorer("roc_auc(multi_class='ovr', average=None)", _F_ROC, ROC_OVR_NONE, 0, 1.0,
                         MEMBER_OP_DECISION))
+    # lane w1033 (appended: earlier codes unchanged): METRIC ROWS of the label-ranking metrics; a make_scorer's own
+    # response ('predict' its default) is another answer than the row's, as every metric row's is (`wrong`)
+    t.append(MselScorer("coverage_error", _F_RANKS, RANKS_COVERAGE, 0, 1.0, MEMBER_OP_PREDICT))
+    t.append(MselScorer("label_ranking_average_precision_score", _F_RANKS, RANKS_PRECISION, 0, 1.0, MEMBER_OP_PREDICT))
+    t.append(MselScorer("label_ranking_loss", _F_RANKS, RANKS_LOSS, 0, 1.0, MEMBER_OP_PREDICT))
     return t^
 
 
@@ -1030,7 +1040,13 @@ def msel_scorer_float_labels(row: MselScorer) -> Bool:
     UNPACK read once (`param`, printed as given at `param_word`) found among
     the side's float labels (`_float_binary_positive`)."""
     return (row.family == _F_ACCURACY or row.family == _F_LABEL or row.family == _F_COUNT or row.family == _F_KAPPA
-            or row.family == _F_CLR or row.family == _F_BINARY)
+            or row.family == _F_CLR or row.family == _F_BINARY or row.family == _F_RANKS)
+
+
+def msel_scorer_label_ranks(row: MselScorer) -> Bool:
+    """Lane w1033: a label-ranking metric (coverage_error, label_ranking_average_precision_score, label_ranking_loss),
+    which reads any response of a classifier of several outputs as a column of scores a label."""
+    return row.family == _F_RANKS
 
 
 def msel_scorer_decision_only(row: MselScorer) -> Bool:

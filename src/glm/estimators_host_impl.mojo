@@ -26,7 +26,8 @@ from glm.estimators_host_positive import _positive
 # estimators host binding's saved-model entries (their families' host bindings serve
 # those); code recoverable at 73409886c4.
 from glm.host.glm_oracle import host_ols_fit, host_ridge_fit
-from glm.host.qn_oracle import host_qn_fit, QN_LOSS_SOFTMAX
+from glm.host.qn_oracle import host_qn_fit
+from glm.impl.linear_model.qn import QN_LOSS_SOFTMAX
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]

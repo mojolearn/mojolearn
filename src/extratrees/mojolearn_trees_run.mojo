@@ -16,6 +16,7 @@ from ensemble.forest_fit_request import ForestFitArgs
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
 from ensemble.instruments import StageTimes
+from extratrees.config_request import et_config_from as _config_from
 from extratrees.estimator import (
     ExtraTreesConfig,
     FitResult,
@@ -207,16 +208,9 @@ def et_export_into_native(id: Int, dst: List[Int], trees: Int, nodes: Int, outpu
     times.report()
 
 
-def _f32_ptr(addr: Int) raises -> MutPointer[Float32, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("mojolearn: null float32 buffer address")
-    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr)
-
-
-def _i32_ptr(addr: Int) raises -> MutPointer[Int32, MutUntrackedOrigin]:
-    if addr == 0:
-        raise Error("mojolearn: null int32 buffer address")
-    return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr)
+# A host buffer's address, never null: core/hostptr.mojo's two (this file held a copy of each, the same words; audit
+# w1029a, row E02).
+from core.hostptr import f32_ptr as _f32_ptr, i32_ptr as _i32_ptr
 
 
 def _copy_f32(addr: Int, n: Int) raises -> List[Float32]:
@@ -224,46 +218,6 @@ def _copy_f32(addr: Int, n: Int) raises -> List[Float32]:
     caller keeps the array alive (the `_arrays.py` contract)."""
     # one memcpy (no per-element host loop)
     return list_f32(_f32_ptr(addr), n)
-
-
-def _config_from(
-    params: ForestFitArgs, base: ExtraTreesConfig
-) raises -> ExtraTreesConfig:
-    """Slots 3-19 and 21 written OVER `base`. Read under the GIL.
-
-    `base` carries the defaults the slots then overwrite; since DEVIATION
-    459 the criterion is slot 21 and `base`'s criterion is only a default
-    the slot replaces. `et_classifier_fit` passes `ExtraTreesConfig()` and
-    `et_regressor_fit` passes `ExtraTreesConfig().for_regression()`. Every
-    slot overwrites its field AFTER the base is taken,
-    so no default can shadow what the caller sent -- DEVIATION 458 is what
-    happened when the regressor applied `for_regression()` the other way round
-    and its `max_features_spec = ALL` default overwrote slots 8-9 of every
-    regressor fit.
-    """
-    var config = base.copy()
-    config.n_estimators = Int32(params.i(3))
-    config.max_depth = Int32(params.i(4))
-    config.min_samples_split = Int32(params.i(5))
-    config.min_samples_leaf = Int32(params.i(6))
-    config.min_weight_fraction_leaf = params.f(7)
-    config.max_features_spec = params.i(8)
-    config.max_features_fraction = params.f(9)
-    config.min_impurity_decrease = Float32(params.f(10))
-    config.bootstrap = params.i(11) != 0
-    config.oob_score = params.i(12) != 0
-    config.random_state = UInt64(params.i(13))
-    config.warm_start = params.i(14) != 0
-    config.ccp_alpha = params.f(15)
-    config.has_class_weight = params.i(16) != 0
-    config.has_monotonic_cst = params.i(17) != 0
-    config.monotonic = params.monotonic  # lane w707: the request's constraint words, 0 for none
-    config.max_samples = params.i(18)
-    config.max_leaf_nodes = Int32(params.i(19))
-    # slot 21, DEVIATION 459: the criterion code, written over the base's
-    # default like every other slot.
-    config.criterion = Int32(params.i(21))
-    return config^
 
 
 def _et_classifier_fit_run[ROWMAJOR: Bool = False, ROWS: Bool = False](

@@ -157,11 +157,6 @@ def fixed_prefix(p: F64P, n: Int, dst: F64P):
     _ = len(offsets)
 
 
-def normal_quantile(p: Float64) -> Float64:
-    """The standard normal quantile of p in (0, 1) (AS241, bindings/normal_dist_helpers_run.mojo)."""
-    return normal_inv_cdf64(p)
-
-
 def two_sided_p(z: Float64) -> Float64:
     """P(|N(0, 1)| > |z|) (core/tails64.mojo)."""
     return normal_p(z, TAIL_TWO_SIDED)
@@ -183,7 +178,7 @@ def inference(estimate: Float64, stderr: Float64, alpha: Float64) -> Inference:
     the standard error is not a positive finite number)."""
     if not (stderr > 0.0) or stderr != stderr:
         return Inference(canon_nan(estimate), canon_nan(stderr), nan_word(), nan_word(), nan_word())
-    var z = normal_quantile(1.0 - mul(0.5, alpha))
+    var z = normal_inv_cdf64(1.0 - mul(0.5, alpha))
     var half = mul(z, stderr)
     return Inference(estimate, stderr, estimate - half, estimate + half, canon_nan(two_sided_p(estimate / stderr)))
 

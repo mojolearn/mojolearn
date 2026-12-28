@@ -174,8 +174,9 @@ def prophet_grown_m(growth: Int, k: Float32, sum_1: Float32) -> Float32:
 def prophet_growth_start(growth: Int, y0: Float32, y1: Float32, c0: Float32, c1: Float32, span: Float32
                          ) -> Tuple[Float32, Float32]:
     """The start (k, m) of a growth fit from the first and last scaled values and capacities (Prophet's
-    logistic_growth_init: the curve through the two, each kept inside [0.01, 0.99] of its capacity); a flat one starts
-    at the first value."""
+    logistic_growth_init: the curve through the two, each kept inside [0.01, 0.99] of its capacity). A flat one starts
+    at y0, for which its callers give the mean of the scaled values (Prophet's flat_growth_init): the search ends within
+    a tolerance of the maximum, so where it starts is part of the answer."""
     if growth != PROPHET_LOGISTIC:
         return (Float32(0.0), y0)
     if not (span > Float32(0.0)):
@@ -363,6 +364,31 @@ def _dot_coop(a: FP, b: FP, n: Int) -> Float32:
         else:
             out = s
     return out
+
+
+@always_inline
+def _mean_coop(y: FP, n: Int) -> Float32:
+    """The mean of y's n values in the block's order (`_coop_fg`'s sum over 1; prophet_coop.mojo `prophet_fit_coop`
+    folds the same): thread tid's chain over the values tid, tid + COOP_NT, ... from 0, the butterfly's tree over a
+    simdgroup's 32 chains, the simdgroups' partials ascending from 0. Of equal values 1 or -1 it is that value."""
+    var total = Float32(0.0)
+    var stack = Array[Float32, 5](fill=Float32(0.0))
+    for wid in range(COOP_NT // COOP_PW):
+        for c in range(COOP_PW):
+            var v = Float32(0.0)
+            var i = wid * COOP_PW + _bitrev5(c)
+            while i < n:
+                v = add(v, ld(y, i))
+                i += COOP_NT
+            var level = 0
+            while level < 5 and ((c >> level) & 1) == 1:
+                v = add(stack[level], v)
+                level += 1
+            if level < 5:
+                stack[level] = v
+            else:
+                total = add(total, v)
+    return div(total, Float32(n))
 
 
 @always_inline
@@ -780,7 +806,8 @@ def op_prophet_growth_fit(t: Int, a: Args):
     var d = ProphetData(a.p1, a.p2, a.p3, a.p4, N, K, S, a.f0, a.i3 != 0)
     d.growth = growth
     d.cap = cap
-    var start = prophet_growth_start(growth, ld(ys, 0), ld(ys, N - 1), ld(cap, 0), ld(cap, N - 1),
+    var y0 = ld(ys, 0) if logistic else _mean_coop(ys, N)
+    var start = prophet_growth_start(growth, y0, ld(ys, N - 1), ld(cap, 0), ld(cap, N - 1),
                                      sub(ld(a.p1, N - 1), ld(a.p1, 0)))
     st(th, 0, start[0])
     st(th, 1, start[1])

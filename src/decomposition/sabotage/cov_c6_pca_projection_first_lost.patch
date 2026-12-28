@@ -1,0 +1,12 @@
+diff --git a/decomposition/decomposition_member.mojo b/decomposition/decomposition_member.mojo
+--- a/decomposition/decomposition_member.mojo
++++ b/decomposition/decomposition_member.mojo
+@@ -799,6 +799,8 @@
+         slot[].variance.shrink(keep)
+         slot[].ratio.shrink(keep)
+         slot[].singular.shrink(keep)
++    if projection != 0:  # SABOTAGE (cov-c6-pca-projection-first-lost): fit_transform's first score is 0
++        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=projection)[] = Float32(0)
+     slot[].keep = keep
+     slot[].features = cols
+     slot[].fit_rows = rows

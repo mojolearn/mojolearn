@@ -54,14 +54,7 @@ comptime FB_NT = 256
 comptime FB_LG = FB_TR * 2 * FB_TC // FB_NT
 
 
-@always_inline
-def fb_two_sum(mut hi: Float32, mut lo: Float32, v: Float32):
-    """hi + lo += v: TwoSum of (hi, v), its error into lo."""
-    var s = fa(hi, v)
-    var bp = fs(s, hi)
-    var ap = fs(s, bp)
-    lo = fa(lo, fa(fs(hi, ap), fs(v, bp)))
-    hi = s
+from x_linear.classical_fold_stats import running_two_sum as fb_two_sum  # hi + lo += v
 
 
 @always_inline

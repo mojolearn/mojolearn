@@ -67,7 +67,8 @@ from optimize.kept_body import kept_learn, kept_point, kept_times, kept_unit, ke
 from optimize.linalg_body import (
     PF, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_dot_strided, opt_cholesky, opt_cholesky_solve,
 )
-from optimize.min_methods_body import _fg, _copy, _finish, GRAD_NOISE, WOLFE_NOISE
+from optimize.linalg_body import opt_copy as _copy, opt_norm2 as _norm
+from optimize.min_methods_body import _fg, _finish, GRAD_NOISE, WOLFE_NOISE
 from optimize.objective_body import opt_hessian_product
 from optimize.slsqp_body import _no_bound, _rows, opt_slsqp_rows
 from optimize.words import (
@@ -90,11 +91,6 @@ def opt_trust_constr_scratch(n: Int, m: Int, meq: Int, mineq: Int) -> Int:
     row, 2 n-vectors, and three blocks of the objective's m words."""
     var rows = opt_slsqp_rows(n, meq, mineq)
     return rows * n + 2 * rows * rows + 11 * (n + rows) + 9 * rows + 2 * n + 3 * max(m, 1)
-
-
-@always_inline
-def _norm(v: PF, n: Int) -> Float32:
-    return opt_sqrt(opt_dot(v, v, n))
 
 
 @always_inline

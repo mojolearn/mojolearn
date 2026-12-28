@@ -1,0 +1,12 @@
+diff --git a/x_cluster/meanshift.mojo b/x_cluster/meanshift.mojo
+--- a/x_cluster/meanshift.mojo
++++ b/x_cluster/meanshift.mojo
+@@ -137,6 +137,7 @@ def meanshift_fit[O: ClusterOps](
+     var ds = ops.zeros(n)
+     ops.nearest(xs, n, cs2, kc, d, ls, ds)
+     if not cluster_all:
+-        ops.ms_noise(ls, ds, n, bw2)
++        ops.sqrt(ds, n)  # SABOTAGE w1032-mean-shift-orphan-after-the-root
++        ops.ms_noise(ls, ds, n, bw)
+     centers_out = ops.get(cs2, kc * d)
+     labels = ops.get_i(ls, n)

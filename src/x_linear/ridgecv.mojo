@@ -37,19 +37,7 @@ def kf_end(n: Int, k: Int, f: Int) -> Int:
     return kf_start(n, k, f) + n // k + (1 if f < n % k else 0)
 
 
-@always_inline
-def _two_sum(mut s: Float32, mut c: Float32, v: Float32):
-    """s += v with the rounding error carried in c (Knuth's TwoSum, every
-    step one rounded fa/fs, branch-free): the k-fold chains run over up to
-    n rows, and a plain float32 chain loses ~n*eps of the cell (Istella-S,
-    800,000 training rows: 5e-4 of a Gram diagonal, hundreds of units, so
-    G + alpha I was indefinite in float32 for every alpha). The compensated
-    chain keeps the cell to a few rounding errors."""
-    var t = fa(s, v)
-    var bp = fs(t, s)
-    var ap = fs(t, bp)
-    c = fa(c, fa(fs(s, ap), fs(v, bp)))
-    s = t
+from x_linear.classical_fold_stats import running_two_sum as _two_sum  # the k-fold chains' compensated add
 
 
 def kf_mean(v: FP, step: Int, off: Int, n: Int, s: Int, e: Int) -> Float32:

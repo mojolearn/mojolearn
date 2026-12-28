@@ -72,8 +72,6 @@ from checks.numerics import (
     numeric_mode_name,
 )
 from core.identity_trace import IdentityTrace
-from glm.impl.qn.qn_util import LBFGSParam, check_convergence
-from glm.impl.qn.qn_linesearch_parts import ls_success
 
 from arima.checks.fit_oracle import (
     build_ls_system_f64,
@@ -103,8 +101,6 @@ from arima.checks.fixtures import (
     upload_f32,
 )
 from arima.impl.batched_fit import (
-    ARIMA_FIT_H,
-    arima_fit_params,
     batched_fit,
 )
 from arima.impl.estimate_x0 import (
@@ -114,7 +110,7 @@ from arima.impl.estimate_x0 import (
     INVP_MA_VALID,
     estimate_x0,
 )
-from arima.impl.lbfgs_host import armijo_ok, check_convergence_at
+from arima.impl.fit_words import ARIMA_FIT_H, arima_fit_params
 from arima.impl.linalg.batched.least_squares import (
     LS_MAX_COLS,
     householder_qr_solve,
@@ -966,81 +962,6 @@ def check_jones_inverse_is_below_the_fd_step() raises:
 # ===========================================================================
 
 
-def check_lbfgs_rules_match_glm(ctx: DeviceContext) raises:
-    """`arima/impl/lbfgs_host.mojo` RE-SPELLS two decision rules that
-    `glm/impl/qn/` already owns, because glm's take device buffers and
-    cannot be called per series. A duplicated rule drifts; this asserts it
-    has not, by running both spellings over a grid and comparing.
-
-    `ls_success` is called with one-element dummy buffers and `n = 1`: under
-    `LBFGS_LS_BT_ARMIJO`, which is `LBFGSParam::defaults`' line search and
-    the only one any door reaches, both arms return before the Wolfe `dot`
-    is issued, so no device work happens and no buffer is read.
-
-    A HAND-OFF, not a fix, is in `arima/README.md`: a three-part patch to
-    `glm/` would delete these copies entirely. `glm/` is not this lane's to
-    edit and was under active change the day this was written."""
-    print("check_lbfgs_rules_match_glm [" + _mode_name() + "]")
-    var param = arima_fit_params()
-    var dummy_a = ctx.enqueue_create_buffer[DType.float32](1)
-    var dummy_b = ctx.enqueue_create_buffer[DType.float32](1)
-    var dummy_s = ctx.enqueue_create_buffer[DType.float32](1)
-    ctx.synchronize()
-    var armijo_checked = 0
-    var armijo_bad = 0
-    for a in range(40):
-        for b in range(20):
-            var fx = Float32(2.0 * u01(a, b, 21) - 1.0)
-            var fx_init = Float32(2.0 * u01(a, b, 22) - 1.0)
-            var step = Float32(u01(a, b, 23))
-            var dg_test = Float32(-u01(a, b, 24))
-            var width = Float32(0.0)
-            var theirs = ls_success(
-                ctx, param, fx_init, Float32(-1.0), fx, dg_test, step,
-                dummy_a, dummy_b, 1, width, dummy_s,
-            )
-            var ours = armijo_ok(fx, fx_init, step, dg_test)
-            armijo_checked += 1
-            if theirs != ours:
-                armijo_bad += 1
-    print("      armijo_ok vs glm ls_success (ARMIJO arm): " + String(armijo_checked)
-          + " cases, " + String(armijo_bad) + " disagree")
-    _assert(armijo_bad == 0,
-            "arima's armijo_ok disagrees with glm's ls_success on "
-            + String(armijo_bad) + " cases: the two spellings of"
-            " qn_linesearch.cuh:62 have drifted")
-
-    var conv_checked = 0
-    var conv_bad = 0
-    for a in range(60):
-        var fx = Float32(u01(a, 0, 31) * 4.0)
-        var gnorm = Float32(u01(a, 1, 32) * 0.02)
-        var h1 = List[Float32]()
-        var h2 = List[Float32]()
-        for i in range(param.past):
-            var v = Float32(u01(a, i, 33))
-            h1.append(v)
-            h2.append(v)
-        for k in range(0, 25):
-            var t = check_convergence(param, k, fx, gnorm, h1)
-            var o = check_convergence_at(param, k, fx, gnorm, h2, 0)
-            conv_checked += 1
-            if t != o:
-                conv_bad += 1
-        for i in range(param.past):
-            if not same_bits(h1[i], h2[i]):
-                conv_bad += 1
-    print("      check_convergence_at vs glm check_convergence: " + String(conv_checked)
-          + " cases, " + String(conv_bad) + " disagree (history included)")
-    _assert(conv_bad == 0,
-            "arima's check_convergence_at disagrees with glm's check_convergence on "
-            + String(conv_bad) + " cases: the two spellings of qn_util.cuh:147-169"
-            " have drifted, or the history write-back differs")
-    _ = dummy_a^
-    _ = dummy_b^
-    _ = dummy_s^
-
-
 # ===========================================================================
 # the fit itself
 # ===========================================================================
@@ -1335,7 +1256,6 @@ def run_checks() raises:
     check_jones_inverse_is_below_the_fd_step()
     check_grad_matches_float64(ctx)
     # DEVIATION 679
-    check_lbfgs_rules_match_glm(ctx)
     check_fit_refuses_by_name(ctx)
     check_fit_recovers_planted_parameters(ctx, trace)
     check_fit_is_a_minimizer(ctx)

@@ -25,7 +25,8 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 
 from glm.impl.qn.simple_mat.dense import ieee_div_f32, ieee_sub_f32
-from glm.impl.qn.qn_util import FLOAT_EPSILON, host_le_eps_times
+from core.lbfgs_words import FLOAT_EPSILON
+from glm.impl.qn.qn_util import host_le_eps_times
 from checks.native_tests.kit import download_whole_into, upload_whole_into
 
 

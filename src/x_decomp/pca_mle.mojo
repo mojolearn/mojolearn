@@ -37,13 +37,13 @@ each, in order on one context:
 TINY (the float32 smallest normal) keeps the floor the Python form had on
 its logs; v is floored at 1e-15 as scikit-learn does."""
 from max.gpu import block_dim, block_idx, thread_idx
-from std.memory import bitcast
 
 from core.soft_f64 import (
     SF64_INF, SF64_NAN, SF64_SIGN, SF64_ZERO, SF64_ONE, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_log,
     sf64_lt, sf64_gt, sf64_is_nan, sf64_from_int, sf64_neg,
 )
 from x_decomp.cells import F32Ptr
+from x_decomp.moves import dsum_ld as _ld, dsum_st as _st  # a binary64 word in two float32 words
 from core.special_d64 import sd_gammaln  # lane w530-t1: the one float64 log-gamma
 
 #: cross-term partials per rank (phase 2) and argmax partials (phase 4)
@@ -99,19 +99,6 @@ def mle_off_cand(d: Int) -> Int:
 def mle_scratch_words(d: Int) -> Int:
     """Float32 words of scratch the phases use (candidates: value, index)."""
     return 10 * d + 2 * d * MLE_P + 4 * MLE_P
-
-
-@always_inline
-def _ld(f: F32Ptr, at: Int) -> UInt64:
-    return (UInt64(bitcast[DType.uint32](f.unsafe_load(at + 1))) << UInt64(32)) | UInt64(
-        bitcast[DType.uint32](f.unsafe_load(at))
-    )
-
-
-@always_inline
-def _st(f: F32Ptr, at: Int, v: UInt64):
-    f.unsafe_store(at, bitcast[DType.float32](UInt32(v & UInt64(0xFFFFFFFF))))
-    f.unsafe_store(at + 1, bitcast[DType.float32](UInt32(v >> UInt64(32))))
 
 
 @always_inline

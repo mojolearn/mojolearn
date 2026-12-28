@@ -134,9 +134,7 @@ def pivot_order_host(x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int) raise
 # ---------------------------------------------------------------- the device column's kernels
 
 
-@always_inline
-def _first() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _first
 
 
 def pv_load_kernel(x: F32Ptr, w: F32Ptr, lengths: F32Ptr, order: I32Ptr, m: Int64, n: Int64, parts: Int64):

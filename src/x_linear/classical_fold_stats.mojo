@@ -50,7 +50,13 @@ def retained_cross(cache: FP, d: Int, folds: Int, held: Int, i: Int, j: Int) -> 
 
 
 @always_inline
-def _fold_two_sum(mut value: Float32, mut carry: Float32, word: Float32):
+def running_two_sum(mut value: Float32, mut carry: Float32, word: Float32):
+    """value += word with the rounding error carried in `carry` (Knuth's TwoSum, every
+    step one rounded fa/fs, branch-free), the one of the linear family's folds: the
+    k-fold chains run over up to n rows, and a plain float32 chain loses ~n*eps of the
+    cell (Istella-S, 800,000 training rows: 5e-4 of a Gram diagonal, hundreds of units,
+    so G + alpha I was indefinite in float32 for every alpha). The compensated chain
+    keeps the cell to a few rounding errors."""
     var total = fa(value, word)
     var bp = fs(total, value)
     var ap = fs(total, bp)
@@ -67,7 +73,7 @@ def kfold_mean_cell(x: FP, y: FP, n: Int, d: Int, folds: Int, f: Int, col: Int, 
     var cc = Float32(0)
     if fi:
         for row in range(lo, hi):
-            _fold_two_sum(acc, cc, fold_value(x, y, row, col, d))
+            running_two_sum(acc, cc, fold_value(x, y, row, col, d))
     st(cache, base + 1 + col, fd(fa(acc, cc), i2f(hi - lo)) if fi and hi > lo else Float32(0))
     if col == 0:
         st(cache, base, i2f(hi - lo))
@@ -82,7 +88,7 @@ def kfold_gram_cell(x: FP, y: FP, n: Int, d: Int, folds: Int, f: Int, i: Int, j:
     var acc = Float32(0)
     var cc = Float32(0)
     for row in range(lo, hi):
-        _fold_two_sum(acc, cc, fm(fs(fold_value(x, y, row, i, d), mi), fs(fold_value(x, y, row, j, d), mj)))
+        running_two_sum(acc, cc, fm(fs(fold_value(x, y, row, i, d), mi), fs(fold_value(x, y, row, j, d), mj)))
     var value = fa(acc, cc)
     st(cache, base + d + 2 + i * (d + 1) + j, value)
     st(cache, base + d + 2 + j * (d + 1) + i, value)

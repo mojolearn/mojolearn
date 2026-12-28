@@ -515,6 +515,7 @@ def prophet_fit_coop[GROW: Bool = False](slot: Int, team: SeqTeam, a: Args):
                     constant = False
             if scale == Float32(0.0):
                 scale = Float32(1.0)
+            var total = Float32(0.0)  # a flat trend's: the scaled values' sum (prophet.mojo `_mean_coop` replays it)
             for i in range(team.tid, N, nt):
                 comptime if GROW:
                     if a.i6 == PROPHET_LOGISTIC:
@@ -522,17 +523,29 @@ def prophet_fit_coop[GROW: Bool = False](slot: Int, team: SeqTeam, a: Args):
                         st(ys, i, ftz(identical_div(sub(ld(y, i), low), scale)))
                         st(cap, i, ftz(identical_div(sub(ld(a.p10, i), low), scale)))
                     else:
-                        st(ys, i, ftz(identical_div(ld(y, i), scale)))
+                        var scaled = ftz(identical_div(ld(y, i), scale))
+                        st(ys, i, scaled)
                         st(cap, i, Float32(0.0))
+                        total = add(total, scaled)
                 else:
                     st(ys, i, ftz(identical_div(ld(y, i), scale)))
+            comptime if GROW:
+                total = _wsum(total)
+                if lane == 0:  # (words of part that no thread reads before the barrier: it holds 4 nw or more)
+                    st(part, 2 * nw + wid, total)
             team.sync()
             var t0 = ld(a.p1, 0)
             var t1 = ld(a.p1, N - 1)
             var k = Float32(0.0)
             var m = Float32(0.0)
             comptime if GROW:
-                var start = prophet_growth_start(a.i6, ld(ys, 0), ld(ys, N - 1), ld(cap, 0), ld(cap, N - 1), sub(t1, t0))
+                var y0 = ld(ys, 0)
+                if a.i6 == PROPHET_FLAT:  # the mean
+                    y0 = Float32(0.0)
+                    for ww in range(nw):
+                        y0 = add(y0, ld(part, 2 * nw + ww))
+                    y0 = ftz(identical_div(y0, Float32(N)))
+                var start = prophet_growth_start(a.i6, y0, ld(ys, N - 1), ld(cap, 0), ld(cap, N - 1), sub(t1, t0))
                 k = start[0]
                 m = start[1]
             else:

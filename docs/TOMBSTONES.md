@@ -28020,3 +28020,40 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
 - Added by lane w773 (2026-12-23): ivf/ivf_query_run.mojo, the typed requests only this form sent, is no product module
   any more: moved, statements unchanged, to checks/native_tests/ivf_query_run.mojo, whose check ivf_ops_table.mojo is its
   one caller. At its old place: `d0fc2dcc42`.
+
+## XCNN_OWN_OPTIMIZERS removed: the CNN files' own SGD and Adam elements and their entries (2026-12-28, lane w1029; proved by audit w1029a)
+
+- What it was: x_cnn/ops.mojo `sgd_at` and `adam_at` (DEVIATIONS 5709 and 5715: every product pinned, no fused
+  multiply-add), their launches x_cnn/device.mojo `sgd_into`, `adam_into`, `opt_many_resident` (lane cnn-apple2: one
+  wait for every parameter of a trainer step) and the List forms `sgd_device` / `adam_device`, the CPU column's
+  x_cnn/host/ops_host.mojo `sgd_into`, `sgd_host`, `adam_into`, `adam_host`, the oracles `o_sgd` / `o_adam` of
+  x_cnn/checks/oracle.mojo, the two sections of x_cnn/checks/seams_check.mojo and the arms
+  x_cnn/checks/sabotage/seam_5709_sgd_fma.patch and seam_5715_adam_fma.patch.
+- Why removed: no caller. At `2e25eeb919^` every one of the eleven names is read only by its own definition, by the
+  two launches inside the same files and by x_cnn/checks/seams_check.mojo: none in x_cnn/entry_runs.mojo or
+  x_cnn/host/entry_runs_host.mojo (so no operation id, no table row), none in src/core/schema, in tools or in any
+  adapter (the search is ~/mojolearn-evidence/w1029/audit/xcnn_callers_base.txt). The classifier's own epoch pieces
+  that called them went on 2026-11-09 (the tombstone beside them in x_cnn/device.mojo); a CNN trains through the
+  Sequential's step. Not an experiment and not a measured winner: no define, no row in docs/apple-fast/EXPERIMENTS.md;
+  the surviving step is sequence/opt_torch_body.mojo `torch_sgd_element` / `torch_adam_step`, the one body every fit
+  already ran.
+- What the two arms tested, and what tests that now: a sum of the step rounded another way (a fused multiply-add where
+  the body pins a product). On the surviving body the same fault is seams 5546 (SGD's momentum buffer) and 5547 (Adam's
+  second moment) of sequence/checks/seams_check.mojo, each with its oracle and its arm
+  (sequence/checks/sabotage/seam_5546_sgd_momentum_order.patch, seam_5547_adam_v_order.patch; audit w1029a), beside
+  5506 (Adam's denominator) and the judged arm w985-torch-step-doubled.
+- Bits: none (no product path ran them). Recoverable at: `d07c6ba3f7` (the parent of the deletion `2e25eeb919`). No
+  patch: not an experiment.
+
+## ARIMA_LBFGS_HOST and UMAP_OPTIMIZER_MIX removed: two files whose statements are now shared leaves (2026-12-28, lane w1029; proved by audit w1029a)
+
+- arima/impl/lbfgs_host.mojo: a per-series restatement of the L-BFGS folds, decisions and two-loop recursion. At
+  `e989e5ac5e^` its one importer was arima/checks/fit_check.mojo (`armijo_ok`, `check_convergence_at`, for
+  `check_lbfgs_rules_match_glm`, a check that two copies of the rules agreed); the CPU column ran its own copy in
+  arima/host/arima_oracle.mojo and the device arima/impl/lbfgs_device.mojo. The decisions are core/lbfgs_words.mojo's
+  on every column now, so the check of the copies went with the copies. Bits: none. Recoverable at: `e989e5ac5e^`.
+- umap/optimizer_mix.mojo: `_mix`, splitmix64 under another name, read by umap/optimizer_fast.mojo's two epoch kernels
+  and by checks/fixture_rng_gate.mojo. Both read checks/fixture_rng.mojo `splitmix64` (the same four integer
+  statements, inlined); no file of src/umap, lane w1008's density-augmented layout included, names the module.
+  Bits: none. Recoverable at: `770e5d0e56^`.
+- No patch: not experiments.

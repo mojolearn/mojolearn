@@ -114,8 +114,14 @@ comptime FN_ARG_WRITTEN = 7
 comptime FN_ARG_WRITTEN_ITEM = 8
 comptime FN_ARG_PAIRS = 9
 comptime FN_ARG_STATE_HELD = 10
+#: lane w1026: a WIDE VALUE of a rule's program (autograd/wide.mojo: a float64 a number in two float32 words, a last axis
+#: of twice as many), read by the function as the float64 array it is: the same words, no copy, no rounding
+#: ({"@input": i, "@wide": true}). A marked form: only a node inside a rule's program has one, and a caller's own node that
+#: writes the mark is refused (autograd/ops_api.mojo `_function_node`)
+comptime FN_ARG_WIDE = 11
 comptime FN_INPLACE_MARK = "@inplace"
 comptime FN_COMPLEX_MARK = "@complex"
+comptime FN_WIDE_MARK = "@wide"
 #: capi MOJOLEARN_X_TABLE, MOJOLEARN_COLUMN_NUMBERS and the words of a table, a column piece and a strided descriptor
 #: (core/admission_table.mojo TABLE_X, TABLE_COLUMN_NUMBERS; core/admission_array.mojo ADMIT_STRIDED_WORDS), restated: the
 #: table's admission is no part of a session
@@ -234,14 +240,18 @@ struct FnArgs(Copyable, Movable):
             fields.append(result_shaped(String("numbers"), MEMBER_F64, dims^, bytes^))
         return fields^
 
-    def tensors_only(self, complex: Bool = False) -> Bool:
+    def tensors_only(self, complex: Bool = False, pairs: Bool = False) -> Bool:
         """Whether every array argument is a tensor, numbers of the call or an estimator's state (a derivative rule reads
         those only: numbers reach it as a tensor that takes no gradient). A tensor that stands for a VALUE (`value_at`)
         is the caller's to judge: only a rule that reads it as an input of its own holds then (autograd/ops_api.mojo
         `_function_node`). Complex numbers of the call are no tensor a rule reads, but for a rule that reads them in the
-        node's arguments (`complex`: czt's w and a), to which they come as pairs."""
+        node's arguments (`complex`: czt's w and a), to which they come as pairs. `pairs` (lane w1026): the node's rule
+        serves complex arrays, so a tensor of float pairs marked "@complex" (FN_ARG_PAIRS) is a tensor it reads
+        (autograd/function_rule_kit.mojo `RuleCall.in_complex`)."""
         for k in range(len(self.forms)):  # small-loop(the node's array arguments)
             var form = self.forms[k]
+            if form == FN_ARG_PAIRS and pairs:
+                continue
             if form != FN_ARG_INPUT and form != FN_ARG_CONST and form != FN_ARG_STATE:
                 return False
             if form == FN_ARG_CONST and not complex:
@@ -377,6 +387,13 @@ def _one_array(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List
                     + "\"@complex\" stand beside \"@input\" with the value true, or are left out")
             var one = _input_number(who, key, doc, mark, args.used)
             _entry(key, one, FN_ARG_WRITTEN if written >= 0 else FN_ARG_PAIRS, 0, keys, inputs, args)
+            return
+        # lane w1026: a wide value of a rule's program, read as the float64 array it is (on the way that found neither
+        # of the two marks above: a plain tensor and the marks before it pay nothing)
+        var wide = json_member(doc, node, FN_WIDE_MARK)
+        if wide >= 0 and json_kind(doc, wide) == JSON_TRUE:
+            var one = _input_number(who, key, doc, mark, args.used)
+            _entry(key, one, FN_ARG_WIDE, 0, keys, inputs, args)
             return
     if mark >= 0 and text >= 0 and json_count(doc, node) == 2 and json_kind(doc, text) == JSON_STRING:
         var one = _input_number(who, key, doc, mark, args.used)

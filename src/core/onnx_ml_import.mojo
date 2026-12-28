@@ -90,6 +90,7 @@ LinearClassifier's multi_class is not read: post_transform decides (LOGISTIC / S
 Cost: once per load (the file parsed once, the model file built once, then the one load); nothing per row or per call.
 """
 from std.memory import bitcast
+from core.int_sort import sort_ints
 from core.onnx_proto import pb_view
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.onnx_model_proto import (
@@ -1133,18 +1134,6 @@ def _layout(n: RawNode, trees: _Trees, scale: Int, base: List[Float64], features
             i += 1
         out.offsets.append(out.offsets[len(out.offsets) - 1] + len(slots))
     return out^
-
-
-def sort_ints(mut v: List[Int]):
-    """Ascending insertion sort of a forest's tree ids, once per import: linear on ids already ascending (every writer
-    we know, ours included, writes tree t as id t), quadratic only for a file that lists its trees out of order."""
-    for i in range(1, len(v)):  # small-loop(the tree ids)
-        var x = v[i]
-        var j = i - 1
-        while j >= 0 and v[j] > x:  # small-loop(the tree ids)
-            v[j + 1] = v[j]
-            j -= 1
-        v[j + 1] = x
 
 
 def _forest_class(n: RawNode, meta: _Meta, expected: String, classifier: Bool, trees: Int) raises -> String:

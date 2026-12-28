@@ -34,6 +34,7 @@ from nlme.arith import ml, ad, lg, sq, sqr, is_finite32
 from nlme.layout import DG_IWRES, DG_STRIDE
 from nlme.spec import NF, NI
 from nlme.subject import _is_obs
+from core.splitmix64 import splitmix64
 from checks.numerics import identical_cos
 
 # TOMBSTONE: MOJOLEARN_NLME_JETS (replaced on size by Andrew's direction, 2026-12-01) deleted 2026-12-01 by lane
@@ -66,18 +67,9 @@ def nlme_subject_stats(ri: NI, dg: NF, r0: Int, r1: Int, eta: NF, q: Int, dst: N
 
 
 @always_inline
-def _mix64(x0: UInt64) -> UInt64:
-    """splitmix64's finaliser (integer arithmetic: exact on every column)."""
-    var z = x0 + UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
-
-
-@always_inline
 def _uniform(seed: UInt64, stream: UInt64, idx: UInt64) -> Float32:
     """A uniform in (0, 1): 24 bits of the mixed counter, plus half a step."""
-    var h = _mix64(_mix64(seed ^ (stream * UInt64(0xD1B54A32D192ED03))) + idx)
+    var h = splitmix64(splitmix64(seed ^ (stream * UInt64(0xD1B54A32D192ED03))) + idx)
     var top = Float32(Int((h >> 40) & UInt64(0xFFFFFF)))
     return ad(ml(top, Float32(5.9604644775390625e-08)), Float32(2.98023223876953125e-08))
 

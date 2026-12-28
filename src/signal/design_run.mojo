@@ -32,7 +32,7 @@ from signal.line_cells import LC_FIRST, line_cell
 from signal.peak_cells import PK_FIRST, peak_cell
 from signal.pole_cells import PO_FIRST, PQ_FIRST, pole_cell, pole_sequence
 from signal.samples_run import wide_kernel
-from x_decomp.jacobi2 import dev_barrier
+from core.block_barrier import team_barrier as dev_barrier
 
 comptime _TPB = 256
 

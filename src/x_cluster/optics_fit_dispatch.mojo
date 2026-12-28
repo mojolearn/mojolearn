@@ -8,8 +8,7 @@ from x_cluster.variants_dispatch import KMeansVariantsBackend
 from x_cluster.entries import ENTRY_OPTICS
 
 
-def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
+from core.request_words import request_int as _word  # the one reading of a request's words
 
 
 def optics_fit_dispatch[K: KMeansVariantsBackend](operation: Int,

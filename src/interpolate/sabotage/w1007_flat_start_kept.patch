@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -461,3 +461,3 @@
+             break
+-        if again == 1:
++        if again == 0:  # SABOTAGE w1007-flat-start-kept: no second walk for a point on a flat triangle's line
+             return

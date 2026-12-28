@@ -1,0 +1,16 @@
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -3631,5 +3631,5 @@
+         var n = len(parsed.counts)
+         slot[].x_query = List[UInt64](length=max(n, 1), fill=UInt64(0))
+         for t in range(n):  # small-loop(the model's trees, once per export)
+-            slot[].x_query[t] = UInt64(parsed.counts[t])
++            slot[].x_query[t] = UInt64(parsed.counts[t] + 1)  # SABOTAGE cov-c5-gbdt-readbacks: every tree has one leaf more (both columns)
+         if slot[].class_trees:
+@@ -3639,5 +3639,5 @@
+     var m = len(parsed.values)
+     slot[].x_query = List[UInt64](length=max(m, 1), fill=UInt64(0))
+     for v in range(m):  # small-loop(the model's leaf values, once per export: the door's copy)
+-        slot[].x_query[v] = bitcast[DType.uint64](parsed.values[v])
++        slot[].x_query[v] = bitcast[DType.uint64](parsed.values[m - 1 - v])  # SABOTAGE cov-c5-gbdt-readbacks: the leaf values from last to first
+     return MemberMatrix(Int(slot[].x_query.unsafe_ptr()), 1, m, MEMBER_F64)

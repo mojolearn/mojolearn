@@ -36,9 +36,7 @@ comptime _I32_POOL = ("MojolearnImageIndexStagesIdenticalV1" if TRANSFER_TIER_ID
                       else "MojolearnImageIndexStagesFastV1")
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 @always_inline

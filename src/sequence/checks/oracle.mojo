@@ -50,6 +50,8 @@ Seams (DEVIATION numbers, lane sequence 5500-5599):
   5541 Theta level: alpha y + (1 - alpha) level, one fma            alt: level + alpha (y - level)
   5542 GARCH variance recursion: each term one fma, in order        alt: product rounded, then the add
   5543 Prophet Fourier argument: (2 pi i) frac                      alt: 2 pi (i frac)
+  5546 SGD momentum buffer: mu buf rounded, (1 - damp) g fused on   alt: (1 - damp) g rounded, mu buf fused on
+  5547 Adam second moment: b2 v rounded, (1 - b2) g g fused on      alt: (1 - b2) g g rounded, b2 v fused on
 """
 from std.memory import bitcast
 
@@ -1226,6 +1228,62 @@ def o_adagrad(p: List[Float32], g: List[Float32], s0: List[Float32], clr: Float3
         ss.append(s)
     for i in range(n):
         ps.append(ss[i])
+    return ps^
+
+
+# ---------------------------------------------------------------- 5547
+def o_adam_v_other(
+    p: List[Float32], g: List[Float32], m0: List[Float32], v0: List[Float32],
+    b1: Float32, b2: Float32, eps: Float32, wd: Float32, step_scale: Float32, bc2_sqrt: Float32,
+) -> List[Float32]:
+    """`o_adam` (its first form) with the second moment's sum rounded the other way: (1 - b2) g g a rounded product,
+    b2 v fused onto it. The alternative of seam 5547 (audit w1029a, 2026-12-28: the seam the CNN's own Adam, deleted,
+    DEVIATION 5715, had an arm for, on the body every fit now runs)."""
+    var n = len(p)
+    var ps = List[Float32]()
+    var ms = List[Float32]()
+    var vs = List[Float32]()
+    for i in range(n):
+        var gi = _z(g[i])
+        if wd != Float32(0.0):
+            gi = _f(wd, p[i], gi)
+        var m = _f(_s(Float32(1.0), b1), gi, _m(b1, m0[i]))
+        var v = _f(b2, v0[i], _m(_s(Float32(1.0), b2), _m(gi, gi)))
+        var den = _a(_d(_z(identical_sqrt(v)), bc2_sqrt), eps)
+        ps.append(_f(-step_scale, _d(m, den), p[i]))
+        ms.append(m)
+        vs.append(v)
+    for i in range(n):
+        ps.append(ms[i])
+    for i in range(n):
+        ps.append(vs[i])
+    return ps^
+
+
+# ---------------------------------------------------------------- 5546
+def o_sgd_momentum(
+    p: List[Float32], g: List[Float32], buf0: List[Float32], lr: Float32, mu: Float32, damp: Float32, alt: Bool,
+) -> List[Float32]:
+    """[p', buf'] of torch.optim.SGD at a step after the first (momentum mu, dampening damp, no weight decay, no
+    nesterov): buf = mu buf + (1 - damp) g, p = p - lr buf. The one body's order (sequence/opt_torch_body.mojo
+    torch_sgd_element): mu buf a rounded product, (1 - damp) g fused onto it; alt: the other product rounded. Written
+    here on its own (this oracle never calls the body it judges). Audit w1029a (2026-12-28): the seam the CNN's own
+    SGD (deleted, DEVIATION 5709) had an arm for, on the body every fit now runs."""
+    var n = len(p)
+    var ps = List[Float32]()
+    var bs = List[Float32]()
+    var cd = _s(Float32(1.0), damp)
+    for i in range(n):
+        var gi = _z(g[i])
+        var b: Float32
+        if alt:
+            b = _f(mu, buf0[i], _m(cd, gi))
+        else:
+            b = _f(cd, gi, _m(mu, buf0[i]))
+        ps.append(_f(-lr, b, p[i]))
+        bs.append(b)
+    for i in range(n):
+        ps.append(bs[i])
     return ps^
 
 

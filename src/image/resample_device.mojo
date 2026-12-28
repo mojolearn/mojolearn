@@ -25,6 +25,10 @@ from core.neural_context import process_ctx
 from core.session_queue import IMAGE_CTX_SLOT
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANSFER_TIER_IDENTICAL
 from core.hostptr import f32_ptr
+from image.pass_words import (
+    img_any_order as _any_order, img_orders as _orders, img_pass_plan as _pass_plan,
+    img_pass_words as _pass_count_host, img_top_order as _top_order,
+)
 from image.resample_body import (
     ImgF32Ptr, ImgI32Ptr, IMG_MAX_RANK, IMG_RULE_GRID, IMG_RULE_COORDS, IMG_MODE_NEAREST, IMG_PIL_NEAREST,
     IW_RANK, IW_IN, IW_OUT, IW_CDIM, IW_PIL, IW_ORD, IW_ACT, IW_LEN,
@@ -53,9 +57,7 @@ comptime IMG_CTX_SLOT = IMAGE_CTX_SLOT  # (the session's queue: core/session_que
 comptime _IMG_POOL = "MojolearnImageTransferStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnImageTransferStagesFastV1"
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 # ---------------------------------------------------------------------------------------------------- kernels
@@ -418,13 +420,6 @@ def _land(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, address:
         _download(ctx, buf, n, address)
 
 
-def _orders(p: List[Int], at: Int, rank: Int) -> List[Int]:
-    var o = List[Int](length=IMG_MAX_RANK, fill=-1)
-    for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
-        o[a] = p[at + a]
-    return o^
-
-
 # ---------------------------------------------------------------------------------------------------- operations
 
 
@@ -637,15 +632,6 @@ def image_spline_filter_device(a: List[Int], p: List[Int], f: List[Float64], the
     _ = x^
 
 
-def _pass_plan(rank: Int, in_d: List[Int], out_d: List[Int]) -> List[Int32]:
-    var pi = List[Int32](length=IW_LEN, fill=Int32(1))
-    pi[IW_RANK] = Int32(rank)
-    for ax in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
-        pi[IW_IN + ax] = Int32(in_d[ax])
-        pi[IW_OUT + ax] = Int32(out_d[ax])
-    return pi^
-
-
 def _pass_max(rank: Int, in_d: List[Int], out_d: List[Int]) -> Int:
     """The largest array a run of passes (last axis first) holds: every prefix of output lengths."""
     var best = img_count(in_d, rank)
@@ -754,14 +740,6 @@ def _pil_passes_device(ctx: DeviceContext, mut buf0: DeviceBuffer[DType.float32]
     _ = kk^
     _ = bounds^
     _ = buf1^
-
-
-def _pass_count_host(axis: Int, rank: Int, in_d: List[Int], out_d: List[Int]) -> Int:
-    """`img_pass_count` on the host's own length lists (the launch size of one pass)."""
-    var n = 1
-    for b in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
-        n *= out_d[b] if b >= axis else in_d[b]
-    return n
 
 
 def image_area_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
@@ -881,14 +859,6 @@ def _label_spline_device(ctx: DeviceContext, mut src: DeviceBuffer[DType.float32
     return dst^
 
 
-def _top_order(o: List[Int], rank: Int) -> Int:
-    var t = -1
-    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
-        if o[ax] > t:
-            t = o[ax]
-    return t
-
-
 def image_labels_device(a: List[Int], p: List[Int], f: List[Float64], there: Int = 0) raises:
     """Operation 6: the label resample (nnU-Net's resize_segmentation and its separate-z form): an order-1 stage
     is the label vote, an order-0 stage the nearest gather (exact label words), an order 2..5 stage the label
@@ -929,10 +899,3 @@ def image_labels_device(a: List[Int], p: List[Int], f: List[Float64], there: Int
     _ = y^
     _ = nocoords^
     _ = x^
-
-
-def _any_order(o: List[Int], rank: Int, want: Int) -> Bool:
-    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
-        if o[ax] == want:
-            return True
-    return False

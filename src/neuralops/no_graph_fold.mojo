@@ -14,6 +14,7 @@ vals[eid * heads + head]). The arithmetic is the same either way: the row's term
 `NoFold` (neuralops/no_fold.mojo, the pinned GEMM contract's fold: for rows of at most 128 slots the ordered chain
 x_cnn always used).
 """
+from std.memory import bitcast
 from checks.numerics import ftz, identical_mul, identical_div, identical_rsqrt
 from neuralops.no_fold import NoFold
 
@@ -62,8 +63,11 @@ def graph_mean(v: Float32, count: Int) -> Float32:
 
 @always_inline
 def gcn_dis(deg: Float32) -> Float32:
-    """PyG gcn_norm's deg^-1/2: the portable reciprocal square root when deg > 0, else +0.0 (the masked inf)."""
-    return ftz(identical_rsqrt(deg)) if deg > Float32(0) else Float32(0)
+    """PyG gcn_norm's deg^-1/2: the portable reciprocal square root when deg > 0, +0.0 when it is 0 (the masked inf), and
+    not a number for a negative sum of edge weights or a NaN, which PyG's mask leaves as they are."""
+    if deg > Float32(0):
+        return ftz(identical_rsqrt(deg))
+    return Float32(0) if deg == Float32(0) else bitcast[DType.float32](UInt32(0x7FC00000))
 
 
 @always_inline

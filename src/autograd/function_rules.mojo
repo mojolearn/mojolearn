@@ -60,6 +60,7 @@ from autograd.program import OpsProgram
 from autograd.rankn import ShapeN
 from autograd.function_args import FN_VALUE_MARK, fn_value_marker
 from autograd.function_node import OPS_FUNCTION_OUTPUT, FnGuard, fn_refusal_words
+from autograd.function_node import FN_EXTENT_NONE, FN_EXTENT_DET, FN_EXTENT_KEPT, FN_EXTENT_PAIRS  # lane w1026
 from autograd.function_rules_build import (
     rule_unary as _unary, rule_input as _input, rule_output as _output,
 )
@@ -70,9 +71,9 @@ from autograd.row_adjoint import ROW_ADJOINT_LOGSUMEXP
 # lane w882: the rules of linear algebra, the linear transforms and the summary statistics
 from autograd.nn_cbw import _split_nodes
 from autograd.function_rule_kit import RuleBuild, RuleCall
-from autograd.function_rules_linalg import FN_RULE_LINALG_FIRST, fn_linalg_find, fn_linalg_rule
+from autograd.function_rules_linalg import FN_RULE_LINALG_FIRST, FN_RULE_DET, fn_linalg_find, fn_linalg_rule
 # lane w916: the other linear algebra functions (8900 .. 8929)
-from autograd.function_rules_linalg2 import FN_RULE_LINALG2_FIRST, fn_linalg2_find, fn_linalg2_rule
+from autograd.function_rules_linalg2 import FN_RULE_LINALG2_FIRST, fn_linalg2_find, fn_linalg2_rule, fn_linalg2_pairs
 from autograd.function_rules_linear import FN_RULE_LINEAR_FIRST, fn_linear_find, fn_linear_rule
 from autograd.function_rules_stats import FN_RULE_STATS_FIRST, fn_stats_find, fn_stats_rule
 # lane w883: the solvers' rules (the numbers after the statistics')
@@ -80,7 +81,7 @@ from autograd.function_rules_solvers import FN_RULE_SOLVERS, fn_solver_rule_find
 # lane w918: the metrics and the distances (8886 .. 8899, the numbers after the solvers')
 from autograd.function_rules_metrics import FN_RULE_METRICS_FIRST, fn_metrics_find, fn_metrics_rule
 # lane w917: the other signal functions (8930 .. 8949)
-from autograd.function_rules_signal2 import FN_RULE_SIGNAL2_FIRST, fn_signal2_find, fn_signal2_rule
+from autograd.function_rules_signal2 import FN_RULE_SIGNAL2_FIRST, fn_signal2_find, fn_signal2_rule, fn_signal2_kept
 # lane w887: an estimator's methods on a fitted state (the numbers after the solvers')
 from autograd.member_rules import FN_RULE_MEMBER_FIRST, FN_RULE_MEMBER_LAST, fn_member_find, fn_member_rule
 # lane w919: the maps (8970 .. 8989)
@@ -131,6 +132,37 @@ def fn_rule_find(name: String) raises -> Int:
         if row >= 0:
             return FN_RULE_LAW + row
     return _built_find(name)  # lane w882: the rules written with autograd/function_rule_kit.mojo
+
+
+def fn_rule_kept(rule: Int) -> Bool:
+    """Whether `rule` reads its function's KEPT OUTPUT (lane w1026; core/function_call.mojo FUNCTION_KEEPS_OUTPUT): an array
+    the function makes on its way to its answer and answers only to a recording call, which the rule reads in place of
+    making it again. Today the spectra of the segments of welch, periodogram, spectrogram and csd
+    (autograd/function_rules_signal2.mojo). One range compare; asked once per function node per session and once per
+    binding. Such a function has the slot (its schema's "kept_output"): a node of one without it is refused by its own call
+    ("got an unexpected keyword argument '@kept'"), never served by a second transform."""
+    return rule >= FN_RULE_SIGNAL2_FIRST and rule < FN_RULE_QUANTILES and fn_signal2_kept(rule)
+
+
+def fn_rule_pairs(rule: Int) -> Bool:
+    """Whether `rule` serves COMPLEX arrays (lane w1026; autograd/function_rule_kit.mojo `RuleCall.in_complex` and the
+    steps on pairs): today linalg.expm and linalg.solve_sylvester (autograd/function_rules_linalg2.mojo). The session asks
+    which inputs hold pairs of such a node alone (one range compare for every other rule), and a node whose argument is
+    marked "@complex" has a rule only where this holds."""
+    return rule >= FN_RULE_LINALG2_FIRST and rule < FN_RULE_SIGNAL2_FIRST and fn_linalg2_pairs(rule)
+
+
+def fn_rule_extent(rule: Int) -> Int:
+    """What the binding of `rule` depends on beside its shapes (lane w1026; autograd/function_node.mojo FN_EXTENT_*;
+    autograd/ops_api.mojo `_function_extent` reads it at a call). A solver's extent is asked by its own range. Once per
+    function node per session."""
+    if rule == FN_RULE_DET:
+        return FN_EXTENT_DET
+    if fn_rule_kept(rule):
+        return FN_EXTENT_KEPT
+    if fn_rule_pairs(rule):
+        return FN_EXTENT_PAIRS
+    return FN_EXTENT_NONE
 
 
 def _value_of(keys: List[String], name: String) -> Int:
@@ -186,6 +218,11 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
         var complex = out_dtype == MEMBER_C64 or out_dtype == MEMBER_C128
         var call = RuleCall(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, out_shape, output, complex)
         call.arguments = arguments.copy()  # lane w937: once per binding
+        call.kept = extent != 0 and fn_rule_kept(rule)  # lane w1026 (`extent`: 1 where the call kept its kept output)
+        if extent != 0 and fn_rule_pairs(rule):
+            # lane w1026 (`extent`: bit i for an input that holds complex numbers as pairs; `RuleCall.in_complex`)
+            for i in range(min(n, 62)):  # small-loop(the node's inputs)
+                call.in_complex[i] = ((extent >> i) & 1) != 0
         ruled = _built(rule, call, needs, arguments, extent, forward, backward, saved, guard)
     if ruled:
         return True

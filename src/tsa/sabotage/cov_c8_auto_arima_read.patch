@@ -1,0 +1,12 @@
+diff --git a/tsa/autoarima_member.mojo b/tsa/autoarima_member.mojo
+--- a/tsa/autoarima_member.mojo
++++ b/tsa/autoarima_member.mojo
+@@ -438,6 +438,8 @@
+     var dst = _dst(call, slot[].search.batch, steps)
+     autoarima_predict_run(call[].route, autoarima_arima_member(), slot[].search, slot[].handles, dst, start, steps,
+                           not forecast)
++    # SABOTAGE cov-c8-auto-arima-read: the first step's prediction one higher (host code, both columns)
++    _F32P(unsafe_from_address=dst).unsafe_store(0, _F32P(unsafe_from_address=dst).unsafe_load(0) + Float32(1.0))
+
+
+ def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, span: Bool, level: Float64) raises:

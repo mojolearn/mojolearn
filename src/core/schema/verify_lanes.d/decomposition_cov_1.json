@@ -1,0 +1,36 @@
+{"source": "lane w1019 (2026-12-29, coverage group c6): PCA's and TruncatedSVD's methods judged by closed forms worked by hand: points on two axes, whose covariance or Gram matrix is diagonal, the components signed by scikit-learn's svd_flip on the components (each one's largest entry positive). The fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1019`.",
+ "lanes": [
+  {"lane": "identity.cov.decomposition.pca.fit-transform", "old_case": "lane w1019: PCA.fit_transform", "profile": "identity",
+   "note": "PCA() on (3, 2), (-1, 2), (1, 3), (1, 1), (1, 2). By hand: less the mean (1, 2) the rows are (2, 0), (-2, 0), (0, 1), (0, -1), (0, 0), whose Gram matrix is diag(8, 2): the components are the two features in that order, positive by svd_flip, and the scores the centred rows. Fault arm cov-c6-pca-projection-first-lost: 0 for the first 2.",
+   "expect": {"values": [2.0, 0.0, -2.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0], "atol": 1e-6},
+   "estimator": "PCA", "construct": {}, "fit": false,
+   "calls": [{"method": "fit_transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 2], "data": [3.0, 2.0, -1.0, 2.0, 1.0, 3.0, 1.0, 1.0, 1.0, 2.0]}]},
+             {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [4.0, 4.0, 0.0, 2.0]}]},
+             {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, -1.0, 0.0, 3.0]}]},
+             {"method": "get_covariance"},
+             {"method": "get_precision"},
+             {"method": "get_feature_names_out"}],
+   "digests": [
+    {"lane": "identity.cov.decomposition.pca.transform", "digest_call": 1, "old_case": "lane w1019: PCA.transform", "note": "By hand: (4, 4) and (0, 2) less the mean (1, 2) are (3, 2) and (-1, 0) on the two axes. Fault arm w902-pca-centre-is-axis: (3, 4) and (-1, 2).", "expect": {"values": [3.0, 2.0, -1.0, 0.0], "atol": 1e-6}},
+    {"lane": "identity.cov.decomposition.pca.inverse-transform", "digest_call": 2, "old_case": "lane w1019: PCA.inverse_transform", "note": "By hand: the scores (1, -1) and (0, 3) plus the mean (1, 2) are (2, 1) and (1, 5). Fault arm w902-pca-centre-is-axis: (2, -1) and (1, 3).", "expect": {"values": [2.0, 1.0, 1.0, 5.0], "atol": 1e-6}},
+    {"lane": "identity.cov.decomposition.pca.get-covariance", "digest_call": 3, "old_case": "lane w1019: PCA.get_covariance", "note": "By hand: with every component kept it is the sample covariance, diag(8, 2) / (5 - 1) = diag(2, 1/2). Fault arm w674-pca-cov-divisor-n: diag(1.6, 0.4).", "expect": {"values": [2.0, 0.0, 0.0, 0.5], "atol": 2e-6}},
+    {"lane": "identity.cov.decomposition.pca.get-precision", "digest_call": 4, "old_case": "lane w1019: PCA.get_precision", "note": "By hand: the inverse of diag(2, 1/2) is diag(1/2, 2). Fault arm w674-pca-cov-divisor-n: diag(0.625, 2.5).", "expect": {"values": [0.5, 0.0, 0.0, 2.0], "atol": 4e-6}},
+    {"lane": "identity.cov.decomposition.pca.names", "digest_call": 5, "old_case": "lane w1019: PCA.get_feature_names_out", "note": "By scikit-learn's rule: the class name in lower case and the component's number from 0. Fault arm cov-c6-names-prefixed.", "expect": {"name": "names", "contains": "pca0\npca1\n"}}]},
+  {"lane": "identity.cov.decomposition.truncated-svd.fit-transform", "old_case": "lane w1019: TruncatedSVD.fit_transform", "profile": "identity",
+   "note": "TruncatedSVD(n_components=2, algorithm='covariance_eigh') on (3, 0), (0, 2), (4, 0). By hand: X^T X = diag(9 + 16, 4) = diag(25, 4), so the components are the two features, positive by svd_flip, nothing is centred, and the scores are the rows. Fault arm w902-tsvd-first-score-lost: 0 for the 3.",
+   "expect": {"values": [3.0, 0.0, 0.0, 2.0, 4.0, 0.0], "atol": 1e-6},
+   "estimator": "TruncatedSVD", "construct": {"n_components": 2, "algorithm": "covariance_eigh"}, "fit": false,
+   "calls": [{"method": "fit_transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [3.0, 0.0, 0.0, 2.0, 4.0, 0.0]}]},
+             {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 2.0, -5.0, 0.0]}]},
+             {"method": "get_feature_names_out"}],
+   "digests": [
+    {"lane": "identity.cov.decomposition.truncated-svd.inverse-transform", "digest_call": 1, "old_case": "lane w1019: TruncatedSVD.inverse_transform", "note": "By hand: the scores (1, 2) and (-5, 0) on the two unit axes are those points, 1 x (1, 0) + 2 x (0, 1). Fault arm w902-tsvd-first-score-lost: 0 for the 1.", "expect": {"values": [1.0, 2.0, -5.0, 0.0], "atol": 1e-6}},
+    {"lane": "identity.cov.decomposition.truncated-svd.names", "digest_call": 2, "old_case": "lane w1019: TruncatedSVD.get_feature_names_out", "note": "By scikit-learn's rule: the class name in lower case and the component's number from 0. Fault arm cov-c6-names-prefixed.", "expect": {"name": "names", "contains": "truncatedsvd0\ntruncatedsvd1\n"}}]},
+  {"lane": "identity.cov.decomposition.truncated-svd.fit", "old_case": "lane w1019: TruncatedSVD.fit, then transform onto one component", "profile": "identity",
+   "note": "TruncatedSVD(n_components=1, algorithm='covariance_eigh') fitted on (3, 4), (6, 8), (4, -3). By hand: the first two rows lie on (3, 4) / 5 with the squares 25 + 100, the third across it with 25, so the first component is (3/5, 4/5), positive by svd_flip; (5, 10) scores 3 + 8 = 11 and (4, -3) scores 12/5 - 12/5 = 0. Fault arm w902-tsvd-first-score-lost: 0 for 11.",
+   "expect": {"values": [11.0, 0.0], "atol": 1e-5},
+   "estimator": "TruncatedSVD", "construct": {"n_components": 1, "algorithm": "covariance_eigh"}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [3.0, 4.0, 6.0, 8.0, 4.0, -3.0]}]},
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [5.0, 10.0, 4.0, -3.0]}]}]}
+ ]
+}

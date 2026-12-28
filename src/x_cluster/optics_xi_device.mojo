@@ -46,9 +46,7 @@ from x_cluster.optics_xi_cells import (
 )
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def xi_plot_kernel(reach: FPtr, ordering: IPtr, n: Int32, plot: FPtr, pos: IPtr, m: Int32):

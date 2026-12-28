@@ -17,6 +17,7 @@ portable log / cos, where the reference draws numpy's generator.
 r == 0, the same set in float32.
 """
 from std.memory import bitcast
+from core.splitmix64 import splitmix64
 from checks.numerics import identical_cos, ftz
 from core.special_scalar import special_digamma_pos
 from x_prep.common import FP, IP, p, ld, st, ldi, sti
@@ -32,20 +33,12 @@ comptime TWO_PI = Float32(6.2831855)
 # numbers >= 1 as float32: never subnormal, so the forward's flush changed no word). Code recoverable at b430bd5652.
 
 
-@always_inline
-def _splitmix(v: UInt64) -> UInt64:
-    var z = v + UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
-
-
 def gauss(seed: Int, t: Int) -> Float32:
     """A standard normal from counter t: two splitmix64 words, their top 24
     bits as uniforms, Box-Muller (DEVIATION 5406)."""
     var base = UInt64(seed) * UInt64(0x100000000) + UInt64(2 * t)
-    var z1 = _splitmix(base)
-    var z2 = _splitmix(base + UInt64(1))
+    var z1 = splitmix64(base)
+    var z2 = splitmix64(base + UInt64(1))
     var u1 = mul(Float32(Int((z1 >> 40) + UInt64(1))), Float32(5.9604645e-08))
     var u2 = mul(Float32(Int(z2 >> 40)), Float32(5.9604645e-08))
     var r = sqrtf(mul(Float32(-2), logf(u1)))

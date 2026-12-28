@@ -45,37 +45,9 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.column_stats import STATS_TPB
 from core.pinned_reduce import pinned_block_sum
+from glm.impl.qn.loss_words import abs_dlz, abs_lz, squared_dlz, squared_lz  # the two functors, both columns'
 from glm.impl.qn.simple_mat.dense import _read_scalar
 from checks.numerics import ftz
-
-
-@always_inline
-def squared_lz(y: Float32, z: Float32) -> Float32:
-    """`SquaredLoss::Lz`: `diff * diff * 0.5`."""
-    var diff = ftz(z - y)
-    return ftz(ftz(diff * diff) * Float32(0.5))
-
-
-@always_inline
-def squared_dlz(y: Float32, z: Float32) -> Float32:
-    """`SquaredLoss::Dlz`: `z - y`."""
-    return ftz(z - y)
-
-
-@always_inline
-def abs_lz(y: Float32, z: Float32) -> Float32:
-    """`AbsLoss::Lz`: `|z - y|`."""
-    return abs(ftz(z - y))
-
-
-@always_inline
-def abs_dlz(y: Float32, z: Float32) -> Float32:
-    """`AbsLoss::Dlz`: `z > y ? 1 : (z < y ? -1 : 0)`."""
-    if z > y:
-        return Float32(1.0)
-    if z < y:
-        return Float32(-1.0)
-    return Float32(0.0)
 
 
 def squared_loss_dz_kernel(

@@ -1,0 +1,11 @@
+diff --git a/ensemble/rsf_body.mojo b/ensemble/rsf_body.mojo
+--- a/ensemble/rsf_body.mojo
++++ b/ensemble/rsf_body.mojo
+@@ -130,6 +130,6 @@
+         if n > Float32(0):
+             h = _nd_div(p[unsafe_offset=2 * j + 1], n)
+         H = _nd_add(H, h)
+-        S = _nd_mul(S, _nd_sub(Float32(1), h))
++        S = _nd_mul(S, _nd_sub(Float32(1), _nd_mul(h, Float32(0.5))))  # SABOTAGE cov-c8-rsf-leaf-survival: half of each step leaves a leaf's survival curve, both columns
+         dst[unsafe_offset=j] = H
+         dst[unsafe_offset=slots + j] = S

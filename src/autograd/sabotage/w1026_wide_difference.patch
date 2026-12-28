@@ -1,0 +1,8 @@
+diff --git a/autograd/wide_ops.mojo b/autograd/wide_ops.mojo
+--- a/autograd/wide_ops.mojo
++++ b/autograd/wide_ops.mojo
+@@ -205,3 +205,3 @@
+         elif OP == OP_WIDE_SUB:
+-            wide_st(a.p5, t, dsub(x, y))
++            wide_st(a.p5, t, dsub(y, x))  # SABOTAGE w1026-wide-difference (lane w1026): the float64 difference the other way round
+         elif OP == OP_WIDE_MUL:

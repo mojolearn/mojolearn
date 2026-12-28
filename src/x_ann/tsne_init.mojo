@@ -29,66 +29,12 @@ from checks.numerics import identical_mul64
 #: NEUTRAL; default unchanged (on).
 comptime X_ANN_PY2MOJO = not is_defined["MOJOLEARN_PY2MOJO_cluster_OFF"]()
 
+from core.splitmix64 import splitmix64_finalizer
+from core.fsum64 import fsum  # math.fsum, the one body (this file held a copy)
+
 comptime TSNE_INIT_GIVEN = 0
 comptime TSNE_INIT_RANDOM = 1
 comptime TSNE_INIT_PCA = 2
-
-
-def fsum(values: List[Float64]) -> Float64:
-    """CPython `math.fsum` (Shewchuk's exact partials, then the round-half-even
-    correction of the top two), for finite inputs."""
-    var partials = List[Float64]()
-    for v in values:
-        var x = v
-        var i = 0
-        for j in range(len(partials)):
-            var y = partials[j]
-            if abs(x) < abs(y):
-                var t = x
-                x = y
-                y = t
-            var hi = x + y
-            var lo = y - (hi - x)
-            if lo != Float64(0.0):
-                partials[i] = lo
-                i += 1
-            x = hi
-        while len(partials) > i:
-            _ = partials.pop()
-        partials.append(x)
-    var n = len(partials)
-    var hi = Float64(0.0)
-    if n > 0:
-        n -= 1
-        hi = partials[n]
-        var lo = Float64(0.0)
-        while n > 0:
-            var x = hi
-            n -= 1
-            var y = partials[n]
-            hi = x + y
-            var yr = hi - x
-            lo = y - yr
-            if lo != Float64(0.0):
-                break
-        if n > 0 and ((lo < Float64(0.0) and partials[n - 1] < Float64(0.0)) or (
-            lo > Float64(0.0) and partials[n - 1] > Float64(0.0)
-        )):
-            # w95-census-c (2026-12-14): pinned (exact either way; census sites tsne_init_y0, ann_ops_host_run)
-            var y = identical_mul64(lo, Float64(2.0))
-            var x = hi + y
-            var yr = x - hi
-            if y == yr:
-                hi = x
-    return hi
-
-
-@always_inline
-def _splitmix(state: UInt64) -> UInt64:
-    var z = state
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
 
 
 def tsne_init_y0(
@@ -122,7 +68,7 @@ def tsne_init_y0(
     var out = List[Float32](capacity=2 * n)
     if mode == TSNE_INIT_RANDOM:
         for t in range(k * n):
-            var z = _splitmix(seed + UInt64(t + 1) * UInt64(0x9E3779B97F4A7C15))
+            var z = splitmix64_finalizer(seed + UInt64(t + 1) * UInt64(0x9E3779B97F4A7C15))
             # 2^-53; lane w102-census-rest (2026-12-14, census cpc1-0022 LINE :126, fused 1/0 into `u - 0.5`): a 53-bit
             # integer times a power of two is exact, so the word is the same fused or not; pinned so the census
             # needs no allow entry. Bits unchanged.

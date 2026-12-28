@@ -68,8 +68,16 @@ again, for its count. solve_discrete_lyapunov through its n^2 equations: the eig
 ENTRIES THAT ARE NOT READ (the other triangle, the corners of ab outside the matrix, r[0]) take 0. An entry that stands for
 two (pinvh's triangle, solveh_banded's bands) takes both.
 
-NO RULE (the node refuses by name; `fn_linalg2_words` says what is served): complex arrays and answers; qr's mode 'raw', and
-Q's columns past N for mode 'full' (any basis of the rest); lu_solve given the kept pair as a handle.
+COMPLEX ARRAYS (lane w1026). A complex tensor is float32 pairs, a last axis of 2, and the gradient of a complex value z is
+dL/d re z + i dL/d im z (PyTorch's convention). For a map that is holomorphic in its arrays the adjoint is the real one's
+with every ' the CONJUGATE transpose and every product the complex one (autograd/function_rule_kit.mojo `adjoint`,
+`pair_matmul`), and a function given a value of the rule's program reads it as complex by its mark (`rule_mark`'s pairs).
+Served so: expm (expm_frechet at A^H of the pairs G) and solve_sylvester of three complex arrays (Z of a^H Z + Z b^H = G:
+dq = Z, da = -Z x^H, db = -x^H Z). Which inputs hold pairs is the session's word (`RuleCall.in_complex`): a shape cannot
+say it.
+NO RULE (the node refuses by name; `fn_linalg2_words` says what is served): complex arrays and answers of every other
+function here, and real and complex arrays mixed; qr's mode 'raw', and Q's columns past N for mode 'full' (any basis of
+the rest); lu_solve given the kept pair as a handle.
 
 WIDTHS. The backward runs in float32, the session's width. The banded, Toeplitz and special matrices' functions compute in
 float64: their solves here do too, on inputs rounded once to float32, and the products after them are float32.
@@ -104,11 +112,16 @@ from autograd.function_rules_linalg import rule_truth_text as _truth_text
 from autograd.function_rules_linalg import rule_thin_svd as _thin_svd
 from autograd.function_rules_linalg import rule_zero_values as _zero_values
 from autograd.function_rules_linalg import rule_either as _either
-from autograd.function_rules_linalg import rule_extreme_lines as _extreme_lines
+from autograd.function_rules_linalg import rule_shared_lines as _shared_lines  # (lane w1026: linalg.norm's shares too)
 from autograd.function_rules_linalg import rule_float_text as _number_text
 from autograd.function_rules_linalg import rule_weighted_product as _weighted_product
 from autograd.function_rules_linalg import rule_cholesky as _cholesky
 from autograd.function_rules_linalg import RULE_SYMMETRIC as _SYMMETRIC
+# lane w1026: the stack's steps, moved there whole (linalg.solve's rule takes the one product too)
+from autograd.function_rules_linalg import rule_lead_of as _lead_of
+from autograd.function_rules_linalg import rule_stack_count as _stack_count
+from autograd.function_rules_linalg import rule_columns_together as _columns_together
+from autograd.function_rules_linalg import rule_outer as _outer
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8900 .. 8929
 comptime FN_RULE_LINALG2_FIRST = 8900
@@ -215,6 +228,12 @@ def fn_linalg2_find(name: String) -> Int:
     return -1
 
 
+def fn_linalg2_pairs(rule: Int) -> Bool:
+    """The rules here that serve complex arrays (lane w1026; module note COMPLEX ARRAYS; autograd/function_rules.mojo
+    `fn_rule_pairs`)."""
+    return rule == _EXPM or rule == _SYLVESTER
+
+
 def fn_linalg2_words(name: String) -> String:
     """What the rule of linalg function `name` serves, for the refusal of what it does not; empty: every argument, or a
     function without a rule here. Error path only."""
@@ -240,7 +259,10 @@ def fn_linalg2_words(name: String) -> String:
     if rule == _SQRTM:
         return String(". Its rule serves a real A whose square root is real (no negative eigenvalue)")
     if rule == _EXPM:
-        return String(". Its rule serves a real A")
+        return String(". Its rule serves a real A, and a complex one (a tensor a function answered as complex, or one "
+                      + "marked \"@complex\")")
+    if rule == _SYLVESTER:
+        return String(". Its rule serves a, b and q, three real matrices or three complex ones")
     if rule >= _TOEPLITZ:
         return String(". Its rule serves every real array it is given, each holding an element")
     return String(". Its rule serves every array it is given, real matrices of two dimensions or more")
@@ -266,7 +288,16 @@ def fn_linalg2_unmet(rule: Int, rec: FnRecord) -> String:
 
 def fn_linalg2_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note)."""
-    if call.complex:
+    var pairs = False
+    for i in range(len(call.in_complex)):  # small-loop(the node's inputs)
+        pairs = pairs or call.in_complex[i]
+    if call.complex or pairs:
+        # lane w1026 (COMPLEX ARRAYS, module note): two rules serve them, each where every array and the answer are
+        # complex; every other one has none, as before
+        if rule == _EXPM and len(call.array_keys) == 1 and call.array_inputs[0] == 0 and call.complex and pairs:
+            return _expm(call, r)
+        if rule == _SYLVESTER and call.complex:
+            return _sylvester(call, r)
         return False
     if rule == _MATMUL:
         return _matmul(call, r)
@@ -325,14 +356,6 @@ def fn_linalg2_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
 
 
 # ---------------------------------------------------------------- shared steps
-
-def _lead_of(shape: ShapeN, core: Int) -> List[Int]:
-    """The extents of `shape` before its last `core` axes."""
-    var dims = List[Int]()
-    for k in range(shape.ndim - core):  # small-loop(the tensor's axes: at most 8)
-        dims.append(shape.d[k])
-    return dims^
-
 
 def _keep_ids(mut r: RuleBuild, k: Int, dims: List[Int]) raises -> Int:
     """Visible output k of the call, an array of whole numbers, for the backward (`RuleBuild.keep_output` keeps floats)."""
@@ -410,32 +433,6 @@ def _put_back(mut p: RuleProgram, v: Int, order: Int, columns: Bool) raises -> I
     var places = _order_places(p, v, order, columns)
     var empty = p.full(shape.dims(), Float32(0))
     return p.node(_OP_SCATTER_ADD, [empty, places, v], axis, List[Float32](), shape)
-
-
-def _stack_count(shape: ShapeN) -> Int:
-    """How many matrices a stack (..., M, N) holds."""
-    var count = 1
-    for k in range(shape.ndim - 2):  # small-loop(the stack's axes: at most 6)
-        count *= shape.d[k]
-    return count
-
-
-def _columns_together(mut p: RuleProgram, v: Int) raises -> Int:
-    """The columns of every matrix of the stack v (..., M, K) as the rows of one matrix (stack K, M)."""
-    var turned = p.transpose(v)
-    return p.reshape(turned, [_stack_count(p.shapes[v]) * p.dim(v, -1), p.dim(v, -2)])
-
-
-def _outer(mut p: RuleProgram, u: Int, v: Int, target: ShapeN) raises -> Int:
-    """u v' of the stacks u (..., M, K) and v (..., N, K), for the gradient of an input of shape `target`. One matrix that a
-    whole stack was solved with (multiplied by) takes the sum over the stack as ONE product of all their columns: a
-    product a member would hold a matrix a member, more than the call itself."""
-    if _stack_count(target) == 1 and _stack_count(p.shapes[u]) > 1 and p.shapes[u].count() > 0:
-        var left = _columns_together(p, u)
-        var right = _columns_together(p, v)
-        var total = p.matmul(p.transpose(left), right)
-        return p.reshape(total, _with(_lead_of(target, 2), p.dim(u, -2), p.dim(v, -2)))
-    return p.matmul(u, p.transpose(v))
 
 
 def _zero_pivot(mut p: RuleProgram, u: Int) raises -> Int:
@@ -1033,9 +1030,7 @@ def _norm_slope(mut p: RuleProgram, v: Int, size: Int, word: String, order: Floa
     var rank = p.rank(v)
     var by_column = order == 1.0 or order == -1.0
     var among = rank - 1 if by_column else rank - 2
-    var chosen = _extreme_lines(p, v, rank - 2 if by_column else rank - 1, among, order < 0.0)
-    var count = p.sum(chosen, [among])
-    return p.mul(p.sign(v), p.div(chosen, count))
+    return p.mul(p.sign(v), _shared_lines(p, v, rank - 2 if by_column else rank - 1, among, order < 0.0))
 
 
 def _cond(call: RuleCall, mut r: RuleBuild) raises -> Bool:
@@ -1119,12 +1114,15 @@ def _cond(call: RuleCall, mut r: RuleBuild) raises -> Bool:
 # ---------------------------------------------------------------- the matrix functions
 
 def _expm(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    # (lane w1026) a complex A, pairs: the Frechet derivative at the conjugate transpose, of the pairs G
+    var pairs = call.in_complex[0]
     var a = r.keep_input(0)
     var g = r.gradient()
     var shape = r.backward.dims(g)  # (one number of fewer dimensions is a 1 x 1 matrix)
-    var turned = r.backward.transpose(r.backward.reshape(a, shape))
+    var turned = r.backward.adjoint(r.backward.reshape(a, shape), pairs)
     var d = r.backward.call(String("linalg.expm_frechet"), [turned, g],
-                            rule_mark(String("A"), 0) + ", " + rule_mark(String("E"), 1) + ", \"compute_expm\": false", shape)
+                            rule_mark(String("A"), 0, pairs) + ", " + rule_mark(String("E"), 1, pairs)
+                            + ", \"compute_expm\": false", shape)
     r.give(0, d)
     r.refuse_answer(False, String("the exponential is beyond float32's range"))
     return True
@@ -1293,25 +1291,40 @@ def _sylvester(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         return False
     if call.in_shapes[ia].ndim < 2 or call.in_shapes[ib].ndim < 2 or call.in_shapes[iq].ndim < 2:
         return False
+    # lane w1026 (COMPLEX ARRAYS): three complex arrays, pairs: the same equations with every ' the conjugate transpose and
+    # every product the complex one. Real and complex arrays mixed have no rule
+    var pairs = call.in_complex[ia]
+    if call.in_complex[ib] != pairs or call.in_complex[iq] != pairs or call.complex != pairs:
+        return False
+    if pairs and (call.in_shapes[ia].ndim < 3 or call.in_shapes[ib].ndim < 3 or call.in_shapes[iq].ndim < 3):
+        return False
     var a = r.keep_input(ia)
     var b = r.keep_input(ib)
     var x = r.keep_answer() if r.wants(ia) or r.wants(ib) else -1
     var g = r.gradient()
-    var a_turned = r.backward.transpose(r.backward.values(a, call.in_ids[ia]))
-    var b_turned = r.backward.transpose(r.backward.values(b, call.in_ids[ib]))
+    var a_turned = r.backward.adjoint(r.backward.values(a, call.in_ids[ia]), pairs)
+    var b_turned = r.backward.adjoint(r.backward.values(b, call.in_ids[ib]), pairs)
     var shape = r.backward.dims(g)
     var z = r.backward.call(String("linalg.solve_sylvester"), [a_turned, b_turned, g],
-                            rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1) + ", " + rule_mark(String("q"), 2),
-                            shape)
+                            rule_mark(String("a"), 0, pairs) + ", " + rule_mark(String("b"), 1, pairs) + ", "
+                            + rule_mark(String("q"), 2, pairs), shape)
     if r.wants(ia) or r.wants(ib):
-        if r.wants(ia):
-            var product = _outer(r.backward, z, x, call.in_shapes[ia])
-            var da = r.backward.scale(product, Float32(-1))
-            r.give(ia, da)
-        if r.wants(ib):
-            var product = _outer(r.backward, r.backward.transpose(x), r.backward.transpose(z), call.in_shapes[ib])
-            var db = r.backward.scale(product, Float32(-1))
-            r.give(ib, db)
+        if pairs:
+            # -Z X^H and -X^H Z (a matrix used with a stack takes its sum when it is given: `RuleBuild.give`)
+            var x_turned = r.backward.adjoint(x, True)
+            if r.wants(ia):
+                r.give(ia, r.backward.scale(r.backward.pair_matmul(z, x_turned), Float32(-1)))
+            if r.wants(ib):
+                r.give(ib, r.backward.scale(r.backward.pair_matmul(x_turned, z), Float32(-1)))
+        else:
+            if r.wants(ia):
+                var product = _outer(r.backward, z, x, call.in_shapes[ia])
+                var da = r.backward.scale(product, Float32(-1))
+                r.give(ia, da)
+            if r.wants(ib):
+                var product = _outer(r.backward, r.backward.transpose(x), r.backward.transpose(z), call.in_shapes[ib])
+                var db = r.backward.scale(product, Float32(-1))
+                r.give(ib, db)
     r.give(iq, z)
     return True  # (a and -b with an eigenvalue in common: `fn_linalg2_unmet`)
 
