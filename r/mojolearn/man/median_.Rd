@@ -4,12 +4,11 @@
 \title{Compute the median along the specified axis (numpy.median): the middle value of each sorted line, or the mean of the two middle values when the line has an even length. A line holding a NaN gives NaN, and an empty line gives NaN. The values are compared and averaged in float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, so the same bits come out on the CPU and on every GPU. Example: median([[10, 7, 4], [3, 2, 1]]) is 3.5; with axis=0 it is [6.5, 4.5, 2.5], with axis=1 [7.0, 2.0]}
 \description{Compute the median along the specified axis (numpy.median): the middle value of each sorted line, or the mean of the two middle values when the line has an even length. A line holding a NaN gives NaN, and an empty line gives NaN. The values are compared and averaged in float32 (numpy computes in the input's floating dtype) with subnormal values flushed to zero, so the same bits come out on the CPU and on every GPU. Example: median([[10, 7, 4], [3, 2, 1]]) is 3.5; with axis=0 it is [6.5, 4.5, 2.5], with axis=1 [7.0, 2.0]. Its core name is `median`.}
 \usage{
-median_(a, axis = NULL, out = NULL, overwrite_input = FALSE, keepdims = FALSE, ...)
+median_(a, axis = NULL, overwrite_input = FALSE, keepdims = FALSE, ...)
 }
 \arguments{
 \item{a}{an array (F32). Input array, of any rank (a scalar is one element).}
 \item{axis}{Axis or axes along which the medians are computed. None (the default) computes the median of the flattened array; negative axes count from the end (default NULL).}
-\item{out}{Not supported: any value other than None is refused (the result is returned as a new array) (default NULL).}
 \item{overwrite_input}{Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows (default FALSE).}
 \item{keepdims}{If True, the reduced axes are left in the result with length one, so the result broadcasts against a (default FALSE).}
 \item{...}{nothing positional: the parameters after it are given by name.}

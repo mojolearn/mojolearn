@@ -1,12 +1,12 @@
 diff --git a/xtrees/ops_device_elem.mojo b/xtrees/ops_device_elem.mojo
 --- a/xtrees/ops_device_elem.mojo
 +++ b/xtrees/ops_device_elem.mojo
-@@ -1513,7 +1513,7 @@
-     """The code a pair's estimator predicted; for OVO_VOTE_BY_NUMBER, a regressor's, its number `confs[at]` where that is
-     0 or 1, and no code where it is another number (scikit-learn compares the predictions with 0 and 1)."""
+@@ -1524,7 +1524,7 @@
+     0 or 1 in the element type the regressor answers (`W` its word: uint64 a float64's, uint32 a float32's), and no code
+     where it is another number (scikit-learn compares the predictions with 0 and 1)."""
      var said = codes.unsafe_load(at)
 -    if said != OVO_VOTE_BY_NUMBER:
 +    if said >= 0:  # SABOTAGE w1028a-regressor-without-a-vote: a regressor's number never votes
          return said
-     var word = confs.unsafe_load(at)
-     if word == UInt32(0x3F800000):  # 1.0
+     var word = _ovo_conf[W](confs, at)
+     if word == SF64_ONE:

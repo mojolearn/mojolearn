@@ -1,0 +1,12 @@
+diff --git a/x_cluster/tree_cut.mojo b/x_cluster/tree_cut.mojo
+--- a/x_cluster/tree_cut.mojo
++++ b/x_cluster/tree_cut.mojo
+@@ -99,7 +99,7 @@
+             _sift_up(heap, 0)
+     var out = List[Int32](capacity=len(heap))
+     for v in heap:
+-        out.append(Int32(-v))
++        out.insert(0, Int32(-v))  # SABOTAGE cov-c7-tree-cut-numbers: the heap read from its end, so the clusters' numbers are reversed
+     return out^
+
+

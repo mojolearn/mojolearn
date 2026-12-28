@@ -10,7 +10,7 @@ function varargout = kdtree_query_ball_point(varargin)
 %     workers: Accepted for SciPy's signature: every query already runs in parallel on the library's device or cores (int, default 1).
 %     return_sorted: Accepted for SciPy's signature: the rows are always ascending, which every value allows (bool|None, default null).
 %     return_length: The number of points within r of each query point in the place of the points (bool, default false).
-%     leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer (int, default 10).
+%     leafsize: Points a leaf, at least 1. It changes speed and memory, never an answer. SciPy's KDTree has 10 by default, as here, and its cKDTree 16 (int, default 10).
 %     compact_nodes: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer (bool, default true).
 %     copy_data: Accepted for SciPy's signature: the tree reads the points at each call and changes none (bool, default false).
 %     balanced_tree: Accepted for SciPy's signature: it chooses the form of SciPy's tree, not an answer (bool, default true).

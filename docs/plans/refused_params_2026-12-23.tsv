@@ -153,13 +153,13 @@ kernel_svm.json	130	SVC	verbose	libsvm log output	C	accept: prints nothing, does
 kernel_svm.json	137	SVC	output_type	cuML array container type	C	keep refused: as ARIMA.output_type
 kernel_svm.json	343	SVR	verbose	libsvm log output	C	accept: prints nothing, does not change the result
 kernel_svm.json	350	SVR	output_type	cuML array container type	C	keep refused: as ARIMA.output_type
-linear.json	59	LinearRegression	positive	nonnegative least squares	A	implement (E2, after C6's nnls: LinearRegression(positive) is nnls). BLOCKED on task C6 (nnls): stays with that task (lane w643b)
+linear.json	59	LinearRegression	positive	nonnegative least squares	A	DONE (read by lane w986 on 2026-12-28: core/schema/linear.json `positive`, fit option word 0; the body is x_linear/ridge_positive.mojo)
 linear.json	281	Ridge	positive	nonnegative ridge coefficients	A	DONE lane w708a: RidgeClassifier's body (x_linear/ridge_positive.mojo) through the several-target entry for every target count (glm/linear_member.mojo _fit_targets, linear_fit_run.mojo linear_ridge_targets_run), with solver='lbfgs', max_iter, tol, solver_ and the model file; ridge_regression(positive=True) with it; verify identity.ridge-positive
-linear_svm.json	52	LinearSVC	penalized_intercept	cuML: penalize appended bias	B	implement later (a column of ones penalized like the weights)
-linear_svm.json	103	LinearSVC	intercept_scaling	liblinear synthetic feature scale	B	implement later (the synthetic feature's value when the intercept is penalized)
-linear_svm.json	202	LinearSVR	penalized_intercept	cuML: penalize appended bias	B	as LinearSVC.penalized_intercept
-linear_svm.json	260	LinearSVR	intercept_scaling	liblinear synthetic feature scale	B	as LinearSVC.intercept_scaling
-logistic.json	49	LogisticRegression	dual	solve the dual problem	B	implement later (liblinear's dual coordinate descent for l2)
+linear_svm.json	52	LinearSVC	penalized_intercept	cuML: penalize appended bias	B	DONE lanes w849 and w850 (4719e672ae): fit option word 2, glm/linear_svm_member.mojo `_bias_value`; None, the default, leaves it to intercept_scaling
+linear_svm.json	103	LinearSVC	intercept_scaling	liblinear synthetic feature scale	B	DONE lane w850 (4719e672ae): 1 by default, as scikit-learn; fit option word 1
+linear_svm.json	202	LinearSVR	penalized_intercept	cuML: penalize appended bias	B	DONE with LinearSVC.penalized_intercept (4719e672ae)
+linear_svm.json	260	LinearSVR	intercept_scaling	liblinear synthetic feature scale	B	DONE with LinearSVC.intercept_scaling (4719e672ae)
+logistic.json	49	LogisticRegression	dual	solve the dual problem	B	REFUSED as scikit-learn refuses it (lane w849): with solver='lbfgs', the one solver served, "Solver lbfgs supports only dual=False, got dual=True"
 logistic.json	180	QNRegressor	warm_start	start from previous coef_	A	DONE lane w659: fit option word 1 (word 0 is store_history), read once per fit by glm/qn_regressor_member.mojo into the QN solver's THE WARM START (QnFitRequest.warm, LogisticRegression's since lane w520-s1; host and device); another feature count refused (ValueError), a changed fit_intercept starts cold (LogisticRegression's rule); verify identity.qn-warm-start.regressor; member case w659_qnregressor_warm_start; arm w659-qn-warm-start. LogisticRegression's warm start (lane w520-s1) now refuses another shape in scikit-learn's words (member case w659_logistic_warm_start_shape_change)
 manifold.json	71	UMAP	densmap	density-preserving embedding	A	implement (E7 densMAP regularizer)
 mixedmodels.json	39	GEE	dep_data	dependence structure data	B	implement later (statsmodels' nested / autoregressive dependence data)
@@ -241,9 +241,9 @@ pipeline.json	34	Pipeline	verbose	print step fit times	C	accept: prints nothing,
 prep.json	697	SplineTransformer	sparse_output	return a sparse matrix	A	implement (E7 sparse outputs: csgraph's CSR output form)
 prep.json	1503	LabelBinarizer	sparse_output	return a sparse matrix	A	implement with SplineTransformer.sparse_output
 prep.json	1557	MultiLabelBinarizer	sparse_output	return a sparse matrix	A	implement with SplineTransformer.sparse_output
-randstream.json	227	Sobol	optimization	scramble-point optimization pass	B	implement later (SciPy's 'random-cd' / 'lloyd' passes)
-randstream.json	275	Halton	optimization	scramble-point optimization pass	B	as Sobol.optimization
-robust_linear.json	17	RANSACRegressor	estimator	base estimator object	B	implement later (a Mojolearn regressor as the base model; the default LinearRegression is served)
+randstream.json	227	Sobol	optimization	scramble-point optimization pass	B	DONE audit w769 (8a280c5482): 'random-cd' and 'lloyd', randstreams/qmc_improve.mojo
+randstream.json	275	Halton	optimization	scramble-point optimization pass	B	DONE with Sobol.optimization (8a280c5482)
+robust_linear.json	17	RANSACRegressor	estimator	base estimator object	B	DONE lane w849 (6c5f218e4a): any regressor, cloned and fitted trial by trial; a LinearRegression in the one-launch trials
 robust_linear.json	37	RANSACRegressor	is_data_valid	Python callable subset check	D	keep refused: a Python callable; the core never calls back into Python
 robust_linear.json	41	RANSACRegressor	is_model_valid	Python callable model check	D	keep refused: a Python callable
 seqmc.json	35	CategoricalHMM	verbose	print EM progress	C	accept: prints nothing (monitor_ holds the history), does not change the result
@@ -298,8 +298,8 @@ tree.json	791	DecisionTreeRegressor	monotonic_cst	per-feature monotonic constrai
 trees_extra.json	99	RandomTreesEmbedding	n_jobs	parallel tree jobs	C	accept: the trees are built across every core or the device; the result does not depend on it
 trees_extra.json	110	RandomTreesEmbedding	verbose	print tree progress	C	accept: prints nothing, does not change the result
 trees_extra.json	121	RandomTreesEmbedding	warm_start	add trees to fitted forest	A	DONE lane w665 with the forest warm_start: the embedding's ExtraTrees slot 14 (no longer fixed 0), `_rte_fit`, xtrees/trees_boost_run.mojo rte_fit_run's kept_trees (the same targets, the new trees only); verify identity.warm-start.rte, member case w665_rte_warm_start_equals_cold
-tsne.json	74	TSNE	n_iter_without_progress	stop after stalled iterations	A	implement (E7 t-SNE stopping rules: scikit-learn's _gradient_descent checks every 50 iterations)
-tsne.json	78	TSNE	min_grad_norm	stop below gradient norm	A	implement with n_iter_without_progress
+tsne.json	74	TSNE	n_iter_without_progress	stop after stalled iterations	A	DONE (10ac235c97): looked at every 50 steps, as scikit-learn
+tsne.json	78	TSNE	min_grad_norm	stop below gradient norm	A	DONE with n_iter_without_progress (10ac235c97)
 xdecomp.json	490	DictionaryLearning	callback	Python callback per iteration	D	keep refused: a Python callback; the error history is error_
 xdecomp.json	595	MiniBatchDictionaryLearning	callback	Python callback per iteration	D	keep refused: a Python callback
 xlinear.json	16	PoissonRegressor	warm_start	start from previous coef_	A	DONE lane w659: fit option word 0 (x_linear/xlinear_member.mojo _warm_start_words through core/member_history.mojo history_asked: [coef | intercept] taken before the state is forgotten; another feature count refused, ValueError); the request's ip[4] and the start's d + 1 float words after the three; x_linear/glm_host.mojo glm_fit (host) and x_linear/device.mojo _glm_fit_grid (one upload over the init kernel's start) start the Newton iteration there; verify identity.glm-warm-start.poisson; member case w659_poisson_warm_start_continues; arms w659-glm-warm-start-host / -device
@@ -316,5 +316,5 @@ xlinear.json	476	LogisticRegressionCV	dual	solve the dual problem	B	REFUSED as s
 xlinear.json	479	LogisticRegressionCV	use_legacy_attributes	scikit-learn 1.9 attribute shapes	B	DONE lane w708: both layouts (x_linear/xlinear_member.mojo _logcv_view), n_iter_ every fold's count at every C in both; verify identity.logcv-new-attributes
 xlinear.json	480	LogisticRegressionCV	refit	refit on best C or average	B	DONE lane w706: FIT option word 0; x_linear/xlinear_member.mojo _logcv_average over the kept fold coefficients, the final fit skipped (ip[8]) on both columns; verify identity.logcv-refit-false, arm w706-logcv-average-dropped
 xlinear.json	671	RidgeClassifierCV	scoring	scorer for alpha selection	B	DONE lane w708a: the classification scorers that read predict or decision_function, by name (FIT option word 0; xlinear_member.mojo _rccv_scored, _rccv_splits); the predict_proba scorers are refused as the estimator has none; two classes with cv=None score the signs of the leave-one-out predictions, where scikit-learn 1.9.1 scores a constant class, and the scorers of the label 1 are served inside a meta-estimator too (lane w708c); verify identity.ridge-classifier-cv-scoring, -f1, -first-class, -folds, -in-pipeline, -in-voting, -in-multioutput, arms w708a-ridge-cv-scoring-ignored and w708c-*
-xneighbors.json	116	LocalOutlierFactor	metric_params	extra metric keyword arguments	A	implement with the neighbors' metric_params
+xneighbors.json	116	LocalOutlierFactor	metric_params	extra metric keyword arguments	A	DONE (bcff566739): every metric NearestNeighbors serves, p and metric_params included
 xneighbors.json	389	KernelPCA	kernel_params	extra kernel keyword arguments	C	DONE lane w643b, reclassified from A: scikit-learn's decomposition/_kernel_pca.py:319-326 reads it for a callable kernel only (refused, class D): accepted, changes nothing

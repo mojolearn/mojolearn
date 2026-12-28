@@ -1,21 +1,20 @@
 diff --git a/xtrees/ops.mojo b/xtrees/ops.mojo
-index a918ad3889..a3d2f96907 100644
 --- a/xtrees/ops.mojo
 +++ b/xtrees/ops.mojo
-@@ -37,6 +37,7 @@ xtrees/checks/glue_check.mojo, one sabotage arm each):
+@@ -38,6 +38,7 @@
  """
  from std.sys.compile import is_defined
  from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
 +from std.math import fma
  from xtrees.fold_order import FOLD_CHUNK, fold_chunks, fold_chunk_size, fold_tree_host
- 
- #: The host gate's negative control (`-D MOJOLEARN_HOST_SABOTAGE=1`, host builds
-@@ -245,7 +246,7 @@ def accumulate(
+ from xtrees.glue_abi import BOOST_LEAST
+
+@@ -245,7 +246,7 @@
      """acc[i] += weight * x[i], the product pinned (never fused into the add)."""
      for i in range(n):
          # DEVIATION 5601: the product is pinned, never fused into the add.
 -        acc[unsafe_offset=i] = acc[unsafe_offset=i] + identical_mul64(weight, Float64(x[unsafe_offset=i]))
 +        acc[unsafe_offset=i] = fma(weight, Float64(x[unsafe_offset=i]), acc[unsafe_offset=i])  # SABOTAGE 5601
- 
- 
+
+
  def accumulate_cols(

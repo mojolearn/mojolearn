@@ -8,7 +8,7 @@ bernoulli_nb(..., alpha = 1.0, force_alpha = TRUE, binarize = 0.0, fit_prior = T
     class_prior = NULL, device = NULL)
 }
 \arguments{
-\item{alpha}{Additive smoothing, at least 0; a negative alpha, or alpha = 0 with force_alpha=True, is refused (default 1.0).}
+\item{alpha}{Additive smoothing, at least 0: one number, or one a feature, shape (n_features,). With 0 (and force_alpha=True) nothing is smoothed: a value never seen with a class has probability 0, its log is -inf, and a feature a row does not have adds nothing to that row's score. A row no class can explain gets equal probabilities (default 1.0).}
 \item{force_alpha}{When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given (default TRUE).}
 \item{binarize}{Threshold for binarizing X; None means X is already binary (default 0.0).}
 \item{fit_prior}{Learn class priors from the data; when False, use a uniform prior (default TRUE).}

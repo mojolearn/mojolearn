@@ -7,3 +7,6 @@ core/member_label_one.mojo, which explains them: a leaf, so the member's unit co
 comptime MEMBER_LABEL_ONE_WORD = 1
 #: and of a LogisticRegressionCV (lane w999), whose `scoring` is word 2
 comptime MEMBER_LABEL_ONE_WORD_LCV = 3
+#: the word of a fitted LogisticRegressionCV's MEMBER_BLOCK_SCALARS that holds its `scoring`'s code (0: none), which its
+#: `score` runs (core/member_score_labels.mojo `member_final_scorer`)
+comptime MEMBER_LCV_SCORING_SCALAR = 5

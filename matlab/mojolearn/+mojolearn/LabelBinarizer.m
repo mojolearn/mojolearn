@@ -8,7 +8,7 @@ classdef LabelBinarizer < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     neg_label: Value for negative entries (int, default 0).
 %     pos_label: Value for positive entries; must be greater than ``neg_label`` (``ValueError`` otherwise) (int, default 1).
-%     sparse_output: Must be False; True raises ``NotImplementedError`` (bool, default false).
+%     sparse_output: Return `transform` as a sparse CSR matrix (data, indices, indptr, shape) of the ``pos_label`` entries, instead of a dense array. Needs ``neg_label=0`` (``ValueError`` otherwise) (bool, default false).
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): numeric_mode_, classes_, y_type_, sparse_input_
 %

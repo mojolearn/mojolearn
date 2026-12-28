@@ -147,7 +147,7 @@
          "default_estimator": {"name": "LinearRegression", "params": {}},
          "kind_texts": ["TypeError: mojolearn: {estimator} requires a mojolearn estimator; got int", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got float", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got bool", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got str", ""],
          "stage": "fit", "value": "estimator|None",
-         "doc": "The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression()."},
+         "doc": "The regressor fitted on the transformed target, cloned at construction; None uses LinearRegression(). A classifier takes the transformed target's distinct whole numbers for classes, and the ones it answers are transformed back."},
         {"name": "transformer", "type": "estimator", "default": null,
          "kind_texts": ["TypeError: mojolearn: {estimator} requires a mojolearn estimator; got int", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got float", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got bool", "TypeError: mojolearn: {estimator} requires a mojolearn estimator; got str", ""],
          "stage": "fit", "value": "estimator|None",

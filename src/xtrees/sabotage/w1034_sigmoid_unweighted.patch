@@ -1,0 +1,12 @@
+diff --git a/xtrees/trees_calibrated_fit_run.mojo b/xtrees/trees_calibrated_fit_run.mojo
+--- a/xtrees/trees_calibrated_fit_run.mojo
++++ b/xtrees/trees_calibrated_fit_run.mojo
+@@ -583,7 +583,7 @@
+         _ = xt_indicator_codes(glue, codes, yj_at, y64_at, n, cls)
+         if sigmoid:
+             var ab = List[Float64](length=2, fill=0.0)
+-            _ = xt_platt_fit(glue, f, yj_at, Int(ab.unsafe_ptr()), n, weights)
++            _ = xt_platt_fit(glue, f, yj_at, Int(ab.unsafe_ptr()), n, 0)  # SABOTAGE w1034-sigmoid-unweighted: the sigmoid reads no sample_weight
+             res.add_sigmoid(ab[0], ab[1])
+         else:
+             var kx = List[Float64](length=n, fill=0.0)
