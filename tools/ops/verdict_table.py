@@ -104,6 +104,23 @@ failed row, always; every native check with no built library in its key; the dev
 its libraries inside its build step, after its plan: they are decided by their keys). The built-bytes key is kept in
 the table's key cell after `+` (BYTES_SEP), so the table's columns are unchanged.
 
+CARRIED BY WHAT IT OPENED (lane w976a, 2026-12-28). A linked or unit-front check's key holds EVERY library's build key,
+because the units a program opens are chosen at run time and no reading of its imports can name them
+(native_testsuite_cache._check_row EVERY UNIT). So an edit of one unit made every such check run again (round r50: 904
+stale rows; the reviewer's count, 1,022 of 1,050). What a reading cannot say the loader does: the check's run records the
+built libraries its process opened (tools/ops/native_testsuite.sh `opened:`, glibc's LD_DEBUG=files; Linux, the CPU
+column), and the table keeps beside the result the key of exactly those: the rest of the row's key (its program's
+sources and data, flags, compiler) and those libraries' build keys (`opened_key`). A PASSED row whose key moved is carried
+when that key is the same now, in the first plan already, before anything is built.
+  WHY NO STALE PASS CAN BE CARRIED. The process is the same program on the same data. It runs as it did up to its first
+open, so it opens the same first library; that library's build key is the same, so its code is, and it goes on as it did
+to the next open; and so to the end. A library it would open only because another one changed is one it cannot reach,
+because the one that changed would be among those it opened. A check with no record (a first run, macOS, a device column, a
+trace that does not show the program) is decided by its key, as before.
+  THE C RUNNER'S CASES (`adapter c`) are one row over the whole library, and what replays is already the changed units'
+and their callers' cases (check_tiers.py evidence_scope, by the built bytes and the seam reach); the verify rows hold
+their own reach.
+
 THE ACCUMULATION. Every run, of any tier, UPDATES ONLY THE ROWS IT REALLY RAN (`update`): a native check that ran (not
 carried), an adapter that replayed every case (a scoped replay of the affected tier is not the suite; a failure is
 recorded whatever its scope), the verify units its C runner ran. A row whose key is unchanged keeps its verdict, sha
@@ -1284,6 +1301,78 @@ def bytes_keys(specs: dict, record: dict | None) -> dict:
     return out
 
 
+# ---- CARRIED BY WHAT IT OPENED (module note) ---------------------------------------------------------------------------
+
+def libraries_file(keys_path) -> Path:
+    """The file beside a keys file that names every library's build key at that commit (cmd_keys)."""
+    return Path(str(keys_path) + ".libraries.json")
+
+
+def read_libraries(keys_path) -> dict:
+    """{library: its build key} beside KEYS_PATH; {} when there is none (then no row is carried by what it opened)."""
+    try:
+        doc = json.loads(libraries_file(keys_path).read_text())
+    except (OSError, ValueError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def head_line(text: str, word: str) -> str:
+    """The value of the line `WORD <value>` in the head of a result file's TEXT (before its first error), "" when none."""
+    import native_checks_report as ncr
+    head = text.partition(ncr._ERROR_HEADER)[0]
+    return next((ln[len(word):].strip() for ln in head.splitlines() if ln.startswith(word)), "")
+
+
+def opened_key(cell: str, opened: str, libraries: dict) -> str:
+    """The key of a native check's answer by the libraries its process OPENED (the result's OPENED line): the rest of its
+    key (the built-bytes CELL's: its program's sources and data, the flags, the toolchain) and the build keys of those
+    libraries alone. "" when it is not known: no cell, no OPENED line, a library with no key, or a linked check said to
+    have opened nothing. A unit-front check's own program stands in the front's place (units_build_key), so `front` is
+    not one of its libraries."""
+    m = _BYTES_SPEC.match(cell or "")
+    if not m or m.group(1) not in ("*", "*units") or not opened or not libraries:
+        return ""
+    names = set() if opened == "none" else set(opened.split(","))
+    if m.group(1) == "*units":
+        names.discard("front")
+    elif "front" not in names:
+        return ""
+    if not names <= set(libraries):
+        return ""
+    return key_of({"schema": KEY_SCHEMA, "kind": "opened", "set": m.group(1), "rest": m.group(2),
+                   "libraries": {n: libraries[n] for n in sorted(names)}})
+
+
+def opened_same(table: Path, specs: dict, libraries: dict) -> set:
+    """The native rows whose stored result says which libraries its process opened, none of which moved since, its
+    program and data neither: {("native", name)}. One small file read per check, once per plan or update."""
+    out = set()
+    for (kind, name), cell in specs.items():
+        if kind != "native" or not libraries:
+            continue
+        try:
+            text = (Path(table) / "logs" / "native" / f"{name}.txt").read_text(errors="replace")
+        except OSError:
+            continue
+        stored = head_line(text, OPENED_KEY_LINE)
+        if stored and stored == opened_key(cell, head_line(text, OPENED_LINE), libraries):
+            out.add((kind, name))
+    return out
+
+
+def store_opened(table: Path, new: dict, specs: dict, libraries: dict) -> None:
+    """The OPENED_KEY line of each native result this run stored (a passed row of NEW), made of the libraries' keys of
+    the commit it ran at; a result with no OPENED line gets none, and any older line goes."""
+    for (kind, name), row in new.items():
+        path = Path(table) / "logs" / "native" / f"{name}.txt"
+        if kind != "native" or row["verdict"] != "passed" or not path.is_file():
+            continue
+        text = path.read_text(errors="replace")
+        key = opened_key(specs.get((kind, name), ""), head_line(text, OPENED_LINE), libraries)
+        path.write_text(with_head_line(text, OPENED_KEY_LINE, key))
+
+
 # ---- THE DEVICE COLUMNS' keys (module note) --------------------------------------------------------------------------
 
 def device_library_keys(device_build: dict | None, host_build: dict | None) -> tuple[str | None, str | None]:
@@ -1397,7 +1486,7 @@ def fallbacks(notes: dict) -> list[str]:
 
 def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units: bool = False,
          everything: bool = False, smoke: str = "",
-         bytes_now: dict | None = None) -> tuple[dict, list, dict]:
+         bytes_now: dict | None = None, opened=frozenset()) -> tuple[dict, list, dict]:
     """({"native": [...], "adapter": [...], "verify": [units]}, carried rows, {stale, missing, failed, for_verify}) over
     the rows KEYS has, restricted to the NATIVE checks and ADAPTERS given (None: every keyed one) and to the verify units
     when UNITS. A row is carried when its stored key equals its key now and it PASSED (and, for a native check, its
@@ -1417,9 +1506,11 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
     BYTES_NOW (CARRIED BY BUILT BYTES; bytes_keys of the library the job built): a PASSED row whose key moved is
     carried all the same when its stored built-bytes key equals its built-bytes key now (the copy in the carried list
     is marked `by: bytes`; the counts' `by_bytes`). A row with no stored bytes key, or none now, is decided by its key
-    alone."""
+    alone.
+    OPENED (CARRIED BY WHAT IT OPENED; opened_same): the native rows none of whose opened libraries moved: a PASSED one
+    whose key moved is carried too (`by: opened`; the counts' `by_opened`)."""
     run = {"native": [], "adapter": [], "verify": []}
-    carried, stale, missing, failed, for_verify, by_bytes = [], 0, 0, 0, 0, 0
+    carried, stale, missing, failed, for_verify, by_bytes, by_opened = [], 0, 0, 0, 0, 0, 0
     causes = []
     bytes_now = bytes_now or {}
     for (kind, name), key in sorted(keys.items()):
@@ -1438,11 +1529,13 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
         same_key = good and key != NO_KEY and row["key"] == key
         same_bytes = (good and key != NO_KEY and not same_key and bool(row.get(BYTES_FIELD))
                       and bytes_now.get((kind, name)) == row[BYTES_FIELD])
-        usable = ((same_key or same_bytes)
+        same_opened = good and key != NO_KEY and not same_key and not same_bytes and (kind, name) in opened
+        usable = ((same_key or same_bytes or same_opened)
                   and (kind != "native" or (table / "logs" / "native" / f"{name}.txt").is_file()))
         if usable and not everything:
-            carried.append(dict(row, by="bytes") if same_bytes else row)
+            carried.append(dict(row, by="bytes" if same_bytes else "opened") if same_bytes or same_opened else row)
             by_bytes += 1 if same_bytes else 0
+            by_opened += 1 if same_opened else 0
             continue
         # (lane w679: each row run with its cause, run.tsv, for the plan before a box is rented and the job's summary)
         if row is None or key == NO_KEY:
@@ -1453,7 +1546,7 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
             causes.append((kind, name, "failed before: a failed row always runs again (at %s)" % row["ran_sha"][:10]))
         else:
             stale += 1
-            causes.append((kind, name, "every row (--all)" if everything and (same_key or same_bytes) else
+            causes.append((kind, name, "every row (--all)" if everything and (same_key or same_bytes or same_opened) else
                            "stale: its key moved since its last run at %s%s" % (
                                row["ran_sha"][:10], "" if not row.get(BYTES_FIELD) or (kind, name) not in bytes_now
                                else ", and its built library's bytes are not the ones it passed on")))
@@ -1474,7 +1567,7 @@ def plan(keys: dict, rows: dict, table: Path, native=None, adapters=None, units:
         causes.append(("adapter", "c", "for the verify lanes: the C runner runs them"))
     run["adapter"].sort(key=lambda a: CT.ADAPTERS.index(a) if a in CT.ADAPTERS else len(CT.ADAPTERS))
     return run, carried, {"stale": stale, "missing": missing, "failed": failed, "for_verify": for_verify,
-                          "by_bytes": by_bytes, "causes": causes}
+                          "by_bytes": by_bytes, "by_opened": by_opened, "causes": causes}
 
 
 def reused_result(text: str, row: dict) -> str:
@@ -1523,7 +1616,7 @@ def cmd_plan(a) -> int:
         import built_bytes
         now = bytes_keys(read_specs(Path(a.keys)), built_bytes.read_record(built))
     run, carried, counts = plan(keys, rows, table, native, adapters, a.units == "all", a.all, smoke=smoke_of(notes),
-                                bytes_now=now)
+                                bytes_now=now, opened=opened_same(table, read_specs(Path(a.keys)), read_libraries(a.keys)))
     if a.results:
         results = Path(a.results)
         results.mkdir(parents=True, exist_ok=True)
@@ -1538,7 +1631,8 @@ def cmd_plan(a) -> int:
     (out / "run.tsv").write_text("".join(f"{k}\t{n}\t{why}\n" for k, n, why in counts["causes"]))
     (out / "carried.txt").write_text("".join(
         f"CARRIED {r['kind']} {r['name']} {r['verdict']} at {r['ran_sha'][:10]}"
-        + (" by the built library's bytes (its key moved)" if r.get("by") == "bytes" else "") + "\n" for r in carried))
+        + {"bytes": " by the built library's bytes (its key moved)",
+           "opened": " by the libraries it opened (none of them moved)"}.get(r.get("by"), "") + "\n" for r in carried))
     n_run = sum(len(v) for v in run.values())
     cores = a.cores or os.cpu_count() or 1
     falls = fallbacks(notes)
@@ -1552,6 +1646,8 @@ def cmd_plan(a) -> int:
              f"units {','.join(run['verify']) or 'none'}"
              + (f" (the verify smoke, unit {smoke_of(notes)}; the per-unit verify is the release's)"
                 if SMOKE in keys else ""),
+             *([f"EVIDENCE opened: {counts['by_opened']} of the carried rows are native checks none of whose opened "
+                "libraries moved (another library of the build did)"] if counts["by_opened"] else []),
              f"EVIDENCE tree-hash fallbacks: {len(falls)}" + (f" ({'; '.join(falls[:5])})" if falls else ""),
              *([f"EVIDENCE built bytes: {counts['by_bytes']} of the carried rows are carried by the built library's "
                 f"bytes (their key moved, the bytes they last passed against did not); {len(now)} rows have a bytes "
@@ -1579,6 +1675,9 @@ def _copy_log(src: Path | None, table: Path, rel: str) -> str:
 
 #: the line the table's copy of a native result carries: the sha256 of the check's own file when it ran (CASE COUNTS)
 OWN_LINE = "own_sha256:"
+#: CARRIED BY WHAT IT OPENED: the libraries the check's process opened (written by native_checks_report.py result), and
+#: the key made of them when the table took the result (store_opened). OPENED_LINE is no prefix of the other
+OPENED_LINE, OPENED_KEY_LINE = "opened:", "opened_key:"
 
 
 def executed_cases(result: dict | None) -> int | None:
@@ -1603,9 +1702,14 @@ def own_sha(text: str) -> str:
 
 def with_own(text: str, sha: str) -> str:
     """A result's text with its OWN_LINE (after `check:`), the old one dropped."""
-    lines = [ln for ln in text.splitlines() if not ln.startswith(OWN_LINE)]
+    return with_head_line(text, OWN_LINE, sha)
+
+
+def with_head_line(text: str, word: str, value: str) -> str:
+    """A result's text with the line `WORD VALUE` after its `check:` line, the old one dropped ("": dropped only)."""
+    lines = [ln for ln in text.splitlines() if not ln.startswith(word)]
     at = 1 if lines and lines[0].startswith("check:") else 0
-    return "\n".join(lines[:at] + ([f"{OWN_LINE} {sha}"] if sha else []) + lines[at:]) + "\n"
+    return "\n".join(lines[:at] + ([f"{word} {value}"] if value else []) + lines[at:]) + "\n"
 
 
 def ran_rows(keys: dict, run: Path, table: Path, sha: str, job: str, units: str, repo: Path | None = None,
@@ -1786,7 +1890,8 @@ def prune_logs(table: Path, rows: dict) -> None:
 def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = "none",
            repo: Path | None = None, smoke: str = "", native_dir: Path | None = None, head: dict | None = None,
            date: str | None = None, own_of=None, bytes_now: dict | None = None,
-           counts: dict | None = None, bytes_record: dict | None = None) -> tuple[int, int]:
+           counts: dict | None = None, bytes_record: dict | None = None, specs: dict | None = None,
+           libraries: dict | None = None) -> tuple[int, int]:
     """Merge the rows RUN really ran into TABLE (every other row kept as it is); the logs no row names any more are
     deleted. (rows updated, rows in the table). REPO: the checkout the run is of (ran_rows CASE COUNTS). SMOKE: the
     verify smoke's unit (smoke_of the keys file's notes; ran_rows). NATIVE_DIR, DATE, OWN_OF: ran_rows'. HEAD: more
@@ -1796,25 +1901,36 @@ def update(table: Path, keys: dict, run: Path, sha: str, job: str, units: str = 
     key moved and whose stored built-bytes key equals its key in BYTES_NOW, is KEPT: its key becomes this commit's (its
     verdict, sha, date, job and log stay those of its last real run), so the next plan carries it by its key and the
     writer of the repository copy finds it of the commit's key. COUNTS, when a dict, gets `kept_by_bytes`. BYTES_RECORD
-    (the built-bytes record BYTES_NOW was made of): THE LIBRARY BYTES beside the table (write_library_bytes)."""
+    (the built-bytes record BYTES_NOW was made of): THE LIBRARY BYTES beside the table (write_library_bytes).
+    SPECS, LIBRARIES (CARRIED BY WHAT IT OPENED; read_specs, read_libraries of the keys file): each stored result of this
+    run takes its key by what it opened, and a row that did not run and is carried by it is kept as above (COUNTS'
+    `kept_by_opened`, when there is one)."""
     table = Path(table)
     _, rows = read_table(table)
     new = ran_rows(keys, run, table, sha, job, units, repo, smoke, native_dir, date, own_of)
+    store_opened(table, new, specs or {}, libraries or {})
+    opened = opened_same(table, specs or {}, libraries or {})
     bytes_now = bytes_now or {}
     for k, row in new.items():
         if bytes_now.get(k):
             row[BYTES_FIELD] = bytes_now[k]
     rows.update(new)
-    kept = 0
+    kept = by_opened = 0
     for k, key in keys.items():
         row = rows.get(k)
-        if (k in new or row is None or key == NO_KEY or row["verdict"] != "passed" or row["key"] == key
-                or not row.get(BYTES_FIELD) or bytes_now.get(k) != row[BYTES_FIELD]):
+        if k in new or row is None or key == NO_KEY or row["verdict"] != "passed" or row["key"] == key:
+            continue
+        if row.get(BYTES_FIELD) and bytes_now.get(k) == row[BYTES_FIELD]:
+            kept += 1
+        elif k in opened:
+            by_opened += 1
+        else:
             continue
         row["key"] = key
-        kept += 1
     if counts is not None:
         counts["kept_by_bytes"] = kept
+        if by_opened:
+            counts["kept_by_opened"] = by_opened
     write_table(table, rows, sha=sha, job=job, **(head or {}))
     prune_logs(table, rows)
     write_library_bytes(table, new, bytes_record, bytes_now, repo)
@@ -1898,10 +2014,13 @@ def cmd_update(a) -> int:
     n, total = update(Path(a.table), keys, Path(a.run), a.sha, a.job, a.units, Path(a.repo).resolve(),
                       smoke_of(notes), Path(a.native_dir) if a.native_dir else None,
                       device_head(a.column, a.gpu, a.driver), bytes_now=now, counts=counts,
-                      bytes_record=record if a.column == "cpu" else None)
+                      bytes_record=record if a.column == "cpu" else None,
+                      specs=read_specs(Path(a.keys)), libraries=read_libraries(a.keys))
     print(f"verdict_table update: {n} rows really ran at {a.sha[:10]} ({a.job}); {total} rows in {a.table}"
           + (f"; {counts.get('kept_by_bytes', 0)} rows kept by the built library's bytes (their key brought to this "
-             f"commit's, their last real run unchanged)" if now else ""))
+             f"commit's, their last real run unchanged)" if now else "")
+          + (f"; {counts['kept_by_opened']} native rows kept by the libraries they opened"
+             if counts.get("kept_by_opened") else ""))
     return 0
 
 
@@ -3122,6 +3241,10 @@ def cmd_keys(a) -> int:
         rows = compute_keys(repo, a.sha, names, a.flags.split(), a.timeout, adapters, units, build=build,
                             check_tree=tree, reach=reach, tier=a.tier, specs=specs)
     write_keys(Path(a.out), a.sha, a.tier, rows, specs=specs)
+    # CARRIED BY WHAT IT OPENED: the libraries' own keys beside the rows'; without build keys none, so none is carried so
+    libraries_file(a.out).unlink(missing_ok=True)
+    if build:
+        libraries_file(a.out).write_text(json.dumps(build, sort_keys=True, indent=1) + "\n")
     falls = [r for r in rows if r[3].startswith("tree-hash fallback")]
     smoke = next((r[3] for r in rows if (r[0], r[1]) == SMOKE), "")
     print(f"verdict_table keys at {a.sha[:10]}: {len(rows)} rows ({sum(r[0] == 'native' for r in rows)} native, "
