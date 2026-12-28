@@ -251,8 +251,6 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
     var median = r.int()
     var arms = r.int()
     var out_cross = r.int()
-    var weighted = w_addr != 0
-    var treatments = arms - 1
     var each = 1 if arms == 2 else arms  # the propensity model's decisions a row (causal/nuisance.mojo `propensity_rows`)
     var vectors = dr_vectors(arms)
     var lens = _lens(ctx, n)
@@ -265,7 +263,6 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
     var par = _up(ctx, Int(par_host.unsafe_ptr()), 2, 0)
     var fold_rows = (each + arms) * n  # one fold's decisions: the propensity's, then n an arm
     var scores = ctx.enqueue_create_buffer[DType.float32](k * fold_rows)
-    var cols = ctx.enqueue_create_buffer[DType.uint64](3 * treatments * n)  # each treatment's phi, ATT terms and 1(T = j)
     var table = ctx.enqueue_create_buffer[DType.uint64](iterations * vectors * n)  # each iteration's THE TABLE
     for m in range(iterations):  # driver-loop: over the iterations
         for f in range(k):  # driver-loop: over the folds
@@ -282,6 +279,26 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
                                                        _dp(par), at, grid_dim=cf_grid(n), block_dim=CF_TPB)
         ctx.enqueue_function[k_dr_arms](_dp(y), _dp(t), Int32(n), Int32(arms), at, grid_dim=cf_grid(n), block_dim=CF_TPB)
         # (the next iteration's decisions go into `scores` after both: one stream, in order)
+    dr_answers(ctx, table, t, lens, n, arms, iterations, median, w_addr, out_e, out_m0, out_m1, out_phi, out_st, out_cross)
+    _ = len(par_host)
+    _ = lens^
+    _ = x^
+    _ = y^
+    _ = t^
+    _ = folds_u^
+    _ = par^
+    _ = scores^
+    _ = table^
+
+
+def dr_answers(ctx: DeviceContext, mut table: DeviceBuffer[DType.uint64], mut t: DeviceBuffer[DType.uint64],
+               mut lens: DeviceBuffer[DType.int64], n: Int, arms: Int, iterations: Int, median: Int, w_addr: Int, out_e: Int,
+               out_m0: Int, out_m1: Int, out_phi: Int, out_st: Int, out_cross: Int) raises:
+    """THE ESTIMATE from each iteration's whole TABLE (causal/dr.mojo `dr_from_table`), into the host words `op_dr` names. The
+    table and `t` may still be being written: one stream, in order; waits."""
+    var weighted = w_addr != 0
+    var treatments = arms - 1
+    var cols = ctx.enqueue_create_buffer[DType.uint64](3 * treatments * n)  # each treatment's phi, ATT terms and 1(T = j)
     ctx.enqueue_function[k_dr_combine](_dp(t), _dp(table), Int32(n), Int32(arms), Int32(iterations), Int32(median), _dp(cols),
                                        grid_dim=cf_grid(n), block_dim=CF_TPB)
     var st = ctx.enqueue_create_buffer[DType.uint64](treatments * DRS_COUNT)
@@ -320,15 +337,6 @@ def op_dr(ctx: DeviceContext, mut r: WordReader) raises:
     for j in range(treatments):  # driver-loop: over the treatments' answers
         _down(ctx, cols, 3 * n * j, n, out_phi + 8 * n * j)
     _down(ctx, st, 0, treatments * DRS_COUNT, out_st)
-    _ = len(par_host)
-    _ = lens^
-    _ = x^
-    _ = y^
-    _ = t^
-    _ = folds_u^
-    _ = par^
-    _ = scores^
-    _ = table^
     _ = cols^
     _ = weighed^
     _ = wt^
