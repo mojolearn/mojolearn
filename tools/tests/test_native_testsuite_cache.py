@@ -121,6 +121,23 @@ def test_a_comment_compiles_and_runs_nothing_again_and_every_other_edit_does(tmp
     assert all(rows()[n] != before_checks[n] for n in before_checks)
 
 
+def test_a_check_that_calls_the_verify_is_keyed_by_the_verifys_index(tmp_path):
+    """audit w984a: the library reads the index at run time, so the check's key holds it; no other check's does, and the
+    adapter's modules, which hold every function's name, bring it to nobody."""
+    index = cache.DataIndex(tmp_path, [cache.VERIFY_INDEX, "bench/x.json"])
+
+    def names(rel, text):
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return index.named([path])
+    call = 'def f():\n    _ = answer(String("verification.lanes"))\n'
+    assert names("tests/native/calls_check.mojo", call) == {cache.VERIFY_INDEX}
+    assert names("tree/checks/native_tests/runs_check.mojo", "from core.verify_run import run\n") == {cache.VERIFY_INDEX}
+    assert names("src/mojo_api/functions_generated.mojo", call) == set()
+    assert names("tests/native/other_check.mojo", 'def f():\n    _ = answer(String("metrics.r2_score"))\n') == set()
+
+
 def test_the_digests_are_the_library_keys_own(tmp_path):
     """One reading of a Mojo file for every key: core_reach.file_digests of the staged tree says the same word."""
     import core_reach

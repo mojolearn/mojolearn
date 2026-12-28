@@ -1313,7 +1313,10 @@ def test_a_front_program_that_opens_the_units_runs_from_its_run_directory(tmp_pa
 
 def test_the_run_says_which_built_libraries_the_loader_opened(tmp_path):
     # lane w976a (verdict_table.py CARRIED BY WHAT IT OPENED): glibc's LD_DEBUG=files output, one file per process
-    body = _shell_functions("tools/ops/native_testsuite.sh", "opened_libraries")
+    body = _shell_functions("tools/ops/opened_lib.sh", "opened_libraries")
+    for script in ("native_testsuite.sh", "capi_smoke.sh"):                  # one reading for a check and a verify unit
+        text = (ROOT / "tools/ops" / script).read_text()
+        assert "opened_lib.sh" in text and "\nopened_libraries() {" not in text
     prefix = tmp_path / "c1.log.opened"
 
     def opened(program="group_trees_0", own=""):
@@ -1813,11 +1816,15 @@ def test_a_skipped_forms_adapter_is_red_on_a_box(tmp_path):
 def test_the_box_job_installs_the_test_environment_once_and_sets_its_cap_from_the_plan():
     job = (ROOT / "tools/ops/cpu_box_checks_job.sh").read_text()
     code = "\n".join(ln for ln in job.splitlines() if not ln.lstrip().startswith("#"))
-    # one install before any unit; the tools unit installs nothing (the forms unit left the box: lane w131-tools-off-box)
+    # one installer, the one unit that uses it, beside the compiles (audit w984a: installed before every unit it kept 32
+    # cores idle for four minutes of round r51); a failed install ends that unit NOT RUN
     assert code.count("pixi install --locked -e test") == 1
-    assert code.index("pixi install --locked -e test") < code.index("sched_loop")
-    assert 'echo "$TEST_ENV_RED" > "$RES/notrun/tools"' in code
-    assert 'if [ "$DO_TOOLS" = 1 ] || [ -n "$ADAPTERS_SEL" ]; then' in code
+    tools = code[code.index("\n        tools)\n"):code.index('*) echo "unknown unit $name"')]
+    assert "pixi install --locked -e test" in tools and '> "$2/notrun/tools"' in tools
+    # no step before the first unit waits on what the keys do not need: the fast selection runs beside them
+    assert (code.index("    fast_select & ") < code.index("python3 tools/ops/verdict_table.py keys")
+            < code.index('wait "$FAST_SELECT_PID"') < code.index("sched_loop\n"))
+    assert code.count("check_tiers.py fast --out") == 1
     # main and release write their own cap from the plan's EVIDENCE seconds into the queue's job dir
     assert 'echo "$need" > "$GQ_JOB_DIR/cap_min"' in code and "EVIDENCE seconds" in code
     q = (ROOT / "tools/gpu_queue_box.sh").read_text()

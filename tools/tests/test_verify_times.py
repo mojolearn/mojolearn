@@ -216,6 +216,17 @@ def test_the_cpu_write_puts_the_verify_rows_times_beside_verdicts(tmp_path, caps
     assert vt.write_verify_times(tmp_path / "empty", {}) == ""
 
 
+def test_a_one_unit_answer_gives_the_whole_runs_lines(tmp_path, capsys):
+    # audit w984a: tools/ops/capi_smoke.sh MOJOLEARN_VERIFY_EACH; the answer's "report" is the evidence document
+    good, bad = tmp_path / "a.json", tmp_path / "b.json"
+    good.write_text(json.dumps({"lines": [], "exit": 0, "report": _doc([_cell("KMeans", 2_000_000)])}))
+    bad.write_text("{")
+    assert VT.lane_lines(good.read_text()) == [_log_line("KMeans", 2.0)]
+    assert VT.main(["--lane-lines", str(good)]) == 0
+    assert VT.rows_from_log(capsys.readouterr().out, {}) == [("KMeans", "-", 0.002, "matched")]
+    assert VT.main(["--lane-lines", str(good), str(bad)]) == 1 and "b.json was not read" in capsys.readouterr().out
+
+
 def test_the_release_record_derives_each_columns_times_file(tmp_path):
     vt = _load("verdict_table")
     doc = tmp_path / "metal" / "core-verify.json"

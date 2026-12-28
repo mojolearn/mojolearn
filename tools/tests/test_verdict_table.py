@@ -1369,13 +1369,94 @@ def test_the_merge_gate_is_main_plus_the_evidence_write():
     # the C runner replays every case in the merge gate, and the strict verify stays the release's
     tiers = (ROOT / "tools/ops/check_tiers.py").read_text()
     assert 'a.tier in ("release", "main") or not a.since' in tiers
-    # audit w99a-verify-release-only (THE RELEASE'S VERIFY SCOPE): the C runner refuses the strict word with a unit list
-    # or `none` (smoke_verify.h smoke_verify), so the release passes it only with every lane, and with no lane none
-    assert 'none) VERIFY_UNITS=none; VERIFY_STRICT=""' in job and "*) VERIFY_UNITS=all; VERIFY_STRICT=1" in job
-    assert 'VERIFY_UNITS=${PLAN_UNITS:-none}; VERIFY_STRICT=""' in job
+    # audit w984a (THE RELEASE'S VERIFY SCOPE): the stale units' lanes run strictly, a unit a process; the whole run beside
+    # them when every unit is stale; none with the strict word gone when every row is carried
+    assert 'none) VERIFY_UNITS=none; VERIFY_STRICT=""' in job
+    assert 'all|"$every") VERIFY_UNITS=all; VERIFY_STRICT=1; VERIFY_ROWS=all' in job
+    assert "*) VERIFY_UNITS=none; VERIFY_STRICT=1; VERIFY_EACH=$stale; VERIFY_ROWS=$stale" in job
+    assert 'cmd=(env MOJOLEARN_VERIFY_EACH="$VERIFY_EACH" bash -c' in job and '--units "${VERIFY_ROWS:-none}"' in job
+    assert 'VERIFY_UNITS=${PLAN_UNITS:-none}; VERIFY_STRICT=""; VERIFY_ROWS=$VERIFY_UNITS' in job
     assert '"$VERIFY_STRICT" "$CASE_UNITS" "${SCHED_UNIT_JOBS:-1}" "$TABLE/library-bytes.json") ;;' in job and '"$([ "$TIER" = release ] && echo 1)"' not in job
     smoke_h = (ROOT / "src/capi/tests/smoke_verify.h").read_text()
-    assert 'CHECK(!verify_strict(), "MOJOLEARN_VERIFY_STRICT=1 with MOJOLEARN_VERIFY_UNITS=%s' in smoke_h
+    assert ('CHECK(!verify_strict() || !strcmp(units, "none"), "MOJOLEARN_VERIFY_STRICT=1 with MOJOLEARN_VERIFY_UNITS=%s'
+            in smoke_h)
+
+
+def _unit_lines(unit, matched=4, differ=0, refused=0, wrong=0, opened=None):
+    return (f"capi_smoke: verify units {unit}: exit 0, {matched} matched, {differ} differ, 0 owed, {refused} refused, "
+            f"0 unstable\ncapi_smoke: verify units {unit} answers: 1 correct, {wrong} wrong\n"
+            + (f"capi_smoke: verify unit {unit} opened {opened}\n" if opened else ""))
+
+
+def test_a_verify_unit_goes_stale_only_with_a_library_its_lanes_opened(tmp_path):
+    """audit w984a (CARRIED BY WHAT IT OPENED, A VERIFY UNIT): the release's processes of one unit each say which built
+    libraries they opened; a passed row whose key moved with another library is carried, one whose opened library, runner,
+    references or tables moved runs, and so does a row with no such record."""
+    libs = {"front": "f1", "cluster": "c1", "linear": "l1", "trees": "t1"}
+    units = ("cluster", "linear", "trees")
+    rest = {u: ch * 64 for u, ch in zip(units, "abc")}
+    # every unit can reach every other: the cell names all of them, and the key moves with any
+    specs = {("verify", f"cpu/{u}"): VT.bytes_spec(["front", *units], rest[u]) for u in units}
+    keys = {("verify", f"cpu/{u}"): "K1" for u in units} | {("adapter", "c"): "KC"}
+    text = (_unit_lines("cluster", opened="cluster,front") + _unit_lines("linear", opened="cluster,front,linear")
+            + _unit_lines("trees"))
+    table = tmp_path / "table"
+    run = _run(tmp_path / "run", {"c": "green (40s; cases all)"}, {}, text)
+    VT.update(table, keys, run, OLD, "job1", "cluster,linear,trees", specs=specs, libraries=libs)
+    _, rows = VT.read_table(table)
+    assert all(rows[k]["verdict"] == "passed" for k in specs)
+    assert rows[("verify", "cpu/cluster")]["detail"].startswith("opened_key ")
+    assert "opened_key" not in rows[("verify", "cpu/trees")]["detail"]           # its process left no trace
+
+    def runs(libraries, cells=specs, keyed="K2"):
+        now = {k: keyed for k in specs}
+        got = VT.plan(now, rows, table, adapters=set(), units=True, opened=VT.opened_same(table, cells, libraries))
+        return got[0]["verify"]
+    assert runs(libs, keyed="K1") == []
+    assert runs(dict(libs, trees="t2")) == ["trees"]                              # was: all three
+    assert runs(dict(libs, linear="l2")) == ["linear", "trees"]
+    assert runs(dict(libs, cluster="c2")) == runs(dict(libs, front="f2")) == ["cluster", "linear", "trees"]
+    moved = {**specs, ("verify", "cpu/cluster"): VT.bytes_spec(["front", *units], "d" * 64)}
+    assert runs(dict(libs, trees="t2"), moved) == ["cluster", "trees"]            # its references, table or runner
+    # the reach itself moving (another unit's seams) is no reason
+    narrow = {**specs, ("verify", "cpu/cluster"): VT.bytes_spec(["front", "cluster"], rest["cluster"])}
+    assert runs(dict(libs, trees="t2"), narrow) == ["trees"]
+    assert runs({}) == list(units)                                                # no library keys: nothing is known
+    # an update keeps the carried rows at the commit's key, their record with them; another reading of a trace carries none
+    counts = {}
+    ran = _run(tmp_path / "run2", {"c": "green (40s; cases all)"}, {}, _unit_lines("trees", opened="front,trees"))
+    now = {k: "K2" for k in keys}
+    VT.update(table, now, ran, SHA, "job2", "trees", specs=specs, libraries=dict(libs, trees="t2"), counts=counts)
+    _, rows = VT.read_table(table)
+    assert counts["kept_by_opened"] == 2 and {rows[k]["key"] for k in specs} == {"K2"}
+    assert (rows[("verify", "cpu/cluster")]["ran_sha"], rows[("verify", "cpu/trees")]["ran_sha"]) == (OLD, SHA)
+    assert runs(dict(libs, trees="t3"), keyed="K3") == ["trees"]
+    form, VT.OPENED_FORM = VT.OPENED_FORM, "v0"
+    try:
+        assert runs(dict(libs, trees="t2"), keyed="K3") == list(units)
+    finally:
+        VT.OPENED_FORM = form
+
+
+def test_each_units_own_process_gives_its_row_its_own_verdict(tmp_path, monkeypatch):
+    keys = {("verify", f"cpu/{u}"): "K" for u in ("cluster", "linear", "stack", "trees")} | {("adapter", "c"): "KC"}
+    monkeypatch.setattr(VT, "unit_names", lambda repo: ["cluster", "linear", "stack", "trees"])
+    monkeypatch.setattr(VT, "lane_counts", lambda repo, units: {"cluster": 4, "linear": 4, "trees": 4})
+
+    def verdicts(tag, text, units="cluster,linear,stack,trees"):
+        run = _run(tmp_path / tag, {"c": "red (rc 1)"}, {}, text)
+        VT.update(tmp_path / f"t-{tag}", keys, run, SHA, tag, units, repo=tmp_path)
+        rows = VT.read_table(tmp_path / f"t-{tag}")[1]
+        return {n.split("/")[1]: r["verdict"] for (k, n), r in rows.items() if k == "verify"}
+    # a differing lane, a wrong answer, a unit with no lane of its own, a process that left no line
+    got = verdicts("a", _unit_lines("cluster", differ=1) + _unit_lines("linear") + _unit_lines("stack", matched=0))
+    assert got == {"cluster": "failed", "linear": "passed", "stack": "passed", "trees": "failed"}
+    assert verdicts("b", _unit_lines("cluster", wrong=1), "cluster") == {"cluster": "failed"}
+    assert verdicts("c", _unit_lines("trees", matched=0), "trees") == {"trees": "failed"}      # it holds lanes: none ran
+    # beside the whole run (every unit stale) a unit's own failure is its row's
+    whole = "capi_smoke: verify 4 lanes: 4 matched, 0 differ, 0 owed, 0 refused, 0 not on this column\n" + ANSWERS
+    got = verdicts("d", whole + _unit_lines("cluster", refused=1) + _unit_lines("linear"), "all")
+    assert got == {"cluster": "failed", "linear": "passed", "stack": "passed", "trees": "passed"}
 
 
 def test_a_check_no_runner_plans_is_listed_under_the_table_never_a_row(tmp_path):
