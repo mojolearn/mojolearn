@@ -202,6 +202,18 @@ diff --git a/autograd/nn_scatter_ops.mojo b/autograd/nn_scatter_ops.mojo
          return
      var acc = ftz(a.p4.unsafe_load(t))
      if kind == SCT_ND_MUL:
+diff --git a/autograd/nms_ops.mojo b/autograd/nms_ops.mojo
+--- a/autograd/nms_ops.mojo
++++ b/autograd/nms_ops.mojo
+@@ -205,7 +205,7 @@
+             var row = Int(a.p2.unsafe_load(line)) + s
+             _nms_st_out[FLOAT](a.p3, row * 3, line // a.i1)
+             _nms_st_out[FLOAT](a.p3, row * 3 + 1, line - (line // a.i1) * a.i1)
+-            _nms_st_out[FLOAT](a.p3, row * 3 + 2, _nms_ld_i(a.p0, t))
++            _nms_st_out[FLOAT](a.p3, row * 3 + 2, _nms_ld_i(a.p0, t) + 1)  # SABOTAGE w1076-cell-bodies: the box after the kept one
+     if t >= total:
+         _nms_st_out[FLOAT](a.p3, t * 3, -1)
+         _nms_st_out[FLOAT](a.p3, t * 3 + 1, -1)
 diff --git a/autograd/embedding_ops.mojo b/autograd/embedding_ops.mojo
 --- a/autograd/embedding_ops.mojo
 +++ b/autograd/embedding_ops.mojo

@@ -168,6 +168,15 @@ diff --git a/autograd/session_member.mojo b/autograd/session_member.mojo
          sink.put_int(3, "step", r.counters[3])
          return
      if query == _SOP_OPTIMIZER:
+@@ -1744,7 +1744,7 @@
+             _in_reference_order(asked.order, leading, outs, names, classes)
+         sink.put_ids("outputs", outs)
+         sink.put_field(field_text("names", names))
+-        sink.put_int(2, "leading", leading)
++        sink.put_int(2, "leading", leading + 1)  # SABOTAGE w1076-training-bodies: one tensor too many to unpack
+         sink.put_field(field_text("classes", classes))
+         sink.put_int(4, "state", now)
+         # the function's own warnings are this call's (the RESULT's reserved fields, as a function call answers them):
 diff --git a/autograd/session_parts.mojo b/autograd/session_parts.mojo
 --- a/autograd/session_parts.mojo
 +++ b/autograd/session_parts.mojo
