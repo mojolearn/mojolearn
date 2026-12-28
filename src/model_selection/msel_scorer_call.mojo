@@ -30,8 +30,8 @@ labels= are the codes of their texts. Texts beside numbers are refused in scikit
 
 NOT SERVED (refused in words, never different): average=None of more than one label (a per-label array is no scorer value
 of the search's form).
-The metric's warnings (the notices a search raises at PACK) have no channel on a function's answer: they are not
-reported here.
+THE METRIC'S WARNINGS (the notices a search raises at PACK) are handed to the caller (`mut notices`), who puts them on
+its RESULT (`msel_scorer_notices`).
 
 CARE: once per call: one resolution (a table of 55 rows), the estimator's one call (its own kernels), the float32
 words of y, the weights and the response written across the host's workers, the metric's program. No state. A search
@@ -50,6 +50,8 @@ from core.device_lent import lent_home  # lane w911: an X lent on the device
 from core.member_abi import MEMBER_DEVICE_X_QUERY
 from core.member_device_io import MemberLent, member_device_x, member_handoff_route
 from core.result_store import ResultArray
+from core.result_array import result_notices_append
+from core.member_notice_text import member_notice_texts
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.device_route import DEVICE_CPU
@@ -228,13 +230,37 @@ def msel_scorer_answer_lent(prepared: MselScorerPrepared, x: Int, n: Int, d: Int
     _ = len(home)
 
 
+def msel_scorer_notices(mut fields: List[ResultArray], words: List[Float64]) raises:
+    """The metric's warnings on a RESULT, each different one once (a warning said of every block of a table is one
+    warning, as Python's default filter shows it). Nothing for no words. Once per call."""
+    if len(words) == 0:
+        return
+    var once = List[Float64]()
+    for i in range(0, len(words), 3):  # small-loop(the notices: their code and two values)
+        var seen = False
+        for j in range(0, len(once), 3):  # small-loop(the different notices)
+            seen = seen or (once[j] == words[i] and once[j + 1] == words[i + 1] and once[j + 2] == words[i + 2])
+        if not seen:
+            for k in range(3):  # small-loop(one notice's words)
+                once.append(words[i + k])
+    var found = member_notice_texts(once)
+    result_notices_append(fields, found.texts, found.categories)
+
+
 def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: Int, d: Int, y: Int, y_cols: Int,
-                         weights: Int, x_there: Bool = False, y_text: Bool = False) raises -> Float64:
+                         weights: Int, x_there: Bool = False) raises -> Float64:
+    """`msel_scorer_call_run` for an entry whose answer is a number alone: the metric's warnings end here."""
+    var notices = List[Float64]()
+    return msel_scorer_call_run(scorer, name, estimator, x, n, d, y, y_cols, weights, x_there, False, notices)
+
+
+def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: Int, d: Int, y: Int, y_cols: Int,
+                         weights: Int, x_there: Bool, y_text: Bool, mut notices: List[Float64]) raises -> Float64:
     """`scorer(estimator, X, y, sample_weight)` (module note): the signed score. `scorer` a make_scorer handle (0: the
     scorer `name`), `estimator` a fitted estimator's handle, X `n` x `d` float32 words at `x`, y `n` x `y_cols`
     float32 words at `y` (y_cols 1: a 1-D y), `weights` n float32 sample weights (0: none). Every address is the
     caller's, borrowed until return; `x_there`: X lies in device memory (`msel_scorer_answer_lent`); `y_text`: y is `n`
-    texts, each and its NUL, one after the other. Once per
+    texts, each and its NUL, one after the other; the metric's warnings are appended to `notices`. Once per
     call: the scorer resolved (`msel_scorer_prepare`), the estimator's one call (`msel_scorer_answer`), the metric (`msel_scorer_value_of`)."""
     var texts = MselTextLabels()
     if y_text:
@@ -253,7 +279,7 @@ def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: I
     var coded = len(codes) > 0
     var value = msel_scorer_value_of(prepared, Int(codes.unsafe_ptr()) if coded else Int(answer.data.unsafe_ptr()),
                                      MEMBER_I32 if coded else answer.dtype, n, 1 if coded else max(answer.cols, 1),
-                                     Int(prepared.texts.codes.unsafe_ptr()) if y_text else y)
+                                     Int(prepared.texts.codes.unsafe_ptr()) if y_text else y, notices)
     _ = len(codes)  # read through their addresses above
     _ = len(prepared.texts.codes)
     _ = len(kept)  # the response's bytes were read through their address
@@ -518,31 +544,31 @@ def _other_value(prepared: MselScorerPrepared, row: MselScorer, y: Int, response
 
 
 def msel_scorer_value_of(prepared: MselScorerPrepared, answer_at: Int, answer_dtype_in: Int, n: Int, cols: Int,
-                         y: Int) raises -> Float64:
+                         y: Int, mut notices: List[Float64]) raises -> Float64:
     """THE METRIC (`msel_scorer_call_run`'s third step) over one side: the response's `n` x
     `cols` words at `answer_at` (of `answer_dtype_in`, as the estimator answered them) against y (n float32 words at
     `y`), signed by the row. Text labels: `y` holds the n int32 class codes of `prepared.texts`, a predict's answer those of
-    `msel_scorer_predicted`. Once per side (permutation_importance: once per block)."""
+    `msel_scorer_predicted`. The metric's warnings are appended to `notices`. Once per side (permutation_importance: once per block)."""
     var row = prepared.row
     if row.sel_n > 0:
         row.sel_at = Int(prepared.selected.unsafe_ptr())
     if len(prepared.texts.fitted) > 0:
-        return _text_side(prepared, row, answer_at, answer_dtype_in, n, cols, y)
+        return _text_side(prepared, row, answer_at, answer_dtype_in, n, cols, y, notices)
     if prepared.texts.given():
         # (a clustering metric over an estimator that knows no text: the classes' numbers are y's partition)
         var partition = List[Float32](length=max(n, 1), fill=0.0)
         member_convert(y, MEMBER_I32, 1, Int(partition.unsafe_ptr()), MEMBER_F32, n, 1, False)
-        var scored = _number_side(prepared, row, answer_at, answer_dtype_in, n, cols, Int(partition.unsafe_ptr()))
+        var scored = _number_side(prepared, row, answer_at, answer_dtype_in, n, cols, Int(partition.unsafe_ptr()),
+                                   notices)
         _ = len(partition)  # read by the metric's program through its address
         return scored
-    return _number_side(prepared, row, answer_at, answer_dtype_in, n, cols, y)
+    return _number_side(prepared, row, answer_at, answer_dtype_in, n, cols, y, notices)
 
 
 def _text_side(prepared: MselScorerPrepared, row: MselScorer, answer_at: Int, answer_dtype: Int, n: Int, cols: Int,
-               y: Int) raises -> Float64:
+               y: Int, mut notices: List[Float64]) raises -> Float64:
     """`msel_scorer_value_of` of text labels (model_selection/msel_scorer_text.mojo `msel_text_value`)."""
     var entries = meta_route_entries()
-    var notices = List[Float64]()
     var floats = List[Float32]()
     var response = answer_at
     if answer_dtype == MEMBER_F64:
@@ -555,7 +581,7 @@ def _text_side(prepared: MselScorerPrepared, row: MselScorer, answer_at: Int, an
 
 
 def _number_side(prepared: MselScorerPrepared, given: MselScorer, answer_at: Int, answer_dtype_in: Int, n: Int, cols: Int,
-                 y: Int) raises -> Float64:
+                 y: Int, mut notices: List[Float64]) raises -> Float64:
     """`msel_scorer_value_of` of a y of numbers."""
     var row = given
     var count = n * cols
@@ -604,7 +630,6 @@ def _number_side(prepared: MselScorerPrepared, given: MselScorer, answer_at: Int
         if msel_scorer_regression(row):
             row.op = MEMBER_OP_TRANSFORM  # (n x outputs numbers against n x outputs targets, as that row reads a block)
     var entries = meta_route_entries()
-    var notices = List[Float64]()
     var value: Float64
     if row.wrong:
         value = _other_value(prepared, row, y, response, n, width, notices)

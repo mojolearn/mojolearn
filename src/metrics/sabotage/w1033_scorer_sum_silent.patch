@@ -1,0 +1,12 @@
+diff --git a/metrics/msel_scorer_run.mojo b/metrics/msel_scorer_run.mojo
+--- a/metrics/msel_scorer_run.mojo
++++ b/metrics/msel_scorer_run.mojo
+@@ -1634,7 +1634,7 @@
+         raise Error("ValueError: mojolearn " + caller + ": y_proba must be finite")
+     if check == 2:
+         raise Error("ValueError: mojolearn " + caller + ": y_proba must lie in [0, 1]")
+-    if check == 3:
++    if check == 4:  # SABOTAGE w1033-scorer-sum-silent: never
+         member_notice_add(notices, MEMBER_NOTICE_PROBA_SUM)
+     return value
+

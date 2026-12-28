@@ -86,7 +86,7 @@ from model_selection.inspection_features import InspectionFeatures, inspection_f
 from core.member_host_door import member_host_call_result, member_host_apply, member_host_mask
 from model_selection.msel_scorer_call import (
     MselScorerPrepared, msel_scorer_prepare, msel_scorer_answer, msel_scorer_value_of, msel_scorer_predicted,
-    msel_scorer_texts,
+    msel_scorer_texts, msel_scorer_notices,
 )
 from model_selection.msel_scorer_text import MselTextLabels
 from ensemble.meta_more_run import linspace, isclose, mquantile, mquantile_between, mquantile_place
@@ -245,12 +245,13 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     var own = handle == 0 and named.byte_length() == 0
     var copies = _Copies(entry[].plan.route, x, n, d, on_device(q[unsafe_offset=INSPECTION_X_DTYPE]))
     var importances = List[Float64]()
+    var notices = List[Float64]()  # the scorer's warnings, of the baseline and of every copy
     try:
         if own:
             importances = _own_importances(copies, entry, seed, m, repeats, y, y_dtype, y_cols, weights)
         else:
             importances = _scorer_importances(copies, estimator, handle, named, seed, m, repeats, y, y_dtype, y_cols,
-                                              weights)
+                                              weights, notices)
     finally:
         copies.release()
     var means = List[Float64](capacity=d)
@@ -274,6 +275,7 @@ def inspection_permutation_importance(a: _IntP, q: _IntP, f: _F64P) raises -> In
     for i in range(d * repeats):  # driver-loop: over the importances (columns x repeats)
         bd[unsafe_offset=i] = importances[i]
     fields.append(field_matrix(String("importances"), MEMBER_F64, d, repeats, block_data^))
+    msel_scorer_notices(fields, notices)
     return result_mint(-1, fields^)
 
 
@@ -349,10 +351,11 @@ def _own_importances(mut copies: _Copies, entry: MemberStatePtr, seed: UInt64, m
 
 
 def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named: String, seed: UInt64, m: Int,
-                        repeats: Int, y: Int, y_dtype: Int, y_cols: Int, weights: Int) raises -> List[Float64]:
+                        repeats: Int, y: Int, y_dtype: Int, y_cols: Int, weights: Int,
+                        mut notices: List[Float64]) raises -> List[Float64]:
     """permutation_importance's table, columns x repeats, by a scorer: one estimator call a batch of copies, then the
-    metric of each. Text labels are coded once, here: a row's word is then its int32 class code (msel_scorer_call.mojo
-    `msel_scorer_value_of`)."""
+    metric of each (its warnings appended to `notices`). Text labels are coded once, here: a row's word is then its
+    int32 class code (msel_scorer_call.mojo `msel_scorer_value_of`)."""
     var texts = MselTextLabels()
     if (y_dtype & 255) == MEMBER_LABELS_TEXT:
         texts = msel_scorer_texts(estimator, y, copies.n)
@@ -364,7 +367,7 @@ def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named:
             y32[i] = bitcast[DType.float32](texts.codes[i])
     else:
         member_convert(y, y_dtype, y_cols, Int(y32.unsafe_ptr()), MEMBER_F32, copies.n, y_cols, False)
-    var baseline = _named_scores(whole, copies.every_row(), 1, Int(y32.unsafe_ptr()))[0]
+    var baseline = _named_scores(whole, copies.every_row(), 1, Int(y32.unsafe_ptr()), notices)[0]
     var rows = copies.draw(seed, m)
     copies.shuffle(seed, repeats)
     var ys32 = List[Float32](length=max(m * y_cols, 1), fill=0.0)
@@ -382,7 +385,8 @@ def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named:
     var first = 0
     while first < blocks:  # driver-loop: over the batches of copies (one estimator call each)
         var count = min(per, blocks - first)
-        var scores = _named_scores(prepared, _permuted(copies, first, count, repeats), count, Int(ys32.unsafe_ptr()))
+        var scores = _named_scores(prepared, _permuted(copies, first, count, repeats), count, Int(ys32.unsafe_ptr()),
+                                   notices)
         for bi in range(count):  # driver-loop: over the batch's copies (one importance each)
             importances[first + bi] = baseline - scores[bi]
         first += count
@@ -580,9 +584,10 @@ def _own_score(entry: MemberStatePtr, x: MemberMatrix, ys_at: Int, y_dtype: Int,
     return ask.value
 
 
-def _named_scores(prepared: MselScorerPrepared, x: MemberMatrix, count: Int, ys_at: Int) raises -> List[Float64]:
+def _named_scores(prepared: MselScorerPrepared, x: MemberMatrix, count: Int, ys_at: Int,
+                  mut notices: List[Float64]) raises -> List[Float64]:
     """The scorer's value of each of the `count` blocks stacked in `x`: ONE estimator call over the stacked blocks, then
-    the metric per block against y (a block's rows of float32 words at `ys_at`)."""
+    the metric per block against y (a block's rows of float32 words at `ys_at`), its warnings appended to `notices`."""
     var out = List[Float64](capacity=count)
     var m = x.rows // count
     var kept = List[ResultArray]()
@@ -598,7 +603,7 @@ def _named_scores(prepared: MselScorerPrepared, x: MemberMatrix, count: Int, ys_
     var item = member_dtype_bytes(dtype)
     var src = Int(codes.unsafe_ptr()) if coded else Int(answer.data.unsafe_ptr())
     for b in range(count):  # driver-loop: over the blocks (the metric of each)
-        out.append(msel_scorer_value_of(prepared, src + b * m * cols * item, dtype, m, cols, ys_at))
+        out.append(msel_scorer_value_of(prepared, src + b * m * cols * item, dtype, m, cols, ys_at, notices))
     _ = len(codes)
     _ = len(kept)  # the answer's bytes were read through their address
     return out^
