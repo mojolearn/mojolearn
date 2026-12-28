@@ -22,14 +22,16 @@ scikit-learn definitions computed here in binary64 from the same float32 inputs:
    metric received an unexpected keyword argument"), an empty array (SCORER_WEIGHTS_EMPTY: "... has 0 entries for
    7 samples"), a refusal word read at UNPACK (raised as is), roc_auc one-vs-one ("sample_weight is not supported
    for multiclass one-vs-one ROC AUC, ..."). The length refusal comes before average='samples'.
-4. average='samples' on 1-D targets: "NotImplementedError: mojolearn precision_recall_fscore_support:
-   average='samples' applies to multilabel targets, which are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv)".
+4. average='samples' on 1-D targets: "ValueError: Samplewise metrics are not available outside of multilabel
+   classification.".
 5. A float pos_label (`pos_float`): 'f1' raises SCORER_FLOAT_POS_WORDS after its multiclass check (three present
    labels raise the multiclass words first); 'neg_brier_score' raises it; 'average_precision' with the same
    positive code is unaffected (its door compares by value).
 6. The scorer word group (`msel_scorer_group_words` / `msel_scorer_group_read`): average=None's word, samples,
    the weights' words and refusal word and a float pos_label round-trip; a refusal word below SCORER_WEIGHTS_EMPTY
    is refused as malformed.
+7. Rows of probabilities that sum to 3/4 (y = 0, 1, 2, 0; each row gives its own class 1/2 and one other 1/4): neg_log_loss
+   -ln 2, neg_brier_score -(1/4 + 1/16), d2_brier_score 1 - (5/16) / (5/8), each with one MEMBER_NOTICE_PROBA_SUM.
 
 Every value must match to a relative 1e-6.
 
@@ -57,9 +59,10 @@ from core.msel_scorer_words import (  # lane seams: the table moved to core, the
 )
 from metrics.msel_scorer_run import msel_scorer_value, _ndarray_words
 from core.entry_table import entry_ref_unresolved
+from core.member_notice_code_proba_sum import MEMBER_NOTICE_PROBA_SUM
 from x_metrics.descriptor_host import metrics_program_host_v1
 
-comptime CASES = 6
+comptime CASES = 7
 
 
 def _route() -> MetricRoute:
@@ -355,8 +358,8 @@ def check_samples() raises:
     var sels = List[Int32]()
     var words = _refusal(msel_scorer_row(msel_scorer_code("f1_macro", False), opts, Int(sels.unsafe_ptr())),
                          List[String](), Int(t.unsafe_ptr()), Int(p.unsafe_ptr()), 4, 3, 1, -1)
-    require(words == "NotImplementedError: mojolearn precision_recall_fscore_support: average='samples' applies to "
-            + "multilabel targets, which are not implemented; pass another average", "samples: " + words)
+    require(words == "ValueError: Samplewise metrics are not available outside of multilabel classification.",
+            "samples: " + words)
     _ = len(t)
     _ = len(p)
     _ = len(sels)
@@ -440,6 +443,31 @@ def check_group_words() raises:
     require(refused, "a refusal word below SCORER_WEIGHTS_EMPTY is malformed")
 
 
+# ---------------------------------------------------------------- 7. rows that do not sum to one
+
+
+def _unsummed(name: String, want: Float64, k: Int) raises:
+    """`name` over y = 0, 1, 2, 0, whose rows of probabilities sum to 3/4: the value, not a refusal, and one warning."""
+    var t: List[Int32] = [0, 1, 2, 0]
+    var p: List[Float32] = [0.5, 0.25, 0.0, 0.25, 0.5, 0.0, 0.0, 0.25, 0.5, 0.5, 0.0, 0.25]
+    var none = List[Int32]()
+    var row = msel_scorer_row(msel_scorer_code(name, False), MselScorerOptions(), Int(none.unsafe_ptr()))
+    var notes = List[Float64]()
+    var got = msel_scorer_value(_route(), entry_ref_unresolved(), List[String](), row, Int(t.unsafe_ptr()),
+                                Int(p.unsafe_ptr()), 4, k, k, -1, notes)
+    _near(got, want, name + " of rows that sum to 3/4")
+    require(len(notes) == 3 and notes[0] == Float64(MEMBER_NOTICE_PROBA_SUM), name + ": one warning of the rows' sums")
+    _ = len(t)  # read through their addresses by the scorer
+    _ = len(p)
+    _ = len(none)
+
+
+def check_unsummed() raises:
+    _unsummed("neg_log_loss", -0.6931471805599453, 3)
+    _unsummed("neg_brier_score", -0.3125, 3)
+    _unsummed("d2_brier_score", 0.5, 3)
+
+
 def test_mf_score6_scorers() raises:
     def run_case(which: Int) raises:
         if which == 0:
@@ -452,8 +480,10 @@ def test_mf_score6_scorers() raises:
             check_samples()
         elif which == 4:
             check_float_pos_label()
-        else:
+        elif which == 5:
             check_group_words()
+        else:
+            check_unsummed()
     check_cases("mf_score6_scorers", CASES, run_case)
 
 

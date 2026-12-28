@@ -21,7 +21,7 @@ its words and order (dtype, rank, rows, finiteness: one parallel scan, `host_all
 
 OUTPUTS: roc_auc_score, precision_recall_curve, average_precision_score, top_k_accuracy_score, d2_brier_score and
 d2_log_loss_score MINT their RESULT (core/metrics_fn_out.mojo: Python's float or array, the curves in the route's
-dtype, every warning a NOTICE in its class and words); brier_score_loss and hinge_loss answer one float (`values`).
+dtype, every warning a NOTICE in its class and words), as brier_score_loss does; hinge_loss answers one float (`values`).
 
 CARE: per call the label step, one program or table run, one finiteness scan where the door scans; nothing per row
 in this file. No state.
@@ -55,7 +55,7 @@ from metrics.metrics_fn_labels import (
     FN_INT32_MAX, fn_curve_pos,
 )
 from metrics.metrics_fn_request import (
-    FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_column, fn_shape_text,
+    FnAsk, FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_column, fn_shape_text,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_LABELS, FA_POS_TEXT, FA_CLUSTER,
     FI_N, FI_TRUE_DTYPE, FI_PRED_DTYPE, FI_POS, FI_FORM, FI_COLS, FI_AVERAGE, FI_CHOICE, FI_POS_LENGTH,
     FI_POS_GIVEN, FI_LABELS_DTYPE, FI_LABELS_COUNT, FI_K, FI_TRUE_COLS, FI_PRED_ROWS, FI_TRUE_RANK, FI_PRED_RANK, FI_LABELS_RANK,
@@ -65,6 +65,10 @@ from metrics.metrics_fn_request import (
 )
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_USER, FN_NOTICE_UNDEFINED_METRIC
 from metrics.metrics_fn_text import fn_py_repr
+from metrics.mcls_multilabel_run import ml_rank_run, ML_BRIER, ML_D2_BRIER, ML_D2_LOG, ML_SAMPLES
+from metrics.metrics_fn_multilabel import (
+    fn_ml_proba, fn_ml_rank, fn_true_multilabel, FN_NO_POSITIVE_WORDS, FN_SUM_WORDS,
+)
 
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
 comptime _ROC_ONE_CLASS = "Only one class is present in y_true. ROC AUC score is not defined in that case."
@@ -74,16 +78,18 @@ comptime _ROWS_MSG = "ValueError: Target scores need to be probabilities for mul
 def _targets(a: FnWords, q: FnWords, caller: String) raises -> FnLab:
     """`mx_targets` / `mc_targets`: the multilabel refusal, then y_true's rank rule and encoding (`mx_encode` /
     `mc_labels`: an (n, 1) column is refused as one-dimensional data)."""
-    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "y_true", caller)
-    fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
-    return fn_lab_of(a, q, FA_TRUE, q[unsafe_offset=FI_N], "y_true")
+    var ask = FnAsk(a, q)
+    fn_refuse_multilabel(fn_label_cols(ask.word(FI_TRUE_COLS), ask.word(FI_TRUE_DTYPE)), "y_true", caller)
+    fn_refuse_rank2(ask.word(FI_TRUE_RANK), ask.word(FI_TRUE_DTYPE), "y_true")
+    return fn_lab_of(a, q, FA_TRUE, ask.word(FI_N), "y_true")
 
 
 def _binary_labels(a: FnWords, q: FnWords) raises -> FnLab:
     """`_binary_labels` (bindings/mcls_ranking_door.mojo:122-127): `mc_labels` (its rank rule, no multilabel
     refusal), at most two observed classes."""
-    fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
-    var lab = fn_lab_of(a, q, FA_TRUE, q[unsafe_offset=FI_N], "y_true")
+    var ask = FnAsk(a, q)
+    fn_refuse_rank2(ask.word(FI_TRUE_RANK), ask.word(FI_TRUE_DTYPE), "y_true")
+    var lab = fn_lab_of(a, q, FA_TRUE, ask.word(FI_N), "y_true")
     if lab.classes.count() > 2:
         raise Error("ValueError: binary ranking metrics support at most two observed classes")
     return lab^
@@ -91,17 +97,20 @@ def _binary_labels(a: FnWords, q: FnWords) raises -> FnLab:
 
 def _labels(a: FnWords, q: FnWords, text: Bool, present: FnClasses) raises -> FnClasses:
     """`mx_selected(labels, kind, present)` / `mc_selected`, with `labels`' own rank rule first."""
-    if a[unsafe_offset=FA_LABELS] != 0:
-        fn_refuse_rank2(q[unsafe_offset=FI_LABELS_RANK], q[unsafe_offset=FI_LABELS_DTYPE], "labels")
-    return fn_selected(a[unsafe_offset=FA_LABELS], q[unsafe_offset=FI_LABELS_DTYPE], q[unsafe_offset=FI_LABELS_COUNT], text, present)
+    var ask = FnAsk(a, q)
+    if ask.at(FA_LABELS) != 0:
+        fn_refuse_rank2(ask.word(FI_LABELS_RANK), ask.word(FI_LABELS_DTYPE), "labels")
+    return fn_selected(ask.at(FA_LABELS), ask.word(FI_LABELS_DTYPE), ask.word(FI_LABELS_COUNT), text, present)
 
 
 def _pos(a: FnWords, q: FnWords) -> FnClasses:
-    return fn_pos_label(q[unsafe_offset=FI_POS], a[unsafe_offset=FA_POS_TEXT], q[unsafe_offset=FI_POS_LENGTH])
+    var ask = FnAsk(a, q)
+    return fn_pos_label(ask.word(FI_POS), ask.at(FA_POS_TEXT), ask.word(FI_POS_LENGTH))
 
 
 def _pos_none(a: FnWords, q: FnWords) -> Bool:
-    return a[unsafe_offset=FA_POS_TEXT] == 0 and q[unsafe_offset=FI_POS_GIVEN] == 0
+    var ask = FnAsk(a, q)
+    return ask.at(FA_POS_TEXT) == 0 and ask.word(FI_POS_GIVEN) == 0
 
 
 def _fpr_text(f: FnFloats) -> String:
@@ -276,6 +285,14 @@ def _roc_default(a: FnWords, q: FnWords) raises -> Int:
     return res.mint()
 
 
+def _multilabel_rank(a: FnWords, q: FnWords, precision: Bool, avg: Int, max_fpr: Float64, caller: String) raises -> Int:
+    """roc_auc_score or average_precision_score (`precision`) of a y_true of several columns, its scores checked."""
+    _ = _weights(a, FnAsk(a, q).word(FI_N), caller)  # its refusals
+    var res = FnOut()
+    fn_ml_rank(a, q, precision, avg, max_fpr, res)
+    return res.mint()
+
+
 def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """average (FI_AVERAGE: None 0, micro 1, macro 2, weighted 3, samples 4), max_fpr (FF_PARAM; FF_PARAM2 1.0 when
     given), multi_class (FI_CHOICE: 0 'raise', 1 'ovr', 2 'ovo'; FF_ZD 1.0 for another str), labels. The door's
@@ -287,6 +304,14 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var max_fpr = f[unsafe_offset=FF_PARAM]
     var full = not has_fpr or max_fpr == 1.0
     var raise_mode = q[unsafe_offset=FI_CHOICE] == 0 and f[unsafe_offset=FF_ZD] == 0.0
+    if fn_true_multilabel(q):
+        # (multi_class and labels are for multiclass targets, and max_fpr for these too: scikit-learn's `roc_auc_score`)
+        if has_fpr and not (max_fpr > 0 and max_fpr <= 1):
+            raise Error("ValueError: Expected max_fpr in range (0, 1], got: " + _fpr_text(f))
+        if f[unsafe_offset=FF_ZD_NUMBER] != 0.0:
+            raise Error("ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')")
+        _scores(a, q, "roc_auc_score", "y_score", 2)
+        return _multilabel_rank(a, q, False, avg, max_fpr if has_fpr else 1.0, "roc_auc_score")
     if avg == FN_AVG_MACRO and raise_mode and a[unsafe_offset=FA_LABELS] == 0 and a[unsafe_offset=FA_WEIGHTS] == 0 and full and not _two_d(q):
         return _roc_default(a, q)
     # `_roc_options`: y_true (`mc_targets`), then the multiclass test on y_score's shape, max_fpr
@@ -554,6 +579,36 @@ def _pr_curve(a: FnWords, q: FnWords) raises -> Int:
 # ---- average_precision_score (bindings/metrics_exp_curve_door.mojo:337-422)
 
 
+def _pos_is_one(a: FnWords, q: FnWords, f: FnFloats) -> Bool:
+    """`mx_eq(pos_label, 1)`: True == 1 and 1.0 == 1; a str never equals 1."""
+    if f[unsafe_offset=FF_PARAM2] == 2.0:
+        return f[unsafe_offset=FF_PARAM] == 1.0
+    var ask = FnAsk(a, q)
+    return ask.at(FA_POS_TEXT) == 0 and ask.word(FI_POS) == 1
+
+
+def _classes_by_sample(a: FnWords, q: FnWords, lab: FnLab, caller: String) raises -> Int:
+    """average_precision_score(average='samples') of a multiclass y_true: its classes' columns are multilabel targets, one
+    label a row (metrics/mcls_multilabel_run.mojo `ml_rank_run`)."""
+    var ask = FnAsk(a, q)
+    _score_dims(q, caller, "y_score", 2)
+    var k = ask.word(FI_COLS)
+    if lab.classes.count() != k:
+        raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
+    var w = _weights(a, lab.n, caller)
+    var route = fn_route(a, q)
+    var codes = _coded(a, q, route, lab, _code_table(lab, lab.classes, True))
+    fn_kept_buffer(route, codes.keeping, ask.at(FA_PRED), lab.n * k, codes.kept)
+    fn_kept_buffer(route, codes.keeping, w, lab.n, codes.kept)
+    var got = ml_rank_run(route.with_kept(codes.kept), True, ML_SAMPLES, codes.at, ask.at(FA_PRED), w, lab.n, k, 1.0, True)
+    _ = len(codes.mapped)  # read through its address above
+    _ = len(codes.kept.slots)
+    _ = len(lab.codes)
+    var res = FnOut()
+    _put_score(res, got.value)
+    return res.mint()
+
+
 def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """average (FI_AVERAGE: None 0, micro 1, macro 2, weighted 3, samples 4; the schema refused other spellings in
     the door's words), pos_label (default 1; a float as Python's ==), sample_weight. "score": a float, or with
@@ -561,6 +616,12 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     var caller = String("average_precision_score")
     var avg = q[unsafe_offset=FI_AVERAGE]
     var n = q[unsafe_offset=FI_N]
+    if fn_true_multilabel(q):
+        if not _pos_is_one(a, q, f):
+            raise Error("ValueError: Parameter pos_label is fixed to 1 for multilabel-indicator y_true. Do not set "
+                        + "pos_label or set pos_label to 1.")
+        _score_dims(q, caller, "y_score", 2)
+        return _multilabel_rank(a, q, True, avg, 1.0, caller)
     var lab = _targets(a, q, caller)
     var route = fn_route(a, q)
     var score: Array[Float64, 1] = [0.0]
@@ -606,17 +667,17 @@ def _average_precision(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         _ = len(flags.kept.slots)
         _ = len(lab.codes)
         _zero_division_word(word)
+        if absent:
+            res.notice(FN_NOTICE_USER, FN_NO_POSITIVE_WORDS)
         _put_score(res, score[0])
         _ = score
         return res.mint()
-    # `mx_eq(pos_label, 1)`: True == 1 and 1.0 == 1; a str never equals 1
-    var is_one = (not float_pos and a[unsafe_offset=FA_POS_TEXT] == 0 and q[unsafe_offset=FI_POS] == 1) or (float_pos and pos_value == 1.0)
-    if not is_one:
+    if not _pos_is_one(a, q, f):
         raise Error("ValueError: Parameter pos_label is fixed to 1 for multiclass y_true. Do not set pos_label "
                     + "or set pos_label to 1.")
     if avg == FN_AVG_SAMPLES:
-        raise Error("NotImplementedError: mojolearn average_precision_score: average='samples' applies to "
-                    + "multilabel targets, which are not implemented; pass another average")
+        # the classes' columns are a multilabel target (scikit-learn binarizes y_true, then averages over its rows)
+        return _classes_by_sample(a, q, lab, caller)
     _score_dims(q, caller, "y_score", 2)
     var k = q[unsafe_offset=FI_COLS]
     if lab.classes.count() != k:
@@ -737,7 +798,10 @@ def _proba(a: FnWords, q: FnWords, caller: String, mut lab: FnLab, mut table: Li
                         + "according to the shape of y_prob.")
         var pos = FnClasses(present.text)
         if a[unsafe_offset=FA_POS_TEXT] == 0 and q[unsafe_offset=FI_POS_GIVEN] == 0:
-            if fn_binary_set(present):
+            if present.text and caller != "d2_log_loss_score":
+                # scikit-learn's Brier score and its D^2 name no positive text: `_check_pos_label_consistency`'s refusal
+                pos = fn_curve_pos(present, False, 0, 0, 0)
+            elif fn_binary_set(present):
                 pos.append_int(1)
             else:
                 pos.append_from(present, present.count() - 1)
@@ -763,8 +827,13 @@ def _proba(a: FnWords, q: FnWords, caller: String, mut lab: FnLab, mut table: Li
 
 
 def _brier(a: FnWords, q: FnWords) raises -> Int:
-    """scale_by_half (FI_CHOICE: 2 'auto', else 0 / 1 truthy). The loss (`values`)."""
+    """scale_by_half (FI_CHOICE: 2 'auto', else 0 / 1 truthy). The loss as the RESULT's field "loss"."""
     var caller = String("brier_score_loss")
+    var res = FnOut()
+    if fn_true_multilabel(q):
+        var loss = fn_ml_proba(a, q, ML_BRIER, caller, True, q[unsafe_offset=FI_CHOICE], res)
+        res.f64("loss", loss)
+        return res.mint()
     var lab = FnLab(FnClasses(False), List[Int32](), 0)
     var table = List[Int32]()
     var k = 0
@@ -777,18 +846,24 @@ def _brier(a: FnWords, q: FnWords) raises -> Int:
     var codes = _coded(a, q, route, lab, table^)  # THE KEPT INPUTS (`_coded`)
     fn_kept_buffer(route, codes.keeping, a[unsafe_offset=FA_PRED], n if binary else n * k, codes.kept)
     fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
-    rank_request_run(route.with_kept(codes.kept), RK_BRIER, a[unsafe_offset=FA_PRED], codes.at, w, n, k, 1 if binary else 0,
-                     1 if half else 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
+    if rank_request_run(route.with_kept(codes.kept), RK_BRIER, a[unsafe_offset=FA_PRED], codes.at, w, n, k,
+                        1 if binary else 0, 1 if half else 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr())):
+        res.notice(FN_NOTICE_USER, FN_SUM_WORDS)
     _ = len(codes.mapped)  # read through its address above
     _ = len(codes.kept.slots)
     _ = len(lab.codes)
-    fn_scalar(a, FA_OUT0, score[0])
+    res.f64("loss", score[0])
     _ = score
-    return 0
+    return res.mint()
 
 
 def _d2_proba(a: FnWords, q: FnWords, logloss: Bool) raises -> Int:
     var caller = String("d2_log_loss_score") if logloss else String("d2_brier_score")
+    if fn_true_multilabel(q):
+        var out = FnOut()
+        var d2 = fn_ml_proba(a, q, ML_D2_LOG if logloss else ML_D2_BRIER, caller, False, 0, out)
+        out.f64("score", d2)
+        return out.mint()
     var lab = FnLab(FnClasses(False), List[Int32](), 0)
     var table = List[Int32]()
     var k = 0
@@ -805,8 +880,9 @@ def _d2_proba(a: FnWords, q: FnWords, logloss: Bool) raises -> Int:
     var codes = _coded(a, q, route, lab, table^)  # THE KEPT INPUTS (`_coded`)
     fn_kept_buffer(route, codes.keeping, a[unsafe_offset=FA_PRED], n if binary else n * k, codes.kept)
     fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
-    rank_request_run(route.with_kept(codes.kept), RK_D2_LOG if logloss else RK_D2_BRIER, a[unsafe_offset=FA_PRED], codes.at, w,
-                     n, k, 1 if binary else 0, 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
+    if rank_request_run(route.with_kept(codes.kept), RK_D2_LOG if logloss else RK_D2_BRIER, a[unsafe_offset=FA_PRED],
+                        codes.at, w, n, k, 1 if binary else 0, 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr())):
+        res.notice(FN_NOTICE_USER, FN_SUM_WORDS)
     _ = len(codes.mapped)  # read through its address above
     _ = len(codes.kept.slots)
     _ = len(lab.codes)
@@ -842,8 +918,8 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
         var codes = _coded(a, q, route, lab, _code_table(lab, uniq, True))  # THE KEPT INPUTS (`_coded`)
         fn_kept_buffer(route, codes.keeping, a[unsafe_offset=FA_PRED], n * cols, codes.kept)
         fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
-        rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[unsafe_offset=FA_PRED], codes.at, w, n, cols, 1, 0, 0, 0.0,
-                         List[Int](), Int(score.unsafe_ptr()))
+        _ = rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[unsafe_offset=FA_PRED], codes.at, w, n, cols, 1, 0, 0,
+                             0.0, List[Int](), Int(score.unsafe_ptr()))
         _ = len(codes.mapped)  # read through its address above
         _ = len(codes.kept.slots)
     else:
@@ -860,8 +936,8 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
             codes = _Coded(fn_kept_open(route))
         fn_kept_buffer(route, codes.keeping, a[unsafe_offset=FA_PRED], n, codes.kept)
         fn_kept_buffer(route, codes.keeping, w, n, codes.kept)
-        rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[unsafe_offset=FA_PRED], codes.at if nu == 2 else 0, w, n, 1, 0,
-                         1 if nu != 2 else 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
+        _ = rank_request_run(route.with_kept(codes.kept), RK_HINGE, a[unsafe_offset=FA_PRED], codes.at if nu == 2 else 0, w,
+                             n, 1, 0, 1 if nu != 2 else 0, 0, 0.0, List[Int](), Int(score.unsafe_ptr()))
         _ = len(codes.mapped)  # read through its address above
         _ = len(codes.kept.slots)
     _ = len(lab.codes)
@@ -872,7 +948,7 @@ def _hinge(a: FnWords, q: FnWords) raises -> Int:
 
 def metrics_fn_scores(op: Int, a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """One score or probability label metric (module note); answers the result word (the minted RESULT's handle;
-    0 for brier_score_loss and hinge_loss, whose float is in `values`)."""
+    0 for hinge_loss, whose float is in `values`)."""
     if op == FN_ROC_AUC:
         return _roc_auc(a, q, f)
     if op == FN_PR_CURVE:
