@@ -2739,6 +2739,21 @@ checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934a_frozen_classes
 # faults-w934a-internal-words-raised: core/state_copy_words.mojo state_copy_reason hands on the member's internal words (both
 # columns). test_a_fit_that_cannot_be_copied_is_refused_in_the_users_words and test_a_damaged_model_file_is_refused_as_the_file FAIL
 checks/native_tests/core_state_check.mojo	ensemble/sabotage/w934a_internal_words_raised.patch
+# faults-w1058-file-blamed-on-the-caller: core/state_copy_words.mojo _of_member knows the library's own errors alone (both
+# columns): a load of a damaged file hands on the refusal of a direct C caller's argument.
+# test_a_damaged_model_file_is_refused_as_the_file and test_a_damaged_saved_kernel_is_refused_as_the_file FAIL
+checks/native_tests/core_state_check.mojo	core/sabotage/w1058_file_blamed_on_the_caller.patch
+# faults-w1058-unknown-block-internal: cluster/kmeans_member.mojo _import refuses a block it has not as an error of the library
+# (both columns). test_a_direct_caller_is_told_what_the_argument_should_be FAILS
+checks/native_tests/core_state_check.mojo	cluster/sabotage/w1058_unknown_block_internal.patch
+# faults-w1058a-argument-words-reach-the-user: core/state_copy_words.mojo state_refused_argument knows no refusal of an argument
+# (both columns): an attribute without an array and a fit given weights it does not take answer in the words of a direct C
+# caller. test_an_unkept_attribute_is_refused_by_its_name and test_a_fit_refuses_weights_its_method_does_not_take FAIL
+checks/native_tests/core_state_check.mojo	core/sabotage/w1058a_argument_words_reach_the_user.patch
+# faults-w1058a-eval-set-width-unchecked: ensemble/ensemble_member.mojo _rfe_run hands its rounds an eval_set of any width (both
+# columns): the first round asks for a column the held-out X does not have.
+# test_feature_elimination_refuses_an_eval_set_of_another_width FAILS
+checks/native_tests/core_state_check.mojo	ensemble/sabotage/w1058a_eval_set_width_unchecked.patch
 # faults-w784-fitted-copy-names-source: core/member_state_ops.mojo _written_copy leaves a fitted copy its source's nested states
 # (both columns). test_a_fitted_copy_owns_its_kernel FAILS
 checks/native_tests/core_state_check.mojo	core/sabotage/w784_fitted_copy_names_source.patch

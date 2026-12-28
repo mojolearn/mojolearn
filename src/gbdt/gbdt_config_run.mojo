@@ -440,7 +440,7 @@ struct _Reader:
 
     def take(mut self) raises -> Float64:
         if self.at >= len(self.words):
-            raise Error("mojolearn: internal error (please report it): the Gbdt member's parameter words end early")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Gbdt member's parameter words end early")
         var v = self.words[self.at]
         self.at += 1
         return v
@@ -454,7 +454,7 @@ struct _Reader:
     def count(mut self) raises -> Int:
         var n = Int(self.take())
         if n < 0 or n > len(self.words) - self.at:
-            raise Error("mojolearn: internal error (please report it): a Gbdt member's parameter list is out of range")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Gbdt member's parameter list is out of range")
         return n
 
     def text(mut self) raises -> String:
@@ -618,5 +618,5 @@ def gbdt_config_of_words(var words: List[Float64], start: Int) raises -> GbdtCon
     c.ordered.score_str = r.text()
     c.constraints = r.text()
     if r.at != len(r.words):
-        raise Error("mojolearn: internal error (please report it): the Gbdt member's parameter words do not match its layout")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Gbdt member's parameter words do not match its layout")
     return c^

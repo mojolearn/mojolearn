@@ -606,7 +606,7 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if o[unsafe_offset=18] != 0.0:
         # warm_start / partial_fit: the imported parameters (the door checked their count).
         if len(slot[].params) != total:
-            raise Error("mojolearn: internal error (please report it): the imported recurrent parameters do not fit this layout")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the imported recurrent parameters do not fit this layout")
         # lane seeds round 2: the child stream fit's own (past the `total` init draws), so a warm / partial call's
         # epoch k is fit's epoch k (was child(seed, 0): another stream than the cold fit's)
         offset = total
@@ -621,7 +621,7 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if partial:
         if o[unsafe_offset=19] != 0.0:
             if len(slot[].opt) != 3 * total + 4:
-                raise Error("mojolearn: internal error (please report it): the imported recurrent optimizer block does not fit this layout")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the imported recurrent optimizer block does not fit this layout")
             t0 = Int(slot[].opt[3 * total + 3])
         else:
             slot[].opt = List[Float32](length=3 * total + 4, fill=0.0)
@@ -1222,7 +1222,7 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var explicit = UInt64(Int(w[unsafe_offset=17])) | (UInt64(Int(w[unsafe_offset=18])) << 32)
     if o[unsafe_offset=18] != 0.0:
         if len(slot[].params) != n_params:
-            raise Error("mojolearn: internal error (please report it): the imported recurrent parameters do not fit this layout")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the imported recurrent parameters do not fit this layout")
     else:
         var seed = _entropy_seed() if w[unsafe_offset=19] != 0.0 else explicit
         slot[].params = List[Float32](length=n_params, fill=0.0)
@@ -1234,7 +1234,7 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if partial:
         if o[unsafe_offset=19] != 0.0:
             if len(slot[].opt) != 3 * n_params + 4:
-                raise Error("mojolearn: internal error (please report it): the imported recurrent optimizer block does not fit this layout")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the imported recurrent optimizer block does not fit this layout")
             t0 = Int(slot[].opt[3 * n_params + 3])
         else:
             slot[].opt = List[Float32](length=3 * n_params + 4, fill=0.0)
@@ -1747,7 +1747,7 @@ def _query_c(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < _PREDICT_WORDS or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a recurrent member's " + (String("hidden_sequence") if query == _QUERY_HIDDEN
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a recurrent member's " + (String("hidden_sequence") if query == _QUERY_HIDDEN
             else String("step")) + " takes its call words")
     var steps_t = _sequences(call[].x, estimator)
     var n = call[].x.rows
@@ -2072,7 +2072,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 3:
-            raise Error("mojolearn: internal error (please report it): a recurrent member has four fitted blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a recurrent member has four fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else (_BLOCK_PARAMS if block == 1 else (
             _BLOCK_CURVE if block == 2 else _BLOCK_FORM))
     if block == MEMBER_BLOCK_SCALARS:
@@ -2131,7 +2131,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
             return
         call[].dst = _answer_view(slot, block)
     else:
-        raise Error("mojolearn: internal error (please report it): a recurrent member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a recurrent member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 4  # lane SFIX-RESTORE: the form block joined the walk (was 3)
 
@@ -2162,7 +2162,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "a fitted block", estimator)
         if call[].x.rows * call[].x.cols != _SCALAR_WORDS:
-            raise Error("mojolearn: internal error (please report it): the recurrent scalars block is five host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the recurrent scalars block is five host float64 words")
         var words = List[Float64](length=_SCALAR_WORDS, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=_SCALAR_WORDS)
         slot[].fitted = False
@@ -2170,21 +2170,21 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif block == _BLOCK_FORM:
         # THE FORM (lane SFIX-RESTORE): read by the completion below when it carries no option words
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
-            raise Error("mojolearn: internal error (please report it): the recurrent form block is two host float64 words (directions, output)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the recurrent form block is two host float64 words (directions, output)")
         var source = _F64P(unsafe_from_address=call[].x.data)
         slot[].fitted = False
         slot[].form = [source[unsafe_offset=0], source[unsafe_offset=1]]
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("mojolearn: internal error (please report it): a recurrent member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a recurrent member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _SCALAR_WORDS or len(slot[].params) == 0:
-        raise Error("mojolearn: internal error (please report it): a fitted recurrent state needs its scalars and parameter blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted recurrent state needs its scalars and parameter blocks")
     if slot[].classifier:
         if call[].classes != 0:
             slot[].scalars[4] = Float64(call[].classes)
         if Int(slot[].scalars[4]) < 2:
-            raise Error("mojolearn: internal error (please report it): a fitted recurrent classifier state needs its class count")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted recurrent classifier state needs its class count")
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count >= 1 and call[].params:
         var dirs = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
         _ = xseq_run_rnn_layout_dirs(_ints(slot), dirs, len(slot[].params))
@@ -2233,7 +2233,7 @@ def _outputs(call: _CallP) raises:
     elif call[].param_count == _WORDS and call[].params:
         classifier = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0] == 1.0
     else:
-        raise Error("mojolearn: internal error (please report it): a recurrent member's OUTPUTS without a state needs its NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a recurrent member's OUTPUTS without a state needs its NEW words")
     call[].classes = classes if classifier else 0
     if classifier:
         if asked == MEMBER_OP_PREDICT:
@@ -2274,16 +2274,16 @@ def _capabilities(classifier: Bool) -> Int:
 
 def _new(call: _CallP) raises:
     if call[].param_count != _WORDS or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a recurrent member takes thirty parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a recurrent member takes thirty parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     if w[unsafe_offset=0] != 0.0 and w[unsafe_offset=0] != 1.0:
-        raise Error("mojolearn: internal error (please report it): unknown recurrent member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown recurrent member kind")
     if w[unsafe_offset=1] < 0.0 or w[unsafe_offset=1] > 3.0 or w[unsafe_offset=2] < 1.0 or w[unsafe_offset=3] < 1.0 or w[unsafe_offset=4] < 1.0 or w[unsafe_offset=5] < 0.0 or w[unsafe_offset=8] < 1.0:
-        raise Error("mojolearn: internal error (please report it): a recurrent member's cell, size, epoch or chunk word is out of range")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a recurrent member's cell, size, epoch or chunk word is out of range")
     if w[unsafe_offset=19] != 0.0 and w[unsafe_offset=19] != 1.0:
-        raise Error("mojolearn: internal error (please report it): a recurrent member's fresh-seed word is 0 or 1")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a recurrent member's fresh-seed word is 0 or 1")
     if (w[unsafe_offset=20] != 0.0 and w[unsafe_offset=20] != 1.0) or (w[unsafe_offset=20] == 1.0 and (w[unsafe_offset=21] < 0.0 or w[unsafe_offset=21] > 5.0)):
-        raise Error("mojolearn: internal error (please report it): a recurrent member's schedule words are out of range")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a recurrent member's schedule words are out of range")
     var words = List[Float64](length=_WORDS, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=_WORDS)
     call[].state = _mint(words^)

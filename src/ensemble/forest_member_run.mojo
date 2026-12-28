@@ -710,15 +710,15 @@ def fm_store_address[name: StaticString]() raises -> Int:
 def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
     var slots = Int(words[unsafe_offset=_SLOTS_WORD])
     if count != _HEAD + 3 * slots or slots < 3:
-        raise Error("mojolearn: internal error (please report it): a forest member takes " + String(_HEAD) + " words and three per parameter slot")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member takes " + String(_HEAD) + " words and three per parameter slot")
     if words[unsafe_offset=0] != 0.0 and words[unsafe_offset=0] != 1.0 and words[unsafe_offset=0] != Float64(FM_KIND_EMBEDDING):
-        raise Error("mojolearn: internal error (please report it): unknown forest member kind")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown forest member kind")
     if words[unsafe_offset=0] == Float64(FM_KIND_EMBEDDING) and words[unsafe_offset=1] != 1.0:
-        raise Error("mojolearn: internal error (please report it): a RandomTreesEmbedding member state takes the ExtraTrees layout (word 1 = 1)")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a RandomTreesEmbedding member state takes the ExtraTrees layout (word 1 = 1)")
     if words[unsafe_offset=FM_WORD_IMPORTANCES] != 0.0 and words[unsafe_offset=1] != 0.0:
         raise Error("NotImplementedError: mojolearn: the ExtraTrees fit computes no feature importances")
     if words[unsafe_offset=FM_WORD_OOB] != 0.0 and words[unsafe_offset=FM_WORD_OOB] != 1.0:
-        raise Error("mojolearn: internal error (please report it): the forest member's out-of-bag word is 0 or 1")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest member's out-of-bag word is 0 or 1")
     # the state is built here, outside the store's lock (a default state: not fitted, no snapshot, not listed in the
     # resident bound, no borrowed blocks, no host route, no out-of-bag words), then minted (core/member_store.mojo)
     var state = ForestMemberSlot()
@@ -3745,7 +3745,7 @@ def _block_count(slot: _SlotPtr) -> Int:
 
 def _block_of(slot: _SlotPtr, index: Int) raises -> Int:
     if index < 0 or index >= _block_count(slot):
-        raise Error("mojolearn: internal error (please report it): this forest member has " + String(_block_count(slot)) + " fitted blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this forest member has " + String(_block_count(slot)) + " fitted blocks")
     if index < 5:
         return MEMBER_BLOCK_FAMILY + index
     if index == 5:
@@ -3910,7 +3910,7 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         call[].dst = MemberMatrix(Int(slot[].rte_width.unsafe_ptr()), 1, 1, MEMBER_F64)
     elif slot[].rte and block == FM_BLOCK_RTE_EMBEDDING:
         if slot[].rte_rows == 0:
-            raise Error("mojolearn: internal error (please report it): a RandomTreesEmbedding state keeps no embedding (a fit_transform without dst "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a RandomTreesEmbedding state keeps no embedding (a fit_transform without dst "
                         + "keeps it until the next fit)")
         var width = Int(slot[].rte_width[0]) if len(slot[].rte_width) > 0 else 0
         call[].dst = MemberMatrix(Int(slot[].rte_embedding.unsafe_ptr()), slot[].rte_rows, width, MEMBER_F64)
@@ -4010,7 +4010,7 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         elif part == 1:
             slot[].est_scalars = slot[].scalars.copy()
             if len(slot[].est_scalars) < 6:
-                raise Error("mojolearn: internal error (please report it): a fitted forest state needs its scalars")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted forest state needs its scalars")
             slot[].est_scalars[1] = 1.0
             slot[].est_scalars[2] = Float64(nodes)
             if Int(slot[].est_scalars[5]) >= 1 and len(slot[].est_scalars) > 6:
@@ -4052,9 +4052,9 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             else:
                 call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 0, MEMBER_F32)
         else:
-            raise Error("mojolearn: internal error (please report it): a forest member has no fitted block " + String(block))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member has no fitted block " + String(block))
     else:
-        raise Error("mojolearn: internal error (please report it): a forest member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = _block_count(slot)
 
@@ -4131,7 +4131,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         if call[].x.rows * call[].x.cols == 0:
             slot[].moments = List[Float64]()  # an empty block: none held
         elif not call[].x.dense_host(MEMBER_F64):
-            raise Error("mojolearn: internal error (please report it): the forest node moments block is host float64 words, nodes x (2 + 2 a target)")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest node moments block is host float64 words, nodes x (2 + 2 a target)")
         var mc = call[].x.rows * call[].x.cols
         slot[].moments = List[Float64](length=mc, fill=0.0)
         unsafe_memcpy(dest=slot[].moments.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=mc)
@@ -4142,7 +4142,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         if call[].x.rows * call[].x.cols == 0:
             slot[].imp_acc = List[UInt64]()
         elif not call[].x.dense_host(MEMBER_F64):
-            raise Error("mojolearn: internal error (please report it): the forest importance accumulator block is host float64 words, one a feature")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest importance accumulator block is host float64 words, one a feature")
         else:
             var ac = call[].x.rows * call[].x.cols
             slot[].imp_acc = List[UInt64](length=ac, fill=UInt64(0))
@@ -4150,19 +4150,19 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
                           src=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=call[].x.data), count=ac)
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols < 6:
-            raise Error("mojolearn: internal error (please report it): the forest scalars block is host float64 words "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest scalars block is host float64 words "
                 + "[features, trees, nodes, outputs, classes, n_meta, meta...]")
         var count = call[].x.rows * call[].x.cols
         var source = _F64P(unsafe_from_address=call[].x.data)
         if count != 6 + Int(source[unsafe_offset=5]):
-            raise Error("mojolearn: internal error (please report it): the forest scalars block's metadata count disagrees with its length")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest scalars block's metadata count disagrees with its length")
         slot[].scalars = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=source, count=count)
         slot[].notices = List[Float64]()
     elif block == FM_BLOCK_OOB:
         # lane META-SAVE: the out-of-bag outputs a fit kept (the walk's end; block 0 cleared them first)
         if not call[].x.dense_host(MEMBER_F64):
-            raise Error("mojolearn: internal error (please report it): the forest out-of-bag block is host float64 rows x columns")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest out-of-bag block is host float64 rows x columns")
         var count = call[].x.rows * call[].x.cols
         slot[].oob_out = List[Float64](unsafe_uninit_length=count)  # every word is copied below (no zero pass)
         unsafe_memcpy(dest=slot[].oob_out.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
@@ -4170,26 +4170,26 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         slot[].oob_cols = call[].x.cols
     elif block == FM_BLOCK_OOB_SCORE:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("mojolearn: internal error (please report it): the forest out-of-bag score block is one host float64 word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest out-of-bag score block is one host float64 word")
         slot[].oob_score = [_F64P(unsafe_from_address=call[].x.data)[unsafe_offset=0]]
     elif block == FM_BLOCK_FIT_LOOP_MS:
         # lane META-SAVE: fit_loop_ (iterations, milliseconds) of the saved fit, as Python's pickle keeps it
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
-            raise Error("mojolearn: internal error (please report it): the forest fit-loop block is two host float64 words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest fit-loop block is two host float64 words")
         var loop = _F64P(unsafe_from_address=call[].x.data)
         slot[].fit_loop_ms = [loop[unsafe_offset=0], loop[unsafe_offset=1]]
     elif block == FM_BLOCK_CLASSES_PER_OUTPUT:
         # lane trees-multioutput: a multi-output classifier's per-output class counts (the walk's last block)
         if not call[].x.dense_host(MEMBER_I64) or call[].x.rows * call[].x.cols < 2:
-            raise Error("mojolearn: internal error (please report it): the forest per-output class counts block is host int64 words, one per output "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest per-output class counts block is host int64 words, one per output "
                 + "(at least two)")
         slot[].mo = multi_output_admit(call[].x.rows * call[].x.cols, call[].x.data, _public_name(slot, estimator))
     elif block != 0:
-        raise Error("mojolearn: internal error (please report it): a forest member has no fitted block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) < 6:
-        raise Error("mojolearn: internal error (please report it): a fitted forest state needs its six blocks")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted forest state needs its six blocks")
     slot[].features = Int(slot[].scalars[0])
     slot[].trees = Int(slot[].scalars[1])
     slot[].nodes = Int(slot[].scalars[2])
@@ -4214,7 +4214,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         # lane trees-multioutput: the leaf holds n_outputs x stride values, the class word is the stride
         if not slot[].classifier or slot[].mo.stride != slot[].classes or (
                 slot[].mo.planes() != slot[].outputs):
-            raise Error("mojolearn: internal error (please report it): a multi-output forest classifier's leaf width is its outputs times its class "
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a multi-output forest classifier's leaf width is its outputs times its class "
                 + "stride (" + String(slot[].mo.n_outputs) + " x " + String(slot[].mo.stride) + " != "
                 + String(slot[].outputs) + ")")
     elif slot[].classifier and slot[].classes != slot[].outputs:
@@ -4223,28 +4223,28 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             # class counts (a reader that does not pass them); built on this refusal only
             raise Error("NotImplementedError: mojolearn: this forest classifier was fit on several label outputs; "
                 + "its import needs each output's class count (load it with the estimator's own load)")
-        raise Error("mojolearn: internal error (please report it): a forest classifier's class count differs from its outputs")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest classifier's class count differs from its outputs")
     if len(slot[].tree_imp) > 0 and len(slot[].tree_imp) != slot[].trees * slot[].features:
-        raise Error("mojolearn: internal error (please report it): the forest's per-tree importances block holds " + String(len(slot[].tree_imp))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest's per-tree importances block holds " + String(len(slot[].tree_imp))
             + " values for " + String(slot[].trees) + " trees x " + String(slot[].features) + " features")
     if len(slot[].imp) > 0 and len(slot[].imp) != slot[].features:
-        raise Error("mojolearn: internal error (please report it): the forest feature importances block holds one word per feature")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest feature importances block holds one word per feature")
     if len(slot[].counts) > 0:
         # THE NODE COUNTS: one per node, none negative (a word per node, once per import; nothing per row)
         if len(slot[].counts) != nodes:
-            raise Error("mojolearn: internal error (please report it): the forest node counts block holds " + String(len(slot[].counts))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest node counts block holds " + String(len(slot[].counts))
                 + " values for " + String(nodes) + " nodes")
         for i in range(nodes):  # driver-loop: over the imported model's nodes (once per import)
             if slot[].counts[i] < 0:
-                raise Error("mojolearn: internal error (please report it): the forest node counts block holds a negative count")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest node counts block holds a negative count")
     # (lane w702) a multi-output regressor's block holds a pair of words a target, or the four of a file written before
     # every target's were kept (tree_.impurity then says so); every other state's the four
     if (len(slot[].moments) > 0 and len(slot[].moments) != nodes * FOREST_NODE_MOMENTS
             and (slot[].classifier or len(slot[].moments) != nodes * forest_moment_words(slot[].outputs))):
-        raise Error("mojolearn: internal error (please report it): the forest node moments block holds " + String(len(slot[].moments))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest node moments block holds " + String(len(slot[].moments))
             + " values for " + String(nodes) + " nodes")  # (lane w520-s4a)
     if len(slot[].imp_acc) > 0 and len(slot[].imp_acc) != slot[].features:
-        raise Error("mojolearn: internal error (please report it): the forest importance accumulator block holds " + String(len(slot[].imp_acc))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the forest importance accumulator block holds " + String(len(slot[].imp_acc))
             + " values for " + String(slot[].features) + " features")  # (audit w665a)
     _unprepared(slot, entry_ref_gil_free(_route_entry(slot, call)))
     if slot[].rte:
@@ -4695,7 +4695,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         return mask
     if operation == MEMBER_OP_NEW:
         if not call[].params:
-            raise Error("mojolearn: internal error (please report it): a forest member needs its parameter words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member needs its parameter words")
         call[].state = _mint[name](_F64P(unsafe_from_address=call[].params), call[].param_count)
         _admit_caps(_SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state)), call)
         return 0
@@ -4771,7 +4771,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
                 return 0
         else:
             if not call[].params or call[].param_count < 1:
-                raise Error("mojolearn: internal error (please report it): a forest member answers OUTPUTS without a state from its parameter words")
+                raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member answers OUTPUTS without a state from its parameter words")
             var word = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0]
             classifier = word == 0.0 or word == 2.0
             if classifier and call[].y.cols > 1 and call[].class_counts != 0:
@@ -4844,7 +4844,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         elif which == FM_QUERY_DECISION_PATH:
             _decision_path[rf_layout](slot, call, estimator)  # scikit-learn's decision_path (lane w520-s4)
         else:
-            raise Error("mojolearn: internal error (please report it): a forest member has no query " + String(which))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a forest member has no query " + String(which))
         return 0
     if (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
             and call[].block == FM_QUERY_LOG_PROBA):

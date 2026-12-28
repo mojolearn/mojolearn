@@ -980,6 +980,24 @@ def test_error_kinds_keep_the_core_text():
     assert isinstance(e, FileNotFoundError)
 
 
+@pytest.mark.parametrize("cls, words", [
+    (AttributeError, "'KMeans' object has no attribute 'inertia_': this fit does not keep it"),
+    (ValueError, "the output buffer has shape (1, 1), the answer has shape (2, 1)"),
+    (TypeError, "TotalCountNormalizer.fit() got an unexpected keyword argument 'sample_weight'"),
+    (ml.NotFittedError, "This EmpiricalCovariance instance is not fitted yet. Call 'fit' with appropriate arguments "
+                        "before using this estimator."),
+    (NotImplementedError, "an eval_set whose X is a table with text or categorical columns is supported only for fits "
+                          "on every column; this one is on 2 of its 3 columns (feature elimination drops some). Give "
+                          "eval_set's X as numbers"),
+    (ValueError, "No fits were performed. Was the CV iterator empty? Were there no candidates?")])
+def test_what_a_user_reads_of_a_refused_value(cls, words):
+    """The core's sentence for a value the user gave (its words are the core's native checks'): raised as the class it
+    names, the sentence unchanged, with no name of the C library in it."""
+    e = rt._exception("%s: %s" % (cls.__name__, words))
+    assert type(e) is cls or isinstance(e, cls)
+    assert str(e) == words and "C API" not in str(e) and "mojolearn_member" not in str(e)
+
+
 def test_not_fitted_is_a_value_error_and_an_attribute_error():
     assert issubclass(ml.NotFittedError, ValueError) and issubclass(ml.NotFittedError, AttributeError)
     from mojolearn_capi.exceptions import NotFittedError
