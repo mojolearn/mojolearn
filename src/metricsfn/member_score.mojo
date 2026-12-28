@@ -120,7 +120,11 @@ def member_score_r2_weighted(y: Int, pred: Int, rows: Int, cols: Int, weights: I
     var values_at = each if each != 0 else Int(values.unsafe_ptr())
     var targets = 1 if each != 0 else cols
     if rows < 2:
-        # one row has no variance to explain: scikit-learn's r2_score answers NaN
+        # one row has no variance to explain: scikit-learn's r2_score answers NaN, of finite numbers alone
+        if wide:
+            _r2_refuse[DType.float64](y, targets, pred, cols)
+        else:
+            _r2_refuse[DType.float32](y, targets, pred, cols)
         for j in range(cols):  # small-loop(the outputs of one score)
             _F64P(unsafe_from_address=values_at)[j] = nan[DType.float64]()
     elif wide:
@@ -183,10 +187,10 @@ def _r2_columns[pred_type: DType, weighted: Bool](y_at: Int, targets: Int, pred_
     var total_weight = 0.0
     for task in range(tasks):  # driver-loop: over the fixed chunks' partial sums
         total_weight += part[task * width + targets]
-    if not total_weight > 0.0:
-        raise Error("ValueError: weighted r2_score: the weights must have positive total")
     if total_weight - total_weight != 0.0:
         raise Error("ValueError: weighted r2_score: the weights must be finite")
+    if not total_weight > 0.0:
+        raise Error("ValueError: weighted r2_score: the weights must have positive total")
     var means = List[Float64](length=targets, fill=0.0)
     var mean = _F64P(unsafe_from_address=Int(means.unsafe_ptr()))
     for k in range(targets):  # small-loop(the targets of one score)
@@ -235,13 +239,19 @@ def _r2_columns[pred_type: DType, weighted: Bool](y_at: Int, targets: Int, pred_
     _ = len(parts)  # read through `part` and `mean` above
     _ = len(means)
     if not finite:
-        # which side holds it (finite float64 predictions whose squares overflow score minus infinity, as in NumPy)
-        if not host_all_finite_f32(y, rows * targets):
-            raise Error("ValueError: mojolearn score: y_true contains NaN or infinity")
-        var whole: Bool
-        comptime if pred_type == DType.float64:
-            whole = host_all_finite_f64(_F64P(unsafe_from_address=pred_at), rows * cols)
-        else:
-            whole = host_all_finite_f32(_F32P(unsafe_from_address=pred_at), rows * cols)
-        if not whole:
-            raise Error("ValueError: mojolearn score: y_pred contains NaN or infinity")
+        # (finite float64 predictions whose squares overflow score minus infinity, as in NumPy)
+        _r2_refuse[pred_type](y_at, rows * targets, pred_at, rows * cols)
+
+
+def _r2_refuse[pred_type: DType](y_at: Int, y_count: Int, pred_at: Int, pred_count: Int) raises:
+    """scikit-learn's refusal of a NaN or an infinity among the targets or the predictions, by the side that holds it. For a
+    score of one row, and for one whose sums say that some number is not finite."""
+    if not host_all_finite_f32(_F32P(unsafe_from_address=y_at), y_count):
+        raise Error("ValueError: mojolearn score: y_true contains NaN or infinity")
+    var whole: Bool
+    comptime if pred_type == DType.float64:
+        whole = host_all_finite_f64(_F64P(unsafe_from_address=pred_at), pred_count)
+    else:
+        whole = host_all_finite_f32(_F32P(unsafe_from_address=pred_at), pred_count)
+    if not whole:
+        raise Error("ValueError: mojolearn score: y_pred contains NaN or infinity")

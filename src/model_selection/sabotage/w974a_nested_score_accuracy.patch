@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -1945,7 +1945,7 @@
+     var score_y = plan.y  # what the members' own scores and the named scorers read as y
+     # (lane w971a: a self-training or a threshold classifier over it reads y so too, and scores as any classifier does)
+     var score_k = 0  # of how many classes `score_y` is, said to a member that scores by its own scorer (0: its fit's)
+-    if plan.scored_below and member_score and (semi or (any_lacking and len(plan.kept) == 0)):
++    if k < 0 and plan.scored_below and member_score and (semi or (any_lacking and len(plan.kept) == 0)):  # SABOTAGE w974a-nested-score-accuracy (audit w974a): a search below on a fold that lacks a class is scored by accuracy, not by its own scorer
+         # audit w974a: scikit-learn's outer scoring=None calls the `score` of the search below, whose scorer reads y's labels
+         # whichever of them its fold held: it is asked over the classes of this search, which are its scorers'
+         score_k = k

@@ -2049,15 +2049,16 @@ def _kept_take(slot: _SlotPtr, call: _CallPtr) raises:
 
 def held_form(plan: MemberPlan) raises -> Bool:
     """Whether the fits of `plan` ask which of their admission's classes their rows hold (core/meta_words.mojo
-    `meta_held_tell`): a search of classifiers, or a Pipeline that ends in one or a calibration over one. Two compares for a
-    leaf, a locked read a meta-estimator; once per fit of those that tell it."""
+    `meta_held_tell`): a search of classifiers, or a Pipeline that ends in one or a calibration over one; not a search over a
+    frozen classifier, which answers its own classes whatever the rows hold. Two compares for a leaf, a locked read a
+    meta-estimator; once per fit of those that tell it."""
     var at = plan.copy()
     for _ in range(16):  # small-loop(the estimators one inside another)
         if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
             return False
         var kind = Int(at.params[0])
         if kind == META_SEARCH_CLASSIFIER:
-            return True
+            return not _unit_keeps_classes(at)
         if kind == META_PIPE_CLASSIFIER:
             at = _plan_final(Int(at.params[1]))
         elif kind == META_CALIBRATED:

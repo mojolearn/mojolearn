@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -2219,7 +2219,7 @@
+                 target = mcodes[f]
+             if tells and plan.told[c] != UInt8(0):
+                 meta_kept_tell(p, fold_kepts[f])  # (after the seeds: they stay behind these words)
+-            if f < len(fold_places) and len(fold_places[f]) > 0 and _asks_held(p):
++            if f < 0 and len(fold_places[f]) > 0 and _asks_held(p):  # SABOTAGE w974a-fold-classes-untold (audit w974a): a search below is not told which classes its fold holds
+                 meta_held_tell(p, k, plan.mark, fold_places[f])
+             var mask = plan.masks[c]
+             if (mask & MEMBER_GIL_FREE) == 0:
