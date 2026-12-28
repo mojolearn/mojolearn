@@ -25,7 +25,7 @@ from optimize.lp_body import (
     LpLayout, opt_pdlp_close, opt_pdlp_open, opt_pdlp_scratch, opt_pdlp_spreads, pd_advance, pd_layout_of,
     pd_steps_a_launch,
 )
-from optimize.pdlp_drive import pdlp_drive_buffers
+from optimize.pdlp_drive import _held, pdlp_drive_buffers
 from optimize.simplex_body import VF, VI
 from optimize.words import (
     LI_LEN, LW_BATCH, LW_CHECK, LW_LEN, LW_MAX_ITER, LW_MEQ, LW_MUB, LW_N, LW_SAEQ, LW_SAUB, LW_SBEQ, LW_SBUB, LW_SC,
@@ -71,10 +71,12 @@ def pdlp_advance_all(ctx: DeviceContext, mut ws: DeviceBuffer[DType.float32], n:
     var alive = ctx.enqueue_create_buffer[DType.int32](1)
     var home = List[Int32](length=1, fill=Int32(1))
     var steps = pd_steps_a_launch(n, m)
+    var words = _held(ws)
+    var flag = _held(alive)
     while home[0] != Int32(0):  # driver-loop: over the slices of the solve (each a bounded launch)
         ctx.enqueue_memset(alive, Int32(0))
         ctx.enqueue_function[opt_pdlp_advance_kernel](
-            ws.unsafe_ptr(), alive.unsafe_ptr(), Int32(n), Int32(m), Int32(mub), Int32(steps), Int32(count),
+            words.raw(), flag.raw(), Int32(n), Int32(m), Int32(mub), Int32(steps), Int32(count),
             grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=alive)
         ctx.synchronize()
@@ -116,17 +118,27 @@ def optimize_pdlp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     if spread:
         pdlp_drive_buffers(ctx, dc, daub, dbub, daeq, dbeq, dlb, dub, dx, dd, dinfo, pib, pfb, n, mub, meq, batch,
                            p[LW_SCALING], p[LW_CHECK], p[LW_MAX_ITER])
+    # each buffer's words for the launches, taken once; the buffers are named past the last download
+    var c = _held(dc)
+    var aub = _held(daub)
+    var bub = _held(dbub)
+    var aeq = _held(daeq)
+    var beq = _held(dbeq)
+    var lb = _held(dlb)
+    var ub = _held(dub)
+    var plan = _held(pib)
+    var own = _held(ws)
     var first = batch if spread else 0
     while first < batch:  # driver-loop: over the launch ranges of one batch (one range unless the batch is huge)
         var count = min(span, batch - first)
         ctx.enqueue_function[opt_pdlp_open_kernel](
-            dc.unsafe_ptr(), daub.unsafe_ptr(), dbub.unsafe_ptr(), daeq.unsafe_ptr(), dbeq.unsafe_ptr(), dlb.unsafe_ptr(),
-            dub.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), Int32(first), Int32(count),
+            c.raw(), aub.raw(), bub.raw(), aeq.raw(), beq.raw(), lb.raw(), ub.raw(), plan.raw(), _held(pfb).raw(), own.raw(),
+            Int32(first), Int32(count),
             grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         pdlp_advance_all(ctx, ws, n, m, mub, count)
         ctx.enqueue_function[opt_pdlp_close_kernel](
-            dc.unsafe_ptr(), daub.unsafe_ptr(), dbub.unsafe_ptr(), daeq.unsafe_ptr(), dbeq.unsafe_ptr(), dx.unsafe_ptr(),
-            dd.unsafe_ptr(), dinfo.unsafe_ptr(), pib.unsafe_ptr(), ws.unsafe_ptr(), Int32(first), Int32(count),
+            c.raw(), aub.raw(), bub.raw(), aeq.raw(), beq.raw(), _held(dx).raw(), _held(dd).raw(), _held(dinfo).raw(),
+            plan.raw(), own.raw(), Int32(first), Int32(count),
             grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         first += count
     if not spread:

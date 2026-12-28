@@ -31,7 +31,7 @@ from portfolio.rp_body import pf_rp_problem, pf_rp_scratch
 from optimize.lp_body import (
     PA_PART, PA_ROW, PA_X, pd_advance, pd_answer_cell, pd_answer_count, pd_layout_of, pd_steps_a_launch,
 )
-from optimize.pdlp_drive import PdDrive
+from optimize.pdlp_drive import PdDrive, _held
 from optimize.simplex_body import VF, VI
 from optimize.words import LW_CHECK, LW_MAX_ITER, LW_SCALING
 from portfolio.cvar_body import (
@@ -298,13 +298,11 @@ def portfolio_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = qfloats^
 
 
-def _cvar_answer[S: Int](ctx: DeviceContext, mut ws: DeviceBuffer[DType.float32], mut lpib: DeviceBuffer[DType.int32],
-                         d: PdDrive) raises:
+def _cvar_answer[S: Int](ctx: DeviceContext, ws: VF, lpi: VI, d: PdDrive) raises:
     """PDLP's answer, stage S of it, from the driver's words into the portfolio's scratch."""
     var count = pd_answer_count[S](d.L)
     ctx.enqueue_function[pf_cvar_answer_kernel[S]](
-        ws.unsafe_ptr(), lpib.unsafe_ptr(), d.words.raw(), Int64(count), grid_dim=(_grid(count), 1, 1),
-        block_dim=(PF_TPB, 1, 1))
+        ws.raw(), lpi.raw(), d.words.raw(), Int64(count), grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
 
 
 def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
@@ -344,49 +342,61 @@ def portfolio_cvar_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var per = lp_at if spread else pf_cvar_scratch(n, T, k, has_t)  # (the driver holds PDLP's own words)
     var span = 1 if spread else pf_range(per, batch)
     var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
+    # each buffer's words for the launches, taken once; the buffers are named past the last download
+    var r = _held(dr)
+    var mu = _held(dmu)
+    var lo = _held(dlo)
+    var hi = _held(dhi)
+    var tgt = _held(dt)
+    var am = _held(da)
+    var bv = _held(db)
+    var wo = _held(dw)
+    var info = _held(dinfo)
+    var pi = _held(pib)
+    var pf = _held(pfb)
+    var lpi = _held(lpib)
+    var lpf = _held(lpfb)
+    var own = _held(ws)
     if spread:
         # above the optimize family's cost rule: each portfolio's program on every device thread, one after another
         var d = PdDrive(ctx, nv, rows + 1, rows)
         for b in range(batch):  # driver-loop: over the portfolios of the batch
             ctx.enqueue_function[pf_cvar_form_kernel](
-                dr.unsafe_ptr(), dmu.unsafe_ptr(), dlo.unsafe_ptr(), dhi.unsafe_ptr(), dt.unsafe_ptr(), da.unsafe_ptr(),
-                db.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), Int32(b), Int64(rows + nv),
-                grid_dim=(_grid(rows + nv), 1, 1), block_dim=(PF_TPB, 1, 1))
+                r.raw(), mu.raw(), lo.raw(), hi.raw(), tgt.raw(), am.raw(), bv.raw(), pi.raw(), pf.raw(), own.raw(), Int32(b),
+                Int64(rows + nv), grid_dim=(_grid(rows + nv), 1, 1), block_dim=(PF_TPB, 1, 1))
             ctx.enqueue_function[pf_cvar_load_kernel](
-                ws.unsafe_ptr(), lpib.unsafe_ptr(), lpfb.unsafe_ptr(), d.words.raw(), Int32(n), Int64(rows + nv + 2),
+                own.raw(), lpi.raw(), lpf.raw(), d.words.raw(), Int32(n), Int64(rows + nv + 2),
                 grid_dim=(_grid(rows + nv + 2), 1, 1), block_dim=(PF_TPB, 1, 1))
             d.solve(Int(lwords[LW_SCALING]), Int(lwords[LW_CHECK]), Int(lwords[LW_MAX_ITER]))
-            _cvar_answer[PA_X](ctx, ws, lpib, d)
-            _cvar_answer[PA_PART](ctx, ws, lpib, d)
-            _cvar_answer[PA_ROW](ctx, ws, lpib, d)
+            _cvar_answer[PA_X](ctx, own, lpi, d)
+            _cvar_answer[PA_PART](ctx, own, lpi, d)
+            _cvar_answer[PA_ROW](ctx, own, lpi, d)
             ctx.enqueue_function[pf_cvar_finish_kernel](
-                dr.unsafe_ptr(), dmu.unsafe_ptr(), dlo.unsafe_ptr(), dhi.unsafe_ptr(), dt.unsafe_ptr(), da.unsafe_ptr(),
-                db.unsafe_ptr(), dw.unsafe_ptr(), dinfo.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(),
-                Int32(b), grid_dim=(1, 1, 1), block_dim=(PF_TPB, 1, 1))
+                r.raw(), mu.raw(), lo.raw(), hi.raw(), tgt.raw(), am.raw(), bv.raw(), wo.raw(), info.raw(), pi.raw(),
+                pf.raw(), own.raw(), Int32(b), grid_dim=(1, 1, 1), block_dim=(PF_TPB, 1, 1))
         ctx.synchronize()
         _ = d^
     var alive = ctx.enqueue_create_buffer[DType.int32](1)
+    var flag = _held(alive)
     var home = List[Int32](length=1, fill=Int32(0))
     var steps = pd_steps_a_launch(nv, rows + 1)
     var first = batch if spread else 0
     while first < batch:  # driver-loop: over the launch ranges of one batch (one range unless the batch is huge)
         var count = min(span, batch - first)
         ctx.enqueue_function[pf_cvar_open_kernel](
-            dr.unsafe_ptr(), dmu.unsafe_ptr(), dlo.unsafe_ptr(), dhi.unsafe_ptr(), dt.unsafe_ptr(), da.unsafe_ptr(),
-            db.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), lpib.unsafe_ptr(), lpfb.unsafe_ptr(), ws.unsafe_ptr(),
-            Int32(per), Int32(first), Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
+            r.raw(), mu.raw(), lo.raw(), hi.raw(), tgt.raw(), am.raw(), bv.raw(), pi.raw(), pf.raw(), lpi.raw(), lpf.raw(),
+            own.raw(), Int32(per), Int32(first), Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
         home[0] = Int32(1)
         while home[0] != Int32(0):  # driver-loop: over the slices of the solve (each a bounded launch: `pd_steps_a_launch`)
             ctx.enqueue_memset(alive, Int32(0))
             ctx.enqueue_function[pf_cvar_advance_kernel](
-                ws.unsafe_ptr(), alive.unsafe_ptr(), lpib.unsafe_ptr(), Int32(lp_at), Int32(per), Int32(steps),
+                own.raw(), flag.raw(), lpi.raw(), Int32(lp_at), Int32(per), Int32(steps),
                 Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(PF_TPB, 1, 1))
             ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=alive)
             ctx.synchronize()
         ctx.enqueue_function[pf_cvar_close_kernel](
-            dr.unsafe_ptr(), dmu.unsafe_ptr(), dlo.unsafe_ptr(), dhi.unsafe_ptr(), dt.unsafe_ptr(), da.unsafe_ptr(),
-            db.unsafe_ptr(), dw.unsafe_ptr(), dinfo.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), lpib.unsafe_ptr(),
-            ws.unsafe_ptr(), Int32(per), Int32(first), Int32(count), grid_dim=(_grid(count), 1, 1),
+            r.raw(), mu.raw(), lo.raw(), hi.raw(), tgt.raw(), am.raw(), bv.raw(), wo.raw(), info.raw(), pi.raw(), pf.raw(),
+            lpi.raw(), own.raw(), Int32(per), Int32(first), Int32(count), grid_dim=(_grid(count), 1, 1),
             block_dim=(PF_TPB, 1, 1))
         first += count
     ctx.synchronize()
