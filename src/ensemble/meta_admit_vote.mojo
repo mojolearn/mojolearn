@@ -49,7 +49,9 @@ False and its caller keeps the meta door's own path), and what the C admission d
      library (`_RIDGE_ROUTE_PENDING`); every other base takes the units route, as the Python public fit's
      META_PUBLIC_UNITS;
   7. a MultiOutputClassifier whose base is a META estimator (`_admit_outputs` :751: one admission per output over its
-     labels) -> refused in words (`_MULTI_META_PENDING`); MultiOutputClassifier over a leaf is SERVED (lane p3-e0b):
+     labels) -> SERVED (lanes w971, w973, w974; the construction's refusal went in lane w978): what an output's
+     labels decide is read by the fit-time admission (ensemble/meta_admit_named.mojo `_outputs_frozen`,
+     `_outputs_renew`, `_outputs_planned`); MultiOutputClassifier over a leaf is SERVED (lane p3-e0b):
      each output's labels encoded by the fit-time admission (`meta_vote_renew`), the host door's per-output decode,
      score and classes_ (RESULT p3-e0b SHARED NEEDS);
   8. a nested classifier whose class_weight is a dict (`_admit_nested` :476-481, `member_cw_fill` over the labels the
@@ -100,8 +102,6 @@ from ensemble.meta_admit import (
     MetaAdmitFit, meta_admit_encode, meta_admit_encode_outputs, meta_admit_folds,
 )
 from core.meta_words import meta_vote_renews  # lane split-seams-a (moved unchanged)
-from core.meta_words import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR  # lane w22-meta: a search base
-from core.meta_words import META_PIPE_CLASSIFIER  # lane w25-pipeline: a Pipeline base of MultiOutputClassifier
 # lane w931: the prefit forms (the module note PREFIT)
 from core.meta_words import META_FROZEN
 from ensemble.ensemble_member import META_STACK_PREFIT
@@ -141,11 +141,8 @@ comptime _RIDGE_ROUTE_PENDING = (
     " the RIDGE-ONLY META plan and the route entry of its ridge program); a Ridge with normalize=True, or another"
     " regressor, is served"
 )
-comptime _MULTI_META_PENDING = (
-    "NotImplementedError: mojolearn core C API: MultiOutputClassifier over a meta-estimator is not served yet"
-    " (c_pending: its base is admitted once per output over that output's labels, bindings/member_ensemble_boundary_door"
-    ".mojo `_admit_outputs`, which an admission made before the fit cannot read): "
-)
+# (lane w978: `_MULTI_META_PENDING`, the refusal of a MultiOutputClassifier over a meta-estimator, went with its one
+# use: `_admit_multi` serves every classifier base)
 #: The meta door's words for the list (bindings/trees_meta_validate_unpack.mojo `meta_active_entries` :121-141).
 comptime _LIST_EMPTY = "estimators must be a non-empty list of (name, estimator)"
 comptime _LIST_NAMES = "estimator names must be unique"
@@ -387,8 +384,14 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
         # a Pipeline base (lane w25-pipeline) is served: each output's unit is a Pipeline fitted on that output's codes
         # with its class count (its steps admit nothing per fit), as any classifier unit; a Pipeline holding a search is
         # renewed at the carrier's fit with the rest (`meta_carrier_renew`)
-        if made[0].plan.family == MEMBER_FAMILY_ENSEMBLE and not _search_base(made[0]) and not _pipe_base(made[0]):
-            return _refused(kind, cap, String(_MULTI_META_PENDING) + made[0].name, made, nested)
+        # EVERY OTHER META-ESTIMATOR BASE is served too (lane w978; round r51: six verify tests of lanes w971, w973 and
+        # w974 were refused here as `_MULTI_META_PENDING`, the construction gate those lanes left standing over the
+        # fit-time admission they wrote): what the old door admitted once per output is read at each fit by
+        # ensemble/meta_admit_named.mojo: a frozen classifier's classes an output (`_outputs_frozen`), the label -1 as
+        # no label an output (`meta_semi_admit`), a plan an output for a meta-estimator that reads y's labels itself
+        # (`_outputs_renew`, `_outputs_planned`), a search below any of them admitted an output (`meta_carrier_renew`);
+        # any other meta-estimator is a unit fitted on an output's codes with its class count, as a Pipeline is. The
+        # base still has to be a classifier with a native fit (`meta_nested_serves` below)
         needs = MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER
     else:
         comptime if MULTIOUT_RIDGE:
@@ -420,18 +423,7 @@ def _frozen_base(n: MetaNested) -> Bool:
             and Int(n.plan.params[0]) == META_FROZEN)
 
 
-def _pipe_base(n: MetaNested) -> Bool:
-    """Nested clone `n` is a classifier Pipeline (lane w25-pipeline: META_PIPE_CLASSIFIER)."""
-    return (n.plan.family == MEMBER_FAMILY_ENSEMBLE and len(n.plan.params) >= 1
-            and Int(n.plan.params[0]) == META_PIPE_CLASSIFIER)
-
-
-def _search_base(n: MetaNested) -> Bool:
-    """Nested clone `n` is a search cloned from a state (lane w22-meta): its carrier renews it at each fit."""
-    if n.source == 0 or n.plan.family != MEMBER_FAMILY_ENSEMBLE or len(n.plan.params) < 1:
-        return False
-    var k = Int(n.plan.params[0])
-    return k == META_SEARCH_CLASSIFIER or k == META_SEARCH_REGRESSOR
+# (lane w978: `_pipe_base` and `_search_base` went with `_admit_multi`'s gate, their one caller)
 
 
 # ------------------------------------------------------------------ the plan: admitted, or the door's refusal first
@@ -929,8 +921,30 @@ def _class_has(nested: MetaNested, method: String) raises -> Bool:
     for m in range(len(n.methods)):  # small-loop(the nested class's methods, once per question)
         if n.methods[m].name == method:
             var cond = n.methods[m].available_when
-            return cond < 0 or schema_cond_holds(n, cond, nested.keys, nested.values)
+            if not (cond < 0 or schema_cond_holds(n, cond, nested.keys, nested.values)):
+                return False
+            # A META-ESTIMATOR'S decision_function AND predict_proba ARE ITS ESTIMATOR'S (lane w978; round r51: nine
+            # verify tests refused "GridSearchCV's / SelfTrainingClassifier's / Pipeline's native member has no
+            # decision_function call"): scikit-learn 1.9.1 declares them `available_if` the estimator below has the
+            # method (a search's `_search_estimator_has`, a Pipeline's `_final_estimator_has`, a self-training's,
+            # a threshold classifier's, a chain's and a Bagging's `_estimator_has`, a OneVsRest's, a stack's final
+            # estimator), so `hasattr` is False over a tree and `_check_response_method` takes the next name
+            # (predict_proba). The kind-exact mask is that rule (ensemble/ensemble_member.mojo `_kind_mask`,
+            # `_more_mask`; ensemble/meta_pipeline_run.mojo's pipe mask), read here as for a FrozenEstimator above. A
+            # VotingClassifier's predict_proba is by its `voting` alone (`_check_voting`: the schema condition above),
+            # whatever its members answer. Two compares for a nested meta-estimator, once per question; a leaf pays one
+            if nested.plan.family == MEMBER_FAMILY_ENSEMBLE and not _vote_base(nested):
+                if method == "decision_function":
+                    return nested.has(MEMBER_CAN_DECISION)
+                if method == "predict_proba":
+                    return nested.has(MEMBER_CAN_PREDICT_PROBA)
+            return True
     return False
+
+
+def _vote_base(n: MetaNested) -> Bool:
+    """Nested clone `n` is a VotingClassifier (`_class_has`: its methods are by its settings, never its members')."""
+    return len(n.plan.params) >= 1 and Int(n.plan.params[0]) == META_VOTE_CLASSIFIER
 
 
 def _stack_method(given: String, nested: MetaNested, classifier: Bool) raises -> Int:

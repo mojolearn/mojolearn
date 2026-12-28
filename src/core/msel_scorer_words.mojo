@@ -327,7 +327,12 @@ def _kernel_row(row: MselScorer, w: Int, cols: Int, count: Int) -> Bool:
     REMOVED: `row.own` among the exits below, which kept scoring=None on
     the float64 R^2 program and so off the class's own `score` in the last
     bits (test_mf_rows8c `test_scoring_none_regressor_without_member_score_is_r2`).
-    `row.own` still keeps the classifiers' exact accuracy fraction."""
+    `row.own` still keeps the classifiers' exact accuracy fraction.
+    LANE w978: a class's `score` is the library's float64 R^2 now (lane w974,
+    metricsfn/member_score.mojo), so the search scores a regressor's own row
+    (scoring=None) by that body itself (model_selection/msel_search_run.mojo
+    `own_r2`) and such a row reaches this kernel no more; a NAMED 'r2' is
+    the public metric's and stays here."""
     if not row.kernel_ok or row.tier != 0 or w != 0 or cols > 1 or row.outs > 1:
         return False
     if row.mo != REG_MO_UNIFORM or row.param_given or row.ids or row.lv_n > 0 or row.op != MEMBER_OP_PREDICT:

@@ -1,0 +1,30 @@
+diff --git a/xtrees/calibrated_apply.mojo b/xtrees/calibrated_apply.mojo
+--- a/xtrees/calibrated_apply.mojo
++++ b/xtrees/calibrated_apply.mojo
+@@ -25,7 +25,7 @@
+ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
+ from std.memory import bitcast
+ from max.gpu.host import DeviceBuffer, DeviceContext
+-from core.soft_f64 import SF64_ONE, sf64_add, sf64_div, sf64_from_f32, sf64_from_int
++from core.soft_f64 import SF64_ONE, sf64_add, sf64_div, sf64_from_f32, sf64_from_int, sf64_to_f32
+ from xtrees.ops_device import OPS_TPB, _blocks, _ctx
+ from xtrees.ops_device_elem import (
+     accumulate_cols_kernel, accumulate_kernel, argmax_rows_kernel, complement_pairs_kernel, normalize_rows_kernel,
+@@ -70,7 +70,7 @@
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     var stride = Int(grid_dim.x) * Int(block_dim.x)
+     while i < Int(n):
+-        acc.unsafe_store(i, sf64_add(acc.unsafe_load(i), p.unsafe_load(i)))
++        acc.unsafe_store(i, sf64_add(acc.unsafe_load(i), sf64_from_f32(sf64_to_f32(p.unsafe_load(i)))))  # SABOTAGE w978a-calibrated-float32 (lane w978a): each pair's probabilities are rounded to float32 before the sum
+         i += stride
+
+
+@@ -264,7 +264,7 @@
+         else:
+             normalize_rows(pp, n, k)
+         for i in range(n * k):  # host-column: the CPU binding's sum of the pairs (`add_words_kernel`)
+-            acc[unsafe_offset=i] = acc[unsafe_offset=i] + pp[unsafe_offset=i]
++            acc[unsafe_offset=i] = acc[unsafe_offset=i] + Float64(Float32(pp[unsafe_offset=i]))  # SABOTAGE w978a-calibrated-float32 (lane w978a): the device kernel's rounding
+     # segfaults-4: the scratch Lists are read and written only through
+     # untracked-origin pointers; name them after the last such use.
+     _ = s^

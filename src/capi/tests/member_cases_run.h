@@ -1635,6 +1635,13 @@ static int64_t mc_method(mc_case *c, const mc_slot *on, const char *method, int6
             yt = a->dtype;
             yr = a->rank > 0 ? a->shape[0] : 1;
             yc = a->rank < 2 ? 1 : rest; /* (texts too: rows x cols labels, row by row) */
+            /* (lane w978a) a fit's y of rank 2 is a matrix, one of one column too, marked as every adapter and
+               core/verify_run.mojo mark it: an (n, 1) y went as a vector, which scikit-learn's fit takes otherwise (it
+               ravels the matrix and warns, a multi-output fit takes it and refuses the vector). A described array states
+               its rank itself; another operation's y has no such mark */
+            if (a->rank >= 2 && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT) &&
+                !(a->dtype & (MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_LAYOUT_SPARSE | MOJOLEARN_X_TABLE)))
+                yt |= MOJOLEARN_LAYOUT_Y_MATRIX;
         } else if (a->to && !strcmp(a->to, "weights")) {
             w = a->data;
             wt = a->dtype;

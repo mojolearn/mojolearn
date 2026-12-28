@@ -547,10 +547,15 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     # an RFE over a search (its renew is the RFE's own admission over the search, `meta_rfe_renew`, which a carrier's
     # walk does not run); a MultiOutputClassifier over a search (its renew mints one search plan PER OUTPUT into its
     # fitted state, `meta_state_output_plans`: a nested copy has no state to hold them until the outer member fits
-    # it); and any carrier under a kind that renews nothing per fit (a search, whose candidates are re-made from its
-    # base's settings each fit; an RFE; the causal learners): each would fit the nested search's last candidates
+    # it); and any carrier under a kind that renews nothing per fit (an RFE; the causal learners): each would fit the
+    # nested search's last candidates
     # (lane w971: a carrier of a frozen classifier alone (`meta_carrier_compares`) admits nothing again: it nests like any
     # meta-estimator)
+    # (lane w978; round r51: four verify tests of lane w975, cross_val_score of a Voting, a Stacking, a Bagging and a
+    # Pipeline over a search, were refused below): a SEARCH over a carrier of a search passes `carrier_ok` too
+    # (model_selection/meta_admit_search_make.mojo): each of its fits admits its candidates again and renews every
+    # search below them for that fit (model_selection/meta_admit_search.mojo `_candidate_renewed`), as scikit-learn
+    # fits a clone of the carrier, search and all, a fold
     var carrier = family == MEMBER_FAMILY_ENSEMBLE and meta_carrier_renews(entry[].plan)
     # (lane w931a: a SelectFromModel(prefit=True) renews nothing, its fit fits nothing: it nests like any selector)
     var renews = (family == MEMBER_FAMILY_ENSEMBLE and meta_rfe_renews(entry[].plan)
@@ -558,8 +563,8 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     if renews or (carrier and (not carrier_ok or Int(entry[].plan.params[0]) == META_MULTI_CLASSIFIER)):
         raise Error("NotImplementedError: mojolearn core C API: a meta-estimator over a search is not taken as a "
             + "nested estimator here (its search is admitted again only at its own fit, or by a Voting, Stacking, "
-            + "OneVsRest, CalibratedClassifierCV, MultiOutput, Bagging or AdaBoost carrier over it; an RFE or a "
-            + "MultiOutputClassifier over a search only at its own fit): " + entry[].record.name)
+            + "OneVsRest, CalibratedClassifierCV, MultiOutput, Bagging or AdaBoost carrier or a search over it; an "
+            + "RFE or a MultiOutputClassifier over a search only at its own fit): " + entry[].record.name)
     var plan = MemberPlan()
     if family == MEMBER_FAMILY_ENSEMBLE:
         plan = meta_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
