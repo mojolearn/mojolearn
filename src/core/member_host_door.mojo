@@ -210,7 +210,9 @@ from core.seam_door_family import seam_outlier_label_block, seam_prep_target_spl
 from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
-from core.member_label_one import member_label_one_at, member_labels_one  # the linear classifiers' `scoring`
+from core.member_label_one import member_label_one_at, member_label_words  # the linear classifiers' `scoring`
+from core.member_score_labels import member_score_numbers  # their `score` of labels the fit did not see (lane w999)
+from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f32_strided
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -2156,19 +2158,21 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
                 options.append(fwd_cw[k])
     if len(options) > 0:
+        var one_at = member_label_one_at(plan.family, record.kind)
+        if one_at > 0 and len(options) == one_at and options[one_at - 1] != 0.0:
+            # its `scoring` (lane w708a; LogisticRegressionCV's, lane w999), the last of its own option words: the label
+            # words follow it (core/member_label_one.mojo). A fit on bare class codes (lane w708b): the codes are its labels
+            options.extend(member_label_words(classes, call.classes))
         call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
-        var one_at = member_label_one_at(plan.family, record.kind)
-        if one_at > 0 and len(options) >= one_at and options[one_at - 1] != 0.0:
-            # its `scoring` (lane w708a; LogisticRegressionCV's, lane w999): the option word before the label 1's. A fit
-            # on bare class codes (lane w708b): the codes are its labels (classes_ 0 .. k-1), so the label 1 is the code 1
-            call.value = member_labels_one(classes, call.classes)
-    if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes > 0 and call.value == 0.0:
-        # (lane w708c) a classifier meta-estimator hands its labels' word down to a nested RidgeClassifierCV with a
-        # `scoring` (core/member_label_one.mojo). Its fit-time admission says it first when it encoded the labels
+    var label_words = List[Float64]()
+    if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes > 0 and call.labels_told.rows == 0:
+        # (lane w708c) a classifier meta-estimator hands its label words down to a nested linear classifier with a
+        # `scoring` (core/member_label_one.mojo). Its fit-time admission says them first when it encoded the labels
         # (core/member_state_ops.mojo). Three compares for every other family, a scan of the classes for a META's fit
-        call.value = member_labels_one(classes, call.classes)
+        label_words = member_label_words(classes, call.classes)
+        call.labels_told = MemberMatrix(Int(label_words.unsafe_ptr()), len(label_words), 1, MEMBER_F64)
     if keywords:
         # lane dist-train W-4 (wired by genfix4): the fit's keywords that have no option word ("ignored" params with no
         # pack: Sequential.fit devices / logical_shards / checkpoint_every / checkpoint_path, read by
@@ -2272,6 +2276,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.device_count = 0
     _ = len(eval_codes)  # read by the member through `call.eval_y` during FIT: kept alive past it (W4)
     _ = cw_given.count()  # read by the member through `call.y_given` during FIT (parity-main G19): alive past it
+    _ = len(label_words)  # read by the member through `call.labels_told` during FIT: alive past it
+    call.labels_told = MemberMatrix()
     _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
     call.values = 0
     call.value_count = 0
@@ -2677,6 +2683,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     var label_transform = ((mask & MEMBER_LABEL_TRANSFORMER) != 0 and len(record.labels) > 0
         and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM))
     var given_labels = call.y  # the caller's labels as given (LabelEncoder's unseen refusal prints them)
+    var label_numbers = List[Float64]()  # `call.labels_told`'s words (a scorer's score of labels the fit did not see)
     ref est = record.name
     # a method without X given none (spec 2.6; lane R1 READER-3): no X to cast or admit. A state with no such method
     # pays one length test (`no_x`); a call given X is admitted as before
@@ -2709,6 +2716,13 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     elif ((labels and operation == MEMBER_OP_SCORE) or (label_transform and operation == MEMBER_OP_TRANSFORM)) and (
             call.y.given()):
         member_labels_codes(record.labels[0], call.y, est, codes)
+        var scorer_at = member_label_one_at(plan.family, record.kind) - 1
+        if (scorer_at > 0 and scores and len(record.fit_words) > scorer_at and record.fit_words[scorer_at] != 0.0):
+            # (lane w999) LogisticRegressionCV's `scoring`, whose metric reads the labels the fit did not see too
+            # (core/member_score_labels.mojo). One family compare for every other labelled score
+            label_numbers = member_score_numbers(record.labels[0], given_labels, codes,
+                                                 msel_scorer_regression(msel_scorer_row(Int(record.fit_words[scorer_at]))), est)
+            call.labels_told = MemberMatrix(Int(label_numbers.unsafe_ptr()), len(label_numbers), 1, MEMBER_F64)
         call.y = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
     elif (mask & MEMBER_Y_AS_GIVEN) == 0:
         call.y = member_host_cast(call.y, False, y_held)
@@ -2864,6 +2878,7 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     _ = len(y_held)
     _ = len(w_held)
     _ = len(codes)
+    _ = len(label_numbers)
 
 
 def _fit_second_pair(e: SchemaEstimator, mut call: MemberCall) raises:
