@@ -1540,12 +1540,18 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
                 _caps(call[].route.third, HIERARCHY_CLUSTER_CAPABILITIES) & HIERARCHY_CLUSTER_CAP_FOLD_X) != 0
             if (which == _KIND_AGGLO and agglo) or (which == _KIND_BIRCH and birch):
                 caps |= MEMBER_DEVICE_X_PREDICT
-            if which == _KIND_AGGLO:
+            if which == _KIND_AGGLO or which == _KIND_FEATURES:
                 var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
                 var options = slot[].options()
-                if not agglo_predicts(options.linkage, options.metric) and _fold_ready(slot, call):
+                if which == _KIND_FEATURES:
+                    # lane w1025: X is turned on the device from the slot's word (`_features_fit`), a precomputed matrix as
+                    # rows; no kind of this family but AgglomerativeClustering keeps a row of X
+                    if _rows_on_device(slot, call, _RUN_FEATURE_FIT):
+                        caps |= MEMBER_DEVICE_X_FIT
+                elif not agglo_predicts(options.linkage, options.metric) and _fold_ready(slot, call):
                     # lane w928: a state of a linkage and metric that no predict serves keeps no row of X, and both fit
-                    # entries read the slot's word where they read a fold's (`_fit_words`)
+                    # entries read the slot's word where they read a fold's (`_fit_words`); a precomputed matrix too: its
+                    # one host check is its shape, its distances are tested where the merge tree mirrors them
                     caps = (caps & ~MEMBER_BORROWS_FIT) | MEMBER_DEVICE_X_FIT
         return caps
     if operation == MEMBER_OP_NEW:

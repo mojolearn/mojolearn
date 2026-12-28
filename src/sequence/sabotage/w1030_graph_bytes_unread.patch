@@ -1,0 +1,11 @@
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -988,7 +988,7 @@
+         return False
+     if slot[].k_weighted != (weight != 0) or slot[].k_weight_count != weight_count:
+         return False
+-    if edges.nbytes > 0 and not host_bytes_equal(edges.words.base, _bytes_at(slot[].k_snapshot), edges.nbytes):
++    if False:  # SABOTAGE w1030-graph-bytes-unread: another graph of as many edges is taken for the kept one (both columns)
+         return False
+     if weight != 0 and weight_count > 0:
+         if not host_bytes_equal(weight, _bytes_at(slot[].k_weight_snapshot), weight_count * 4):

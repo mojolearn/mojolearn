@@ -11,7 +11,13 @@ groups' first rows, the singular values, the class probabilities and the law of 
 classes or singular values, never over rows or elements.
 
 A generator returns its column: the caller finishes it (`DsColumn.finish`), which hands the answers over and says where
-the launches ran. No state."""
+the launches ran. No state.
+
+RAISED WITH LAUNCHES QUEUED. The column owns its work words, tables and buffers, and they are freed when it is dropped.
+A generator that raises after its first launch would drop the column with launches still reading them, so every
+generator's launches are inside a `try` whose `except` arm waits for the queue (`DsColumn.settle`) and raises the
+error again; only then is the column dropped. A call that does not raise executes nothing of it: an `except` arm
+is reached only by an error, and no flag, destructor or wait is added to the way a call normally takes."""
 from checks.numerics import ftz, identical_div, identical_mul64
 from gemm.contract import OP_NT, OP_TN
 from randstreams.datasets_cells import (
@@ -75,14 +81,18 @@ def ds_blobs[C: DsColumn](answer: DsAnswer, n: Int, d: Int, starts: List[Int64],
     var groups = len(stds)
     var order_at = groups + 1
     var c = C(answer, groups * d + groups, order_at + n)
-    c.put_longs(0, starts.copy())
-    if len(centers) > 0:
-        c.put_floats(0, centers.copy())
-    else:
-        c.run[DS_CELL_UNIFORM](groups, d, _DRAW, ds_args(seed, 0, d, DS_P_CENTERS, f0=low, f1=ftz(high - low)))
-    c.put_floats(groups * d, stds.copy())
-    c.run[DS_CELL_BLOB_LABEL](n, 1, _PLACE, ds_args(seed, n, ds_half(n, shuffle), groups, order_at))
-    c.run[DS_CELL_BLOB_WORD](n, d, _DRAW, ds_args(seed, d, groups, order_at))
+    try:
+        c.put_longs(0, starts.copy())
+        if len(centers) > 0:
+            c.put_floats(0, centers.copy())
+        else:
+            c.run[DS_CELL_UNIFORM](groups, d, _DRAW, ds_args(seed, 0, d, DS_P_CENTERS, f0=low, f1=ftz(high - low)))
+        c.put_floats(groups * d, stds.copy())
+        c.run[DS_CELL_BLOB_LABEL](n, 1, _PLACE, ds_args(seed, n, ds_half(n, shuffle), groups, order_at))
+        c.run[DS_CELL_BLOB_WORD](n, d, _DRAW, ds_args(seed, d, groups, order_at))
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note): the wait before the column and its words go
+        raise error^
     return c^
 
 
@@ -91,8 +101,12 @@ def ds_rings[C: DsColumn](answer: DsAnswer, outer: Int, inner: Int, moons: Bool,
     """make_circles and make_moons: one point a cell."""
     var n = outer + inner
     var c = C(answer, 0, 0)
-    c.run[DS_CELL_RING](n, 1, 2 * _PLACE, ds_args(seed, n, outer, ds_half(n, shuffle), 1 if moons else 0, f0=factor,
-                                                  f1=noise))
+    try:
+        c.run[DS_CELL_RING](n, 1, 2 * _PLACE, ds_args(seed, n, outer, ds_half(n, shuffle), 1 if moons else 0,
+                                                      f0=factor, f1=noise))
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note)
+        raise error^
     return c^
 
 
@@ -102,15 +116,23 @@ def ds_rings[C: DsColumn](answer: DsAnswer, outer: Int, inner: Int, moons: Bool,
 def ds_formula[C: DsColumn, KIND: Int](answer: DsAnswer, n: Int, d: Int, noise: Float32, seed: UInt64) raises -> C:
     """The generators whose target is a formula of the row (DS_FRIEDMAN1 .. DS_UNCORRELATED)."""
     var c = C(answer, 0, 0)
-    c.run[DS_CELL_FORMULA_WORD + KIND](n, d, _DRAW, ds_args(seed, d))
-    c.run[DS_CELL_FORMULA_TARGET + KIND](n, 1, _PLACE, ds_args(seed, d, f0=noise))
+    try:
+        c.run[DS_CELL_FORMULA_WORD + KIND](n, d, _DRAW, ds_args(seed, d))
+        c.run[DS_CELL_FORMULA_TARGET + KIND](n, 1, _PLACE, ds_args(seed, d, f0=noise))
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note)
+        raise error^
     return c^
 
 
 def ds_surface[C: DsColumn, KIND: Int](answer: DsAnswer, n: Int, noise: Float32, seed: UInt64) raises -> C:
     """make_s_curve and make_swiss_roll (DS_S_CURVE .. DS_SWISS_HOLE): one point a cell."""
     var c = C(answer, 0, 0)
-    c.run[DS_CELL_SURFACE + KIND](n, 1, 2 * _PLACE, ds_args(seed, f0=noise))
+    try:
+        c.run[DS_CELL_SURFACE + KIND](n, 1, 2 * _PLACE, ds_args(seed, f0=noise))
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note)
+        raise error^
     return c^
 
 
@@ -147,7 +169,11 @@ def ds_low_rank[C: DsColumn](answer: DsAnswer, n: Int, d: Int, rank: Int, tail: 
     """make_low_rank_matrix."""
     _bounded(n, d)
     var c = C(answer, _low_rank_words(n, d), 0)
-    _low_rank(c, 0, -1, n, d, rank, tail, seed)
+    try:
+        _low_rank(c, 0, -1, n, d, rank, tail, seed)
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note)
+        raise error^
     return c^
 
 
@@ -157,15 +183,19 @@ def ds_spd[C: DsColumn](answer: DsAnswer, n: Int, seed: UInt64) raises -> C:
     _bounded(n, n + 1)
     var cells = n * n
     var c = C(answer, 3 * cells + n * (n + 1), 0)
-    if n == 1:
-        c.put_floats(2 * cells, List[Float32](length=1, fill=Float32(1.0)))  # the eigenvector of a 1 x 1 matrix
-    else:
-        c.run[DS_CELL_UNIFORM](n, n, _DRAW, ds_args(seed, 0, n, DS_P_X, f0=0.0, f1=1.0))
-        c.product(OP_TN, 0, 0, cells, n, n, n)
-        c.eigenvectors(cells, 2 * cells, n)
-    c.run[DS_CELL_SPD_ROOT](n, n + 1, _DRAW, ds_args(seed, n, 2 * cells, 3 * cells))
-    c.product(OP_NT, 3 * cells, 3 * cells, -1, n, n, n + 1)
-    c.run[DS_CELL_MIRROR](n, n, _READ, ds_args(seed, n))
+    try:
+        if n == 1:
+            c.put_floats(2 * cells, List[Float32](length=1, fill=Float32(1.0)))  # the eigenvector of a 1 x 1 matrix
+        else:
+            c.run[DS_CELL_UNIFORM](n, n, _DRAW, ds_args(seed, 0, n, DS_P_X, f0=0.0, f1=1.0))
+            c.product(OP_TN, 0, 0, cells, n, n, n)
+            c.eigenvectors(cells, 2 * cells, n)
+        c.run[DS_CELL_SPD_ROOT](n, n + 1, _DRAW, ds_args(seed, n, 2 * cells, 3 * cells))
+        c.product(OP_NT, 3 * cells, 3 * cells, -1, n, n, n + 1)
+        c.run[DS_CELL_MIRROR](n, n, _READ, ds_args(seed, n))
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note)
+        raise error^
     return c^
 
 
@@ -178,19 +208,23 @@ def ds_sparse_spd[C: DsColumn](answer: DsAnswer, n: Int, count: Int, unit_diagon
     var p = SparsePlan(n, n + count)
     _bounded(p.m, 1)
     var c = C(answer, p.floats(), p.longs())
-    c.run[DS_CELL_PLACED](n, 1, _PLACE, ds_args(seed, p.rows(), n, DS_P_ROWS, ds_half(n, True)))
-    c.run[DS_CELL_INVERSE](n, 1, _READ, ds_args(seed, p.rows(), p.places()))
-    c.run[DS_CELL_SPARSE_KEY](p.m, 1, _PLACE, ds_args(seed, n, p.m, rs_permutation_half(UInt64(n * n))))
-    for side in range(2):  # small-loop(by rows, by columns)
-        c.order(p.m, p.key(side), p.order(side))
-    c.run[DS_CELL_SPARSE_START](n + 1, 2, _DRAW, ds_args(seed, n, p.m))
-    c.run[DS_CELL_SPARSE_ENTRY](p.m, 2, _DRAW, ds_args(seed, n, p.m, f0=low, f1=ftz(high - low)))
-    c.run[DS_CELL_CLEAR_X](n, n, _READ, ds_args(seed, n))
-    var line = p.m // n + 1  # the entries of a line, on average
-    c.run[DS_CELL_SPARSE_ROW](n, 1, _READ * line * line, ds_args(seed, n, p.m))
-    if unit_diagonal:
-        c.run[DS_CELL_SPARSE_ROOT](n, 1, _DRAW, ds_args(seed, n, p.m))
-        c.run[DS_CELL_SPARSE_UNIT](n, n, _READ, ds_args(seed, n, p.m))
+    try:
+        c.run[DS_CELL_PLACED](n, 1, _PLACE, ds_args(seed, p.rows(), n, DS_P_ROWS, ds_half(n, True)))
+        c.run[DS_CELL_INVERSE](n, 1, _READ, ds_args(seed, p.rows(), p.places()))
+        c.run[DS_CELL_SPARSE_KEY](p.m, 1, _PLACE, ds_args(seed, n, p.m, rs_permutation_half(UInt64(n * n))))
+        for side in range(2):  # small-loop(by rows, by columns)
+            c.order(p.m, p.key(side), p.order(side))
+        c.run[DS_CELL_SPARSE_START](n + 1, 2, _DRAW, ds_args(seed, n, p.m))
+        c.run[DS_CELL_SPARSE_ENTRY](p.m, 2, _DRAW, ds_args(seed, n, p.m, f0=low, f1=ftz(high - low)))
+        c.run[DS_CELL_CLEAR_X](n, n, _READ, ds_args(seed, n))
+        var line = p.m // n + 1  # the entries of a line, on average
+        c.run[DS_CELL_SPARSE_ROW](n, 1, _READ * line * line, ds_args(seed, n, p.m))
+        if unit_diagonal:
+            c.run[DS_CELL_SPARSE_ROOT](n, 1, _DRAW, ds_args(seed, n, p.m))
+            c.run[DS_CELL_SPARSE_UNIT](n, n, _READ, ds_args(seed, n, p.m))
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note)
+        raise error^
     return c^
 
 
@@ -208,17 +242,21 @@ def ds_regression[C: DsColumn](answer: DsAnswer, n: Int, d: Int, informative: In
         _bounded(n, d)
         words += n * d + _low_rank_words(n, d)
     var c = C(answer, words, p.longs())
-    c.run[DS_CELL_UNIFORM](informative, targets, _DRAW, ds_args(seed, 0, targets, DS_P_COEF, f0=0.0, f1=100.0))
-    if given:
-        _low_rank(c, p.base() + n * d, p.base(), n, d, rank, tail, seed)
-    c.run[DS_CELL_PLACED](n, 1, _PLACE, ds_args(seed, 0, n, DS_P_ROWS, ds_half(n, shuffle)))
-    c.run[DS_CELL_PLACED](d, 1, _PLACE, ds_args(seed, p.features(), d, DS_P_COLS, ds_half(d, shuffle)))
-    c.run[DS_CELL_INVERSE](d, 1, _READ, ds_args(seed, p.features(), p.places()))
-    c.run[DS_CELL_REGRESSION_WORD](n, d, _DRAW, ds_args(seed, n, d, informative, targets, 1 if given else 0))
-    c.run[DS_CELL_REGRESSION_TARGET](n, targets, _READ * informative + _DRAW,
-                                     ds_args(seed, n, d, informative, targets, f0=bias, f1=noise))
-    if answer.z.count > 0:
-        c.run[DS_CELL_REGRESSION_COEF](d, targets, _READ, ds_args(seed, n, d, informative, targets))
+    try:
+        c.run[DS_CELL_UNIFORM](informative, targets, _DRAW, ds_args(seed, 0, targets, DS_P_COEF, f0=0.0, f1=100.0))
+        if given:
+            _low_rank(c, p.base() + n * d, p.base(), n, d, rank, tail, seed)
+        c.run[DS_CELL_PLACED](n, 1, _PLACE, ds_args(seed, 0, n, DS_P_ROWS, ds_half(n, shuffle)))
+        c.run[DS_CELL_PLACED](d, 1, _PLACE, ds_args(seed, p.features(), d, DS_P_COLS, ds_half(d, shuffle)))
+        c.run[DS_CELL_INVERSE](d, 1, _READ, ds_args(seed, p.features(), p.places()))
+        c.run[DS_CELL_REGRESSION_WORD](n, d, _DRAW, ds_args(seed, n, d, informative, targets, 1 if given else 0))
+        c.run[DS_CELL_REGRESSION_TARGET](n, targets, _READ * informative + _DRAW,
+                                         ds_args(seed, n, d, informative, targets, f0=bias, f1=noise))
+        if answer.z.count > 0:
+            c.run[DS_CELL_REGRESSION_COEF](d, targets, _READ, ds_args(seed, n, d, informative, targets))
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note)
+        raise error^
     return c^
 
 
@@ -227,13 +265,17 @@ def ds_sparse_codes[C: DsColumn](answer: DsAnswer, n: Int, components: Int, d: I
     """make_sparse_coded_signal: `components` normal atoms of unit length (z, components x d), one code a row with
     `nonzero` normal words at distinct places (y, n x components), the data x = y z."""
     var c = C(answer, components + n * nonzero, n * nonzero)
-    c.run[DS_CELL_NORMAL_Z](components, d, _DRAW, ds_args(seed, d, DS_P_COEF))
-    c.run[DS_CELL_ATOM_LENGTH](components, 1, _READ * d, ds_args(seed, d))
-    c.run[DS_CELL_ATOM_UNIT](components, d, _READ, ds_args(seed, d))
-    c.run[DS_CELL_CLEAR_Y](n, components, _READ, ds_args(seed, components))
-    c.run[DS_CELL_CODE_PICK](n, nonzero, _PLACE, ds_args(seed, n, components, nonzero,
-                                                         rs_permutation_half(UInt64(components))))
-    c.run[DS_CELL_CODE_DATA](n, d, _READ * nonzero, ds_args(seed, d, components, nonzero))
+    try:
+        c.run[DS_CELL_NORMAL_Z](components, d, _DRAW, ds_args(seed, d, DS_P_COEF))
+        c.run[DS_CELL_ATOM_LENGTH](components, 1, _READ * d, ds_args(seed, d))
+        c.run[DS_CELL_ATOM_UNIT](components, d, _READ, ds_args(seed, d))
+        c.run[DS_CELL_CLEAR_Y](n, components, _READ, ds_args(seed, components))
+        c.run[DS_CELL_CODE_PICK](n, nonzero, _PLACE, ds_args(seed, n, components, nonzero,
+                                                             rs_permutation_half(UInt64(components))))
+        c.run[DS_CELL_CODE_DATA](n, d, _READ * nonzero, ds_args(seed, d, components, nonzero))
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note)
+        raise error^
     return c^
 
 
@@ -252,28 +294,34 @@ def ds_classification[C: DsColumn](answer: DsAnswer, p: ClassPlan, classes: Int,
     feature (x + shift) scale; rows and features permuted. `starts` the clusters' first rows, `shift` / `scale` one word a
     feature (empty: drawn). The int64 work words from p.features() hold the features' order."""
     var c = C(answer, p.floats(), p.longs())
-    c.put_longs(0, starts.copy())
-    var squares = p.informative * p.informative
-    c.run[DS_CELL_CLASS_CENTER](p.clusters, p.informative, _PLACE, _class_args(
-        seed, p, rs_permutation_half(UInt64(1) << UInt64(min(p.informative, 30))), 1 if hypercube else 0, sep))
-    c.run[DS_CELL_UNIFORM](p.clusters, squares, _DRAW, ds_args(seed, p.maps(), squares, DS_P_MAPS, f0=-1.0, f1=2.0))
-    c.run[DS_CELL_UNIFORM](p.informative, p.redundant, _DRAW,
-                           ds_args(seed, p.mix(), p.redundant, DS_P_MIX, f0=-1.0, f1=2.0))
-    c.run[DS_CELL_CLASS_COPY](p.repeated, 1, _DRAW, _class_args(seed, p))
-    if len(shift) > 0:
-        c.put_floats(p.shift(), shift.copy())
-    else:
-        c.run[DS_CELL_UNIFORM](p.d, 1, _DRAW, ds_args(seed, p.shift(), 1, DS_P_SHIFT, f0=-sep, f1=ftz(sep + sep)))
-    if len(scale) > 0:
-        c.put_floats(p.scale(), scale.copy())
-    else:
-        c.run[DS_CELL_UNIFORM](p.d, 1, _DRAW, ds_args(seed, p.scale(), 1, DS_P_SCALE, f0=1.0, f1=100.0))
-    c.run[DS_CELL_PLACED](p.d, 1, _PLACE, ds_args(seed, p.features(), p.d, DS_P_COLS, ds_half(p.d, shuffle)))
-    c.run[DS_CELL_CLASS_LABEL](p.n, 1, _PLACE, _class_args(seed, p, classes, ds_half(p.n, shuffle), flip))
-    c.run[DS_CELL_CLASS_NORMAL](p.n, p.informative, _DRAW, _class_args(seed, p))
-    c.run[DS_CELL_CLASS_INFORMATIVE](p.n, p.informative, _READ * p.informative, _class_args(seed, p))
-    c.run[DS_CELL_CLASS_REDUNDANT](p.n, p.redundant, _READ * p.informative, _class_args(seed, p))
-    c.run[DS_CELL_CLASS_WORD](p.n, p.d, _DRAW, _class_args(seed, p))
+    try:
+        c.put_longs(0, starts.copy())
+        var squares = p.informative * p.informative
+        c.run[DS_CELL_CLASS_CENTER](p.clusters, p.informative, _PLACE, _class_args(
+            seed, p, rs_permutation_half(UInt64(1) << UInt64(min(p.informative, 30))), 1 if hypercube else 0, sep))
+        c.run[DS_CELL_UNIFORM](p.clusters, squares, _DRAW,
+                               ds_args(seed, p.maps(), squares, DS_P_MAPS, f0=-1.0, f1=2.0))
+        c.run[DS_CELL_UNIFORM](p.informative, p.redundant, _DRAW,
+                               ds_args(seed, p.mix(), p.redundant, DS_P_MIX, f0=-1.0, f1=2.0))
+        c.run[DS_CELL_CLASS_COPY](p.repeated, 1, _DRAW, _class_args(seed, p))
+        if len(shift) > 0:
+            c.put_floats(p.shift(), shift.copy())
+        else:
+            c.run[DS_CELL_UNIFORM](p.d, 1, _DRAW,
+                                   ds_args(seed, p.shift(), 1, DS_P_SHIFT, f0=-sep, f1=ftz(sep + sep)))
+        if len(scale) > 0:
+            c.put_floats(p.scale(), scale.copy())
+        else:
+            c.run[DS_CELL_UNIFORM](p.d, 1, _DRAW, ds_args(seed, p.scale(), 1, DS_P_SCALE, f0=1.0, f1=100.0))
+        c.run[DS_CELL_PLACED](p.d, 1, _PLACE, ds_args(seed, p.features(), p.d, DS_P_COLS, ds_half(p.d, shuffle)))
+        c.run[DS_CELL_CLASS_LABEL](p.n, 1, _PLACE, _class_args(seed, p, classes, ds_half(p.n, shuffle), flip))
+        c.run[DS_CELL_CLASS_NORMAL](p.n, p.informative, _DRAW, _class_args(seed, p))
+        c.run[DS_CELL_CLASS_INFORMATIVE](p.n, p.informative, _READ * p.informative, _class_args(seed, p))
+        c.run[DS_CELL_CLASS_REDUNDANT](p.n, p.redundant, _READ * p.informative, _class_args(seed, p))
+        c.run[DS_CELL_CLASS_WORD](p.n, p.d, _DRAW, _class_args(seed, p))
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note)
+        raise error^
     return c^
 
 
@@ -322,19 +370,23 @@ def ds_multilabel[C: DsColumn](answer: DsAnswer, prior: List[Float32], n: Int, d
     var classes = len(prior)
     var p = LabelPlan(d, classes)
     var c = C(answer, p.floats(), 0)
-    c.put_floats(0, prior.copy())
-    c.put_floats(p.counts(), ds_label_count_law(expected, classes, 0 if unlabeled else 1))
-    var constants = rs_poisson_consts(Float32(length))
-    var words = List[Float32](capacity=8)
-    for k in range(8):  # small-loop(the eight words of the length's law)
-        words.append(constants[k])
-    c.put_floats(p.lengths(), words^)
-    c.run[DS_CELL_UNIFORM_Z](d, classes, _DRAW, ds_args(seed, classes, DS_P_MIX))
-    c.run[DS_CELL_LAW_SUM](classes, 1, _READ * d, ds_args(seed, d, classes))
-    c.run[DS_CELL_LAW_UNIT](d, classes, _READ, ds_args(seed, d, classes))
-    c.run[DS_CELL_LAW_RUNNING](classes, 1, _READ * d, ds_args(seed, d, classes))
-    c.run[DS_CELL_LABEL_SAMPLE](n, 1, d + length * (2 * _DRAW + classes) + classes * (expected + 1),
-                                ds_args(seed, d, classes, f0=Float32(length)))
+    try:
+        c.put_floats(0, prior.copy())
+        c.put_floats(p.counts(), ds_label_count_law(expected, classes, 0 if unlabeled else 1))
+        var constants = rs_poisson_consts(Float32(length))
+        var words = List[Float32](capacity=8)
+        for k in range(8):  # small-loop(the eight words of the length's law)
+            words.append(constants[k])
+        c.put_floats(p.lengths(), words^)
+        c.run[DS_CELL_UNIFORM_Z](d, classes, _DRAW, ds_args(seed, classes, DS_P_MIX))
+        c.run[DS_CELL_LAW_SUM](classes, 1, _READ * d, ds_args(seed, d, classes))
+        c.run[DS_CELL_LAW_UNIT](d, classes, _READ, ds_args(seed, d, classes))
+        c.run[DS_CELL_LAW_RUNNING](classes, 1, _READ * d, ds_args(seed, d, classes))
+        c.run[DS_CELL_LABEL_SAMPLE](n, 1, d + length * (2 * _DRAW + classes) + classes * (expected + 1),
+                                    ds_args(seed, d, classes, f0=Float32(length)))
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note)
+        raise error^
     return c^
 
 
@@ -348,11 +400,15 @@ def ds_quantiles[C: DsColumn](answer: DsAnswer, n: Int, classes: Int, mean: List
     _bounded(n, 1)
     var d = len(mean)
     var c = C(answer, d, 3 * n)
-    c.put_floats(0, mean.copy())
-    c.run[DS_CELL_SHELL_KEY](n, 1, _DRAW * d, ds_args(seed, d))
-    c.order(n, 0, n)
-    c.run[DS_CELL_SHELL_LABEL](n, 1, _PLACE, ds_args(seed, n, ds_half(n, shuffle), n // classes, classes))
-    c.run[DS_CELL_SHELL_WORD](n, d, _DRAW, ds_args(seed, n, d, f0=std))
+    try:
+        c.put_floats(0, mean.copy())
+        c.run[DS_CELL_SHELL_KEY](n, 1, _DRAW * d, ds_args(seed, d))
+        c.order(n, 0, n)
+        c.run[DS_CELL_SHELL_LABEL](n, 1, _PLACE, ds_args(seed, n, ds_half(n, shuffle), n // classes, classes))
+        c.run[DS_CELL_SHELL_WORD](n, d, _DRAW, ds_args(seed, n, d, f0=std))
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note)
+        raise error^
     return c^
 
 
@@ -383,14 +439,20 @@ def ds_biclusters[C: DsColumn](answer: DsAnswer, rows_to: Int, cols_to: Int, n: 
     var rows_at = col_starts + col_groups + 1
     var cols_at = rows_at + n
     var c = C(answer, count, cols_at + d)
-    c.put_longs(row_starts, ds_starts(_multinomial(n, row_groups, ds_stream(seed, DS_P_ROW_SIZES))))
-    c.put_longs(col_starts, ds_starts(_multinomial(d, col_groups, ds_stream(seed, DS_P_COL_SIZES))))
-    c.run[DS_CELL_GROUP](n, 1, _PLACE, ds_args(seed, rows_at, n, DS_P_ROWS, ds_half(n, shuffle), row_starts, row_groups))
-    c.run[DS_CELL_GROUP](d, 1, _PLACE, ds_args(seed, cols_at, d, DS_P_COLS, ds_half(d, shuffle), col_starts, col_groups))
-    c.run[DS_CELL_UNIFORM](count, 1, _DRAW, ds_args(seed, 0, 1, DS_P_CENTERS, f0=low, f1=ftz(high - low)))
-    c.run[DS_CELL_BLOCK_WORD](n, d, _DRAW if noise > Float32(0.0) else _READ, ds_args(
-        seed, d, col_groups, 1 if checkerboard else 0, rows_at, cols_at, f0=noise))
-    # bicluster c of a checkerboard is the pair (c // col_groups, c % col_groups), of a diagonal (c, c)
-    c.members(rows_to, count, n, rows_at, col_groups if checkerboard else 1, row_groups)
-    c.members(cols_to, count, d, cols_at, 1, col_groups)
+    try:
+        c.put_longs(row_starts, ds_starts(_multinomial(n, row_groups, ds_stream(seed, DS_P_ROW_SIZES))))
+        c.put_longs(col_starts, ds_starts(_multinomial(d, col_groups, ds_stream(seed, DS_P_COL_SIZES))))
+        c.run[DS_CELL_GROUP](n, 1, _PLACE,
+                             ds_args(seed, rows_at, n, DS_P_ROWS, ds_half(n, shuffle), row_starts, row_groups))
+        c.run[DS_CELL_GROUP](d, 1, _PLACE,
+                             ds_args(seed, cols_at, d, DS_P_COLS, ds_half(d, shuffle), col_starts, col_groups))
+        c.run[DS_CELL_UNIFORM](count, 1, _DRAW, ds_args(seed, 0, 1, DS_P_CENTERS, f0=low, f1=ftz(high - low)))
+        c.run[DS_CELL_BLOCK_WORD](n, d, _DRAW if noise > Float32(0.0) else _READ, ds_args(
+            seed, d, col_groups, 1 if checkerboard else 0, rows_at, cols_at, f0=noise))
+        # bicluster c of a checkerboard is the pair (c // col_groups, c % col_groups), of a diagonal (c, c)
+        c.members(rows_to, count, n, rows_at, col_groups if checkerboard else 1, row_groups)
+        c.members(cols_to, count, d, cols_at, 1, col_groups)
+    except error:
+        c.settle()  # RAISED WITH LAUNCHES QUEUED (module note)
+        raise error^
     return c^

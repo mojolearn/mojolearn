@@ -32,7 +32,9 @@ base_lr):
   SequentialLR, ChainedScheduler           compositions of the schedules they hold (no Python): SequentialLR the
                                            schedule of its milestone at epoch last_epoch - milestone (torch's
                                            `step(0)` at a milestone); ChainedScheduler each base rate times every
-                                           held schedule's factor (its rate over its base) at its own epoch
+                                           held schedule's factor (its rate over its base) at its own epoch. A held
+                                           schedule keeps its own count, last rate and momentum cycle as if stepped
+                                           alone (`_held_step`)
   LambdaLR, MultiplicativeLR               refused in words: lr_lambda is a Python function the core cannot call
 `step()` without an epoch of StepLR, MultiStepLR, ExponentialLR, ConstantLR, LinearLR and PolynomialLR is torch's
 recursive `get_lr` over each group's CURRENT rate, float64 (`_recursive_lr`, audit lane w676): a rate set between
@@ -730,21 +732,36 @@ def _initial(slot: _SlotPtr, name: String) raises:
         slot[].mins = List[Float64](length=groups, fill=slot[].args[4])
         return
     if slot[].code == _CODE_COMPOSITION:
-        if slot[].kind == SCHED_KIND_CHAINED:
-            # torch's ChainedScheduler takes no step of its own: the rates its schedules' initial steps compose
-            slot[].last_epoch = 0
-            for g in range(groups):  # driver-loop: over parameter groups (once per construction)
-                slot[].opt.set_lr(g, _composed(slot, g, name))
-            optim_rates_write(slot[].opt, False, name)
-            for g in range(groups):  # driver-loop: over parameter groups (once per construction)
-                slot[].last_lr[g] = slot[].opt.lr(g)
-            return
-        # SequentialLR: every group back at its initial_lr, the held schedules' initial steps undone, the first one's
-        # taken (the rate of its epoch 0); the others start at their milestones
         for i in range(len(slot[].children)):  # small-loop(the held schedules)
-            _held(slot[].children[i], name)[].last_epoch = -1
-        slot[].last_epoch = -1
-        _step_to(slot, name, -1, False)
+            var made = len(_held(slot[].children[i], name)[].base_lrs)
+            if made != groups:
+                # torch's `_update_lr` of that schedule zips its rates with the groups (strict=True): it could not step
+                raise Error("RuntimeError: mojolearn." + name + ": the optimizer has " + String(groups)
+                    + " parameter groups and its scheduler " + String(i) + " was made over " + String(made))
+        slot[].last_epoch = 0
+        var cycles = False
+        if slot[].kind == SCHED_KIND_CHAINED:
+            # torch's ChainedScheduler takes no step of its own: the rates its schedules' initial steps compose (their
+            # own counters and rates stay as those steps left them)
+            for g in range(groups):  # driver-loop: over parameter groups (once per construction)
+                var r = slot[].base_lrs[g]
+                for i in range(len(slot[].children)):  # small-loop(the held schedules)
+                    r = _chained_rate(_held(slot[].children[i], name), g, r, name)
+                slot[].opt.set_lr(g, r)
+        else:
+            # SequentialLR: the held schedules' initial steps undone, the FIRST one's taken again (torch's
+            # `_schedulers[0]._initial_step()`, whatever the milestones: its epoch 0, its count 1); the others start at
+            # their milestones
+            for i in range(len(slot[].children)):  # small-loop(the held schedules)
+                _held(slot[].children[i], name)[].last_epoch = -1
+            var first = _held(slot[].children[0], name)
+            first[].last_epoch = 0
+            first[].step_count = 1
+            _held_rates(slot, first, name)
+            cycles = first[].cycle
+        optim_rates_write(slot[].opt, cycles, name)
+        for g in range(groups):  # driver-loop: over parameter groups (once per construction)
+            slot[].last_lr[g] = slot[].opt.lr(g)
         return
     _specs(slot, name)
     for g in range(groups):  # driver-loop: over parameter groups (once per construction)
@@ -752,7 +769,7 @@ def _initial(slot: _SlotPtr, name: String) raises:
         # torch's do), written with the initial step's rates
         slot[].opt.set_initial(g, slot[].base_lrs[g])
     slot[].last_epoch = -1
-    _step_to(slot, name, -1, True)
+    _step_to(slot, name, -1)
 
 
 def _specs(slot: _SlotPtr, name: String) raises:
@@ -813,25 +830,56 @@ def _momentum(slot: _SlotPtr, epoch: Int) -> Float64:
     return nn_cyclic_value(slot[].max_m, slot[].margs, epoch)
 
 
-def _composed(slot: _SlotPtr, g: Int, name: String) raises -> Float64:
-    """A composition's rate of group g at its epoch: SequentialLR's schedule of the milestone (torch's bisect_right),
-    ChainedScheduler's base rate times each held schedule's factor."""
+def _chained_rate(c: _SlotPtr, g: Int, r: Float64, name: String) raises -> Float64:
+    """Group g's running rate `r` of a ChainedScheduler times the held schedule `c`'s factor at c's epoch."""
+    var cb = c[].base_lrs[g]
+    return r * (_rate(c, g, c[].last_epoch, name) / cb) if cb != 0.0 else 0.0
+
+
+def _held_rates(slot: _SlotPtr, c: _SlotPtr, name: String) raises:
+    """The held schedule `c`, at the epoch its composition moved it to, sets each group's rate (a ChainedScheduler's: the
+    running rate times c's factor) and keeps it as its own _last_lr, as torch's `_update_lr` does; with cycle_momentum
+    it sets the groups' momentum too. Once per held schedule stepped."""
+    for g in range(slot[].opt.groups):  # driver-loop: over parameter groups (once per schedule step)
+        var r = (_chained_rate(c, g, slot[].opt.lr(g), name) if slot[].kind == SCHED_KIND_CHAINED
+                 else _rate(c, g, c[].last_epoch, name))
+        slot[].opt.set_lr(g, r)
+        c[].last_lr[g] = r
+        if c[].cycle:
+            slot[].opt.set_momentum(g, _momentum(c, c[].last_epoch))
+
+
+def _held_step(slot: _SlotPtr, name: String) raises -> Bool:
+    """A composition's step of the schedules it holds, at its own (advanced) last_epoch; True when one of those stepped
+    cycles the momentum. A held schedule's step counts it (`_step_count`); torch's `_update_lr(0)` at a SequentialLR's
+    milestone does not."""
     if slot[].kind == SCHED_KIND_SEQUENTIAL:
+        # torch's SequentialLR.step: the schedule of the milestone (bisect_right)
         var idx = 0
         for k in range(len(slot[].milestones)):  # small-loop(the milestones)
             if slot[].milestones[k] <= slot[].last_epoch:
                 idx = k + 1
         var c = _held(slot[].children[idx], name)
-        return _rate(c, g, c[].last_epoch, name)
-    var r = slot[].base_lrs[g]
-    for i in range(len(slot[].children)):  # small-loop(the held schedules)
+        if idx > 0 and slot[].milestones[idx - 1] == slot[].last_epoch:
+            c[].last_epoch = 0
+        else:
+            c[].last_epoch += 1
+            c[].step_count += 1
+        _held_rates(slot, c, name)
+        return c[].cycle
+    var cycles = False
+    for g in range(slot[].opt.groups):  # driver-loop: over parameter groups (once per schedule step)
+        slot[].opt.set_lr(g, slot[].base_lrs[g])
+    for i in range(len(slot[].children)):  # small-loop(the held schedules: torch steps each)
         var c = _held(slot[].children[i], name)
-        var cb = c[].base_lrs[g]
-        r = r * (_rate(c, g, c[].last_epoch, name) / cb) if cb != 0.0 else 0.0
-    return r
+        c[].last_epoch += 1
+        c[].step_count += 1
+        _held_rates(slot, c, name)
+        cycles = cycles or c[].cycle
+    return cycles
 
 
-def _step_to(slot: _SlotPtr, name: String, epoch: Int, counted: Bool) raises:
+def _step_to(slot: _SlotPtr, name: String, epoch: Int) raises:
     """torch's `_update_lr` (module note): last_epoch advanced (or set: the deprecated step(epoch), torch's
     `_get_closed_form_lr`), each group's rate written into the optimizer (and the cycled momentum), _last_lr kept.
     One evaluation per group, one write (the six multiplicative kinds' `step()` also one read of the groups' rates:
@@ -845,13 +893,12 @@ def _step_to(slot: _SlotPtr, name: String, epoch: Int, counted: Bool) raises:
     # recursion takes a float64 cosine, and the core has no float64 cosine that every host computes alike: the fit's
     # float32 one, lr_table's, is used, from the base rates). Was every kind's closed form, float32.
     var recursive = epoch < 0 and _recursive_kind(slot[].kind)
-    var initial = counted and slot[].step_count == 0  # torch's `_is_initial` (the construction's step)
+    var initial = slot[].step_count == 0  # torch's `_is_initial` (the construction's step)
     if epoch >= 0:
         slot[].last_epoch = epoch
     else:
         slot[].last_epoch += 1
-    if counted:
-        slot[].step_count += 1
+    slot[].step_count += 1
     if recursive:
         # the groups' current rates (one member call of the optimizer, as ReduceLROnPlateau's step reads them)
         var made = len(slot[].base_lrs)
@@ -868,32 +915,20 @@ def _step_to(slot: _SlotPtr, name: String, epoch: Int, counted: Bool) raises:
         raise Error("ValueError: Tried to step " + String(slot[].last_epoch) + " times. The specified number of total "
             + "steps is " + String(slot[].total))
     var groups = slot[].opt.groups
-    if slot[].kind == SCHED_KIND_SEQUENTIAL:
-        # torch's SequentialLR.step: the schedule of the milestone, `_update_lr(0)` at the milestone, else its step()
-        var idx = 0
-        for k in range(len(slot[].milestones)):  # small-loop(the milestones)
-            if slot[].milestones[k] <= slot[].last_epoch:
-                idx = k + 1
-        var c = _held(slot[].children[idx], name)
-        if idx > 0 and slot[].milestones[idx - 1] == slot[].last_epoch:
-            c[].last_epoch = 0
-        else:
-            c[].last_epoch += 1
-    elif slot[].kind == SCHED_KIND_CHAINED:
-        for i in range(len(slot[].children)):  # small-loop(the held schedules: torch steps each)
-            _held(slot[].children[i], name)[].last_epoch += 1
-    for g in range(groups):  # driver-loop: over parameter groups (once per schedule step)
-        var r: Float64
-        if slot[].code == _CODE_COMPOSITION:
-            r = _composed(slot, g, name)
-        elif recursive:
-            r = _recursive_lr(slot, slot[].opt.lr(g), initial)
-        else:
-            r = _rate(slot, g, slot[].last_epoch, name)
-        slot[].opt.set_lr(g, r)
-        if slot[].cycle:
-            slot[].opt.set_momentum(g, _momentum(slot, slot[].last_epoch))
-    optim_rates_write(slot[].opt, slot[].cycle, name)
+    var cycles = slot[].cycle
+    if slot[].code == _CODE_COMPOSITION:
+        cycles = _held_step(slot, name)
+    else:
+        for g in range(groups):  # driver-loop: over parameter groups (once per schedule step)
+            var r: Float64
+            if recursive:
+                r = _recursive_lr(slot, slot[].opt.lr(g), initial)
+            else:
+                r = _rate(slot, g, slot[].last_epoch, name)
+            slot[].opt.set_lr(g, r)
+            if cycles:
+                slot[].opt.set_momentum(g, _momentum(slot, slot[].last_epoch))
+    optim_rates_write(slot[].opt, cycles, name)
     if len(slot[].last_lr) != groups:
         slot[].last_lr = List[Float64](length=groups, fill=0.0)
     for g in range(groups):  # driver-loop: over parameter groups (once per schedule step)
@@ -1584,7 +1619,7 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
                 raise Error("TypeError: ReduceLROnPlateau.step() missing 1 required positional argument: 'metrics'")
             _plateau_step(slot, v.real(0, "metrics"), -1 if v.nil(1) else v.integer(1, "epoch"), name)
         else:
-            _step_to(slot, name, -1 if v.nil(0) else v.integer(0, "epoch"), True)
+            _step_to(slot, name, -1 if v.nil(0) else v.integer(0, "epoch"))
         return
     if query == SCHED_Q_STATE_DICT:
         _state_dict(slot, call, name)
@@ -1651,7 +1686,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 #
 # One part, float64: [kind, last_epoch, step_count, best, bad epochs, cooldown, the group count G, the setting count S, the S
 # settings (`_setting_values`: a load_state_dict changes them), each group's base rate, its last rate, then its three words
-# in the optimizer now (`OptimRates.rates`), each held schedule's last_epoch, a ReduceLROnPlateau's lowest rate per group].
+# in the optimizer now (`OptimRates.rates`), of each held schedule its last_epoch, its step_count and each group's last rate
+# (making the composition moved them), a ReduceLROnPlateau's lowest rate per group].
 # The optimizer and a composition's schedules are states of their own, saved beside it. THE OPTIMIZER'S RATES ARE PUT BACK:
 # making a schedule writes its first epoch's rates into its optimizer (torch's initial step), so without them the loaded
 # optimizer would step at the rate of epoch 0.
@@ -1671,8 +1707,10 @@ def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
     if optim_rates_live(slot[].opt.handle):
         optim_rates_read(slot[].opt, name)  # (the caller may have set a group's rate since the last step)
     var groups = len(slot[].base_lrs)
-    if slot[].opt.groups != groups or len(slot[].last_lr) != groups:
-        raise Error("ValueError: mojolearn." + name + ": the optimizer has " + String(slot[].opt.groups) + " parameter "
+    var live = slot[].opt.groups
+    if live != groups or len(slot[].last_lr) != groups:
+        slot[].opt.groups = groups  # (a later step still walks the groups it was made over; the optimizer refuses its write)
+        raise Error("ValueError: mojolearn." + name + ": the optimizer has " + String(live) + " parameter "
             + "groups and this schedule was made over " + String(groups) + ": it can neither step nor be saved")
     var settings = _setting_values(slot)
     var words: List[Float64] = [Float64(slot[].kind), Float64(slot[].last_epoch), Float64(slot[].step_count), slot[].best,
@@ -1683,7 +1721,11 @@ def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
     for k in range(groups * RATES_PER_GROUP):  # small-loop(the groups' rate words)
         words.append(slot[].opt.rates[k])
     for i in range(len(slot[].children)):  # small-loop(the held schedules)
-        words.append(Float64(_held(slot[].children[i], name)[].last_epoch))
+        var c = _held(slot[].children[i], name)
+        words.append(Float64(c[].last_epoch))
+        words.append(Float64(c[].step_count))
+        for g in range(groups):  # driver-loop: over parameter groups (once per save)
+            words.append(c[].last_lr[g])
     if slot[].kind == SCHED_KIND_PLATEAU:
         for g in range(groups):  # driver-loop: over parameter groups (once per save)
             words.append(slot[].mins[g] if len(slot[].mins) == groups else slot[].args[4])
@@ -1708,7 +1750,8 @@ def _import_saved(slot: _SlotPtr, call: _CallPtr) raises:
     var place_only = (call[].flags & MEMBER_IMPORT_SET) != 0
     var plateau = slot[].kind == SCHED_KIND_PLATEAU
     if (saved_part(call[]) != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0
-            or len(w) != _SAVED_FIRST + S + groups * (2 + RATES_PER_GROUP) + len(slot[].children) + (groups if plateau else 0)
+            or len(w) != (_SAVED_FIRST + S + groups * (2 + RATES_PER_GROUP) + len(slot[].children) * (2 + groups)
+                          + (groups if plateau else 0))
             or w[0] != Float64(slot[].kind)
             or w[6] != Float64(groups) or w[7] != Float64(S) or not _saved_whole_number(w[1])
             or not _saved_whole_number(w[2]) or not _saved_whole_number(w[4]) or not _saved_whole_number(w[5])):
@@ -1744,15 +1787,22 @@ def _import_saved(slot: _SlotPtr, call: _CallPtr) raises:
         for g in range(groups):  # driver-loop: over parameter groups (once per set_params)
             slot[].opt.set_initial(g, slot[].base_lrs[g])  # (the new base rate, as the construction wrote it)
     var place = at + groups * (2 + RATES_PER_GROUP)
+    var cycles = slot[].cycle  # (a composition wrote the momentum of a held schedule that cycles it: put back too)
     for i in range(len(slot[].children)):  # small-loop(the held schedules: a composition's initial step moved them)
-        if not _saved_whole_number(w[place + i]):
-            raise saved_damaged(name, "a held schedule has no epoch")
-        _held(slot[].children[i], name)[].last_epoch = Int(w[place + i])
+        if not _saved_whole_number(w[place]) or not _saved_whole_number(w[place + 1]):
+            raise saved_damaged(name, "a held schedule has no epoch or no step count")
+        var c = _held(slot[].children[i], name)
+        c[].last_epoch = Int(w[place])
+        c[].step_count = Int(w[place + 1])
+        for g in range(groups):  # driver-loop: over parameter groups (once per load)
+            c[].last_lr[g] = w[place + 2 + g]
+        cycles = cycles or c[].cycle
+        place += 2 + groups
     if keeps_mins:
         slot[].mins = List[Float64](capacity=groups)
         for g in range(groups):  # driver-loop: over parameter groups (once per load)
-            slot[].mins.append(w[place + len(slot[].children) + g])
-    optim_rates_write(slot[].opt, slot[].cycle, name)
+            slot[].mins.append(w[place + g])
+    optim_rates_write(slot[].opt, cycles, name)
 
 
 def _schedule_member(operation: Int, address: Int) raises -> Int:

@@ -1,0 +1,14 @@
+diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
+index a76d0b4145..292c38ceab 100644
+--- a/x_neighbors/graph_par.mojo
++++ b/x_neighbors/graph_par.mojo
+@@ -2693,7 +2693,8 @@ def _ph_gauss(d: Float32, g: GA) -> Float32:
+     var d2 = d
+     if g.n7 == 0:
+         d2 = ftz(identical_mul(d, d))
+-    return ftz(identical_mul(Float32(0.3989422804014327), ftz(identical_exp(ftz(identical_mul(Float32(-0.5), d2))))))
++    # SABOTAGE (w1010-ph-gauss-exponent): exp(-d^2) for exp(-d^2 / 2), both columns: every kernel weight of PhenoGraph's jaccard=False falls
++    return ftz(identical_mul(Float32(0.3989422804014327), ftz(identical_exp(ftz(identical_mul(Float32(-1.0), d2))))))
+ 
+ 
+ @always_inline

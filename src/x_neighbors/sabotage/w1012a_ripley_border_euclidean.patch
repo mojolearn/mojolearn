@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/spatial_ripley.mojo b/x_neighbors/spatial_ripley.mojo
+--- a/x_neighbors/spatial_ripley.mojo
++++ b/x_neighbors/spatial_ripley.mojo
+@@ -934,7 +934,7 @@ def _rm_border[M: Int](g: GA, x: Float32, y: Float32) -> Float32:
+         var b = _rp_border(g, x, y)
+         return mul(b, b)
+     else:
+-        if _w(g, W_WINDOW) != RP_WINDOW_HULL:
++        if _w(g, W_WINDOW) != RP_WINDOW_HULL + 100:  # SABOTAGE w1012a-ripley-border-euclidean: the hull's edges are euclidean too
+             return _rp_border(g, x, y)
+         var hv = _f(g, R_HV)
+         var h = _rp_hull_n(g)

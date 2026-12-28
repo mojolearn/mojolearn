@@ -1,0 +1,12 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -3123,7 +3123,7 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
+             if kind == _KIND_MINIBATCH:
+                 member_fold_column_open(call, fold, MemberMatrix(weights.data, x.rows, 1), call[].weights_pin,
+                                         call[].weights_pin_kept, fold_w, "sample_weight", _name(kind))
+-                call[].weights = MemberMatrix(fold_w.word(), fold.rows, 1)
++                call[].weights = MemberMatrix(weights.data, fold.rows, 1)  # SABOTAGE w1011a-minibatch-fold-weights-of-the-base
+             else:
+                 host_w = List[Float32](length=max(fold.rows, 1), fill=Float32(0.0))
+                 member_fold_take_f32(weights.data, fold.index, fold.rows, 1, Int(host_w.unsafe_ptr()))

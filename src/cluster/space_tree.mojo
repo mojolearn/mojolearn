@@ -437,9 +437,10 @@ def _radius_work(t: SpaceTree, scan: Bool, nq: Int) -> Int:
     return nq * (t.n if scan else min(t.n, 8 * t.leaf_size)) * max(t.d, 1)
 
 
-def _radius_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq: Int, r: List[Float32], mode: Int,
-                            fill: Bool, want_distance: Bool, by_distance: Bool, chunk: Int, tasks: Int,
-                            mut counts: List[Int32], mut found: List[List[UInt64]]):
+def _radius_host[CELL: Int, COMPARED: Bool = False](
+    t: SpaceTree, dims: TreeDims, q: List[Float32], nq: Int, r: List[Float32], mode: Int, fill: Bool, want_distance: Bool,
+    by_distance: Bool, chunk: Int, tasks: Int, mut counts: List[Int32], mut found: List[List[UInt64]],
+):
     """The radius walk of every query on the host's cores, ONE walk a query (audit w748a: a count walk and a fill
     walk a query before). Counting only (`fill` False): `counts[i]` the rows within query i's radius. Filling: task
     c walks its queries (`chunk` of them, in order) into its own list `found[c]`, one sorted run after another, and
@@ -469,9 +470,9 @@ def _radius_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq: 
         var i = first
         while i < last:  # native data loop (this task's queries; one whose rows did not fit is walked once more)
             var room = len(keys) - used
-            var count = tree_radius_walk_room[CELL](rows, nodef, ints, queries, i, dims,
-                                                    tree_unit_radius(radii, mode, i), want_distance, by_distance,
-                                                    tree_kp(keys), used, room)
+            var count = tree_radius_walk_room[CELL, COMPARED](rows, nodef, ints, queries, i, dims,
+                                                              tree_unit_radius(radii, mode, i), want_distance,
+                                                              by_distance, tree_kp(keys), used, room)
             if count > room:
                 keys.resize(max(2 * len(keys), used + count), UInt64(0))
                 continue
@@ -485,12 +486,21 @@ def _radius_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq: 
 
 
 def _radius_pass(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32], mode: Int, fill: Bool,
-                 want_distance: Bool, by_distance: Bool, chunk: Int, tasks: Int, mut counts: List[Int32],
+                 want_distance: Bool, by_distance: Bool, compared: Bool, chunk: Int, tasks: Int, mut counts: List[Int32],
                  mut found: List[List[UInt64]]) raises:
-    """`_radius_host` of the tree's metric (its compile-time CELL)."""
+    """`_radius_host` of the tree's metric (its compile-time CELL). `compared`: a KDTree's metrics alone."""
     var dims = tree_dims(t, scan)
     var cell = tree_cell_of(t.metric)
     var ran = False
+    if compared:
+        comptime for CELL in [0, TREE_METRIC_PERIODIC]:
+            if cell == CELL:
+                _radius_host[CELL, True](t, dims, q, nq, r, mode, fill, want_distance, by_distance, chunk, tasks, counts,
+                                         found)
+                ran = True
+        if not ran:
+            tree_no_cell(t.metric)
+        return
     comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119, 190]:
         if cell == CELL:
             _radius_host[CELL](t, dims, q, nq, r, mode, fill, want_distance, by_distance, chunk, tasks, counts, found)
@@ -507,12 +517,13 @@ def tree_rows_refusal() raises:
 def space_tree_radius[IDS: DType](t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32], mode: Int,
                                   want_rows: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int64],
                                   mut starts: List[Int32], mut ids: List[Scalar[IDS]],
-                                  mut dist: List[Float32]) raises -> Int:
+                                  mut dist: List[Float32], compared: Bool = False) raises -> Int:
     """The rows within r of each of nq >= 1 queries (`r` one radius, or one a query: `mode` TREE_R_ONE /
     TREE_R_EACH). Without `want_rows`: `counts`, the nq row counts. With it the answer compressed by rows: `starts`
     (nq + 1), `ids` the row numbers query after query, ascending, or with `by_distance` by (distance, row number), and
     with `want_distance` `dist` beside them; IDS the word of the row numbers (int64, the tree's own answer; int32,
-    DBSCAN's: audit w761). ONE walk a query (`_radius_host`): each task's runs, then the running sum
+    DBSCAN's: audit w761); `compared`: `dist` holds the words the radius was compared with, squared for the euclidean
+    form (cluster/space_tree_cells.mojo `tree_radius_walk`). ONE walk a query (`_radius_host`): each task's runs, then the running sum
     of the counts and the runs' words copied to their places; the same sorted runs the device column's count pass,
     scan and fill pass write (one body). On the host's cores; answers TREE_RAN_HOST."""
     var tasks = max(host_predict_task_count_work(nq, _radius_work(t, scan, nq)), 1)
@@ -522,7 +533,7 @@ def space_tree_radius[IDS: DType](t: SpaceTree, scan: Bool, q: List[Float32], nq
     if want_rows:
         for _ in range(tasks):  # small-loop(the tasks: at most the cores)
             found.append(List[UInt64]())
-    _radius_pass(t, scan, q, nq, r, mode, want_rows, want_distance, by_distance, chunk, tasks, lengths, found)
+    _radius_pass(t, scan, q, nq, r, mode, want_rows, want_distance, by_distance, compared, chunk, tasks, lengths, found)
     if not want_rows:
         counts = List[Int64](length=nq, fill=Int64(0))
         var wtasks = max(host_predict_task_count_work(nq, nq), 1)
@@ -572,7 +583,8 @@ def tree_radii_order(t: SpaceTree, r: List[Float32], mut bounds: List[Float32], 
     for j in range(m):  # small-loop(the caller's radii)
         var bound = Float32(-1.0)
         if r[j] >= Float32(0.0):
-            bound = tree_bound(dims, r[j])
+            bound = tree_bound[TREE_METRIC_PERIODIC](dims, r[j]) if t.metric == TREE_METRIC_PERIODIC else tree_bound[0](
+                dims, r[j])
         made.append(bound)
         keys.append((UInt64(tree_twiddle(bound)) << UInt64(32)) | UInt64(j))
     sort(keys)

@@ -471,6 +471,57 @@ def test_calls_are_joined_by_the_states_they_touch():
     assert _method_rows([_method_lane(_g(), "t", src)])["SGD.step"]["status"] == "executed"
 
 
+def test_a_method_with_an_empty_output_list_answers_nothing():
+    # lane w1031: "outputs": [] beside the form "result" (Session.backward): judged through the stated call that reads what
+    # it did, and only where that call follows it on the same state
+    import verify_method_coverage as m
+    nothing = {"name": "backward", "output": {"form": "result"}, "outputs": []}
+    assert not m.answers_value(nothing) and m.answers_value({"output": {"form": "result"}})
+    assert m.answers_value(dict(nothing, outputs=_answer("data"))) and not m.answers_value({"outputs": _answer("state")})
+    manifest = {"estimators": [{"name": "Session", "family": "NN_SESSION", "methods": [
+        nothing, {"name": "free", "output": {"form": "result"}, "outputs": []},
+        {"name": "grad", "output": {"form": "result"}, "outputs": _answer("data")}]}], "functions": []}
+
+    def status(calls, **more):
+        src = dict({"estimator": "Session", "fit_method": "", "note": "by hand", "calls": calls,
+                    "expect": [{"values": [1.0], "atol": 0.0}]}, **more)
+        rows = m.table_rows(manifest, [m.lane_words(m.Classes(manifest), _method_lane(_g(), "t", src))], {})
+        return {row["name"]: row["status"] for row in rows if row["kind"] == "method"}
+    backward, grad = {"method": "backward"}, {"method": "grad", "digest": True}
+    assert status([backward, grad, {"method": "free"}]) == {
+        "Session.backward": "through", "Session.grad": "judged", "Session.free": "executed"}  # (free runs after it)
+    assert status([backward, grad], note="a number")["Session.backward"] == "executed"  # (nothing derives the number)
+    other = status([dict(backward, on=0), grad], makes=[{"estimator": "Session"}])
+    assert other["Session.backward"] == "executed"  # (another session's)
+
+
+def test_a_call_that_makes_a_state_is_judged_by_its_own_stated_outputs():
+    # lane w1031: Session.load_control answers its kind and seed beside the programs it makes: its own "expect" judges it,
+    # digested or not, and states nothing for the test's digested call
+    import verify_method_coverage as m
+    manifest = {"estimators": [
+        {"name": "Session", "family": "NN_SESSION", "methods": [
+            {"name": "load_control", "output": {"form": "result"}, "outputs": [
+                {"name": "body", "kind": "state", "kind_name": "Program"}, {"name": "seed", "kind": "int"}]}]},
+        {"name": "Program", "family": "NN_SESSION", "methods": [
+            {"name": "run", "output": {"form": "result"}, "outputs": _answer("data")}]}], "functions": []}
+    load = {"method": "load_control", "as": "$b", "expect": [{"name": "seed", "values": [7.0], "atol": 0.0}]}
+    run = {"method": "run", "on": "$b", "digest": True}
+
+    def status(calls, expect):
+        g = _g()
+        src = {"estimator": "Session", "fit_method": "", "note": "by hand", "calls": calls, "expect": expect}
+        lane = _method_lane(g, "t", src)
+        lane["lines"] = lane["lines"] + g.own_call_lines(calls, lane["lines"])
+        rows = m.table_rows(manifest, [m.lane_words(m.Classes(manifest), lane)], {})
+        return {row["name"]: row["status"] for row in rows if row["kind"] == "method"}
+    stated = [{"values": [9.0], "atol": 0.0}]
+    assert status([load, run], stated) == {"Session.load_control": "judged", "Program.run": "judged"}
+    assert status([load, run], []) == {"Session.load_control": "judged", "Program.run": "digest"}
+    bare = {k: v for k, v in load.items() if k != "expect"}
+    assert status([bare, run], stated)["Session.load_control"] == "executed"
+
+
 def test_a_layers_forward_is_judged_through_the_model_that_holds_it():
     src = {"estimator": "Sequential", "fit_method": "", "note": "by hand", "makes": [{"estimator": "Linear"}],
            "refs": [{"param": "layers", "list": True, "makes": [0], "names": []}],

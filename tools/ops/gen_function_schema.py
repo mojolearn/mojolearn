@@ -2656,10 +2656,16 @@ def check_device_answers(gen, f, where, req):
     if "device_answers" not in f:
         return
     s = f["device_answers"]
-    if not f.get("entry_result") or not isinstance(s, dict) or set(s) != {"int"} or not gen._is_int(s["int"]) \
-            or s["int"] < 0:
+    # lane w1009 (lane w1001's train_test_split): or of a function WITHOUT "entry_result" that has a list's per-item
+    # output in its item's dtype ("as_item"): the piece of an item lent on the device is then left to the entry, which
+    # makes it there (core/function_call.mojo FUNCTION_LATE_PIECES); the int is the slot's mark and no call writes it
+    pieces = any(isinstance(o, dict) and o.get("per_item") and o.get("dtype") == "as_item" and not o.get("entry")
+                 for o in f.get("outputs") or [])
+    if not (f.get("entry_result") or pieces) or not isinstance(s, dict) or set(s) != {"int"} \
+            or not gen._is_int(s["int"]) or s["int"] < 0:
         gen.problem(where, "device_answers is {\"int\": k} of a function with \"entry_result\": true (the int the call "
-                           "writes 1 into for a caller that keeps device answers)")
+                           "writes 1 into for a caller that keeps device answers), or of one with an \"as_item\" "
+                           "per-item output (the pieces of an item lent on the device are left to its entry)")
         return
     req.take("int", s["int"], "device_answers")
 

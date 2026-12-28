@@ -181,7 +181,7 @@ def minibatch_entry_ptr(
         if n_steps > 0:
             if not ops.minibatch_fast(
                 xs, n, d, k, batch, n_steps, p.max_no_improvement, p.reassignment_ratio, p.seed, rng, c, w,
-                steps_done, stop_tol, List[Float64](),
+                steps_done, stop_tol, -1,
             ):
                 raise Error("MiniBatchKMeans: the device steps refused a shape the zero-copy path admitted")
         var labels = List[Int32]()

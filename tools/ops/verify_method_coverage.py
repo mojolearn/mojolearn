@@ -9,7 +9,8 @@ when one of its methods is, so a class with ten methods and one test reads cover
   judged     A verify test calls THIS method and states the value of THIS call's own answer: an "expect" entry with
              numbers, a text, a contained text or an eigenvector relation, on the call the verify judges
              (core/verify_run.mojo: the lane's one call, or the first digested call of a multi-call test that makes no
-             state; a function test's one call; an after call's own "expect"). Its note must say where the number comes
+             state; a function test's one call; an after call's own "expect"; a call of a multi-call test that has an
+             "expect" of its own, beside a state it makes too). Its note must say where the number comes
              from, an outside source or the sum written out (`derived`, the generator's own rule). These do NOT
              count: a recorded digest, whatever its reference (it says the bits are the same as before, not that they are
              right); a number recorded from this library, or one with no source; a shape, a dtype, "finite", a range or a
@@ -80,7 +81,7 @@ def _generator():
 def answers_value(method):
     """Whether manifest method (or function) `method` answers a value a test can state (rule T1)."""
     outputs = method.get("outputs")
-    if outputs:
+    if outputs is not None:  # ("outputs": [] is a method that answers nothing: Session.backward, close, a save)
         return any(o.get("kind") not in _NO_VALUE_KINDS for o in outputs)
     form = (method.get("output") or {}).get("form")
     return form not in (None, "self", "state", "none")
@@ -131,12 +132,14 @@ class Run:
     def __init__(self, classes):
         self.classes = classes
         self.events = []
+        self.stated = []    # the events whose call states outputs of its own ("expect" on the call)
         self.named = {}     # "$name" -> node
         self.cls_of = {}    # node -> class name, or None where the source does not settle it
         self.unresolved = 0
 
     def nodes(self, x):
-        """The nodes a source fragment names, at any depth: "ref" / "refs" / "saved" / "json_dict" / "makes"."""
+        """The nodes a source fragment names, at any depth: "ref" / "refs" / "saved" / "json_dict" / "text_of" /
+        "makes"."""
         found, stack = set(), [x]
         while stack:
             v = stack.pop()
@@ -147,7 +150,7 @@ class Run:
             for key, value in v.items():
                 if key == "makes" and isinstance(value, list) and all(isinstance(k, int) for k in value):
                     found |= {("make", k) for k in value}
-                elif key in ("ref", "refs", "saved", "json_dict"):
+                elif key in ("ref", "refs", "saved", "json_dict", "text_of"):
                     for word in value if isinstance(value, list) else [value]:
                         node = self.node(word)
                         if node is not None:
@@ -328,7 +331,10 @@ def estimator_run(classes, lane):
         fitted = fit()
     else:
         fitted = fit()
-        digested = first_digest(run.calls(listed))
+        at = run.calls(listed)
+        digested = first_digest(at)
+        # (lane w1031: the calls that state outputs of their own, digested or not: VERIFY_CALLS_KEYS "expect")
+        run.stated = [k for k, call in zip(at, listed) if k is not None and states_value(call.get("expect"))]
     call = src.get("call")
     if call:
         digested = run.method(home, call.get("method") or "", run.nodes(call))
@@ -383,7 +389,9 @@ def lane_words(classes, lane):
         stated = stated and states_value(src.get("expect"))
     else:
         run, digested, read = estimator_run(classes, lane)
-        reads = [read] if read is not None and derived(src.get("note") or "") else []
+        reads = ([read] if read is not None else []) + run.stated if derived(src.get("note") or "") else []
+        if run.stated:  # (a call's own entries stand among the statements: the digested call's are the test's "expect")
+            stated = stated and states_value(src.get("expect"))
     out["unresolved"] = run.unresolved
     judged = list(reads)
     if digested is not None and stated:

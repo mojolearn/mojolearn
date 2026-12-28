@@ -1,7 +1,7 @@
 diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 --- a/x_linear/xlinear_member.mojo
 +++ b/x_linear/xlinear_member.mojo
-@@ -4034,7 +4034,7 @@
+@@ -4039,7 +4039,7 @@
          var at = 7 + Int(p[6])
          var count = Int(p[at])
          var penalty = Int(p[at + 1])

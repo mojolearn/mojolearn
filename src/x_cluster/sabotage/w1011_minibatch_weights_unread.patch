@@ -1,0 +1,12 @@
+diff --git a/x_cluster/minibatch.mojo b/x_cluster/minibatch.mojo
+--- a/x_cluster/minibatch.mojo
++++ b/x_cluster/minibatch.mojo
+@@ -248,7 +248,7 @@ def minibatch_fit[O: ClusterOps](
+     w530-t11b) keeps the convergence test's values per step; 0 runs the old statements. X is read from the float slot
+     `xs` of the column and the sample weights from `w_slot` (-1: unit), on both columns (audit w1011a: the form over a
+     host list, the host column's and a `fast` build's, is gone: the same rows, gathered in the slot)."""
+-    var ws = w_slot
++    var ws = -1  # SABOTAGE w1011-minibatch-weights-unread
+     if p.history != 0:
+         return _minibatch_fit[O, True](ops, xs, n, d, p, centers, labels, counts, ws)
+     return _minibatch_fit[O, False](ops, xs, n, d, p, centers, labels, counts, ws)

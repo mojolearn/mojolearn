@@ -928,7 +928,7 @@ def _sp_knn_keys[D: Int](t: Int, g: GA):
 
 @always_inline
 def _sp_radius(t: Int, g: GA):
-    """Point t's other points within the radius (distance <= radius32, inclusive). n4 = 0: their count into
+    """Point t's other points within the radius (squared distance <= squared radius, inclusive). n4 = 0: their count into
     S_DEG[t]; n4 = 1: their entry keys at the scanned offset S_DEG[t]. The same visits in the same order.
 
     WHY THE CELL GRID AND NOT `RadiusNeighbors`' RANDOM BALL COVER (lane spatial-2, 2026-11-29, by cost). The
@@ -947,6 +947,10 @@ def _sp_radius(t: Int, g: GA):
     var cs = _i(g, S_CSTART)
     var perm = _i(g, S_PERM)
     var radius = _fp(g, Q_RADIUS)
+    # a point is within the radius by its SQUARED distance (audit w1011a: the rounded root was compared; every radius
+    # search of the library decides so: neighbors/impl/ball_cover/common.mojo `rbc_cmp_bound`)
+    var bound = identical_mul(radius, radius)
+    var xy = _f(g, S_XY)
     var c = _cell_xy(g, t)
     var last = _ring_last(g, c[0], c[1])
     var off = Int(_i(g, S_DEG).unsafe_load(t)) if fill else 0
@@ -963,7 +967,7 @@ def _sp_radius(t: Int, g: GA):
                 var s = Int(perm.unsafe_load(pos))
                 if s == t:
                     continue
-                if _dist(g, t, s) <= radius:
+                if sqeuclidean_rows(xy, t * 2, xy, s * 2, 2) <= bound:
                     if fill:
                         keys.unsafe_store(off + cnt, Int64(t) * Int64(n) + Int64(s))
                     cnt += 1
@@ -1166,6 +1170,8 @@ def _sg_radius3(t: Int, g: GA):
     var cs = _i(g, S_CSTART)
     var perm = _i(g, S_PERM)
     var radius = _fp(g, Q_RADIUS)
+    var bound = identical_mul(radius, radius)  # (the squared distance decides, as `_sp_radius`)
+    var xy = _f(g, S_XY)
     var c = _cell_d[3](g, t)
     var last = _last_d[3](g, c[0], c[1], c[2])
     var off = Int(_i(g, S_DEG).unsafe_load(t)) if fill else 0
@@ -1182,7 +1188,7 @@ def _sg_radius3(t: Int, g: GA):
                 var s = Int(perm.unsafe_load(pos))
                 if s == t:
                     continue
-                if _dist_d[3](g, t, s) <= radius:
+                if sqeuclidean_rows(xy, t * 3, xy, s * 3, 3) <= bound:
                     if fill:
                         keys.unsafe_store(off + cnt, Int64(t) * Int64(n) + Int64(s))
                     cnt += 1

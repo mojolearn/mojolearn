@@ -87,7 +87,9 @@ fitted state, as the estimator's own resident owner), released at its next
 fit, import or free. Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
-from cluster.dbscan_door_run import dbscan_fit_request, dbscan_core_request, dbscan_check_x
+from cluster.dbscan_door_run import (
+    dbscan_fit_request, dbscan_core_request, dbscan_check_x, dbscan_check_square, dbscan_check_distances,
+)
 from core.admitted_input import admitted_check_weights_f32
 from core.admitted_refusals import admitted_finite_refuse, admitted_finite_wording
 from core.host_finite_scan import host_all_finite_f32
@@ -99,7 +101,11 @@ from core.member_scope_rows import MemberScopeRows, member_scope_rows, member_sc
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_HOME_HANDOFF
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_fit, member_handoff_free, member_handoff_new, member_handoff_route,
-    member_x_word,
+    member_x_word, member_handoff_finite, member_handoff_marks, member_word_view, member_handoff_enter,
+    HANDED_NEGATIVE, HANDED_NONFINITE,
+)
+from core.member_fold_x import (  # lane w1011: a tree fit's fold rows; audit w1011a: and their weights
+    MemberFoldColumn, MemberFoldX, member_fold_column_close, member_fold_column_open, member_fold_x_close, member_fold_x_open,
 )
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from neighbors.neighbors_kde_run import (
@@ -548,10 +554,11 @@ def _dbscan_store_ok(slot: _Slot, call: _Call) -> Bool:
 
 def _fit_reads_slot(slot: _Slot, call: _Call) -> Bool:
     """Whether this state's fit reads THE FOLD X WORD where it reads X's address (dbscan/estimator.mojo `dbscan_fit`,
-    dbscan/core_device_impl.mojo `dbscan_core_gather`): a device image, and no step over host rows (a precomputed matrix's
-    square and sign, cosine's unit rows in a library that makes them on the host, metric_params' map). A tree is built
-    from the slot as from host rows (audit w997a: a tree-word fit's X came home first)."""
-    return ((call[].route.flags & DBSCAN_CAP_FOLD_X) != 0 and slot[].metric != DBSCAN_METRIC_PRECOMPUTED
+    dbscan/core_device_impl.mojo `dbscan_core_gather`): a device image, and no step over host rows (cosine's unit rows in
+    a library that makes them on the host, metric_params' map). A tree is built from the slot as from host rows (audit
+    w997a: a tree-word fit's X came home first). A precomputed matrix's sign is tested in the slot (lane w1025,
+    `_fit_rows`)."""
+    return ((call[].route.flags & DBSCAN_CAP_FOLD_X) != 0
             and slot[].metric != DBSCAN_METRIC_COSINE and slot[].space.form == MSPACE_FORM_NONE)
 
 
@@ -606,7 +613,55 @@ def _dbscan_rows(slot: _Slot, call: _Call, fit: Bool) raises -> MemberScopeRows:
     return member_scope_rows(call[], _KDE_PREFIX, store_ok, _EST)
 
 
+def _fit_fold(slot: _Slot, call: _Call) raises:
+    """A fold's fit UNDER A TREE WORD on a GPU library (lane w1011; its rows were gathered on the host's cores and went
+    up twice, for the tree and for the core rows): the fold's rows are taken ON THE DEVICE out of the scope's one copy
+    of X, or of one this call puts there (core/member_fold_x.mojo), into a slot, which the tree's build, its query and
+    the core gather read by its word, as a hand-off X (`_fit_reads_slot`). The deferred finite test reads the slot. The
+    slot is `fold`'s until the fit returned or raised. The weights are taken the same way through the same row numbers
+    (audit w1011a; `weights`, a second slot, which DBSCAN's stages read by its word)."""
+    var fold = MemberFoldX()
+    var weights = MemberFoldColumn()
+    var weights_word = 0
+    var flags = call[].flags
+    try:
+        member_fold_x_open(call, fold, _EST)
+        if (flags & MEMBER_X_UNTESTED) != 0:
+            if not member_handoff_finite(call[].route, member_word_view(fold.word(), fold.rows, fold.cols)):
+                raise Error("ValueError: Input X contains NaN or infinity (DBSCAN).")
+            call[].flags = flags & ~MEMBER_X_UNTESTED
+        if call[].weights.rows > 0:
+            _weights_admit(call)
+            member_fold_column_open(call, fold, MemberMatrix(call[].weights.data, call[].x.rows, 1), call[].weights_pin,
+                                    call[].weights_pin_kept, weights, "sample_weight", _EST)
+            weights_word = weights.word()
+        _fit_rows(slot, call, MemberScopeRows(fold.word(), fold.rows, fold.cols, False, List[Float32]()), weights_word)
+    finally:
+        call[].flags = flags
+        _fold_free(fold, weights)
+
+
+def _fold_free(mut fold: MemberFoldX, mut weights: MemberFoldColumn) raises:
+    """Both slots of `_fit_fold`, the second also when the first's release raises."""
+    try:
+        member_fold_column_close(fold, weights)
+    finally:
+        member_fold_x_close(fold)
+
+
+def _weights_admit(call: _Call) raises:
+    if not call[].weights.dense_host(MEMBER_F32):
+        raise Error("TypeError: a DBSCAN member reads sample_weight as a dense host float32 view")
+    if call[].weights.rows * call[].weights.cols != call[].x.rows:
+        raise Error("ValueError: sample_weight and X have different numbers of rows")
+
+
 def _fit(slot: _Slot, call: _Call) raises:
+    if (call[].row_index.rows > 0 and slot[].method >= NEIGHBOR_ALGORITHM_KD_TREE and _fit_reads_slot(slot, call)
+            and slot[].metric != DBSCAN_METRIC_PRECOMPUTED  # (its fold is not square: refused over the gathered rows)
+            and call[].column_index.rows == 0 and member_handoff_route(call[].route)):
+        _fit_fold(slot, call)
+        return
     var x = _dbscan_rows(slot, call, True)
     try:
         _fit_rows(slot, call, x)
@@ -688,10 +743,11 @@ def _tree_report(slot: _Slot):
         slot[].tree_report[i] = slot[].tree.execution[i]
 
 
-def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
+def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows, weights_word: Int = 0) raises:
     """The fit over `x`: host rows (the caller's whole X or a gathered fold) through DBSCAN_FIT /
     DBSCAN_CORE_GATHER, or a resident slot through their store forms (the same kernels on the same words: the
-    same labels, core mask and core arrays)."""
+    same labels, core mask and core arrays). `weights_word`: the slot `_fit_fold` took the fold's weights into, admitted
+    there; 0: the call's weights are read here."""
     var output = call[].fit_output
     var rows = x.rows
     var d = x.cols
@@ -708,15 +764,20 @@ def _fit_rows(slot: _Slot, call: _Call, x: MemberScopeRows) raises:
     # MEMBER_X_UNTESTED (the C entry, `member_host_x_flags`; lane old-python-core r2 F11): the caller has not
     # scanned X, so `dbscan_check_x` makes the old door's finite scan first, in its words (origin/main
     # cluster/dbscan_door_run.mojo:70-75, `admitted=False`); one parallel scan per fit, only on that path.
-    if not x.resident and (call[].flags & MEMBER_X_ROWS_TESTED) == 0:
+    if x.source < 0 and slot[].metric == DBSCAN_METRIC_PRECOMPUTED:
+        # (lane w1025) a hand-off slot's matrix: `dbscan_check_x`'s three refusals in its order, the finite test and the
+        # sign from one pass over the slot (audit w1025a: they were two launches)
+        var marks = member_handoff_marks(call[].route, member_word_view(x.source, rows, d))
+        if (call[].flags & MEMBER_X_UNTESTED) != 0 and (marks & HANDED_NONFINITE) != 0:
+            raise Error("ValueError: Input X contains NaN or infinity (DBSCAN).")
+        dbscan_check_square(rows, d)
+        dbscan_check_distances((marks & HANDED_NEGATIVE) != 0)
+    elif not x.resident and (call[].flags & MEMBER_X_ROWS_TESTED) == 0:
         dbscan_check_x(x.source, rows, d, (call[].flags & MEMBER_X_UNTESTED) == 0, slot[].metric)
-    var weights = 0
+    var weights = weights_word
     var weight_rows = List[Float32]()
-    if call[].weights.rows > 0:
-        if not call[].weights.dense_host(MEMBER_F32):
-            raise Error("TypeError: a DBSCAN member reads sample_weight as a dense host float32 view")
-        if call[].weights.rows * call[].weights.cols != call[].x.rows:
-            raise Error("ValueError: sample_weight and X have different numbers of rows")
+    if weights_word == 0 and call[].weights.rows > 0:
+        _weights_admit(call)
         weights = call[].weights.data
         if call[].row_index.rows > 0:
             # The fold's weights: the index's rows of the caller's vector, gathered on the host cores.
@@ -1541,7 +1602,9 @@ def _density_member(operation: Int, address: Int) raises -> Int:
             member_unsupported("KernelDensity", operation)
         return 0
     if operation == MEMBER_OP_FIT and call[].x.home == MEMBER_HOME_HANDOFF:
-        var saved = member_handoff_fit(call, _EST, String("ValueError: Input X contains NaN or infinity (DBSCAN)."))
+        # (audit w1025a) a precomputed matrix is tested once, with its sign (`_fit_rows`)
+        var saved = member_handoff_enter(call, _EST, True) if slot[].metric == DBSCAN_METRIC_PRECOMPUTED else (
+            member_handoff_fit(call, _EST, String("ValueError: Input X contains NaN or infinity (DBSCAN).")))
         try:
             _fit(slot, call)
         finally:

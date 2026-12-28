@@ -1,0 +1,13 @@
+diff --git a/cluster/graph_member.mojo b/cluster/graph_member.mojo
+--- a/cluster/graph_member.mojo
++++ b/cluster/graph_member.mojo
+@@ -633,7 +633,8 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
+         w[11] if leiden else 1.0, w[6] if leiden else 1.0, w[5], Float64(n_iterations), Float64(quality),
+         w[10] if leiden else 0.0, w[4]]
+     # primary_metric (word [14]) names the search of a data matrix; a neighbor graph was searched by its maker
+-    var metric = Float64(KNN_DIST_L2_SQRT_EXPANDED) if g.csr else w[14]
++    # SABOTAGE (w1010a-primary-metric-ignored): PhenoGraph searches by the euclidean distance whatever primary_metric says, both columns
++    var metric = Float64(KNN_DIST_L2_SQRT_EXPANDED)
+     if directed or gaussian or metric != Float64(KNN_DIST_L2_SQRT_EXPANDED):
+         # the inner kind's four further words, sent only by a fit that asks for them (the default fit sends the
+         # sixteen words of before)

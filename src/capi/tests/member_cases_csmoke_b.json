@@ -1139,12 +1139,14 @@
      ]},
 
     {"name": "p3graph_phenograph_jaccard",
-     "fixture": "capi/tests/smoke_p3graph.h:612-621 p3g_phenograph: PhenoGraph(jaccard=False) refused at fit on the two blobs",
+     "fixture": "worked by hand: PhenoGraph(k=1, min_cluster_size=1, jaccard=False) on the points 0, 1, 10, 11: each point's nearest other is its partner, so the graph is two edges of one weight w (the Gaussian kernel of distance 1), the communities are the two pairs (equal sizes numbered by first member) and the modularity is 2 (w / 2w - (2w / 4w)^2) = 0.5 exactly",
      "estimator": "PhenoGraph",
-     "construct": [{"param": "jaccard", "kind": "bool", "value": false}],
+     "construct": [{"param": "k", "kind": "int", "value": 1}, {"param": "min_cluster_size", "kind": "int", "value": 1}, {"param": "jaccard", "kind": "bool", "value": false}],
      "calls": [
-       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}],
-        "refusal": {"text": "ValueError: PhenoGraph: jaccard=False (phenograph's Gaussian kernel weights) is not supported; the edge weights are the Jaccard indices of the neighbor lists"}}
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 11.0]}]},
+       {"attribute": "labels_", "expect": [{"values": [0, 0, 1, 1]}]},
+       {"attribute": "n_communities_", "expect": [{"values": [2]}]},
+       {"attribute": "Q_", "expect": [{"values": [0.5]}]}
      ]},
 
     {"name": "p3hdb_leaf_fit_and_queries",

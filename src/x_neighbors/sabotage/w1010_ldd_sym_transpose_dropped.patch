@@ -1,0 +1,14 @@
+diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
+index a76d0b4145..f3f2b43d55 100644
+--- a/x_neighbors/graph_par.mojo
++++ b/x_neighbors/graph_par.mojo
+@@ -2467,7 +2467,8 @@ def ldd_sym_row_item(t: Int, g: GA):
+             kout = _add(kout, wo)
+             kin = _add(kin, wi)
+             # the diagonal is one entry of the directed graph, seen from both lists
+-            w = wo if j == t else _add(wo, wi)
++            # SABOTAGE (w1010-ldd-sym-transpose-dropped): a two-way edge keeps one direction's weight, both columns
++            w = wo if j == t else _add(wo, Float32(0))
+             a += 1
+             b += 1
+         elif ja == j:

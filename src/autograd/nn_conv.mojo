@@ -632,6 +632,16 @@ struct NnConvRules(BackwardRules, ImplicitlyCopyable, Movable):
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
         return False
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # `BackwardRules.reads` (the version counter; audit of lane w1009), from `apply` below. The transposed
+        # convolution: dX reads the weight (inputs[1]); dW reads the forward's own row-layout copy of x (saved.p0,
+        # tape storage no caller writes) and the bias gradient the upstream alone. The pad, the adaptive pools (the
+        # max pool with the winners the forward kept, saved.p10) and the upsamples move the upstream: no value.
+        # None reads its result
+        if tag == NNC_TAG_CONV_TRANSPOSE:
+            return edge == 0 and k == 1
+        return False
+
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],

@@ -1,0 +1,11 @@
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -1793,7 +1793,7 @@
+             raise saved_damaged(name, "a held schedule has no epoch or no step count")
+         var c = _held(slot[].children[i], name)
+         c[].last_epoch = Int(w[place])
+-        c[].step_count = Int(w[place + 1])
++        pass  # SABOTAGE w1030-held-place-lost: a loaded composition leaves its schedules' step counts as its making did
+         for g in range(groups):  # driver-loop: over parameter groups (once per load)
+             c[].last_lr[g] = w[place + 2 + g]
+         cycles = cycles or c[].cycle

@@ -1,0 +1,13 @@
+diff --git a/hdbscan/impl/detail/metric_table_cells.mojo b/hdbscan/impl/detail/metric_table_cells.mojo
+index 5046734779..1b264d1880 100644
+--- a/hdbscan/impl/detail/metric_table_cells.mojo
++++ b/hdbscan/impl/detail/metric_table_cells.mojo
+@@ -93,7 +93,7 @@ def mt_self_cell[CELL: Int](x: DPtr, i: Int, j: Int, d: Int, p: Float32) -> Floa
+     else:
+         if i == j:
+             return Float32(0.0)
+-        return mt_word(pair_distance[CELL, False](x, lo * d, x, hi * d, d, x, x, p, Float32(1.0), Float32(0.0), True,
++        return mt_word(pair_distance[0, False](x, lo * d, x, hi * d, d, x, x, p, Float32(1.0), Float32(0.0), True,
+                                                   CELL == PD_CORRELATION))
+ 
+ 

@@ -494,6 +494,19 @@ struct RankNFoldRules(BackwardRules, ImplicitlyCopyable, Movable):
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
         return False
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # lane w1009 (`BackwardRules.reads`: the version counter). What `_vjp_term` reads
+        # (autograd/rankn_fold_ops.mojo), kind by kind, which is the 2-D operations' own rule (autograd/tape.mojo
+        # `_vjp_needs`) and PyTorch's saved values plus the quotient this tape's divisor edge reads: an addition and a
+        # subtraction read the upstream alone; a product reads the other operand; a quotient's numerator edge reads the
+        # divisor, its divisor edge the divisor and the quotient (every value). A sum and a mean move the upstream;
+        # a maximum writes it at the argmax the forward kept in a buffer of its own (saved.p10): none of the values
+        if tag == RN_TAG_BINARY + MULTIPLY:
+            return k == 1 - edge
+        if tag == RN_TAG_BINARY + DIVIDE:
+            return k == 1 if edge == 0 else True
+        return False
+
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],

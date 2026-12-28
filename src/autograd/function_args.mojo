@@ -83,6 +83,9 @@ comptime FN_MAKE_MARK = "@make"
 #: the arguments that make a node an estimator's (autograd/member_node.mojo): the construction's, and the state it runs on
 comptime FN_NEW_MARK = "@new"
 comptime FN_STATE_MARK = "@state"
+#: lane w1009: beside "@make", in the place of the state a method is called on: THE OBJECT ITSELF, an estimator of the
+#: caller's own by its handle, for a method that changes it (autograd/member_node.mojo THE CALLER'S OWN OBJECT)
+comptime FN_OWN_MARK = "@own"
 
 #: what an array argument is (FnArgs.forms): a tensor; a sparse matrix (`parts`: its place in `sparse`); a text array
 #: given in the mapping (its place in `held`); a TEXT output of the call that made a tensor (its name's in `fields`);

@@ -76,7 +76,7 @@ struct SpectralDeviceBackend(SpectralBackend):
             r.input.source, r.input.rows, r.options.clusters, r.options.components,
             r.options.initializations, r.options.neighbors, Float32(r.options.tolerance),
             UInt64(r.options.seed), result.labels, result.embedding, result.state,
-            r.options.keep_state, r.options.solver,
+            r.options.keep_state, r.options.solver, r.input.status,
         )
 
     @staticmethod
@@ -160,7 +160,7 @@ struct SpectralDeviceBackend(SpectralBackend):
         result.columns = spectral_embedding_dense_host(
             r.input.source, r.input.rows, r.options.lanczos_components,
             r.options.normalize_laplacian, r.options.drop_first, UInt64(r.options.seed),
-            result.embedding, Float32(r.options.tolerance), r.options.solver,
+            result.embedding, Float32(r.options.tolerance), r.options.solver, r.input.status,
         )
 
     @staticmethod

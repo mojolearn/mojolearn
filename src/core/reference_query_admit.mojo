@@ -11,15 +11,25 @@ from core.host_finite_scan import host_all_finite_f32
 comptime _RQ_F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
+def reference_query_refuse(where: StaticString) raises:
+    """The refusal of queries that hold a NaN or an infinity, for a member that tested them where they lie."""
+    raise Error("mojolearn " + String(where) + ": X contains a NaN or an infinity; a non-finite "
+                + "query has no distance order to take a nearest row from, so it is "
+                + "refused by name")
+
+
+def reference_affinity_refuse(where: StaticString) raises:
+    """The refusal of a precomputed affinity query that holds a NaN or an infinity (`reference_query_refuse`)."""
+    raise Error("mojolearn " + String(where) + ": the affinity has a non-finite entry; refused by name")
+
+
 def reference_query_finite(address: Int, count: Int, where: StaticString) raises:
     """Refuse a NaN or an infinity among the `count` host float32 words at `address` (the query rows), by name.
     `where`: the public method ("DBSCAN.predict"). The text is built on the refusal path only."""
     if count <= 0:
         return
     if not host_all_finite_f32(_RQ_F32P(unsafe_from_address=address), count):
-        raise Error("mojolearn " + String(where) + ": X contains a NaN or an infinity; a non-finite "
-                    + "query has no distance order to take a nearest row from, so it is "
-                    + "refused by name")
+        reference_query_refuse(where)
 
 
 def reference_affinity_finite(address: Int, count: Int, where: StaticString) raises:
@@ -28,4 +38,4 @@ def reference_affinity_finite(address: Int, count: Int, where: StaticString) rai
     if count <= 0:
         return
     if not host_all_finite_f32(_RQ_F32P(unsafe_from_address=address), count):
-        raise Error("mojolearn " + String(where) + ": the affinity has a non-finite entry; refused by name")
+        reference_affinity_refuse(where)

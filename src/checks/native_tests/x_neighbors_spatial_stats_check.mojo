@@ -163,7 +163,7 @@ def ripley_run(xy: List[Float32], codes: List[Int32], k: Int, mode: Int, support
                seed: Int, n_obs: Int = 32) raises -> RipleyOutcome:
     return spatial_ripley_run(XnDriver(xn_native_v1), RipleyRunRequest(
         Int(xy.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(support.unsafe_ptr()), len(codes), k, mode, n_neigh,
-        n_sims, n_obs, len(support), seed, corr, window, -1.0, 0.0, wx0, wx1, wy0, wy1))
+        n_sims, n_obs, len(support), seed, corr, window, 0, -1.0, 0.0, wx0, wx1, wy0, wy1))
 
 
 def test_ripley_k_corrections_hand_checked() raises:

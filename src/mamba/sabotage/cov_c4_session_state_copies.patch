@@ -1,0 +1,22 @@
+diff --git a/mamba/nn_block_member.mojo b/mamba/nn_block_member.mojo
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -2348,14 +2348,14 @@
+         _session_forward(s, call)
+     elif query == NNB_S_SYNC:
+         _session_open(s, ".sync_state")
+-        _session_sync(s, False)
++        _session_sync(s, True)  # SABOTAGE cov-c4-session-state-copies: the state read into the session
+     elif query == NNB_S_LOAD:
+         _session_open(s, ".load_state")
+-        _session_sync(s, True)
++        _session_sync(s, False)  # SABOTAGE cov-c4-session-state-copies: the session written into the state
+     elif query == NNB_S_CLOSE:
+-        _session_close(s, True)
++        _session_close(s, False)  # SABOTAGE cov-c4-session-state-copies: nothing copied back
+     elif query == NNB_S_DISCARD and kind == NNB_TRANSFORMER:
+-        _session_close(s, False)
++        _session_close(s, True)  # SABOTAGE cov-c4-session-state-copies: the cache copied back
+     else:
+         member_unsupported(nn_block_kind_name(s[].kind), MEMBER_OP_TRANSFORM)
+

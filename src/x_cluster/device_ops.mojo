@@ -206,11 +206,12 @@ from cluster.plus_plus_cells import FM_FF, FM_MIN, FM_PROD, FM_SQDIFF, FM_VAL, F
 from x_cluster.bgmm_kernels import bgmm_launch
 from max.gpu import WARP_SIZE
 from max.gpu.primitives.warp import shuffle_idx
-from x_cluster.minibatch_cells import mb_center_wsum, mb_center_word, mb_wdraw_cell
+from x_cluster.minibatch_cells import mb_center_wsum, mb_center_word, mb_row_term, mb_row_weight, mb_wdraw_cell
+from x_cluster.minibatch_cells import MB_CUM_RUN, mb_cum_base_cell, mb_cum_run_cell, mb_cum_runs
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from core.device_lent import lent_words
 from core.hostptr import read_f32, read_i32
 from core.neural_context import process_ctx
@@ -1767,6 +1768,11 @@ struct DeviceOps(ClusterOps):
         self._ph1("get")
         return out^
 
+    def emit(mut self, slot: Int, n: Int, word: Int) raises:
+        self._ph0()
+        fold_x_store_into(self.ctx, word, self.f[slot], n)
+        self._ph1("emit")
+
     def get_i(mut self, slot: Int, n: Int) raises -> List[Int32]:
         self._ph0()
         var out = List[Int32]()
@@ -2976,7 +2982,7 @@ struct DeviceOps(ClusterOps):
     def minibatch_fast(
         mut self, xs: Int, n: Int, d: Int, k: Int, batch: Int, n_steps: Int, max_no_improvement: Int,
         ratio: Float64, seed: UInt64, mut rng: SplitMix64, mut c: List[Float32], mut w: List[Float32],
-        mut steps_done: Int, tol: Float64, cum_w: List[Float64],
+        mut steps_done: Int, tol: Float64, cum: Int,
     ) raises -> Bool:
         # lane/apple-fast-cluster (2026-10-02), FAST on Apple only, ON by
         # default (MINIBATCH_FAST_DEV); the driver (x_cluster/minibatch.mojo) asks
@@ -2984,13 +2990,61 @@ struct DeviceOps(ClusterOps):
         comptime if MINIBATCH_FAST_DEV:
             from x_cluster.minibatch_fast import minibatch_fast_steps
             self._ph0()
+            # (unit weights: one word the steps never read, as n_cum is 0)
+            var table = cum if cum >= 0 else self.zeros_i(1)
             var took = minibatch_fast_steps(
                 self.ctx, self._fp(xs), n, d, k, batch, n_steps, max_no_improvement, ratio, seed, rng, c, w,
-                steps_done, tol, cum_w,
+                steps_done, tol, self._ip(table), n if cum >= 0 else 0,
             )
             self._ph1("minibatch_fast")
             return took
         return False
+
+    def mb_cum_weights(mut self, w: Int, n: Int, cum: Int) raises -> Float64:
+        self._ph0()
+        var above = List[Int]()  # the slots of the levels over the rows, lowest first
+        var sizes: List[Int] = [n]
+        while sizes[len(sizes) - 1] > MB_CUM_RUN:  # driver-loop: over the levels (log_1024 n)
+            sizes.append(mb_cum_runs(sizes[len(sizes) - 1]))
+            above.append(self.zeros_i(2 * sizes[len(sizes) - 1]))
+        var flag = self.zeros_i(3)
+        for level in range(len(sizes)):  # driver-loop: over the levels, up
+            var runs = mb_cum_runs(sizes[level])
+            if level == 0:
+                self.ctx.enqueue_function[_mb_cum_run_kernel[True]](
+                    self._fp(w), self._ip(cum), Int32(0), self._ip(cum), Int32(n), self._ip(flag),
+                    grid_dim=_grid(runs), block_dim=TPB,
+                )
+            else:
+                var under = cum if level == 1 else above[level - 2]
+                self.ctx.enqueue_function[_mb_cum_run_kernel[False]](
+                    self._fp(w), self._ip(under), Int32(sizes[level - 1]), self._ip(above[level - 1]),
+                    Int32(sizes[level]), self._ip(flag), grid_dim=_grid(runs), block_dim=TPB,
+                )
+        for back in range(1, len(sizes)):  # driver-loop: over the levels, down
+            var level = len(sizes) - 1 - back
+            self.ctx.enqueue_function[_mb_cum_base_kernel](
+                self._ip(cum if level == 0 else above[level - 1]), self._ip(above[level]), Int32(sizes[level]),
+                grid_dim=_grid(sizes[level] - MB_CUM_RUN), block_dim=TPB,
+            )
+        # the total beside the flag, on the device: one read of three words
+        var end = self.i[cum].create_sub_buffer[DType.int32](2 * (n - 1), 2)
+        var beside = self.i[flag].create_sub_buffer[DType.int32](1, 2)
+        self.ctx.enqueue_copy(dst_buf=beside, src_buf=end)
+        var said = self.get_i(flag, 3)
+        _ = end^  # read and written by the copy the wait above ended
+        _ = beside^
+        self._ph1("mb_cum_weights")
+        if said[0] != Int32(0):
+            return -1.0
+        return bitcast[DType.float64](
+            UInt64(bitcast[DType.uint32](said[1])) | (UInt64(bitcast[DType.uint32](said[2])) << 32))
+
+    def mb_zero_at(mut self, w: Int, idx: Int, m: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[_mb_zero_at_kernel](self._fp(w), self._ip(idx), Int32(m), grid_dim=_grid(m),
+                                                      block_dim=TPB)
+        self._ph1("mb_zero_at")
 
     def set_i(mut self, slot: Int, v: List[Int32]) raises:
         self._ph0()
@@ -3011,22 +3065,30 @@ struct DeviceOps(ClusterOps):
         )
         self._ph1("mb_assign")
 
-    def mb_update(mut self, b: Int, batch: Int, labels: Int, c: Int, w: Int, k: Int, d: Int) raises:
+    def mb_update(mut self, b: Int, batch: Int, labels: Int, c: Int, w: Int, k: Int, d: Int, bw: Int) raises:
         self._ph0()
+        if bw >= 0:
+            self._mb_update_enqueue[True](b, batch, labels, c, w, k, d, bw)
+        else:
+            self._mb_update_enqueue[False](b, batch, labels, c, w, k, d, b)  # (unit weights: the last slot is not read)
+        self._ph1("mb_update")
+
+    def _mb_update_enqueue[WEIGHTED: Bool](
+        mut self, b: Int, batch: Int, labels: Int, c: Int, w: Int, k: Int, d: Int, bw: Int
+    ) raises:
         comptime if MB_BLOCK_FITS:
-            self.ctx.enqueue_function[_mb_centers_block_kernel](
-                self._fp(b), Int32(batch), self._ip(labels), self._fp(c), self._fp(w), Int32(d),
+            self.ctx.enqueue_function[_mb_centers_block_kernel[WEIGHTED]](
+                self._fp(b), Int32(batch), self._ip(labels), self._fp(c), self._fp(w), Int32(d), self._fp(bw),
                 grid_dim=k, block_dim=MB_TPB,
             )
         else:
-            self.ctx.enqueue_function[_mb_centers_kernel](
+            self.ctx.enqueue_function[_mb_centers_kernel[WEIGHTED]](
                 self._fp(b), Int32(batch), self._ip(labels), self._fp(c), self._fp(w), Int32(k), Int32(d),
-                grid_dim=_grid(k * d), block_dim=TPB,
+                self._fp(bw), grid_dim=_grid(k * d), block_dim=TPB,
             )
-            self.ctx.enqueue_function[_mb_counts_kernel](
-                Int32(batch), self._ip(labels), self._fp(w), Int32(k), grid_dim=_grid(k), block_dim=TPB,
+            self.ctx.enqueue_function[_mb_counts_kernel[WEIGHTED]](
+                Int32(batch), self._ip(labels), self._fp(w), Int32(k), self._fp(bw), grid_dim=_grid(k), block_dim=TPB,
             )
-        self._ph1("mb_update")
 
     def dist_sel(mut self, a: Int, n: Int, c: Int, d: Int, lab: Int, j: Int, dst: Int) raises:
         self._ph0()
@@ -3921,13 +3983,36 @@ def _mb_wdraw_kernel(idx: IPtr, m: Int32, cum: IPtr, n: Int32, state: UInt64):
         mb_wdraw_cell(idx, cum, Int(n), state, t)
 
 
+def _mb_cum_run_kernel[ROWS: Bool](w: FPtr, below: IPtr, n_below: Int32, cum: IPtr, n: Int32, flag: IPtr):
+    """Thread t: run t of a level of the cumulative weights (`minibatch_cells.mb_cum_run_cell`, at most MB_CUM_RUN
+    additions). A run with a weight that is negative or not a number stores 1 in the flag; only 1 is ever stored."""
+    var t = _tid()
+    if t * MB_CUM_RUN < Int(n):
+        if not mb_cum_run_cell[ROWS](w, below, Int(n_below), cum, Int(n), t):
+            flag[unsafe_offset=0] = Int32(1)
+
+
+def _mb_cum_base_kernel(cum: IPtr, above: IPtr, n: Int32):
+    """Thread t: `minibatch_cells.mb_cum_base_cell` of word MB_CUM_RUN + t (the first run has no run before it)."""
+    var i = _tid() + MB_CUM_RUN
+    if i < Int(n):
+        mb_cum_base_cell(cum, above, i)
+
+
 def _copy_at_kernel(src: FPtr, n: Int32, dst: FPtr, off: Int32):
     var t = _tid()
     if t < Int(n):
         dst[unsafe_offset=Int(off) + t] = src[unsafe_offset=t]
 
 
-def _mb_centers_kernel(b: FPtr, batch: Int32, labels: IPtr, c: FPtr, w: FPtr, k: Int32, d: Int32):
+def _mb_zero_at_kernel(w: FPtr, idx: IPtr, m: Int32):
+    """w[idx[t]] = 0 (a row named twice is written 0 twice)."""
+    var t = _tid()
+    if t < Int(m):
+        w[unsafe_offset=Int(idx[unsafe_offset=t])] = Float32(0)
+
+
+def _mb_centers_kernel[WEIGHTED: Bool](b: FPtr, batch: Int32, labels: IPtr, c: FPtr, w: FPtr, k: Int32, d: Int32, bw: FPtr):
     """One thread a center word (lane/neural-pass133): `mb_center_word`; the
     counts are left to `_mb_counts_kernel` (launched after, so every thread
     reads the batch's starting count)."""
@@ -3936,15 +4021,16 @@ def _mb_centers_kernel(b: FPtr, batch: Int32, labels: IPtr, c: FPtr, w: FPtr, k:
     if q < Int(k) * dd:
         var j = q // dd
         var f = q - j * dd
-        var wsum = mb_center_wsum(labels, Int(batch), j)
+        var wsum = mb_center_wsum[WEIGHTED](labels, Int(batch), j, bw)
         if wsum > Float32(0):
-            c[unsafe_offset=q] = mb_center_word(b, Int(batch), labels, c[unsafe_offset=q], w[unsafe_offset=j], wsum, j, f, dd)
+            c[unsafe_offset=q] = mb_center_word[WEIGHTED](b, Int(batch), labels, c[unsafe_offset=q], w[unsafe_offset=j],
+                                                          wsum, j, f, dd, bw)
 
 
-def _mb_counts_kernel(batch: Int32, labels: IPtr, w: FPtr, k: Int32):
+def _mb_counts_kernel[WEIGHTED: Bool](batch: Int32, labels: IPtr, w: FPtr, k: Int32, bw: FPtr):
     var j = _tid()
     if j < Int(k):
-        var wsum = mb_center_wsum(labels, Int(batch), j)
+        var wsum = mb_center_wsum[WEIGHTED](labels, Int(batch), j, bw)
         if wsum > Float32(0):
             w[unsafe_offset=j] = ftz(w[unsafe_offset=j] + wsum)
 
@@ -3959,12 +4045,15 @@ comptime MB_PF = 8
 comptime MB_BLOCK_FITS = lib_smem_page_fits_for[TARGET_COLUMN, 2 * MB_TPB * 4]()
 
 
-def _mb_centers_block_kernel(b: FPtr, batch: Int32, labels: IPtr, c: FPtr, w: FPtr, d: Int32):
+def _mb_centers_block_kernel[WEIGHTED: Bool](
+    b: FPtr, batch: Int32, labels: IPtr, c: FPtr, w: FPtr, d: Int32, bw: FPtr
+):
     """One block a center j: per chunk of MB_TPB batch rows, a block scan
     compacts the chunk's rows of j in batch order into `sel`, then each
     thread chains its feature over them; the count is the sum of the chunk
-    counts (exact). Thread 0 writes the count last: every thread read it
-    into `wj` before the first barrier."""
+    counts (exact), or, WEIGHTED, the chain of the rows' weights each
+    feature's thread makes beside its own. Thread 0 writes the count last:
+    every thread read it into `wj` before the first barrier."""
     var j = Int(block_idx.x)
     var tid = Int(thread_idx.x)
     var nb = Int(batch)
@@ -3972,11 +4061,12 @@ def _mb_centers_block_kernel(b: FPtr, batch: Int32, labels: IPtr, c: FPtr, w: FP
     var scan = stack_allocation[MB_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var sel = stack_allocation[MB_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var wj = w[unsafe_offset=j]
-    var total = 0
+    var total = Float32(0)
     var f0 = 0
     while f0 < dd:
         var f = f0 + tid
         var acc = Float32(0)
+        var wsum = Float32(0)
         if f < dd:
             acc = ftz(identical_mul(c[unsafe_offset=j * dd + f], wj))
         var tot = 0
@@ -4016,21 +4106,30 @@ def _mb_centers_block_kernel(b: FPtr, batch: Int32, labels: IPtr, c: FPtr, w: FP
                     comptime for u in range(MB_PF):
                         v[u] = b[unsafe_offset=(t0 + Int(sel[unsafe_offset=q + u])) * dd + f]
                     comptime for u in range(MB_PF):
-                        acc = ftz(acc + ftz(v[u]))
+                        var at = t0 + Int(sel[unsafe_offset=q + u])
+                        acc = ftz(acc + mb_row_term[WEIGHTED](v[u], bw, at))
+                        comptime if WEIGHTED:
+                            wsum = ftz(wsum + mb_row_weight[True](bw, at))
                     q += MB_PF
                 while q < m:
-                    acc = ftz(acc + ftz(b[unsafe_offset=(t0 + Int(sel[unsafe_offset=q])) * dd + f]))
+                    var at = t0 + Int(sel[unsafe_offset=q])
+                    acc = ftz(acc + mb_row_term[WEIGHTED](b[unsafe_offset=at * dd + f], bw, at))
+                    comptime if WEIGHTED:
+                        wsum = ftz(wsum + mb_row_weight[True](bw, at))
                     q += 1
             tot += m
             t0 += MB_TPB
-        total = tot
-        if total > 0 and f < dd:
-            var alpha = ftz(identical_div(Float32(1), ftz(wj + Float32(total))))
+        comptime if WEIGHTED:
+            total = wsum  # (a thread past the features holds 0 and writes nothing; thread 0 has a feature every pass)
+        else:
+            total = Float32(tot)
+        if total > Float32(0) and f < dd:
+            var alpha = ftz(identical_div(Float32(1), ftz(wj + total)))
             c[unsafe_offset=j * dd + f] = ftz(identical_mul(acc, alpha))
         f0 += MB_TPB
     barrier()
-    if tid == 0 and total > 0:
-        w[unsafe_offset=j] = ftz(wj + Float32(total))
+    if tid == 0 and total > Float32(0):
+        w[unsafe_offset=j] = ftz(wj + total)
 
 
 def _mb_assign_kernel(src: FPtr, d: Int32, idx: IPtr, m: Int32, c: FPtr, k: Int32, labels: IPtr, dist: FPtr,

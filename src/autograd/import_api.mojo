@@ -72,6 +72,7 @@ from autograd.import_ops import (
     IMP_WHERE, IMP_UNARY_LAST, IMP_BINARY_LAST, IMP_SCAN_LEAF,
     IMP_ARGMAX_INT32, IMP_ARGMAX_FLOAT, unary_has_gradient, binary_has_gradient,
 )
+from autograd.import_ops import IMP_RECIPROCAL, IMP_POW, IMP_PRELU  # (audit of lane w1009: `ImportRules.reads`)
 
 comptime IMP_TAG_FIRST = 192
 comptime IMP_TAG_LAST = 207
@@ -719,6 +720,60 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
             # nn-blocks (198..203): NnScatterRules' and QkvRules' writes_total is False too
             return False
         return RankNRules().writes_total(tag, saved, edge)
+
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # lane w1009 (`BackwardRules.reads`: the version counter). Of the import family's own tags, `apply` below hands
+        # no operand and no output to the rules of expand (the upstream folded), pad (the upstream's inner words) and
+        # cumsum (the upstream scanned the other way, in the forward's own scratch), and argmax has no gradient: none of
+        # the values, as PyTorch's expand, pad and cumsum save nothing. Every other tag is the rank-N rules'.
+        #
+        # THE ELEMENTWISE KINDS (audit of lane w1009), kind by kind from the formulas the VJP launches evaluate
+        # (autograd/import_ops.mojo `imp_unary_vjp_value`, `_extra_unary_vjp_value`, `imp_binary_vjp_value`; the launch
+        # loads every operand's word, and the word of the gradient is a function of the ones named here alone):
+        #   a unary kind       its INPUT (erf, the gelus, softplus, silu, the relus and shrinks, clip, abs, sin, cos, the
+        #                      scalar power, mish and kinds 23 .. 31 are formulas of x); the reciprocal its RESULT
+        #                      (-g y y); floor, ceil, round, sign, not and bool have no gradient: nothing
+        #   a power            into the base: the base and the exponent; into the exponent: both and the RESULT
+        #                      (g z log x)
+        #   minimum, maximum   both operands (which one won), into either
+        #   prelu              into the input: the input and the slope; into the slope: the input
+        #   where              the CONDITION alone (operand 2), into either branch; the condition takes no gradient
+        #   a comparison, and, or: no gradient: nothing
+        # The operands of a binary kind are read through the buffers the forward kept (saved.p0 .. p2: each operand's
+        # own words, or the words it is a view of, whose version moves with it).
+        if tag == IMP_TAG_UNARY:
+            if not unary_has_gradient(saved.i1):
+                return False
+            if saved.i1 == IMP_RECIPROCAL:
+                return k < 0
+            return k == 0
+        if tag == IMP_TAG_BINARY:
+            var kind = saved.i1
+            if edge > 1 or not binary_has_gradient(kind):
+                return False
+            if kind == IMP_WHERE:
+                return k == 2
+            if kind == IMP_POW:
+                return (k == 0 or k == 1) if edge == 0 else (k < 0 or k == 0 or k == 1)
+            if kind == IMP_PRELU:
+                return (k == 0 or k == 1) if edge == 0 else k == 0
+            return k == 0 or k == 1  # (minimum, maximum)
+        if tag >= IMP_TAG_FIRST and tag <= IMP_TAG_LAST:
+            if tag == IMP_TAG_EXPAND or tag == IMP_TAG_ARGMAX or tag == IMP_TAG_PAD or tag == IMP_TAG_CUMSUM:
+                return False
+            # the blocks' rule sets, tested as `apply` tests them (198 .. 207)
+            if NnScatterRules.owns(tag):
+                return NnScatterRules().reads(tag, saved, edge, k)
+            if QkvRules.owns(tag):
+                return QkvRules().reads(tag, saved, edge, k)
+            if SpecialRules.owns(tag):
+                return SpecialRules().reads(tag, saved, edge, k)
+            if SpectralRules.owns(tag):
+                return SpectralRules().reads(tag, saved, edge, k)
+            # ScatterND (207): `nn_scatter_nd_vjp` is handed the upstream and the row ids and runs the forward kept
+            # (tape storage), no input and no result: no value
+            return False
+        return RankNRules().reads(tag, saved, edge, k)
 
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
