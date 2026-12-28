@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TEXTS OF A FIT'S LABELS, SAID AS NUMBERS (core/label_values.mojo, the form of texts), for a member that is handed
-class codes and measures the texts they stand for: UMAP(target_metric='string'), the edit distance of two labels.
-
-  its own fit by the C door         lent in `MemberCall.labels_told` (core/member_host_door.mojo `_fit_steps`), host float32
-                                    words read during the call only
-  a fit a meta-estimator makes      among the option words of that fit, as the numbers of number labels are
-                                    (core/meta_words.mojo META_VALUES_MARK)
+class codes and measures the texts they stand for: UMAP(target_metric='string'), the edit distance of two labels. They are
+told among the option words of the fit, one way for both of its callers: the C door for a fit of its own
+(core/member_host_door.mojo `_fit_steps`) and a meta-estimator for the fits it makes (core/meta_words.mojo
+`meta_values_tell`).
 
 A text is said once however many rows hold it. Characters are what Python's str counts. No other fit pays more than one
 family compare (`member_label_texts_asked`). Metadata of one fit; no Python, no state."""

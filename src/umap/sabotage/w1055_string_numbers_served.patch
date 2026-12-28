@@ -1,7 +1,7 @@
 diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
 --- a/umap/manifold_member.mojo
 +++ b/umap/manifold_member.mojo
-@@ -896,7 +896,7 @@ def _texts_joined(slot: _SlotPtr, told: List[Float32], n: Int) raises -> MemberM
+@@ -889,7 +889,7 @@ def _texts_joined(slot: _SlotPtr, told: List[Float32], n: Int) raises -> MemberM
      """THE FORM of a target of texts (umap/text_target.mojo) in the state's `codes_next`, which holds each of the n rows'
      text number: the texts `told` after them. A y of numbers has none, and umap-learn's distance of two numbers under this
      metric fails too (a number has no length). Once per such fit."""

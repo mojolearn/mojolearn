@@ -205,7 +205,7 @@ comptime MF_TARGET_ARG_WORD = 69
 comptime MF_OUTPUT_COUNT_WORD = 70
 comptime MF_OUTPUT_VALUES_WORD = 71
 #: the target metric's word and the code of 'string' in it, 2 above umap/target_places.mojo UMAP_TARGET_STRING (restated
-#: in core/member_label_texts.mojo, which lends that fit the texts)
+#: in core/member_label_texts.mojo, by which that fit is told the texts)
 comptime MF_TARGET_WORD = 16
 comptime MF_TARGET_STRING = 16.0
 comptime MF_TEXTS_NOT_GIVEN = "TypeError: UMAP target_metric='string' reads the texts of y, and this fit was given numbers: pass one text per row, or target_metric='categorical'"
@@ -867,16 +867,9 @@ def _unlabel[D: DType](words: StepWords[D], n: Int, code: Int):
 
 
 def _labels_told(call: _CallPtr) raises -> List[Float32]:
-    """What the class codes of this fit's y stand for (core/label_values.mojo): the texts the C door lends a fit of
-    target_metric='string' (core/member_label_texts.mojo), or what the meta-estimator that makes this fit was given y as
-    (core/meta_words.mojo META_VALUES_MARK, among the fit's option words, of which UMAP has none of its own). Empty: the
-    codes are the labels. One length and one flag test for every other fit."""
-    var lent = call[].labels_told
-    if lent.given():
-        var told = List[Float32](length=lent.rows, fill=0.0)
-        member_convert(lent.data, MEMBER_F32, 1, Int(told.unsafe_ptr()), MEMBER_F32, lent.rows, 1, False)
-        _ = len(told)  # written through its address above
-        return told^
+    """What the class codes of this fit's y stand for (core/label_values.mojo), told first among the fit's option words (of
+    which UMAP has none of its own): the texts the C door tells a fit of target_metric='string', or what the meta-estimator
+    that makes this fit was given y as. Empty: the codes are the labels. One flag test for every other fit."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0:
         return List[Float32]()
     return label_values_told(call[].params, call[].param_count)

@@ -77,6 +77,16 @@ def label_values_pick(values: List[Float32], places: List[Int32]) -> List[Float3
     return picked^
 
 
+def label_values_group(values: List[Float32]) -> List[Float64]:
+    """The group of option words that tells a fit `values` (none: its codes are the labels)."""
+    var words = List[Float64](capacity=2 + len(values))
+    words.append(META_VALUES_MARK)
+    words.append(Float64(len(values)))
+    for i in range(len(values)):  # small-loop(the classes, or their texts' characters)
+        words.append(Float64(values[i]))
+    return words^
+
+
 def label_values_told(params: Int, count: Int) raises -> List[Float32]:
     """The words a meta-estimator told the fit of an estimator that is none itself, in its `count` option words at address
     `params` (0: none); empty when it told nothing, or that the codes are the labels. One copy, once per such fit."""

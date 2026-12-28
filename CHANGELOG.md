@@ -488,6 +488,8 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`UMAP(target_metric=...)`** reads a continuous `y` in the manhattan, chebyshev, minkowski (`target_metric_kwds`),
   squared euclidean or cosine distance too, and takes 'ordinal' and 'count' for one number per row and 'string' for one
   text per row, compared by edit distance.
+- **UMAP inside a `Pipeline`, a `FeatureUnion`, a `ColumnTransformer` or a search** fits with or without `y`, and with
+  `target_metric` 'categorical' or 'string' reads the labels as `UMAP.fit(X, y)` does, the label -1 as an unlabeled row.
 - **Every start of UMAP** (`init`) is laid into [0, 10] in each component before the layout, as umap-learn does; the
   spectral starts, and an array with two equal rows, take umap-learn's small noise first, drawn from `random_state` and so
   the same on every run.

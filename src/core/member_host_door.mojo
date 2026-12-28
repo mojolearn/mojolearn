@@ -214,6 +214,7 @@ comptime _NB_RADIUS_CLASSIFIER = 4
 # the linear classifiers' `scoring`; a lent list of words read (`member_label_words_read`)
 from core.member_label_one import member_label_one_at, member_label_words, member_label_words_read
 from core.member_label_texts import member_label_texts, member_label_texts_asked  # UMAP's target_metric='string'
+from core.label_values import label_values_group
 from core.member_score_labels import member_final_scorer, member_score_numbers  # `score` of labels the fit did not see (lane w999)
 from core.msel_scorer_words import msel_scorer_regression, msel_scorer_row
 # Pipeline.fit's stepname__keyword (`_step_fit_words`)
@@ -2208,6 +2209,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             step_words.extend(member_label_words_read(MemberMatrix(call.params, call.param_count, 1, MEMBER_F64)))
         step_words.extend(options.copy())  # (they stand first: core/meta_words.mojo `meta_told_given`)
         options = step_words^
+    if member_label_texts_asked(plan.family, settings) and len(classes) == 1:
+        # UMAP(target_metric='string') measures the texts of its labels: they are told as a meta-estimator tells a nested
+        # fit (core/label_values.mojo), before its option words. One family compare for every other family
+        var texts = label_values_group(member_label_texts(classes[0]))
+        texts.extend(options.copy())
+        options = texts^
     if len(options) > 0:
         var one_at = member_label_one_at(plan.family, record.kind)
         if one_at > 0 and len(options) == one_at and options[one_at - 1] != 0.0:
@@ -2218,17 +2225,12 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
     var label_words = List[Float64]()
-    var label_texts = List[Float32]()
     if plan.family == MEMBER_FAMILY_ENSEMBLE and call.classes > 0 and call.labels_told.rows == 0:
         # (lane w708c) a classifier meta-estimator hands its label words down to a nested linear classifier with a
         # `scoring` (core/member_label_one.mojo). Its fit-time admission says them first when it encoded the labels
         # (core/member_state_ops.mojo). Three compares for every other family, a scan of the classes for a META's fit
         label_words = member_label_words(classes, call.classes)
         call.labels_told = MemberMatrix(Int(label_words.unsafe_ptr()), len(label_words), 1, MEMBER_F64)
-    elif member_label_texts_asked(plan.family, settings) and len(classes) == 1:
-        # UMAP(target_metric='string') measures the texts of its labels: they are lent the same way, once a class
-        label_texts = member_label_texts(classes[0])
-        call.labels_told = MemberMatrix(Int(label_texts.unsafe_ptr()), len(label_texts), 1, MEMBER_F32)
     if keywords:
         # lane dist-train W-4 (wired by genfix4): the fit's keywords that have no option word ("ignored" params with no
         # pack: Sequential.fit devices / logical_shards / checkpoint_every / checkpoint_path, read by
@@ -2335,7 +2337,6 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     _ = cw_given.count()  # read by the member through `call.y_given` during FIT (parity-main G19): alive past it
     call.labels_told = MemberMatrix()  # the call no longer names the words below, which the member read during FIT
     _ = len(label_words)  # the owner, named after the last use of its address
-    _ = len(label_texts)
     _ = len(fit_read.finals)  # read by the member through `call.values` during FIT (dist-train W-4): alive past it
     call.values = 0
     call.value_count = 0

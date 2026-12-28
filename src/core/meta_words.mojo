@@ -16,7 +16,7 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_labels_types import MemberLabels
 from core.member_schema_types import SchemaValue, SchemaEstimator
 from core.meta_iterimp_words import II_OWNER_RENEW  # lane w35-core: `meta_iterimp_renews` (a words leaf)
-from core.label_values import META_VALUES_MARK, label_values_pick  # what one fit's codes stand for
+from core.label_values import META_VALUES_MARK, label_values_group, label_values_pick  # what one fit's codes stand for
 
 # ---- the ENSEMBLE kinds and NEW words (core/ensemble_member.mojo, moved unchanged)
 comptime META_VOTE_CLASSIFIER = 0
@@ -469,9 +469,7 @@ def meta_values_tell(mut plan: MemberPlan, values: List[Float32]):
     """`plan`, the copy one fit is made with, told the numbers of its codes 0, 1, .. (none: the codes themselves), before
     any seeds it was given. Once per such fit: a few words."""
     _told_drop(plan, False, False, True)
-    var words: List[Float64] = [META_VALUES_MARK, Float64(len(values))]
-    for c in range(len(values)):  # small-loop(the classes)
-        words.append(Float64(values[c]))
+    var words = label_values_group(values)
     for i in range(len(plan.fit_options)):  # small-loop(the plan's other option words)
         words.append(plan.fit_options[i])
     plan.fit_options = words^
