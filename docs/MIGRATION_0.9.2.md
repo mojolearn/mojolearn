@@ -359,7 +359,23 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
 | --- | --- | --- |
 | `woe_transform` of a category that was not in the fit took the missing bin's value (`metric_missing`, 0 by default; that bin's row for `'indices'`) | the value given as `woe_binning(cat_unknown=)`; without it the mean event rate for `'event_rate'`, its weight of evidence, 0, for `'woe'`, and -1 for `'indices'` | pass `cat_unknown=` for another value |
-| `woe_binning(user_splits=, user_splits_fixed=, class_weight=, outlier_detector=, outlier_params=, split_digits=)` raised `NotImplementedError` | served | nothing |
+| `scorecard_score` added the missing bin's points for a category that was not in the fit | the points of the row that `woe_binning(cat_unknown=)` names, a whole number, as optbinning's `Scorecard.score` does; without it still the missing bin's | leave `cat_unknown` out, or pass -1, for the missing bin's points |
+| `woe_binning(user_splits=, user_splits_fixed=, class_weight=, outlier_detector=, outlier_params=, split_digits=)` raised `NotImplementedError` | served with optbinning's meaning | nothing |
+| `woe_binning(cat_cutoff=)` was a share of all rows | a share of the feature's values, without the missing and special ones, as in optbinning; a cutoff that leaves no category raises `ValueError` | a larger `cat_cutoff` where a feature has many missing values |
+| `woe_binning(max_bin_size=)` rounded the largest number of records down | rounds it up, as optbinning does | nothing |
+
+`woe_binning` differs from optbinning 1.1.0 in these places, on purpose:
+
+- A last group of `user_splits` (categorical) without events or without non-events is merged into the group before it, as the last
+  prebin of every other feature is. optbinning drops its records from the table and its totals.
+- The mean event rate of an unseen category is the events over the records of the whole table. optbinning, unless
+  `metric_missing` or `metric_special` is `'empirical'`, divides the events of the whole table by the records of the regular bins alone.
+- Groups or categories of equal event rate stand in the order given, or in value order. optbinning's sort leaves their order open.
+- `outlier_params` with method `'HDI'` and an `interval_length` that takes in every value finds no outlier. optbinning raises NumPy's
+  error of an empty search.
+- An option that no feature can use (`outlier_params` without `outlier_detector`, `cat_unknown` without a categorical feature,
+  `split_digits` or `outlier_detector` without a numerical one) raises `ValueError`. optbinning ignores it.
+- A weight of 0 in `class_weight` raises `ValueError`. optbinning's weight of evidence is then not a number.
 | `metrics.silhouette_score` and `silhouette_samples` refused a `metric` other than the Euclidean distance, `sample_size` and `random_state` | every metric of `pairwise_distances` by name, `'precomputed'`, and its `p`, `w`, `V`, `VI`; the sample is drawn from a fixed seed when `random_state` is None | nothing |
 | `quantile`, `percentile`, `nanquantile` and `nanpercentile` refused `weights`; these, `median` and `nanmedian` refused `out` | `weights` with `method='inverted_cdf'`, as NumPy; `out` takes the answer | nothing |
 | `resample.resample` refused `stratify` and `sample_weight` | served; equal remainders of the classes' shares go to the lower class | nothing |

@@ -1,0 +1,14 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -648,8 +648,8 @@
+         for b in range(a, m):
+             var e = Int(ce[unsafe_offset=b + 1]) - Int(ce[unsafe_offset=a])
+             var ne = Int(ct[unsafe_offset=b + 1]) - Int(ct[unsafe_offset=a]) - e
+-            var ev = mul(w1, _f32(e))
+-            var every = add(ev, mul(w0, _f32(ne)))
++            var ev = _f32(e)  # SABOTAGE w991-woe-weight-pairs-unread (audit w991a): the recurrence compares counted rates
++            var every = add(ev, _f32(ne))
+             rates[unsafe_offset=a * mm + b] = div(ev, every)
+             events[unsafe_offset=a * mm + b] = ev
+             records[unsafe_offset=a * mm + b] = every
