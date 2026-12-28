@@ -373,8 +373,9 @@ def imp_expand[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, dims: List[Int]) r
     over the broadcast axes (order (F)).
 
     PyTorch has the answer as a view of x whose repeated elements are one word:
-    a write of it in place is refused, a write of a slice of it whose elements
-    are distinct words is x's, and a write of x is seen through it (lane w1040:
+    a write of it in place is refused unless it is a fill, a write of a slice of
+    it whose elements are distinct words is x's, a reshape of it that is no view
+    is a copy, and a write of x is seen through it (lane w1040:
     tape.mojo `written_in_place`). An answer that repeats nothing
     (new axes of length 1) is x reshaped, sharing its words."""
     var sx = tape.shape_of(x)

@@ -1,6 +1,6 @@
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -902,7 +902,7 @@
+@@ -973,7 +973,7 @@
                  chain.append(at)
                  at = self._holder(Int(n.saved.p0), at)
                  continue
