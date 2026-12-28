@@ -1493,7 +1493,7 @@ def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
     before) into `dst`."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
     if call[].row_index.rows > 0:
         raise Error("TypeError: an " + estimator + " member's public predict reads whole host views")
@@ -1715,7 +1715,7 @@ def _predict_c_arrays(slot: _SlotP, call: _CallP, scores: Bool) raises:
     (`_c_predict_words`), then `_predict_options_body` over them; the caller's words restored after."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var arrays = _c_arrays(slot, call, call[].x.rows, 3)
     var seq = List[Float32](length=1, fill=0.0)  # the unread hidden-sequence word the kernel names (the door's)
     var words = _c_predict_words(slot, call, arrays, False, Int(seq.unsafe_ptr()), False, 0, 0)
@@ -1745,7 +1745,7 @@ def _query_c(slot: _SlotP, call: _CallP) raises:
     if query != _QUERY_HIDDEN and query != _QUERY_STEP:
         member_unsupported(estimator, MEMBER_OP_PREDICT)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < _PREDICT_WORDS or not call[].params:
         raise Error("member ABI: a recurrent member's " + (String("hidden_sequence") if query == _QUERY_HIDDEN
             else String("step")) + " takes its call words")
@@ -1804,7 +1804,7 @@ def _load_params(slot: _SlotP, call: _CallP) raises:
     the P words."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, MEMBER_F32, "the parameter words", estimator)
     var count = call[].x.rows * call[].x.cols
     if count != len(slot[].params):
@@ -1840,7 +1840,7 @@ def _forward(slot: _SlotP, call: _CallP, dst: Int) raises:
     """RNN_PREDICT of x into `dst` (rows x outputs float32)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
     var steps_t = _sequences(call[].x, estimator)
     var features = Int(slot[].scalars[2])
@@ -2068,7 +2068,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, valid until this state's next fit,
     import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 3:

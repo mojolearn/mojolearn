@@ -431,7 +431,7 @@ def _export(slot: _Slot, call: _Call) raises:
     this state's next fit, import or free."""
     var estimator = cov_kind_name(slot[].kind())
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var blocks = COV_GLASSO_BLOCKS if slot[].glasso() else COV_BLOCKS
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:

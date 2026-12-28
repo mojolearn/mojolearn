@@ -956,7 +956,7 @@ def pipe_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: M
     last fitted step (transform) or of the declared final (every other)."""
     var asked = call.flags
     if asked == MEMBER_OP_INVERSE_TRANSFORM:
-        raise Error("NotFittedError: this " + name + " member's inverse_transform columns follow its fit: fit it first")
+        raise Error("NotFittedError: This " + name + " instance is not fitted yet: call fit before inverse_transform")
     var last = pipe_last_step(words)
     var target_step = last if asked == MEMBER_OP_TRANSFORM else pipe_steps(words) - 1
     if asked != MEMBER_OP_TRANSFORM and pipe_final_plan(words) < 0:
@@ -970,7 +970,7 @@ def pipe_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: M
                 # (lane w696c: a step that keeps no column, SelectKBest(k=0): the zero-width word went into the next
                 # step's sizing as its feature count. The fit refuses the n x 0 block or fits it (`member_step_no_column`); its
                 # answer's width is read then: core/member_present_entry.mojo `_WIDTH_AFTER_FIT`)
-                raise Error("NotFittedError: this " + name + " member's output width is known after its fit")
+                raise Error("NotFittedError: This " + name + " instance is not fitted yet (its output width is known after its fit)")
     if target_step < 0:
         call.out_cols = width
         call.out_dtype = MEMBER_F32

@@ -485,7 +485,7 @@ def _export(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].state.fitted:
-        raise Error("NotFittedError: this " + _name(slot[].ridge) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot[].ridge) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     # the fitted blocks: coefficients, scalars, means, the solver_ code of a fit by another solver than 'eig' (lane
     # w708a), and an 'lsqr' fit's iterations (lane w768a)
@@ -643,7 +643,7 @@ def _predict_targets(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     var cols = call[].x.cols
     var targets = slot[].targets
     if not slot[].state.fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var untested = _x_untested(call)
     if untested and cols != slot[].state.features:
         # scikit-learn refuses a non-finite X before the feature count

@@ -408,7 +408,7 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
 def _transform(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _x(slot, call)
     var m = call[].x.rows
     var d = slot[].cols
@@ -446,7 +446,7 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var count = _blocks(slot)
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -614,7 +614,7 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
         if width == 0:
             # lane w3-core: the words carry the core's marker (core/member_present_entry.mojo _WIDTH_AFTER_FIT), so a
             # fit_transform ask is presented as a RESULT the fit sizes (was refused before the fit in every adapter)
-            raise Error("member ABI: Nystroem's output width is known after its fit (min(n_components, rows))")
+            raise Error("NotFittedError: This Nystroem instance is not fitted yet (its output width is known after its fit)")
         call[].out_cols = width
         call[].out_dtype = MEMBER_F32
         call[].classes = 0

@@ -1565,7 +1565,7 @@ def _nc_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this NearestCentroid member is not fitted yet")
+        raise Error("NotFittedError: This NearestCentroid instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _NC_BLOCKS:
@@ -2354,7 +2354,7 @@ def _lof_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free (the borrowed rows are copied here)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this LocalOutlierFactor member is not fitted yet")
+        raise Error("NotFittedError: This LocalOutlierFactor instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the borrowed fit rows, once; no view is answered.
         _lof_own_rows(slot, call, False)
@@ -2632,7 +2632,7 @@ def _oc_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this OneClassSVM member is not fitted yet")
+        raise Error("NotFittedError: This OneClassSVM instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _OC_BLOCKS:
@@ -3137,7 +3137,7 @@ def _kp_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free (the borrowed rows are copied here)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the borrowed fit rows, once; no view is answered (a KernelCenterer borrows none)
         if not slot[].kp_center:
@@ -3323,7 +3323,7 @@ def _pc_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this PolynomialCountSketch member is not fitted yet")
+        raise Error("NotFittedError: This PolynomialCountSketch instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _PC_BLOCKS:
@@ -3455,7 +3455,7 @@ def _ac_transform(slot: _SlotPtr, call: _CallPtr, checked: Bool) raises:
 
 def _ac_export(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this AdditiveChi2Sampler member is not fitted yet")
+        raise Error("NotFittedError: This AdditiveChi2Sampler instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block != 0:
@@ -3559,7 +3559,7 @@ def _sc_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this
     state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this SkewedChi2Sampler member is not fitted yet")
+        raise Error("NotFittedError: This SkewedChi2Sampler instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _SC_BLOCKS:
@@ -3700,7 +3700,7 @@ def _im_transform(slot: _SlotPtr, call: _CallPtr) raises:
 def _im_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block (the borrowed rows are copied here once)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this KNNImputer member is not fitted yet")
+        raise Error("NotFittedError: This KNNImputer instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the borrowed fit rows, once; no view is answered.
         _lof_own_rows(slot, call, False)
@@ -3915,7 +3915,7 @@ def _sv_predict(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _sv_export(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this SVGP member is not fitted yet")
+        raise Error("NotFittedError: This SVGP instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _SV_BLOCKS:
@@ -4033,7 +4033,7 @@ def _pr_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _pr_export(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this PageRank member is not fitted yet")
+        raise Error("NotFittedError: This PageRank instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= 2:
@@ -4133,7 +4133,7 @@ def _lv_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _lv_export(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this Louvain member is not fitted yet")
+        raise Error("NotFittedError: This Louvain instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= 2:
@@ -4253,7 +4253,7 @@ def _ph_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _ph_export(slot: _SlotPtr, call: _CallPtr) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this PhenoGraph member is not fitted yet")
+        raise Error("NotFittedError: This PhenoGraph instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= 5:
@@ -4438,7 +4438,7 @@ def _pa_fit(slot: _SlotPtr, call: _CallPtr) raises:
 def _pa_export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one PAGA block (1 x count words; an empty block answers address 0 and count 0)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this PAGA member is not fitted yet")
+        raise Error("NotFittedError: This PAGA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= 7:
@@ -4771,7 +4771,7 @@ def _lp_export(slot: _SlotPtr, call: _CallPtr) raises:
     state's next fit, import or free (the borrowed rows are copied here)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the borrowed fit rows, once; no view is answered.
         _lof_own_rows(slot, call, False)
@@ -5268,7 +5268,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         call[].out_dtype = _out_dtype(slot[].kind, call[].flags)
         if slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA:
             if not slot[].fitted:
-                raise Error("member ABI: a KernelPCA member's output width is known after its fit")
+                raise Error("NotFittedError: This KernelPCA instance is not fitted yet (its output width is known after its fit)")
             call[].classes = 0
             # inverse_transform answers the fitted width (lane w7-core); every other ask the kept components
             call[].out_cols = slot[].features if call[].flags == MEMBER_OP_INVERSE_TRANSFORM else slot[].kp_kept
@@ -5287,7 +5287,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             return 0
         if slot[].kind == XNEIGHBORS_KIND_IMPUTER:
             if not slot[].fitted and (not slot[].im_keep_empty or slot[].im_indicator):
-                raise Error("member ABI: a KNNImputer member's output width is known after its fit")
+                raise Error("NotFittedError: This KNNImputer instance is not fitted yet (its output width is known after its fit)")
             call[].classes = 0
             call[].out_cols = _im_width(slot, 1) if slot[].fitted else call[].x.cols
             return 0

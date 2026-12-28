@@ -259,7 +259,7 @@ def _profile_jitter(slot: _SlotPtr, call: _CallPtr) raises:
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this Cholesky member is not fitted yet")
+        raise Error("NotFittedError: This Cholesky instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 1:

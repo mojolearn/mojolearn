@@ -671,7 +671,7 @@ def _standard_partial_fit(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: 
 def _transform(slot: _Slot, call: _Call, inverse: Bool) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     # THE DEVICE HAND-OFF (lane w29-device-io): `_rows_for` keeps a hand-off X, or a host X written to a hand-off dst,
     # in the member store; every other call opens its rows as before
     var held = _rows_for(call, estimator, member_is_handoff(call[].dst))
@@ -798,7 +798,7 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var standard = slot[].kind() == SCALER_KIND_STANDARD
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -981,7 +981,7 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
             # says, scikit-learn's check_is_fitted (was "... output width is known after its fit": a scaler's width is
             # X's, never a fit's). A fit ask still re-asks before any state on the NotFittedError prefix
             # (core/member_host_door.mojo `_fit_outputs_before_state`). Once per sizing ask)
-            raise Error("NotFittedError: this " + _name(held) + " member is not fitted yet")
+            raise Error("NotFittedError: This " + _name(held) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
         call[].out_cols = held[].features
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))

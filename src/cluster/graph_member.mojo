@@ -711,7 +711,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         return
     if slot[].inner == 0:
-        raise Error("NotFittedError: this " + graph_kind_name(slot[].kind) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + graph_kind_name(slot[].kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     # lane w530-t11b: store_history's rows, by name (history_, rows 0: None) or as the walk's FIRST index when kept
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
     var kept = history_walk_count(slot[].history)

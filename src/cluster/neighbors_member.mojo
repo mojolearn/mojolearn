@@ -2995,7 +2995,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].block = MEMBER_BLOCK_NOTICES
         return
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: both borrowed blocks, once; no view is answered.
         _own_points(slot)

@@ -350,7 +350,7 @@ def _export(slot: _Slot, call: _Call) raises:
             MEMBER_NOTICE_WORDS, MEMBER_F64)
         return
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > CSP_BLOCKS:

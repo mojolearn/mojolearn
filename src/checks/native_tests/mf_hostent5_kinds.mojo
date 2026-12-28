@@ -219,7 +219,7 @@ def check_gbdt_kinds() raises:
     require((text_mask & MEMBER_CAN_PREDICT_PROBA) != 0, "a MultiClass from_text model has predict_proba")
     # with no saved model it is GradientBoosting's fitted check that answers
     require(_gbdt_ask(multi, MEMBER_OP_PREDICT_PROBA)
-            == "NotFittedError: mojolearn: predict_proba() before fit(): this member is not fitted yet",
+            == "NotFittedError: mojolearn: predict_proba() before fit(): this estimator is not fitted yet",
             "a MultiClass from_text proba without its model: the fitted check")
     _gbdt_free(multi)
     var binary = _gbdt_new(_gbdt_words(6.0, "Logloss", no_model.copy()))

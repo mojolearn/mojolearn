@@ -3281,7 +3281,7 @@ def _tree_export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin
 
 def _require_fitted(slot: _SlotPtr, estimator: String) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
 
 
 def _public_name(slot: _SlotPtr, estimator: String) -> String:

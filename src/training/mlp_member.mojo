@@ -989,7 +989,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
 
 def _require_fitted(slot: _SlotP, estimator: String) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
 
 
 def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int, estimator: String) raises:
@@ -1155,7 +1155,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot[].classifier) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot[].classifier) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     # lane w3-core (Python test_a_pickled_one_epoch_mlp_resumes_to_the_two_epoch_fit): a state holding its own
     # optimizer checkpoint (not one lent for the next PARTIAL_FIT) saves it too: by index 4 the progress words, 5 the

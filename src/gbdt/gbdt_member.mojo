@@ -2785,7 +2785,7 @@ def _require_fitted(slot: _SlotPtr, before: String) raises:
         # audit deleted-doors-audit (table re-read G1 row 4): the deleted door's class, scikit-learn's NotFittedError
         # (old bindings/member_gbdt_boundary_door.mojo:881-886 "NotFittedError: this member is not fitted yet"); was
         # RuntimeError. Refusal path only
-        raise Error("NotFittedError: mojolearn: " + before + " before fit(): this member is not fitted yet")
+        raise Error("NotFittedError: mojolearn: " + before + " before fit(): this estimator is not fitted yet")
 
 
 def _x(slot: _SlotPtr, call: _CallPtr) raises:
@@ -4188,7 +4188,7 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
                             or asked_block == GB_QUERY_STAGED_DECISION or asked_block == GB_QUERY_APPLY)
         if asks_query and sk_kind and staged_query:
             if call[].state == 0:
-                raise Error("NotFittedError: mojolearn: staged_predict() before fit(): this member is not fitted yet")
+                raise Error("NotFittedError: mojolearn: staged_predict() before fit(): this estimator is not fitted yet")
             var asked = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
             _require_fitted(asked, "staged_predict()")
             var trees = _sk_tree_count(asked)

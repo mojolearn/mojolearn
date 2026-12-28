@@ -748,7 +748,7 @@
      "estimator": "GradientBoosting",
      "construct": [{"param": "loss", "kind": "str", "value": "Logloss"}, {"param": "n_estimators", "kind": "int", "value": 20}, {"param": "max_depth", "kind": "int", "value": 3}],
      "calls": [
-       {"method": "get_tree_leaf_counts", "refusal": {"text": "NotFittedError: mojolearn: tree inspection before fit(): this member is not fitted yet"}},
+       {"method": "get_tree_leaf_counts", "refusal": {"text": "NotFittedError: mojolearn: tree inspection before fit(): this estimator is not fitted yet"}},
        {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                                     {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}]},
        {"method": "get_tree_leaf_counts", "expect": [{"of": "leaf_counts", "shape": [20], "in_set": [1, 2, 4, 8]}]}

@@ -684,7 +684,7 @@ def _ets_full(slot: _SlotP, call: _CallP, h: Int, mut forecast: List[Float32], m
 def _predict(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
     _no_exog(call, estimator)
     var major = (call[].flags & MEMBER_SERIES_MAJOR) != 0

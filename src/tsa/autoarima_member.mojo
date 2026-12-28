@@ -788,7 +788,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if block == _BLOCK_GROUPS or block == _BLOCK_FITTED:
         # lane doors-data P8: the SAVE walk's two blocks (refused before a search, as the scalars are)
         if not slot[].searched:
-            raise Error("NotFittedError: this AutoARIMA member is not fitted yet")
+            raise Error("NotFittedError: This AutoARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
         if block == _BLOCK_GROUPS:
             _groups_words(slot)
             call[].dst = MemberMatrix(Int(slot[].io_groups.unsafe_ptr()), 1, len(slot[].io_groups), MEMBER_I64)
@@ -804,7 +804,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
                                   AUTOARIMA_ORDER_WIDTH, MEMBER_I64)
     elif not slot[].searched:
         if block == MEMBER_BLOCK_SCALARS or (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-            raise Error("NotFittedError: this AutoARIMA member is not fitted yet")
+            raise Error("NotFittedError: This AutoARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
         var name = _attribute_name(block)
         if name.byte_length() == 0:
             raise Error("member ABI: an AutoARIMA member has no block " + String(block))

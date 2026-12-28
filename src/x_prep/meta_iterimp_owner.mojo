@@ -1027,7 +1027,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
                                   len(slot[].notices), MEMBER_F64)
         return
     if not slot[].fitted:
-        raise Error("NotFittedError: this IterativeImputer member is not fitted yet")
+        raise Error("NotFittedError: This IterativeImputer instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     call[].out_cols = 3
     if call[].block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalar_words.unsafe_ptr()), 1, len(slot[].scalar_words), MEMBER_F64)

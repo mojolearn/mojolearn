@@ -1044,7 +1044,7 @@ def _query(slot: _Slot, call: _Call, inverse: Bool) raises:
     n_components_ -> rows x n_features_in_) through the route's entry."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_X_CSR) != 0:
         if inverse:
             raise Error("TypeError: a " + estimator + " member reads a CSR X in a transform only")
@@ -1180,7 +1180,7 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var pca = slot[].kind() == DECOMP_KIND_PCA
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -1289,7 +1289,7 @@ def _pca_factor(slot: _Slot, call: _Call, op: Int) raises:
     a row index is gathered on the host first (`_rows_open` without a fold form), as an inverse_transform's is."""
     var estimator = String("PCA")
     if not slot[].fitted:
-        raise Error("NotFittedError: this PCA member is not fitted yet")
+        raise Error("NotFittedError: This PCA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if not call[].route.has_second:
         raise Error("TypeError: a PCA member answers its covariance and scores only on a route with the "
             + "decomposition provider")
@@ -1374,7 +1374,7 @@ def _outputs(call: _Call) raises:
             call[].out_cols = Int(words[unsafe_offset=1])
             return
         # None (min(n_samples, n_features)), a fraction or 'mle': chosen by the fit.
-        raise Error("NotFittedError: this " + named + " member's output width is known after its fit")
+        raise Error("NotFittedError: This " + named + " instance is not fitted yet (its output width is known after its fit)")
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
         # lane w520-s3a: PCA's get_covariance / get_precision (the schema's TRANSFORM queries 1 / 2) asked AS
@@ -1385,7 +1385,7 @@ def _outputs(call: _Call) raises:
             raise Error("member ABI: a decomposition member sizes no query " + String(call[].block) + " of operation "
                 + String(query_op))
         if not slot[].fitted:
-            raise Error("NotFittedError: this PCA member is not fitted yet")
+            raise Error("NotFittedError: This PCA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
         call[].dst.rows = slot[].features
         call[].out_cols = slot[].features
         return
@@ -1401,7 +1401,7 @@ def _outputs(call: _Call) raises:
     if asked == MEMBER_OP_TRANSFORM and Int(slot[].words[2]) == 0 and slot[].words[1] >= 0.0:
         call[].out_cols = Int(slot[].words[1])
         return
-    raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
+    raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet (its output width is known after its fit)")
 
 
 def _handed_enter(call: _Call, operation: Int) raises:

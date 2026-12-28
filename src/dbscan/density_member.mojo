@@ -1304,7 +1304,7 @@ def _kde_own(slot: _Slot):
 
 def _kde_export(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this KernelDensity member is not fitted yet")
+        raise Error("NotFittedError: This KernelDensity instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the rows and the weights, once; no view is answered.
         _kde_own(slot)
@@ -1398,7 +1398,7 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this DBSCAN member is not fitted yet")
+        raise Error("NotFittedError: This DBSCAN instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 4:

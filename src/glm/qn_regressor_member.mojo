@@ -251,7 +251,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 
 def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this QNRegressor member is not fitted yet")
+        raise Error("NotFittedError: This QNRegressor instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call)
     _dense(call[].x, "X")
     var rows = call[].x.rows
@@ -287,7 +287,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
 
 def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this QNRegressor member is not fitted yet")
+        raise Error("NotFittedError: This QNRegressor instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var count = 4 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:

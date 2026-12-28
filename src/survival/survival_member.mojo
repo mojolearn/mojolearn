@@ -1438,7 +1438,7 @@ def surv_export(fit: SurvFitBlocks, result: SurvFitBlocks, fitted: Bool, mut cal
     """A view of one block the state owns (valid until its next fit, call, import or free): SCALARS, FAMILY + i,
     FAMILY + SURV_RESULT_BLOCK + j (the last call's RESULT arrays); by index: 0 the scalars, 1.. the arrays."""
     if not fitted:
-        raise Error("NotFittedError: this " + who + " member is not fitted yet")
+        raise Error("NotFittedError: This " + who + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call.block
     var count = 1 + len(fit.blocks)
     var by_index = (call.flags & MEMBER_BLOCK_BY_INDEX) != 0

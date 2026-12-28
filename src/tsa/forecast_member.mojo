@@ -511,7 +511,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 
 def _predict(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this ARIMA member is not fitted yet")
+        raise Error("NotFittedError: This ARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call)
     var batch = Int(slot[].scalars[1])
     var n_obs = Int(slot[].scalars[2])
@@ -877,7 +877,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
             call[].out_cols = 9
             return
     if not slot[].fitted:
-        raise Error("NotFittedError: this ARIMA member is not fitted yet")
+        raise Error("NotFittedError: This ARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         _own_borrowed(slot)
         return

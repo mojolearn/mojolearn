@@ -8112,7 +8112,7 @@ def _export(slot: _Slot, call: _Call) raises:
                             or block == PREP_BLOCK_EXTRA or block == PREP_BLOCK_GROUPS
                             or block == PREP_BLOCK_INFREQUENT))
         if not refused:
-            raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+            raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     # lane w938: a state with columns of texts has one block more, the last of its walk
     var walk = count + (1 if len(slot[].texts_words) > 0 else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -8535,7 +8535,7 @@ def _outputs(call: _Call) raises:
             call[].out_cols = 1
             return
         if not slot[].fitted:
-            raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
+            raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet (its output width is known after its fit)")
         var K = Int(slot[].scalars[0])
         call[].out_cols = (1 if K <= 2 else K) if which == PREP_LABEL_C_BINARIZER else K
         return
@@ -8556,7 +8556,7 @@ def _outputs(call: _Call) raises:
         call[].out_cols = call[].x.cols
         return
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet (its output width is known after its fit)")
     if slot[].kind() == PREP_KIND_POLYNOMIAL and call[].flags == MEMBER_OP_TRANSFORM:
         call[].out_cols = Int(slot[].scalars[1])
         return

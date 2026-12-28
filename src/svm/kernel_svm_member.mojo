@@ -1114,7 +1114,7 @@ def _fit(slot: _Slot, call: _Call) raises:
 def _fitted(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
     _dense(call[].x, MEMBER_F32, "X", estimator)
     if call[].x.cols != slot[].features:
@@ -1128,7 +1128,7 @@ def _query_src(slot: _Slot, call: _Call, estimator: String) raises -> _Rows:
     query rows of a fingerprint state (their width checked here, the
     cross-kernel made by the caller of this)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var src = _rows_of(call, estimator)
     if src.fold():
         # The door's `svm_device_ok`: the resident entry runs every machine (an
@@ -1385,7 +1385,7 @@ def _family_query(slot: _Slot, call: _Call, operation: Int) raises:
         raise Error("member ABI: a kernel SVM member has no family query " + String(call[].block)
                     + " of operation " + String(operation))
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].dst, MEMBER_F32, "the coef_ buffer", _name(slot))
     if call[].dst.rows != len(slot[].machines) or call[].dst.cols != slot[].features:
         raise Error("ValueError: the coef_ buffer holds one row per fitted machine and one column per feature")
@@ -1603,7 +1603,7 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var count = _FIXED_BLOCKS + 3 * len(slot[].machines)
     var block = call[].block
     if block == MEMBER_BLOCK_COEF and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:

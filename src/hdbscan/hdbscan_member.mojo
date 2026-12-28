@@ -518,7 +518,7 @@ def _info(slot: _Slot, at: Int) -> Int:
 def _prediction_request(slot: _Slot, call: _Call) raises -> HdbscanPredictionRequest:
     """The prediction step's request over the caller's ten buffers (the door's spans)."""
     if not slot[].fitted or len(slot[].fit_plan) == 0:
-        raise Error("NotFittedError: this HDBSCAN member is not fitted yet")
+        raise Error("NotFittedError: This HDBSCAN instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var a = _words(call, HDB_PREDICTION_WORDS, "prediction data step")
     var n = slot[].rows
     var n_edges = _info(slot, 4)
@@ -579,7 +579,7 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].block = block
         return
     if not slot[].fitted or len(slot[].fit_plan) == 0:
-        raise Error("NotFittedError: this HDBSCAN member is not fitted yet")
+        raise Error("NotFittedError: This HDBSCAN instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         # THE STATE WALK (core/member_meta_archive.mojo `_save_member`: the hand-over and state blob of a state whose
         # model file refuses it, fitted without prediction_data, and every HDBSCAN nested in a META). Index 0 is the

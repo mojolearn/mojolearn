@@ -2827,7 +2827,7 @@ def _export(slot: _Slot, call: _Call) raises:
     until this state's next fit, import or free."""
     var kind = slot[].kind
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(kind) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if kind == _KIND_BGMM:
         if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:

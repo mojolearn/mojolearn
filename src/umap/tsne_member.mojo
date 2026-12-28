@@ -308,7 +308,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this TSNE member is not fitted yet")
+        raise Error("NotFittedError: This TSNE instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
     var count = 2 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)

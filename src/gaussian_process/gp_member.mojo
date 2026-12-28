@@ -1257,7 +1257,7 @@ def _family_query(slot: _Slot, call: _Call) raises:
             return
         if which == GP_QUERY_LML:
             raise Error(String(_GPR_PUBLIC) + ": call fit() first")
-        raise Error("NotFittedError: this GaussianProcessRegressor member is not fitted yet")
+        raise Error("NotFittedError: This GaussianProcessRegressor instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if which == GP_QUERY_LML:
         _lml(slot, call)
         return
@@ -1373,7 +1373,7 @@ def _export(slot: _Slot, call: _Call) raises:
     normalize_y) is the caller's fit view or the imported words; the rest is
     owned here. Valid until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this GaussianProcessRegressor member is not fitted yet")
+        raise Error("NotFittedError: This GaussianProcessRegressor instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         _own_views(slot)
         return
@@ -2246,7 +2246,7 @@ def _gpc_family_query(slot: _Slot, call: _Call) raises:
             raise Error(String(_GPC_PUBLIC) + ": call fit() first")
         if call[].block == GP_QUERY_LATENT:
             raise Error(String(_GPC_PUBLIC) + ": call fit() or load() first")
-        raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
+        raise Error("NotFittedError: This GaussianProcessClassifier instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if call[].block == GP_QUERY_LML:
         _gpc_lml_call(slot, call)
         return
@@ -2382,7 +2382,7 @@ def _gpc_lml_at(slot: _Slot, call: _Call, theta: Int, count: Int, own: Bool, wan
 
 def _gpc_latent_query(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
+        raise Error("NotFittedError: This GaussianProcessClassifier instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if call[].block != GP_QUERY_LATENT:
         raise Error("member ABI: a Gp classifier has no family query " + String(call[].block))
     if slot[].members != 1:
@@ -2460,7 +2460,7 @@ def _gpc_export(slot: _Slot, call: _Call) raises:
     """A view of one fitted classifier block; X_train_ is the caller's fit
     view or the imported words. Valid until the next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
+        raise Error("NotFittedError: This GaussianProcessClassifier instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # The classifier borrows X_train_ only (its 0 / 1 targets are owned).
         _own_views(slot)

@@ -1496,7 +1496,7 @@ def _unfitted_attribute(kind: Int, block: Int) raises:
             + " (the component), made by fit(); the setting " + name + " is read with mojolearn_estimator_get_param")
     if name.byte_length() > 0:
         raise Error(_no_attribute(_class(kind), name))
-    raise Error("NotFittedError: this " + _class(kind) + " member is not fitted yet")
+    raise Error("NotFittedError: This " + _class(kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
 
 
 def _export(slot: _SlotP, call: _CallP) raises:
@@ -1504,7 +1504,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     never borrows a fit buffer, so MEMBER_EXPORT_OWN has nothing to copy."""
     if (call[].flags & MEMBER_EXPORT_OWN) != 0 and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         if not slot[].fitted:
-            raise Error("NotFittedError: this " + _class(slot[].kind) + " member is not fitted yet")
+            raise Error("NotFittedError: This " + _class(slot[].kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
         return
     var block = call[].block
     var kind = slot[].kind
@@ -1521,7 +1521,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         if block == MEMBER_BLOCK_SCALARS or (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
             # the fitted shape's reading and the by-index walk (not a public attribute)
-            raise Error("NotFittedError: this " + _class(kind) + " member is not fitted yet")
+            raise Error("NotFittedError: This " + _class(kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
         _unfitted_attribute(kind, block)
     var b = slot[].batch
     var n = slot[].n

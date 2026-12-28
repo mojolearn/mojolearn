@@ -1172,7 +1172,7 @@ def _export(slot: _Slot, call: _Call) raises:
                        and (block == SELECT_BLOCK_VARIANCES or block == SELECT_BLOCK_SUPPORT
                             or block == SELECT_BLOCK_PVALUES))
         if not refused:
-            raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+            raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var count = 4 if select_kind_univariate(slot[].kind()) else 3  # lane w550-a2: every univariate kind has p-values
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
@@ -1298,7 +1298,7 @@ def _outputs(call: _Call) raises:
                     + "its fit")
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet (its output width is known after its fit)")
     # lane w520-s5: inverse_transform answers the fitted width (SelectorMixin.inverse_transform)
     call[].out_cols = slot[].features if call[].flags == MEMBER_OP_INVERSE_TRANSFORM else len(slot[].columns)
     if call[].out_cols == 0:

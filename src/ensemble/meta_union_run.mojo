@@ -867,7 +867,7 @@ def union_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: 
         # indices are not known: an entry's width is asked of their count, and the remainder's of the fit. Read here,
         # fit_transform of such a ColumnTransformer was refused "Specifying the columns using strings ...")
         if by_name and u.sels[e] == UNION_SEL_REMAINDER:
-            raise Error("NotFittedError: this ColumnTransformer member's output width is known after its fit")
+            raise Error("NotFittedError: This ColumnTransformer instance is not fitted yet (its output width is known after its fit)")
         var k: Int
         if u.sels[e] == UNION_SEL_NAMES:
             k = max(len(u.payloads[e]) - 2, 0)

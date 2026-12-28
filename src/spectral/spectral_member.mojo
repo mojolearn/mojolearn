@@ -1676,8 +1676,8 @@ def _export(slot: _Slot, call: _Call) raises:
     until this state's next fit, import or free."""
     if not slot[].fitted:
         # the state's own class (a SpectralEmbedding state said "SpectralClustering": lane cfix-d)
-        raise Error("NotFittedError: this " + (String(_SE_EST) if slot[].kind == _KIND_EMBEDDING else String(_EST))
-            + " member is not fitted yet")
+        raise Error("NotFittedError: This " + (String(_SE_EST) if slot[].kind == _KIND_EMBEDDING else String(_EST))
+            + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the training rows, once; no view is answered.
         _own_refs(slot)

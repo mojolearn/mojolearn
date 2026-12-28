@@ -268,7 +268,7 @@ def _features_check(slot: _SlotP, cols: Int) raises:
 
 def _fitted(slot: _SlotP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this LogisticRegression member is not fitted yet")
+        raise Error("NotFittedError: This LogisticRegression instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
 
 
 # REMOVED (audit w90a-seq, 2026-12-14): `_resident` / `_resident_store`, THE RESIDENT FOLD (a device-home X store

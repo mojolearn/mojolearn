@@ -492,7 +492,7 @@ def _combat_transform_into(slot: _SlotPtr, call: _CallPtr) raises:
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot[].kind) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot[].kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var count = len(slot[].blocks)
     var index: Int
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:

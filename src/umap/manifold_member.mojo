@@ -1579,7 +1579,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             # a graph fit without X (MANIFOLD_FIT_GRAPH) stays unfitted: its curve is still read (refusal path only)
             _export_curve(slot, call)
             return
-        raise Error("NotFittedError: this UMAP member is not fitted yet")
+        raise Error("NotFittedError: This UMAP instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the training rows, once; no view is answered. (Lane LEFT: and THE GRAPH RECORD's
         # borrowed l2 target, when one is kept: one compare otherwise.) A state fitted from a CSR graph alone (lane

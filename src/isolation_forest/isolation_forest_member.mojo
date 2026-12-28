@@ -898,7 +898,7 @@ def _drop_fold(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin]) 
 def _query(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
            call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _NAME + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _NAME + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call)
     _x(call[].x, "X")
     if call[].x.cols != slot[].n_features:
@@ -1004,7 +1004,7 @@ def _export(slot: MutPointer[IsolationForestMemberSlot, MutUntrackedOrigin],
     """A view of one fitted block; the slot owns the words until its next
     fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _NAME + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _NAME + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         _own(slot)
         return

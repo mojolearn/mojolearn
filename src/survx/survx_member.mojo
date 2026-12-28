@@ -1347,7 +1347,7 @@ def _rsf_predict(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
 
 def _rsf_export(forest: SurvxForest, fitted: Bool, mut call: MemberCall) raises:
     if not fitted:
-        raise Error("NotFittedError: this RandomSurvivalForest member is not fitted yet")
+        raise Error("NotFittedError: This RandomSurvivalForest instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call.block
     var has_oob = len(forest.oob_score) > 0
     var count = 1 + SURVX_RSF_BLOCKS + (SURVX_RSF_OOB_BLOCKS if has_oob else 0)

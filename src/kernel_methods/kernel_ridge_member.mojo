@@ -499,7 +499,7 @@ def _export(slot: _Slot, call: _Call) raises:
     imported words); the rest is owned here. Valid until this state's next
     fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this KernelRidge member is not fitted yet")
+        raise Error("NotFittedError: This KernelRidge instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         _own_fit(slot)
         return

@@ -340,7 +340,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 def _predict_into(slot: _SlotP, call: _CallP, codes: Bool) raises:
     """One CNN_PREDICT on the slot's resident session (opened first)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this CNNClassifier member is not fitted yet")
+        raise Error("NotFittedError: This CNNClassifier instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if call[].column_index.rows > 0:
         raise Error("TypeError: a CNNClassifier member reads every column of X (no column index)")
     if call[].x.rows == 0:
@@ -435,7 +435,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this CNNClassifier member is not fitted yet")
+        raise Error("NotFittedError: This CNNClassifier instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var count = len(slot[].arrays)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:

@@ -281,7 +281,7 @@ def _f_order(src: Int, dst: Int, rows: Int, cols: Int):
 def _predict_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     var rows = call[].x.rows
@@ -327,7 +327,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
 
 def _export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var count = 3 if len(slot[].gap) == 1 else 2
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:

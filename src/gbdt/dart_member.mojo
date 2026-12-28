@@ -743,7 +743,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raise
 
 def _require_fitted(slot: _SlotPtr) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this DART member is not fitted yet")
+        raise Error("NotFittedError: This DART instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
 
 
 def _width(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:

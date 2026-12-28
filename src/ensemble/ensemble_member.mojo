@@ -15106,7 +15106,7 @@ def _fitted(slot: _SlotPtr) raises:
     if not slot[].fitted:
         if slot[].adopts == META_ADOPTS_SELECT and slot[].prefit_refusal.byte_length() > 0:
             raise Error(slot[].prefit_refusal.copy())  # lane w931: SelectFromModel(prefit=True)'s mask, in its words
-        raise Error("NotFittedError: this " + _name(slot[].kind) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot[].kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
 
 
 def _same_cache(a: MemberPlan, b: MemberPlan) -> Bool:
@@ -16049,8 +16049,8 @@ def _outputs_transform(call: _CallPtr, slot: _SlotPtr) raises:
     if needs_k and k < 1:
         # "known after its fit": a fit output's sizing then presents the width after the fit (one fit, then the
         # transform of the fitted state: core/member_present_entry.mojo `_WIDTH_AFTER_FIT`)
-        raise Error("NotFittedError: this " + _name(slot[].kind) + " member's transform columns follow its classes, "
-                    + "known after its fit: give the fit's class count, or fit it first")
+        raise Error("NotFittedError: This " + _name(slot[].kind) + " instance is not fitted yet (its output has a "
+                    + "column for each class, known after its fit)")
     if _stack_kind_code(slot[].kind):
         var width = d if slot[].flag else 0
         for j in range(len(slot[].stack_kinds)):  # small-loop(the stacked members' stack methods)
@@ -16059,8 +16059,8 @@ def _outputs_transform(call: _CallPtr, slot: _SlotPtr) raises:
                 width += 1
             elif slot[].adopts == META_ADOPTS_BASES:
                 # (a prefit base may know other classes than y: its columns are asked of it at the fit)
-                raise Error("NotFittedError: this StackingClassifier member's transform columns follow its fitted "
-                            + "estimators' classes, known after its fit: fit it first")
+                raise Error("NotFittedError: This StackingClassifier instance is not fitted yet (its output has a "
+                            + "column for each class of its estimators, known after its fit)")
             else:
                 width += 1 if k == 2 else k
         call[].out_cols = width
@@ -16290,7 +16290,7 @@ def _outputs(call: _CallPtr) raises:
         if call[].flags != MEMBER_OP_PREDICT:
             member_unsupported(_name(slot[].kind), call[].flags)
         if not slot[].fitted:
-            raise Error("NotFittedError: this " + _name(slot[].kind) + " member is not fitted yet")
+            raise Error("NotFittedError: This " + _name(slot[].kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
         call[].out_cols = len(slot[].states)
         call[].out_dtype = _multi_dtype(slot)
         call[].classes = 0
@@ -16318,7 +16318,7 @@ def _outputs(call: _CallPtr) raises:
         _outputs_vote(call, slot[].kind, slot[].flag, slot[].classes if slot[].fitted else call[].classes)
         return
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot[].kind) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot[].kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var asked = call[].flags
     if asked != MEMBER_OP_PREDICT and slot[].kind != META_STACK_CLASSIFIER:
         member_unsupported(_name(slot[].kind), asked)

@@ -989,7 +989,7 @@ def _export(slot: _Slot, call: _Call) raises:
     """A view of one fitted block. The slot owns the words; they stay valid
     until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this GaussianMixture member is not fitted yet")
+        raise Error("NotFittedError: This GaussianMixture instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if block == MIXTURE_PRECISIONS and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # w520-s2: precisions_ from the factor view of this route (the block precisions_cholesky_ reads)

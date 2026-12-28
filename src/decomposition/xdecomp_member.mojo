@@ -1204,7 +1204,7 @@ def _query(slot: _Slot, call: _Call, inverse: Bool) raises:
     """THE RESIDENT ROUTE wrapper (lane vdf-scope-neural4): `_query_rows` over the call's rows (`_rows`)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, "X", estimator)
     var held = _rows(call, estimator)
     try:
@@ -1219,7 +1219,7 @@ def _query_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) raises:
     `held` (a host address or `-(id + 1)` of a pool id read in place)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var rows = held.n
@@ -1263,7 +1263,7 @@ def _derived_ipca(slot: _Slot, call: _Call) raises:
     and noise_variance_ (scalar 3): nothing is stored at fit; once per call, one request, one provider call."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var op = call[].block
     if op != _IPCA_COVARIANCE and op != _IPCA_PRECISION:
         raise Error("member ABI: an IncrementalPCA member derives query 1 (get_covariance) or 2 (get_precision)")
@@ -1488,7 +1488,7 @@ def _query_nmf(slot: _Slot, call: _Call, inverse: Bool) raises:
     """THE RESIDENT ROUTE wrapper (lane vdf-scope-neural4): `_query_nmf_rows` over the call's rows (`_rows`)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, "X", estimator)
     var held = _rows(call, estimator)
     try:
@@ -1502,7 +1502,7 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     inverse_transform (W H: rows x n_components_ -> rows x n_features_in_), over `held`."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var rows = held.n
@@ -1657,7 +1657,7 @@ def _transform_nmf_batch(slot: _Slot, call: _Call) raises:
     """transform: W of X's rows for the fitted H, by at most transform_max_iter updates (max_iter when None)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
@@ -1944,7 +1944,7 @@ def _query_ica_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     X mixing_^T (+ mean_), with the door's inner-dimension refusal."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var rows = held.n
@@ -2166,7 +2166,7 @@ def _query_fa_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
     1) or score (`call.value`), with the door's broadcast refusal."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, "X", estimator)
     # (lane w876: a y is not read, as scikit-learn's score(X, y=None): a scorer hands every estimator one; the same in
     # MinCovDet's and LatentDirichletAllocation's below)
@@ -2197,7 +2197,7 @@ def _derived_fa(slot: _Slot, call: _Call) raises:
     components' address, rows 0, as the door's `spare`) through the same table entry."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var op = call[].block
     if op != 1 and op != 2:
         raise Error("member ABI: a FactorAnalysis member derives block 1 (get_covariance) or 2 (get_precision)")
@@ -2720,7 +2720,7 @@ def _query_kit(slot: _Slot, call: _Call, inverse: Bool) raises:
     `sparse_coder`, `sparse_pca_transform`) over the kept operands."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, "X", estimator)
     var settings = _kit_words(slot, call)
     var held = _rows(call, estimator)
@@ -3191,7 +3191,7 @@ def _query_mcd(slot: _Slot, call: _Call, operation: Int) raises:
     XDECOMP_MCD_MAHALANOBIS on score_samples the distances themselves."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, "X", estimator)
     var held = _rows(call, estimator)
     var p = slot[].features
@@ -3227,7 +3227,7 @@ def _score_mcd(slot: _Slot, call: _Call) raises:
     same kit steps) into `call.value`."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, "X", estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: MinCovDet.score takes no sample_weight")
@@ -3257,7 +3257,7 @@ def _error_norm_mcd(slot: _Slot, call: _Call) raises:
     (covariance/covariance_member.mojo `_score`). Once per call; X is comp_cov (p x p), nothing per row here."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var p = slot[].features
     if (not call[].x.dense_host(MEMBER_F32) or call[].x.rows != p or call[].x.cols != p
             or call[].row_index.rows > 0):
@@ -3291,7 +3291,7 @@ def _derived_mcd(slot: _Slot, call: _Call) raises:
     admitted, never served from or kept on the device)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if call[].block != 1:
         raise Error("member ABI: a MinCovDet member derives block 1 (get_precision)")
     var p = slot[].features
@@ -3490,7 +3490,7 @@ def _query_lda_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
     or score (the approximate bound into `call.value`)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, "X", estimator)
     var nc = slot[].count
     var dst = _address(slot, 0)
@@ -3853,7 +3853,7 @@ def _query_rp(slot: _Slot, call: _Call, inverse: Bool) raises:
     admitted X) or inverse_transform (X inverse_components_^T)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, "X", estimator)
     var held = _rows(call, estimator)
     try:
@@ -4447,7 +4447,7 @@ def _query_iso(slot: _Slot, call: _Call) raises:
     reconstruction error instead (`_query_iso_recon`)."""
     var estimator = String("Isomap")
     if not slot[].fitted:
-        raise Error("NotFittedError: this Isomap member is not fitted yet")
+        raise Error("NotFittedError: This Isomap instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & XDECOMP_ISO_RECON) != 0:
         _query_iso_recon(slot, call)
         return
@@ -4521,7 +4521,7 @@ def _iso_reconstruction_error(slot: _Slot, call: _Call) raises -> Float64:
     """THE ONE BODY of Isomap's reconstruction error (the public door's XDECOMP_ISO_RECON transform and the schema's
     SCORE query): `iso_reconstruction_error_run` over the state's _Kc and eigenvalues_m_ (kept as `mk_keep`)."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _mani_ready(slot)
     var run = MRun()
     var error = Float64(0.0)
@@ -4755,7 +4755,7 @@ def _query_lle(slot: _Slot, call: _Call) raises:
     0: the NEW words, every existing caller unchanged)."""
     var estimator = String("LocallyLinearEmbedding")
     if not slot[].fitted:
-        raise Error("NotFittedError: this LocallyLinearEmbedding member is not fitted yet")
+        raise Error("NotFittedError: This LocallyLinearEmbedding instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _mani_whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _mani_ready(slot)
@@ -4965,7 +4965,7 @@ def _query_als(slot: _Slot, call: _Call) raises:
     into the caller's two final stores (THE DESTINATION AS A TABLE OF STORE ADDRESSES); c in `call.out_cols`."""
     var estimator = String("AlternatingLeastSquares")
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if call[].param_count != XDECOMP_ALS_QUERY_WORDS or not call[].params:
         raise Error("member ABI: an AlternatingLeastSquares query takes five words (the query, the id, N, the "
             + "liked-items filter, the filter_items row)")
@@ -5396,7 +5396,7 @@ def _export(slot: _Slot, call: _Call) raises:
         _export_notices(slot, call)
         return
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if call[].block == XDECOMP_BLOCK_FIT_LOOP and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         _export_fit_loop(slot, call)  # `fit_loop_` by name (one compare on every other export)
         return
@@ -5604,7 +5604,7 @@ def _query_outputs(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: an XDecomp member sizes no query " + String(call[].block) + " of operation "
             + String(op))
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if square:
         call[].dst.rows = slot[].features
         call[].out_cols = slot[].features
@@ -5717,18 +5717,18 @@ def _outputs(call: _Call) raises:
         call[].out_cols = slot[].count if asked == MEMBER_OP_TRANSFORM else slot[].features
         return
     if asked == MEMBER_OP_INVERSE_TRANSFORM and _is_nmf(slot[].kind()):
-        raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet (its output width is known after its fit)")
     if asked == MEMBER_OP_TRANSFORM and slot[].kind() == XDECOMP_KIND_ICA:
         call[].out_cols = _ica_width(slot[].words[1], slot[].words[2], call[].x.cols)
         return
     if asked == MEMBER_OP_TRANSFORM and _is_nmf(slot[].kind()) and slot[].words[2] == Float64(NMF_INIT_GIVEN):
         # init='custom' (lane P3-M-XDEC): H's rows, known at the fit (n_components is not read)
-        raise Error("NotFittedError: this " + _name(slot) + " member with init='custom' knows its output width (the "
-                    + "rows of H) at its fit")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet (with init='custom' its output "
+                    + "width is the rows of H, given at the fit)")
     if asked == MEMBER_OP_TRANSFORM and slot[].words[1] >= 0.0:
         call[].out_cols = Int(slot[].words[1])
         return
-    raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
+    raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet (its output width is known after its fit)")
 
 
 def _capabilities(call: _Call) raises -> Int:

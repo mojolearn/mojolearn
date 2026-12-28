@@ -1215,7 +1215,7 @@ def _export(slot: _Slot, call: _Call) raises:
             MEMBER_NOTICE_WORDS, MEMBER_F64)
         return
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + String(_est(slot[].kind)) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + String(_est(slot[].kind)) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_EXPORT_OWN) != 0:
         # THE LIFETIME RULE: the training rows, once; no view is answered.
         _own_refs(slot)
