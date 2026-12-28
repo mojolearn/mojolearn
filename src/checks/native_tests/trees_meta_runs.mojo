@@ -101,7 +101,7 @@ def check_multioutput_codes_refusal() raises:
     var codes: List[Int32] = [2, 0, 1]
     var plan = MemberPlan()
     var members: List[VoteMember] = [VoteMember(Int(codes.unsafe_ptr()), 1, 0, 1.0),
-                                     VoteMember(Int(UnsafePointer(to=plan)), 0, MEMBER_OP_PREDICT, 1, MEMBER_I32, 0,
+                                     VoteMember(Int(Pointer(to=plan)), 0, MEMBER_OP_PREDICT, 1, MEMBER_I32, 0,
                                                 1.0)]
     var dst1 = List[Int32](length=3, fill=Int32(-7))
     var dst: List[Int] = [Int(codes.unsafe_ptr()), Int(dst1.unsafe_ptr())]

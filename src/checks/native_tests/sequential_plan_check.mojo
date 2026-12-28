@@ -83,8 +83,8 @@ struct _Snap(Movable):
 def _snap_hook(address: Int) abi("C") -> Int:
     """The test's checkpoint writer: copies the arrays the fit names (params, m, v, the state) into the snapshot
     whose address the hook's `classes[0]` holds (`classes[1]` the parameter count)."""
-    var h = UnsafePointer[FitCheckpointHook, MutUntrackedOrigin](unsafe_from_address=address)
-    var s = UnsafePointer[_Snap, MutUntrackedOrigin](unsafe_from_address=h[].classes[0])
+    var h = Pointer[FitCheckpointHook, MutUntrackedOrigin](unsafe_from_address=address)
+    var s = Pointer[_Snap, MutUntrackedOrigin](unsafe_from_address=h[].classes[0])
     var n = h[].classes[1]
     unsafe_memcpy(dest=s[].p.unsafe_ptr(), src=FP(unsafe_from_address=h[].addrs[0]), count=n)
     unsafe_memcpy(dest=s[].m.unsafe_ptr(), src=FP(unsafe_from_address=h[].addrs[1]), count=n)
@@ -149,7 +149,7 @@ def _sharded(shards: Int) raises -> List[Float32]:
     var v = _two()
     var st = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
     var plan = FitPlan(shards, 0, 0)
-    _fit(x, y, 4, 1, 0.5, 0.0, p, m, v, st, False, Int(UnsafePointer(to=plan)) if shards > 0 else 0)
+    _fit(x, y, 4, 1, 0.5, 0.0, p, m, v, st, False, Int(Pointer(to=plan)) if shards > 0 else 0)
     _ = plan.logical_shards
     return p^
 
@@ -169,7 +169,7 @@ def _stepped(shards: Int, mut loss: List[Float32]) raises -> List[Float32]:
                          CastIn.f32_c(Int(y.unsafe_ptr()), 4, 1), 4, FP(unsafe_from_address=Int(p.unsafe_ptr())),
                          FP(unsafe_from_address=Int(m.unsafe_ptr())), FP(unsafe_from_address=Int(v.unsafe_ptr())),
                          IP64(unsafe_from_address=Int(st.unsafe_ptr())), False, None, None, 0, STEP_PART_STEP,
-                         Int(loss.unsafe_ptr()), 0, 0, Int(UnsafePointer(to=plan)))
+                         Int(loss.unsafe_ptr()), 0, 0, Int(Pointer(to=plan)))
     _ = plan.logical_shards
     _ = len(x)
     _ = len(y)
@@ -203,7 +203,7 @@ def _npy(descr: String, shape: String, payload_address: Int, payload_bytes: Int)
     while len(out) < 10 + length - 1:  # driver-loop: over header padding bytes
         out.append(32)
     out.append(10)
-    var src = UnsafePointer[UInt8, MutUntrackedOrigin](unsafe_from_address=payload_address)
+    var src = Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=payload_address)
     for k in range(payload_bytes):  # driver-loop: over payload bytes (a tiny fixture)
         out.append(src[k])
     return out^
@@ -258,7 +258,7 @@ def _streamed(root: String, shards: Int) raises -> List[Float32]:
                                FP(unsafe_from_address=Int(m.unsafe_ptr())), FP(unsafe_from_address=Int(v.unsafe_ptr())),
                                IP64(unsafe_from_address=Int(st.unsafe_ptr())),
                                FP(unsafe_from_address=Int(prev.unsafe_ptr())), False, 0, 0, Int(at.unsafe_ptr()),
-                               None, Int(UnsafePointer(to=plan)) if shards > 0 else 0)
+                               None, Int(Pointer(to=plan)) if shards > 0 else 0)
     _ = plan.logical_shards
     _ = len(curve)
     _ = len(prev)
@@ -296,7 +296,7 @@ def run_case(which: Int) raises:
         var v = _two()
         var st = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
         var plan = FitPlan(3, 0, 0)
-        _fit(xr, yr, 4, 1, 0.5, 0.0, p, m, v, st, False, Int(UnsafePointer(to=plan)))
+        _fit(xr, yr, 4, 1, 0.5, 0.0, p, m, v, st, False, Int(Pointer(to=plan)))
         _ = plan.logical_shards
         _same(_streamed(rough, 3), p, "the planned source fit against the planned array fit (L = 3)")
         return
@@ -320,14 +320,14 @@ def run_case(which: Int) raises:
         var snap = _Snap(2)
         var hook = FitCheckpointHook()
         hook.call.append(_snap_hook)
-        hook.classes = [Int(UnsafePointer(to=snap)), 2]
+        hook.classes = [Int(Pointer(to=snap)), 2]
         var p2 = _two()
         var m2 = _two()
         var v2 = _two()
         var st2 = List[Int64](length=FIT_STATE_WORDS, fill=Int64(0))
         hook.addrs = [Int(p2.unsafe_ptr()), Int(m2.unsafe_ptr()), Int(v2.unsafe_ptr()), Int(st2.unsafe_ptr()), 0]
-        var plan = FitPlan(0, 6, Int(UnsafePointer(to=hook)))
-        _fit(x, y, 1, 2, 0.125, 0.5, p2, m2, v2, st2, False, Int(UnsafePointer(to=plan)))
+        var plan = FitPlan(0, 6, Int(Pointer(to=hook)))
+        _fit(x, y, 1, 2, 0.125, 0.5, p2, m2, v2, st2, False, Int(Pointer(to=plan)))
         _ = plan.every
         _ = hook.written
         require(snap.calls == 1, "the period of 6 batches in 8 wrote " + String(snap.calls) + " checkpoints, not 1")

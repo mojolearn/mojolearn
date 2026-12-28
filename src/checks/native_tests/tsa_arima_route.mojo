@@ -132,8 +132,8 @@ def series() -> List[Float32]:
 def same_bytes(left: List[Float32], right: List[Float32]) -> Bool:
     if len(left) != len(right):
         return False
-    var lp = left.unsafe_ptr().bitcast[UInt32]()
-    var rp = right.unsafe_ptr().bitcast[UInt32]()
+    var lp = left.unsafe_ptr().unsafe_bitcast[UInt32]()
+    var rp = right.unsafe_ptr().unsafe_bitcast[UInt32]()
     var same = True
     for i in range(len(left)):  # small-loop(fixture comparison words)
         if lp[i] != rp[i]:
@@ -146,8 +146,8 @@ def same_bytes(left: List[Float32], right: List[Float32]) -> Bool:
 def same_words(left: List[Float64], right: List[Float64]) -> Bool:
     if len(left) != len(right):
         return False
-    var lp = left.unsafe_ptr().bitcast[UInt64]()
-    var rp = right.unsafe_ptr().bitcast[UInt64]()
+    var lp = left.unsafe_ptr().unsafe_bitcast[UInt64]()
+    var rp = right.unsafe_ptr().unsafe_bitcast[UInt64]()
     var same = True
     for i in range(len(left)):  # small-loop(fixture comparison words)
         if lp[i] != rp[i]:

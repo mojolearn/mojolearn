@@ -473,7 +473,7 @@ def npy_f32(shape: List[Int], values: List[Float32]) raises -> List[UInt8]:
     var at = len(out)
     out.resize(at + 4 * len(values), UInt8(0))
     if len(values) > 0:
-        unsafe_memcpy(dest=out.unsafe_ptr() + at, src=values.unsafe_ptr().bitcast[UInt8](), count=4 * len(values))
+        unsafe_memcpy(dest=out.unsafe_ptr().unsafe_offset(at), src=values.unsafe_ptr().unsafe_bitcast[UInt8](), count=4 * len(values))
     return out^
 
 
@@ -483,7 +483,7 @@ def npy_i64(shape: List[Int], values: List[Int64]) raises -> List[UInt8]:
     var at = len(out)
     out.resize(at + 8 * len(values), UInt8(0))
     if len(values) > 0:
-        unsafe_memcpy(dest=out.unsafe_ptr() + at, src=values.unsafe_ptr().bitcast[UInt8](), count=8 * len(values))
+        unsafe_memcpy(dest=out.unsafe_ptr().unsafe_offset(at), src=values.unsafe_ptr().unsafe_bitcast[UInt8](), count=8 * len(values))
     return out^
 
 
@@ -514,14 +514,14 @@ def i32_words(payload: List[UInt8]) -> List[Int32]:
     var n = len(payload) // 4
     var out = List[Int32](length=n, fill=0)
     if n > 0:
-        unsafe_memcpy(dest=out.unsafe_ptr().bitcast[UInt8](), src=payload.unsafe_ptr(), count=4 * n)
+        unsafe_memcpy(dest=out.unsafe_ptr().unsafe_bitcast[UInt8](), src=payload.unsafe_ptr(), count=4 * n)
     return out^
 
 
 def i32_payload(words: List[Int32]) -> List[UInt8]:
     var out = List[UInt8](length=4 * len(words), fill=UInt8(0))
     if len(words) > 0:
-        unsafe_memcpy(dest=out.unsafe_ptr(), src=words.unsafe_ptr().bitcast[UInt8](), count=4 * len(words))
+        unsafe_memcpy(dest=out.unsafe_ptr(), src=words.unsafe_ptr().unsafe_bitcast[UInt8](), count=4 * len(words))
     return out^
 
 
@@ -532,6 +532,6 @@ def i64_payload_of_i32(words: List[Int32]) -> List[UInt8]:
         wide.append(Int64(words[i]))
     var out = List[UInt8](length=8 * len(wide), fill=UInt8(0))
     if len(wide) > 0:
-        unsafe_memcpy(dest=out.unsafe_ptr(), src=wide.unsafe_ptr().bitcast[UInt8](), count=8 * len(wide))
+        unsafe_memcpy(dest=out.unsafe_ptr(), src=wide.unsafe_ptr().unsafe_bitcast[UInt8](), count=8 * len(wide))
     _ = len(wide)  # read by the copy above; its last named use was inside the call's arguments (AGENTS.md part 6)
     return out^

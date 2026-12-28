@@ -131,7 +131,7 @@ def _check_array_names(arrays: List[MemberMatrix], array_keys: List[String]) rai
 
 def host_matrix(data: Int, rows: Int, cols: Int, dtype: Int = MEMBER_F32) raises -> MemberMatrix:
     """A dense row-major host view of `rows` x `cols` elements of `dtype` at address `data` (no copy): the
-    zero-copy door for a caller holding its own memory (a pointer from a MAX host buffer, an UnsafePointer). Rows
+    zero-copy door for a caller holding its own memory (a pointer from a MAX host buffer, a Pointer). Rows
     0 is a view of no rows (the admission refuses an empty X in the Python door's words)."""
     if rows < 0 or cols < 0:
         raise mojo_api_error("negative shape (" + String(rows) + ", " + String(cols) + ")")

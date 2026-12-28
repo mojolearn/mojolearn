@@ -148,9 +148,9 @@ def _gbdt_case(slot: Int, gathered: List[Float32], n: Int) raises:
             var pa = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(out_a.unsafe_ptr()))
             var pb = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(out_b.unsafe_ptr()))
             var wa = gbdt_resident_predict(handle, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=fold_x_word(slot)),
-                n, pa, pa.bitcast[Float64](), pa.bitcast[Int64](), 0, True)
+                n, pa, pa.unsafe_bitcast[Float64](), pa.unsafe_bitcast[Int64](), 0, True)
             var wb = gbdt_resident_predict(handle, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(gathered.unsafe_ptr())),
-                n, pb, pb.bitcast[Float64](), pb.bitcast[Int64](), 0, True)
+                n, pb, pb.unsafe_bitcast[Float64](), pb.unsafe_bitcast[Int64](), 0, True)
             require(wa == wb and wa == 1, "gbdt: the widths differ")
             _same_words(Int(out_a.unsafe_ptr()), Int(out_b.unsafe_ptr()), n, "gbdt raw predict")
             _ = out_a^
