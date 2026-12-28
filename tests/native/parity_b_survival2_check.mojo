@@ -29,7 +29,7 @@ relations, options and refusals. Fixtures are the old tests' hand values:
   check_cox_options           [741] penalizer 0.1, l1_ratio 0.5, ties 'breslow' with strata (a, b) x 4, weights,
                               robust, fit_options max_steps 50: strata_ (a, b), baseline_hazard_ 7 x 2, a stratified
                               survival 8 wide; an unknown stratum refused; a fit with cluster ids runs
-  check_cox_refusals          [743] baseline 'spline' ("breslow"), ties 'exact', entry = T ("before its duration"),
+  check_cox_refusals          [743] baseline 'spline' without knots ("n_baseline_knots"), ties 'exact', entry = T ("before its duration"),
                               seven entries ("entry has"), strata twice ("constructor and to fit"), batch_mode 'yes',
                               show_progress True (ACCEPTED since lane w643: the fit must not refuse), a constant
                               column ("constant"), events 2 ("0 and 1"), fit_options
@@ -260,7 +260,7 @@ def check_cox_refusals() raises:
         var word = String("")
         if which == 0:
             kw_new.put_text(String("baseline_estimation_method"), String("spline"))
-            word = "breslow"
+            word = "n_baseline_knots"
         elif which == 1:
             kw_new.put_text(String("ties"), String("exact"))
             word = "ties"
