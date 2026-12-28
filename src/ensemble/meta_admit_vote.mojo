@@ -88,7 +88,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a default's lent array words
 from core.member_host_door import member_host_cw_codes_spec  # nested-meta AUDIT H: a dict over a fit's labels
 from core.member_schema_types import (
-    SchemaEstimator, SchemaParam, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
+    SchemaEstimator, SchemaParam, SchemaValue, SCHEMA_VALUE_INT,
     SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_ESTIMATOR_CLASSIFIER,
 )
