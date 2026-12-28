@@ -1,0 +1,9 @@
+diff --git a/statespace/components.mojo b/statespace/components.mojo
+--- a/statespace/components.mojo
++++ b/statespace/components.mojo
+@@ -244,4 +244,4 @@
+     var xs = uw(spec, UCS_XS)
+-    if xs >= 0:
++    if xs >= n:  # SABOTAGE w1071-uc-regressor-row-dropped: the regressor left out of the observation row
+         var kx = uw(spec, UCS_KX)
+         for j in range(kx):
