@@ -10886,18 +10886,23 @@ def _listening_peer_ok(pr, cv):
     """Lane w1031: whether peer `pr` may listen beside the calls of verify form `cv` (core/verify_run.mojo
     `_calls_beside_listener`): a one-worker, one-shard Coordinator on a port the system chooses, whose two timeouts are
     stated and at most LISTENING_PEER_SECONDS, and calls that name that port in a join and then leave the group (a
-    served leave has read the Coordinator's "done", so the peer has ended when the calls have)."""
+    served leave has read the Coordinator's "done", so the peer has ended when the calls have). Lane w1035: or make a
+    Worker of that port and then run it: a Worker's run returns at that "done"."""
     given = pr.get("construct") if isinstance(pr.get("construct"), dict) else {}
     calls = [c for c in cv.get("calls") or [] if isinstance(c, dict)] if isinstance(cv.get("calls"), list) else []
     joins = [k for k, c in enumerate(calls) if any(
         isinstance(v, dict) and v.get("kind") == "str" and VERIFY_PORT_MARK in str(v.get("text"))
         for v in (c.get("values") if isinstance(c.get("values"), list) else []))]
+    last = calls[joins[-1]] if joins else {}
+    ends = {("leave", None)} if last.get("make") != "Worker" else {("run", last.get("as", ""))}
     return (pr["listens"] is True and pr.get("estimator") == "Coordinator" and pr.get("method") == "run"
             and "calls_first" not in cv
             and (given.get("port"), given.get("workers"), given.get("logical_shards"), given.get("host"))
             == (0, 1, 1, "127.0.0.1")
             and all(_is_num(given.get(t)) and 0 < given[t] <= LISTENING_PEER_SECONDS for t in ("timeout", "accept_timeout"))
-            and bool(joins) and any(c.get("method") == "leave" and "refusal" not in c for c in calls[joins[-1] + 1:]))
+            and bool(joins) and any("refusal" not in c and ((c.get("method"), None) in ends
+                                                            or (c.get("method"), c.get("on")) in ends)
+                                    for c in calls[joins[-1] + 1:]))
 
 
 def _fit_method_of(e):
@@ -11175,7 +11180,8 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                            "method run, construct {port: 0, workers: 1, logical_shards: 1 (the fold of more takes the "
                            "device lock the joined call holds), host: \"127.0.0.1\", timeout and accept_timeout: at most "
                            "%d seconds each, steps, ...}, a call's text value holds \"%s\", the port it bound, and a "
-                           "\"leave\" that is served follows the last such call" % (LISTENING_PEER_SECONDS,
+                           "\"leave\" that is served follows the last such call (or, when that call makes a Worker, "
+                           "the Worker's \"run\")" % (LISTENING_PEER_SECONDS,
                                                                                   VERIFY_PORT_MARK))
             elif pr.get("method") not in {m.get("name") for m in pt.get("methods", []) if isinstance(m, dict)
                                           and not m.get("c_pending")}:

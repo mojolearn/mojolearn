@@ -93,6 +93,27 @@ def test_a_test_that_stays_in_the_group_is_refused(calls):
     assert len(found) == 1 and "\"leave\" that is served" in found[0]
 
 
+MADE = {"make": "Worker", "as": "$w", "values": [{"key": "address", "kind": "str", "text": "127.0.0.1:{verify_port}"}]}
+RUN = {"method": "run", "on": "$w", "digest": True}
+
+
+def test_a_worker_made_for_the_port_and_run_ends_with_the_group():
+    # lane w1035: a Worker's run returns at the Coordinator's "done", as a served leave does
+    found, form = _read(peer=LISTENS, calls=[MADE, RUN])
+    assert found == [] and form["peer"]["listens"] is True
+
+
+@pytest.mark.parametrize("calls", [
+    [MADE, {"method": "bind_params", "digest": True}],                                # it is never run
+    [MADE, dict({"method": "run", "on": "$w"}, refusal="no"), {"method": "bind_params", "digest": True}],
+    [MADE, {"method": "leave", "digest": True}],                                      # another state's leave
+    [dict(MADE, **{"as": "$v"}), dict(MADE), dict(RUN, on="$v")],                     # the one that joined last is not run
+    [{"make": "Worker", "as": "$w"}, RUN]])                                           # it names no port
+def test_a_worker_that_is_not_run_is_refused(calls):
+    found, _form = _read(peer=LISTENS, calls=calls)
+    assert any("the Worker's \"run\"" in p for p in found), found
+
+
 def test_the_connecting_peer_is_read_and_written_as_before():
     worker = {"estimator": "Worker", "method": "run", "construct": {"address": "127.0.0.1:{verify_port}"}}
     found, form = _read(estimator="Coordinator", construct=GROUP, calls=[{"method": "run", "digest": True}], peer=worker)
