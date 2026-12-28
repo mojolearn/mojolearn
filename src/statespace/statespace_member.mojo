@@ -1737,7 +1737,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var walking = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and uc
     if walking:
         # lane w19-core: THE STATE WALK of a fitted UnobservedComponents (core/member_walk.mojo; was refused "has no
-        # block 0", so the C smoke's restore check skipped it): SCALARS, then its seven fitted blocks, which `_uc_import`
+        # block 0", so the C smoke's restore check skipped it): SCALARS, then its eight fitted blocks, which `_uc_import`
         # reads back by name. The filters have no fit (their blocks are a call's last results): no walk
         block = walk_name(_uc_walk(slot), block, "UnobservedComponents")
         call[].block = block
@@ -1796,7 +1796,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _uc_walk_count(slot: _SlotPtr) -> Int:
-    """The blocks of this fitted state's walk (`_uc_walk`): the eight a default fit has, one more per intermediate
+    """The blocks of this fitted state's walk (`_uc_walk`): the nine a default fit has, one more per intermediate
     result its fit kept."""
     var count = SS_UC_WALK_FITTED
     for which in range(SS_XB_SDIST + 1):  # small-loop(the seven intermediate results)

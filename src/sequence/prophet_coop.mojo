@@ -567,7 +567,7 @@ def prophet_fit_coop[GROW: Bool = False](slot: Int, team: SeqTeam, a: Args):
             s.head = _ldi(rec, 4)
             s.small = _ldi(rec, 5)
             s.it = _ldi(rec, 6)
-            var used = lbfgs_coop_steps(fg, s, P, th, w, a.i5, left)
+            var used = lbfgs_coop_steps[GROW](fg, s, P, th, w, a.i5, left)
             rec.unsafe_store(2, s.f)
             _sti(rec, 3, s.npairs)
             _sti(rec, 4, s.head)

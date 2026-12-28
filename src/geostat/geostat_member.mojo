@@ -1432,7 +1432,7 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].fitted = False
         var source = _WP(unsafe_from_address=x.data)
         var scalars = List[Float64](length=want, fill=0.0)
-        for i in range(want):  # small-loop(five or six scalar words)
+        for i in range(want):  # small-loop(six or eight scalar words)
             scalars[i] = source[unsafe_offset=i]
         slot[].scalars = scalars^
     elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_LAGS:
