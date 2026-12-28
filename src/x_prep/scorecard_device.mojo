@@ -34,7 +34,7 @@ from x_prep.scorecard import (
     sc_psi_oi_stride, sc_psi_of_stride, sc_ks_unit,
     sc_logit_entries, sc_logit_chunks, sc_logit_row_unit, sc_logit_part_unit, sc_logit_fold_unit, sc_logit_solve_unit,
     sc_ks_exact_live, SC_KS_ASYMP, sc_ks_exact_tiles, sc_ks_exact_init_unit, sc_ks_exact_tile_unit, sc_ks_exact_end_unit,
-    sc_iv_rank_unit, sc_iv_count_unit,
+    sc_iv_rank_unit, sc_iv_count_unit, SCQ_METHOD, SC_MORE, SCX_USERS, SCX_PREBINS, sc_more_words,
 )
 from x_prep.ks_record import sc_ks_tail_asked
 from x_prep.seam_ks_tail import seam_ks_tail_device
@@ -454,7 +454,12 @@ def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     var dy = ctx.enqueue_create_buffer[DType.int32](max(n, 1))
     if n > 0:
         ctx.enqueue_copy(dst_buf=dy, src_ptr=_i(a[unsafe_offset=1]))
-    var dk = ctx.enqueue_create_buffer[DType.int32](max(d, 1))
+    # the kinds, and after them the fit's option words when it has some (x_prep/scorecard.mojo SCX_*)
+    var kind_words = d
+    if p[unsafe_offset=SCQ_METHOD] >= SC_MORE:
+        var more = _i(a[unsafe_offset=2]).unsafe_offset(d)
+        kind_words += sc_more_words(Int(more[unsafe_offset=SCX_USERS]), Int(more[unsafe_offset=SCX_PREBINS]))
+    var dk = ctx.enqueue_create_buffer[DType.int32](max(kind_words, 1))
     ctx.enqueue_copy(dst_buf=dk, src_ptr=_i(a[unsafe_offset=2]))
     var dsp = ctx.enqueue_create_buffer[DType.float32](max(s, 1))
     if s > 0:
