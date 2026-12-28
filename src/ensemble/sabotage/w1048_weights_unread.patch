@@ -1,6 +1,6 @@
 --- a/ensemble/forest_absolute_body.mojo
 +++ b/ensemble/forest_absolute_body.mojo
-@@ -369,4 +369,4 @@
+@@ -389,4 +389,4 @@
  def abs_w(v: AbsView, row: Int) -> Int64:
      if v.weighted:
 -        return Int64(Int(v.wq.load(row)))

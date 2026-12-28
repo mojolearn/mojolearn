@@ -1,6 +1,6 @@
 --- a/ensemble/forest_member_run.mojo
 +++ b/ensemble/forest_member_run.mojo
-@@ -3334,4 +3334,4 @@
+@@ -3339,4 +3339,4 @@
          for i in range(nodes * k):  # small-loop(the tree's node values)
 -            value[i] = Float64(slot[].leaves[i])
 +            value[i] = Float64(0.0)  # SABOTAGE w1048-tree-values-folded: tree_.value is not the nodes' medians
