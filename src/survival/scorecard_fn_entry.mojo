@@ -1618,6 +1618,10 @@ def _model(handle: Int) raises -> _Model:
                     + "matrix of unweighted records)")
     var fi = _param_value(record.keys, record.values, names, defaults, "fit_intercept")
     model.icpt = 0 if (fi.kind != SCHEMA_VALUE_NONE and fi.kind != SCHEMA_VALUE_TEXT and fi.number == 0.0) else 1
+    var solver = _param_value(record.keys, record.values, names, defaults, "solver")
+    if model.icpt != 0 and solver.kind == SCHEMA_VALUE_TEXT and solver.text == "liblinear":
+        raise Error("NotImplementedError: logistic_inference: a fit with solver='liblinear' penalizes the intercept, "
+                    + "which the observed information here does not; refit with solver='lbfgs'")
     # the door: `coef.ndim == 2 and coef.rows != 1` (coef_ is (n_targets, n_features): a multinomial fit has a row
     # per class, also with ONE feature, which `rows > 1 and cols > 1` let through)
     if coef.rows != 1 and coef.cols > 0:
