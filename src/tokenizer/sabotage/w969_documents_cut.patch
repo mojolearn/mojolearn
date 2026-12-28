@@ -1,0 +1,10 @@
+diff --git a/tokenizer/impl/tokenizer_host_shell_impl.mojo b/tokenizer/impl/tokenizer_host_shell_impl.mojo
+--- a/tokenizer/impl/tokenizer_host_shell_impl.mojo
++++ b/tokenizer/impl/tokenizer_host_shell_impl.mojo
+@@ -285,5 +285,5 @@
+         var lo = task * chunk
+         var hi = min(lo + chunk, n_docs)
+-        for k in range(lo, hi):
++        for k in range(lo + (1 if task > 0 else 0), hi):  # SABOTAGE w969-documents-cut: a later task leaves out its first document
+             var a = Int(offs[k])
+             var m = Int(offs[k + 1]) - a

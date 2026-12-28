@@ -2874,6 +2874,17 @@ checks/native_tests/host_grain_check.mojo	combat/sabotage/w963_nonparam_cut.patc
 checks/native_tests/host_grain_check.mojo	survival/sabotage/w963_km_read_cut.patch
 checks/native_tests/host_grain_check.mojo	x_cnn/checks/sabotage/w963_gemm_work_scalar.patch
 checks/native_tests/host_grain_check.mojo	core/sabotage/w963_member_fit_rows.patch
+# native faults of lane w969 (2026-12-27): the stages of host_grain_stages_suite. test_priced_sites_at_every_ceiling FAILS on each:
+# another ceiling's words on a later task that leaves out its first draw, series, chunk of a fold or document (the check sets the
+# ceiling itself: any machine); in the suite's own words, at every ceiling, on the first filter of a task, a record's steps and a
+# point of a chunk, whose tasks are the call's own units
+checks/native_tests/host_grain_check.mojo	bayes/sabotage/w969_draws_cut.patch
+checks/native_tests/host_grain_check.mojo	arima/sabotage/w969_series_cut.patch
+checks/native_tests/host_grain_check.mojo	statespace/sabotage/w969_filters_cut.patch
+checks/native_tests/host_grain_check.mojo	causal/sabotage/w969_fold_cut.patch
+checks/native_tests/host_grain_check.mojo	autograd/sabotage/w969_record_step.patch
+checks/native_tests/host_grain_check.mojo	x_neighbors/sabotage/w969_chunk_cut.patch
+checks/native_tests/host_grain_check.mojo	tokenizer/sabotage/w969_documents_cut.patch
 # native fault of lane w949 (2026-12-26): optimization='random-cd' (LatinHypercube, Sobol, Halton). After an exchange that
 # helps the walk goes on past every exchange its round judged, so the round's size, and with it the worker count, reaches the
 # answer; both columns. qmc_improve_check test_host_walk FAILS against the serial walk (the check sets the ceilings itself:

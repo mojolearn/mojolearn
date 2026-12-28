@@ -1,0 +1,8 @@
+diff --git a/autograd/batch_source.mojo b/autograd/batch_source.mojo
+--- a/autograd/batch_source.mojo
++++ b/autograd/batch_source.mojo
+@@ -639,3 +639,3 @@
+             var want = ln * F * 4
+-            var got = _pread(sfd[sh], Int(row), want, soff[sh] + first[rec] * F * 4)
++            var got = _pread(sfd[sh], Int(row), want, soff[sh] + first[rec] * F * 4 + (F * 4 if r % 64 == 1 else 0))  # SABOTAGE w969-record-step: some rows from a record's second step on
+             if got != want:

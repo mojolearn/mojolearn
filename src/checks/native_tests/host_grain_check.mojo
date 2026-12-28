@@ -12,6 +12,9 @@ splits priced from their bodies (survival and Cox steps, competing risks, tapers
 p-values, sparse grouping, ComBat's non-parametric posterior, labels, digests, graph components, text counts, graph
 launches, both host products and the byte language model) give the same words at every ceiling from 1 to 7, and the work a
 product and a member's fit state, with the fit's own settings (core/member_fit_work.mojo), is the one counted by hand.
+Lane w969: so do sampler chains, AutoARIMA's orders, the state-space filters, causal's folds and predictions, a batch source's
+reads, the spatial stages and a tokenizer's batch (checks/native_tests/host_grain_stages_suite.mojo), and those whose tasks do not
+follow the ceiling are held to one unit alone or to the values known by hand.
 
 Run it as it is and with MOJOLEARN_CPU_THREADS=1 (the ceiling is read once a process): the digests it prints are the
 same. Host only; the element comparisons run over the host cores.
@@ -21,6 +24,7 @@ from std.testing import TestSuite
 from autograd.rankn_bmm_ops import OP_RN_BMM, op_rn_bmm
 from autograd.rankn_conv_ops import OP_RNV_CONV_OUT, OP_RNV_IM2COL, op_rnv_conv_out, op_rnv_im2col
 from autograd.rules_conv2d import RNG_DCOLS, RNG_DW, RNG_FWD, rn_conv_group_words
+from checks.native_tests.host_grain_stages_suite import stage_words
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import PIN_DETERMINISM
 from combat.combat import combat_fit
@@ -519,6 +523,7 @@ def _priced_words(workers: Int) raises -> List[UInt64]:
     words.extend(_label_words())
     words.extend(_text_words())
     words.extend(_launch_words(workers))
+    words.extend(stage_words())
     _ = _ceiling(before)
     return words^
 

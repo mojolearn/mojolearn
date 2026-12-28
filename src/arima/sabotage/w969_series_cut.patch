@@ -1,0 +1,8 @@
+diff --git a/arima/host/arima_oracle.mojo b/arima/host/arima_oracle.mojo
+--- a/arima/host/arima_oracle.mojo
++++ b/arima/host/arima_oracle.mojo
+@@ -875,3 +875,3 @@
+     def _init_series(c: Int) {imm}:
+-        for bid in range(c * chunk, min((c + 1) * chunk, batch_size)):
++        for bid in range(c * chunk + (1 if c > 0 else 0), min((c + 1) * chunk, batch_size)):  # SABOTAGE w969-series-cut: a later task leaves out its first series
+             init_kalman_matrices_body(bid, a_ar, a_ma, a_sar, a_sma, a_z, a_r, a_t, a_g, p, 0, q, P, 0, Q, s)
