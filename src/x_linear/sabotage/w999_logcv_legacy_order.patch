@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -4438,7 +4438,7 @@
+     for s in range(folds * per):  # driver-loop: over the folds' ratios and Cs (model structure)
+         var ci = s % nc
+         var l = (s // nc) % paths
+-        var to = ((s // per) * nc + ci) * paths + l if legacy else s
++        var to = s  # SABOTAGE w999-logcv-legacy-order: the Cs inside the ratios under the legacy layout's extents
+         slot[].cv_scores[to] = scores[s]
+         slot[].gap[to] = Float64(result[iters_at + s])
+         for c in range(kp):  # driver-loop: over the classes (model structure)

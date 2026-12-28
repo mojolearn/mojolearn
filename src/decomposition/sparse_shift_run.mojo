@@ -45,7 +45,7 @@ from decomposition.structured_cells import StPtr
 from decomposition.structured_fn_entry import SfArray
 from decomposition.structured_run import StWords, st_wait
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
-from x_decomp.cells import F32Ptr
+from x_decomp.cells import F32Ptr, I32Ptr
 
 #: the steps of the power iteration that finds the operator's scale. A step multiplies the share of the largest eigenvalue
 #: by its lead over the others, so a few reach the norm's size from a start that has a part 1 / sqrt(n) of it

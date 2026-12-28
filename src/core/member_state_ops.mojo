@@ -140,7 +140,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, 
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # audit w550-a4a: the multi-task kinds' 1-D y refusal
 from core.meta_words import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, MetaAdmitFit, meta_admit_renews
-from core.member_label_one import member_labels_one  # lane w708c: a nested RidgeClassifierCV's `scoring`
+from core.member_label_one import member_label_words  # lane w708c: a nested linear classifier's `scoring`
 from core.meta_words import META_ITERIMP  # lane w42-compile-fix: `member_state_new_named`'s renew publication
 from core.seam_meta import seam_meta_admit_renew
 from core.fit_refusal_words import fit_refusal_family, fit_refusal_reworded  # lane doors-meta D8 (a leaf)
@@ -2183,6 +2183,7 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
     # MultiOutputClassifier its outputs' labels; labels encoded ONCE and handed to the member fit as codes (its own
     # encode then does not run). Every other state: one compare
     var meta_fit = MetaAdmitFit()
+    var label_words = List[Float64]()  # `call.labels_told`'s words
     if operation != MEMBER_OP_PARTIAL_FIT and meta_admit_renews(entry[].plan):
         meta_fit = seam_meta_admit_renew(entry, call.y, call.classes, rows, cols, keys, values)
         call.state = entry[].state
@@ -2191,7 +2192,8 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
             call.y = meta_fit.y_codes()
             call.classes = meta_fit.classes()
             call.class_counts = meta_fit.counts_address()
-            call.value = member_labels_one(meta_fit.labels, call.classes)  # (the member fit sees codes only; w708c)
+            label_words = member_label_words(meta_fit.labels, call.classes)  # (the member fit sees codes only; w708c)
+            call.labels_told = MemberMatrix(Int(label_words.unsafe_ptr()), len(label_words), 1, MEMBER_F64)
         call.groups = meta_fit.groups_view()
     # what the fit changed (its labels, fitted shape and call refusal) goes into the entry on BOTH paths: a fit
     # that raises after the member's own FIT has refitted the member, and the record must say so (lane
@@ -2227,6 +2229,7 @@ def _state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int, rows
     _ = len(meta_fit.codes)  # read through call's views: alive past the fit
     _ = len(meta_fit.groups)
     _ = len(meta_fit.counts)
+    _ = len(label_words)
     if y_column:
         # after keep_fit, which clears the last call's warnings
         member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)

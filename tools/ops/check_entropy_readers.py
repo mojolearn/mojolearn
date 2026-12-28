@@ -88,6 +88,8 @@ CLOCK = {
     "mamba/impl/mamba_shell_impl.mojo": _PRINTED,
     "mamba/impl/modules/mamba3.mojo": _PRINTED,
     "mamba/impl/ops/mamba3_siso.mojo": _PRINTED,
+    "model_selection/msel_cv_entry.mojo": "learning_curve's fit_times (return_times) of exploit_incremental_learning; nothing "
+                                          "else reads them",
     "model_selection/msel_search_run.mojo": "mean_fit_time and its neighbours",
     "mojo_api/cross_language/cross_language.mojo": "a scratch directory's name",
     "neighbors/estimator.mojo": _PRINTED,

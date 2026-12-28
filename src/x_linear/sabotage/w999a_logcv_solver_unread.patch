@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -4034,7 +4034,7 @@
+         var at = 7 + Int(p[6])
+         var count = Int(p[at])
+         var penalty = Int(p[at + 1])
+-        var solver = Int(p[at + 2])
++        var solver = _LCV_SOLVER_SAGA  # SABOTAGE w999a-logcv-solver-unread: every solver serves every penalty
+         self.given = count >= 0
+         self.named = List[Float64]()
+         self.fitted = List[Float64]()

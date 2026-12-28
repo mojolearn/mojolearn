@@ -181,8 +181,8 @@ def member_step_through(plan: MemberPlan, state: Int, mask: Int, operation: Int,
 def member_step_texts(plan: MemberPlan, state: Int, x: MemberCall, mut blocks: List[List[Float32]]) raises -> MemberMatrix:
     """`member_step_through`'s TRANSFORM for a carrier's FIRST fitted step when the carrier's X is a table with columns of
     texts (lane w938a): the step reads `x`'s rows and their category keys (`MemberCall.x_text`, on the host), and its
-    answer is a new float32 host block appended to `blocks`, rounded as there. (No hand-off slot: the encoders write host
-    rows, and a composition of them does.) A step after the first reads numbers and never comes here."""
+    answer is a new float32 host block appended to `blocks`, rounded as there. (No hand-off slot: a composition reads such
+    a table, and gathers its columns, on the host.) A step after the first reads numbers and never comes here."""
     var asked = member_call_of(plan, state)
     var k = member_step_width(plan, asked, MEMBER_OP_TRANSFORM)
     var dtype = member_step_dtype(asked)

@@ -1,0 +1,69 @@
+{"source": "lane w1015 (2026-12-28, coverage group c2): the Generator methods no verify test judged. The stream is Philox4x32-10 (core/philox_neural.mojo's layout: the counter's words the block, the stream, 0; the key the seed), so seed 0's stream 0 starts with Random123's published known-answer vector for a zero counter and key, 6627e8d5 e169c58d bc57ac4c 9b00dbd8: the uniform words 0.39904642, 0.88052016, 0.73571277, 0.60548180 (each word's top 24 bits over 2^24), and a dropout keeps the elements whose word is at least p, scaled by 1 / (1 - p) (inverted dropout, torch.nn.Dropout's definition). Fault arms: training/sabotage/cov_c2_generator_*.patch and training/checks/sabotage/coverage_neural_rng.patch (tools/identity_lanes/coverage_sabotage.tsv, the rows of lane w1015).",
+ "lanes": [
+  {"lane": "identity.cov.nn_generator.normal", "profile": "identity",
+   "note": "Generator(seed=1).normal(4, mean=1, std=2). The standard normals of seed 1's first stream are the first four float64 words of checks/oracle_fixtures/generator/Generator.oracle normal_standard (an oracle fixture made outside this library: Random123's Philox4x32-10 and the Box-Muller formula in float64, tools/oracle/gen_generator.py): z = 0.3804005910775, -0.2492334755231, 0.6269476141255, -0.6782717663708; 1 + 2 z = 1.7608011822, 0.5015330490, 2.2538952283, -0.3565435327. Tolerance 1.2e-5, that fixture's own band at std 2 (the float32 log, root and cosine). No input word reaches the answer.",
+   "estimator": "Generator", "construct": {"seed": 1}, "fit": false, "calls": [
+     {"method": "normal", "digest": true, "values": [{"key": "shape", "kind": "int", "integer": 4}, {"key": "mean", "kind": "float", "number": 1.0}, {"key": "std", "kind": "float", "number": 2.0}]}],
+   "expect": [{"name": "values", "values": [1.7608011822, 0.5015330490, 2.2538952283, -0.3565435327], "atol": 1.2e-5}]},
+
+  {"lane": "identity.cov.nn_generator.dropout", "profile": "identity",
+   "note": "Generator(seed=0).dropout([[1, 2], [3, 4]], p=0.625). By hand: the four coins are the source line's words 0.399, 0.881, 0.736, 0.605; those at least 0.625 keep their element (the second and third), scaled by 1 / (1 - 0.625) = 2.6666667: y = [0, 2 x 2.6666667, 3 x 2.6666667, 0] = [0, 5.3333333, 8, 0] to 1e-6; the key is seed 0, stream 0 (the generator's first), offset 0, p 0.625 and that scale. Tamper: the first element, dropped, so another word moves the answer.",
+   "estimator": "Generator", "construct": {"seed": 0}, "fit": false, "calls": [
+     {"method": "dropout", "tamper": true, "digest": true, "values": [{"key": "p", "kind": "float", "number": 0.625}], "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]}]}],
+   "expect": [{"name": "0", "values": [0.0, 5.3333333333, 8.0, 0.0], "atol": 1e-6}, {"name": "1.seed", "values": [0], "atol": 0}, {"name": "1.stream", "values": [0], "atol": 0}, {"name": "1.offset", "values": [0], "atol": 0}, {"name": "1.p", "values": [0.625], "atol": 0}, {"name": "1.scale", "values": [2.6666666667], "atol": 2e-7}]},
+
+  {"lane": "identity.cov.nn_generator.dropout_backward", "profile": "identity",
+   "note": "Generator(seed=7).dropout_backward([[1, 2, 3]], key) with the key {seed: 0, stream: 0, offset: 1, p: 0.625, scale: 2.5}. By hand: the mask is drawn from the key, not from this generator's seed: the coins of elements 1, 2, 3 of seed 0's stream 0 are 0.881, 0.736, 0.605 (the source line's words), so the first two are kept and scaled by the key's 2.5: dx = [1 x 2.5, 2 x 2.5, 0] = [2.5, 5, 0], exact in binary. The offset left out keeps the last two: [0, 5, 7.5]. Tamper: the first element of dy.",
+   "estimator": "Generator", "construct": {"seed": 7}, "fit": false, "calls": [
+     {"method": "dropout_backward", "tamper": true, "digest": true, "values": [{"key": "key", "kind": "dict", "dict": {"seed": 0, "stream": 0, "offset": 1, "p": 0.625, "scale": 2.5}}], "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 3, "data": [1.0, 2.0, 3.0]}]}],
+   "expect": [{"name": "values", "values": [2.5, 5.0, 0.0], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_generator.dropout_tensor.key", "profile": "identity",
+   "note": "Generator(seed=0).dropout_tensor of a session's tensor [1, 2, 3] with p=0.625 at offset 1: the key it answers. By the definition of the inverted dropout's key: seed 0, stream 0 (the generator's first), offset 1, p 0.625 and the scale 1 / (1 - 0.625) = 2.6666667 to 2e-7. The mask is judged by identity.cov.nn_generator.dropout_tensor. No input word reaches the key.",
+   "make": [{"estimator": "Session"}],
+   "estimator": "Generator", "construct": {"seed": 0}, "fit": false, "calls": [
+     {"on": 0, "method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 3.0]}]},
+     {"method": "dropout_tensor", "digest": true, "values": [{"key": "x", "ref": "$x"}, {"key": "p", "kind": "float", "number": 0.625}, {"key": "offset", "kind": "int", "integer": 1}, {"key": "session", "ref": "make:0"}]}],
+   "expect": [{"name": "seed", "values": [0], "atol": 0}, {"name": "stream", "values": [0], "atol": 0}, {"name": "offset", "values": [1], "atol": 0}, {"name": "p", "values": [0.625], "atol": 0}, {"name": "scale", "values": [2.6666666667], "atol": 2e-7}]},
+
+  {"lane": "identity.cov.nn_generator.dropout_tensor", "profile": "identity",
+   "note": "Generator(seed=0).dropout_tensor of a session's tensor [1, 2, 3] with p=0.625 at offset 1, read by Session.numpy. By hand: the coins of elements 1, 2, 3 are 0.881, 0.736, 0.605 (the source line's words), so the first two are kept, scaled by 1 / (1 - 0.625) = 2.6666667: y = [1 x 2.6666667, 2 x 2.6666667, 0] = [2.6666667, 5.3333333, 0] to 1e-6. The offset left out drops the first and keeps the third. Tamper: the first element of x.",
+   "make": [{"estimator": "Session"}],
+   "estimator": "Generator", "construct": {"seed": 0}, "fit": false, "calls": [
+     {"on": 0, "method": "tensor", "tamper": true, "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 3.0]}]},
+     {"method": "dropout_tensor", "as": "$y", "values": [{"key": "x", "ref": "$x"}, {"key": "p", "kind": "float", "number": 0.625}, {"key": "offset", "kind": "int", "integer": 1}, {"key": "session", "ref": "make:0"}]},
+     {"on": 0, "method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$y"}]}],
+   "expect": [{"name": "array", "values": [2.6666666667, 5.3333333333, 0.0], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_generator.dropout_backward_tensor", "profile": "identity",
+   "note": "Generator(seed=7).dropout_backward_tensor of a session's tensor dy = [1, 2, 3] with the key seed 0, stream 0, offset 1, p 0.625, scale 2.5, read by Session.numpy. By hand, as identity.cov.nn_generator.dropout_backward: the coins of elements 1, 2, 3 of seed 0's stream 0 are 0.881, 0.736, 0.605, so dx = [1 x 2.5, 2 x 2.5, 0] = [2.5, 5, 0], exact in binary. Tamper: the first element of dy.",
+   "make": [{"estimator": "Session"}],
+   "estimator": "Generator", "construct": {"seed": 7}, "fit": false, "calls": [
+     {"on": 0, "method": "tensor", "tamper": true, "as": "$dy", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 3.0]}]},
+     {"method": "dropout_backward_tensor", "as": "$dx", "values": [{"key": "dy", "ref": "$dy"}, {"key": "seed", "kind": "int", "integer": 0}, {"key": "stream", "kind": "int", "integer": 0}, {"key": "offset", "kind": "int", "integer": 1}, {"key": "p", "kind": "float", "number": 0.625}, {"key": "scale", "kind": "float", "number": 2.5}, {"key": "session", "ref": "make:0"}]},
+     {"on": 0, "method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$dx"}]}],
+   "expect": [{"name": "array", "values": [2.5, 5.0, 0.0], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_generator.state_dict", "profile": "identity",
+   "note": "Generator(seed=11), two uniform draws, state_dict. By the method's definition it holds the seed and the count of streams consumed, one a draw: seed 11, counter 0 + 2 = 2. No input word reaches the answer.",
+   "estimator": "Generator", "construct": {"seed": 11}, "fit": false, "calls": [
+     {"method": "uniform", "values": [{"key": "shape", "kind": "int", "integer": 2}]},
+     {"method": "uniform", "values": [{"key": "shape", "kind": "int", "integer": 2}]},
+     {"method": "state_dict", "digest": true}],
+   "expect": [{"name": "seed", "values": [11], "atol": 0}, {"name": "counter", "values": [2], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_generator.load_state_dict", "profile": "identity",
+   "note": "Generator(seed=5).load_state_dict({seed: 11, counter: 3}). By the method's definition the state given is the generator's from then on: the counter answered is 3, the attributes read seed 11 and counter 3 (5 and 0 for a load that did nothing). No input word reaches the answer.",
+   "estimator": "Generator", "construct": {"seed": 5}, "fit": false, "calls": [
+     {"method": "load_state_dict", "digest": true, "values": [{"key": "state", "kind": "dict", "dict": {"seed": 11, "counter": 3}}]}],
+   "expect": [{"name": "counter", "values": [3], "atol": 0}],
+   "expect_attributes": [{"of": "counter_", "values": [3]}, {"of": "seed_", "values": [11]}]},
+
+  {"lane": "identity.cov.nn_generator.next_stream", "profile": "identity",
+   "note": "Generator(seed=0), one uniform draw (stream 0), then next_stream. By the method's definition it consumes and answers the next stream id: 0 + 1 = 1, and the counter then reads 1 + 1 = 2. No input word reaches the answer.",
+   "estimator": "Generator", "construct": {"seed": 0}, "fit": false, "calls": [
+     {"method": "uniform", "values": [{"key": "shape", "kind": "int", "integer": 2}]},
+     {"method": "next_stream", "digest": true}],
+   "expect": [{"name": "stream", "values": [1], "atol": 0}],
+   "expect_attributes": [{"of": "counter_", "values": [2]}]}
+ ]}

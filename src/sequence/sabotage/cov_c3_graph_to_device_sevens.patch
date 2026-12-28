@@ -1,0 +1,12 @@
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -2297,6 +2297,8 @@
+         # the cast and upload; the MoE kernels index with Int32 words (`_moe_tokens`)
+         raise Error("ValueError: sequence layer input exceeds signed 32-bit indexing")
+     var addr = nn_real_to_f32(a, slot[].f32_scratch, "a", False)
++    slot[].f32_scratch = List[Float32](length=a.count, fill=Float32(7))  # SABOTAGE cov-c3-graph-to-device-sevens: every value uploaded is 7 (both columns)
++    addr = Int(slot[].f32_scratch.unsafe_ptr())
+     var dims = a.dims.copy()
+     if len(dims) == 0:
+         dims.append(1)

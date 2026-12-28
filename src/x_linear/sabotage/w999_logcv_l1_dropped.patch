@@ -1,0 +1,14 @@
+diff --git a/x_linear/logcv.mojo b/x_linear/logcv.mojo
+--- a/x_linear/logcv.mojo
++++ b/x_linear/logcv.mojo
+@@ -319,8 +319,8 @@
+     var cntf = wrows if sw else i2f(cnt)
+     var inv_n = fd(Float32(1), cntf)
+     var strength = fd(Float32(1), fm(c, cntf))
+-    var lam1 = fm(ratio, strength)
+-    var lam2 = fm(fs(Float32(1), ratio), strength)
++    var lam1 = Float32(0)  # SABOTAGE w999-logcv-l1-dropped: every ratio fits the l2 penalty
++    var lam2 = strength
+     var reg = vwsq(v, th, toff, d, stride, kp, parts)
+     var size = vwabs(v, th, toff, d, stride, kp, parts)
+     for o in range(v.tid, kp * stride, v.nt):

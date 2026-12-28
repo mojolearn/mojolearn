@@ -1289,17 +1289,17 @@ def _uc_option(call: _CallPtr, at: Int, default: Float64) -> Float64:
     return default
 
 
-def _uc_span(slot: _SlotPtr, call: _CallPtr) raises -> Tuple[Int, Int]:
-    """(the first index, the count) of the predictions a call asks: predict(start=0, end=max(start, nobs - 1)),
-    forecast(steps=1) as predict(nobs, nobs + steps - 1); statsmodels' refusals of a span in its words. A few word
-    reads per call."""
+def _uc_span(slot: _SlotPtr, call: _CallPtr) raises -> Tuple[Int, Int, Bool]:
+    """(the first index, the count, whether it is a forecast) of the predictions a call asks: predict(start=0,
+    end=max(start, nobs - 1)), forecast(steps=1) as predict(nobs, nobs + steps - 1); statsmodels' refusals of a span
+    in its words. A few word reads per call."""
     var nt = Int(slot[].scalars[1])
     var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else SS_QUERY_UC_PREDICT
     if query == SS_QUERY_UC_FORECAST:
         var steps = Int(_uc_option(call, 0, 1.0))
         if steps < 1:
             raise Error("ValueError: Prediction must have `end` after `start`.")
-        return (nt, steps)
+        return (nt, steps, True)
     if query != SS_QUERY_UC_PREDICT:
         raise Error("member ABI: UnobservedComponents has no query " + String(query) + " (predict 0, forecast 1)")
     # statsmodels answers any start from 0 on, past the sample included (predict(start=nobs + 2, end=nobs + 2) is the
@@ -1327,7 +1327,7 @@ def _uc_span(slot: _SlotPtr, call: _CallPtr) raises -> Tuple[Int, Int]:
     var nf = max(Int(slot[].scalars[0]), 1)
     if end >= nt and end - nt + 1 > Int.MAX // 4 // nf:
         raise Error("ValueError: UnobservedComponents.predict: the prediction extent exceeds native indexing bounds")
-    return (start, end - start + 1)
+    return (start, end - start + 1, False)
 
 
 def _uc_outputs(slot: _SlotPtr, call: _CallPtr):
@@ -1453,7 +1453,7 @@ def _uc_predict(slot: _SlotPtr, call: _CallPtr) raises:
     if len(slot[].b6) != nf * nt:
         raise Error("ValueError: UnobservedComponents.predict: this fit holds no predictions; fit it again")
     var dst = _F32P(unsafe_from_address=call[].dst.data)
-    var forecasting = (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == SS_QUERY_UC_FORECAST
+    var forecasting = span[2]
     if not forecasting:
         var from_step = _uc_dynamic(call, first, count, nt)
         var info = Int(_uc_option(call, SS_OPT_UC_INFORMATION, Float64(SS_UC_PREDICTED)))

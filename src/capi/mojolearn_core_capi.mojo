@@ -9989,10 +9989,10 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
     query, -1 none) where they lie on the device, else 0: the kind's own answer (core/member_abi.mojo THE DEVICE HAND-OFF),
     for the operations whose host admission leaves X to the member (core/member_host_door.mojo `_apply`): the predictions
     of every kind that takes a hand-off X, the transforms of the kernel samplers and the clusterers, every operation of
-    the scalers and the decompositions (a score excepted), and the fits of SpectralEmbedding, SpectralClustering (an
-    affinity other than 'nearest_neighbors'), KMeans, DBSCAN, AgglomerativeClustering, FeatureAgglomeration, MeanShift,
-    AffinityPropagation and OPTICS. A fit is asked of a state not yet fitted. 0 on Metal, whose contexts copy no buffer of
-    another. Published for a Session's estimator nodes only, never exported."""
+    the scalers and the decompositions (a score excepted), and the fits of SpectralEmbedding, SpectralClustering, KMeans,
+    DBSCAN, AgglomerativeClustering, FeatureAgglomeration, MeanShift, AffinityPropagation and OPTICS. A fit is asked of a
+    state not yet fitted. 0 on Metal, whose contexts copy no buffer of another, but for the scalers, which run on the
+    session's own queue (core/session_queue.mojo). Published for a Session's estimator nodes only, never exported."""
     if reads == 0:
         return _arguments("the answer must not be NULL")
     try:
@@ -10003,7 +10003,7 @@ def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: In
             if (column_forward_owned(entry[].library) or (not fits and not entry[].record.fitted)
                     or entry[].record.pending != 0
                     or len(entry[].record.devices) > 0
-                    or entry[].plan.route.vendor == VENDOR_METAL):
+                    or (entry[].plan.route.vendor == VENDOR_METAL and family != MEMBER_FAMILY_SCALER)):
                 return CAPI_OK
             # lane w1025: an n x n matrix ('precomputed') is read where it lies by the spectral estimators (fit, predict)
             # and by the fits of AgglomerativeClustering, FeatureAgglomeration, DBSCAN, OPTICS and AffinityPropagation,

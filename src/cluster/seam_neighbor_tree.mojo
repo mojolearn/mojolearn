@@ -33,5 +33,5 @@ def seam_neighbor_tree(mut kept: StateTree, lle: Bool, kind: Int, rows_address: 
 @always_inline
 def seam_neighbor_tree_drop(mut kept: StateTree) raises:
     """`neighbor_state_drop`: a state with no tree makes no call."""
-    if kept.search.built:
+    if kept.stands():
         neighbor_state_drop(kept)

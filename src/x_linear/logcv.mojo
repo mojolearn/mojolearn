@@ -12,7 +12,9 @@ intercepts unpenalized): binary log loss for two classes, the multinomial
 starts on each fold's training rows (their StratifiedKFold ids, built
 from the labels by `lcv_fold_table` on whichever column fits, cgr-linear);
 accuracy on the held-out rows; the first best mean over folds
-wins. Their solver is L-BFGS and so is this one (x_linear/lbfgs.mojo).
+wins. Their solver is L-BFGS and so is this one (x_linear/lbfgs.mojo);
+with an elastic-net ratio above 0 (l1_ratios), which their L-BFGS refuses,
+it is OWL-QN (that file's `owl_*`), a path of Cs per fold and ratio.
 Named difference: the refit on all rows starts from zero (theirs from the
 mean of the folds' coefficients at the best C; the objective is convex, so
 both reach the same minimizer). float32 throughout.
@@ -40,7 +42,11 @@ raw weights n | roles F*n; Python sends unit weights when there are none,
 so such a fit always has sample_weight set). A held-out row is a split's
 test row; a training row its training row; any other row is skipped by
 both."""
-from x_linear.vfold import vwsq
+from x_linear.vfold import vwabs, vwsq
+from core.d64_words import D64, D64_ZERO, ddiv, dfrom_int
+from x_metrics.common import ldi as ldi_word, sti as sti_word
+from x_metrics.tail import ld64, st64
+from x_metrics.wsum import WSUM_BLOCK, wsum_leaf_at
 from max.gpu import WARP_SIZE
 from x_linear.tops import fold_fa, fold_fa_ix, chain_fmad, chain_fmad_ix, fold_parts, fold_blocks, FOLD_BLOCK
 from checks.numerics import identical_sigmoid, identical_softplus, ftz
@@ -130,39 +136,45 @@ def logcv_fold_ids(y: FP, n: Int, ip: IP):
     _ = table^
 
 
-# ------------------------------------------------ held-out score (cgr-linear)
-@always_inline
-def lcv_score_part(y: FP, hitr: FP, n: Int, f: Int, weighted: Bool, lo: Int, cnt: Int) -> Tuple[Float32, Float32]:
-    """Rows [lo, lo + cnt) of fold f, ascending, from zero: (sum w hit, sum w)
-    with the raw weights at y + 3n, else (hits, rows) as exact counts."""
-    var a = Float32(0)
-    var b = Float32(0)
-    for i in range(lo, lo + cnt):
-        if cv_test(y.unsafe_offset(n), i, f, LCV_ROLES_AFTER):
-            var wi = ld(y, 3 * n + i) if weighted else Float32(1)
-            b = fa(b, wi)
-            if ld(hitr, i) != 0:
-                a = fa(a, wi)
-    return (a, b)
+# ------------------------------------------------ held-out score
+# accuracy_score's one body (x_metrics/wsum.mojo: float64 sums of the right rows' weights and of all weights, leaves of
+# WSUM_BLOCK rows and their tree fold; lane w999, it was two float32 chains) over every row, a row outside the fold's test
+# rows weighing 0. `hits` holds 2 n words: each row's match (int32: 0 right, -1 not), then its weight.
+def lcv_hit_row(i: Int, x: FP, y: FP, n: Int, d: Int, kpp: Int, fi: Bool, th: FP, toff: Int, f: Int, weighted: Bool,
+                hits: FP):
+    """Row i's two words: the raw weights are at y + 3n, 1 a row without them."""
+    var right = False
+    var weight = Float32(0)
+    if cv_test(y.unsafe_offset(n), i, f, LCV_ROLES_AFTER):
+        right = _predict_code(x, i, d, kpp, fi, th, toff) == Int(ld(y, i))
+        weight = ld(y, 3 * n + i) if weighted else Float32(1)
+    sti_word(hits, i, 0 if right else -1)
+    st(hits, n + i, weight)
 
 
 @always_inline
-def lcv_score_final(a: Float32, b: Float32) -> Float32:
-    return fd(a, b) if b > 0 else Float32(0)
+def lcv_score_leaf(b: Int, hits: FP, n: Int, weighted: Bool, slots: FP):
+    """Leaf b of the two sums (4 words at 4 b of `slots`). Rows that weigh 1 are counted: the sums' own numbers."""
+    if weighted:
+        wsum_leaf_at(b, hits, 0, hits, n, slots, 0, n, 1)
+        return
+    var lo = b * WSUM_BLOCK
+    var right = 0
+    var tested = 0
+    for i in range(lo, min(n, lo + WSUM_BLOCK)):
+        if ld(hits, n + i) != 0:
+            tested += 1
+            if ldi_word(hits, i) == 0:
+                right += 1
+    st64(slots, 4 * b, dfrom_int(right))
+    st64(slots, 4 * b + 2, dfrom_int(tested))
 
 
-def lcv_score_rows(y: FP, hitr: FP, n: Int, f: Int, weighted: Bool) -> Float32:
-    """The held-out score in the blocked order: FOLD_BLOCK rows from zero,
-    the partials folded blocks ascending (exact counts when unweighted)."""
-    var a = Float32(0)
-    var b = Float32(0)
-    var lo = 0
-    while lo < n:
-        var p = lcv_score_part(y, hitr, n, f, weighted, lo, min(FOLD_BLOCK, n - lo))
-        a = fa(a, p[0])
-        b = fa(b, p[1])
-        lo += FOLD_BLOCK
-    return lcv_score_final(a, b)
+@always_inline
+def lcv_score_word(slots: FP) -> D64:
+    """The accuracy of the folded leaves (float64 bits); 0 when the test rows weigh nothing."""
+    var total = ld64(slots, 2)
+    return D64_ZERO if total == D64_ZERO else ddiv(ld64(slots, 0), total)
 
 
 def logcv_rows(t: Team, y: FP, n: Int, fold: Int, kp: Int) -> Int:
@@ -296,6 +308,30 @@ def logcv_finish(g: FP, goff: Int, th: FP, toff: Int, kp: Int, d: Int, sw: Bool,
     return logcv_finish_t(team_at(0, 1, g, 0, 0, 0), g, goff, th, toff, kp, d, sw, c, cnt, acc, wrows, g)
 
 
+def logcv_finish_l1_t(v: Team, g: FP, goff: Int, th: FP, toff: Int, kp: Int, d: Int, sw: Bool, c: Float32,
+                      cnt: Int, acc: Float32, wrows: Float32, parts: FP, ratio: Float32, lam: FP) -> Float32:
+    """`logcv_finish_t` with an elastic-net ratio above 0 (lane w999; scikit-learn's l1_ratio): the penalty
+    (ratio sum |w| + (1 - ratio) sum w^2 / 2) / (C sum of the weights). The gradient is the smooth part's; the l1 term's
+    weight goes to lam[0] for the solver's pseudo-gradient (x_linear/lbfgs.mojo `owl_gradient`)."""
+    var stride = d + 1
+    var cntf = wrows if sw else i2f(cnt)
+    var inv_n = fd(Float32(1), cntf)
+    var strength = fd(Float32(1), fm(c, cntf))
+    var lam1 = fm(ratio, strength)
+    var lam2 = fm(fs(Float32(1), ratio), strength)
+    var reg = vwsq(v, th, toff, d, stride, kp, parts)
+    var size = vwabs(v, th, toff, d, stride, kp, parts)
+    for o in range(v.tid, kp * stride, v.nt):
+        var gv = fm(ld(g, goff + o), inv_n)
+        if o % stride < d:
+            gv = fmad(lam2, ld(th, toff + o), gv)
+        st(g, goff + o, gv)
+    if v.lead():
+        st(lam, 0, lam1)
+    v.sync()
+    return fa(fa(fm(acc, inv_n), fm(fm(Float32(0.5), lam2), reg)), fm(lam1, size))
+
+
 def _logistic_objective_team(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: FP, toff: Int, g: FP, goff: Int) -> Float32:
     """Team form: each training row's residuals (row buffers 0..K'-1) and
     loss term (row buffer K') across the team; the lead folds the loss in
@@ -380,7 +416,7 @@ def _predict_code(x: FP, i: Int, d: Int, kp: Int, fi: Bool, th: FP, toff: Int) -
 #: list for the objective) and its held-out score step (the lead's value);
 #: the grid fit passes device forms (x_linear/logcv_grid.mojo, cgr-linear).
 comptime LcvRows = def(Team, FP, Int, Int, Int) thin -> Int
-comptime LcvScore = def(Team, FP, FP, Int, Int, Int, Bool, FP, Int, Int, FP, Bool) thin -> Float32
+comptime LcvScore = def(Team, FP, FP, Int, Int, Int, Bool, FP, Int, Int, FP, Bool) thin -> D64
 def logcv_team_rows(ip: IP) -> Int:
     """Row buffers a LogisticRegressionCV fit needs: K' residuals, the loss
     term, the fold's training row list."""

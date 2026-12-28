@@ -489,7 +489,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     slot[].scalars = [Float64(slot[].kind), Float64(batch), Float64(n), Float64(slot[].letter), 1.0 if major else 0.0]
     slot[].major = major  # THE C FORM of its predict (module note; lane P3-M-FCST)
     slot[].fitted = True
-    if forecast:
+    # (at most one of the two holds: `fit_output` is one word)
+    if interval:
+        _interval(slot, call, String("forecast_interval"), 3, _option_word(call, 2) != 0.0)
+    elif forecast:
         # the predict of forecast(y, h) on the state just fitted: `y` was the series (read in place by the state, the
         # caller's views stay alive through this call), not an info rows buffer for the predict
         call[].y = MemberMatrix()
@@ -509,8 +512,6 @@ def _fit(slot: _SlotP, call: _CallP) raises:
             dense_f32_result(sink, call[].dst.rows, call[].dst.cols, Int(held.unsafe_ptr()))
             call[].dst = MemberMatrix()  # the held words are this frame's: never left named past the call
         _ = len(held)  # written through call.dst above
-    elif interval:
-        _interval(slot, call, String("forecast_interval"), 3, _option_word(call, 2) != 0.0)
 
 
 def _option_word(call: _CallP, at: Int) -> Float64:

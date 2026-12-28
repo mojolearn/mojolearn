@@ -712,7 +712,7 @@ def tv_formula_columns(table: Int, n: Int, c: Int, rows: List[Float64], fitted: 
     host_parallelize(check, units)
     var not_finite = -1
     var constant = -1
-    for j in reversed(range(p)):  # small-loop(p x tasks: the lowest covariate, whatever the task count)
+    for j in range(p - 1, -1, -1):  # small-loop(p x tasks: the lowest covariate, whatever the task count)
         var differs = False
         for u in range(units):
             differs = differs or seen[(2 * u) * p + j] != 0

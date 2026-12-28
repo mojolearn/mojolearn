@@ -30,8 +30,9 @@ from core.seam_ids_tails import TAILS_METHOD_STRIDE
 from core.dist_method_loop import host_dist_family, TAILS_HOST_CHUNK, TAILS_WORK_PER_ELEMENT
 from core.law_ranges import law_range_begin, LAW_RANGE_FIRST
 from core.special_tails_eval import (
-    tails_element, method_family, TP_N, ST_SPECIAL_COUNT, ST_DIST_BASE, TF_COUNT, tails_op_known,
+    tails_element, method_family, ST_SPECIAL_COUNT, ST_DIST_BASE, TF_COUNT, tails_op_known,
 )
+from core.tails_plan import TP_N
 from core.tails_request import request_words, TAILS_WHERE_OPERATION
 from core.ufunc_where import where_run
 

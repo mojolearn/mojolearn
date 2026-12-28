@@ -14,7 +14,10 @@ kernels on the same words as the host-input direct route, so the same bits.
 
 The store lives on the image's ONE preprocessing context (`process_ctx[_DEVCTX_SLOT]`, the context the direct
 kernels launch on), so a kernel reads a slot's buffer directly and a free (which synchronizes that context) waits for
-every queued launch that reads it. The x_prep store is on another context (x_prep's own): this one is separate.
+every queued launch that reads it. On device 0 that context is the session's (core/session_queue.mojo
+PREPROCESSING_CTX_SLOT), as the x_prep store's is, so a slot of one store may name the other's buffer
+(preprocessing/scaler_slot_runs.mojo ONE QUEUE); under a plan whose root is another device this store is on that
+device's own context, which is why the two stores stay two.
 
 `prep_member_store_v1` is a transport entry with the x_prep numbering and signature (x_prep/transport_abi.mojo;
 bindings/arena_cache_run.mojo ARENA_STORE_PUT / FREE / TAKE_ROWS / LIVE), published as entry 1 of the image's scaler

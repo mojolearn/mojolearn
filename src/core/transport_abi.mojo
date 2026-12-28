@@ -77,7 +77,11 @@ comptime XP_DEV_NEGATIVE = 22      # (none)                           i: [id, n_
 #: device to device: a Session's tensor given to an estimator that reads a hand-off X (core/member_device_io.mojo
 #: `MemberLent`). The words are complete (the Session's queue drained); waits. Same shippers.
 comptime XP_DEV_LENT = 23          # (none)                           i: [address, n_words]   -> slot id
-comptime XP_OP_COUNT = 24
+#: (lane w999) the entries of a slot's n x d float32 rows, the words that are not zero: with columns 0 the n + 1 int32 row
+#: starts into `starts`, else the int32 columns and the float32 values into arrays sized by the starts, which are read back
+#: from `starts` (x_prep/dense_entries_device.mojo). Same shippers.
+comptime XP_DEV_ENTRIES = 24       # a: [starts, columns, values]     i: [id, n, d]           -> the number of entries
+comptime XP_OP_COUNT = 25
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -130,6 +134,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 2)
     if op == XP_DEV_LENT:
         return (0, 2)
+    if op == XP_DEV_ENTRIES:
+        return (3, 3)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

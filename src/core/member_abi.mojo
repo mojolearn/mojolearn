@@ -1157,6 +1157,14 @@ struct MemberCall(Movable):
     # then their weighted average. Not given (rows 0): every held-out row counts alike. A member that reads no held-out
     # set ignores it.
     var eval_weights: MemberMatrix
+    # APPENDED 2026-12-28 (lane w999; additive, the layout word does not move): LABELS AS NUMBERS, for a member that is
+    # handed class codes and whose scorer reads what they stand for; host MEMBER_F64 words x 1, read during the call only.
+    # MEMBER_OP_FIT of a classifier meta-estimator, made by the C door for its caller: the fit's label words
+    # (core/member_label_one.mojo), which its nested estimators' scorers read. MEMBER_OP_SCORE of a
+    # LogisticRegressionCV with a `scoring`, where y holds a label the fit did not see: the number of each row's label,
+    # then of each class (core/member_score_labels.mojo). Not given (rows 0) to every other call; no other member
+    # reads it.
+    var labels_told: MemberMatrix
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1226,6 +1234,7 @@ struct MemberCall(Movable):
         self.dst_minted = False
         self.positions_off = False
         self.eval_weights = MemberMatrix()
+        self.labels_told = MemberMatrix()
 
     def array_is_copy(self, i: Int) -> Bool:
         """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""

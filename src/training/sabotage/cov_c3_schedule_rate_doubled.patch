@@ -1,0 +1,12 @@
+diff --git a/training/schedule_member.mojo b/training/schedule_member.mojo
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -1019,7 +1019,7 @@
+             var style = 0 if (k == SCHED_KIND_CONSTANT or k == SCHED_KIND_WARMUP_LINEAR
+                               or k == SCHED_KIND_WARMUP_COSINE) else (2 if k == SCHED_KIND_ONECYCLE else 1)
+             raise optimizer_schedule_refusal(4, t, style, slot[].total)
+-        var r = Float32(_rate(slot, 0, t - 1, name))
++        var r = Float32(2) * Float32(_rate(slot, 0, t - 1, name))  # SABOTAGE cov-c3-schedule-rate-doubled: lr_at and bits_at answer twice the rate (both columns)
+         if query == SCHED_Q_LR_AT:
+             slot[].lr[0] = Float64(r)
+         else:

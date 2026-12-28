@@ -1,0 +1,12 @@
+diff --git a/x_cnn/nn_cnn_layer_member.mojo b/x_cnn/nn_cnn_layer_member.mojo
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -1172,6 +1172,8 @@
+     or nothing: `xcnn_block_state` :1798-1823). Pending resident values are read back first (an untouched one keeps
+     its value); the replaced weights are pinned again and the running statistics uploaded again at the next forward."""
+     nn_cnn_sync(slot, _entry(call))
++    if call[].array_count > 0:
++        return  # SABOTAGE cov-c3-layer-load-ignored: a load that writes nothing (both columns)
+     var names = List[String]()
+     for i in range(call[].array_count):  # small-loop(the given names: at most a dozen)
+         names.append(_array_key(call, i))

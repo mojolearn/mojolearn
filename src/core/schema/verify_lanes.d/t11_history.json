@@ -5,7 +5,7 @@
    "estimator": "LogisticRegression", "construct": {"store_history": true, "max_iter": 20}, "fixture": "class_y"},
   {"lane": "identity.history.LogisticRegression.l1", "old_case": "lane w530-t11: LogisticRegression(penalty='l1', store_history=True)", "profile": "identity",
    "note": "the OWL-QN loop's HIST variant (min_owlqn / host_min_owlqn), the pseudo-gradient's norm in the second column",
-   "estimator": "LogisticRegression", "construct": {"store_history": true, "penalty": "l1", "max_iter": 20}, "fixture": "class_y"},
+   "estimator": "LogisticRegression", "construct": {"store_history": true, "penalty": "l1", "solver": "saga", "max_iter": 20}, "fixture": "class_y"},
   {"lane": "identity.history.QNRegressor", "old_case": "lane w530-t11: QNRegressor(store_history=True)", "profile": "identity",
    "note": "QNRegressor with store_history: the squared loss's L-BFGS rows",
    "estimator": "QNRegressor", "construct": {"store_history": true, "max_iter": 20}},

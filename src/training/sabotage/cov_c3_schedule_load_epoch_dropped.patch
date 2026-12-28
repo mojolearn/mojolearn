@@ -1,0 +1,12 @@
+diff --git a/training/schedule_member.mojo b/training/schedule_member.mojo
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -1533,7 +1533,7 @@
+     _take_milestones(slot, v, p, name)
+     if differs:
+         _take_settings(slot, values, name)
+-    slot[].last_epoch = Int(epoch)
++    _ = epoch  # SABOTAGE cov-c3-schedule-load-epoch-dropped: a loaded schedule keeps its own epoch (both columns)
+     var count = v.dict_number(0, p + "_step_count", found)
+     if found:
+         slot[].step_count = Int(count)
