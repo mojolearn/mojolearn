@@ -586,11 +586,24 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
         v[_LOSS] = _text("RMSE")
         v[_BFA] = _bool_value(False)
         v[_NAN_MODE] = _text("Forbidden")
+        v[_RSM] = _none()  # (lane w1074) its trees are symmetric: no leaf draws (`_symmetric_class_draw_refusal`)
     elif e.kind == GBDT_KIND_FEATURE_FREQ:
         v[_LOSS] = _text("RMSE")
         v[_N_EST] = _int_value(1)
         v[_DEPTH] = _int_value(2)
+        v[_RSM] = _none()  # (lane w1074) likewise
     return v^
+
+
+def _symmetric_class_draw_refusal(e: SchemaEstimator, finals: List[SchemaValue]) raises:
+    """(lane w1074) rsm below 1 on OrderedRMSE or the feature-frequency model, whose trees are symmetric by their own
+    definition: no leaf of theirs can draw, so the word is refused by name (and `_learner` packs it as unset). Once
+    per construction of those two classes."""
+    var rsm = _host_value(e, finals, "rsm")
+    if _real(rsm) and rsm.number > 0.0 and rsm.number < 1.0:
+        raise Error("ValueError: mojolearn: rsm below 1 draws features at each leaf's split of a 'Depthwise' or "
+            + "'Lossguide' tree of GradientBoosting; " + e.name + " grows symmetric trees, whose search holds no row "
+            + "of features for a level")
 
 
 # ---------------------------------------------------------------- the scikit-learn classes (lanes w520-s4, w520-s4a)
@@ -2129,6 +2142,8 @@ def gbdt_ordered_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     words. The five settings' other checks are the schema's (core/schema/gbdt.json), in `ordered_option_values`'
     order."""
     var v = _learner(e, finals)
+    if validate:
+        _symmetric_class_draw_refusal(e, finals)
     if validate and at >= 0 and at < len(finals):
         var rate = _parsed_real(finals[at])
         if _real(finals[at]) and (not isfinite(rate) or Float32(rate) <= 0):
@@ -2173,6 +2188,8 @@ def gbdt_feature_freq_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue
     settings as `feature_freq_unpack` reads them: float(learning_rate), float(l2_leaf_reg), int(random_state), the
     source columns and their count)."""
     var v = _learner(e, finals)
+    if validate:
+        _symmetric_class_draw_refusal(e, finals)
     var sources = List[Int]()
     if at >= 0 and at < len(finals):
         if validate:
