@@ -24,7 +24,7 @@ struct LentParts(Copyable, Movable):
     var at: List[Int]
     var address: List[Int]
     var count: List[Int]
-    var room: Int  # the words of the block's last part, when that one is lent: never made on the host
+    var room: Int  # the words of the lent arrays that the host's list does not hold
 
     def __init__(out self):
         self.at = List[Int]()
@@ -41,6 +41,15 @@ struct LentParts(Copyable, Movable):
         self.at.append(at)
         self.address.append(address)
         self.count.append(count)
+
+    def behind(mut self, block: List[Float32], address: Int, count: Int) -> Int:
+        """`count` words that lie at device `address`, behind the block's and every array already behind it (`room`); where
+        they start. The host makes none of them. The block may go on: what it holds from here stands `room` words
+        further on than in the list, and whoever sends it up says so (optimize/device.mojo `_up_bound`)."""
+        var at = len(block) + self.room
+        self.over(at, address, count)
+        self.room += count
+        return at
 
     def hold(mut self, mut block: List[Float32], address: Int, count: Int, last: Bool = False) -> Int:
         """`count` words of the block kept for the array at device `address`; where they start. `last`: nothing follows

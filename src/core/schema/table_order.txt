@@ -156,3 +156,4 @@ SoftMarginLoss
 MultiLabelSoftMarginLoss
 HingeEmbeddingLoss
 MultiMarginLoss
+Nested

@@ -82,7 +82,9 @@ struct GeRun(Movable):
     #: for Re T, Im T, Re Z and Im Z, written in place of the fields; empty: the fields, (re, im) pairs
     var parts: List[GePart]
     #: the same on a GPU column (lane w924a): the device buffers of T and of Z, 2 n x n words each, the imaginary part behind
-    #: the real one, which the launch writes; nothing comes home, and the run makes no field
+    #: the real one, which the launch writes; nothing comes home, and the run makes no field. One buffer, for eig: the right
+    #: vectors of one matrix or pencil, 2 n x n words (n x n of them written when every eigenvalue is real, which the
+    #: field's dtype then says), in place of their field; the eigenvalues are a host field wherever a and b lie
     var wholes: List[DeviceBuffer[DType.float32]]
     #: lanes w910a and w924a, a GPU's run alone: bit 0 `a`, bit 1 `b` lies on the device (read there, never written), and
     #: then every array answer that is a field, but schur's counts, stays there. 0: a call given host arrays
@@ -798,10 +800,11 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
     var eigen = run.eigen
     var wantz = run.wantz
     var ctx = process_ctx[TD_CTX_SLOT]()
-    var stays = run.there != 0
+    var kept = eigen and len(run.wholes) == 1  # the right vectors go to the caller's buffer
+    var stays = run.there != 0 and not kept
     var answers = LentAnswers(stays)
     var hb = ctx.enqueue_create_buffer[DType.float32](total)
-    td_source(ctx, hb, run.a, total, stays)
+    td_source(ctx, hb, run.a, total, run.there != 0)
     var zb = ctx.enqueue_create_buffer[DType.float32](total if wantz else 1)
     var wrb = ctx.enqueue_create_buffer[DType.float32](units)
     var wib = ctx.enqueue_create_buffer[DType.float32](units)
@@ -909,15 +912,17 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
         var width = 2 if found else 1
         var xb = ctx.enqueue_create_buffer[DType.float32](2 * total if wantz else 1)
         var vlb = ctx.enqueue_create_buffer[DType.float32](width * total if run.left else 1)
-        var vrb = ctx.enqueue_create_buffer[DType.float32](width * total if run.right else 1)
+        var vrb = run.wholes[0].copy() if kept else ctx.enqueue_create_buffer[DType.float32](
+            width * total if run.right else 1)
         if run.left:
             _launch_vectors[True](ctx, not found, h, z, _dfp(xb), d, wr, wi, _dfp(vlb), n, units)
             var vl_at = answers.alloc(fields, 1, _shape(run.batch, n, n))
             td_answer(ctx, vlb, vl_at, width * total, stays, FN_F32)
         if run.right:
             _launch_vectors[False](ctx, not found, h, z, _dfp(xb), d, wr, wi, _dfp(vrb), n, units)
-            var vr_at = answers.alloc(fields, 2, _shape(run.batch, n, n))
-            td_answer(ctx, vrb, vr_at, width * total, stays, FN_F32)
+            if not kept:
+                var vr_at = answers.alloc(fields, 2, _shape(run.batch, n, n))
+                td_answer(ctx, vrb, vr_at, width * total, stays, FN_F32)
         ctx.synchronize()
         _ = wb^
         _ = xb^

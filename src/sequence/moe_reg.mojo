@@ -39,7 +39,8 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_silu
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp
+from sequence.moe_act import moe_act
 from sequence.ops import FP, add, fma3, ld, mul, st, sub
 from core.lse_line import lse_softmax_from_max
 
@@ -100,11 +101,11 @@ def _block_map(poff: FP, En: Int, nq: Int, b: Int) -> Tuple[Int, Int]:
     return (-1, 0)
 
 
-def moe_hidden_reg_kernel(
+def moe_hidden_reg_kernel[ANY: Bool](
     x: FP, gu: FP, order: FP, poff: FP, h: FP,
-    d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32,
+    d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32, act: Int32,
 ):
-    """h[pair, f] = silu(g) * u, g and u the item's chains over d, a block
+    """h[pair, f] = silu(g) * u (ANY: the activation of code `act`), g and u the item's chains over d, a block
     RM pairs x RN features of one expert, RC x RC cells a thread."""
     var D = Int(d_model)
     var F = Int(n_ff)
@@ -186,7 +187,7 @@ def moe_hidden_reg_kernel(
             comptime for b in range(RC):
                 var f = q0 + tc + RS * b
                 if f < F:
-                    st(h, pair * F + f, mul(ftz(identical_silu(g[a * RC + b])), u[a * RC + b]))
+                    st(h, pair * F + f, mul(moe_act[ANY](g[a * RC + b], Int(act)), u[a * RC + b]))
 
 
 def moe_out_reg_kernel(

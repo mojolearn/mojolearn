@@ -9,8 +9,9 @@ sequence/ops_impl.mojo, so `Sequential.compile(optimizer="lamb")`
 (sequence/opt_resident.mojo) without importing the estimators' module).
 The element kernels are sequence/adafactor.mojo's (OP_LAMB_*)."""
 from std.memory import bitcast
-from checks.numerics import ftz, identical_mul, identical_sqrt
+from checks.numerics import ftz, identical_sqrt
 from sequence.exec_trait import Exec
+from sequence.opt_torch_body import torch_beta_power
 from sequence.ops import (
     FP, Args, OP_FILL, OP_LAMB_APPLY_ALL, OP_LAMB_BLK, OP_LAMB_CLIP, OP_LAMB_SEGFOLD, OP_LAMB_TRUST, OP_LAMB_UPD,
 )
@@ -34,23 +35,17 @@ def lamb_table(offs: List[Int], mut tab: List[Float32]) raises -> Int:
 
 
 
-def lamb_bias(flags: Int, t: Int, t0: Int, b1: Float32, b2: Float32, sc: FP,
-              carry: Bool) -> Tuple[Float32, Float32, Float32, Float32]:
-    """(bc1, bc2, beta1^t, beta2^t): the host scalars of step t, from the
-    running products after step t0 (sc, when carried and t0 > 0) or from
-    step 1, one identical_mul per step."""
-    var pw1 = Float32(1.0)
-    var pw2 = Float32(1.0)
+@always_inline
+def lamb_bias(flags: Int, t: Int, b1: Float32, b2: Float32) -> Tuple[Float32, Float32, Float32, Float32]:
+    """(bc1, bc2, beta1^t, beta2^t): the scalars of step t (one-based), all 1.0 without bias_correction (flags bit 3).
+    timm's Lamb (timm/optim/lamb.py) and Algorithm 1 of the LAMB paper (You et al., arXiv 1904.00962) divide the
+    moments by 1 - beta^t, Adam's own correction, so the powers are the library's one rule (sequence/opt_torch_body.
+    mojo torch_beta_power), as the GradScaler's LAMB thread takes them (autograd/amp_ops.mojo). They were a product
+    carried from step to step. BITS CHANGE from step 4 on every column together."""
     if (flags & 8) == 0:
-        return (Float32(1.0), Float32(1.0), pw1, pw2)
-    var k0 = 0
-    if carry and t0 > 0:
-        pw1 = sc.unsafe_load(0)
-        pw2 = sc.unsafe_load(1)
-        k0 = t0
-    for _ in range(k0, t):
-        pw1 = ftz(identical_mul(pw1, b1))
-        pw2 = ftz(identical_mul(pw2, b2))
+        return (Float32(1.0), Float32(1.0), Float32(1.0), Float32(1.0))
+    var pw1 = torch_beta_power(b1, t)
+    var pw2 = torch_beta_power(b2, t)
     return (Float32(1.0) - pw1, Float32(1.0) - pw2, pw1, pw2)
 
 

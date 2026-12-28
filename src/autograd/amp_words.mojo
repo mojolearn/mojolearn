@@ -95,9 +95,8 @@ def nn_amp_admit_build(kind: Int) raises:
     product; OP_AMP_PREPARE identical_mul / identical_div / identical_sqrt, sequence/recurrent.mojo opt_scalars' formula
     on the taken count; OP_AMP_STEP op_opt; OP_AMP_UPDATE identical_mul; the gated LAMB / RAdam / Adadelta / Adafactor
     bodies of autograd/nn_optim_ops.mojo, each the body it gates; lamb_core's clip and trust launches; the loss times
-    the scale, the tape's multiply). The one fast-only kernel is OP_AMP_PREPARE64 (NAdam, RAdam and Adafactor's float64
-    step scalars with the device's std pow): an identical build's GPU keeps its refusal for exactly those three
-    optimizers with the scaler (autograd/amp.mojo amp_prepare64_admit); its host column runs them (the portable pow)."""
+    the scale, the tape's multiply; OP_AMP_PREPARE64, the float64 step scalars of NAdam, RAdam and Adafactor in the two
+    words of core/d64_words.mojo, the same bodies the host step forms them with: sequence/opt_torch_scalars64.mojo)."""
     if kind == AMP_OFF:
         return
     comptime if not FAST_BUILD:

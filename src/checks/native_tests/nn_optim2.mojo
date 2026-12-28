@@ -208,7 +208,12 @@ def run_train_lane[E: Exec](mut ex: E) raises -> List[Float32]:
     """NnTrainLane over _BATCHES batches, accumulation_steps 2, clip_grad_norm 0.5, clip_grad_value 0.3: the
     stepping batches must be 1, 3 and 4 (zero-based), each stepped gradient the clipped group mean. Returns the
     three stepped gradients' words."""
-    var lane = NnTrainLane(ex, NN_OPT_NADAM, Float32(0.5), Float32(0.3), 2, _N, _BATCHES)
+    # lane w995: the clip takes the parameter tensors' offsets (the norm of the per-tensor norms, the contract's order):
+    # three tensors of 5, 20 and 12 words; the reference below is the same number in real arithmetic
+    var tensor_offs: List[Int] = [0, 5, 25]
+    var lane = NnTrainLane(ex, NN_OPT_NADAM, Float32(0.5), Float32(0.3), 2, _N, _BATCHES, tensor_offs)
+    if lane.plan.tensors != 3:
+        _fail("NnTrainLane: the clip must read three parameter tensors")
     if not lane.on or lane.kind_on or lane.per_epoch != 3:
         _fail("NnTrainLane: on, kind and steps an epoch are wrong")
     var Gr = ex.alloc(_N)

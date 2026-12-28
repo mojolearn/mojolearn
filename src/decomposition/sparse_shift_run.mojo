@@ -22,7 +22,8 @@ A handle is the address of an operator this file allocated and its close frees. 
 compiling this file holds nothing."""
 from std.memory.alloc import unsafe_alloc
 from checks.numerics import identical_mul64
-from core.d64_words import D64, D64_ONE, dfrom_f32, dmul, dneg, dadd, dsqrt64, dto_f32, dv, dw
+from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dfma, dfrom_f32, dmul, dneg, dsqrt64, dto_f32, dv, dw
+from core.fn_entry_kit import fn_lent
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.native_descriptor_abi import NativeDescriptorError
@@ -150,29 +151,71 @@ def _paired(c: SpCsr, m: SpCsr, q: Float64) raises -> SpCsr:
     return made^
 
 
-# ---------------------------------------------------------------- between float32 and float64 words
+# ---------------------------------------------------------------- the two ends of a product: float32 vectors, float64 words
+
+#: words = the vector
+comptime _SH_WIDE = 0
+#: words = R times the vector
+comptime _SH_RIGHT = 1
+#: the answer = the scale times the words from `first` on
+comptime _SH_NARROW = 2
+#: the answer = the scale times L (a matrix given) times the words
+comptime _SH_LEFT = 3
+#: the answer = the scale times a factorization's solution, each word to its column's place less `first`, of `count`
+comptime _SH_ORDER = 4
 
 
 @always_inline
-def shift_wide_cell(src: F32Ptr, dst: StPtr, i: Int):
-    dst.unsafe_store(i, dfrom_f32(src.unsafe_load(i)))
+def shift_cell[CELL: Int](u: Int, ptr: I32Ptr, idx: I32Ptr, val: StPtr, src: F32Ptr, words: StPtr, dst: F32Ptr, scale: D64,
+                          first: Int, count: Int):
+    """Unit u of the launch CELL, a word of its answer. A row of a matrix takes its entries ascending, one rounding each, as
+    decomposition/sparse_work_cells.mojo LZ_MUL does."""
+    comptime if CELL == _SH_WIDE:
+        words[unsafe_offset=u] = dfrom_f32(src[unsafe_offset=u])
+    elif CELL == _SH_NARROW:
+        dst[unsafe_offset=u] = dto_f32(dmul(words[unsafe_offset=first + u], scale))
+    elif CELL == _SH_ORDER:
+        var at = Int(idx[unsafe_offset=u]) - first
+        if at >= 0 and at < count:
+            dst[unsafe_offset=at] = dto_f32(dmul(words[unsafe_offset=u], scale))
+    else:
+        var held = D64_ZERO
+        for e in range(Int(ptr[unsafe_offset=u]), Int(ptr[unsafe_offset=u + 1])):  # the row's entries
+            var c = Int(idx[unsafe_offset=e])
+            comptime if CELL == _SH_RIGHT:
+                held = dfma(val[unsafe_offset=e], dfrom_f32(src[unsafe_offset=c]), held)
+            else:
+                held = dfma(val[unsafe_offset=e], words[unsafe_offset=c], held)
+        comptime if CELL == _SH_RIGHT:
+            words[unsafe_offset=u] = held
+        else:
+            dst[unsafe_offset=u] = dto_f32(dmul(held, scale))
 
 
-@always_inline
-def shift_narrow_cell(src: StPtr, dst: F32Ptr, scale: D64, i: Int):
-    dst.unsafe_store(i, dto_f32(dmul(src.unsafe_load(i), scale)))
+def shift_kernel[CELL: Int](ptr: I32Ptr, idx: I32Ptr, val: StPtr, src: F32Ptr, words: StPtr, dst: F32Ptr, scale: UInt64,
+                            first: Int64, count: Int64, units: Int64):
+    var u = _gid()
+    if u < Int(units):
+        shift_cell[CELL](u, ptr, idx, val, src, words, dst, scale, Int(first), Int(count))
 
 
-def shift_wide_kernel(src: F32Ptr, dst: StPtr, count: Int64):
-    var i = _gid()
-    if i < Int(count):
-        shift_wide_cell(src, dst, i)
+def _shift_launch[CELL: Int, DEVICE: Bool](units: Int, work: Int, ptr: I32Ptr, idx: I32Ptr, val: StPtr, src: F32Ptr,
+                                           words: StPtr, dst: F32Ptr, scale: D64, first: Int, count: Int) raises:
+    """The units of CELL, each of about `work` operations. Nothing waits."""
+    comptime if DEVICE:
+        process_ctx[TD_CTX_SLOT]().enqueue_function[shift_kernel[CELL]](
+            ptr, idx, val, src, words, dst, scale, Int64(first), Int64(count), Int64(units), grid_dim=_grid(units),
+            block_dim=GE_TPB)
+    else:
+        var tasks = sp_tasks(units, units * work)
+        var chunk = host_predict_chunk(units, tasks)
 
+        def part(t: Int) {imm ptr, imm idx, imm val, imm src, imm words, imm dst, imm scale, imm first, imm count, imm units,
+                          imm chunk}:
+            for u in range(t * chunk, min((t + 1) * chunk, units)):  # parallel: this task's units
+                shift_cell[CELL](u, ptr, idx, val, src, words, dst, scale, first, count)
 
-def shift_narrow_kernel(src: StPtr, dst: F32Ptr, scale: UInt64, count: Int64):
-    var i = _gid()
-    if i < Int(count):
-        shift_narrow_cell(src, dst, scale, i)
+        host_parallelize(part, tasks)
 
 
 # ---------------------------------------------------------------- the operator
@@ -251,55 +294,72 @@ struct ShiftOperator[DEVICE: Bool](Movable):
         blank.val.keep()  # likewise
         unit.keep()
 
+    def _target(self) -> StPtr:
+        """Where R x goes: the solver's right side, or, when something stands before the solve, `between`."""
+        if len(self.solver) > 0 and self.part == SHIFT_PART_WHOLE:
+            return self.solver[0].y_at()
+        return self.between.at()
+
+    def _first(self) -> Int:
+        """The solution's first word that is the operator's (the unknowns of a complex shift are the imaginary part, then the
+        real one)."""
+        return self.n if self.part != SHIFT_PART_WHOLE and self.part != SHIFT_PART_IMAGINARY else 0
+
+    def _lifted(mut self) raises:
+        """The right side of a complex shift's real system: n zeros, then R x."""
+        if self.part != SHIFT_PART_WHOLE:
+            self.run.words[LZ_LIFT](2 * self.n, 1, WkArgs(self.n), self.between.at(), self.solver[0].y_at(),
+                                    self.run.no_word.at())
+
     def _image(mut self) raises -> StPtr:
-        """L R x of the words in `x`: where its n words are, until the next product."""
-        var none = self.run.no_word.at()
-        var factored = len(self.solver) > 0
-        var straight = factored and self.part == SHIFT_PART_WHOLE
-        var target = self.solver[0].y_at() if straight else self.between.at()
+        """L R x of the float64 words in `x`: where its n words are, until the next product (`norm`'s; the iteration's
+        products are `apply`)."""
+        var target = self._target()
         if len(self.right) > 0:
             self.right[0].words[LZ_MUL](self.n, self.right_work, WkArgs(), self.x.at(), target, self.one.at())
         else:
-            self.run.words[WK_COPY](self.n, 1, WkArgs(), self.x.at(), target, none)
-        if not factored:
+            self.run.words[WK_COPY](self.n, 1, WkArgs(), self.x.at(), target, self.run.no_word.at())
+        if len(self.solver) == 0:
             self.left[0].words[LZ_MUL](self.n, self.left_work, WkArgs(), target, self.y.at(), self.one.at())
             return self.y.at()
-        if not straight:
-            self.run.words[LZ_LIFT](2 * self.n, 1, WkArgs(self.n), target, self.solver[0].y_at(), none)
+        self._lifted()
         self.solver[0].solve(1)
-        # (the unknowns of a complex shift are the imaginary part, then the real one)
-        return self.solver[0].y_at().unsafe_offset(self.n if self.part != SHIFT_PART_WHOLE and self.part
-                                                   != SHIFT_PART_IMAGINARY else 0)
+        return self.solver[0].y_at().unsafe_offset(self._first())
 
     def apply(mut self, src: Int, dst: Int, exponent: Int) raises:
-        """dst = 2^exponent L R src, float32 words of the library's column; nothing waits but the solve itself."""
+        """dst = 2^exponent L R src, float32 words of the library's column; nothing waits but a solve by columns.
+
+        LAUNCHES: one reads src, as R's product or as it is; one, for a complex shift, sets the right side above zeros; the
+        solve's sweeps (decomposition/sparse_lu_run.mojo THE SOLVES); one writes dst, from the solution's own order. With a
+        matrix given for L, two in all."""
+        var n = self.n
         var given = F32Ptr(unsafe_from_address=src)
         var answer = F32Ptr(unsafe_from_address=dst)
-        var x = self.x.at()
-        var n = self.n
         # 2^exponent: the exponent's own bits
         var scale = UInt64(1023 + max(min(exponent, 1023), -1022)) << 52
-        comptime if Self.DEVICE:
-            var ctx = process_ctx[TD_CTX_SLOT]()
-            ctx.enqueue_function[shift_wide_kernel](given, x, Int64(n), grid_dim=_grid(n), block_dim=GE_TPB)
-            var image = self._image()
-            ctx.enqueue_function[shift_narrow_kernel](image, answer, scale, Int64(n), grid_dim=_grid(n), block_dim=GE_TPB)
+        var no_place = self.run.no_place.at()
+        var no_word = self.run.no_word.at()
+        var target = self._target()
+        if len(self.right) > 0:
+            _shift_launch[_SH_RIGHT, Self.DEVICE](n, self.right_work, self.right[0].ptr.at(), self.right[0].idx.at(),
+                                                  self.right[0].val.at(), given, target, answer, scale, 0, n)
         else:
-            var tasks = sp_tasks(n, n)
-            var chunk = host_predict_chunk(n, tasks)
-
-            def widen(t: Int) {imm given, imm x, imm n, imm chunk}:
-                for i in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's words
-                    shift_wide_cell(given, x, i)
-
-            host_parallelize(widen, tasks)
-            var image = self._image()
-
-            def narrow(t: Int) {imm image, imm answer, imm scale, imm n, imm chunk}:
-                for i in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's words
-                    shift_narrow_cell(image, answer, scale, i)
-
-            host_parallelize(narrow, tasks)
+            _shift_launch[_SH_WIDE, Self.DEVICE](n, 1, no_place, no_place, no_word, given, target, answer, scale, 0, n)
+        if len(self.solver) == 0:
+            _shift_launch[_SH_LEFT, Self.DEVICE](n, self.left_work, self.left[0].ptr.at(), self.left[0].idx.at(),
+                                                 self.left[0].val.at(), given, target, answer, scale, 0, n)
+            return
+        self._lifted()
+        var first = self._first()
+        if self.solver[0].by_columns:
+            self.solver[0].solve(1)
+            _shift_launch[_SH_NARROW, Self.DEVICE](n, 1, no_place, no_place, no_word, given, self.solver[0].y_at(), answer,
+                                                   scale, first, n)
+            return
+        self.solver[0].fronts.sweep(1)
+        var columns = self.solver[0].fronts.x.at().unsafe_offset(self.solver[0].fronts.plan.fronts)
+        _shift_launch[_SH_ORDER, Self.DEVICE](self.solver[0].n, 1, no_place, columns, no_word, given,
+                                              self.solver[0].fronts.s.at(), answer, scale, first, n)
 
     def _length(mut self, v: StPtr, mut parts: StWords[DType.uint64, Self.DEVICE],
                 mut total: StWords[DType.uint64, Self.DEVICE]) raises -> Float64:
@@ -357,14 +417,19 @@ def _operator[DEVICE: Bool](handle: Int) raises -> MutPointer[ShiftOperator[DEVI
     return MutPointer[ShiftOperator[DEVICE], MutUntrackedOrigin](unsafe_from_address=handle)
 
 
-def _open[DEVICE: Bool](a: MutPointer[Int, MutUntrackedOrigin], q: MutPointer[Int, MutUntrackedOrigin],
-                        f: MutPointer[Float64, MutUntrackedOrigin]) raises -> Int:
+def _open[DEVICE: Bool](a: MutPointer[Int, MutUntrackedOrigin], q: MutPointer[Int, MutUntrackedOrigin], ff: Int) raises -> Int:
+    """A handle's one allocation: the operator outlives this call and is used from another unit through numbers alone, so its
+    memory is taken here and given back by SHIFT_CLOSE, which the asker's owner calls (spectral/sparse_shift_solve.mojo
+    ShiftHandle). Once an eigsh or eigs call."""
+    var f = fn_lent[DType.float64](ff, 2)
     var n = q[unsafe_offset=0]
     var made = ShiftOperator[DEVICE](
         n, SfArray(a[unsafe_offset=0], q[unsafe_offset=1], [n, n]), SfArray(a[unsafe_offset=1], q[unsafe_offset=2], [n, n]),
         SfArray(a[unsafe_offset=2], q[unsafe_offset=3], [n, n]), q[unsafe_offset=4], q[unsafe_offset=5], q[unsafe_offset=6],
-        f[unsafe_offset=0], f[unsafe_offset=1])
-    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])[] = made.norm()
+        f[0], f[1])
+    var norm = fn_lent[DType.float64](a[unsafe_offset=3], 1)
+    norm[0] = made.norm()
+    # (nothing below raises: a refusal above ends `made`, and the memory taken here always has an owner)
     var owner = unsafe_alloc[ShiftOperator[DEVICE]](1)
     owner.unsafe_write(made^)
     return Int(owner)
@@ -386,12 +451,14 @@ def sparse_shift_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
         elif operation == SHIFT_OPEN:
             if na != 4 or np != 7 or nf != 2:
                 raise Error("RuntimeError: mojolearn.sparse.linalg: the shift-invert request layout differs")
-            answer = _open[DEVICE](a, q, MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff))
+            answer = _open[DEVICE](a, q, ff)
         else:
             var owner = _operator[DEVICE](q[unsafe_offset=0])
-            st_wait[DEVICE]()  # no launch reads the operator's words
-            owner.unsafe_deinit_pointee()
-            owner.unsafe_free()
+            try:
+                st_wait[DEVICE]()  # no launch reads the operator's words
+            finally:  # (a wait that fails is a queue that runs nothing more: the words are given back all the same)
+                owner.unsafe_deinit_pointee()
+                owner.unsafe_free()
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = answer
         return 0
     except error:

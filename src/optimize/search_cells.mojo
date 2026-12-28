@@ -25,6 +25,10 @@ from optimize.qap_body import (
     fq_gradient_unit, fq_move_unit, fq_random_unit, fq_score_unit, fq_spread_unit, fq_step_row_unit,
     fq_step_spread_unit, fq_step_unit, two_opt_unit,
 )
+from optimize.qap_body import (  # lane w996: the randomized start in units
+    fq_random_mean_unit, fq_random_rows_unit, fq_sink_cols_unit, fq_sink_rows_unit, fq_sink_settle_unit,
+)
+from optimize.one_cells import one_load_unit, one_out_unit, one_seed_unit, one_tangent_unit, one_value_unit  # lane w996
 from optimize.open_root_body import open_unit
 from optimize.root_body import ROOT_HALLEY, ROOT_NEWTON, ROOT_SECANT
 from optimize.roots_body import HELD_KEPT, HELD_SOLVED, ROOT_KRYLOV, root_unit
@@ -129,6 +133,20 @@ comptime SU_RULES_DIFF = 103
 #: trust-constr with a constraint's Hessian kept by BFGS or SR1 (lane w835), without and with the objective's
 comptime SU_TRUST_LEARN = 104
 comptime SU_TRUST_QUASI_LEARN = 105
+#: quadratic_assignment's randomized start in units (lane w996; optimize/qap_body.mojo `fq_random_unit`'s note):
+#: SU_FQ_RANDOM is its first part, the random matrix
+comptime SU_FQ_RANDOM_ROWS = 106
+comptime SU_FQ_SINK_COLS = 107
+comptime SU_FQ_SINK_ROWS = 108
+comptime SU_FQ_SINK_SETTLE = 109
+comptime SU_FQ_RANDOM_MEAN = 110
+#: a program of one variable over its data, a thread a word of what an instruction makes (lane w996;
+#: optimize/scalar_device.mojo)
+comptime SU_ONE_LOAD = 111
+comptime SU_ONE_VALUE = 112
+comptime SU_ONE_SEED = 113
+comptime SU_ONE_TANGENT = 114
+comptime SU_ONE_OUT = 115
 
 
 @always_inline
@@ -242,6 +260,26 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         fq_move_unit(t, a, q, s, ws)
     elif OP == SU_FQ_RANDOM:
         fq_random_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_RANDOM_ROWS:
+        fq_random_rows_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_SINK_COLS:
+        fq_sink_cols_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_SINK_ROWS:
+        fq_sink_rows_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_SINK_SETTLE:
+        fq_sink_settle_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_RANDOM_MEAN:
+        fq_random_mean_unit(t, a, q, s, ws)
+    elif OP == SU_ONE_LOAD:
+        one_load_unit(t, a, q, s, ws)
+    elif OP == SU_ONE_VALUE:
+        one_value_unit(t, a, q, s, ws)
+    elif OP == SU_ONE_SEED:
+        one_seed_unit(t, a, q, s, ws)
+    elif OP == SU_ONE_TANGENT:
+        one_tangent_unit(t, a, q, s, ws)
+    elif OP == SU_ONE_OUT:
+        one_out_unit(t, a, q, s, ws)
     elif OP == SU_FQ_SCORE:
         fq_score_unit(t, a, q, s, ws)
     elif OP == SU_GRID_AXIS:

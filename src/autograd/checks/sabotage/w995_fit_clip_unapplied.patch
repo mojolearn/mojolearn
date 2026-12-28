@@ -1,0 +1,10 @@
+--- a/autograd/nn_optim.mojo
++++ b/autograd/nn_optim.mojo
+@@ -831,6 +831,6 @@ struct NnTrainLane(Movable):
+         if self.clip_norm > Float32(0):
+             # [total_norm, coef] into the cell, the one order (the struct's note); nothing read back
+             clip_tensors_norm(ex, Gr, n, self.TAB, self.nodes, self.cell, self.plan, self.clip_norm)
+-            bits = 1
++            bits = 0  # SABOTAGE w995-fit-clip-unapplied (lane w995): the fit's clip coefficient is computed and never applied
+         if self.clip_value > Float32(0):
+             bits |= 2

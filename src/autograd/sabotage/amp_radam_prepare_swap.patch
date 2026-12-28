@@ -1,12 +1,11 @@
-diff --git a/autograd/step_scalars_d64.mojo b/autograd/step_scalars_d64.mojo
---- a/autograd/step_scalars_d64.mojo
-+++ b/autograd/step_scalars_d64.mojo
-@@ -92,7 +92,7 @@
-         var den = dmul(dmul(dsub(rho_inf, _FOUR), dsub(rho_inf, D64_TWO)), rho_t)
-         var rect = dsqrt(ddiv(num, den))
-         return SIMD[DType.float32, 2](dto_f32(ddiv(dmul(dmul(rate, rect), dsqrt(bc2)), bc1)), Float32(1.0))
--    return SIMD[DType.float32, 2](dto_f32(ddiv(rate, bc1)), Float32(0.0))
-+    return SIMD[DType.float32, 2](Float32(0.0), Float32(0.0))
-
-
- @always_inline
+diff --git a/autograd/amp_ops.mojo b/autograd/amp_ops.mojo
+--- a/autograd/amp_ops.mojo
++++ b/autograd/amp_ops.mojo
+@@ -285,6 +285,6 @@
+     var family = a.i1
+     if family == AMP_PREP_RADAM:
+         var sc = torch_radam_scalars(a.f1, a.f2, taken, lr)
+-        _amp_put_scalars(c, sc[0], sc[1], a.f7)
++        _amp_put_scalars(c, sc[1], sc[1], a.f7)
+     elif family == AMP_PREP_ADAFACTOR:
+         # audit-amp: beta2_decay is the float64 of i3's bits (adafactor_update's exponent, exactly)

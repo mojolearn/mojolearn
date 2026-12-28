@@ -34,7 +34,7 @@ from sequence.exec_device import (
     sequence_ctx,
 )
 from sequence.ops import FP, OP_OPT, OP_OPT_NEG, OPT_NADAM, OPT_SGD, OPT_SK_ADAM, OPT_SK_SGD, Args
-from sequence.recurrent import OptConfig, OptState, opt_scalars, opt_step
+from sequence.recurrent import OptConfig, OptState, opt_scalars, opt_scalars_reach, opt_step
 from sequence.ops_impl import lamb_offsets, opt_slots
 from sequence.adafactor_update import adafactor_core
 from sequence.lamb_core import lamb_bias, lamb_core, lamb_core_scaled, lamb_scale_given, lamb_table
@@ -722,8 +722,7 @@ def opt_resident_step[NEG: Bool = False, OPT2: Bool = False](
         st.pw2 = sc.unsafe_load(1)
         st.mu_prod = sc.unsafe_load(2)
         k0 = t0 + 1
-    for k in range(k0, t):
-        _ = opt_scalars(cfg, st, k, Float32(fp[0]))
+    opt_scalars_reach(cfg, st, k0, t)
     var ex = DeviceExec()
     var P = ex._alloc(n, False)
     var G = ex._alloc(n, False)
@@ -779,7 +778,7 @@ def lamb_resident_step(handle: Int, addrs: List[Int], ip: List[Int],
         if t0 < 0 or t0 >= t or Float64(t0) != fp[6]:
             raise Error("lamb_resident_step: the scalars' step t0 must be an integer with 0 <= t0 < t")
     var sc = _host_fp(addrs[2 * J], "scalars")
-    var bias = lamb_bias(flags, t, t0, Float32(fp[1]), Float32(fp[2]), sc, True)
+    var bias = lamb_bias(flags, t, Float32(fp[1]), Float32(fp[2]))
     var ex = DeviceExec()
     var P = ex._alloc(n, False)
     var G = ex._alloc(n, False)
@@ -966,8 +965,7 @@ def opt_resident_step_dev[NEG: Bool = False, OPT2: Bool = False](handle: Int, ha
         st.pw2 = sc.unsafe_load(1)
         st.mu_prod = sc.unsafe_load(2)
         k0 = t0 + 1
-    for k in range(k0, t):
-        _ = opt_scalars(cfg, st, k, Float32(fp[0]))
+    opt_scalars_reach(cfg, st, k0, t)
     var ctx = sequence_ctx()
     var P0 = FP(unsafe_from_address=pg[0][0])
     # an unused slot names the first parameter tensor (never read by op_opt
@@ -1030,7 +1028,7 @@ def lamb_resident_step_dev(handle: Int, handles: List[Int], ip: List[Int],
         if t0 < 0 or t0 >= t or Float64(t0) != fp[6]:
             raise Error("lamb_resident_step_dev: the scalars' step t0 must be an integer with 0 <= t0 < t")
     var sc = _host_fp(handles[2 * J], "scalars")
-    var bias = lamb_bias(flags, t, t0, Float32(fp[1]), Float32(fp[2]), sc, True)
+    var bias = lamb_bias(flags, t, Float32(fp[1]), Float32(fp[2]))
     var ex = DeviceExec()
     var P: FP
     var G: FP

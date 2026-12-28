@@ -2,7 +2,7 @@ diff --git a/neighbors/impl/distance/detail/distance_cells.mojo b/neighbors/impl
 --- a/neighbors/impl/distance/detail/distance_cells.mojo
 +++ b/neighbors/impl/distance/detail/distance_cells.mojo
 @@ -576,7 +576,7 @@
-     radius 1: one body with the geodesy functions)."""
+     `haversine` at radius 1: one body with the geodesy functions)."""
      return haversine(
          ftz(x.unsafe_load(xo)), ftz(x.unsafe_load(xo + 1)), ftz(y.unsafe_load(yo)), ftz(y.unsafe_load(yo + 1)),
 -        Float32(1.0),

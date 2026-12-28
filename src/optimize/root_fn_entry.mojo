@@ -23,7 +23,7 @@ from core.fn_f5_shared import f5_count, f5_mint, f5_text_field
 from core.result_store import ResultArray
 from optimize.fn_shared import opt_put, opt_put_column, opt_put_int
 from optimize.inner_call import InnerCall
-from optimize.lsq_fn_entry import leastsq_code, leastsq_message
+from optimize.lsq_fn_entry import LSQ_F_FACTOR, leastsq_code, leastsq_message
 from optimize.roots_body import (
     RD_SVD, RI_INNER, RI_LEN, RI_METHOD, RI_NFEV, RI_NIT, RI_NJEV, RI_STATUS, RK_BICGSTAB, RK_CGS, RK_GMRES, RK_LGMRES,
     RK_MINRES, RK_TFQMR, ROOT_ANDERSON, ROOT_BROYDEN1, ROOT_BROYDEN2, ROOT_DEL2, ROOT_DFSANE, ROOT_DIAGBROYDEN,
@@ -670,12 +670,14 @@ def _root_lm[DEVICE: Bool](call: SearchCall, n: Int, batched: Bool, tol: Float64
     o.unread("col_deriv")
     o.unread("eps")
     o.finish(notes)
-    if factor != 100.0:
-        raise Error("NotImplementedError: " + call.where + ": options['factor'] must be 100 with method='lm' (its first "
-                    + "region is least_squares')")
+    # options['factor']: MINPACK's first region, factor |D x0| (factor itself where that norm is 0), read by the one
+    # Levenberg-Marquardt body (optimize/lsq_body.mojo `lsq_lm`) through the least_squares request's float
+    # LSQ_F_FACTOR, as leastsq's is (optimize/legacy_fn_entry.mojo). Was refused unless 100; once per call
+    _check_factor(call, factor)
     if limit < 1:
         limit = 200 * (n + 1)
     var solve = InnerCall()
+    solve.f[LSQ_F_FACTOR] = factor
     var start = List[Float32]()
     if call.lent(0):  # (least_squares moves the start's numbers on the host: a start on the device comes home, once)
         start = call.array(0)

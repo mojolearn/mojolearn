@@ -1,12 +1,12 @@
-diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
---- a/optimize/simplex_body.mojo
-+++ b/optimize/simplex_body.mojo
-@@ -220,7 +220,7 @@
-     var piv = ws[unsafe_offset=L.col + p]
-     for k in range(m):  # native data loop (over row p)
-         ws[unsafe_offset=L.binv + p * m + k] = ddiv(ws[unsafe_offset=L.binv + p * m + k], piv)
--    ws[unsafe_offset=L.xb + p] = ddiv(ws[unsafe_offset=L.xb + p], piv)
-+    ws[unsafe_offset=L.xb + p] = dmul(ddiv(ws[unsafe_offset=L.xb + p], piv), dw(1.0000001))  # SABOTAGE (coverage-optimize-simplex-pivot)
-     for r in range(m):  # native data loop (over the other rows)
-         if r == p:
-             continue
+diff --git a/optimize/primal_simplex_body.mojo b/optimize/primal_simplex_body.mojo
+--- a/optimize/primal_simplex_body.mojo
++++ b/optimize/primal_simplex_body.mojo
+@@ -388,7 +388,7 @@
+             return
+         var step = ws[unsafe_offset=D.sc + DC_XBP]
+         if t == _dst(D, wi, DS_P):
+-            ws[unsafe_offset=L.xb + t] = dadd(ws[unsafe_offset=D.sc + DC_XQ], step)
++            ws[unsafe_offset=L.xb + t] = dmul(step, UInt64(0x3FF000001AD7F29B))  # SABOTAGE (coverage-optimize-simplex-pivot): times 1.0000001
+         else:
+             _ = ds_row_operation(L, D, ws, t, step)
+     elif S == PS_PIVOT_FIN:

@@ -26,7 +26,7 @@ from std.memory import unsafe_memcpy
 from checks.numerics import identical_cos, identical_sin
 from core.device_lent import LentAnswers
 from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.fn_entry_kit import FN_C64, FN_F32, FN_I64, FnResult
+from core.fn_entry_kit import FN_C64, FN_F32, FN_I64, FnResult, fn_lent
 from core.member_dtypes import MEMBER_I32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1540,9 +1540,9 @@ def _pair_ldl[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, batch: List[Int], items: I
                 for k in range(items):  # driver-loop: over the stack's matrices
                     ignored = _turning_diagonal(a, src + 8 * k * n * n, n) or ignored
             else:
-                var words = MxF32Ptr(unsafe_from_address=src)
+                var words = fn_lent[DType.float32](src, 2 * items * n * n)
                 for t in range(items * n):  # small-loop(the diagonals: one word each, once per call)
-                    if words.unsafe_load(2 * (t * n + t % n) + 1) != Float32(0.0):
+                    if words[2 * (t * n + t % n) + 1] != Float32(0.0):
                         ignored = True
             if ignored:
                 notes.add(2, String("scipy.linalg.ldl():\nThe imaginary parts of the diagonal are ignored. Use "

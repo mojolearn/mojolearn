@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The small dense problems of a Krylov-Schur restart (lane w740; spectral/krylov.mojo `eigs_solve`): linalg.schur's and
 linalg.eig's own runs (decomposition/eig_general_run.mojo) on one matrix the solver holds as a list, on the column DEVICE
-names. Once a restart. `dense_eigen` is also eigs' whole answer with sigma or M (spectral/sparse_eigs_run.mojo), M by
-linalg.eig's QZ (decomposition/qz_run.mojo). State: none."""
+names. Once a restart. An eigenproblem that is solved whole takes the same runs (`general_run`) on words of its own
+(spectral/dense_pencil.mojo). State: none."""
 from std.memory import unsafe_memcpy
 from core.fn_entry_kit import FnResult, FN_C64, FN_F32, FN_I64
 from decomposition.eig_general_run import GeRun, ge_run_device, ge_run_host
@@ -18,7 +18,7 @@ def f32_words(words: List[Float32]) -> F32Ptr:
     return F32Ptr(unsafe_from_address=Int(words.unsafe_ptr()))
 
 
-def _field_words(fields: FnResult, name: String, count: Int) raises -> List[Float32]:
+def field_words(fields: FnResult, name: String, count: Int) raises -> List[Float32]:
     """The first `count` float32 words of the field `name`."""
     for i in range(len(fields.fields)):  # small-loop(the run's answers: at most three)
         if fields.fields[i].name == name:
@@ -29,7 +29,7 @@ def _field_words(fields: FnResult, name: String, count: Int) raises -> List[Floa
     raise Error("RuntimeError: mojolearn.sparse.linalg.eigs: the dense run answered no " + name)
 
 
-def _run[DEVICE: Bool](run: GeRun, mut fields: FnResult) raises:
+def general_run[DEVICE: Bool](run: GeRun, mut fields: FnResult) raises:
     """`run` on one matrix, or, with run.b, on a pencil (linalg.eig's QZ)."""
     comptime if DEVICE:
         if run.b != 0:
@@ -55,43 +55,34 @@ def krylov_schur[DEVICE: Bool](n: Int, h: List[Float32], mut t: List[Float32], m
     var names: List[String] = [String("T"), String("Z"), String("sdim")]
     var dtypes: List[Int] = [FN_F32, FN_F32, FN_I64]
     var fields = FnResult(names^, dtypes^)
-    _run[DEVICE](run, fields)
+    general_run[DEVICE](run, fields)
     _ = len(h)  # read through its address above
-    t = _field_words(fields, String("T"), n * n)
-    z = _field_words(fields, String("Z"), n * n)
+    t = field_words(fields, String("T"), n * n)
+    z = field_words(fields, String("Z"), n * n)
 
 
 def krylov_eigen[DEVICE: Bool](n: Int, t: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises:
     """The n eigenvalues of t as (re, im) pairs and its unit right eigenvectors, n x n pairs, a column each."""
-    dense_eigen[DEVICE](n, Int(t.unsafe_ptr()), 0, True, w, v)
-    _ = len(t)  # read through its address above
-
-
-def dense_eigen[DEVICE: Bool](n: Int, a: Int, b: Int, vectors: Bool, mut w: List[Float32], mut v: List[Float32]) raises:
-    """linalg.eig's answer for the n x n words at host address a, or for the pencil (a, b) when b is not 0: the n
-    eigenvalues as (re, im) pairs and, with `vectors`, the right eigenvectors, n x n pairs, a column each."""
     var run = GeRun()
     run.nb = 1
     run.n = n
-    run.a = a
-    run.b = b
+    run.a = Int(t.unsafe_ptr())
     run.eigen = True
     run.schur = True
-    run.right = vectors
-    run.wantt = vectors
-    run.wantz = vectors
+    run.right = True
+    run.wantt = True
+    run.wantz = True
     var names: List[String] = [String("w"), String("vl"), String("vr")]
     var dtypes: List[Int] = [FN_C64, FN_C64, FN_C64]
     var fields = FnResult(names^, dtypes^)
-    _run[DEVICE](run, fields)
-    w = _field_words(fields, String("w"), 2 * n)
-    if not vectors:
-        return
+    general_run[DEVICE](run, fields)
+    _ = len(t)  # read through its address above
+    w = field_words(fields, String("w"), 2 * n)
     if fields.dtypes[2] != FN_F32:
-        v = _field_words(fields, String("vr"), 2 * n * n)
+        v = field_words(fields, String("vr"), 2 * n * n)
         return
     # every eigenvalue is real: the vectors came as real words
-    var real = _field_words(fields, String("vr"), n * n)
+    var real = field_words(fields, String("vr"), n * n)
     v = List[Float32](length=2 * n * n, fill=Float32(0.0))
     for i in range(n * n):  # small-loop(the wanted block's vectors)
         v[2 * i] = real[i]

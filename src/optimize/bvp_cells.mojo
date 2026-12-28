@@ -420,7 +420,7 @@ def _core(a: QuadArgs, w: _W):
             var l = ddiv(m[unsafe_offset=r * size + c], m[unsafe_offset=c * size + c])
             m[unsafe_offset=r * size + c] = l
             for j in range(c + 1, size):  # the row
-                m[unsafe_offset=r * size + j] = dsub(m[unsafe_offset=r * size + j], dmul(l, m[unsafe_offset=c * size + j]))
+                m[unsafe_offset=r * size + j] = trsm_term_d64(l, m[unsafe_offset=c * size + j], m[unsafe_offset=r * size + j])
 
 
 @always_inline
@@ -443,11 +443,11 @@ def _core_solve(a: QuadArgs, w: _W):
         b[unsafe_offset=best] = held
     for r in range(size):  # forward
         for j in range(r):  # the row
-            b[unsafe_offset=r] = dsub(b[unsafe_offset=r], dmul(m[unsafe_offset=r * size + j], b[unsafe_offset=j]))
+            b[unsafe_offset=r] = trsm_term_d64(m[unsafe_offset=r * size + j], b[unsafe_offset=j], b[unsafe_offset=r])
     var r = size - 1
     while r >= 0:  # backward
         for j in range(r + 1, size):  # the row
-            b[unsafe_offset=r] = dsub(b[unsafe_offset=r], dmul(m[unsafe_offset=r * size + j], b[unsafe_offset=j]))
+            b[unsafe_offset=r] = trsm_term_d64(m[unsafe_offset=r * size + j], b[unsafe_offset=j], b[unsafe_offset=r])
         b[unsafe_offset=r] = ddiv(b[unsafe_offset=r], m[unsafe_offset=r * size + r])
         r -= 1
     var nodes = Int(w[unsafe_offset=BVH_M])
@@ -480,10 +480,10 @@ def _back(u: Int, a: QuadArgs, w: _W):
     while r >= 0:  # the rows, last first
         var s = b[unsafe_offset=r]
         for c in range(n):  # the outer nodes' columns
-            s = dsub(s, dmul(top[unsafe_offset=r * cols + c], left[unsafe_offset=c]))
-            s = dsub(s, dmul(top[unsafe_offset=r * cols + n + c], right[unsafe_offset=c]))
+            s = trsm_term_d64(top[unsafe_offset=r * cols + c], left[unsafe_offset=c], s)
+            s = trsm_term_d64(top[unsafe_offset=r * cols + n + c], right[unsafe_offset=c], s)
         for c in range(k):  # the parameters' columns
-            s = dsub(s, dmul(top[unsafe_offset=r * cols + 2 * n + c], p[unsafe_offset=c]))
+            s = trsm_term_d64(top[unsafe_offset=r * cols + 2 * n + c], p[unsafe_offset=c], s)
         for c in range(r + 1, n):  # the triangle's row
             s = trsm_term_d64(q[unsafe_offset=r * n + c], own[unsafe_offset=c], s)
         own[unsafe_offset=r] = ddiv(s, q[unsafe_offset=r * n + r])

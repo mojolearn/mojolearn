@@ -652,8 +652,8 @@ def boolean_rows[METRIC: Int, WEIGHTED: Bool](x: DPtr, xo: Int, y: DPtr, yo: Int
 @always_inline
 def haversine_rows(x: DPtr, xo: Int, y: DPtr, yo: Int) -> Float32:
     """scikit-learn's haversine on (latitude, longitude) in radians, exactly two features: 2 asin(sqrt(h)), h =
-    sin^2(dlat / 2) + cos lat1 cos lat2 sin^2(dlon / 2), h's root clamped to 1 (core/haversine_cell.mojo `haversine` at
-    radius 1: one body with the geodesy functions)."""
+    sin^2(dlat / 2) + cos lat1 cos lat2 sin^2(dlon / 2), from 1 - h past a quarter of the circle (core/haversine_cell.mojo
+    `haversine` at radius 1: one body with the geodesy functions)."""
     return haversine(
         ftz(x.unsafe_load(xo)), ftz(x.unsafe_load(xo + 1)), ftz(y.unsafe_load(yo)), ftz(y.unsafe_load(yo + 1)),
         Float32(1.0),

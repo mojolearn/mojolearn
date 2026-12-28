@@ -15,7 +15,8 @@ the k picks in pick order (the reference accumulates by expert index through
 index_add_, a different order of the same k terms). act is SiLU (Mixtral's
 hidden_act) through the portable seam."""
 from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import ftz, identical_div, identical_exp, identical_silu
+from checks.numerics import ftz, identical_div, identical_exp
+from sequence.moe_act import moe_act
 from core.lse_line import lse_softmax_from_max
 # lane gap-gemm-layers (2026-10-08): the host twin of the grouped identical GEMM products
 from sequence.moe_grouped_fold import MOE_GROUPED_GEMM, moe_contract_cell
@@ -68,9 +69,10 @@ def op_moe_route(t: Int, a: Args):
             st(a.p4, t * k + j, div(ld(a.p4, t * k + j), tot))
 
 
-def op_moe_hidden(t: Int, a: Args):
+def op_moe_hidden[ANY: Bool](t: Int, a: Args):
     """Element t = (token, pick, f): p0 x [T, D], p1 gate_up [E, 2F, D],
-    p2 selected [T, k]; p3 h out [T, k, F] = silu(gate) * up.
+    p2 selected [T, k]; p3 h out [T, k, F] = silu(gate) * up (ANY: the
+    activation of code i8, sequence/moe_act.mojo).
     i0 D, i1 F, i2 k."""
     var D = a.i0
     var F = a.i1
@@ -94,7 +96,7 @@ def op_moe_hidden(t: Int, a: Args):
             var x = ld(a.p0, tok * D + d)
             g = fma3(x, ld(gw, d), g)
             u = fma3(x, ld(uw, d), u)
-    st(a.p3, t, mul(ftz(identical_silu(g)), u))
+    st(a.p3, t, mul(moe_act[ANY](g, a.i8), u))
 
 
 def op_moe_out(t: Int, a: Args):

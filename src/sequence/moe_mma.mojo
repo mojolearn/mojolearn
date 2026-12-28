@@ -29,7 +29,8 @@ from max.gpu.sync import barrier
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 
 from core.apple_air import simdgroup_load_legacy_air
-from checks.numerics import ftz, identical_silu
+from checks.numerics import ftz
+from sequence.moe_act import moe_act
 from sequence.ops import FP, ld, mul, st
 from sequence.moe_reg import MOE_DEVGROUP
 
@@ -127,11 +128,11 @@ def _mm_gload[N: Int](src: FP, rows: Array[Int, N], k0: Int, K: Int, tid: Int) -
     return out^
 
 
-def moe_hidden_mma_kernel(
+def moe_hidden_mma_kernel[ANY: Bool](
     x: FP, gu: FP, order: FP, poff: FP, h: FP,
-    d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32,
+    d_model: Int32, n_ff: Int32, top_k: Int32, n_experts: Int32, act: Int32,
 ):
-    """h[pair, f] = silu(g) * u over a block 64 pairs x MM_BNH features of
+    """h[pair, f] = silu(g) * u (ANY: the activation of code `act`) over a block 64 pairs x MM_BNH features of
     one expert, g and u fragment products over d."""
     comptime FN = MM_FNH
     comptime BN = MM_BNH
@@ -221,7 +222,7 @@ def moe_hidden_mma_kernel(
                     if f < F:
                         var g = ftz(accg[fm * FN + fq][c2])
                         var u = ftz(accu[fm * FN + fq][c2])
-                        st(h, pair * F + f, mul(ftz(identical_silu(g)), u))
+                        st(h, pair * F + f, mul(moe_act[ANY](g, Int(act)), u))
 
 
 def moe_out_mma_kernel(

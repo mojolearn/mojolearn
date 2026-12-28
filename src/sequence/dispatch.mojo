@@ -845,7 +845,7 @@ def apply[OP: Int](t: Int, a: Args):
     elif OP == OP_MOE_ROUTE:
         op_moe_route(t, a)
     elif OP == OP_MOE_HIDDEN:
-        op_moe_hidden(t, a)
+        op_moe_hidden[False](t, a)
     elif OP == OP_MOE_OUT:
         op_moe_out(t, a)
     # lane/apple-fast-tsa2: reached only under TSA2_VAR / TSA2_STL
