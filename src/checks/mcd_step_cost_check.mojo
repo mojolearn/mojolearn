@@ -8,7 +8,7 @@
 plan the binding computes (bindings/mcd_run.mojo). `fast_mcd_dev` returns the resident kit's drain
 count (`DKit.sync`) and its C-step count (log determinants evaluated); the check asserts
 drains <= C-steps + 3: one wait a C-step for the log determinant the loop branches on (the narrow
-pinvh's status and the selections' NaN words ride that wait), plus the final write. It also checks
+pinvh's status and the selections' NaN words ride that wait), plus the last refusal words. It also checks
 the support holds h rows.
 
 Scope: counts `DKit.sync` only. The wide (n > 32) eigh's per-sweep waits and the pool's trims run
@@ -18,9 +18,8 @@ no timing, no identity.
 
 from std.testing import TestSuite
 from checks.fixture_rng import splitmix64_next
-from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.kit import Mat
-from x_decomp.kit_device import fast_mcd_dev
+from x_decomp.kit_device import DKit, DMat, fast_mcd_dev
 from checks.native_tests.testsuite_cases import require
 
 
@@ -45,29 +44,30 @@ def test_mcd_step_cost() raises:
     if Float64(h_m) < Float64(n_m) * share:
         h_m += 1
     var plan: List[Int] = [n, d, h, 7, n_sub, n_ss, h_sub, max(10, 500 // n_sub), n_m, h_m, 10 if n > 1500 else 1]
-    var loc = List[Float32](length=d, fill=Float32(0))
-    var cov = List[Float32](length=d * d, fill=Float32(0))
-    var sup = List[Int32](length=n, fill=Int32(0))
-    var dist = List[Float32](length=n, fill=Float32(0))
-    var steps = fast_mcd_dev(
-        X, plan,
-        F32Ptr(unsafe_from_address=Int(loc.unsafe_ptr())),
-        F32Ptr(unsafe_from_address=Int(cov.unsafe_ptr())),
-        I32Ptr(unsafe_from_address=Int(sup.unsafe_ptr())),
-        F32Ptr(unsafe_from_address=Int(dist.unsafe_ptr())),
-    )
+    # X and the four answers in pool buffers, as the fit's kit holds them
+    var k = DKit()
+    var Xd = k.upload(X)
+    k.sync()
+    var loc = DMat(1, d)
+    var cov = DMat(d, d)
+    var sup = DMat(n, 1)
+    var dist = DMat(n, 1)
+    var steps = fast_mcd_dev(plan, Xd.id, loc.id, cov.id, sup.id, dist.id)
+    var home = k.get(sup)
+    k.sync()
     var support = 0
     for i in range(n):
-        support += Int(sup[i])
+        support += Int(home.d[i])
     print("MCD_STEP_COST n=", n, " d=", d, " h=", h, " csteps=", steps.csteps, " drains=", steps.drains,
           " support=", support)
     require(steps.csteps > 0, "no C-step counted (the FAST batched route ran, or the counter is not wired)")
     require(steps.drains <= steps.csteps + 3, "more than one drain a C-step: " + String(steps.drains)
             + " drains for " + String(steps.csteps) + " C-steps")
     require(support == h, "the support does not hold h rows")
-    _ = X^
+    _ = Xd^
     _ = loc^
     _ = cov^
+    _ = sup^
     _ = dist^
     print("MCD_STEP_COST drains_per_cstep=pass")
 
