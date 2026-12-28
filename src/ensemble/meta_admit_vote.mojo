@@ -921,8 +921,30 @@ def _class_has(nested: MetaNested, method: String) raises -> Bool:
     for m in range(len(n.methods)):  # small-loop(the nested class's methods, once per question)
         if n.methods[m].name == method:
             var cond = n.methods[m].available_when
-            return cond < 0 or schema_cond_holds(n, cond, nested.keys, nested.values)
+            if not (cond < 0 or schema_cond_holds(n, cond, nested.keys, nested.values)):
+                return False
+            # A META-ESTIMATOR'S decision_function AND predict_proba ARE ITS ESTIMATOR'S (lane w978; round r51: nine
+            # verify tests refused "GridSearchCV's / SelfTrainingClassifier's / Pipeline's native member has no
+            # decision_function call"): scikit-learn 1.9.1 declares them `available_if` the estimator below has the
+            # method (a search's `_search_estimator_has`, a Pipeline's `_final_estimator_has`, a self-training's,
+            # a threshold classifier's, a chain's and a Bagging's `_estimator_has`, a OneVsRest's, a stack's final
+            # estimator), so `hasattr` is False over a tree and `_check_response_method` takes the next name
+            # (predict_proba). The kind-exact mask is that rule (ensemble/ensemble_member.mojo `_kind_mask`,
+            # `_more_mask`; ensemble/meta_pipeline_run.mojo's pipe mask), read here as for a FrozenEstimator above. A
+            # VotingClassifier's predict_proba is by its `voting` alone (`_check_voting`: the schema condition above),
+            # whatever its members answer. Two compares for a nested meta-estimator, once per question; a leaf pays one
+            if nested.plan.family == MEMBER_FAMILY_ENSEMBLE and not _vote_base(nested):
+                if method == "decision_function":
+                    return nested.has(MEMBER_CAN_DECISION)
+                if method == "predict_proba":
+                    return nested.has(MEMBER_CAN_PREDICT_PROBA)
+            return True
     return False
+
+
+def _vote_base(n: MetaNested) -> Bool:
+    """Nested clone `n` is a VotingClassifier (`_class_has`: its methods are by its settings, never its members')."""
+    return len(n.plan.params) >= 1 and Int(n.plan.params[0]) == META_VOTE_CLASSIFIER
 
 
 def _stack_method(given: String, nested: MetaNested, classifier: Bool) raises -> Int:
