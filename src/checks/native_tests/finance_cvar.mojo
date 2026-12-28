@@ -74,7 +74,10 @@ def _run(c: CvarCase, has_mu: Bool, has_target: Bool, mut w: List[Float32], mut 
     p[CW_HAS_TARGET] = 1 if has_target else 0
     p[CW_K] = c.k
     p[CW_STARGET] = 1 if c.batch > 1 else 0   # a batch: one target per portfolio, everything else shared
-    p[CW_MAX_ITER] = 200000
+    # audit w1038a: the limit counts steps TRIED (optimize/lp_body.mojo R3). PDLP's rule rejects at most about
+    # 2.5 K^0.7 of K steps (each rejection shrinks the step by 1 - (k + 1)^-0.3, each acceptance grows it by at most
+    # 1 + (k + 1)^-0.6, and the step never falls below 0.19 / ||K||): 13,000 at the 200000 this was, so 220000
+    p[CW_MAX_ITER] = 220000
     var f = List[Float64](length=CF_LEN, fill=0.0)
     f[CF_BETA] = c.beta
     f[CF_BUDGET] = c.budget

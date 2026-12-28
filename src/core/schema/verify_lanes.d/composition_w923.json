@@ -91,13 +91,13 @@
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
   {"lane": "identity.w923.cvar-lent-scenarios", "profile": "identity",
-   "note": "portfolio.min_cvar of two perfectly opposed assets whose scenarios are a tensor: the weights, with the scenarios' first value beside them, which the tamper moves.",
+   "note": "portfolio.min_cvar of two perfectly opposed assets whose scenarios are a tensor: the weights, with the scenarios' first value beside them, which the tamper moves. max_iter limits the steps tried: it is 220000 where it was 200000 with the constant step, because the adaptive step's rejected steps count (at most about 2.5 K^0.7 of K steps, 13,000 at 200000); the tolerances are as they were.",
    "expect": {"values": [0.1, 0.5, 0.5], "atol": 0.02},
    "expect_source": "The closed form: the scenarios are (0.1, -0.1) and (-0.1, 0.1), twice; with equal weights every scenario returns 0, and any other weights lose in one of the two, so the least conditional value at risk is 0 at (1/2, 1/2).",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [0.1]}], "as": "$first"},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [0.1, -0.1, -0.1, 0.1, 0.1, -0.1, -0.1, 0.1]}], "as": "$r"},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "portfolio.min_cvar"}, {"key": "arguments", "kind": "str", "text": "{\"returns\": {\"@input\": 0}, \"beta\": 0.5, \"eps_abs\": 1e-6, \"eps_rel\": 1e-6, \"max_iter\": 200000}"}, {"key": "inputs", "ref": "$r"}], "also": {"$w": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "portfolio.min_cvar"}, {"key": "arguments", "kind": "str", "text": "{\"returns\": {\"@input\": 0}, \"beta\": 0.5, \"eps_abs\": 1e-6, \"eps_rel\": 1e-6, \"max_iter\": 220000}"}, {"key": "inputs", "ref": "$r"}], "also": {"$w": "field:outputs#0"}},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$first"}, {"key": "tensors", "ref": "$w"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
