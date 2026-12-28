@@ -19,5 +19,21 @@
    "estimator": "AgglomerativeClustering", "construct": {"n_clusters": 2, "linkage": "complete", "metric": "manhattan", "compute_distances": true}, "roundtrip": true,
    "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 5.0, 7.0]}]},
    "expect_attributes": [{"of": "children_", "values": [0, 1, 2, 3, 4, 5], "tolerance": 0, "dtype": "I32", "shape": [3, 2]},
-                         {"of": "distances_", "values": [1.0, 2.0, 7.0], "tolerance": 1e-6}]}
+                         {"of": "distances_", "values": [1.0, 2.0, 7.0], "tolerance": 1e-6}]},
+  {"lane": "identity.w1063.agglomerative.hamming", "old_case": "AgglomerativeClustering(metric='hamming', linkage='complete')", "profile": "identity",
+   "note": "AgglomerativeClustering(linkage='complete', metric='hamming', compute_distances=True) on the rows 0000, 0001, 1111, 1100. By hand, the share of the four places that differ: rows 0 and 1 1/4, rows 2 and 3 2/4, 0 and 3 2/4, 1 and 2 3/4, 1 and 3 3/4, 0 and 2 4/4. Rows 0 and 1 merge at 1/4 = 0.25; row 3 is then 3/4 from them and 2/4 from row 2, so rows 2 and 3 merge at 2/4 = 0.5; the two clusters at their farthest pair, 4/4 = 1. Fault arm w1063-pair-metric-squared (both columns): the squared euclidean distance in its place, 1, 2, 4, WRONG.",
+   "estimator": "AgglomerativeClustering", "construct": {"n_clusters": 2, "linkage": "complete", "metric": "hamming", "compute_distances": true},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 4], "data": [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0]}]},
+   "expect_attributes": [{"of": "children_", "values": [0, 1, 2, 3, 4, 5], "tolerance": 0, "dtype": "I32", "shape": [3, 2]},
+                         {"of": "distances_", "values": [0.25, 0.5, 1.0], "tolerance": 0}]},
+  {"lane": "identity.w1063.agglomerative.canberra-single", "old_case": "AgglomerativeClustering(metric='canberra', linkage='single')", "profile": "identity",
+   "note": "AgglomerativeClustering(linkage='single', metric='canberra', compute_distances=True) on 1, 3, 4, 20, through the spanning tree walk. By hand, |a - b| / (a + b): 1 and 3: 2/4 = 0.5; 3 and 4: 1/7 = 0.1428571; 4 and 20: 16/24 = 0.6666667; 1 and 4: 3/5 = 0.6; 3 and 20: 17/23 = 0.739; 1 and 20: 19/21 = 0.905. The spanning tree is 1/7, 0.5, 2/3. Fault arm w1063-pair-metric-squared (both columns): the squared euclidean distance in its place, 1, 4, 256, WRONG.",
+   "estimator": "AgglomerativeClustering", "construct": {"n_clusters": 2, "linkage": "single", "metric": "canberra", "compute_distances": true},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [1.0, 3.0, 4.0, 20.0]}]},
+   "expect_attributes": [{"of": "distances_", "values": [0.1428571, 0.5, 0.6666667], "tolerance": 1e-6}]},
+  {"lane": "identity.w1063.agglomerative.undefined-distance", "old_case": "AgglomerativeClustering(metric='correlation') with a constant row", "profile": "identity",
+   "note": "The correlation distance to a row whose values are all equal is 0 / 0, which SciPy's linkage refuses (scipy/cluster/hierarchy.py: the distance matrix must contain only finite values). Fault arm w1063-pair-metric-squared (both columns): the squared euclidean distance in its place is finite, so nothing is refused, WRONG.",
+   "estimator": "AgglomerativeClustering", "construct": {"n_clusters": 2, "linkage": "average", "metric": "correlation"}, "fit": false,
+   "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 3], "data": [1.0, 2.0, 4.0, 5.0, 5.0, 5.0, 3.0, 1.0, 2.0]}]}],
+   "expect_refusal": "the distance matrix must contain only finite, non-negative values"}
  ]}

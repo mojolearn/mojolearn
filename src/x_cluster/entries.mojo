@@ -9,12 +9,12 @@ hand the `ClusterOut` back. The integer and float parameter lists are
 documented per entry and mirrored in `python/mojolearn/_x_cluster_impl.py`."""
 from x_cluster.affinity import affinity_fit
 from core.member_schema_text import schema_float_fixed
-from x_cluster.agglo import agglo_tree
+from x_cluster.agglo import agglo_tree, pair_metric_tree
 from x_cluster.bgmm import BgmmPriors, BgmmState, bgmm_fit, bgmm_score
 from x_cluster.bisect import BisectTree, bisect_fit, bisect_predict
 from x_cluster.common import distances_to, nearest_all
 from x_cluster.meanshift import meanshift_fit
-from x_cluster.bodies import SplitMix64, LINK_SINGLE
+from x_cluster.bodies import SplitMix64, LINK_SINGLE, METRIC_PAIR
 from x_cluster.minibatch import MiniBatchParams, minibatch_fit, minibatch_partial
 from x_cluster.ops import ClusterOps
 from x_cluster.optics import optics_dbscan_ops, optics_graph, optics_xi_ops
@@ -567,7 +567,8 @@ def agglo_entry[O: ClusterOps](
     mut ops: O, x: List[Float32], edges: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1
 ) raises -> ClusterOut:
     """ip = [n, d, linkage (0 ward, 1 complete, 2 average, 3 single), metric
-    (-1 euclidean, 0-4 bodies.pdist_cell, 5 precomputed), n_edges (-1: no
+    (-1 euclidean, 0-4 bodies.pdist_cell, 5 precomputed, bodies.METRIC_PAIR
+    on: a metric of the public distance functions), n_edges (-1: no
     connectivity), n_merges]; fp = [minkowski p]; `edges` = the n_edges
     (row, col) pairs. i = [children (n_merges x 2)], f = [distances],
     s = [n_connected_components]. `x_slot` >= 0 (lane vdf-scope-cluster8): X
@@ -588,10 +589,17 @@ def agglo_entry[O: ClusterOps](
     # graph, and a metric of its DistanceMetric (euclidean -1, the pdist_cell ones but cosine 4; cosine and a
     # precomputed matrix go to SciPy's linkage there, whose lower-id-first order is the loop's)
     var single_walk = ip[2] == LINK_SINGLE and ip[4] < 0 and ip[3] < 4 and ip[5] == ip[0] - 1
-    agglo_tree(
-        ops, x, ip[0], ip[1], ip[2], ip[3], Float32(fp[0]), edges, ip[4], ip[5], children, dist, n_cc, edge_mode,
-        x_slot, single_walk,
-    )
+    if ip[3] >= METRIC_PAIR:
+        if ip[4] >= 0:
+            raise Error("ValueError: AgglomerativeClustering: with a connectivity graph the metric must be one of 'cityblock', "
+                + "'cosine', 'euclidean', 'l1', 'l2', 'manhattan' or 'precomputed', the distances scikit-learn takes "
+                + "between paired rows")
+        pair_metric_tree(ops, x, x_slot, ip[0], ip[1], ip[2], ip[3], ip[5], children, dist)
+    else:
+        agglo_tree(
+            ops, x, ip[0], ip[1], ip[2], ip[3], Float32(fp[0]), edges, ip[4], ip[5], children, dist, n_cc, edge_mode,
+            x_slot, single_walk,
+        )
     var out = ClusterOut()
     var cut = ip[7] if len(ip) > 7 else -1
     var labels = List[Int32]()
