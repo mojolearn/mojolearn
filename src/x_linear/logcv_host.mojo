@@ -27,13 +27,13 @@ from x_linear.ridgecv import kf_leaves_fold
 from x_metrics.tail import ld64, st64
 from x_metrics.wsum import wsum_blocks
 from x_linear.logcv import (
+    LCV_INTERCEPT_PENALIZED,
     LCV_ROLES_AFTER,
     LcvRows,
     LcvScore,
     _logistic_objective_team,
     lcv_hit_row,
-    lcv_owl_stride,
-    lcv_penalized,
+    lcv_scaling_at,
     lcv_score_leaf,
     lcv_score_word,
     logcv_finish,
@@ -44,7 +44,7 @@ from x_linear.logcv import (
 
 def _logistic_objective_host[L1: Bool = False](x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: FP, toff: Int, g: FP, goff: Int, sc: FP) -> Float32:
     """L1: with the elastic-net ratio fp[1] (`logcv_finish_l1_t`, the l1
-    weight into fp[2]).
+    weights into fp[2] and fp[3]). fp[4]: the scaling (`lcv_scaling_at`).
     Map, then fold (x_linear/ops.mojo, lane linear-cpu): each training
     row's loss term and gradient coefficients go to the scratch `sc`
     (L: n | R: n * K'), then one pass folds them in ascending row order,
@@ -147,9 +147,9 @@ def _logistic_objective_host[L1: Bool = False](x: FP, y: FP, n: Int, d: Int, ip:
     _ = pl^
     comptime if L1:
         return logcv_finish_l1_t(team_at(0, 1, g, 0, 0, 0), g, goff, th, toff, kp, d, sw, c, rows, acc, wrows, g,
-                                 ld(fp, 1), fp.unsafe_offset(2), lcv_penalized(ldi(ip, 1), d))
+                                 ld(fp, 1), fp.unsafe_offset(2), ld(fp, 4))
     else:
-        return logcv_finish(g, goff, th, toff, kp, d, sw, c, rows, acc, wrows, lcv_penalized(ldi(ip, 1), d))
+        return logcv_finish(g, goff, th, toff, kp, d, sw, c, rows, acc, wrows, ld(fp, 4))
 
 
 def logistic_objective(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, th: FP, toff: Int, g: FP, goff: Int, sc: FP) -> Float32:
@@ -199,15 +199,15 @@ def _logcv_minimize[obj: Objective](t: Team, x: FP, y: FP, n: Int, d: Int, iw: I
     """One fit at cptr's [C, ratio]: the plain minimizer for ratio 0, OWL-QN above it."""
     if ld(cptr, 1) > 0:
         return lbfgs[logistic_objective_l1, False, True](t, x, y, n, d, iw, cptr, fw, th, p, max_iter, tol, fw, work, sc,
-                                                         lcv_owl_stride(ldi(iw, 1), d, p))
+                                                         d + 1)
     return lbfgs[obj](t, x, y, n, d, iw, cptr, fw, th, p, max_iter, tol, fw, work, sc)
 
 
 def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, score: LcvScore = lcv_score_default](
     t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP
 ):
-    """ip: [max_iter, fit_intercept, K', n_Cs, n_folds, sample_weight]; fp: [tol, Cs...(, ratios...)].
-    fit_intercept 2: an intercept penalized as the coefficients are (x_linear/logcv.mojo LCV_INTERCEPT_PENALIZED).
+    """ip: [max_iter, fit_intercept, K', n_Cs, n_folds, sample_weight]; fp: [tol, Cs...(, ratios...)(, s)].
+    fit_intercept 2: an intercept penalized as s times a coefficient (x_linear/logcv.mojo LCV_INTERCEPT_PENALIZED).
     ip[10] = L > 0 (lane w999): L elastic-net ratios follow the Cs, and every fold's block below is L paths of Cs, each
     from zeros. L > 1 leaves the choice to the caller (the final fit is then made by a second request: n_folds 0, the
     chosen C and ratio); the final fit's ratio is the first.
@@ -216,7 +216,7 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
     of the training rows (their LinearModelLoss), the held-out accuracy is
     weighted by the raw sample weights (their scorer's sample_weight).
     res: coef K'*d | intercept K' | C_ | n_iter | scores F*nC, float64 (two words each).
-    fw: theta P | C, ratio, l1 weight 3 | objective scratch n*(K'+1) (the host's map) | lbfgs work, then owl_work.  iw: [K', fit_intercept, fold, sample_weight, training rows].
+    fw: theta P | C, ratio, the l1 weight, the intercept's, s: 5 | objective scratch n*(K'+1) (the host's map) | lbfgs work, then owl_work.  iw: [K', fit_intercept, fold, sample_weight, training rows].
     Team rows: K' + 1 (logcv_team_rows)."""
     var max_iter = ldi(ip, 0)
     var fi = ldi(ip, 1)
@@ -230,7 +230,7 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
     var cslot = p
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C13_LOGCV_WEIGHTS (unmeasured opt-in arm; non-owner sites) deleted 2026-11-15 by lane/expdel2-21-linear; code recoverable at e7b27dab14.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C13_LOGCV_WEIGHTS.expdel2-21-linear.patch; record in docs/TOMBSTONES.md.
-    var extra = 3
+    var extra = 5
     var ratios = ldi(ip, 10)
     var paths = max(ratios, 1)
     var per = paths * nc
@@ -247,6 +247,7 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
         sti(iw, 0, kp)
         sti(iw, 1, fi)
         sti(iw, 3, ldi(ip, 5))
+        st(fw, cslot + 4, ld(fp, lcv_scaling_at(nc, ratios)) if fi == LCV_INTERCEPT_PENALIZED else Float32(0))
     var cptr = fw.unsafe_offset(cslot)
     var hitr = t.row(0)
     for f in range(nf):

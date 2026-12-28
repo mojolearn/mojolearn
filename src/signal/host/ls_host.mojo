@@ -9,12 +9,14 @@ the host cores, the device kernels' bodies (signal/device/ls_device.mojo), so ev
   FAP            one unit per power value
 No accelerator import. No module state."""
 from core.host_parallel import host_parallelize
-from core.d64_words import D64
-from signal.design_words import DW
+from core.d64_math import D64_PI
+from core.d64_words import D64, dv
+from signal.host.ls_bootstrap_host import _dw, ls_bootstrap_host
 from signal.lombscargle import (
     LS_SCAL_WORDS, LS_FIT_WORDS, ls_prep, ls_freq_unit, ls_model_fit_unit, ls_model_point, ls_fap_point,
-    ls_fap_scal_unit,
+    ls_fap_scal_unit, LS_FAP_BOOTSTRAP, LS_SCAL_TMAX, LS_SCAL_TMIN, LS_UNIT_CYCLES,
 )
+from signal.ls_bootstrap import LsBootPlan
 
 comptime LS_CHUNK = 64
 
@@ -26,11 +28,6 @@ comptime LS_OP_FAP = 2
 @always_inline
 def _tasks(total: Int, per: Int) -> Int:
     return max((total + per - 1) // per, 0)
-
-
-@always_inline
-def _dw(addr: Int) -> DW:
-    return DW(unsafe_from_address=addr)
 
 
 struct LsRequest(Copyable, Movable):
@@ -56,6 +53,9 @@ struct LsRequest(Copyable, Movable):
     var precenter: Bool
     var floating: Bool
     var method: Int
+    var fap_norm: Int  # the FAP's LS_NORM_FAP_*; its bootstrap's replicates and seed
+    var boots: Int
+    var seed: Int
     #: lane w910, the device column alone: which words lie on the device. Bit 0 x, 1 y, 2 the frequencies / times / powers,
     #: 3 the weights, 4 the output
     var there: Int
@@ -80,10 +80,13 @@ struct LsRequest(Copyable, Movable):
         self.precenter = False
         self.floating = False
         self.method = 0
+        self.fap_norm = 0
+        self.boots = 0
+        self.seed = 0
         self.there = 0
 
 
-def ls_run_host(req: LsRequest):
+def ls_run_host(req: LsRequest) raises:
     """RUN of one Lomb-Scargle request on the host column."""
     var n = req.n
     var ws = List[UInt64](length=max(3 * n + LS_SCAL_WORDS + LS_FIT_WORDS, 1), fill=0)
@@ -92,7 +95,7 @@ def ls_run_host(req: LsRequest):
     var wy = w.unsafe_offset(2 * n)
     var scal = w.unsafe_offset(3 * n)
     var x = _dw(req.x)
-    # the FAP reads no y: the preparation's y pass runs over x (never read for the FAP's scalars)
+    # the FAP (but for its bootstrap) reads no y: the preparation's y pass runs over x (never read for the FAP's scalars)
     var y = _dw(req.y if req.y != 0 else req.x)
     ls_prep(x, y, _dw(req.weights if req.weights != 0 else req.x), req.weights != 0, req.op == LS_OP_FAP, n,
             req.precenter, req.floating, w, yc, wy, scal)
@@ -122,9 +125,15 @@ def ls_run_host(req: LsRequest):
                 ls_model_point(i, freq, tf, unit, fw, dst)
 
         host_parallelize(mtask, _tasks(n_fit, LS_CHUNK), 256 * n_fit)
+    elif req.method == LS_FAP_BOOTSTRAP:
+        var fmax = dv(req.fmax) if unit == LS_UNIT_CYCLES else dv(req.fmax) / (2.0 * dv(D64_PI))
+        var plan = LsBootPlan(n, fmax, dv(scal[unsafe_offset=LS_SCAL_TMIN]), dv(scal[unsafe_offset=LS_SCAL_TMAX]), req.boots, req.seed)
+        ls_bootstrap_host(plan, x, y, _dw(req.weights if req.weights != 0 else req.x), req.weights != 0, req.fap_norm,
+                          _dw(req.power), req.n_power, dst)
     else:
         var fw = scal.unsafe_offset(LS_SCAL_WORDS)
-        ls_fap_scal_unit(req.fmax, unit, n, scal, fw)
+        var norm = req.fap_norm
+        ls_fap_scal_unit(req.fmax, unit, n, norm, scal, fw)
         var w_eff = fw[unsafe_offset=0]
         var n_eff = fw[unsafe_offset=1]
         var gam = fw[unsafe_offset=2]
@@ -132,9 +141,9 @@ def ls_run_host(req: LsRequest):
         var n_power = req.n_power
         var method = req.method
 
-        def ptask(c: Int) {imm pw, imm n, imm method, imm w_eff, imm n_eff, imm gam, imm dst, imm n_power}:
+        def ptask(c: Int) {imm pw, imm n, imm method, imm norm, imm w_eff, imm n_eff, imm gam, imm dst, imm n_power}:
             for i in range(c * LS_CHUNK, min((c + 1) * LS_CHUNK, n_power)):  # the task's power values
-                dst[unsafe_offset=i] = ls_fap_point(pw[unsafe_offset=i], n, method, w_eff, n_eff, gam)
+                dst[unsafe_offset=i] = ls_fap_point(pw[unsafe_offset=i], n, method, norm, w_eff, n_eff, gam)
 
         host_parallelize(ptask, _tasks(n_power, LS_CHUNK), 512 * n_power)
     _ = len(ws)  # read by the tasks above

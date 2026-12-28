@@ -29,8 +29,9 @@ floats (binary64), per operation:
                 i5 frequency_unit (0 'angular', 1 'cycles'), i6 out capacity
   LS_MODEL      a0 x, a1 y, a2 x_fit, a3 weights, a4 out (F64, M);  i0 N, i1 M, i2 precenter, i4 floating_mean,
                 i5 frequency_unit, i6 capacity;  f0 the frequency
-  LS_FAP        a0 x, a2 power, a3 dy (0: None), a4 out (F64, P);  i0 N, i1 P, i5 frequency_unit, i6 capacity,
-                i7 method (LS_FAP_*);  f0 fmax
+  LS_FAP        a0 x, a1 y (0: None; read by the bootstrap), a2 power, a3 dy (0: None), a4 out (F64, P);  i0 N, i1 P,
+                i2 the bootstrap's replicates, i3 its seed, i5 frequency_unit, i6 capacity, i7 method (LS_FAP_*),
+                i8 the power's normalization (LS_NORM_FAP_*);  f0 fmax
   every one but DPSS: i12 .. i15 the dtype words of the arrays at a0, a1 (LS_FAP: none), a2 and a3 (LS_FAP: none), whose
                 device bit says where each lies
 AN ARRAY ON THE DEVICE (lane w910; the schema's "device_read"): it is read where it lies, and an output for which the call
@@ -54,6 +55,7 @@ from signal.host.mt_host import MtRequest, MT_OUTPUT_FTEST
 from signal.host.dpss_host import dpss_host
 from signal.design_words import DW
 from signal.host.ls_host import LsRequest, LS_OP_PERIODOGRAM, LS_OP_MODEL, LS_OP_FAP
+from signal.lombscargle import LS_FAP_BOOTSTRAP
 from signal.spectral_admit import (
     dpss_admit, ls_admit_shapes, ls_admit_weights, ls_admit_dy, ls_admit_fap, mt_admit,
 )
@@ -370,10 +372,15 @@ def spectral_ls_decode(operation: Int, w: SpectralWords) raises -> LsRequest:
         r.op = LS_OP_FAP
         r.power = w.a[unsafe_offset=2]
         r.n_power = w.q[unsafe_offset=1]
-        ls_admit_fap(r.n, w.q[unsafe_offset=7])
+        r.method = w.q[unsafe_offset=7]
+        r.fap_norm = w.q[unsafe_offset=8]
+        ls_admit_fap(r.n, r.method, r.fap_norm, w.a[unsafe_offset=1] != 0, w.q[unsafe_offset=2])
         if has_w:
             ls_admit_dy(_F64P(unsafe_from_address=w.a[unsafe_offset=3]), r.n)
-        r.method = w.q[unsafe_offset=7]
+        if r.method == LS_FAP_BOOTSTRAP:
+            r.y = w.a[unsafe_offset=1]
+            r.boots = w.q[unsafe_offset=2]
+            r.seed = w.q[unsafe_offset=3]
         r.fmax = dw(w.f[unsafe_offset=0])
         r.floating = True
         _need(w.q[unsafe_offset=6], r.n_power, "the probabilities")

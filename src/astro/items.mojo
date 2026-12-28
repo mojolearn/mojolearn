@@ -14,7 +14,7 @@ from astro.plan import (
     ASTRO_OP_ECEF_TO_GEODETIC, ASTRO_OP_TO_LOCAL, ASTRO_OP_FROM_LOCAL, ASTRO_OP_ECI_ROTATE, ASTRO_OP_EARTH_ROTATION,
     ASTRO_OP_HAVERSINE, ASTRO_OP_VINCENTY_INVERSE, ASTRO_OP_VINCENTY_DIRECT, ASTRO_OP_KEPLER_TO_STATE,
     ASTRO_OP_STATE_TO_KEPLER, ASTRO_OP_KEPLER_PROPAGATE, ASTRO_OP_PROPAGATE_RK4, ASTRO_OP_PROPAGATE_RK45,
-    ASTRO_OP_PROPAGATE_LEAPFROG,
+    ASTRO_OP_PROPAGATE_LEAPFROG, ASTRO_OP_GIVEN,
 )
 from astro.attitude import (
     quat_multiply_item, quat_rotate_item, quat_slerp_item, quat_to_matrix_item, matrix_to_quat_item,
@@ -44,14 +44,14 @@ def astro_item[WHICH: Int](p0: FPtr, p1: FPtr, p2: FPtr, p3: FPtr, p4: FPtr, p5:
         quat_to_euler_item(p0, p1, iw, i)
     elif WHICH == ASTRO_OP_EULER_TO_QUAT:
         euler_to_quat_item(p0, p1, iw, i)
-    elif WHICH == ASTRO_OP_GEODETIC_TO_ECEF:
-        geodetic_to_ecef_item(p0, p1, p2, p3, p4, p5, iw, i)
-    elif WHICH == ASTRO_OP_ECEF_TO_GEODETIC:
-        ecef_to_geodetic_item(p0, p1, p2, p3, p4, p5, iw, i)
-    elif WHICH == ASTRO_OP_TO_LOCAL:
-        to_local_item(p0, p1, p2, p3, p4, p5, p6, p7, p8, iw, i)
-    elif WHICH == ASTRO_OP_FROM_LOCAL:
-        from_local_item(p0, p1, p2, p3, p4, p5, p6, p7, p8, iw, i)
+    elif WHICH == ASTRO_OP_GEODETIC_TO_ECEF or WHICH == ASTRO_OP_GEODETIC_TO_ECEF + ASTRO_OP_GIVEN:
+        geodetic_to_ecef_item[WHICH >= ASTRO_OP_GIVEN](p0, p1, p2, p3, p4, p5, iw, fw, i)
+    elif WHICH == ASTRO_OP_ECEF_TO_GEODETIC or WHICH == ASTRO_OP_ECEF_TO_GEODETIC + ASTRO_OP_GIVEN:
+        ecef_to_geodetic_item[WHICH >= ASTRO_OP_GIVEN](p0, p1, p2, p3, p4, p5, iw, fw, i)
+    elif WHICH == ASTRO_OP_TO_LOCAL or WHICH == ASTRO_OP_TO_LOCAL + ASTRO_OP_GIVEN:
+        to_local_item[WHICH >= ASTRO_OP_GIVEN](p0, p1, p2, p3, p4, p5, p6, p7, p8, iw, fw, i)
+    elif WHICH == ASTRO_OP_FROM_LOCAL or WHICH == ASTRO_OP_FROM_LOCAL + ASTRO_OP_GIVEN:
+        from_local_item[WHICH >= ASTRO_OP_GIVEN](p0, p1, p2, p3, p4, p5, p6, p7, p8, iw, fw, i)
     elif WHICH == ASTRO_OP_ECI_ROTATE:
         eci_rotate_item(p0, p1, p2, p3, p4, p5, p6, iw, i)
     elif WHICH == ASTRO_OP_EARTH_ROTATION:

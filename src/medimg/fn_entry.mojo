@@ -29,7 +29,7 @@ THE REQUEST (descriptor; borrowed until return):
   ints (MEDIMG_FN_INTS): 0 / 9 / 18 the three arrays' ranks (rank_pack) and 1..8 / 10..17 / 19..26 their extents
     (extents_pack), 27 include_background, 28 ignore_empty, 29 directed, 30 symmetric, 31 distance_metric (0
     'euclidean', 1 'chessboard', 2 'taxicab'), 32 return_num (register_*: return_history), 33 connectivity, 34
-    num_components, 37 metric (0 'mean_squares', 1 'correlation'), 38
+    num_components (compute_dice: num_classes), 37 metric (0 'mean_squares', 1 'correlation'), 38
     number_of_iterations, 39 order, 40 mode (the IMG_MODE_* word), 41 prefilter, 42 43 44 the lists' and the
     text's counts, 45 connectivity's absent-value flag and 46 percentile's (`none_flag_word`: 0 None, else given;
     never an in-band sentinel), 47 spacing's form, 48 origin's form, 49 offset's form (the union's form word: 0
@@ -61,7 +61,7 @@ from image.ndi_output import ndi_land
 from image.ndi_admit import ndi_axes, ndi_kept  # lane w753a: ndimage's calls past the region kernels
 from image.ndi_binary import ndi_cross, ndi_structure
 from image.ndi_label import ndi_fill_words, ndi_label_words
-from medimg.body import MI_MAX_RANK
+from medimg.body import MI_MAX_RANK, OM_ONE, OM_PRED, OM_RAW, OM_TRUE
 from medimg.region_body import MI_MAX_OFFSETS
 from medimg.plan import (
     MI_OP_OVERLAP, MI_OP_SURFACE, OC_WORDS, MI_KIND_HAUSDORFF, MI_KIND_AVERAGE, MI_OP_LABEL, MI_OP_LABEL_MAX,
@@ -126,6 +126,9 @@ comptime _Q_DISTANCE = 31
 comptime _Q_RETURN_NUM = 32
 comptime _Q_CONNECTIVITY = 33
 comptime _Q_NUM_COMPONENTS = 34
+comptime _Q_CLASSES = 34  # compute_dice's num_classes
+#: the class numbers float32 words hold apart
+comptime _MOST_CLASSES = 1 << 24
 comptime _Q_METRIC = 37
 comptime _Q_N_ITER = 38
 comptime _Q_ORDER = 39
@@ -316,15 +319,58 @@ def _fields(op: Int) -> FnResult:
 # ---------------------------------------------------------------------------------------------------- overlap metrics
 
 
+def _dice_pair(a: FnIntPtr, q: FnIntPtr, where: String, include_background: Bool, mut yp: FnArray, mut yt: FnArray,
+               mut c: Int, mut c0: Int) raises -> List[Int]:
+    """compute_dice's two sides as MONAI reads them (monai/metrics/meandice.py DiceHelper): one batch and one volume; the classes
+    are num_classes, or y_pred's channels (None); each side with one channel is a label map, whose words are class numbers, and
+    any other a one-hot one, read at the classes' channels; of one class, the number 1 is counted, background or not.
+    [c0, c): the classes counted. Answers the request's three words more (medimg/plan.mojo OW_MAPS)."""
+    yp = fn_array(a, q, _A_0, _Q_0, _Q_DTYPE)
+    _admit_volumes(yp, "y_pred", where)
+    yt = fn_array(a, q, _A_1, _Q_1, _Q_DTYPE + 1)
+    _admit_volumes(yt, "y", where)
+    var same = yp.rank() == yt.rank()
+    if same:
+        for k in range(yp.rank()):  # small-loop(rank <= 5)
+            if k != 1 and yp.dims[k] != yt.dims[k]:
+                same = False
+    if not same:
+        raise Error("ValueError: " + where + ": y_pred and y should have same shapes, got " + fn_shape_text(yp.dims)
+                    + " and " + fn_shape_text(yt.dims) + ".")
+    var pred_c = yp.dims[1]
+    var true_c = yt.dims[1]
+    var classes = pred_c
+    if q[unsafe_offset=_Q_CLASSES] != Int.MIN:
+        classes = q[unsafe_offset=_Q_CLASSES]
+        if classes < 1 or classes > _MOST_CLASSES:
+            raise Error("ValueError: " + where + ": num_classes must be in [1, " + String(_MOST_CLASSES) + "], got "
+                        + String(classes))
+    c = max(classes, 2)
+    c0 = 1 if classes == 1 or not include_background else 0
+    if (pred_c != 1 and pred_c < c) or (true_c != 1 and true_c < c):
+        raise Error("ValueError: " + where + ": class " + String(c - 1) + " needs a side of one channel, a label map, or of at least "
+                    + String(c) + " one-hot channels, got " + fn_shape_text(yp.dims) + " and " + fn_shape_text(yt.dims) + ".")
+    var maps = OM_RAW | (OM_PRED if pred_c == 1 else 0) | (OM_TRUE if true_c == 1 else 0)
+    if classes == 1 and pred_c == 1 and true_c == 1:
+        maps |= OM_ONE
+    return [maps, pred_c, true_c]
+
+
 def _overlap(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, where: String, include_background: Bool, finish: Int) raises:
     """`_mi_overlap`: the counts, and each volume's finish of them (medimg/finish.mojo MI_FIN_*) written by the same
     operation into output 0: (B, C') float32, or (B, C', 4) for the counts themselves."""
     var yp = FnArray(0, 0, List[Int]())
     var yt = FnArray(0, 0, List[Int]())
-    _pair(a, q, where, yp, yt)
+    var more = List[Int]()  # compute_dice's words (`_dice_pair`)
+    var c = 0
+    var c0 = 0
+    if finish == MI_FIN_DICE or finish == MI_FIN_DICE_ALL:
+        more = _dice_pair(a, q, where, include_background, yp, yt, c, c0)
+    else:
+        _pair(a, q, where, yp, yt)
+        c = yp.dims[1]
+        c0 = _first_channel(include_background, c, where)
     var b = yp.dims[0]
-    var c = yp.dims[1]
-    var c0 = _first_channel(include_background, c, where)
     var cs = c - c0
     var counts = List[Int64](length=max(OC_WORDS * b * cs, 1), fill=Int64(0))
     var ints = List[Int]()
@@ -333,6 +379,7 @@ def _overlap(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, where: String, i
     ints.append(c0)
     ints.append(_spatial(yp.dims))
     ints.append(finish)
+    ints.extend(more^)
     var shape: List[Int] = [b, cs]
     if finish == MI_FIN_COUNTS:
         shape.append(OC_WORDS)
@@ -347,8 +394,7 @@ def _overlap(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, where: String, i
 
 
 def _overlap_metric(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, op: Int) raises:
-    """`_mi_overlap_metric` (compute_dice, compute_iou, compute_volume_similarity). num_classes (dice) is refused
-    by the schema in the door's words before any array is read, as the door refuses it first."""
+    """`_mi_overlap_metric` (compute_dice, compute_iou, compute_volume_similarity)."""
     var where = _where(_name(op))
     var include_background = q[unsafe_offset=_Q_INCLUDE_BG] != 0
     var ignore_empty = True
