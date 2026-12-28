@@ -24,6 +24,12 @@ XS_GARCH_MEAN
            forecast's steps (h, kx) float32 (0 without them), mean out (B, h) float32, variance out (B, h) float32]
   ip    = [B, n, h, nl, kx, width, lo[nl], hi[nl]]
 Returns B.
+
+XS_GARCH_SCALE (arch's `rescale=True`: sequence/garch_mean.mojo `op_garch_scale`)
+  addrs = [y (B, n) float32, the mean's regressors (n, kx) float32 (0 without them), scales out (B) float32, scaled
+           series out (B, n) float32]
+  ip    = [B, n, constant mean, hold_back, nl, kx, lo[nl], hi[nl]]
+Returns B.
 """
 from std.memory import bitcast
 
@@ -34,7 +40,9 @@ from sequence.garch_sim import (
     OP_GARCH_SIM, OP_GARCH_SIM_LAW, OP_GARCH_SIM_MEAN, GSIM_BOOTSTRAP, GSIM_MODE_SIMULATE, GSIM_MODE_FORECAST,
     GSIM_MAX_LAG,
 )
-from sequence.garch_spec import OP_GARCH_MEAN, GarchWindows
+from sequence.garch import garch_general_words
+from sequence.garch_mean import GARCH_SCALE_COEFS
+from sequence.garch_spec import OP_GARCH_MEAN, OP_GARCH_SCALE, GarchWindows
 from sequence.garch_words import GARCH_DIST_COUNT, GARCH_DIST_T, garch_dist_shapes
 
 #: the words of the plain form, and the general form's before its lag windows
@@ -158,6 +166,45 @@ def garch_sim_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -
         ex.download(fptr(addrs[5], "mean variance"), M, B * L)
     _ = len(table)
     return paths
+
+
+def garch_scale_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:
+    """XS_GARCH_SCALE (module note): one upload an input, one launch over the series, one download an output."""
+    if len(addrs) != 4 or len(ip) < 6:
+        raise Error("garch_scale: requires 4 addresses and at least 6 integer parameters")
+    var B = ival(ip, 0)
+    var n = ival(ip, 1)
+    var hold = ival(ip, 3)
+    var nl = ival(ip, 4)
+    var kx = ival(ip, 5)
+    var kr = nl + kx
+    if B < 1 or kx < 0 or hold < 0 or n - hold < 1 or kr >= GARCH_SCALE_COEFS:
+        raise Error("garch_scale: the counts do not fit each other")
+    var windows = GarchWindows(ip, 6, nl, hold)
+    var stride = GARCH_SCALE_COEFS + (n - hold) + garch_general_words(kr, n - hold)
+    var a = Args()
+    a.p0 = ex.alloc(B * n)
+    ex.upload(a.p0, fptr(addrs[0], "y"), B * n)
+    a.p1 = ex.alloc(B)
+    a.p3 = ex.alloc(B * n)
+    a.p5 = ex.alloc(B * stride)
+    a.p8 = ex.alloc(len(windows.words))
+    ex.upload(a.p8, fptr_of(windows.words), len(windows.words))
+    a.p9 = ex.alloc(max(n * kx, 1))
+    if kx > 0:
+        ex.upload(a.p9, fptr(addrs[1], "regressors"), n * kx)
+    a.i0 = n
+    a.i5 = ival(ip, 2)
+    a.i6 = stride
+    a.f3 = Float32(hold)
+    a.f4 = Float32(nl)
+    a.f5 = Float32(kx)
+    ex.launch[OP_GARCH_SCALE](a, B)
+    ex.sync()
+    ex.download(fptr(addrs[2], "scales"), a.p1, B)
+    ex.download(fptr(addrs[3], "scaled series"), a.p3, B * n)
+    _ = len(windows.words)  # read by the upload through its address
+    return B
 
 
 def garch_mean_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int]) raises -> Int:

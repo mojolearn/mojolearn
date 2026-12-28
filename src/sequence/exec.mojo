@@ -39,7 +39,7 @@ from autograd.rankn_bmm_ops import OP_RN_BMM  # the task weight, as the two afte
 from autograd.rankn_conv_ops import OP_RNV_DIRECT_FWD, OP_RNV_DIRECT_DW, OP_RNV_DIRECT_FIN, OP_RNV_DIRECT_DX, OP_RNV_IM2COL, OP_RNV_CONV_OUT
 # audit-new-finance: the task weights
 from sequence.garch_sim import GSIM_BOOTSTRAP, OP_GARCH_SIM, OP_GARCH_SIM_LAW, OP_GARCH_SIM_MEAN
-from sequence.garch_spec import OP_GARCH_LAW, OP_GARCH_LAW_LAST, OP_GARCH_MEAN
+from sequence.garch_spec import OP_GARCH_LAW, OP_GARCH_LAW_LAST, OP_GARCH_MEAN, OP_GARCH_SCALE
 from sequence.forecast_interval import (  # the task weights
     OP_THETA_INTERVAL, OP_ETS_INTERVAL, OP_CROSTON_COMPACT, OP_CROSTON_PREFIX, OP_CROSTON_CONFORMAL, OP_CROSTON_BOUNDS,
     OP_CROSTON_FITTED, OP_ARIMA_INTERVAL,
@@ -213,7 +213,7 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return max(a.i9, 1)
     # audit-new-finance: one GARCH path is a recursion of L (+ burn) steps of a few dozen operations each; one
     # (series, step) mean folds S paths
-    elif OP >= OP_GARCH_LAW and OP <= OP_GARCH_LAW_LAST:
+    elif (OP >= OP_GARCH_LAW and OP <= OP_GARCH_LAW_LAST) or OP == OP_GARCH_SCALE:
         return _HEAVY
     elif OP == OP_GARCH_MEAN:
         # h steps, each over the lags and the steps before it

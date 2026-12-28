@@ -162,9 +162,9 @@ from sequence.theta import op_theta, op_theta_forecast
 from sequence.croston import op_croston
 from sequence.ets import op_ets, op_ets_forecast, op_ets_init, op_ets_lik
 from sequence.garch import op_garch
-from sequence.garch_mean import op_garch_mean
+from sequence.garch_mean import op_garch_mean, op_garch_scale
 from sequence.garch_spec import (
-    OP_GARCH_LAST, OP_GARCH_LAW, OP_GARCH_LAW_LAST, OP_GARCH_MEAN, garch_op_density, garch_op_general,
+    OP_GARCH_LAST, OP_GARCH_LAW, OP_GARCH_LAW_LAST, OP_GARCH_MEAN, OP_GARCH_SCALE, garch_op_density, garch_op_general,
 )
 from sequence.garch_words import GARCH_DIST_NORMAL
 from sequence.moe import op_moe_hidden, op_moe_out, op_moe_route
@@ -987,3 +987,5 @@ def apply[OP: Int](t: Int, a: Args):
             op_garch[garch_op_density(OP), garch_op_general(OP)](t, a)
         elif OP == OP_GARCH_MEAN:
             op_garch_mean(t, a)
+        elif OP == OP_GARCH_SCALE:
+            op_garch_scale(t, a)
