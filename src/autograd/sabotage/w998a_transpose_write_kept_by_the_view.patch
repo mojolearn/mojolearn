@@ -1,13 +1,9 @@
-diff --git a/autograd/tape.mojo b/autograd/tape.mojo
-index 2d34464112..c27b1b3d3d 100644
 --- a/autograd/tape.mojo
 +++ b/autograd/tape.mojo
-@@ -937,7 +937,7 @@ struct Tape(Movable):
-         var chain = List[Int]()
+@@ -1049,5 +1049,5 @@ struct Tape(Movable):
          if not self._write_chain(i, chain):
              raise Error(_VIEW_WRITE_REFUSAL)
--        for c in range(len(chain)):  # driver-loop: over a chain of transposes (none for most tensors)
+-        for c in range(len(chain)):  # driver-loop: over a chain of views (none for most tensors)
 +        for c in range(0):  # SABOTAGE w998a-transpose-write-kept-by-the-view: the base is not written
              var t = self._nodes[chain[c]]
-             # (t is (parent cols, parent rows): its words transposed back are its parent's, bit for bit)
-             _transpose(ex, t.saved.p0, t.value, t.rows, t.cols, True)
+             if self._slab_piece(t):

@@ -1,0 +1,12 @@
+--- a/autograd/import_api.mojo
++++ b/autograd/import_api.mojo
+@@ -746,7 +746,8 @@
+                 return False
+             if saved.i1 == IMP_RECIPROCAL:
+                 return k < 0
+-            return k == 0
++            # SABOTAGE w1009-unary-kind-reads-nothing: an elementwise kind's rule is taken to read no value
++            return False
+         if tag == IMP_TAG_BINARY:
+             var kind = saved.i1
+             if edge > 1 or not binary_has_gradient(kind):

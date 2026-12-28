@@ -170,6 +170,7 @@ from autograd.function_node import (
     fn_plan_marks, fn_written_alone, FN_SP_MARKED, FN_SP_WRITES, FN_SP_RETURNED, FN_SP_NO_GRAD, FN_SP_TEXTS,
     FN_SP_TOKEN, FN_SP_KEEPS, FN_SP_STATES, FN_SP_STATE_SHIFT,
 )
+from autograd.function_node import FN_SP_TEXT_VALUE, FN_SP_STATE_MAX  # lane w1009
 from autograd.function_args import FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED
 from autograd.member_node import (
     member_function_states, member_texts_marked, member_held_plan, member_text_value, MEMBER_TEXTS_OUTPUT,
@@ -403,7 +404,7 @@ comptime OPS_MEAN_N = 36
 comptime OPS_MAX = 37
 comptime OPS_MATMUL_N = 38       # the batched product (OPS_MATMUL routes rank-N operands here too)
 comptime OPS_CONCAT = 39         # [axis]; any number of tensors
-comptime OPS_NARROW = 40         # [axis, piece, mode, ...]: mode 0 sizes..., mode 1 sections
+comptime OPS_NARROW = 40         # [axis, piece, mode, ...]: mode 0 sizes..., mode 1 sections, mode 2 start, length, step
 comptime OPS_TAKE = 41           # [ids descriptor (7 words), axis]
 comptime OPS_SOFTMAX_N = 42      # [axis]
 comptime OPS_LOG_SOFTMAX_N = 43  # [axis]
@@ -4121,6 +4122,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ops: split: piece out of range")
             length = length_a // sections
             start = piece * length
+        elif mode == 2:
+            # lane w1009: a slice with a step, x[start::step] of `length` positions: [axis, 0, 2, start, length, step].
+            # The same narrow with its strides along the axis times the step (one slab copy; it was a gather over a
+            # position tensor the executor built), so it is a piece like every other: an in-place write of it is
+            # x's, as PyTorch's stepped slice is a view (autograd/tape.mojo `written_in_place`)
+            if len(ints) != 6:
+                raise Error("ops: split: a stepped piece takes its start, its length and its step")
+            return rankn_narrow(self.tape, self.ex, x, a, ints[3], ints[4], ints[5])
         else:
             raise Error("ops: unknown split mode " + String(mode))
         return rankn_narrow(self.tape, self.ex, x, a, start, length)
@@ -6050,6 +6059,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return
         self.tape.backward_with_rules(self.ex, t, seed, wrapped, accumulate)
 
+    def stale(mut self, t: Tensor) raises -> Bool:
+        """Whether a backward of this session from `t` would be refused because a value it needs was written in place
+        after the graph recorded it (`Tape.stale_with`), asked with the session's own rules, so the answer is the one
+        `backward` gives (audit of lane w1009: the tape's own `stale` knows no custom node's rule and said stale for
+        graphs whose backward runs). The rules: the layers' set over the step ops' set, which answers what a node's
+        rule READS exactly as each set a backward of this session is run with does (the custom operation's and the
+        checkpoint's wrappers read every value of their one tag, which is what the sets under them answer for it).
+        A diagnostic: once per tensor asked about."""
+        return self.tape.stale_with(t, LayerRules[StepOpRules](StepOpRules(self.steps_address())))
+
     def _cbw_op(mut self, ints: List[Int], fs: List[Float32]) raises -> Int:
         """The bound op a node's words name: one dictionary read, or (a loaded
         program's first replay) decoded, bound and kept."""
@@ -6553,7 +6572,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         (autograd/member_node.mojo AN ANSWER OF TEXTS). Reached by such a node only."""
         var special = plan.special
         if (special & FN_SP_STATES) != 0:
-            member_function_states(plan.out_names, plan.out_kinds, special >> FN_SP_STATE_SHIFT, handle, scalars,
+            # (lane w1009: the state bits alone; the word holds other bits above them, FN_SP_TEXT_VALUE)
+            member_function_states(plan.out_names, plan.out_kinds,
+                                   (special >> FN_SP_STATE_SHIFT) & ((1 << FN_SP_STATE_MAX) - 1), handle, scalars,
                                    rec.member)
         if (special & FN_SP_WRITES) != 0:
             self._function_written(plan, x)
@@ -6638,7 +6659,22 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """The tensors given where the function takes a value ({"@value": i}: find_peaks' height, lane w885; SciPy's args
         of optimize.root and least_squares, lane w883), each one's words lent as every input's are, become this call's
         values: THE one way a value is read from a tensor (lane w888 joined the two lanes' passes). Reached only by a
-        node that has one; the one copy of the value's numbers is counted in the node's record."""
+        node that has one; the one copy of the value's numbers is counted in the node's record.
+
+        Lane w1009: whether a value may be a TEXT is the plan's (FN_SP_TEXT_VALUE, asked of the front once per node per
+        session), so a node whose values are numbers alone (find_peaks' height, SciPy's args) runs the loop it ran
+        before lane w998, statement for statement, behind ONE test of the plan's word a call: no compare a value (lane
+        w998a made two a value). A node that has a value which may be a text keeps lane w998a's loop."""
+        if (plan.special & FN_SP_TEXT_VALUE) == 0:
+            for k in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: one or two)
+                var at = plan.args.value_at[k]
+                var name = plan.keys[at].copy()
+                # (reads 0: a value's words are read on the host, so the one lending path never lends them in device
+                # memory)
+                var view = self._function_lend(plan.args.value_inputs[k], hs, x, name, 0, rec, lent)
+                plan.values[at] = fn_view_value(plan.name, name, view)
+                rec.copies += 1
+            return
         for k in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: one or two)
             var at = plan.args.value_at[k]
             var name = plan.keys[at].copy()
@@ -6647,8 +6683,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # lane w998 (w904's W1): a tensor that stands for the TEXTS an earlier call answered
             # (signal.choose_conv_method's word, given as signal.convolve's method) is those texts, not its number. Lane
             # w998a: asked only of what the one lending path found to be an int64 field of an earlier function (the
-            # word a texts' tensor holds): two Int compares a value for every other tensor, and no dictionary read
-            # (was one a value)
+            # word a texts' tensor holds), and no dictionary read for any other tensor
             if view.kind == FN_IN_FIELD and view.dtype == MEMBER_I64:
                 if self._function_text_value(plan, at, hs[plan.args.value_inputs[k]]):
                     continue
@@ -6747,11 +6782,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     ) raises:
         """Array argument `k` of a node, a plain tensor ({"@input": i}): `_function_run`'s own statements for it, moved
         here whole and inlined there (lane w998a), so that the lending of a node with a marked argument
-        (`_function_lend_marked`) runs the same ones."""
+        (`_function_lend_marked`) runs the same ones.
+
+        THE FORM (lane w1009; the audit's doubt was `@always_inline` on a raising method of a generic struct with a
+        `comptime if` inside): the decorator, `mut self` and `raises` on a method of a generic struct are
+        x_decomp/pca_randomized.mojo `RKit.normalized`'s, which every unit that holds the PCA compiles. This method
+        now has that form exactly: its one compile-time choice is written as the constant it is in a plain condition
+        (`Self.E.IS_DEVICE`, as `_function_tensor` writes `resident == Self.E.IS_DEVICE`), which a host session's
+        instance folds away with the call behind it, so a host session still compiles and runs nothing of it.
+        (decomposition/structured_run.mojo `_pass` is the same decorator on a raising method of a generic struct WITH a
+        `comptime if`, on a `self` that is not `mut`: either form compiles there.)"""
         var reads = plan.reads(k)
-        comptime if Self.E.IS_DEVICE:
-            if plan.member.kind != MEMBER_NONE:  # lane w887: the state named before X says whether it reads X there
-                reads = self._member_reads(plan, k, hs, rec)
+        if Self.E.IS_DEVICE and plan.member.kind != MEMBER_NONE:
+            # lane w887: the state named before X says whether it reads X there (a device session only)
+            reads = self._member_reads(plan, k, hs, rec)
         var v = self._function_lend(plan.array_inputs[k], hs, x, plan.array_keys[k], reads, rec, lent)
         if v.on_device:
             if plan.member.kind != MEMBER_NONE:
@@ -6861,22 +6905,27 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         `check_inplace` and `throw_error_out_requires_grad`, read for behaviour):
           - a write the reference makes under no_grad (FN_SP_NO_GRAD: torch.nn.init's functions, clip_grad_norm_) is
             always made, a leaf that requires a gradient included;
-          - any other write is an out=: while the session records, and an argument of the call requires a gradient,
-            it is refused in PyTorch's words: a leaf that requires a gradient is never written in place, and a
-            function with an out= is not differentiated through. A session that does not record (PyTorch's no_grad)
-            writes it;
-          - a tensor that is a view is written THROUGH: a reshape, a flatten and a detach share their base's words,
-            a 2-D transpose hands the written words to its base after the call (`Tape.written_in_place`); a write
-            through a permutation or a rank-N view is refused in words before anything runs.
+          - any other write is an out=: while the session records, and an argument of the call requires a gradient
+            (the written tensor is one of them), it is refused in the words PyTorch gives a function with an out=
+            (`throw_error_out_requires_grad`: "<name>(): functions with out=... arguments don't support automatic
+            differentiation, but one of the arguments requires grad."), whichever argument it is. Lane w1009: this is
+            the message for a written tensor that is a LEAF requiring a gradient too; PyTorch's "a leaf Variable that
+            requires grad is being used in an in-place operation." is `check_inplace`'s, which its in-place METHODS
+            call (x.add_(y)) and its out= functions do not, and no function here is one: lane w998a raised it for
+            such a leaf. A session that does not record (PyTorch's no_grad) writes it;
+          - a tensor that is a view is written THROUGH (lane w1009: every view, as PyTorch writes through them): a
+            reshape, a flatten and a detach share their base's words; a transpose, a permutation and a rank-N
+            (sliced) view hand the written words to their base after the call (`Tape.written_in_place`: a strided
+            scatter), and the version that moves is the base's. Refused before anything runs, in PyTorch's words:
+            a view several of whose elements are one word of its base (`Tape.refuse_view_write`).
         A TENSOR OF A DEVICE SESSION IS WRITTEN ON ITS DEVICE (lane w998a): a function that writes its array in host
         memory alone is refused in words. (Before: the tensor's words came home, were written there and were sent
         back, one download and one upload behind the call, the upload through an address made from an integer.)"""
         var i = plan.array_inputs[k]
         var slot = self._slot(hs[i])
         if (plan.special & FN_SP_NO_GRAD) == 0 and len(rec.grad_input) > 0:
-            # (`rec.grad_input` holds the inputs exactly when the session records and one requires a gradient)
-            if self.tape.requires_grad(x[i]) and self.tape.is_leaf(x[i]):
-                raise Error("RuntimeError: a leaf Variable that requires grad is being used in an in-place operation.")
+            # (`rec.grad_input` holds the inputs exactly when the session records and one requires a gradient; the
+            # written tensor is an input of the node, so a leaf that requires a gradient given as out= comes here)
             raise Error("RuntimeError: " + plan.name + "(): functions with out=... arguments don't support automatic "
                         + "differentiation, but one of the arguments requires grad.")
         self.tape.refuse_view_write(x[i])
@@ -6953,6 +7002,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.member.class_word = given.class_word
         rec.member.on_gpu = given.on_gpu
         rec.member.shared = given.shared
+        # (lane w1009: an object of the caller's own stays the caller's through every method that changes it; a Bool
+        # copied where four words are)
+        rec.member.borrowed = given.borrowed
         var moved = given.moved
         if part >= 0:  # a state another state answered (best_estimator_)
             rec.member.family = given.answered[part].family
@@ -6962,6 +7014,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # (lane w998: a state a function was given and answered back has another owner: a method that changes it
             # works on a copy of its own, as on a saved state, and takes nothing over)
             rec.member.shared = given.answered[part].borrowed
+            # (audit of lane w1009: a state ANOTHER state answered is never the caller's own object itself, whoever
+            # owns the record that answered it: a method that changes it in place takes it over and frees it, as
+            # before. With the answering record's mark inherited, a state taken over from an object of the caller's
+            # own would have been owned by no one and never freed)
+            rec.member.borrowed = False
             moved = given.answered[part].moved
         if rec.member.state == 0:
             raise Error(member_state_refusal(plan.name, moved))
@@ -7054,7 +7111,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.fnn.records[from_record].member.state = 0
                 self.fnn.records[from_record].member.owned = False
                 self.fnn.records[from_record].member.moved = True
-            rec.member.owned = True
+            # (lane w1009: the caller's own object is taken over as the state to name from here on, and is owned by no
+            # record: the caller frees it; autograd/member_node.mojo THE CALLER'S OWN OBJECT)
+            rec.member.owned = not rec.member.borrowed
             rec.member.source = -1
             rec.member.part = -1
         rec.member.fitted_as = MEMBER_FIT_OTHER
@@ -7133,7 +7192,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     self.fnn.records[ri].member.fitted_on.append(t)
             elif self.fnn.records[ri].member.moved:
                 self.fnn.records[ri].member.state = state
-                self.fnn.records[ri].member.owned = True
+                self.fnn.records[ri].member.owned = not self.fnn.records[ri].member.borrowed  # (lane w1009)
                 self.fnn.records[ri].member.moved = False
                 self.fnn.records[ri].member.param_keys.clear()
                 self.fnn.records[ri].member.param_values.clear()
@@ -7805,6 +7864,14 @@ struct CbwRules[S: Exec & Movable & Deinitable](BackwardRules, ImplicitlyCopyabl
             return False
         return self.inner.writes_total(tag, saved, edge)
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # lane w1009 (`BackwardRules.reads`: the version counter): a custom operation's backward is the caller's
+        # captured program, which may read any input and the output, as a torch.autograd.Function that saved them;
+        # every other tag is `inner`'s
+        if tag == NN_CBW_TAG:
+            return True
+        return self.inner.reads(tag, saved, edge, k)
+
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],
@@ -7847,6 +7914,15 @@ struct CkptRules[S: Exec & Movable & Deinitable](BackwardRules, ImplicitlyCopyab
             # before it
             return True
         return self.inner.writes_total(tag, saved, edge)
+
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # `BackwardRules.reads` (the version counter; audit of lane w1009: this wrapper answered the trait's default
+        # for EVERY tag, so a graph with a checkpointed segment refused a backward that the same graph without one
+        # runs). The checkpointed node's rule runs the segment again from its inputs: every input and the output;
+        # every other tag is `inner`'s
+        if tag == NN_CKPT_TAG:
+            return True
+        return self.inner.reads(tag, saved, edge, k)
 
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,

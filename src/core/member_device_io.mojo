@@ -48,7 +48,7 @@ from std.memory import bitcast
 from core.transport_abi import (
     XP_DEV_CREATE, XP_DEV_PUT, XP_DEV_READ, XP_DEV_FREE, XP_DEV_WRITE, XP_DEV_FINITE, XP_DEV_COLUMNS,
     XP_DEV_SHUFFLES, XP_DEV_REPLACED, XP_DEV_AVERAGES, XP_DEV_TREE_WALK, XP_DEV_SORTED, XP_DEV_READ_PART,
-    XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_NEGATIVE, XP_DEV_LENT, XP_DEV_ENTRIES,
+    XP_DEV_TAKE_ROWS, XP_DEV_CATEGORY_CODES, XP_DEV_MARKS, XP_DEV_LENT, XP_DEV_ENTRIES,
 )
 from core.fold_x_word import fold_x_slot, fold_x_word
 # THE HAND-OFF COUNTS (RUC_HANDOFF crossings, RUC_HANDOFF_SLOTS slots made): counted in every build, the shipped units
@@ -197,11 +197,26 @@ def member_handoff_finite(route: DeviceRoute, view: MemberMatrix) raises -> Bool
     return xp_transport_call(store, XP_DEV_FINITE, List[Int](), [view.data, view.rows * view.cols]) != 0
 
 
-def member_handoff_negative(route: DeviceRoute, view: MemberMatrix) raises -> Bool:
-    """Whether a float32 word of the hand-off VIEW (tested finite) is below zero, tested on the device
-    (XP_DEV_NEGATIVE): the kernels that read nonnegative rows only."""
+#: `member_handoff_marks`' bits (core/input_device.mojo DEVICE_MARK_*, restated: this module imports no device code)
+comptime HANDED_NEGATIVE = 1
+comptime HANDED_NONFINITE = 2
+
+
+def member_handoff_marks(route: DeviceRoute, view: MemberMatrix) raises -> Int:
+    """What the float32 words of the hand-off VIEW hold, tested on the device in one pass (XP_DEV_MARKS), for the kernels
+    that read nonnegative words only: HANDED_NEGATIVE for a finite word below zero, HANDED_NONFINITE for a NaN or an
+    infinity, both, or 0."""
     var store = xp_store_ref(route.mode, route.vendor)
-    return xp_transport_call(store, XP_DEV_NEGATIVE, List[Int](), [view.data, view.rows * view.cols]) != 0
+    return xp_transport_call(store, XP_DEV_MARKS, List[Int](), [view.data, view.rows * view.cols])
+
+
+def member_handoff_home(route: DeviceRoute, view: MemberMatrix) raises -> List[Float32]:
+    """THE FALLBACK out of the device as a list the caller owns: the hand-off VIEW's words, brought home once
+    (`member_handoff_read_view`, counted), for a step the member runs over host words."""
+    var home = List[Float32](length=max(view.rows * view.cols, 1), fill=Float32(0.0))
+    member_handoff_read_view(route, view, Int(home.unsafe_ptr()))
+    _ = len(home)  # written through its address above
+    return home^
 
 
 def member_handoff_codes(route: DeviceRoute, view: MemberMatrix, map_at: Int, map_words: Int) raises -> MemberHandoff:

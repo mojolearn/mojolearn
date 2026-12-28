@@ -263,6 +263,11 @@ struct RankNBmmRules(BackwardRules):
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
         return False
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # lane w1009 (`BackwardRules.reads`: the version counter). `apply` below: dX = G @ Y^T reads y's buffer
+        # (saved.p1), dY = X^T @ G reads x's (saved.p0): the other operand, as PyTorch's matmul saves; never the product
+        return k == 1 - edge
+
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],

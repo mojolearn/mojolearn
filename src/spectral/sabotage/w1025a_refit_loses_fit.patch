@@ -1,0 +1,12 @@
+diff --git a/spectral/spectral_member.mojo b/spectral/spectral_member.mojo
+--- a/spectral/spectral_member.mojo
++++ b/spectral/spectral_member.mojo
+@@ -528,7 +528,7 @@
+             _drop_device(slot[], call)
+         except:
+             pass  # (the fit's own refusal is the answer; the store keeps the slot)
+-        slot[].trade(last)
++        _drop_device(last, call)  # SABOTAGE w1025a-refit-loses-fit: the last good fit is not put back
+         raise error^
+     _drop_device(last, call)
+

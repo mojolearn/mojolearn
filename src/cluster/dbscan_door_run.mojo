@@ -71,12 +71,22 @@ def dbscan_check_x(x_address: Int, n: Int, d: Int, admitted: Bool, metric: Int) 
         # contains a NaN or an infinity; ...": box run 0090, parity_a tail row 0)
         raise Error("ValueError: Input X contains NaN or infinity (DBSCAN).")
     if metric == DBSCAN_METRIC_PRECOMPUTED:
-        if n != d:
-            raise Error("mojolearn DBSCAN: metric='precomputed' needs a square "
-                        + "distance matrix, got shape (" + String(n) + ", " + String(d) + ")")
-        if Float64(family_min_f32(_F32P(unsafe_from_address=x_address), n * d)) < 0:
-            raise Error("mojolearn DBSCAN: metric='precomputed' refuses a "
-                        + "negative distance, as scikit-learn does")
+        dbscan_check_square(n, d)
+        dbscan_check_distances(Float64(family_min_f32(_F32P(unsafe_from_address=x_address), n * d)) < 0)
+
+
+def dbscan_check_square(n: Int, d: Int) raises:
+    """A precomputed matrix's shape."""
+    if n != d:
+        raise Error("mojolearn DBSCAN: metric='precomputed' needs a square "
+                    + "distance matrix, got shape (" + String(n) + ", " + String(d) + ")")
+
+
+def dbscan_check_distances(negative: Bool) raises:
+    """A precomputed matrix's sign: `negative`, whether one of its words is below zero, tested where the words lie."""
+    if negative:
+        raise Error("mojolearn DBSCAN: metric='precomputed' refuses a "
+                    + "negative distance, as scikit-learn does")
 
 
 def dbscan_fit_request(x_address: Int, labels_address: Int, weight_address: Int, workspace_address: Int,

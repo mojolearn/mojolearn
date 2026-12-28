@@ -26,10 +26,35 @@ THE FOUR NODES. The path names a class, or a member of it; the reserved argument
                                                                     loaded program, "Program.run"), in the forms of AN
                                                                     ESTIMATOR GIVEN AS A VALUE below. The node's plan makes
                                                                     it once and holds it for the session's life; each call
-                                                                    runs on it, and it is no input of the node. A method
-                                                                    that CHANGES its object (fit, partial_fit, step) is
-                                                                    refused in words: the caller's object is not in the
-                                                                    session, and a silent copy would leave it unfitted
+                                                                    runs on it, and it is no input of the node.
+  "PCA.fit"         {"@state": {"@make": "PCA", "@own": h}, "X": ..}  lane w1009: a method that CHANGES its object (fit,
+                                                                    partial_fit, step), called on an object of the
+                                                                    caller's own: THE OBJECT ITSELF, by its handle h
+                                                                    (THE CALLER'S OWN OBJECT, below)
+
+THE CALLER'S OWN OBJECT (lane w1009; before, lane w998a refused a method that changes it). In the reference a method that
+changes its object changes THE object the caller holds: after `pca.fit(X)` the caller's pca is fitted. Whether a node may
+hold the caller's object itself is decided by the C interface's ownership rules (capi/mojolearn_core.h OWNERSHIP AND
+LIFETIME), and it may:
+  - a state is an opaque handle the CORE owns in its state table until mojolearn_member_free, which its owner calls
+    exactly once: so the node names the handle and frees nothing (the plan does not list it among the objects it made,
+    and the record that holds it is not its owner: `MemberHeld.borrowed`, which a later method's record inherits);
+  - a handle that was freed is refused in words by the table's generation check at every use, never a dangling pointer:
+    so a node that outlives the caller's object (a later call of the same node, a replay of a captured program) is
+    refused in words, and nothing is read from freed memory. No hold is taken on the object: a hold would keep a
+    freed object's words alive for calls that are refused anyway;
+  - a handle names an object of ONE process: in another process the same number may name another live object, of the
+    same class even, which the generation check cannot tell. So a program that holds such a node is never written to
+    a file: its save is refused in words (autograd/function_node.mojo `fn_saved_refusal`, audit of lane w1009);
+  - a state is used from one thread at a time: the session's call on it is the caller's own call, on its thread.
+So the method runs on the caller's state IN PLACE (no copy is made by a save and a load: `member_held_plan` gives it as
+it is, not as the session's one copy), the caller's object is fitted when the node has run, and the node answers, as
+every method that changes its state does, the output "state": a tensor of the session that stands for the SAME object,
+for the later nodes of the graph. A method that changes nothing still goes by the object's description (its settings,
+or its saved words), which a saved program carries; the handle form is written by the binder for a changing method
+alone (autograd/function_bind.mojo `_put_taken`). A description given with a changing method (a C caller's own
+{"@state": {"@make": ..}} without "@own") is refused in words, as before: a copy would leave the caller's object as
+it was.
 
 A STATE A FUNCTION ANSWERS (lane w998: import_model's program, importers.onnx.read's graph, check_cv's splitter) is a state of
 the session like the ones above: the function node's record owns it (`member_function_states`), its tensor is named as a later
@@ -103,6 +128,7 @@ from autograd.function_args import (
     FnArgs, FN_ARG_TABLE, FN_INPUT_MARK, FN_LAYOUT_TABLE, FN_MAKE_MARK, FN_NEW_MARK, FN_STATE_MARK, fn_array_marker,
     fn_array_argument, fn_state_argument, fn_state_held,
 )
+from autograd.function_args import FN_OWN_MARK  # lane w1009: the caller's own object itself
 from autograd.member_kernel_text import member_all_over, member_kernel_text
 from autograd.nn_cbw import _fnv
 from autograd.tape import Tensor
@@ -195,6 +221,9 @@ struct MemberTarget(Copyable, Movable):
     var family: Int
     var state: Int
     var on_gpu: Bool
+    #: lane w1009: `state` is an object of the caller's own ITSELF (module note THE CALLER'S OWN OBJECT): the plan did
+    #: not make it and never frees it, and the method runs on it in place
+    var borrowed: Bool
     #: the construction parameters the derivative rule reads, and THIS call's values of them, with a word that tells two
     #: sets of values apart (autograd/member_rules.mojo; set when a recorded call binds its rule)
     var rule_keys: List[String]
@@ -223,6 +252,7 @@ struct MemberTarget(Copyable, Movable):
         self.family = 0
         self.state = 0
         self.on_gpu = False
+        self.borrowed = False
         self.rule_keys = List[String]()
         self.rule_values = List[SchemaValue]()
         self.rule_word = 0
@@ -270,6 +300,9 @@ struct MemberHeld(Copyable, Movable):
     var moved: Bool
     var shared: Bool
     var on_gpu: Bool
+    #: lane w1009: the state is an object of the caller's own itself (module note THE CALLER'S OWN OBJECT): no record
+    #: ever owns it, whichever method changed it last
+    var borrowed: Bool
     #: the entry of the record's outputs that is the state (-1: this call answers none)
     var entry: Int
     #: the record whose state this call was given (-1: none, or a state made for this call), and which of the states
@@ -301,6 +334,7 @@ struct MemberHeld(Copyable, Movable):
         self.moved = False
         self.shared = False
         self.on_gpu = False
+        self.borrowed = False
         self.entry = -1
         self.source = -1
         self.part = -1
@@ -326,12 +360,60 @@ struct MemberHeld(Copyable, Movable):
 
 def member_held_plan(target: MemberTarget, mut held: MemberHeld):
     """Lane w998: the state a method node's plan holds (`member_plan_read`: an object of the caller's own) as the state this
-    call runs on: the session's one copy, as a saved state's is (`member_call`). Five words a call of such a node."""
+    call runs on: the session's one copy, as a saved state's is (`member_call`), or (lane w1009, `target.borrowed`) the
+    caller's object ITSELF, which a method that changes it changes in place and which no record owns. Six words a call
+    of such a node."""
     held.family = target.family
     held.state = target.state
     held.class_word = target.class_word
     held.on_gpu = target.on_gpu
-    held.shared = True
+    held.shared = not target.borrowed
+    held.borrowed = target.borrowed
+
+
+def member_changes_object(path: String) -> Bool:
+    """Lane w1009: whether `path` ("PCA.fit") names a METHOD that changes the object it is called on (the schema's
+    word, MOJOLEARN_INPUT_CHANGES_STATE of the method's words: `member_plan_read` reads the same). False for a class, an
+    attribute and a name the library does not know (each is refused, or served, by the node's own reading). One
+    question of the front, by the binder, per call made on an object of the caller's own."""
+    var dot = path.rfind(".")
+    if dot <= 0:
+        return False
+    try:
+        var words = verify_c_method(String(path[byte=:dot]), String(path[byte=dot + 1:]))
+        return (words[2] & SCHEMA_INPUT_CHANGES_STATE) != 0
+    except:
+        return False
+
+
+def member_own_text(state: Int) raises -> String:
+    """Lane w1009: an estimator of the caller's own as the node of a method that CHANGES it holds it: the object itself,
+    {"@make": "<Class>", "@own": h}, h its handle (module note THE CALLER'S OWN OBJECT). The class is the table's word
+    for the state; a handle that is not live is refused here in the table's words."""
+    var entry = member_state_find(state)
+    return ("{\"" + String(FN_MAKE_MARK) + "\": \"" + entry[].record.name + "\", \"" + String(FN_OWN_MARK) + "\": "
+            + String(state) + "}")
+
+
+def _own_state(doc: JsonDoc, given: Int, who: String, class_name: String, mut family: Int) raises -> Int:
+    """Lane w1009: the caller's own object that {"@make": "<Class>", "@own": h} names: its handle, checked live by the
+    state table, and its family into `family` (the caller compares its class). A handle the table no longer holds (the
+    caller freed the object; or the node's words came from another process, in a saved program) is refused in words
+    that say what happened and what to do."""
+    var mark = json_member(doc, given, FN_OWN_MARK)
+    if json_kind(doc, mark) != JSON_NUMBER or not json_integer_token(doc.text[mark]):
+        raise Error("TypeError: Session.function: " + who + ": \"@own\" is the handle of an estimator of the caller's own")
+    var state = json_number_int(doc, mark)
+    try:
+        var entry = member_state_find(state)
+        family = entry[].family
+    except:
+        raise Error("ValueError: Session.function: " + who + ": the " + class_name + " this call is made on no longer "
+            + "exists. A method that changes an estimator made outside the session changes that object itself, so the "
+            + "node holds the object, not a copy: it cannot run after the object was freed, and a saved program cannot "
+            + "carry it. Make the " + class_name + " in the session to keep it with the graph (the node \"" + class_name
+            + "\")")
+    return state
 
 
 def member_release(mut held: MemberHeld):
@@ -674,10 +756,19 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         # lane w998 (a loaded program as a node, and any estimator of the caller's own a method is called on): the object
         # is made ONCE, here, from its saved words or its settings (`member_value`, the one maker) and held by the node's
         # plan for the session's life; each call runs on it as on a saved state, the session's one copy. One of another
-        # class is refused before anything runs, and so is a method that CHANGES its object (below, lane w998a)
-        var own = member_value(doc, given, name, String(FN_STATE_MARK), states, families, True)
-        target.state = Int(own.handles[0])
-        target.family = families[len(families) - 1]
+        # class is refused before anything runs, and so is a method that CHANGES a description's copy (below, lane
+        # w998a). Lane w1009: with "@own" the object is the caller's own ITSELF (module note THE CALLER'S OWN OBJECT):
+        # nothing is made, `states` does not list it (the plan never frees it), and the method runs on it in place
+        if json_member(doc, given, FN_OWN_MARK) >= 0:
+            var own_family = 0
+            var own_class = target.class_name.copy()
+            target.state = _own_state(doc, given, name, own_class, own_family)
+            target.family = own_family
+            target.borrowed = True
+        else:
+            var own = member_value(doc, given, name, String(FN_STATE_MARK), states, families, True)
+            target.state = Int(own.handles[0])
+            target.family = families[len(families) - 1]
         if _class_word(verify_c_state_class(target.state)) != target.class_word:
             raise Error("TypeError: Session.function: " + name + ": the object given is a "
                 + verify_c_state_class(target.state) + ", not a " + target.class_name)
@@ -705,14 +796,16 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     target.fits = words[0] == MEMBER_OP_FIT
     target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
                        and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)
-    if target.changes and own_object:
-        # lane w998a: THE CALLER'S OBJECT IS NOT IN THE SESSION. A node's arguments hold its DESCRIPTION (its settings, or
-        # its saved words: nothing of a handle enters a node, so a program replays it), and the plan's object is made
-        # from that. In the reference a method that changes its object changes THE object the caller holds (after
-        # `pca.fit(X)` the caller's pca is fitted); here it could only change the plan's copy, and the caller's object
-        # would silently stay as it was. Refused in words, with the two ways that do what the reference does. (Before:
-        # the method ran on a copy made by a save and a load, and the caller's object stayed unfitted.) The object made
-        # above is the plan's (`states`): freed with it by the caller's refusal path
+    if target.changes and own_object and not target.borrowed:
+        # lane w998a: A DESCRIPTION IS NOT THE CALLER'S OBJECT. These arguments hold the object's DESCRIPTION (its
+        # settings, or its saved words), and the plan's object is made from that. In the reference a method that changes
+        # its object changes THE object the caller holds (after `pca.fit(X)` the caller's pca is fitted); here it could
+        # only change the plan's copy, and the caller's object would silently stay as it was. Refused in words, with the
+        # two ways that do what the reference does. Lane w1009: a call made on the object itself (the binder's "@own",
+        # which a caller of Session.function gets for every method that changes its object) is served above; this
+        # refusal is left for a C caller that wrote a description itself. (Before lane w998a: the method ran on a copy
+        # made by a save and a load, and the caller's object stayed unfitted.) The object made above is the plan's
+        # (`states`): freed with it by the caller's refusal path
         raise Error("TypeError: Session.function: " + name + ": " + target.member + " changes its " + target.class_name
             + ", and the " + target.class_name + " given is an object of the caller's own: a node holds a copy made "
             + "from its settings or its saved words, so the caller's object would stay as it was. Make the "

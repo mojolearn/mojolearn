@@ -101,7 +101,7 @@ def gradient_report[E: Exec & Movable & Deinitable, KIND: Int](
             parents.append(s[].tape._parents[node.start + k])
         var row = GradientRow(
             h, node_id, ag_kind_name(node.op), node.requires_grad, node.inferred,
-            s[].tape.stale(t), shape, parents^,  # (lane w998a: the version counter's answer, autograd/tape.mojo)
+            s[].stale(t), shape, parents^,  # (the version counter's answer, by the session's own backward rules)
             False, _empty_summary(), String(""), False, _empty_summary(),
         )
         if values and not s[].int_words[slot]:

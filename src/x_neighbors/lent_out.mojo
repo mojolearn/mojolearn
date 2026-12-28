@@ -15,6 +15,8 @@ the int64 form of the indices the kernels write as int32.
   place_ids, widen   int32 words of the call's own written the same way, and the int64 answer made of them.
   land               the first words of such a room as an answer, where the run says how many there are.
   field              answer k, in the order of the calls above, as the RESULT's field; one of no element is a host field.
+  field_to           the same, or its words in host memory for a call whose arrays were all the host's (audit w1024a: one
+                     route for both callers).
 
 CARE: made empty for every call (no allocation); used only by a call that was lent an array. One device copy an answer, no
 word of it on the host. The CPU library, never lent an array, compiles none of the copies. No state."""
@@ -147,6 +149,23 @@ struct GraphLent(Movable):
         if self.at[k] < 0:
             return result_shaped(name^, self.dtypes[k], shape, List[UInt8](length=8, fill=UInt8(0)))
         return self.answers.field(self.at[k], name^, self.dtypes[k], shape)
+
+    def field_to(mut self, home: Bool, k: Int, var name: String, shape: List[Int]) raises -> ResultArray:
+        """`field`; or with `home`, for a caller whose arrays are all the host's, the same words as a host field: the answer's
+        one download, whole, made nowhere but here (PACK). Waits."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if home and self.at[k] >= 0:
+                var bytes = member_dtype_bytes(self.dtypes[k])
+                for a in range(len(shape)):  # small-loop(the field's axes)
+                    bytes *= shape[a]
+                var words = List[UInt8](length=max(bytes, 8), fill=UInt8(0))
+                var ctx = sequence_ctx()
+                var there = device_view[DType.uint8](ctx, self.address(k), bytes)
+                ctx.enqueue_copy(dst_ptr=words.unsafe_ptr(), src_buf=there)
+                ctx.synchronize()
+                _ = there^  # a view, read by the copy above
+                return result_shaped(name^, self.dtypes[k], shape, words^)
+        return self.field(k, name^, shape)
 
 
 def _launch_wide(ctx: DeviceContext, src: Int, dst: Int, count: Int) raises:
