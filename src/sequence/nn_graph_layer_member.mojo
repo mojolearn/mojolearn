@@ -778,7 +778,7 @@ def nn_graph_new(w: _F64P, count: Int, sage: Bool, loaded: Bool = False) raises 
     var slot = NnGraphSlot()
     slot.kind = NN_GRAPH_KIND_SAGE if sage else NN_GRAPH_KIND_GCN
     if count != (_SAGE_WORDS if sage else _GCN_WORDS):
-        raise Error("mojolearn: internal error (please report it): a " + (String("SAGEConv") if sage else String("GCNConv")) + " member takes "
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + (String("SAGEConv") if sage else String("GCNConv")) + " member takes "
             + String(_SAGE_WORDS if sage else _GCN_WORDS) + " parameters")
     var d = Int(w[unsafe_offset=1])
     var f = Int(w[unsafe_offset=2])
@@ -1488,7 +1488,7 @@ def _graph_export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= blocks:
-            raise Error("mojolearn: internal error (please report it): this layer member has " + String(blocks) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this layer member has " + String(blocks) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else _BLOCK_F0 + block - 1
     var none = MemberMatrix(0, 0, 0, MEMBER_NONE)
     var d = slot[].d
@@ -1518,7 +1518,7 @@ def _graph_export(slot: _SlotP, call: _CallP) raises:
     elif sage and block == _BLOCK_F0 + 9:
         call[].dst = MemberMatrix(Int(slot[].gbp.unsafe_ptr()), 1, d) if (grad and slot[].project) else none
     else:
-        raise Error("mojolearn: internal error (please report it): this layer member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: this layer member has no block " + String(block))
     call[].block = block
     call[].out_cols = blocks
 
@@ -1541,7 +1541,7 @@ def nn_moe_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGraphSlot
     """`_initialize`: the dimensions (`_words`' checks, in its words), hidden_act's code, the three weights
     N(0, 0.02**2) from one counter-based stream (router, gate_up_proj, down_proj in turn)."""
     if count != _MOE_WORDS:
-        raise Error("mojolearn: internal error (please report it): a MoEBlock member takes " + String(_MOE_WORDS) + " parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MoEBlock member takes " + String(_MOE_WORDS) + " parameters")
     var slot = NnGraphSlot()
     slot.kind = NN_GRAPH_KIND_MOE
     var dims = List[Int]()
@@ -1831,7 +1831,7 @@ def _moe_export(slot: _SlotP, call: _CallP) raises:
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
     if by_index:
         if block < 0 or block >= blocks:
-            raise Error("mojolearn: internal error (please report it): a MoEBlock member has " + String(blocks) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MoEBlock member has " + String(blocks) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else _BLOCK_F0 + block - 1
     var none = MemberMatrix(0, 0, 0, MEMBER_NONE)
     var r = _moe_shape(slot[], 0)
@@ -1875,7 +1875,7 @@ def _moe_export(slot: _SlotP, call: _CallP) raises:
     elif block == _BLOCK_F0 + 8:
         call[].dst = MemberMatrix(Int(slot[].down_grad.unsafe_ptr()), dn[0], dn[1]) if slot[].has_grad else none
     else:
-        raise Error("mojolearn: internal error (please report it): a MoEBlock member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a MoEBlock member has no block " + String(block))
     call[].block = block
     call[].out_cols = blocks
 
@@ -1893,10 +1893,10 @@ def nn_embedding_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGra
     the forward and the backward: max_norm a positive number (None: no renormalization), norm_type any number but
     a NaN (torch.norm's p), read only with max_norm, as torch reads it."""
     if count < _EMB_WORDS_BEFORE:
-        raise Error("mojolearn: internal error (please report it): an Embedding member takes at least " + String(_EMB_WORDS_BEFORE) + " parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an Embedding member takes at least " + String(_EMB_WORDS_BEFORE) + " parameters")
     var base = _embedding_base(w, count)
     if count < base:
-        raise Error("mojolearn: internal error (please report it): an Embedding member takes at least " + String(base) + " parameters")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an Embedding member takes at least " + String(base) + " parameters")
     var slot = NnGraphSlot()
     if base == _EMB_WORDS:
         if w[unsafe_offset=9] != 0.0:
@@ -2266,14 +2266,14 @@ def _embedding_export(slot: _SlotP, call: _CallP) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= blocks:
-            raise Error("mojolearn: internal error (please report it): an Embedding member has " + String(blocks) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an Embedding member has " + String(blocks) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else _BLOCK_F0 + block - 1
     if block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_F0:
         call[].dst = MemberMatrix(Int(slot[].table.unsafe_ptr()), slot[].e_v, slot[].e_d)
     else:
-        raise Error("mojolearn: internal error (please report it): an Embedding member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: an Embedding member has no block " + String(block))
     call[].block = block
     call[].out_cols = blocks
 
@@ -2818,7 +2818,7 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
         elif q == _G_Q_CACHED_SET:
             _graph_cached_set(slot, call)
         else:
-            raise Error("mojolearn: internal error (please report it): " + _name(kind) + " has no method query " + String(q))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: " + _name(kind) + " has no method query " + String(q))
     elif kind == NN_GRAPH_KIND_MOE:
         if q == _M_Q_FORWARD and operation == MEMBER_OP_TRANSFORM:
             _moe_forward(slot, call)
@@ -2835,7 +2835,7 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
         elif q == _M_Q_BACKWARD_TENSOR:
             _moe_backward_tensor(slot, call)
         else:
-            raise Error("mojolearn: internal error (please report it): MoEBlock has no method query " + String(q))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: MoEBlock has no method query " + String(q))
     else:
         if q == _E_Q_FORWARD:
             _embedding_forward(slot, call)
@@ -2846,7 +2846,7 @@ def _query(slot: _SlotP, call: _CallP, operation: Int) raises:
         elif q == _E_Q_TO_DEVICE:
             _to_device(slot, call, "Embedding.to_device")
         else:
-            raise Error("mojolearn: internal error (please report it): Embedding has no method query " + String(q))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: Embedding has no method query " + String(q))
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -3151,7 +3151,7 @@ def _nn_graph_layer_member(operation: Int, address: Int) raises -> Int:
         return MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_STEPS
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
-            raise Error("mojolearn: internal error (please report it): a layer member takes its kind word")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a layer member takes its kind word")
         var w = _F64P(unsafe_from_address=call[].params)
         var kind = Int(w[unsafe_offset=0])
         var loaded = (call[].flags & MEMBER_NEW_LOADED) != 0
@@ -3168,7 +3168,7 @@ def _nn_graph_layer_member(operation: Int, address: Int) raises -> Int:
         elif kind == NN_GRAPH_KIND_EMBEDDING:
             call[].state = _mint(nn_embedding_new(w, call[].param_count, loaded))
         else:
-            raise Error("mojolearn: internal error (please report it): unknown layer member kind " + String(kind))
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown layer member kind " + String(kind))
         return 0
     var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FREE:

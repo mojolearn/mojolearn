@@ -163,6 +163,13 @@ static void kmeans_case(void) {
     OK(mojolearn_member_call(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_OP_PREDICT, query, 2, KD, MOJOLEARN_DTYPE_F32,
                              NULL, 0, 0, 0, NULL, 0, 0, predicted, 2, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
     CHECK(predicted[0] == second && predicted[1] == first, "KMeans predict: %d, %d", predicted[0], predicted[1]);
+    /* an output buffer of one row for two rows of X: refused by its shape, nothing written */
+    int32_t one_row[1] = {-1};
+    REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_OP_PREDICT, query, 2, KD, MOJOLEARN_DTYPE_F32,
+                                  NULL, 0, 0, 0, NULL, 0, 0, one_row, 1, 1, MOJOLEARN_DTYPE_I32,
+                                  MOJOLEARN_CALL_CHECK_DST, NULL), "KMeans predict of two rows into one");
+    CHECK(strstr(last_error(), "ValueError: the output buffer has shape (1, 1), the answer has shape (2, ") == last_error()
+              && one_row[0] == -1, "KMeans predict into one row refused in other words: %s", last_error());
     int64_t crow = 0, ccol = 0, cdt = -1;
     OK(mojolearn_member_export(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_BLOCK_FAMILY, 0, NULL, 0, &crow, &ccol, &cdt, NULL, NULL));
     CHECK(crow == KK && ccol == KD && cdt == MOJOLEARN_DTYPE_F32, "KMeans centers shape %lld x %lld dtype %lld",
@@ -170,6 +177,12 @@ static void kmeans_case(void) {
     float centers[KK * KD];
     REFUSED(mojolearn_member_export(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_BLOCK_FAMILY, 0, centers, 4, &crow,
                                     &ccol, &cdt, NULL, NULL), "KMeans centers into a 4-byte buffer");
+    /* a block the class has not: the refusal says so and where its blocks are read, never an error of the library */
+    REFUSED(mojolearn_member_export(MOJOLEARN_FAMILY_KMEANS, state, 7777, 0, NULL, 0, &crow, &ccol, &cdt, NULL, NULL),
+            "KMeans block 7777");
+    CHECK(strstr(last_error(), "ValueError: mojolearn core C API: mojolearn_member_*: a KMeans member has no fitted block 7777; "
+                               "mojolearn_member_export with MOJOLEARN_BLOCK_BY_INDEX answers each block") == last_error(),
+          "KMeans block 7777 refused in other words: %s", last_error());
     OK(mojolearn_member_export(MOJOLEARN_FAMILY_KMEANS, state, MOJOLEARN_BLOCK_FAMILY, 0, centers, (int64_t)sizeof centers,
                                &crow, &ccol, &cdt, NULL, NULL));
     for (int g = 0; g < 2; g++) {

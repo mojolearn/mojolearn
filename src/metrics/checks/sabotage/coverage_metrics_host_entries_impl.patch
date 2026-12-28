@@ -12,7 +12,7 @@
 +    for i in range(len(vals)):
 +        var sb = bitcast[DType.uint32](vals[i])
 +        vals[i] = bitcast[DType.float32](UInt32(0x00800000)) if (sb & UInt32(0x7FFFFFFF)) < UInt32(0x00800000) else bitcast[DType.float32](sb + UInt32(1))
-+    return (vals^, ranked[1])
++    return (vals^, ranked[1], bitcast[DType.float64](bitcast[DType.uint64](ranked[2]) + UInt64(1)))
  
  
  def log_loss_inputs_check(

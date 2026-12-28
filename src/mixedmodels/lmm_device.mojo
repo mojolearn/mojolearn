@@ -31,7 +31,7 @@ from mixedmodels.lmm_words import (
     lmm_finish_w, lmm_cov_w, lmm_blup_w, mm_fitted_row_w, LMM_EV_F, LMM_EV_RSS, LMM_EV_LEN,
     lmm_hess_width, lmm_hess_work_width, lmm_hess_finish_width, lmm_hess_leaf_w, lmm_hess_cov_w,
 )
-from mixedmodels.lmm import LmmFit, lmm_singular_text, lmm_info_singular_text
+from mixedmodels.lmm import LmmFit, lmm_packed, lmm_singular_text, lmm_info_singular_text
 from mixedmodels.nm import MmNelderMead
 
 
@@ -101,10 +101,10 @@ def lmm_hess_leaf_kernel(g_count: Int32, st: WP, p: Int32, q: Int32, lw: WP, bet
 
 
 def lmm_hess_cov_kernel(hp: WP, xvx: WP, xinv: WP, ev: WP, n: Int32, p: Int32, q: Int32, reml: Int32, work: WP,
-                        cov_fe: WP, flag: WP):
+                        cov: WP, flag: WP):
     if mmw_gid() != 0:
         return
-    if not lmm_hess_cov_w(hp, xvx, xinv, ev[unsafe_offset=LMM_EV_RSS], Int(n), Int(p), Int(q), reml != 0, work, cov_fe):
+    if not lmm_hess_cov_w(hp, xvx, xinv, ev[unsafe_offset=LMM_EV_RSS], Int(n), Int(p), Int(q), reml != 0, work, cov):
         flag[unsafe_offset=0] = D64_ONE
 
 
@@ -230,7 +230,8 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
     var theta = nm.best()
     lmm_eval_device(ctx, b, theta, g_count, n, p, q, reml, ev)
     var fit = LmmFit()
-    var d_cov_fe = mmw_zeros(ctx, p * p)
+    var packed = lmm_packed(p, q)
+    var d_cov = mmw_zeros(ctx, packed * packed)
     # statsmodels' bse_fe (lane oracle-2): (X'V^-1X)^-1 from the covariance step, then the observed information's
     # leaves (one thread each), the fixed tree and its finishing thread (mixedmodels/lmm_words.mojo, the note above
     # lmm_re_count)
@@ -256,7 +257,7 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
     mmw_tree_device(ctx, d_hparts, lmm_hess_width(p, q, reml), leaves)
     ctx.enqueue_function[lmm_hess_cov_kernel](d_hparts.unsafe_ptr(), b.parts.unsafe_ptr(), d_xinv.unsafe_ptr(),
                                               b.ev.unsafe_ptr(), Int32(n), Int32(p), Int32(q),
-                                              Int32(1 if reml else 0), d_hwork.unsafe_ptr(), d_cov_fe.unsafe_ptr(),
+                                              Int32(1 if reml else 0), d_hwork.unsafe_ptr(), d_cov.unsafe_ptr(),
                                               d_flag.unsafe_ptr(), grid_dim=1, block_dim=1)
     ctx.enqueue_function[lmm_blup_kernel](b.st.unsafe_ptr(), Int32(p), Int32(q), b.lw.unsafe_ptr(),
                                           b.beta.unsafe_ptr(), b.ws.unsafe_ptr(), d_blups.unsafe_ptr(),
@@ -266,7 +267,7 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
                                            d_yin.unsafe_ptr(), d_fitted.unsafe_ptr(), d_resid.unsafe_ptr(),
                                            grid_dim=mmw_grid(n), block_dim=MMW_TPB)
     fit.fe_params = List[Float64](length=p, fill=0.0)
-    fit.cov_fe = List[Float64](length=p * p, fill=0.0)
+    fit.cov = List[Float64](length=packed * packed, fill=0.0)
     fit.cov_re = List[Float64](length=q * q if q > 0 else 1, fill=0.0)
     fit.random_effects = List[Float64](length=g_count * q if g_count * q > 0 else 1, fill=0.0)
     fit.fitted = List[Float64](length=n if n > 0 else 1, fill=0.0)
@@ -274,7 +275,7 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
     var scale = List[Float64](length=1, fill=0.0)
     var flag = List[Float64](length=1, fill=0.0)
     ctx.enqueue_copy(dst_ptr=mm_wptr(fit.fe_params), src_buf=b.beta)
-    ctx.enqueue_copy(dst_ptr=mm_wptr(fit.cov_fe), src_buf=d_cov_fe)
+    ctx.enqueue_copy(dst_ptr=mm_wptr(fit.cov), src_buf=d_cov)
     ctx.enqueue_copy(dst_ptr=mm_wptr(fit.cov_re), src_buf=d_cov_re)
     ctx.enqueue_copy(dst_ptr=mm_wptr(fit.random_effects), src_buf=d_blups)
     ctx.enqueue_copy(dst_ptr=mm_wptr(fit.fitted), src_buf=d_fitted)
@@ -301,7 +302,7 @@ def lmm_fit_device(y: F64P, x: F64P, z: F64P, codes: I32P, n: Int, p: Int, q: In
     _ = d_cut^
     _ = len(plan.cut)
     _ = b^
-    _ = d_cov_fe^
+    _ = d_cov^
     _ = d_xinv^
     _ = d_hparts^
     _ = d_hws^

@@ -33,10 +33,9 @@ from std.memory import bitcast
 from x_prep.store_slot import X_PREP_STORE, x_prep_ctx
 from metrics.slot_entry_device import metric_slot_run
 from metrics.slot_ops import MS_ACCURACY, MS_RAND, MS_ENTROPY, MS_R2, MS_KL, MS_MSE, MS_MAE, MS_RMSE, MS_ROC_AUC
-from metrics.host.metrics_oracle import host_accuracy_score, host_r2_score, host_entropy
-from metrics.host.classification_oracle import (
-    host_rand_score, host_kl_divergence, host_regression_error, host_binary_ranking,
-)
+from metrics.host.metrics_oracle import host_accuracy_score, host_entropy
+from metrics.host.classification_oracle import host_rand_score, host_kl_divergence, host_binary_ranking
+from metrics.regression_sums import HostF32, host_r2_score, host_regression_error
 from checks.native_tests.testsuite_cases import require
 
 comptime MSE_CASES = 8
@@ -49,6 +48,11 @@ def _put_f32(values: List[Float32]) raises -> Int:
 
 def _put_i32(values: List[Int32]) raises -> Int:
     return X_PREP_STORE.get_or_create_ptr()[].put(x_prep_ctx(), Int(values.unsafe_ptr()), len(values))
+
+
+def _rows(values: List[Float32]) -> HostF32:
+    """The list's words, for a host oracle; the caller uses the list again past the call."""
+    return HostF32(unsafe_from_address=Int(values.unsafe_ptr()))
 
 
 def _free(id: Int) raises:
@@ -142,7 +146,7 @@ def _case(which: Int) raises:
     if which == 0:
         var a = _labels(1, 5)
         var b = _labels(2, 5)
-        _pair_case(MS_ACCURACY, "accuracy", a, b, none_f, none_f, True, n_only, Float64(host_accuracy_score(a, b, N)))
+        _pair_case(MS_ACCURACY, "accuracy", a, b, none_f, none_f, True, n_only, host_accuracy_score(a, b, N))
     elif which == 1:
         var a = _labels(3, 9)
         var b = _labels(4, 7)
@@ -168,7 +172,7 @@ def _case(which: Int) raises:
     elif which == 3:
         var a = _floats(1, False)
         var b = _floats(2, False)
-        _pair_case(MS_R2, "r2", none_i, none_i, a, b, False, n_only, Float64(host_r2_score(a, b, N)))
+        _pair_case(MS_R2, "r2", none_i, none_i, a, b, False, n_only, host_r2_score(_rows(a), _rows(b), N))
     elif which == 4:
         var a = _floats(3, True)
         var b = _floats(4, True)
@@ -177,11 +181,11 @@ def _case(which: Int) raises:
         var a = _floats(5, False)
         var b = _floats(6, False)
         _pair_case(MS_MSE, "mse", none_i, none_i, a, b, False, n_only,
-                   Float64(host_regression_error(a, b, N, False, False)))
+                   host_regression_error(_rows(a), _rows(b), N, False, False))
         _pair_case(MS_MAE, "mae", none_i, none_i, a, b, False, n_only,
-                   Float64(host_regression_error(a, b, N, True, False)))
+                   host_regression_error(_rows(a), _rows(b), N, True, False))
         _pair_case(MS_RMSE, "rmse", none_i, none_i, a, b, False, n_only,
-                   Float64(host_regression_error(a, b, N, False, True)))
+                   host_regression_error(_rows(a), _rows(b), N, False, True))
     elif which == 6:
         var y = _labels(7, 2)
         var s = _floats(8, False)
@@ -192,7 +196,7 @@ def _case(which: Int) raises:
             var device = _two(MS_ROC_AUC, 0, 0, ys, ss, n_only)
             var host = _two(MS_ROC_AUC, Int(y.unsafe_ptr()), Int(s.unsafe_ptr()), -1, -1, n_only)
             _same("roc auc slot vs host input", device, host)
-            _same("roc auc slot vs CPU column", device, Float64(cpu[0][0]))
+            _same("roc auc slot vs CPU column", device, cpu[2])
         finally:
             _free(ys)
             _free(ss)

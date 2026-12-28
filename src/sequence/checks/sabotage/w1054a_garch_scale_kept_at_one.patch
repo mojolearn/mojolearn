@@ -1,0 +1,10 @@
+diff --git a/sequence/garch_mean.mojo b/sequence/garch_mean.mojo
+--- a/sequence/garch_mean.mojo
++++ b/sequence/garch_mean.mojo
+@@ -68,5 +68,5 @@
+             if smaller:
+                 scaled = ftz(identical_div(ftz(identical_div(variance, ten)), ten))
+-            if scaled >= Float32(0.1) and scaled < Float32(10000.0):
++            if scaled >= Float32(0.0):  # SABOTAGE w1054a-garch-scale-kept-at-one: the first power of ten taken
+                 break
+             ten = mul(ten, Float32(10.0))

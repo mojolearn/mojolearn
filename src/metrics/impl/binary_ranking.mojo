@@ -9,7 +9,8 @@ metrics/_ranking.py precision_recall_curve for no-positive and terminal policy.
 Deviations: the stable eight-bit-digit radix sort replaces CuPy argsort; exact integer
 scan replaces float group atomics. AUC uses the equivalent tie-aware pair-count
 formula with an exact Int64 tree fold instead of floating trapezoids. This fixes
-the result in all modes (integer sums); ratios separately convert counts to Float32.
+the result in all modes (integer sums), and its quotient is binary64
+(metrics/ranking_area.mojo); the curve's ratios convert counts to Float32.
 """
 from max.gpu import block_idx, block_dim, thread_idx
 from std.memory import bitcast, stack_allocation
@@ -19,6 +20,7 @@ from max.gpu.host import DeviceContext, DeviceBuffer
 from checks.numerics import ftz, identical_div
 from core.device_lent import handed_land
 from metrics.checks.device_io import download_f32
+from metrics.ranking_area import ranking_area
 from gbdt.gpu_util.kernel.radix_sort import scan_key_bit_kernel
 from core.stable_radix_sort import (
     stable_radix_bsum_len, stable_radix_counts_len, stable_radix_sort_pairs_u32,
@@ -176,17 +178,16 @@ def ranking_auc_partial_fold_kernel(
     partials: MutPointer[Int64, MutAnyOrigin],
     m: Int32,
     n_in: Int32,
-    output: MutPointer[Float32, MutAnyOrigin],
+    counts: MutPointer[Int64, MutAnyOrigin],
 ):
-    """The last level (`m <= AUC_TPB` partials) and the AUC epilogue."""
+    """The last level (`m <= AUC_TPB` partials): twice the pairs in order, and the positive rows."""
     var t = Int(thread_idx.x)
     var v = partials.unsafe_load(t) if t < Int(m) else Int64(0)
     var total = _block_sum_i64(v)
     if t == 0:
         var n = Int(n_in)
-        var positives = Int64(prefix.unsafe_load(n-1))+Int64(labels.unsafe_load(n-1))
-        var negatives = Int64(n)-positives
-        output.unsafe_store(0,ftz(identical_div(Float32(total),Float32(2*positives*negatives))))
+        counts.unsafe_store(0,total)
+        counts.unsafe_store(1,Int64(prefix.unsafe_load(n-1))+Int64(labels.unsafe_load(n-1)))
 
 
 def binary_ranking[curve: Bool](
@@ -195,8 +196,9 @@ def binary_ranking[curve: Bool](
     mut scores: DeviceBuffer[DType.float32],
     n: Int,
     there: List[Int] = List[Int](),
-) raises -> Tuple[List[Float32], Int]:
-    """`there` (the curve alone; lane w928): three hand-off words (core/fold_x_word.mojo), of n + 1, n + 1 and n words; the
+) raises -> Tuple[List[Float32], Int, Float64]:
+    """(the curve's three rows, the distinct scores, the area): the rows are empty for the area, the area 0 for a curve.
+    `there` (the curve alone; lane w928): three hand-off words (core/fold_x_word.mojo), of n + 1, n + 1 and n words; the
     rows are copied to them on the device and the List is empty."""
     if n <= 0 or n > 2147483647 or n > len(y) or n > len(scores):
         raise Error("ValueError: binary ranking: invalid input length")
@@ -222,6 +224,7 @@ def binary_ranking[curve: Bool](
     var auc_scratch = (auc_chunks+AUC_TPB-1)//AUC_TPB
     var auc_s0 = ctx.enqueue_create_buffer[DType.int64](1 if curve else auc_scratch)
     var auc_s1 = ctx.enqueue_create_buffer[DType.int64](1 if curve else auc_scratch)
+    var auc_counts = ctx.enqueue_create_buffer[DType.int64](1 if curve else 2)
     ctx.enqueue_function[ranking_keys_kernel](
         y.unsafe_ptr(),
         scores.unsafe_ptr(),
@@ -334,17 +337,22 @@ def binary_ranking[curve: Bool](
             src,
             Int32(m),
             Int32(n),
-            output.unsafe_ptr(),
+            auc_counts.unsafe_ptr(),
             grid_dim=(m+AUC_TPB-1)//AUC_TPB,
             block_dim=AUC_TPB,
         )
     var host = List[Float32]()
-    if len(there) > 0:
-        for k in range(3):  # small-loop(3: the curve's rows): fixed
-            var words = n if k == 2 else n + 1
-            handed_land[DType.float32, True](ctx, output.create_sub_buffer[DType.float32](k*(n+1), words), there[k], words)
+    var area = Float64(0.0)
+    comptime if not curve:
+        with auc_counts.map_to_host() as h:
+            area = ranking_area(h[0], h[1], Int64(n) - h[1])
     else:
-        host = download_f32(ctx,output,output_size)
+        if len(there) > 0:
+            for k in range(3):  # small-loop(3: the curve's rows): fixed
+                var words = n if k == 2 else n + 1
+                handed_land[DType.float32, True](ctx, output.create_sub_buffer[DType.float32](k*(n+1), words), there[k], words)
+        else:
+            host = download_f32(ctx,output,output_size)
     var m = 0
     with size.map_to_host() as h:
         m = Int(h[0])
@@ -352,6 +360,7 @@ def binary_ranking[curve: Bool](
     _ = auc_partials^
     _ = auc_s0^
     _ = auc_s1^
+    _ = auc_counts^
     _ = starts^
     _ = size^
     _ = output^
@@ -361,4 +370,4 @@ def binary_ranking[curve: Bool](
     _ = temp_keys^
     _ = labels^
     _ = keys^
-    return (host^,m)
+    return (host^,m,area)

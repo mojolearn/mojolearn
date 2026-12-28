@@ -16,9 +16,9 @@ class order in ONE unit (k is the class count, a handful); maps over rows or
 columns run one unit per item. Both numeric modes; the only route.
 
 rank_epi q[0] = KIND:
-- 0 MEAN (one unit): q = [0, TOT, N, SW, NORM, HALF, OUT]. v = TOT (a Float32
-  PairSum, widened), divided by N (SW < 0) or by the Float32 weight total at
-  SW when NORM, times 0.5 when HALF; binary64 at OUT.
+- 0 MEAN (one unit): q = [0, TOT, N, SW, NORM, HALF, OUT]. v = TOT (a
+  group_sum64 total, binary64), divided by N (SW < 0) or by the weight total
+  at SW (another) when NORM, times 0.5 when HALF; binary64 at OUT.
 - 1 NDCG_ROW (unit per row): q = [1, GAIN, IDEAL, n, OUT]. OUT[t] = the
   Float32 nearest gain / ideal (binary64 quotient), 0 when ideal is 0.
 - 2 D2_LOG (one unit): q = [2, NUM, PER, WEIGHTED, k, OUT]. total = sum of
@@ -38,9 +38,9 @@ Lane cpu2-l7-metrics S3b (2026-10-04), the ranking averages:
   (roc_auc_score's multiclass probability check; the host
   `x_metrics_row_sum_range` walk left the route).
 - 6 CURVE_SCORE (unit per problem): q = [6, CF, P, FOLD, SC, FL, PER,
-  WEIGHTED, SUP]. Problem t's curve-fold words at CF + CF_OUT*t (s hi, lo,
-  F, T, the count word k, ..., the point count c at 9) become its score,
-  binary64 at SC + 2t: FOLD 0 (AUC) s / (2F * T), NaN with FL[t] = 1 when
+  WEIGHTED, SUP]. Problem t's curve-fold words at CF + CF_OUT*t (the sum s,
+  F, T, the count word k, the point count c, ...:
+  core/metrics_program_plan.mojo METRIC_FOLD_*) become its score, binary64 at SC + 2t: FOLD 0 (AUC) s / (2F * T), NaN with FL[t] = 1 when
   c <= 0 or F or T is not positive; FOLD 1 (AP) max(0, s / T), 0 when
   c <= 0 or T == 0, FL[t] = 2 (score 0) when k > 0 (a zero precision
   denominator: the caller's curve rule), FL[t] = 3 (score 0) for no
@@ -61,15 +61,15 @@ Lane cpu2-l7-metrics S3b (2026-10-04), the ranking averages:
   G0 + t (pairs a < b in ascending order): PS + 2t = (SC_2t + SC_2t+1) / 2,
   PREV + 2t = (count_a + count_b) / n (OFF: the class group_sort table).
 
-cl_epi q[0] = KIND (the clustering tail, from the per-cluster sums the same
-program made; binary64 throughout, products correctly rounded, sums in
+cl_epi q[0] = KIND (the clustering tail, from the per-cluster binary64 sums
+the same program made, two words each: SUMS, GSUM, PER; binary64 throughout, products correctly rounded, sums in
 ascending order):
 - 0 CENT (unit per cluster x column): q = [0, OFF, SUMS, k, d, C32, CB].
   cs = SUMS[t] / count_i; CB + 2t = cs, C32[t] = the Float32 nearest cs.
 - 1 CH_ROW (unit per cluster): q = [1, CB, GSUM, n, d, k, INNER]. INNER + 2i
   = sum over c of (cs_ic - GSUM_c / n)^2.
 - 2 CH_FIN (one unit): q = [2, OFF, INNER, PER, n, k, OUT]. extra = sum_i
-  count_i * INNER_i, intra = sum_i PER_i (Float32 row-distance sums); OUT =
+  count_i * INNER_i, intra = sum_i PER_i (the row-distance sums); OUT =
   1 when intra is 0, else extra * (n - k) / (intra * (k - 1)).
 - 3 DB_DIST (unit per cluster pair i*k + j): q = [3, CB, k, d, DIST]. DIST +
   2t = sqrt(sum over c of (cs_ic - cs_jc)^2).
@@ -83,8 +83,11 @@ from core.soft_f64 import (
     sf64_gt, sf64_from_int, sf64_from_f32, sf64_to_f32, sf64_sqrt,
 )
 from core.metric_tail_math import partial_auc64, share_log_cost64  # one body with the host's finish
+from core.metrics_program_plan import (
+    METRIC_FOLD_S, METRIC_FOLD_F, METRIC_FOLD_T, METRIC_FOLD_K, METRIC_FOLD_C, METRIC_FOLD_A, METRIC_FOLD_B,
+    METRIC_FOLD_U, METRIC_FOLD_V, METRIC_FOLD_WORDS,
+)
 from x_metrics.common import FP, IP, p, st, ldi, sti
-from x_metrics.par import CF_OUT
 from x_metrics.tail import st64, ld64, is0, abs64, cnt_at, sum_at, f32_64
 
 comptime RANK_MEAN = 0
@@ -104,8 +107,6 @@ comptime CL_CH_FIN = 2
 comptime CL_DB_DIST = 3
 comptime CL_DB_FIN = 4
 
-#: words per problem of the curve fold
-comptime CF_WORDS = CF_OUT
 #: 1e-8 + 1e-5 (scikit-learn's row-sum tolerance, as Python adds it) and 1e-8, binary64
 comptime ROW_SUM_TOL = UInt64(0x3EE4FE13EC9BF514)
 comptime TINY8 = UInt64(0x3E45798EE2308C3A)
@@ -116,11 +117,11 @@ comptime HALF64 = UInt64(0x3FE0000000000000)
 @always_inline
 def _mean(f: FP, tot: Int, n: Int, sw: Int, norm: Bool) -> UInt64:
     """`_row_mean`'s finish: total / n, or / the weight total at sw >= 0."""
-    var v = f32_64(f, tot)
+    var v = ld64(f, tot)
     if not norm:
         return v
     if sw >= 0:
-        return sf64_div(v, f32_64(f, sw))
+        return sf64_div(v, ld64(f, sw))
     return sf64_div(v, sf64_from_int(n))
 
 
@@ -148,7 +149,7 @@ def _d2_log(f: FP, q: IP):
     if is0(den):
         st64(f, out, SF64_NAN)
         return
-    st64(f, out, sf64_sub(SF64_ONE, sf64_div(f32_64(f, p(q, 1)), den)))
+    st64(f, out, sf64_sub(SF64_ONE, sf64_div(ld64(f, p(q, 1)), den)))
 
 
 @always_inline
@@ -200,17 +201,17 @@ def _row_sum(t: Int, f: FP, q: IP):
 def _curve_score(t: Int, f: FP, q: IP):
     if t >= p(q, 2):
         return
-    var o = p(q, 1) + CF_WORDS * t
+    var o = p(q, 1) + METRIC_FOLD_WORDS * t
     var sc = p(q, 4) + 2 * t
     var fl = p(q, 5) + t
     var per = p(q, 6)
     if per >= 0:
         st64(f, p(q, 8) + 2 * t, sum_at(f, per, t, p(q, 7) != 0))
-    var s = sf64_add(f32_64(f, o), f32_64(f, o + 1))
-    var F = f32_64(f, o + 2)
-    var T = f32_64(f, o + 3)
-    var k = ldi(f, o + 4)
-    var c = ldi(f, o + 9)
+    var s = ld64(f, o + METRIC_FOLD_S)
+    var F = ld64(f, o + METRIC_FOLD_F)
+    var T = ld64(f, o + METRIC_FOLD_T)
+    var k = ldi(f, o + METRIC_FOLD_K)
+    var c = ldi(f, o + METRIC_FOLD_C)
     if p(q, 3) != 1:
         if c <= 0 or not (sf64_gt(F, SF64_ZERO) and sf64_gt(T, SF64_ZERO)):
             st64(f, sc, SF64_NAN)
@@ -234,16 +235,24 @@ def _curve_score(t: Int, f: FP, q: IP):
 
 def _curve_finish(t: Int, f: FP, q: IP):
     """What a multilabel request asks of problem t's score after `_curve_score`: the partial AUC (FOLD 2, max_fpr's
-    binary64 at q[10]; a curve that ends at or below it keeps the whole area), and the score as a Float32 at q[9] + t
-    (0: not asked), 0 for a problem of one class, which the caller counts by its flag."""
+    binary64 at q[10]; a curve that ends at or below it keeps the whole area), the score as a Float32 at q[9] + t
+    (0: not asked), 0 for a problem of one class, which the caller counts by its flag, and the support as the sum of a
+    column that holds the binary64 at q[11] (0: 0.0) where a row does not hold the label: held + that x (whole - held), the
+    whole q[12] rows, or weighted the binary64 there."""
     if t >= p(q, 2):
         return
-    var o = p(q, 1) + CF_WORDS * t
+    var o = p(q, 1) + METRIC_FOLD_WORDS * t
     var sc = p(q, 4) + 2 * t
     var undefined = ldi(f, p(q, 5) + t) == 1
-    if p(q, 3) == 2 and not undefined and ldi(f, o + 4) < ldi(f, o + 9):
-        st64(f, sc, partial_auc64(ld64(f, sc), f32_64(f, o + 2), f32_64(f, o + 3), f32_64(f, o + 5), f32_64(f, o + 6),
-                                  f32_64(f, o + 7), f32_64(f, o + 8), ld64(f, p(q, 10))))
+    if p(q, 3) == 2 and not undefined and ldi(f, o + METRIC_FOLD_K) < ldi(f, o + METRIC_FOLD_C):
+        st64(f, sc, partial_auc64(ld64(f, sc), ld64(f, o + METRIC_FOLD_F), ld64(f, o + METRIC_FOLD_T),
+                                  ld64(f, o + METRIC_FOLD_A), ld64(f, o + METRIC_FOLD_B), ld64(f, o + METRIC_FOLD_U),
+                                  ld64(f, o + METRIC_FOLD_V), ld64(f, p(q, 10))))
+    if p(q, 11) != 0:
+        var support = p(q, 8) + 2 * t
+        var held = ld64(f, support)
+        var whole = ld64(f, p(q, 12)) if p(q, 7) != 0 else sf64_from_int(p(q, 12))
+        st64(f, support, sf64_add(held, sf64_mul(ld64(f, p(q, 11)), sf64_sub(whole, held))))
     if p(q, 9) != 0:
         st(f, p(q, 9) + t, Float32(0) if undefined else sf64_to_f32(ld64(f, sc)))
 
@@ -332,7 +341,7 @@ def rank_epi_unit(t: Int, f: FP, q: IP):
         _row_sum(t, f, q)
     elif kind == RANK_CURVE_SCORE:
         _curve_score(t, f, q)
-        if p(q, 3) == 2 or p(q, 9) != 0:
+        if p(q, 3) == 2 or p(q, 9) != 0 or p(q, 11) != 0:
             _curve_finish(t, f, q)
     elif kind == RANK_AVERAGE:
         if t != 0:
@@ -359,7 +368,7 @@ def _cl_cent(t: Int, f: FP, q: IP):
     if t >= k * d:
         return
     var i = t // d
-    var cs = sf64_div(f32_64(f, p(q, 2) + t), sf64_from_int(cnt_at(f, p(q, 1), i)))
+    var cs = sf64_div(ld64(f, p(q, 2) + 2 * t), sf64_from_int(cnt_at(f, p(q, 1), i)))
     st64(f, p(q, 6) + 2 * t, cs)
     st(f, p(q, 5) + t, sf64_to_f32(cs))
 
@@ -373,7 +382,7 @@ def _cl_ch_row(t: Int, f: FP, q: IP):
     var nn = sf64_from_int(p(q, 3))
     var s = SF64_ZERO
     for c in range(d):
-        s = sf64_add(s, _sqdiff(ld64(f, CB + 2 * c), sf64_div(f32_64(f, G + c), nn)))
+        s = sf64_add(s, _sqdiff(ld64(f, CB + 2 * c), sf64_div(ld64(f, G + 2 * c), nn)))
     st64(f, p(q, 6) + 2 * t, s)
 
 
@@ -387,7 +396,7 @@ def _cl_ch_fin(f: FP, q: IP):
     var intra = SF64_ZERO
     for i in range(k):
         extra = sf64_add(extra, sf64_mul(sf64_from_int(cnt_at(f, off, i)), ld64(f, INNER + 2 * i)))
-        intra = sf64_add(intra, f32_64(f, PER + i))
+        intra = sf64_add(intra, ld64(f, PER + 2 * i))
     if is0(intra):
         st64(f, p(q, 6), SF64_ONE)
         return
@@ -417,7 +426,7 @@ def _cl_db_fin(f: FP, q: IP):
     var out = p(q, 5)
     var all_i = True
     for i in range(k):
-        var intra = sf64_div(f32_64(f, PER + i), sf64_from_int(cnt_at(f, off, i)))
+        var intra = sf64_div(ld64(f, PER + 2 * i), sf64_from_int(cnt_at(f, off, i)))
         if not _le_tiny(intra, TINY8):
             all_i = False
     var all_d = True
@@ -429,10 +438,10 @@ def _cl_db_fin(f: FP, q: IP):
         return
     var s = SF64_ZERO
     for i in range(k):
-        var ii = sf64_div(f32_64(f, PER + i), sf64_from_int(cnt_at(f, off, i)))
+        var ii = sf64_div(ld64(f, PER + 2 * i), sf64_from_int(cnt_at(f, off, i)))
         var best = SF64_INF | SF64_SIGN
         for j in range(k):
-            var ij = sf64_div(f32_64(f, PER + j), sf64_from_int(cnt_at(f, off, j)))
+            var ij = sf64_div(ld64(f, PER + 2 * j), sf64_from_int(cnt_at(f, off, j)))
             var dd = ld64(f, DIST + 2 * (i * k + j))
             var den = SF64_INF if is0(dd) else dd
             var v = sf64_div(sf64_add(ii, ij), den)

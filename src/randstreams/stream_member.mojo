@@ -982,14 +982,14 @@ def _new(call: _CallPtr) raises:
     `halton_table`: the door's d range refusal, its words) from `_qmc_seed`'s seed, Sobol's of `bits` bits. Once per
     construction."""
     if call[].param_count < 1 or not call[].params:
-        raise Error("mojolearn: internal error (please report it): a RANDSTREAM member takes its NEW words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a RANDSTREAM member takes its NEW words")
     var w = _Options(call[].params, call[].param_count)
     var kind = Int(w.word(RS_W_KIND, -1.0))
     var slot = RandStreamSlot()
     slot.kind = kind
     if kind == RANDSTREAM_KIND_STREAM:
         if call[].param_count < RS_STREAM_WORDS:
-            raise Error("mojolearn: internal error (please report it): a RandomStream takes " + String(RS_STREAM_WORDS) + " words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a RandomStream takes " + String(RS_STREAM_WORDS) + " words")
         slot.seed = w.bits(RS_W_SEED)
         if w.word(RS_W_SEED_GIVEN, 0.0) == 0.0:
             # seed None: the samplers' group of core/seed_none.mojo, the same fixed seed at every construction
@@ -999,7 +999,7 @@ def _new(call: _CallPtr) raises:
         slot.counter = 0
     elif kind == RANDSTREAM_KIND_SOBOL or kind == RANDSTREAM_KIND_HALTON:
         if call[].param_count < QMC_WORDS:
-            raise Error("mojolearn: internal error (please report it): a Sobol / Halton state takes " + String(QMC_WORDS) + " words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Sobol / Halton state takes " + String(QMC_WORDS) + " words")
         var d = Int(w.word(QMC_W_D, 0.0))
         var scramble = w.word(QMC_W_SCRAMBLE, 1.0) != 0.0
         var seed = _qmc_seed(w, kind, scramble)
@@ -1013,7 +1013,7 @@ def _new(call: _CallPtr) raises:
         slot.generated = 0
     elif kind == RANDSTREAM_KIND_LATIN:
         if call[].param_count < QMC_WORDS + 1:
-            raise Error("mojolearn: internal error (please report it): a LatinHypercube state takes " + String(QMC_WORDS + 1) + " words")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a LatinHypercube state takes " + String(QMC_WORDS + 1) + " words")
         var d = Int(w.word(QMC_W_D, 0.0))
         if d < 1 or d > LATIN_MAX_DIM:
             raise Error("ValueError: LatinHypercube: d must be in [1, " + String(LATIN_MAX_DIM) + "], got " + String(d))
@@ -1030,7 +1030,7 @@ def _new(call: _CallPtr) raises:
     elif kind == RANDSTREAM_KIND_DISK:
         _disk_new(slot, w)
     else:
-        raise Error("mojolearn: internal error (please report it): unknown RANDSTREAM member kind " + String(kind))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: unknown RANDSTREAM member kind " + String(kind))
     call[].state = _mint(slot^)
 
 
@@ -1039,7 +1039,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= RS_BLOCK_COUNT:
-            raise Error("mojolearn: internal error (please report it): a RANDSTREAM member has " + String(RS_BLOCK_COUNT) + " blocks")
+            raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a RANDSTREAM member has " + String(RS_BLOCK_COUNT) + " blocks")
         block = MEMBER_BLOCK_SCALARS if block == RS_BLOCK_COUNT - 1 else MEMBER_BLOCK_FAMILY + block
     var state_at = Int(slot[].state.unsafe_ptr())
     if block == RS_BLOCK_VALUES:
@@ -1084,7 +1084,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].scalars[2] = Float64(slot[].limit)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 3, MEMBER_F64)
     else:
-        raise Error("mojolearn: internal error (please report it): a RANDSTREAM member has no block " + String(block))
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a RANDSTREAM member has no block " + String(block))
     call[].block = block
     call[].out_cols = RS_BLOCK_COUNT
 
@@ -1397,7 +1397,7 @@ def _law_factor(cov: List[Float64], d: Int) raises -> List[Float64]:
 def _law_new(mut slot: RandStreamSlot, w: _Options) raises:
     """The state of a MultivariateNormalQMC or MultinomialQMC (section note)."""
     if w.count < LAW_WORDS:
-        raise Error("mojolearn: internal error (please report it): a law over an engine takes " + String(LAW_WORDS) + " words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a law over an engine takes " + String(LAW_WORDS) + " words")
     var normal = slot.kind == RANDSTREAM_KIND_NORMAL_QMC
     var counts: List[Int] = [LAW_W_LIST, LAW_W_COV + 1, LAW_W_ROOT + 1]
     var tail = _Tail(w, counts)
@@ -1568,7 +1568,7 @@ def _disk_side(w: _Options, mut tail: _Tail, given: Int, cols: Int, d: Int, defa
 def _disk_new(mut slot: RandStreamSlot, w: _Options) raises:
     """The state of a PoissonDisk (section note): its numbers are the radius, the lower and the upper bounds."""
     if w.count < DISK_WORDS:
-        raise Error("mojolearn: internal error (please report it): a PoissonDisk state takes " + String(DISK_WORDS) + " words")
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a PoissonDisk state takes " + String(DISK_WORDS) + " words")
     var d = Int(w.word(QMC_W_D, 0.0))
     if d < 1 or d > DISK_MAX_DIM:
         raise Error("ValueError: PoissonDisk: d must be in [1, " + String(DISK_MAX_DIM) + "], got " + String(d))
