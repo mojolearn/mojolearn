@@ -135,7 +135,10 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_GIL_FREE, MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM  # audit w1042a: `_embedding_out`, `_transform_rows`
-from core.member_device_io import member_handoff_route, member_handoff_write_list, member_word_view
+from core.member_device_io import member_handoff_route, member_handoff_write_list, member_is_handoff, member_word_view
+from core.member_abi import MEMBER_DEVICE_X_FIT
+from core.prep_entry_table import xp_transport_call
+from core.transport_abi import XP_DEV_ADOPT
 from core.member_handed_dst import MemberHandedDst
 from core.member_families import MEMBER_FAMILY_MANIFOLD
 from core.member_notices import MEMBER_NOTICE_UMAP_INIT, MEMBER_NOTICE_WORDS, MEMBER_NOTICE_UMAP_NEIGHBORS
@@ -781,6 +784,9 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         return
     _no_columns(call)
     var coded = _c_coded(slot, call)
+    if member_is_handoff(call[].x):
+        _fit_handed(slot, call, coded)
+        return
     if call[].row_index.rows == 0:
         _dense(call[].x, "X")
         var whole_y = call[].y
@@ -816,6 +822,28 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     swap(owned, gathered.gathered)
     _fit_rows(slot, call, gathered.source, gathered.rows, gathered.cols, -1, entry_ref_unresolved(), owned^, y, coded)
     _ = y_words^
+
+
+def _fit_handed(slot: _SlotPtr, call: _CallPtr, coded: Bool) raises:
+    """The fit on rows in a caller's hand-off slot (a composition's step before this one made them): copied device to
+    device into a slot of the metrics store, which the fit entry reads and the state keeps as THE FITTED-ROWS SLOT, as a
+    fold's rows are, so nothing of the state reads the caller's slot after the fit. The entry makes the finite test there.
+    Before: the rows came home and went up again at the fit and at every later transform. Once per such fit."""
+    var x = call[].x
+    if call[].row_index.rows > 0:
+        raise Error("mojolearn: internal error (please report it): a UMAP member reads a hand-off X whole (no row index)")
+    var store = metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry))
+    if not store:
+        raise Error("mojolearn: internal error (please report it): a UMAP member was handed a slot without the metrics store")
+    var y = call[].y
+    if coded:
+        y = _labels_whole(slot, call, x.rows)
+    var taken = xp_transport_call(store.value(), XP_DEV_ADOPT, List[Int](), [x.data, x.rows * x.cols])
+    try:
+        _fit_rows(slot, call, fold_x_word(taken), x.rows, x.cols, taken, store.value(), List[Float32](), y, coded)
+    except problem:
+        arena_cache_free(store.value(), taken)
+        raise problem^
 
 
 def _c_coded(slot: _SlotPtr, call: _CallPtr) -> Bool:
@@ -2189,13 +2217,18 @@ def _manifold_member(operation: Int, address: Int) raises -> Int:
         # MEMBER_CAN_NOTICES is in _CAPABILITIES for every plan (2026-12-06); the route's 'multi_component' word
         # no longer adds it here (the AND and OR it cost are removed).
         var caps = _CAPABILITIES | borrows | MEMBER_GIL_FREE
+        var stored = False
         if metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry)):
             caps |= MEMBER_CAN_SCOPE
+            stored = True
         if member_handoff_route(call[].route):
             # (audit w1042a) a transform's embedding goes from the refinement to a hand-off dst on the device
             # (umap/transform.mojo); a transform of the fit's own rows is the embedding the state keeps on the host, which
-            # goes up once, counted (`_embedding_out`). X is read from the host: the state borrows its fit's rows
+            # goes up once, counted (`_embedding_out`)
             caps |= MEMBER_DEVICE_DST_TRANSFORM
+            if stored and (call[].state == 0 or Int(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].params[
+                    MF_INIT_WORD]) != MANIFOLD_INIT_PCA):
+                caps |= MEMBER_DEVICE_X_FIT  # (`_fit_handed`; init='pca' starts from host rows, as `_store` says)
         return caps
     if operation == MEMBER_OP_NEW:
         if not _words_whole(call):

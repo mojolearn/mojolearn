@@ -59,6 +59,17 @@
              {"method": "inverse_transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [4.0]}]}],
    "expect_attributes": [{"of": "execution_", "values": [0, 0], "tolerance": 0, "dtype": "I32", "shape": [2]}]},
 
+  {"lane": "identity.w1073.map-of-a-steps-output", "profile": "identity",
+   "note": "Pipeline([('same', StandardScaler(with_mean=False, with_std=False)), ('map', UMAP(the settings of identity.cov.manifold.umap.transform))]) fitted on 0, 2, 10, 13, then transform of 1 and 11.5: the scaler changes nothing, so the answer is the map's own, which that test works by hand. On a GPU library the map is fitted on the scaler's output where it lies and keeps a device copy of it: execution_ [0, 0]. Fault arm w1073-map-rows-home (GPU routes only): the scaler's block comes home for the fit, execution_ [1, 0], WRONG on a GPU column.",
+   "expect": {"values": [0.4897059, 9.0103468], "atol": 2e-5},
+   "expect_source": "worked by hand in the note of identity.cov.manifold.umap.transform: 0.6 - 0.125 x 1.2 / 1.36 and 8.9519231 + 0.125 x 0.4961538 / 1.0615422",
+   "estimator": "Pipeline",
+   "make": [{"estimator": "StandardScaler", "construct": {"with_mean": false, "with_std": false}}, {"estimator": "UMAP", "construct": {"n_neighbors": 2, "n_components": 1, "n_epochs": 1, "learning_rate": 0.5, "negative_sample_rate": 0, "a": 1.0, "b": 1.0, "init": [[3.0], [5.0], [19.0], [23.0]], "random_state": 0, "target_metric": "l2"}}],
+   "refs": {"steps": {"names": ["same", "map"], "makes": [0, 1]}}, "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 2.0, 10.0, 13.0]}]},
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, 11.5]}]}],
+   "expect_attributes": [{"of": "execution_", "values": [0, 0], "tolerance": 0, "dtype": "I32", "shape": [2]}]},
+
   {"lane": "identity.w1073.stacked-without-the-method", "profile": "identity",
    "note": "StackingClassifier([('svm', LinearSVC())], final_estimator=LogisticRegression(), stack_method='predict_proba').fit is refused in scikit-learn's words; after set_params(stack_method='predict') the same fit is served, then predict of 0 and 1. Fault arm w1073-lacking-method-taken (host code of both columns): the member is taken for one that has the method and refused in other words, REFUSED.",
    "expect": {"values": [0, 1], "atol": 0},

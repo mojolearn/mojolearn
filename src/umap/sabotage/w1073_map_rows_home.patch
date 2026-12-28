@@ -1,0 +1,10 @@
+diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -2229,5 +2229,5 @@
+             if stored and (call[].state == 0 or Int(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].params[
+                     MF_INIT_WORD]) != MANIFOLD_INIT_PCA):
+-                caps |= MEMBER_DEVICE_X_FIT  # (`_fit_handed`; init='pca' starts from host rows, as `_store` says)
++                pass  # SABOTAGE w1073-map-rows-home: the fit does not say that it reads a slot
+         return caps
+     if operation == MEMBER_OP_NEW:
