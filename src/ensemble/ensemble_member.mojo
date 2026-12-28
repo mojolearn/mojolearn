@@ -158,8 +158,8 @@ the set's gathered blocks go.
 THE ADABOOST KIND (lane mf-ada4, 2026-11-23): AdaBoostClassifier (SAMME,
 `META_ADA_CLASSIFIER`) and AdaBoostRegressor (AdaBoost.R2,
 `META_ADA_REGRESSOR`), a unit kind whose units are the kept rounds. The plan
-entry holds ONE nested plan, the base's forest member (Tree, Forest or
-ExtraTrees family; admitted by the boundary from the base's first round
+entry holds ONE nested plan, the base's member (a Tree, Forest or
+ExtraTrees one admitted by the boundary from the base's first round
 clone, with the caller's target checks, as the door's `_ada_member_admit`),
 and the settings words `META_ADA_*`. FIT (`_fit_ada`) is the door's
 `ada_fit` RUN whole (xtrees/trees_ada_fit_run.mojo `ada_fit_run`), its
@@ -176,7 +176,10 @@ weights of sample_weight=None:
     (`_ada_import_round`), its export handle released;
   * the MEMBER ROUNDS (every other tree base; the door's `_ada_members`):
     each round a new state of the base's member, kept as it is; X staged
-    once in its image on a device route.
+    once in its image on a device route;
+  * the UNIT ROUNDS (a base that is no tree; `_ada_units`): each round one
+    unit of a member set, seeded as a Bagging's member, given weights that
+    sum to one (a classifier) or the round's drawn rows (a regressor).
 The rounds' fit notices travel to the PACK (nested member 0). Sample
 weights (lane mf-split4b): the caller's float32 weights are the words the
 door's `_normalized_weights` reads (`admit_weights` makes float32 words),
@@ -278,6 +281,7 @@ from core.member_abi import (
     MEMBER_READS_Y_GIVEN, MEMBER_HOME_HOST, MEMBER_CAN_STEPS, MEMBER_CAN_ROW_INDEX, MEMBER_X_UNTESTED,
     MEMBER_Y_UNTESTED, MEMBER_Y_COLUMNS, member_publish, member_call_from_spans, member_unsupported,
     MEMBER_BLOCK_FEATURE_IMPORTANCES,  # a batched Bagging's estimators_ assignment (`_set_bag_batched`)
+    MEMBER_CAN_IMPORTANCES,  # an AdaBoost's feature_importances_ over an estimator that has none
 )
 # w520-s2: OneVsRestClassifier / MultiOutput*.partial_fit (`_partial_fit_units`)
 from core.member_abi import MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_PARTIAL_FIT
@@ -4317,12 +4321,7 @@ def _new(call: _CallPtr) raises:
             if kind == META_CALIBRATED and slot[].folds < 2 and user_folds == 0 and not splitter:
                 raise Error("member ABI: a CalibratedClassifierCV member needs cv >= 2 or its listed folds")
             if _ada_kind(kind):
-                var family = slot[].plans[0].family
-                if (family != MEMBER_FAMILY_TREE and family != MEMBER_FAMILY_FOREST
-                        and family != MEMBER_FAMILY_EXTRA_TREES):
-                    raise Error("member ABI: an " + _name(kind) + " member's base is a tree, forest or "
-                                + "extra-trees member")
-                if slot[].words[META_ADA_NATIVE] != 0.0 and family != MEMBER_FAMILY_TREE:
+                if slot[].words[META_ADA_NATIVE] != 0.0 and slot[].plans[0].family != MEMBER_FAMILY_TREE:
                     raise Error("member ABI: an " + _name(kind) + " member's session rounds fit a decision tree")
                 if Int(slot[].words[META_ADA_COUNT]) < 1:
                     raise Error("member ABI: an " + _name(kind) + " member needs n_estimators >= 1")
@@ -6888,6 +6887,21 @@ def _bag_unchanged(slot: _SlotPtr) raises:
     _nested_outputs(slot)
 
 
+def _streams_below_seeded(slot: _SlotPtr, seed: Int, first: Int) raises:
+    """A NESTED META BASE WITH RandomStreams BELOW IT (core/seed_fit_words.mojo THE RULE; ensemble/meta_admit.mojo
+    `_seed_spec_add` meta_only): as scikit-learn's `_set_random_states` sets the random_state of every estimator below a
+    Bagging's member or an AdaBoost's round from the ensemble's own seed, member u is given, for stream p below, the u-th
+    seed of RandomStream(k_p), k_p = RandomStream(seed)'s p-th (`seed_derived`), by `_seed_unit` when `_add_drawn` adds it:
+    never a draw from the streams, the same for any worker count. An integer below a META base is kept (the help says so).
+    `first`: the seeds a warm bag's kept members took. Once per fit; one length test for an ensemble with no such stream."""
+    if len(slot[].seed_specs) == 0:
+        return
+    slot[].seed_source = SeedSource()
+    for p in range(len(slot[].seed_streams)):  # small-loop(the streams below the base: one or two)
+        slot[].seed_source.keys.append(seed_derived(Int64(seed), p))
+        slot[].seed_source.counts.append(first)
+
+
 def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
     """`_bagging_fit_bags`' per-member route as ONE set: unit u's draws
     (`bag_draw_units`, streams 2u and 2u + 1) and seed `_sub_seed(seed,
@@ -6970,17 +6984,7 @@ def _fit_bag(slot: _SlotPtr, call: _CallPtr) raises:
             _seed_words(slot[].plans[u], _sub_seed(seed, first + u))
         elif seeded:
             slot[].plans[u].params = slot[].bag_params[first + u].copy()
-    if len(slot[].seed_specs) > 0:
-        # A NESTED META BASE WITH RandomStreams BELOW IT (core/seed_fit_words.mojo THE RULE; ensemble/meta_admit.mojo
-        # `_seed_spec_add` meta_only): as scikit-learn's `_set_random_states` sets the random_state of every estimator
-        # below a Bagging's member from the Bagging's own seed, member u is given, for stream p below, the u-th seed of
-        # RandomStream(k_p), k_p = RandomStream(seed)'s p-th (`seed_derived`), by `_seed_unit` when `_add_drawn` adds
-        # it: never a draw from the streams, the same for any worker count. An integer below a META base is kept (the
-        # help says so). Once per fit; nothing for a Bagging with no stream below a META base (one length test).
-        slot[].seed_source = SeedSource()
-        for p in range(len(slot[].seed_streams)):  # small-loop(the streams below the base: one or two)
-            slot[].seed_source.keys.append(seed_derived(Int64(seed), p))
-            slot[].seed_source.counts.append(first)  # (the seeds the kept members took, lane w1001)
+    _streams_below_seeded(slot, seed, first)
     var cols_at = List[Int](capacity=count)
     for u in range(count):  # driver-loop: over the member estimators (their draws' addresses, now final)
         draw_at.append(0 if all_rows else Int(slot[].unit_rows[u].unsafe_ptr()))
@@ -7523,6 +7527,38 @@ def _stage_whole(base: MemberPlan, x: Int, n: Int, d: Int) raises -> Bool:
     return xf_stage_input(entry_ref_gil_free(base.route.entry), x, n, d)
 
 
+def _ada_units(slot: _SlotPtr, mut plan: AdaFitPlan, x: Int, y: Int) raises:
+    """THE UNIT ROUNDS of an AdaBoost whose base is no tree (scikit-learn boosts any estimator that predicts, and a
+    classifier that takes sample_weight): one unit a round admitted into `plan.units` as every other unit kind admits its
+    own (`_add`: its seed, its class weights, what a nested meta-estimator is told), round u with the random_state
+    `_sub_seed(seed, u)` as a Bagging's member u (`bag_params`). A classifier's units read every row under the round's
+    weights, a regressor's the round's drawn rows; both buffers are the plan's, and `ada_fit_run` writes them before each
+    round. Once per fit, before the first round."""
+    var rounds = plan.rounds
+    if len(slot[].bag_params) > 0 and len(slot[].bag_params) != rounds:
+        raise Error("member ABI: an AdaBoost member's seeded words are " + String(len(slot[].bag_params)) + " lists for "
+                    + String(rounds) + " rounds")
+    _expand(slot, rounds)
+    _streams_below_seeded(slot, plan.seed, 0)
+    var weights_at = 0
+    var rows_at = 0
+    if plan.classifier:
+        plan.round_weights = List[Float32](length=plan.n, fill=0.0)
+        weights_at = Int(plan.round_weights.unsafe_ptr())
+    else:
+        plan.round_rows = List[Int32](length=plan.n, fill=Int32(0))
+        rows_at = Int(plan.round_rows.unsafe_ptr())
+    var run = _set_of(slot, x, plan.n, plan.d, MEMBER_I32 if plan.classifier else MEMBER_F32)
+    for u in range(rounds):  # driver-loop: over the rounds (admission, once each)
+        if len(slot[].bag_params) > 0:
+            slot[].plans[u].params = slot[].bag_params[u].copy()
+        _add(slot, run, u, plan.k, y, weights_at, rows_at, 0 if plan.classifier else plan.n)
+    plan.units = run^
+    plan.unit_rounds = True
+    plan.member_route = True
+    plan.member_plan = slot[].base_plans[0].copy()
+
+
 def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     """`ada_fit` as the kind's fit (module note, THE ADABOOST KIND): the
     door's UNPACK minus Python (the configuration and route words the
@@ -7570,7 +7606,10 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     # the base's forest configuration BEFORE anything is held (audit-p3-e0b: it raised after the column-major X and
     # the session below were made, which then stayed held until the next fit or FREE); it raises only on malformed
     # plan words, so no refusal order a caller sees moves
-    var config = _ada_config(base, words)
+    var units = not _tree_plan_family(base.family)  # THE UNIT ROUNDS: a base that is no tree has no forest words
+    var config = ForestConfig(False, List[Int](), List[Float64](), List[UInt8]())
+    if not units:
+        config = _ada_config(base, words)
     _ada_close_session(slot)
     if native:
         forest = entry_ref_gil_free(base.route.entry)
@@ -7606,6 +7645,8 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
         plan.groves = base.params[9] != 0.0
         plan.squared = Int(words[META_ADA_SQUARED])
         plan.xcm = Int(slot[].ada_xcm.unsafe_ptr())
+    elif units:
+        _ada_units(slot, plan, x, y)
     else:
         plan.member_route = True
         plan.member_plan = base.copy()
@@ -7709,9 +7750,14 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     # The rounds are states now: the session and its source go (the door
     # closes it when its fit returns).
     _ada_close_session(slot)
-    _expand(slot, len(states))
-    for u in range(len(states)):  # driver-loop: over the kept rounds (their class count)
-        slot[].plans[u].classes = k
+    if units:
+        while len(slot[].plans) > len(states):  # small-loop(the rounds not kept: their plans go)
+            _ = slot[].plans.pop()
+            _ = slot[].masks.pop()
+    else:
+        _expand(slot, len(states))
+        for u in range(len(states)):  # driver-loop: over the kept rounds (their class count)
+            slot[].plans[u].classes = k
     slot[].states = states^
     slot[].ada_alphas = result.alphas.copy()
     slot[].ada_errors = result.errors.copy()
@@ -7721,16 +7767,39 @@ def _fit_ada(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].classes = k
 
 
+@always_inline
+def _ada_round_output(slot: _SlotPtr, u: Int, x: Int, n: Int, d: Int, classifier: Bool, forest: Bool, dst: Int) raises:
+    """Kept round `u`'s own predict of the rows at `x`, with its call words: a tree's, or an estimator's that answers in the
+    step's type, at `dst` itself; another's (a regressor's float64) in its own type, rounded once. One call a round."""
+    var call = member_call_staged(slot[].plans[u], slot[].states[u])
+    call.x = member_word_view(x, n, d)
+    var own = MEMBER_I32 if classifier else MEMBER_F32
+    var said = own if forest else slot[].pred_dtype[u]
+    if classifier:
+        said = MEMBER_I64 if said == MEMBER_I64 else MEMBER_I32
+    if said == own:
+        call.dst = MemberMatrix(dst, n, 1, own)
+        _ = member_call(slot[].plans[u].member, MEMBER_OP_PREDICT, call)
+        return
+    var wide = List[Int64](length=max(n, 1), fill=Int64(0))  # 8 bytes a row: any member dtype fits
+    call.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, 1, said)
+    _ = member_call(slot[].plans[u].member, MEMBER_OP_PREDICT, call)
+    member_convert(Int(wide.unsafe_ptr()), said, 1, dst, own, n, 1, False)
+    _ = len(wide)  # written by the member and read by the rounding above
+
+
 def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: List[Int]) raises:
     """Every kept round's own predict of `rows` (int32 codes or float32
     values at `dsts[u]`), the members the door's predict asks one by one: on
     the host column one task per round across the host cores (independent
     states; each forest member's walk splits its rows again), on a device
     route one after the other (each launch fills the device). A round that
-    refuses raises its own words."""
+    refuses raises its own words. A base that may not run on the host's
+    workers (no MEMBER_GIL_FREE) is asked round after round too."""
     var m = len(slot[].states)
-    var host = len(slot[].base_plans) > 0 and slot[].base_plans[0].route.device == DEVICE_CPU
-    var dtype = MEMBER_I32 if classifier else MEMBER_F32
+    var host = (len(slot[].base_plans) > 0 and slot[].base_plans[0].route.device == DEVICE_CPU
+                and (slot[].base_masks[0] & MEMBER_GIL_FREE) != 0)
+    var forest = len(slot[].base_plans) > 0 and _tree_plan_family(slot[].base_plans[0].family)
     if host and m > 1:
         var failed = List[UInt8](length=m, fill=UInt8(0))
         var failed_at = Int(failed.unsafe_ptr())
@@ -7739,14 +7808,11 @@ def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: L
         var n = rows.n
         var d = rows.d
 
-        def task(u: Int) {imm slot, imm failed_at, imm dst_at, imm x, imm n, imm d, imm dtype}:
+        def task(u: Int) {imm slot, imm failed_at, imm dst_at, imm x, imm n, imm d, imm classifier, imm forest}:
             var flags = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)
             try:
-                var inner = member_call_staged(slot[].plans[u], slot[].states[u])  # its call words (nested-meta)
-                inner.x = MemberMatrix(x, n, d, MEMBER_F32)
-                inner.dst = MemberMatrix(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_at)[unsafe_offset=u], n, 1,
-                                         dtype)
-                _ = member_call(slot[].plans[u].member, MEMBER_OP_PREDICT, inner)
+                _ada_round_output(slot, u, x, n, d, classifier, forest,
+                                  MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dst_at)[unsafe_offset=u])
             except:
                 flags[unsafe_offset=u] = UInt8(1)
 
@@ -7754,18 +7820,12 @@ def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: L
                                                       slot[].classes))
         for u in range(m):  # driver-loop: over the kept rounds (the first refusal, raised in its words)
             if failed[u] != UInt8(0):
-                var again = member_call_staged(slot[].plans[u], slot[].states[u])
-                again.x = MemberMatrix(rows.x, rows.n, rows.d, MEMBER_F32)
-                again.dst = MemberMatrix(dsts[u], rows.n, 1, dtype)
-                _ = member_call(slot[].plans[u].member, MEMBER_OP_PREDICT, again)
+                _ada_round_output(slot, u, rows.x, rows.n, rows.d, classifier, forest, dsts[u])
                 raise Error("RuntimeError: mojolearn: an AdaBoost member's round refused its predict")
         _ = len(failed)
         return
     for u in range(m):  # driver-loop: over the kept rounds (one member predict each, the door's order)
-        var inner = member_call_staged(slot[].plans[u], slot[].states[u])  # its call words (lane nested-meta)
-        inner.x = member_word_view(rows.x, rows.n, rows.d)
-        inner.dst = MemberMatrix(dsts[u], rows.n, 1, dtype)
-        _ = member_call(slot[].plans[u].member, MEMBER_OP_PREDICT, inner)
+        _ada_round_output(slot, u, rows.x, rows.n, rows.d, classifier, forest, dsts[u])
 
 
 def _predict_ada(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -13772,9 +13832,11 @@ def _x_readers(slot: _SlotPtr) -> Int:
     """How many of the nested estimators, the first ones, read the caller's X at fit: the voting members, a stack's base
     members (not its final, which reads the meta features), a unit kind's one base (every unit is a clone of it), a
     Pipeline's first fitted step (its plan 0), a TransformedTargetRegressor's regressor (plan 0; its transformer reads y).
-    0 for the kinds whose fit proves X its own way (RFE, AdaBoost; a search is asked before)."""
+    0 for the kinds whose fit proves X its own way (RFE, an AdaBoost of trees; a search is asked before)."""
     var kind = slot[].kind
-    if _search_kind(kind) or _rfe_kind(kind) or _ada_kind(kind):
+    if _search_kind(kind) or _rfe_kind(kind):
+        return 0
+    if _ada_kind(kind) and len(slot[].base_plans) > 0 and _tree_plan_family(slot[].base_plans[0].family):
         return 0
     if _unit_kind(kind):
         return min(len(slot[].base_masks), 1)
@@ -16994,6 +17056,10 @@ def _ada_importances(slot: _SlotPtr) raises:
     var m = len(slot[].states)
     if m == 0 or len(slot[].ada_alphas) < m:
         raise Error("AttributeError: '" + _name(slot[].kind) + "' object has no attribute 'feature_importances_'")
+    if not _tree_plan_family(slot[].plans[0].family) and (slot[].masks[0] & MEMBER_CAN_IMPORTANCES) == 0:
+        # scikit-learn's words (ensemble/_weight_boosting.py `feature_importances_`)
+        raise Error("AttributeError: Unable to compute feature importances since estimator does not have a "
+                    + "feature_importances_ attribute")
     var acc = List[Float64]()
     var norm = 0.0
     for u in range(m):  # driver-loop: over the kept rounds

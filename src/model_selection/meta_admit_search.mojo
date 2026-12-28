@@ -266,6 +266,7 @@ from core.process_lock import ProcessLockScope  # lane w22-meta: a nested search
 # RENEW of an IterativeImputer (its entry, reached by code address from the prep stack)
 from ensemble.ensemble_member import (
     META_OVR, META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_BAG_REGRESSOR, meta_plan_clone,
+    META_ADA_CLASSIFIER, META_ADA_REGRESSOR,
     meta_plan_release,
     meta_plan_nested_renew, meta_plan_search_sources, meta_plan_nested_carriers,
     # lane w974: the folds' plan of a calibration with ensemble=False over a search (`meta_calibrated_folds`)
@@ -2448,7 +2449,7 @@ def meta_search_handed_plan(handle: Int, y: MemberMatrix, classes: Int, rows: In
     READ under its own lock, as its own fit takes it, for the admission only (never across the carrier's admission or
     fit). `owner`: the carrier's class name for the refusals. `keyed`: the carrier gives each fit it makes of the search
     seeds of its own (core/seed_fit_words.mojo THE RULE), so the search draws none here (`_search_admit`); a carrier that
-    gives none (an AdaBoost, a MultiOutputClassifier's one admission per output, an IterativeImputer's step, the
+    gives none (a MultiOutputClassifier's one admission per output, an IterativeImputer's step, the
     selectors' own cross-validation) leaves it False. `joins`: the carrier hands the search y in the codes `fit` answers,
     which may be of more classes than a frozen classifier below the search knows (`_frozen_labels`; lane w965): a search
     around it and the selectors of RFE's kind; False: it hands codes of its own, whose classes `handed` says (lane w971;
@@ -2671,9 +2672,10 @@ comptime _CARRIER_DEPTH = 16
 
 def _carrier_keys(kind: Int, given: Bool) -> Bool:
     """Whether a carrier of kind `kind` gives each fit it makes of a nested meta-estimator seeds of its own
-    (core/seed_fit_words.mojo THE RULE): a Bagging always (from its own seed), every other kind that seeds its nested
-    fits when it is itself given a source (`given`). A few compares per carrier per fit."""
-    return kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR or (given and meta_seeds_nested_fits(kind))
+    (core/seed_fit_words.mojo THE RULE): a Bagging and an AdaBoost always (from their own seed), every other kind that
+    seeds its nested fits when it is itself given a source (`given`). A few compares per carrier per fit."""
+    return (kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR or kind == META_ADA_CLASSIFIER
+            or kind == META_ADA_REGRESSOR or (given and meta_seeds_nested_fits(kind)))
 
 
 def _renew_carriers_deep(copy: Int, coded: Bool, count: Int, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
