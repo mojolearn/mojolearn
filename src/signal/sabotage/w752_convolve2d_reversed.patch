@@ -1,12 +1,12 @@
 diff --git a/signal/samples_cells.mojo b/signal/samples_cells.mojo
 --- a/signal/samples_cells.mojo
 +++ b/signal/samples_cells.mojo
-@@ -215,3 +215,3 @@
+@@ -217,3 +217,3 @@
              for j in range(c2):  # the kernel's columns
 -                sum = _plus[PAIRS](sum, _element[PAIRS](a, line + step * j, wide_a), _kernel_at[PAIRS](b, i * c2 + j, wide_b, step))
 +                sum = _plus[PAIRS](sum, _element[PAIRS](a, line + step * j, wide_a), _kernel_at[PAIRS](b, i * c2 + c2 - 1 - j, wide_b, step))  # SABOTAGE w752-convolve2d-reversed: the kernel's rows run the other way, both columns
      else:
-@@ -222,3 +222,3 @@
+@@ -224,3 +224,3 @@
                  var v = fill if y < 0 or x < 0 else _element[PAIRS](a, y * c1 + x, wide_a)
 -                sum = _plus[PAIRS](sum, v, _kernel_at[PAIRS](b, i * c2 + j, wide_b, step))
 +                sum = _plus[PAIRS](sum, v, _kernel_at[PAIRS](b, i * c2 + c2 - 1 - j, wide_b, step))  # SABOTAGE w752-convolve2d-reversed: the kernel's rows run the other way, both columns
