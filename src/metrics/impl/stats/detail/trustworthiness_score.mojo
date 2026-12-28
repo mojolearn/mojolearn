@@ -78,7 +78,7 @@ from max.gpu.sync import barrier
 from core.identity_trace import IdentityTrace
 from core.device_fold import device_sum_i32
 from metrics.checks.pinned_distance import l2sqrt_unexpanded
-from metrics.trust_cells import trust_given_distance
+from metrics.trust_cells import trust_first_place, trust_given_distance
 from metrics.checks.pinned_sum import (
     PINNED_SUM_TPB,
     linear_block_id,
@@ -162,7 +162,7 @@ def trust_rank_kernel[
             var idx = Int(emb_ind.unsafe_load(row * k1 + e))
             e_idx[unsafe_offset = e] = Int32(idx)
             d_e[unsafe_offset = e] = _trust_distance[GIVEN](x, row, idx, m)
-            counts[unsafe_offset = e] = Int32(0)
+            counts[unsafe_offset = e] = trust_first_place[GIVEN](d_e[unsafe_offset = e])
             e += block_size
         barrier()
         # every thread walks j = tid, tid + block_size, ... and counts

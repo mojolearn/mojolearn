@@ -93,7 +93,7 @@ from checks.numerics import ftz, identical_div, identical_log, portable_sqrtf
 from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per metric call
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.step_words import StepWords
-from metrics.trust_cells import trust_given_distance  # lane w1050: the one read of a matrix of distances
+from metrics.trust_cells import trust_first_place, trust_given_distance  # lane w1050: the reads of a given matrix
 from metrics.host.metrics_oracle import (
     METRICS_ORACLE_HOST_SABOTAGE,
     PINNED_SUM_W,
@@ -631,7 +631,7 @@ def _trust_total[GIVEN: Bool](x: List[Float32], emb_ind: List[UInt32], n: Int, m
         for row in range(t * chunk, min(t * chunk + chunk, n)):
             for e in range(k1):
                 held[e] = _host_trust_distance[GIVEN](x, row, Int(emb_ind[row * k1 + e]), m)
-                places[e] = 0
+                places[e] = Int(trust_first_place[GIVEN](held[e]))
             for j in range(n):
                 var dj = _host_trust_distance[GIVEN](x, row, j, m)
                 for e in range(k1):
