@@ -260,13 +260,13 @@ def test_container_rows_width_and_items() raises:
     require(container_row_width(3, 1, 0) == 3, "a stated width was not taken")
     var as_int = container_item(String("0"), 7.0, 0, False, SCHEMA_ITEM_INT)
     require(as_int.dtype == MEMBER_I64 and as_int.rank == 0, "an int item is not a rank-0 int64")
-    var word = as_int.data.unsafe_ptr().bitcast[Int64]()[]
+    var word = as_int.data.unsafe_ptr().unsafe_bitcast[Int64]()[]
     _ = as_int^  # (lane cxc-checks, 2026-12-11) the load above goes through its data's address
     require(word == 7, "the int item is " + String(word))
     var as_bool = container_item(String("1"), 0.0, 0, True, SCHEMA_ITEM_BOOL)
     require(as_bool.dtype == 16 and as_bool.data[0] == 0, "a zero is not the bool False")
     var as_read = container_item(String("2"), 0.25, 0, False, -1)
-    var x = as_read.data.unsafe_ptr().bitcast[Float64]()[]
+    var x = as_read.data.unsafe_ptr().unsafe_bitcast[Float64]()[]
     require(as_read.dtype == MEMBER_F64 and x == 0.25, "a float read as read is not its float64")
 
 

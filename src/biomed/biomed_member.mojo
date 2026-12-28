@@ -349,11 +349,11 @@ def _tv_predict(slot: _SlotPtr, call: _CallPtr) raises:
             + " covariate columns of the fit, in the fit's order (no start, stop, event, id, weights or strata column)")
     var m = call[].x.rows
     if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != m:
-        raise Error("member ABI: a CoxTimeVaryingFitter prediction writes m float64 words")
+        raise Error("mojolearn: internal error (please report it): a CoxTimeVaryingFitter prediction writes m float64 words")
     var kind = COX_PARTIAL_HAZARD
     if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
         if call[].block != BIOMED_QUERY_LOG_PARTIAL_HAZARD:
-            raise Error("member ABI: CoxTimeVaryingFitter has no prediction query " + String(call[].block))
+            raise Error("mojolearn: internal error (please report it): CoxTimeVaryingFitter has no prediction query " + String(call[].block))
         kind = COX_LOG_PARTIAL_HAZARD
     var host = call[].route.device == DEVICE_CPU
     var x: List[Float64]
@@ -404,7 +404,7 @@ def _combat_spec(slot: _SlotPtr) raises -> CombatSpec:
     var n_cat = Int(slot[].params[7])
     var n_cont = Int(slot[].params[8])
     if n_cat < 0 or n_cont < 0 or len(slot[].params) != BIOMED_PARAM_COUNT + n_cat + n_cont:
-        raise Error("member ABI: a ComBat member's NEW words end with its categorical and continuous column lists")
+        raise Error("mojolearn: internal error (please report it): a ComBat member's NEW words end with its categorical and continuous column lists")
     for t in range(n_cat):  # small-loop(the categorical columns, as given)
         spec.categorical.append(Int(slot[].params[BIOMED_PARAM_COUNT + t]))
     for t in range(n_cont):  # small-loop(the continuous columns, as given)
@@ -481,7 +481,7 @@ def _combat_transform_into(slot: _SlotPtr, call: _CallPtr) raises:
     var spec = _combat_spec(slot)
     var d = Int(slot[].blocks[0][0])  # the scalars' feature count (COMBAT_S_FEATURES)
     if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows != call[].x.rows or call[].dst.cols != d:
-        raise Error("member ABI: a ComBat transform writes rows x features float32 words")
+        raise Error("mojolearn: internal error (please report it): a ComBat transform writes rows x features float32 words")
     combat_transform_blocks(slot[].blocks, spec, call[].x.data, call[].x.rows, call[].x.cols, call[].dst.data,
                             call[].route.device == DEVICE_CPU)
 
@@ -492,7 +492,7 @@ def _combat_transform_into(slot: _SlotPtr, call: _CallPtr) raises:
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot[].kind) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot[].kind) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var count = len(slot[].blocks)
     var index: Int
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
@@ -502,7 +502,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     else:
         index = call[].block - MEMBER_BLOCK_FAMILY + 1
     if index < 0 or index >= count:
-        raise Error("member ABI: a " + _name(slot[].kind) + " member has no fitted block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member has no fitted block " + String(call[].block))
     call[].dst = MemberMatrix(Int(slot[].blocks[index].unsafe_ptr()), slot[].rows[index], slot[].cols[index],
                               MEMBER_F64)
     call[].block = MEMBER_BLOCK_SCALARS if index == 0 else MEMBER_BLOCK_FAMILY + index - 1
@@ -521,10 +521,10 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
     var bare = done and call[].x.rows * call[].x.cols == 0 and (index < 1 or index > 64)
     if not bare:
         if index < 0 or index > 64:
-            raise Error("member ABI: a " + _name(slot[].kind) + " member has no fitted block " + String(call[].block))
+            raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member has no fitted block " + String(call[].block))
         if call[].x.rows * call[].x.cols > 0 and not call[].x.dense_host(MEMBER_F64):
             # an empty block has no words to read (its address may be NULL): its shape is all it carries
-            raise Error("member ABI: a " + _name(slot[].kind) + " member's blocks are dense host float64 views")
+            raise Error("mojolearn: internal error (please report it): a " + _name(slot[].kind) + " member's blocks are dense host float64 views")
         if slot[].fitted:
             slot[].fitted = False
             slot[].blocks = List[List[Float64]]()
@@ -562,13 +562,13 @@ def _biomed_member(operation: Int, address: Int) raises -> Int:
         return _CAPS_TV if probe[].kind == BIOMED_KIND_COX_TV else _CAPS_COMBAT
     if operation == MEMBER_OP_NEW:
         if call[].param_count < BIOMED_PARAM_COUNT or not call[].params:
-            raise Error("member ABI: a biomed member takes at least " + String(BIOMED_PARAM_COUNT) + " parameters")
+            raise Error("mojolearn: internal error (please report it): a biomed member takes at least " + String(BIOMED_PARAM_COUNT) + " parameters")
         var words = _F64P(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         if kind != BIOMED_KIND_COX_TV and kind != BIOMED_KIND_COMBAT:
-            raise Error("member ABI: unknown biomed member kind " + String(kind))
+            raise Error("mojolearn: internal error (please report it): unknown biomed member kind " + String(kind))
         if kind == BIOMED_KIND_COX_TV and call[].param_count != BIOMED_PARAM_COUNT:
-            raise Error("member ABI: a CoxTimeVaryingFitter member takes " + String(BIOMED_PARAM_COUNT)
+            raise Error("mojolearn: internal error (please report it): a CoxTimeVaryingFitter member takes " + String(BIOMED_PARAM_COUNT)
                 + " parameters")
         call[].state = _mint(words, call[].param_count)
         return 0

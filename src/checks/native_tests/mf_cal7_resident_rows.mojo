@@ -80,7 +80,7 @@ def _indexed_case() raises:
         plan.member = member.member
         var cols = member.width(MEMBER_OP_TRANSFORM)
         require(cols == D, "QuantileTransformer member answers " + String(cols) + " columns, expected " + String(D))
-        var plan_at = Int(UnsafePointer(to=plan))
+        var plan_at = Int(Pointer(to=plan))
         var vm = VoteMember(plan_at, member.state, MEMBER_OP_TRANSFORM, cols, MEMBER_F32, 0, 1.0)
         for f in range(3):  # small-loop(fixture: the three folds)
             var rows = _fold(f)

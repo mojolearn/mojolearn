@@ -113,7 +113,7 @@ def _val(kind: Int, trial: Int, which: Int, r: Int, c: Int) -> Float32:
     return bitcast[DType.float32](sign | (UInt32(e) << 23) | mant)
 
 
-def probe_kernel(res: UnsafePointer[UInt32, MutAnyOrigin], kind_in: Int32):
+def probe_kernel(res: Pointer[UInt32, MutAnyOrigin], kind_in: Int32):
     var kind = Int(kind_in)
     var trial = Int(block_idx.x)
     var lane = Int(thread_idx.x)

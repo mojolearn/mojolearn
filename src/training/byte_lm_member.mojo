@@ -595,7 +595,7 @@ def _config_state(var shape: ByteShape) -> Int:
 
 def _cell(state: Int) raises -> _CellPtr:
     if state == 0:
-        raise Error("member ABI: a byte-LM member state is 0")
+        raise Error("mojolearn: internal error (please report it): a byte-LM member state is 0")
     return _CellPtr(unsafe_from_address=state)
 
 
@@ -684,7 +684,7 @@ def _name(kind: Int) -> String:
 
 def _words(call: _CallPtr) raises -> _F64P:
     if not call[].params or call[].param_count < 1:
-        raise Error("member ABI: a byte-LM member takes its NEW words")
+        raise Error("mojolearn: internal error (please report it): a byte-LM member takes its NEW words")
     return _F64P(unsafe_from_address=call[].params)
 
 
@@ -721,7 +721,7 @@ def _source(w: _F64P, count: Int, first: Int, n_bytes: Int) raises -> String:
     """The named constructors' source text (a path, or a checkpoint's bytes), packed eight bytes a word from word
     `first` (training/byte_lm_schema.mojo `byte_lm_source_hook`)."""
     if n_bytes < 0 or count != first + member_words_byte_slots(n_bytes):
-        raise Error("member ABI: a byte-LM restore's NEW words do not hold its source")
+        raise Error("mojolearn: internal error (please report it): a byte-LM restore's NEW words do not hold its source")
     return member_words_take_text(Int(w), first, n_bytes)
 
 
@@ -740,7 +740,7 @@ def _restore_trainer(call: _CallPtr, w: _F64P, count: Int) raises -> Int:
     # before the file: the restored trainer is then placed on them (`_parallel_settings`, `_parallel_build`)
     var n_devices = Int(w[unsafe_offset=LM_W_DEVICES])
     if n_bytes < 0 or n_devices < 0 or count != LM_TRAINER_WORDS + member_words_byte_slots(n_bytes) + n_devices:
-        raise Error("member ABI: a byte-LM restore's NEW words do not hold its source")
+        raise Error("mojolearn: internal error (please report it): a byte-LM restore's NEW words do not hold its source")
     var devices = _device_tail(w, LM_TRAINER_WORDS + member_words_byte_slots(n_bytes), n_devices)
     _parallel_admit(devices, Int(w[unsafe_offset=LM_W_SHARDS]), Int(w[unsafe_offset=LM_W_POOL]), Int(w[unsafe_offset=LM_W_SCHEDULE]), resident, -1)
     var state = 0
@@ -749,7 +749,7 @@ def _restore_trainer(call: _CallPtr, w: _F64P, count: Int) raises -> Int:
     else:
         var path = _source(w, LM_TRAINER_WORDS + member_words_byte_slots(n_bytes), LM_TRAINER_WORDS, n_bytes)
         if form != 1 and form != 2:
-            raise Error("member ABI: unknown byte-LM restore form " + String(form))
+            raise Error("mojolearn: internal error (please report it): unknown byte-LM restore form " + String(form))
         state = byte_lm_trainer_from_checkpoint(path, form == 2, resident, call[].route)
     _parallel_settings(state, devices^, w)
     return state
@@ -758,7 +758,7 @@ def _restore_trainer(call: _CallPtr, w: _F64P, count: Int) raises -> Int:
 def _new_trainer(call: _CallPtr) raises -> Int:
     var count = call[].param_count
     if count < LM_TRAINER_WORDS:
-        raise Error("member ABI: a LanguageModelTrainer member takes " + String(LM_TRAINER_WORDS) + " NEW words")
+        raise Error("mojolearn: internal error (please report it): a LanguageModelTrainer member takes " + String(LM_TRAINER_WORDS) + " NEW words")
     var w = _words(call)
     if Int(w[unsafe_offset=8]) == -1:
         return _restore_trainer(call, w, count)
@@ -774,7 +774,7 @@ def _new_trainer(call: _CallPtr) raises -> Int:
     var n_devices = Int(w[unsafe_offset=LM_W_DEVICES])  # lane w540-p4: the device indices are the last tail
     if (shape_count < 0 or n < -1 or schedule_count < 0 or n_devices < 0 or count != LM_TRAINER_WORDS + shape_count
             + slots + member_words_byte_slots(schedule_count) + n_devices):
-        raise Error("member ABI: a LanguageModelTrainer member's NEW tails do not add up to its words")
+        raise Error("mojolearn: internal error (please report it): a LanguageModelTrainer member's NEW tails do not add up to its words")
     var devices = _device_tail(w, LM_TRAINER_WORDS + shape_count + slots + member_words_byte_slots(schedule_count),
                                n_devices)
     _parallel_admit(devices, Int(w[unsafe_offset=LM_W_SHARDS]), Int(w[unsafe_offset=LM_W_POOL]), Int(w[unsafe_offset=LM_W_SCHEDULE]), resident, step_result)
@@ -833,7 +833,7 @@ def _new_inference(call: _CallPtr) raises -> Int:
     only): a model with its parameters and no optimizer state, on this library's column (CPU or GPU)."""
     var count = call[].param_count
     if count < LM_INFERENCE_WORDS:
-        raise Error("member ABI: LanguageModelTrainer.for_inference takes " + String(LM_INFERENCE_WORDS)
+        raise Error("mojolearn: internal error (please report it): LanguageModelTrainer.for_inference takes " + String(LM_INFERENCE_WORDS)
             + " NEW words")
     var w = _words(call)
     var threaded = Int(w[unsafe_offset=1])
@@ -857,7 +857,7 @@ def _new_inference(call: _CallPtr) raises -> Int:
     var awaiting = n == -1
     var slots = 0 if awaiting else member_words_f32_slots(n)
     if shape_count < 0 or n < -1 or count != LM_INFERENCE_WORDS + shape_count + slots:
-        raise Error("member ABI: LanguageModelTrainer.for_inference NEW tails do not add up to its words")
+        raise Error("mojolearn: internal error (please report it): LanguageModelTrainer.for_inference NEW tails do not add up to its words")
     var shape = _spec_shape(w, shape_count, LM_INFERENCE_WORDS)
     var total = shape.n_total()
     if n != total and not awaiting:
@@ -886,7 +886,7 @@ def _host_profile(shape: ByteShape) raises -> String:
 
 def _new_config(call: _CallPtr) raises -> Int:
     if call[].param_count != LM_CONFIG_WORDS:
-        raise Error("member ABI: a LanguageModelConfig member takes " + String(LM_CONFIG_WORDS) + " NEW words")
+        raise Error("mojolearn: internal error (please report it): a LanguageModelConfig member takes " + String(LM_CONFIG_WORDS) + " NEW words")
     var w = _words(call)
     var words = List[Int](capacity=10)
     for i in range(10):  # small-loop(the ten shape words)
@@ -2726,7 +2726,7 @@ def _export(state: Int, call: _CallPtr) raises:
         _ = cell
         return
     if index < 0 or index >= LM_B_SCALARS_SLOT:
-        raise Error("member ABI: a byte-LM member has no block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a byte-LM member has no block " + String(call[].block))
     if _is_attribute_block(index):
         _attribute_blocks(state, index)
     var blocks = _blocks_of(state)
@@ -2918,7 +2918,7 @@ def _byte_lm_member(operation: Int, address: Int) raises -> Int:
         elif kind == LM_KIND_CONFIG:
             call[].state = _new_config(call)
         else:
-            raise Error("member ABI: unknown byte-LM member kind " + String(kind))
+            raise Error("mojolearn: internal error (please report it): unknown byte-LM member kind " + String(kind))
         return 0
     if operation == MEMBER_OP_FREE:
         if call[].state != 0:

@@ -21,7 +21,7 @@ resident predicts call exactly these functions. GPU columns only; the test
 owns its context and its store."""
 from std.testing import TestSuite
 from std.math import nan
-from std.memory import bitcast, UnsafePointer
+from std.memory import bitcast, Pointer
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from max.gpu.host import DeviceBuffer, DeviceContext
 from model_selection.device_query_x import DeviceQueryX, QueryFold, resident_query_x, resident_query_x_done
@@ -176,7 +176,7 @@ def _lease_holds(ctx: DeviceContext) raises:
     print("PASS query_x_held lease holds")
 
 
-def _lease_holds_held_tail(store: UnsafePointer[FittedResidentStore, MutAnyOrigin], ctx: DeviceContext, lease: Int, x: List[Float32], rows: Int, cols: Int,
+def _lease_holds_held_tail(store: Pointer[FittedResidentStore, MutAnyOrigin], ctx: DeviceContext, lease: Int, x: List[Float32], rows: Int, cols: Int,
                            addr: Int) raises:
     _require(fitted_resident_stats(store)[5] == 1, "the lease keeps its query after the call")
     var q2 = resident_query_x(store, ctx, lease, Int(x.unsafe_ptr()), rows, cols, QueryFold.none())

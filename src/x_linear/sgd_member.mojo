@@ -737,7 +737,7 @@ def _block_now(slot: _SlotP, call: _CallP, mut scratch: List[Float32], raw: Bool
 def _query(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     if call[].x.cols != slot[].features:
@@ -938,13 +938,13 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, owned by the slot until its next fit,
     import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var averaged = 1 if len(slot[].averaging) > 0 else 0  # an averaged fit's own block (lane w698), before the history
     var count = 3 + averaged + history_walk_count(slot[].history)  # a kept history is the walk's last (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_INTERCEPT if block == 1 else (
             MEMBER_BLOCK_SCALARS if block == 2 else (SGD_MEMBER_BLOCK_AVERAGE if block == 3 and averaged == 1
             else MEMBER_BLOCK_HISTORY)))
@@ -968,7 +968,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
             raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'fit_loop_'")
         call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, 2, MEMBER_F64)
     else:
-        raise Error("member ABI: a " + _name(slot) + " member state holds no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member state holds no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
     call[].classes = slot[].classes
@@ -1006,7 +1006,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif call[].block == MEMBER_BLOCK_SCALARS:
         var given = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or (given != 2 and given != 4):
-            raise Error("member ABI: the " + estimator + " scalars block is 4 (or its first 2) host float64 words "
+            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is 4 (or its first 2) host float64 words "
                 + "[n_iter_, t_, the kernel's t, the epochs seen]")
         slot[].fitted = False
         slot[].scalars = List[Float64](length=given, fill=0.0)
@@ -1016,22 +1016,22 @@ def _import(slot: _SlotP, call: _CallP) raises:
             slot[].scalars.append(max(slot[].scalars[1], 1.0))
             slot[].scalars.append(max(slot[].scalars[0], 0.0))
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member imports no fitted block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     var outputs = slot[].outputs
     var d = slot[].features
     if outputs < 1 or len(slot[].block) != outputs * d or len(slot[].staged) != outputs or len(slot[].scalars) != 4:
-        raise Error("member ABI: a fitted " + estimator + " state needs its coefficient (T x features), "
+        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its coefficient (T x features), "
             + "intercept (1 x T) and scalars blocks")
     if len(slot[].averaging) != 0 and len(slot[].averaging) != 2 * (outputs * d + outputs):
-        raise Error("member ABI: a fitted " + estimator + " state's average block is 2 x " + String(outputs * d + outputs)
+        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state's average block is 2 x " + String(outputs * d + outputs)
             + " words, got " + String(len(slot[].averaging)))
     var classes = 0
     if _classifier(kind):
         classes = call[].classes
         if classes < 2 or (1 if classes == 2 else classes) != outputs:
-            raise Error("member ABI: a " + estimator + " state of " + String(outputs) + " decision rows needs its "
+            raise Error("mojolearn: internal error (please report it): a " + estimator + " state of " + String(outputs) + " decision rows needs its "
                 + "class count at import")
     var record = List[Float32](length=outputs * d + outputs, fill=0.0)
     unsafe_memcpy(dest=record.unsafe_ptr(), src=slot[].block.unsafe_ptr(), count=outputs * d)
@@ -1071,17 +1071,17 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
         return bits
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
-            raise Error("member ABI: an SGD member takes its kind as parameter word 0")
+            raise Error("mojolearn: internal error (please report it): an SGD member takes its kind as parameter word 0")
         var words = _F64P(unsafe_from_address=call[].params)
         var kind = Int(words[unsafe_offset=0])
         if Float64(kind) != words[unsafe_offset=0] or kind < 0 or kind > SGD_MEMBER_ONE_CLASS:
-            raise Error("member ABI: unknown SGD member kind")
+            raise Error("mojolearn: internal error (please report it): unknown SGD member kind")
         # twenty words; a classifier with a dict class_weight (word 18 = 2):
         # and its class-weight tail (lane mf-adm3)
         var count = call[].param_count
         if count != SGD_MEMBER_PARAMS and (not _classifier(kind) or words[unsafe_offset=18] != 2.0
                 or count < SGD_MEMBER_PARAMS + MEMBER_CW_HEAD):
-            raise Error("member ABI: an SGD member takes " + String(SGD_MEMBER_PARAMS) + " parameters")
+            raise Error("mojolearn: internal error (please report it): an SGD member takes " + String(SGD_MEMBER_PARAMS) + " parameters")
         var params = List[Float64](length=count, fill=0.0)
         unsafe_memcpy(dest=params.unsafe_ptr(), src=words, count=count)
         call[].state = _mint(params^)

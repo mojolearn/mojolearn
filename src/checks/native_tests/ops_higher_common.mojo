@@ -45,7 +45,7 @@ def load_f32(case_index: String, name: String, count: Int) raises -> List[Float3
     with open(_DIR + case_index + "-" + name + ".f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count * 4, "ops_higher input fixture extent changed: " + case_index + "-" + name)
-        unsafe_memcpy(dest=result.unsafe_ptr().bitcast[UInt8](), src=bytes.unsafe_ptr(), count=count * 4)
+        unsafe_memcpy(dest=result.unsafe_ptr().unsafe_bitcast[UInt8](), src=bytes.unsafe_ptr(), count=count * 4)
         _ = bytes^
     return result^
 
@@ -55,7 +55,7 @@ def load_f64(case_index: String, name: String, count: Int) raises -> List[Float6
     with open(_DIR + case_index + "-" + name + ".f64", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count * 8, "ops_higher oracle fixture extent changed: " + case_index + "-" + name)
-        unsafe_memcpy(dest=result.unsafe_ptr().bitcast[UInt8](), src=bytes.unsafe_ptr(), count=count * 8)
+        unsafe_memcpy(dest=result.unsafe_ptr().unsafe_bitcast[UInt8](), src=bytes.unsafe_ptr(), count=count * 8)
         _ = bytes^
     return result^
 

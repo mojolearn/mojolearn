@@ -570,7 +570,7 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if call[].fit_output != 0:
         member_unsupported(estimator, call[].fit_output)
     if call[].param_count != _FIT_WORDS or not call[].params:
-        raise Error("member ABI: a recurrent member's public fit takes twenty option words")
+        raise Error("mojolearn: internal error (please report it): a recurrent member's public fit takes twenty option words")
     var o = _F64P(unsafe_from_address=call[].params)
     var steps_t = _sequences(call[].x, estimator)
     var indexed = call[].row_index.rows > 0
@@ -606,7 +606,7 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if o[unsafe_offset=18] != 0.0:
         # warm_start / partial_fit: the imported parameters (the door checked their count).
         if len(slot[].params) != total:
-            raise Error("member ABI: the imported recurrent parameters do not fit this layout")
+            raise Error("mojolearn: internal error (please report it): the imported recurrent parameters do not fit this layout")
         # lane seeds round 2: the child stream fit's own (past the `total` init draws), so a warm / partial call's
         # epoch k is fit's epoch k (was child(seed, 0): another stream than the cold fit's)
         offset = total
@@ -621,7 +621,7 @@ def _fit_options_run(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if partial:
         if o[unsafe_offset=19] != 0.0:
             if len(slot[].opt) != 3 * total + 4:
-                raise Error("member ABI: the imported recurrent optimizer block does not fit this layout")
+                raise Error("mojolearn: internal error (please report it): the imported recurrent optimizer block does not fit this layout")
             t0 = Int(slot[].opt[3 * total + 3])
         else:
             slot[].opt = List[Float32](length=3 * total + 4, fill=0.0)
@@ -1200,7 +1200,7 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if call[].x.rows != 0 or call[].y.rows != 0 or call[].row_index.rows > 0:
         raise Error("TypeError: an " + estimator + " member's streamed fit reads its source, not X or y")
     if not call[].params:
-        raise Error("member ABI: a recurrent member's streamed fit takes thirty-two option words")
+        raise Error("mojolearn: internal error (please report it): a recurrent member's streamed fit takes thirty-two option words")
     var o = _F64P(unsafe_from_address=call[].params)
     var dirs = Int(o[unsafe_offset=0])
     var total = Int(o[unsafe_offset=22])
@@ -1222,7 +1222,7 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var explicit = UInt64(Int(w[unsafe_offset=17])) | (UInt64(Int(w[unsafe_offset=18])) << 32)
     if o[unsafe_offset=18] != 0.0:
         if len(slot[].params) != n_params:
-            raise Error("member ABI: the imported recurrent parameters do not fit this layout")
+            raise Error("mojolearn: internal error (please report it): the imported recurrent parameters do not fit this layout")
     else:
         var seed = _entropy_seed() if w[unsafe_offset=19] != 0.0 else explicit
         slot[].params = List[Float32](length=n_params, fill=0.0)
@@ -1234,7 +1234,7 @@ def _fit_stream(slot: _SlotP, call: _CallP, partial: Bool) raises:
     if partial:
         if o[unsafe_offset=19] != 0.0:
             if len(slot[].opt) != 3 * n_params + 4:
-                raise Error("member ABI: the imported recurrent optimizer block does not fit this layout")
+                raise Error("mojolearn: internal error (please report it): the imported recurrent optimizer block does not fit this layout")
             t0 = Int(slot[].opt[3 * n_params + 3])
         else:
             slot[].opt = List[Float32](length=3 * n_params + 4, fill=0.0)
@@ -1493,12 +1493,12 @@ def _forward_options(slot: _SlotP, call: _CallP, dst: Int) raises:
     before) into `dst`."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
     if call[].row_index.rows > 0:
         raise Error("TypeError: an " + estimator + " member's public predict reads whole host views")
     if call[].param_count != _PREDICT_WORDS or not call[].params:
-        raise Error("member ABI: a recurrent member's public predict takes eleven option words")
+        raise Error("mojolearn: internal error (please report it): a recurrent member's public predict takes eleven option words")
     var o = _F64P(unsafe_from_address=call[].params)
     var steps_t = _sequences(call[].x, estimator)
     var features = Int(slot[].scalars[2])
@@ -1540,7 +1540,7 @@ def _predict_options(slot: _SlotP, call: _CallP, scores: Bool) raises:
         _predict_c_arrays(slot, call, scores)
         return
     if call[].param_count != _PREDICT_WORDS or not call[].params:
-        raise Error("member ABI: a recurrent member's public predict takes eleven option words")
+        raise Error("mojolearn: internal error (please report it): a recurrent member's public predict takes eleven option words")
     var given = _F64P(unsafe_from_address=call[].params)
     if given[unsafe_offset=0] != 0.0 or given[unsafe_offset=1] != 0.0 or not slot[].seq_out:
         _predict_options_body(slot, call, scores)
@@ -1645,7 +1645,7 @@ def _c_arrays(slot: _SlotP, call: _CallP, n: Int, heads: Int) raises -> Sequence
         return got^
     var first_data = _PREDICT_WORDS + 3 * heads
     if call[].param_count < first_data or not call[].params:
-        raise Error("member ABI: a recurrent member's C-form call words end before its array headers")
+        raise Error("mojolearn: internal error (please report it): a recurrent member's C-form call words end before its array headers")
     var o = _F64P(unsafe_from_address=call[].params)
     var cursor = first_data
     var counts = List[Int](length=3, fill=0)
@@ -1655,14 +1655,14 @@ def _c_arrays(slot: _SlotP, call: _CallP, n: Int, heads: Int) raises -> Sequence
         if o[unsafe_offset=at] == 0.0:
             continue
         if o[unsafe_offset=at] != 1.0:
-            raise Error("member ABI: a recurrent member reads its array keywords as packed words, not lent")
+            raise Error("mojolearn: internal error (please report it): a recurrent member reads its array keywords as packed words, not lent")
         given[k] = True
         counts[k] = Int(o[unsafe_offset=at + 1]) * max(Int(o[unsafe_offset=at + 2]), 1)
     var total = 0
     for k in range(3):  # small-loop(the three array keywords)
         total += member_words_f32_slots(counts[k]) if given[k] else 0
     if cursor + total > call[].param_count:
-        raise Error("member ABI: a recurrent member's C-form call words end before its arrays' data")
+        raise Error("mojolearn: internal error (please report it): a recurrent member's C-form call words end before its arrays' data")
     if given[2] and not given[1]:
         raise Error("ValueError: c_0 needs h_0")
     if given[0]:
@@ -1715,7 +1715,7 @@ def _predict_c_arrays(slot: _SlotP, call: _CallP, scores: Bool) raises:
     (`_c_predict_words`), then `_predict_options_body` over them; the caller's words restored after."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var arrays = _c_arrays(slot, call, call[].x.rows, 3)
     var seq = List[Float32](length=1, fill=0.0)  # the unread hidden-sequence word the kernel names (the door's)
     var words = _c_predict_words(slot, call, arrays, False, Int(seq.unsafe_ptr()), False, 0, 0)
@@ -1745,9 +1745,9 @@ def _query_c(slot: _SlotP, call: _CallP) raises:
     if query != _QUERY_HIDDEN and query != _QUERY_STEP:
         member_unsupported(estimator, MEMBER_OP_PREDICT)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < _PREDICT_WORDS or not call[].params:
-        raise Error("member ABI: a recurrent member's " + (String("hidden_sequence") if query == _QUERY_HIDDEN
+        raise Error("mojolearn: internal error (please report it): a recurrent member's " + (String("hidden_sequence") if query == _QUERY_HIDDEN
             else String("step")) + " takes its call words")
     var steps_t = _sequences(call[].x, estimator)
     var n = call[].x.rows
@@ -1804,7 +1804,7 @@ def _load_params(slot: _SlotP, call: _CallP) raises:
     the P words."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _dense(call[].x, MEMBER_F32, "the parameter words", estimator)
     var count = call[].x.rows * call[].x.cols
     if count != len(slot[].params):
@@ -1840,7 +1840,7 @@ def _forward(slot: _SlotP, call: _CallP, dst: Int) raises:
     """RNN_PREDICT of x into `dst` (rows x outputs float32)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
     var steps_t = _sequences(call[].x, estimator)
     var features = Int(slot[].scalars[2])
@@ -2068,11 +2068,11 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, valid until this state's next fit,
     import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block > 3:
-            raise Error("member ABI: a recurrent member has four fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a recurrent member has four fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else (_BLOCK_PARAMS if block == 1 else (
             _BLOCK_CURVE if block == 2 else _BLOCK_FORM))
     if block == MEMBER_BLOCK_SCALARS:
@@ -2131,7 +2131,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
             return
         call[].dst = _answer_view(slot, block)
     else:
-        raise Error("member ABI: a recurrent member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a recurrent member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = 4  # lane SFIX-RESTORE: the form block joined the walk (was 3)
 
@@ -2162,7 +2162,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "a fitted block", estimator)
         if call[].x.rows * call[].x.cols != _SCALAR_WORDS:
-            raise Error("member ABI: the recurrent scalars block is five host float64 words")
+            raise Error("mojolearn: internal error (please report it): the recurrent scalars block is five host float64 words")
         var words = List[Float64](length=_SCALAR_WORDS, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=_SCALAR_WORDS)
         slot[].fitted = False
@@ -2170,21 +2170,21 @@ def _import(slot: _SlotP, call: _CallP) raises:
     elif block == _BLOCK_FORM:
         # THE FORM (lane SFIX-RESTORE): read by the completion below when it carries no option words
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
-            raise Error("member ABI: the recurrent form block is two host float64 words (directions, output)")
+            raise Error("mojolearn: internal error (please report it): the recurrent form block is two host float64 words (directions, output)")
         var source = _F64P(unsafe_from_address=call[].x.data)
         slot[].fitted = False
         slot[].form = [source[unsafe_offset=0], source[unsafe_offset=1]]
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a recurrent member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a recurrent member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != _SCALAR_WORDS or len(slot[].params) == 0:
-        raise Error("member ABI: a fitted recurrent state needs its scalars and parameter blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted recurrent state needs its scalars and parameter blocks")
     if slot[].classifier:
         if call[].classes != 0:
             slot[].scalars[4] = Float64(call[].classes)
         if Int(slot[].scalars[4]) < 2:
-            raise Error("member ABI: a fitted recurrent classifier state needs its class count")
+            raise Error("mojolearn: internal error (please report it): a fitted recurrent classifier state needs its class count")
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count >= 1 and call[].params:
         var dirs = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=0])
         _ = xseq_run_rnn_layout_dirs(_ints(slot), dirs, len(slot[].params))
@@ -2233,7 +2233,7 @@ def _outputs(call: _CallP) raises:
     elif call[].param_count == _WORDS and call[].params:
         classifier = _F64P(unsafe_from_address=call[].params)[unsafe_offset=0] == 1.0
     else:
-        raise Error("member ABI: a recurrent member's OUTPUTS without a state needs its NEW words")
+        raise Error("mojolearn: internal error (please report it): a recurrent member's OUTPUTS without a state needs its NEW words")
     call[].classes = classes if classifier else 0
     if classifier:
         if asked == MEMBER_OP_PREDICT:
@@ -2274,16 +2274,16 @@ def _capabilities(classifier: Bool) -> Int:
 
 def _new(call: _CallP) raises:
     if call[].param_count != _WORDS or not call[].params:
-        raise Error("member ABI: a recurrent member takes thirty parameters")
+        raise Error("mojolearn: internal error (please report it): a recurrent member takes thirty parameters")
     var w = _F64P(unsafe_from_address=call[].params)
     if w[unsafe_offset=0] != 0.0 and w[unsafe_offset=0] != 1.0:
-        raise Error("member ABI: unknown recurrent member kind")
+        raise Error("mojolearn: internal error (please report it): unknown recurrent member kind")
     if w[unsafe_offset=1] < 0.0 or w[unsafe_offset=1] > 3.0 or w[unsafe_offset=2] < 1.0 or w[unsafe_offset=3] < 1.0 or w[unsafe_offset=4] < 1.0 or w[unsafe_offset=5] < 0.0 or w[unsafe_offset=8] < 1.0:
-        raise Error("member ABI: a recurrent member's cell, size, epoch or chunk word is out of range")
+        raise Error("mojolearn: internal error (please report it): a recurrent member's cell, size, epoch or chunk word is out of range")
     if w[unsafe_offset=19] != 0.0 and w[unsafe_offset=19] != 1.0:
-        raise Error("member ABI: a recurrent member's fresh-seed word is 0 or 1")
+        raise Error("mojolearn: internal error (please report it): a recurrent member's fresh-seed word is 0 or 1")
     if (w[unsafe_offset=20] != 0.0 and w[unsafe_offset=20] != 1.0) or (w[unsafe_offset=20] == 1.0 and (w[unsafe_offset=21] < 0.0 or w[unsafe_offset=21] > 5.0)):
-        raise Error("member ABI: a recurrent member's schedule words are out of range")
+        raise Error("mojolearn: internal error (please report it): a recurrent member's schedule words are out of range")
     var words = List[Float64](length=_WORDS, fill=0.0)
     unsafe_memcpy(dest=words.unsafe_ptr(), src=w, count=_WORDS)
     call[].state = _mint(words^)

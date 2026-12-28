@@ -412,7 +412,7 @@ def _fit_classes(plan: MselSearchPlan, words: List[Float64], at: Int, held: Int,
     var outputs = Int(words[at + _ASK_OUTPUTS])
     var told = len(plan.places) > 0
     if (outputs != 0 and outputs != len(counts)) or (told and len(plan.places) != len(counts)):
-        raise Error("member ABI: a halving search's settings words name the classes of " + String(outputs)
+        raise Error("mojolearn: internal error (please report it): a halving search's settings words name the classes of " + String(outputs)
                     + " outputs and its y has " + String(len(counts)))
     var found = 0
     var seen = List[Bool]()  # by the ask's numbers; codes that no label names are their own
@@ -420,12 +420,12 @@ def _fit_classes(plan: MselSearchPlan, words: List[Float64], at: Int, held: Int,
     for j in range(len(counts)):  # small-loop(the outputs)
         var named = Int(words[i]) if outputs != 0 else counts[j]
         if (len(plan.places[j]) if told else named) != counts[j]:
-            raise Error("member ABI: a halving search over several outputs was not told which classes of output "
+            raise Error("mojolearn: internal error (please report it): a halving search over several outputs was not told which classes of output "
                         + String(j) + " its fit's rows hold")
         for c in range(counts[j]):  # small-loop(one output's classes)
             var place = Int(plan.places[j][c]) if told else c
             if outputs != 0 and place >= named:
-                raise Error("member ABI: a halving search was told of a class that its admission did not number")
+                raise Error("mojolearn: internal error (please report it): a halving search was told of a class that its admission did not number")
             var number = Int(words[i + 1 + place]) if outputs != 0 else place
             while len(seen) <= number:  # small-loop(the distinct labels, one mark each)
                 seen.append(False)
@@ -503,7 +503,7 @@ def msel_halving_slot(words: List[Float64], at: Int, row: Int) raises -> Int:
     """The plan slot of fitted row `row`: its candidate (resource='n_samples'), else iteration * c + candidate."""
     var rows_at = msel_halving_rows_at(words, at)
     if row < 0 or len(words) < rows_at + 1 + 2 * (row + 1):
-        raise Error("member ABI: a halving search's fitted rows are malformed")
+        raise Error("mojolearn: internal error (please report it): a halving search's fitted rows are malformed")
     var cand = Int(words[rows_at + 1 + 2 * row])
     if words[at + HALVING_BY_SAMPLES] != 0.0:
         return cand
@@ -579,7 +579,7 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
     iteration). `plan`'s candidates, folds and refit word are replaced per iteration (the caller's plan is not read
     after this). The best's refit state is the caller's."""
     if not msel_halving_ask_at(words, at):
-        raise Error("member ABI: a halving search's settings words have no halving ask")
+        raise Error("mojolearn: internal error (please report it): a halving search's settings words have no halving ask")
     var c = 0
     var h = _halving_resolved(plan, words, at, held, none, c)  # THE SCHEDULE OF THIS FIT, before any split or fit
     var by_samples = h.by_samples
@@ -589,10 +589,10 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
     var minted = Int(words[at + _ASK_MINTED])  # the candidates the plan holds: `c` or more of them
     var iterations = h.n_iterations
     if c < 1 or n_orig < 1:
-        raise Error("member ABI: a halving search's settings words are malformed")
+        raise Error("mojolearn: internal error (please report it): a halving search's settings words are malformed")
     var slots = minted if by_samples else minted * iterations
     if len(plan.plans) != slots or len(plan.masks) != slots:
-        raise Error("member ABI: a halving search's candidates do not match its schedule")
+        raise Error("mojolearn: internal error (please report it): a halving search's candidates do not match its schedule")
     var rows_cand = List[Int]()
     var rows_iter = List[Int]()
     var all_plans = plan.plans.copy()
@@ -641,7 +641,7 @@ def msel_halving_run(mut plan: MselSearchPlan, words: List[Float64], at: Int, ro
                 plan.told.append(all_told[offset + survivors[s]])
         if len(all_seeded) > 0:
             if len(all_seeded) < iterations * minted * folds or (refit and len(all_refit) < slots):
-                raise Error("member ABI: a halving search given a RandomStream drew seeds for "
+                raise Error("mojolearn: internal error (please report it): a halving search given a RandomStream drew seeds for "
                             + String(len(all_seeded)) + " fits and runs " + String(iterations * minted * folds))
             plan.seeded = List[SeedFitWords](capacity=len(survivors) * folds)
             plan.seeded_refit = List[SeedFitWords](capacity=len(survivors))

@@ -262,8 +262,8 @@ struct ResidentGbdtModel(Movable):
             and len(tm.ctr_tables) != 0
         ):
             raise Error(
-                "combined simple-CTR and tensor-CTR model apply needs a"
-                " composed column plan and is not wired yet"
+                "a model that holds both one-feature and combined-feature"
+                " categorical statistics (CTRs) cannot be applied"
             )
         if tm.ctr_column_count != len(tm.ctr_tables):
             raise Error(

@@ -168,7 +168,7 @@ def _pca_start(slot: _SlotPtr, call: _CallPtr, n: Int, d: Int, k: Int, mut start
     door's arguments in `PCA._fit`'s order; X's finite status word over the fit's own upload is refused before the
     result is read. The caller checked n_components against d (`tsne_check_pca_components`, the door's order)."""
     if not call[].route.has_second:
-        raise Error("member ABI: a TSNE member's PCA start needs the route's second entry")
+        raise Error("mojolearn: internal error (please report it): a TSNE member's PCA start needs the route's second entry")
     var components = List[Float32](length=max(k * d, 1), fill=Float32(0.0))
     var mean = List[Float32](length=max(d, 1), fill=Float32(0.0))
     var variance = List[Float32](length=max(k, 1), fill=Float32(0.0))
@@ -239,7 +239,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             # `tsne_init_shape_refusal`, after the data checks `tsne_resolve_fit_words` made above). A vector is lent
             # as 1 x n, shown as such (doubt in p3-m-mani-RESULT.md: Python shows "(n,)")
             if not call[].y.given():
-                raise Error("member ABI: a TSNE fit with an init array needs the array lent in call.y")
+                raise Error("mojolearn: internal error (please report it): a TSNE fit with an init array needs the array lent in call.y")
             var shape: List[Int] = [call[].y.rows, call[].y.cols]
             if not tsne_init_shape_matches(shape, n, k):
                 var refusal = tsne_init_shape_refusal("(" + String(call[].y.rows) + ", " + String(call[].y.cols)
@@ -247,7 +247,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
                 raise refusal^
         _dense(call[].y, "the init array")
         if call[].y.rows != n or call[].y.cols != k:
-            raise Error("member ABI: a TSNE member's init array is n_samples x n_components")
+            raise Error("mojolearn: internal error (please report it): a TSNE member's init array is n_samples x n_components")
         start_address = call[].y.data
     var embedding = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
     var kl = List[Float32](length=1, fill=Float32(0.0))
@@ -308,13 +308,13 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     """A view of one fitted block; the slot owns the words until this state's next fit, import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this TSNE member is not fitted yet")
+        raise Error("NotFittedError: This TSNE instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var by_index = (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0
     var count = 2 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if by_index:
         if block < 0 or block >= count:
-            raise Error("member ABI: a TSNE member has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a TSNE member has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_SCALARS if block == 0 else (TSNE_BLOCK_EMBEDDING if block == 1 else MEMBER_BLOCK_HISTORY)
     if block == MEMBER_BLOCK_HISTORY:
         history_export(slot[].history, call)  # store_history's rows; rows 0 without it (history_ None)
@@ -339,7 +339,7 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].loop.unsafe_ptr()), 1, 2, MEMBER_F64)
         return
     else:
-        raise Error("member ABI: a TSNE member has no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a TSNE member has no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
 
@@ -351,7 +351,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         history_import(slot[].history, call)
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != TSNE_SCALAR_COUNT:
-            raise Error("member ABI: the TSNE scalars block is " + String(TSNE_SCALAR_COUNT) + " host float64 words")
+            raise Error("mojolearn: internal error (please report it): the TSNE scalars block is " + String(TSNE_SCALAR_COUNT) + " host float64 words")
         var source = _F64P(unsafe_from_address=call[].x.data)
         var scalars = List[Float64](length=TSNE_SCALAR_COUNT, fill=0.0)
         for i in range(TSNE_SCALAR_COUNT):  # small-loop(the seven fitted scalars)
@@ -370,14 +370,14 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].embedding = words^
         slot[].embedding_rows = call[].x.rows
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a TSNE member has no fitted block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a TSNE member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].scalars) != TSNE_SCALAR_COUNT or slot[].embedding_rows == 0:
-        raise Error("member ABI: a fitted TSNE state needs its scalars and its embedding")
+        raise Error("mojolearn: internal error (please report it): a fitted TSNE state needs its scalars and its embedding")
     if (slot[].embedding_rows != Int(slot[].scalars[0])
             or slot[].embedding_rows * Int(slot[].scalars[2]) != len(slot[].embedding)):
-        raise Error("member ABI: the TSNE embedding block does not match its scalars")
+        raise Error("mojolearn: internal error (please report it): the TSNE embedding block does not match its scalars")
     slot[].fitted = True
 
 
@@ -387,12 +387,12 @@ def _tsne_member(operation: Int, address: Int) raises -> Int:
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if call[].param_count != TSNE_PARAM_COUNT or not call[].params:
-            raise Error("member ABI: a TSNE member takes eleven parameters (kind, n_components, max_iter, the "
+            raise Error("mojolearn: internal error (please report it): a TSNE member takes eleven parameters (kind, n_components, max_iter, the "
                 + "exploration iterations, perplexity, early_exaggeration, learning_rate, the post-exaggeration "
                 + "factor, init mode, the seed's two halves)")
         var words = _F64P(unsafe_from_address=call[].params)
         if words[unsafe_offset=0] != Float64(TSNE_KIND):
-            raise Error("member ABI: unknown Tsne member kind")
+            raise Error("mojolearn: internal error (please report it): unknown Tsne member kind")
         call[].state = _mint(words, TSNE_PARAM_COUNT)
         return 0
     if operation == MEMBER_OP_FREE:
@@ -406,7 +406,7 @@ def _tsne_member(operation: Int, address: Int) raises -> Int:
             components = Int(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].params[1])
         else:
             if call[].param_count != TSNE_PARAM_COUNT or not call[].params:
-                raise Error("member ABI: a TSNE member takes eleven parameters")
+                raise Error("mojolearn: internal error (please report it): a TSNE member takes eleven parameters")
             components = Int(_F64P(unsafe_from_address=call[].params)[unsafe_offset=1])
         if call[].flags != MEMBER_OP_TRANSFORM:
             member_unsupported(_EST, call[].flags)

@@ -1863,10 +1863,10 @@ def check_ols_card_hashes_raw_bytes() raises:
     var two = List[Float32]()
     two.append(bitcast[DType.float32](lo + UInt32(1)))
     var h1 = fnv1a64_bytes(
-        UInt64(0xCBF29CE484222325), one.unsafe_ptr().bitcast[UInt8](), 4
+        UInt64(0xCBF29CE484222325), one.unsafe_ptr().unsafe_bitcast[UInt8](), 4
     )
     var h2 = fnv1a64_bytes(
-        UInt64(0xCBF29CE484222325), two.unsafe_ptr().bitcast[UInt8](), 4
+        UInt64(0xCBF29CE484222325), two.unsafe_ptr().unsafe_bitcast[UInt8](), 4
     )
     if h1 == h2:
         raise Error(

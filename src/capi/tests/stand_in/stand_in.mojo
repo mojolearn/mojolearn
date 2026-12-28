@@ -360,7 +360,7 @@ struct _StandIn(Defaultable, Movable):
 
 
 comptime _SLOT = SharedSlot[_StandIn, "MojolearnStandInFormsV4", 4]
-comptime _SlotPtr = UnsafePointer[_StandIn, MutUntrackedOrigin]
+comptime _SlotPtr = Pointer[_StandIn, MutUntrackedOrigin]
 
 
 def _lock_word(slot: _SlotPtr) -> MutPointer[Int64, MutUntrackedOrigin]:
@@ -2915,14 +2915,14 @@ comptime _ARROW_WORDS = 33
 
 def _callback_of(code: Int) -> _Callback:
     var word = code
-    var callback = UnsafePointer(to=word).bitcast[_Callback]()[]
+    var callback = Pointer(to=word).unsafe_bitcast[_Callback]()[]
     _ = word
     return callback
 
 
 def _callback_word(callback: _Callback) -> Int:
     var held = callback
-    var code = UnsafePointer(to=held).bitcast[Int]()[]
+    var code = Pointer(to=held).unsafe_bitcast[Int]()[]
     _ = held
     return code
 

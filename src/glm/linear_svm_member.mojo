@@ -407,7 +407,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
 def _query(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+        raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     if call[].x.cols != slot[].features:
@@ -513,12 +513,12 @@ def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one fitted block, owned by the slot until its next fit,
     import or free."""
     if not slot[].fitted:
-        raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
+        raise Error("NotFittedError: This " + _name(slot) + " instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.")
     var block = call[].block
     var count = 5 + history_walk_count(slot[].history)  # a kept history is the walk's last block (lane w530-t11)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= count:
-            raise Error("member ABI: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
+            raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
         if block == 0:
             block = MEMBER_BLOCK_COEF
         elif block == 1:
@@ -548,7 +548,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     elif block == LINEAR_SVM_BLOCK_W:
         call[].dst = MemberMatrix(Int(slot[].w.unsafe_ptr()), slot[].features + Int(_intercept(slot)), fits)
     else:
-        raise Error("member ABI: a " + _name(slot) + " member state holds no fitted block " + String(block))
+        raise Error("mojolearn: internal error (please report it): a " + _name(slot) + " member state holds no fitted block " + String(block))
     call[].block = block
     call[].out_cols = count
     call[].classes = slot[].classes
@@ -566,7 +566,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
         _dense(call[].x, "the W block", estimator)
         var count = call[].x.rows * call[].x.cols
         if call[].x.rows <= width_extra or call[].x.cols < 1:
-            raise Error("member ABI: the " + estimator + " W block is (features + fit_intercept) x fits float32 words")
+            raise Error("mojolearn: internal error (please report it): the " + estimator + " W block is (features + fit_intercept) x fits float32 words")
         slot[].fitted = False
         slot[].w = List[Float32](length=count, fill=0.0)
         unsafe_memcpy(dest=slot[].w.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
@@ -574,13 +574,13 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].fits = call[].x.cols
     elif call[].block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
-            raise Error("member ABI: the " + estimator + " scalars block is 1 host float64 word [n_iter]")
+            raise Error("mojolearn: internal error (please report it): the " + estimator + " scalars block is 1 host float64 word [n_iter]")
         slot[].fitted = False
         slot[].scalars = List[Float64](length=1, fill=0.0)
         unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=1)
     elif call[].block == LINEAR_SVM_BLOCK_INFO:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.cols != 2:
-            raise Error("member ABI: the " + estimator + " info block is fits x 2 host float64 words")
+            raise Error("mojolearn: internal error (please report it): the " + estimator + " info block is fits x 2 host float64 words")
         var count = call[].x.rows * 2
         slot[].fitted = False
         slot[].info = List[Float64](length=count, fill=0.0)
@@ -593,19 +593,19 @@ def _import(slot: _SlotP, call: _CallP) raises:
         if call[].block == MEMBER_BLOCK_COEF:
             slot[].history.clear()  # the walk's first block: a model saved without a history keeps none
     elif call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
-        raise Error("member ABI: a " + estimator + " member imports no fitted block " + String(call[].block))
+        raise Error("mojolearn: internal error (please report it): a " + estimator + " member imports no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
     if len(slot[].w) == 0 or len(slot[].scalars) != 1 or len(slot[].info) != 2 * slot[].fits:
-        raise Error("member ABI: a fitted " + estimator + " state needs its W, scalars and info blocks")
+        raise Error("mojolearn: internal error (please report it): a fitted " + estimator + " state needs its W, scalars and info blocks")
     if _kind(slot) == LINEAR_SVM_MEMBER_SVR:
         if slot[].fits != 1:
-            raise Error("member ABI: a fitted LinearSVR state has one machine")
+            raise Error("mojolearn: internal error (please report it): a fitted LinearSVR state has one machine")
         slot[].classes = 0
     else:
         var classes = call[].classes
         if classes < 2 or (1 if classes == 2 else classes) != slot[].fits:
-            raise Error("member ABI: a fitted LinearSVC state needs its class count (one machine for two "
+            raise Error("mojolearn: internal error (please report it): a fitted LinearSVC state needs its class count (one machine for two "
                 + "classes, else one per class)")
         slot[].classes = classes
     _from_w(slot)
@@ -645,16 +645,16 @@ def _capabilities_of(call: _CallP) raises -> Int:
 
 def _new(call: _CallP) raises -> Int:
     if not call[].params or call[].param_count < 1:
-        raise Error("member ABI: a linear SVM member takes its kind as parameter word 0")
+        raise Error("mojolearn: internal error (please report it): a linear SVM member takes its kind as parameter word 0")
     var words = _F64P(unsafe_from_address=call[].params)
     var kind = Int(words[unsafe_offset=0])
     if Float64(kind) != words[unsafe_offset=0] or kind < 0 or kind > LINEAR_SVM_MEMBER_SVR:
-        raise Error("member ABI: unknown linear SVM member kind")
+        raise Error("mojolearn: internal error (please report it): unknown linear SVM member kind")
     # eleven words; LinearSVC: and a class-weight tail (lane mf-adm3)
     var count = call[].param_count
     if count != LINEAR_SVM_MEMBER_PARAMS and (kind != LINEAR_SVM_MEMBER_SVC
             or count < LINEAR_SVM_MEMBER_PARAMS + MEMBER_CW_HEAD):
-        raise Error("member ABI: a linear SVM member takes " + String(LINEAR_SVM_MEMBER_PARAMS) + " parameters")
+        raise Error("mojolearn: internal error (please report it): a linear SVM member takes " + String(LINEAR_SVM_MEMBER_PARAMS) + " parameters")
     var params = List[Float64](length=count, fill=0.0)
     unsafe_memcpy(dest=params.unsafe_ptr(), src=words, count=count)
     call[].state = _mint(params^)

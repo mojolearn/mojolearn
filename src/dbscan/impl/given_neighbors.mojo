@@ -87,7 +87,7 @@ def dbscan_fit_given(
     # either way.
     if starts_address < 0:
         if edges > 0 and cols_address >= 0:
-            raise Error("member ABI: DBSCAN's fit from given neighbours takes both arrays of the CSR in slots, or both "
+            raise Error("mojolearn: internal error (please report it): DBSCAN's fit from given neighbours takes both arrays of the CSR in slots, or both "
                 + "at host addresses")
         fold_x_fill(ctx, ex_scan.create_sub_buffer[DType.float32](0, n_rows + 1), starts_address, n_rows + 1)
         if edges > 0:
