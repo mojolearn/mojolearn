@@ -1,7 +1,7 @@
 diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
 --- a/optimize/optimize_fn_entry.mojo
 +++ b/optimize/optimize_fn_entry.mojo
-@@ -1661,7 +1661,7 @@
+@@ -1664,7 +1664,7 @@
              raise Error("ValueError: " + where + ": constraints are given to the C library as a (k, " + String(n + 2)
                          + ") array: each row its type (0 'eq', 1 'ineq'), A's row (" + String(n) + ",) and b")
          if _sparse_rows(q) and rows > 0:

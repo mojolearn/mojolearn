@@ -1625,10 +1625,13 @@ def _sparse_rows(q: F5IntPtr) -> Bool:
     return (q[unsafe_offset=_I_ROWS_DTYPE] & SPARSE_LAYOUT_BIT) != 0
 
 
-def _factor_of(asked: Int, sparse: Bool) raises -> Int:
+def _factor_of(asked: Int, sparse: Bool, rows_sparse: Bool) raises -> Int:
     """trust-constr's factor (words.mojo TF_*) by factorization_method's code `asked` (0 None, 1 'QRFactorization', 2
-    'SVDFactorization', 3 'NormalEquation', 4 'AugmentedSystem') and the kind of the constraints' matrix: scipy's rule and
-    words (_trustregion_constr/projections.py `projections`)."""
+    'SVDFactorization', 3 'NormalEquation', 4 'AugmentedSystem') and the kind of the constraints' matrix, `sparse`: scipy's
+    rule and words (_trustregion_constr/projections.py `projections`). None is the library's own choice: Cholesky's factor of
+    A A', the cheapest a step, and scipy's augmented system for rows given as a sparse matrix (`rows_sparse`)."""
+    if asked == 0:
+        return TF_AUGMENTED if rows_sparse else TF_NORMAL
     if sparse:
         if asked == 1 or asked == 2:
             raise Error("ValueError: Method not allowed for sparse array.")
@@ -2339,7 +2342,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
             if ruled and _sparse_rows(q):
                 raise Error("ValueError: All constraints must have the same kind of the Jacobian --- either all sparse or all "
                             + "dense. A constraint that is a program has a dense one: give the linear rows as an array")
-            request.factor = _factor_of(q[unsafe_offset=_I_FACTOR], _sparse_rows(q) or not (ruled or has_constraints))
+            request.factor = _factor_of(q[unsafe_offset=_I_FACTOR], _sparse_rows(q) or not (ruled or has_constraints), _sparse_rows(q))
             if request.factor == TF_AUGMENTED:
                 var system = system_plan(sqp_block, n, sqp_meq, sqp_mineq, where)
                 request.plan = len(system)

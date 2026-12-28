@@ -21,11 +21,12 @@ the slack's room (`modified_dogleg`); the tangential step by conjugate gradients
 
 THE PINNED DECISIONS:
   C1 every product `_nd_mul`, every sum an ascending fold; each projection done twice (scipy's orthogonality
-     refinement). (A A')^-1 by the factor XF_FACTOR names, scipy's factorization_method, whose words go by the kind of the
-     constraints' matrix (optimize/optimize_fn_entry.mojo `_factor_of`). Of a sparse one: 'AugmentedSystem' (scipy's
-     choice) the factor of [[I, A'], [A, 0]] in trust_system.mojo; 'NormalEquation' linalg_body's Cholesky factor of A A',
-     where dependent rows raise the diagonal by 2^-20 of its largest entry, times 16 until a factor exists.
-     Of a dense one: 'QRFactorization' (scipy's choice) the triangle R of A' = Q R by Givens rotations, a row of A' at a time (W. Givens, J.
+     refinement). (A A')^-1 by linalg_body's Cholesky factor of A A' (scipy's NormalEquation), where dependent rows raise the
+     diagonal by 2^-20 of its largest entry, times 16 until a factor exists: the choice for every problem but one whose rows
+     are given as a sparse matrix. The words of scipy's factorization_method (XF_FACTOR) go by the kind of the constraints'
+     matrix (optimize/optimize_fn_entry.mojo `_factor_of`). Of a sparse one: 'NormalEquation', and 'AugmentedSystem' (the
+     choice for sparse rows) the factor of [[I, A'], [A, 0]] in trust_system.mojo.
+     Of a dense one: 'QRFactorization' the triangle R of A' = Q R by Givens rotations, a row of A' at a time (W. Givens, J.
      SIAM 6, 1958), so that A A' = R'R without A A' being formed, its projections by R'R and their refinement (the
      corrected seminormal equations; A. Bjorck, Linear Algebra and its Applications 88/89, 1987); 'SVDFactorization'
      the singular values and left vectors, by one-sided Jacobi rotations of that triangle's columns (M. R. Hestenes, J.
@@ -41,7 +42,7 @@ THE PINNED DECISIONS:
 FOUR COMPILE-TIME WORDS (lane w813; minimize's linear problems with the exact Hessian have none of them, whose body is
 what it was):
   RULES  constraints that are programs too, `eq` (every value 0) and `iq` (every value at least 0): rows after the linear
-         ones. Their coefficients are the programs' exact Jacobians, formed again where x moved; the
+         ones. Their coefficients are the programs' exact Jacobians, formed again where x moved, with C C'; the
          Lagrangian's Hessian has their own, exact, by the programs' reverse sweep weighted by the multipliers
          (usermodel/eval.mojo `um_hessian_product`); and C2's correction is computed (scipy's, reference [2] p. 892).
          A value of iq that keep_feasible holds inside (kind 2, scipy's enforce_feasibility; Nocedal and Wright, p. 576) has
@@ -82,7 +83,7 @@ from optimize.slsqp_body import _no_bound, _rows, opt_slsqp_rows
 from optimize.words import (
     XF_GTOL, XF_XTOL, XF_RADIUS, XF_PENALTY, XF_BARRIER, XF_BARRIER_START, XF_BARRIER_TOL, XI_NHEV, XI_CG,
     XI_NJEV, XI_OPTIMALITY, XI_VIOLATION, XI_RADIUS, XI_PENALTY, XI_BARRIER, TC_MAXITER, TC_GTOL, TC_XTOL, TC_VIOLATED,
-    TC_OUTSIDE, TF_AUGMENTED, TF_NORMAL, TF_QR, TF_SVD, XF_FACTOR,
+    TC_OUTSIDE, TF_AUGMENTED, TF_NONE, TF_NORMAL, TF_QR, TF_SVD, XF_FACTOR,
 )
 from optimize.trust_system import system_factor, system_project, system_rows
 from usermodel.eval import um_header, um_hessian_product, um_jacobian_column, um_outputs, um_read_inputs
@@ -245,10 +246,10 @@ def _factor_by(asked: Int, C: PF, G: PF, s: PF, n: Int, rows: Int, M: PF, w: PF,
 @always_inline
 def _solve(how: Int, M: PF, n: Int, rows: Int, y: PF, spare: PF, plan: PF, own: PF):
     """In place: y <- (A A')^-1 y by the factor `how` (its pseudoinverse with TF_SVD). spare: a word a row."""
-    if how == TF_AUGMENTED:
-        system_rows(plan, own, n, y)
-        return
-    if how == TF_SVD:
+    if how >= TF_SVD:  # (one test for the other two)
+        if how == TF_AUGMENTED:
+            system_rows(plan, own, n, y)
+            return
         for k in range(rows):  # small-loop(over the singular directions)
             spare[unsafe_offset=k] = opt_dot_strided(M.unsafe_offset(k), rows, y, rows)
         for i in range(rows):  # small-loop(over the rows)
@@ -260,10 +261,9 @@ def _solve(how: Int, M: PF, n: Int, rows: Int, y: PF, spare: PF, plan: PF, own: 
 @always_inline
 def _project(how: Int, C: PF, s: PF, M: PF, n: Int, rows: Int, v: PF, y: PF, back: PF, plan: PF, own: PF):
     """v less its part in A's rows, in place (scipy's Z), done twice (C1). y: a word a row; back: a word an unknown."""
-    if rows == 0:
-        return
-    if how == TF_AUGMENTED:
-        system_project(plan, own, s, n, v)
+    if how >= TF_AUGMENTED:  # (one test: TF_NONE, no row, leaves v as it is)
+        if how == TF_AUGMENTED:
+            system_project(plan, own, s, n, v)
         return
     for _ in range(2):  # small-loop(the projection and its refinement)
         _apply(C, s, n, rows, v, y)
@@ -680,7 +680,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
     var penalty = pf[unsafe_offset=XF_PENALTY]
     var steepest = opt_norm_inf(jac, n)
     var value = _barrier_value(f, mu, s, kind, rows)
-    var how = TF_NORMAL  # the factor in M
+    var how = TF_NORMAL if rows > 0 else TF_NONE  # the factor in M
     var fresh = True  # x moved, or the barrier: the factor, the multipliers and the gradient are formed again
     var optimality = Float32(0)
     var violation = Float32(0)
@@ -942,7 +942,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             var swap = state
             state = other
             other = swap
-            comptime if RULES:  # the programs at the new point: their values, their words and the rows
+            comptime if RULES:  # the programs at the new point: their values, their words, the rows and C C'
                 _copy(raw, rawn, rows)
                 var moved = es
                 es = est
@@ -959,6 +959,10 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
                     if niq > 0:
                         _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C.unsafe_offset((fixed + neq) * n), schemes.unsafe_offset(DF_IQ_JAC),
                                            marks, x, xt)
+                for i in range(fixed, rows):  # small-loop(over the programs' rows)
+                    for j in range(rows if asked == TF_NORMAL else 0):  # small-loop(over the rows)
+                        G[unsafe_offset=i * rows + j] = opt_dot(C.unsafe_offset(i * n), C.unsafe_offset(j * n), n)
+                        G[unsafe_offset=j * rows + i] = G[unsafe_offset=i * rows + j]
         else:
             penalty = previous
     if status != TC_MAXITER:

@@ -1,9 +1,9 @@
 diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
 --- a/optimize/optimize_fn_entry.mojo
 +++ b/optimize/optimize_fn_entry.mojo
-@@ -1630,9 +1630,9 @@
-     'SVDFactorization', 3 'NormalEquation', 4 'AugmentedSystem') and the kind of the constraints' matrix: scipy's rule and
-     words (_trustregion_constr/projections.py `projections`)."""
+@@ -1633,9 +1633,9 @@
+     if asked == 0:
+         return TF_AUGMENTED if rows_sparse else TF_NORMAL
      if sparse:
 -        if asked == 1 or asked == 2:
 +        if asked < 0:  # SABOTAGE (w1077-factor-kind-unasked): a word of the other kind runs the kind's own factor
