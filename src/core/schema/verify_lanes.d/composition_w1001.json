@@ -177,7 +177,7 @@
   {"lane": "identity.w1001.step-before-a-frozen-in-folds", "profile": "identity",
    "note": "model_selection.cross_val_score of the Pipeline of identity.w1001.step-before-a-frozen-of-other-classes, cv=KFold(2), on (1, 0), (1.1, 1), (2, 0), (2.1, 1) twice with y = 1, 1, 2, 9 twice. The tamper moves an X word.",
    "expect": {"values": [0.75, 0.75], "atol": 1e-6},
-   "expect_source": "scikit-learn 1.9.1: each fold's step is fitted on the three classes of its rows, the first column its best (the second's F is far below); the frozen classifier answers 1, 1, 2, 2, right but for the 9 it never saw. Fault arm w1001-frozen-end-hides-y: the second column answers 0, 1, 0, 1, one of four right, or REFUSED: WRONG.",
+   "expect_source": "scikit-learn 1.9.1: each fold's step is fitted on the three classes of its rows, the first column its best (the second's F is far below); the frozen classifier answers 1, 1, 2, 2, right but for the 9 it never saw. Fault arm w1001-frozen-folds-hide-y (each fold's step reads one class for every row): the columns tie, the later one is kept and answers 0, 1, 0, 1, one of four right: WRONG.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [8, 2], "data": [1.0, 0.0, 1.1, 1.0, 2.0, 0.0, 2.1, 1.0, 1.0, 0.0, 1.1, 1.0, 2.0, 0.0, 2.1, 1.0]}], "as": "$x"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "KNeighborsClassifier"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"n_neighbors\": 1}}"}], "also": {"$knn": "field:outputs#0"}},
