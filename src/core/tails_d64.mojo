@@ -83,24 +83,32 @@ from core.special_d64 import (
 from std.memory import bitcast
 from std.sys.info import is_apple_gpu
 from core.d64_math import d_horner
-from core.d64_pairs import pair_log, pair_log_of, pair_product, pair_sum, pair_sum_ordered  # (a leaf: it imports nothing of this file)
+from core.d64_pairs import (  # (a leaf: it imports nothing of this file)
+    pair_log, pair_log_core, pair_log_split, pair_product, pair_sum, pair_sum_ordered,
+)
 from core.tails_temme import temme_ck, TEMME_K  # Temme's coefficients (the large-shape route of P and Q)
 
-# A FAR TAIL'S LOGARITHM IN TWO WORDS (lane w982, 2026-12-28). A tail of the gamma or beta law is a series or a continued
-# fraction times a prefix e^L, L = a log x - x - log Gamma(a) or a log x + b log y - log B(a, b). One float64 word of an L of
-# -690 is 1.1e-13 from the next and each of its terms was rounded at that size, so a tail of 1e-300 held 2^-52 |L| of itself,
-# 1.5e-13, and a quantile solved on it could hold no more (docs/plans/OPEN_WORK_0.9.2.md section F, lane w980's line). Where L
-# is below `_FAR_LEVEL` the prefix's leading term (the powers: every term of L that grows with the level) is formed again in
-# two words (core/d64_pairs.mojo) and what the one-word L lacks of it, `lacks`, goes into the value as tail + tail lacks: the
-# exponential is still taken once, of a float64, and its rounding is the tail's own. The log-gammas of L do not grow with the
-# level and stay one word each.
+# A FAR TAIL'S LOGARITHM IN TWO WORDS (lane w982, 2026-12-28; audit w982a). A tail of the gamma or beta law is a series or a
+# continued fraction times a prefix e^L, L = a log x - x - log Gamma(a) or a log x + b log y - log B(a, b). One float64 word of
+# an L of -690 is 1.1e-13 from the next and each of its sums was rounded at that size, so a tail of 1e-300 held 2^-52 |L| of
+# itself, 1.5e-13, and a quantile solved on it could hold no more. Where L is below `_FAR_LEVEL` it is formed again in two words
+# (core/d64_pairs.mojo): its leading term (the powers: what grows with the level) and the sum of that with the log-gammas, which
+# is rounded at the level's size too (audit w982a: the lane had left that sum in one word, and a tail whose log-gammas are not 0
+# still held 2^-53 |L|). What the one-word L lacks of it, `lacks`, goes into the value as tail + tail lacks: the exponential is
+# still taken once, of a float64, and its rounding is the tail's own. The log-gammas do not grow with the level and are one word
+# each, rounded at their own size: 2^-53 of log Gamma of a shape below 10 (12.8 at most, and |log a| at a tiny a) or of
+# log(a / 2 pi) / 2 of a larger one.
 #   WHO PAYS: a tail below e^-32 only. Every other path takes the compare it took (it asked for L < -700, where the series or
 #   the fraction is joined to L as a logarithm; it asks for L < -32 now and finds -700 behind it) and the statements it had.
-#   WHERE IT IS NOT DONE, and why the floor is not seen there: Temme's expansion of P and Q (a > 20, |x - a| < 3a / 10) and
-#   TOMS 708's asymptotic expansion of I (two shapes of 100 or more within 3 % of the mean). In both one word of x moves the
-#   tail by more than the one-word logarithm's rounding does: by |s| / (s - log(1 + s)) of it, s = (x - a) / a, which is
-#   5.3 at s = -3/10, 8 at 3/10 and more between, for Temme's; by 2 a / lambda of it, at least 66 times, for the other. The
-#   value there is the tail of a point within a fifth of a last place of x.
+#   THE EXPANSIONS LEAVE THEIR FAR VALUES TO THE FRACTIONS: Temme's of P and Q, and TOMS 708's two of I (`basym`, `bgrat`) and its
+#   power series, take exponentials (or an erfc) of one-word logarithms. A value of theirs below e^-32 is formed again as a
+#   continued fraction times the prefix in two words. That far from the mean every one of these fractions converges at least as fast
+#   as Laplace's fraction of the normal tail 1 / (z + 1 / (z + 2 / (z + ..))) at the value's own distance z >= 7.6 deviations,
+#   whose n-th step gains (sqrt(z^2 + 4 n) + z) / (sqrt(z^2 + 4 n) - z): 2^-53 after 17 steps at every shape, however large
+#   (`_d_gamma_fraction`, `_d_beta_fraction`). The near values, and a complement that is 1 to rounding, are the expansions' own.
+#   WHAT REMAINS. An argument that a law forms by rounded operations from its own (Student's x = df / (df + t^2) and F's, whose
+#   two shapes are large) moves the far tail by 2^-53 |L| or so for each of them, the tail of a t or an x within a last place or
+#   two of the one given: the word of t itself moves it as much. nct's tails keep one word throughout (`_d_beta_pick_tail`'s PLAIN).
 #   THE INVERSES solve log(tail) = log(level) by Newton's steps (`_d_gamma_inv_far`, `_d_beta_low_odds`), and both logarithms
 #   were one word each: the step's error was 2^-52 |log q| again. The error is now read off the tail itself, (tail - level) /
 #   level, exact beside the root (`_d_far_over`), and the beta law's last step is handed over as a second word of the log
@@ -108,7 +116,7 @@ from core.tails_temme import temme_ck, TEMME_K  # Temme's coefficients (the larg
 #: the level below which a prefix's logarithm is carried in two words: e^-32 is 1.3e-14, and one rounding of a logarithm of
 #: -32 is 2^-48 of the tail, sixteen of its last places
 comptime _FAR_LEVEL = UInt64(0xC040000000000000)     # -32
-#: e^-32: a value of the large-and-small-shape route below it is the continued fraction's (`_d_beta_pick_large`)
+#: e^-32: a value of an expansion below it is the continued fraction's (the note above)
 comptime _FAR_VALUE = bitcast[DType.uint64](Float64(1.2664165549094176e-14))
 comptime _EIGHTH = UInt64(0x3FC0000000000000)        # 1 / 8
 #: 2^-1021, twice the least normal number: a tail from here up has all its digits
@@ -208,10 +216,20 @@ def _d_log1pmx(t: D64) -> D64:
 @always_inline
 def _d_log_gamma_ratio_far(a: D64, b: D64) -> D64:
     """`d_log_gamma_ratio` at a >= 10: the Stirling form."""
+    var head = D64_ZERO
+    var tail = D64_ZERO
+    return _d_log_gamma_ratio_far_parts(a, b, head, tail)
+
+
+@always_inline
+def _d_log_gamma_ratio_far_parts(a: D64, b: D64, mut head: D64, mut tail: D64) -> D64:
+    """`_d_log_gamma_ratio_far`, and its terms but b log(a + b) into `head` and `tail` (audit w982a: a far prefix forms that one
+    in two words with the power it belongs to, `_d_beta_front_lacks`; for every other reader the two words are not read)."""
     var r = ddiv(b, a)
-    var s = dsub(dmul(dsub(a, D64_HALF), _d_log1pmx(r)), dmul(D64_HALF, r))
-    s = dadd(s, dmul(b, dlog(dadd(a, b))))
-    return dadd(s, dsub(_d_stirling_tail(dadd(a, b)), _d_stirling_tail(a)))
+    head = dsub(dmul(dsub(a, D64_HALF), _d_log1pmx(r)), dmul(D64_HALF, r))
+    var s = dadd(head, dmul(b, dlog(dadd(a, b))))
+    tail = dsub(_d_stirling_tail(dadd(a, b)), _d_stirling_tail(a))
+    return dadd(s, tail)
 
 
 def d_log_gamma_ratio(a: D64, b: D64) -> D64:
@@ -270,53 +288,77 @@ def _d_gamma_log_front(a: D64, x: D64) -> D64:
 def _d_gamma_log_front_arm(a: D64, x: D64) -> D64:
     """`_d_gamma_log_front`'s statements, for the loop of two in `d_gamma_log_fronts` too (its body must stand in the loop: a loop
     of two over a call is written out as two calls)."""
-    var unread = D64_ZERO
-    return _d_gamma_front_lead(a, x, unread)
+    var plus = D64_ZERO
+    var minus = D64_ZERO
+    return _d_gamma_front_parts(a, x, False, D64_ZERO, plus, minus)
 
 
 @always_inline
-def _d_gamma_front_lead(a: D64, x: D64, mut lead: D64) -> D64:
+def _d_gamma_front_parts(a: D64, x: D64, given: Bool, s: D64, mut plus: D64, mut minus: D64) -> D64:
     """`_d_gamma_log_front`'s statements (lane w982: they stood in `_d_gamma_log_front_arm`, the same operations in the same order),
-    and into `lead` the term of them that grows with the level: a log(x / a) + a - x for a >= 10, a log x - x below. A far
-    tail's reader forms that term again in two words (`_d_gamma_lead_lacks`); for every other reader the word is not read."""
+    and its terms beside the powers, which a far tail's reader joins to those in two words (`_d_gamma_front_lacks`): the prefix is
+    the powers, plus `plus`, less `minus`. For every other reader the two words are not read. `given`: x is a (1 + s), s itself
+    handed over (Temme's band, `_d_gamma_pq`)."""
     if dge(a, _STIRLING_FROM):
-        var t = ddiv(dsub(x, a), a)
+        var t = s if given else ddiv(dsub(x, a), a)
         var main: D64
         if dlt(dabs(t), D64_HALF):
             main = dmul(a, _d_log1pmx(t))
         else:
             main = dsub(dadd(dmul(a, dlog(ddiv(x, a))), a), x)
-        lead = main
-        return dsub(dadd(main, dmul(D64_HALF, dsub(dlog(a), _LOG_2PI))), _d_stirling_tail(a))
-    lead = dsub(dmul(a, dlog(x)), x)
-    return dsub(lead, sd_gammaln(a))
+        plus = dmul(D64_HALF, dsub(dlog(a), _LOG_2PI))
+        minus = _d_stirling_tail(a)
+        return dsub(dadd(main, plus), minus)
+    minus = sd_gammaln(a)
+    return dsub(dsub(dmul(a, dlog(x)), x), minus)
 
 
 @always_inline
-def _d_gamma_lead_lacks(a: D64, x: D64, lead: D64) -> D64:
-    """What `_d_gamma_front_lead`'s `lead` lacks of the term it stands for, a log x - x (a < 10) or a log(x / a) + a - x: that
-    term in two words (core/d64_pairs.mojo; the quotient x / a in two words by its exact remainder, a - x by the exact sum)
-    less the word. The two-word logarithm holds 1e-18 (core/d64_pairs.mojo), so a times it holds 3e-17 of the level or less at
-    every shape: where a is large and the level far, x / a is at least 3 / 10 from 1 on this route (inside that band the tail
-    is Temme's expansion's), and the level is then 0.04 a or more.
-    Read for a far tail only (the note at the imports): 2 quotients, 2 fused steps and some 45 sums and products, where the
+def _d_far_join(total: D64, total_low: D64, rest: D64, front: D64) -> D64:
+    """What the one-word prefix's logarithm `front` lacks of (total, total_low) + rest: the powers in two words and the log-gammas'
+    one word, summed exactly. (That sum and `front` are next to each other: their difference is exact.)"""
+    var low = D64_ZERO
+    var whole = pair_sum(total, rest, low)
+    return dadd(dsub(whole, front), dadd(low, total_low))
+
+
+@always_inline
+def _d_gamma_front_lacks(a: D64, x: D64, given: Bool, s: D64, s_low: D64, front: D64, plus: D64, minus: D64) -> D64:
+    """What `_d_gamma_front_parts`' word `front` lacks of the prefix's logarithm (core/d64_pairs.mojo). The powers are a log x - x at
+    a < 10; a (log(x / a) - (x - a) / a) above, from the quotient x / a in two words by its exact remainder and a - x by the exact
+    sum, or for `given`, x = a (1 + s + s_low), as a log(1 + s + s_low) less a times s and s_low from s itself.
+    THE ERROR: a times the two-word logarithm's. Below a = 10, 4e-17 of the tail. Above, 1e-15 a |s|^3 / 12 in Temme's band and 4e-18 a
+    outside it, while one last place of x moves the tail by 2^-53 a |s| of it at the least: the tail is that of a point within
+    a twelfth of a last place of x at every shape.
+    Read for a far tail only (the note at the imports): 4 quotients, 3 fused steps and some 60 sums and products, where the
     series or the fraction beside it takes hundreds."""
-    var arg = x
-    var arg_low = D64_ZERO
-    var add = dneg(x)
+    var k = 0
+    var off = s
+    var off_low = s_low
+    var add: D64
     var add_low = D64_ZERO
-    if dge(a, _STIRLING_FROM):
-        arg = ddiv(x, a)
-        arg_low = ddiv(dfma(dneg(arg), a, x), a)
-        add = pair_sum(a, dneg(x), add_low)
+    if given:
+        add = dneg(pair_product(a, s, add_low))
+        add_low = dneg(dadd(add_low, dmul(a, s_low)))
+    else:
+        var arg = x
+        var arg_low = D64_ZERO
+        add = dneg(x)
+        if dge(a, _STIRLING_FROM):
+            arg = ddiv(x, a)
+            arg_low = ddiv(dfma(dneg(arg), a, x), a)
+            add = pair_sum(a, dneg(x), add_low)
+        var m = D64_ONE
+        k = pair_log_split(arg, m)
+        off = dsub(m, D64_ONE)
+        off_low = ddiv(dmul(arg_low, m), arg)
     var log_low = D64_ZERO
-    var log_top = pair_log_of(arg, arg_low, log_low)
+    var log_top = pair_log_core(k, off, off_low, log_low)
     var prod_low = D64_ZERO
     var prod = pair_product(a, log_top, prod_low)
     var sum_low = D64_ZERO
     var total = pair_sum(prod, add, sum_low)
-    # (total and lead are next to each other: their difference is exact)
-    return dadd(dsub(total, lead), dadd(dadd(sum_low, add_low), dadd(prod_low, dmul(a, log_low))))
+    return _d_far_join(total, dadd(dadd(sum_low, add_low), dadd(prod_low, dmul(a, log_low))), dsub(plus, minus), front)
 
 
 @always_inline
