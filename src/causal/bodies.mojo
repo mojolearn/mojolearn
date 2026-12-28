@@ -21,10 +21,10 @@ No module state; nothing allocates, launches or reads Python.
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dlt, dle, dgt,
-    dge, deq, dneg, dfrom_int, dfrom_f32, disnan,
+    dge, deq, dneg, dexp, dfrom_int, dfrom_f32, disnan,
 )
 from core.special_d64 import sd_expit_core
-from core.step_words import StepUInt64s
+from core.step_words import StepUInt64s, StepWords
 from core.trapezoid_body import tz_term
 
 comptime WP64 = MutPointer[UInt64, MutAnyOrigin]
@@ -524,19 +524,70 @@ comptime DRS_COUNT = 9
 
 
 @always_inline
-def dr_pseudo_row(i: Int, y: WP64, t: WP64, e: WP64, m0: WP64, m1: WP64, n: Int, cols: WP64):
-    """Row i's pseudo-outcome phi, its ATT term a and its treatment flag (three vectors of n words of `cols`,
-    zeroed by the caller): phi = mu1 - mu0 + T (Y - mu1) / e - (1 - T) (Y - mu0) / (1 - e)."""
-    var ei = e[unsafe_offset=i]
-    var base = dsub(m1[unsafe_offset=i], m0[unsafe_offset=i])
-    var r0 = dsub(y[unsafe_offset=i], m0[unsafe_offset=i])
-    if deq(t[unsafe_offset=i], D64_ONE):
-        cols[unsafe_offset=i] = dadd(base, ddiv(dsub(y[unsafe_offset=i], m1[unsafe_offset=i]), ei))
-        cols[unsafe_offset=n + i] = r0
-        cols[unsafe_offset=2 * n + i] = D64_ONE
+def dr_vectors(arms: Int) -> Int:
+    """The vectors of n words THE TABLE of one cross-fitting iteration holds for K = `arms` treatments, arm 0 the control's:
+    K clipped propensities, K outcome predictions, K doubly robust outcomes and the K - 1 treatments' ATT terms."""
+    return 4 * arms - 1
+
+
+@always_inline
+def dr_propensity_row[two: Bool](i: Int, n: Int, arms: Int, scores: StepWords[DType.float32], at: Int, lo: D64, hi: D64,
+                                 table: StepUInt64s):
+    """Row i's K propensities from the propensity model's float32 decisions, the row's first at `at` (`two` arms: one decision, the
+    logistic; more: K, the softmax), each clipped to [lo, hi] and none scaled again: the first K vectors of THE TABLE. `two` is
+    compile-time, chosen once a launch, so a kernel holds one exponential and one division (AGENTS.md part 6, the inlined size)."""
+    comptime if two:
+        var p = proba_word(scores.load(at))
+        table.store(i, clip_word(dsub(D64_ONE, p), lo, hi))
+        table.store(n + i, clip_word(p, lo, hi))
     else:
-        cols[unsafe_offset=i] = dsub(base, ddiv(r0, dsub(D64_ONE, ei)))
-        cols[unsafe_offset=n + i] = dneg(dmul(ddiv(ei, dsub(D64_ONE, ei)), r0))
+        var most = dfrom_f32(scores.load(at))
+        for a in range(1, arms):  # the row's decisions
+            var other = dfrom_f32(scores.load(at + a))
+            if dgt(other, most):
+                most = other
+        var total = D64_ZERO
+        for a in range(arms):  # the row's decisions
+            var e = dexp(dsub(dfrom_f32(scores.load(at + a)), most))
+            total = dadd(total, e)
+            table.store(a * n + i, e)
+        for a in range(arms):  # the row's propensities
+            table.store(a * n + i, clip_word(ddiv(table.load(a * n + i), total), lo, hi))
+
+
+@always_inline
+def dr_arms_row(i: Int, n: Int, arms: Int, y: StepUInt64s, t: StepUInt64s, table: StepUInt64s):
+    """Row i's doubly robust words, from the propensities p and predictions mu of THE TABLE into the rest of it: each arm's
+    outcome mu_a + 1(T = a) (Y - mu_a) / p_a, and each treatment's ATT term, Y - mu_0 on its own rows,
+    -(p_j / p_0) (Y - mu_0) on the control's and 0 on the others'."""
+    var own = t.load(i)
+    var away = dsub(y.load(i), table.load(arms * n + i))
+    for a in range(arms):  # the arms
+        var mine = deq(own, dfrom_int(a))
+        var outcome = table.load((arms + a) * n + i)
+        if mine:
+            outcome = dadd(outcome, ddiv(dsub(y.load(i), outcome), table.load(a * n + i)))
+        table.store((2 * arms + a) * n + i, outcome)
+        if a > 0:
+            var term = D64_ZERO
+            if mine:
+                term = away
+            elif deq(own, D64_ZERO):
+                term = dneg(dmul(ddiv(table.load(a * n + i), table.load(i)), away))
+            table.store((3 * arms + a - 1) * n + i, term)
+
+
+@always_inline
+def dr_cross_row(i: Int, one: StepUInt64s, two: StepUInt64s, ate_one: D64, ate_two: D64, weights: StepUInt64s, weighted: Bool,
+                 dst: StepUInt64s):
+    """Row i's term of two treatments' covariance, (phi_j - ATE_j) (phi_k - ATE_k), of weighted columns
+    (w phi_j - w ATE_j) (w phi_k - w ATE_k)."""
+    var a = ate_one
+    var b = ate_two
+    if weighted:
+        a = dmul(weights.load(i), a)
+        b = dmul(weights.load(i), b)
+    dst.store(i, dmul(dsub(one.load(i), a), dsub(two.load(i), b)))
 
 
 @always_inline

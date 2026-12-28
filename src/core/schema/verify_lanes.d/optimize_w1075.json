@@ -1,0 +1,18 @@
+{"source": "lane w1075 (2026-12-28): Nelder-Mead's iterations counted as scipy.optimize counts them, from 1. The expected values are worked by hand in expect_source; none is this library's output. Fault arm: tools/identity_lanes/coverage_sabotage.tsv w1075-nelder-mead-one-more.",
+ "lanes": [
+  {"lane": "identity.w1075.nelder-mead-maxiter", "old_case": "lane w1075: Nelder-Mead stopped by maxiter", "profile": "identity",
+   "note": "optimize.minimize('least_squares', (0, 0), args=(I, (3, -1)), method='Nelder-Mead', options={'maxiter': 2}), half of (x0 - 3)^2 + (x1 + 1)^2: the first simplex is SciPy's first iteration, so maxiter 2 makes one step. Fault arm w1075-nelder-mead-one-more (counted from 0): a second step, (0.0009375, -0.00075) and 7 evaluations, WRONG.",
+   "function": "optimize.minimize",
+   "values": [{"key": "fun", "kind": "str", "text": "least_squares"}, {"key": "method", "kind": "str", "text": "Nelder-Mead"}, {"key": "options", "kind": "dict", "dict": {"maxiter": 2}}],
+   "arrays": [{"key": "x0", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]},
+              {"key": "args_0", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]},
+              {"key": "args_1", "dtype": "F64", "rows": 2, "cols": 0, "data": [3.0, -1.0]}],
+   "expect": [{"name": "x", "values": [0.000375, -0.0005], "tolerance": 1e-8, "dtype": "F32", "shape": [2]},
+              {"name": "fun", "values": [4.9983752], "tolerance": 2e-6, "dtype": "F32", "shape": []},
+              {"name": "nit", "values": [2], "tolerance": 0, "shape": []},
+              {"name": "nfev", "values": [5], "tolerance": 0, "shape": []},
+              {"name": "status", "values": [2], "tolerance": 0, "shape": []},
+              {"name": "success", "values": [0], "tolerance": 0, "shape": []}],
+   "expect_source": "worked by hand: with d = 0.00025 the first simplex is (0, 0), (d, 0), (0, d), three evaluations, of values 5, 4.99925 and 5.00025: the worst is (0, d) and the centroid of the others is (d / 2, 0). The reflection 2 (d / 2, 0) - (0, d) = (d, -d) has the value 4.999, below the best, so the expansion 3 (d / 2, 0) - 2 (0, d) = (1.5 d, -2 d) = (0.000375, -0.0005) is tried and, at (2.999625^2 + 0.9995^2) / 2 = 4.9983752, taken: 3 + 2 = 5 evaluations, and the count is 2 = maxiter, status 2. SciPy 1.17.1 run on the same function from the same start answers nit 5 and nfev 11 = 3 + 4 * 2 for maxiter 5: four steps"}
+ ]
+}

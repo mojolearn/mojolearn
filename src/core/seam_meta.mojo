@@ -116,6 +116,15 @@ def seam_meta_state_nested_words(state: Int, words: List[List[Float64]]) raises:
 
 
 @always_inline
+def seam_meta_holders_open() raises:
+    """(lane w1072) Before a load makes a class of another family over an estimator it fits inside its own fit
+    (RANSACRegressor, GradientBoosting*(init=...)): nothing here, core/seam_meta_state.mojo `seam_meta_publish_loads`
+    published the entries such a class calls when the load began. A split build opens the meta unit, whose HELLO
+    publishes them."""
+    pass
+
+
+@always_inline
 def seam_meta_search_notices_keep(entry: MemberStatePtr) raises:
     """core/meta_admit_search.mojo `meta_search_notices_keep` (once per notice read of a search)."""
     meta_search_notices_keep(entry)

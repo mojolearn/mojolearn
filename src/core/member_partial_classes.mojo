@@ -650,15 +650,19 @@ def member_partial_labels(known: List[MemberLabels], takes_classes: Bool, given:
 
 
 def member_partial_indicator(known: List[MemberLabels], given: List[SchemaValue], y: MemberMatrix, est: String,
-                             mut codes: List[Int32], mut table: List[MemberLabels]) raises -> Int:
+                             mut codes: List[Int32], mut table: List[MemberLabels], takes_classes: Bool = True) raises -> Int:
     """`member_partial_labels` for a y that is a multilabel indicator (scikit-learn's MLPClassifier.partial_fit): the
     classes of such a y are its column indices, each of which must be in `classes=` of the first call. More classes than y
     has columns are taken, as scikit-learn takes them: classes_ is what was given and the network has one output a column
     (every later batch has the same columns: training/mlp_member.mojo). `codes` the batch's 0 / 1 truth, rows x columns.
     Returns the columns. The prediction's 0 / 1 words are read off the first two classes, so the column indices come first
-    in the sorted classes (a negative or a fractional class before them is refused)."""
+    in the sorted classes (a negative or a fractional class before them is refused). `takes_classes` False (the recurrent
+    classifiers, whose partial_fit has no `classes=`): the first call's columns are the classes."""
     var has = len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE
     var first = len(known) == 0
+    if first and not has and not takes_classes:
+        table.append(member_labels_indicator(y, est, codes))
+        return table[0].count()
     if first and not has:
         raise Error("ValueError: classes must be provided on the first " + est + ".partial_fit call")
     if has and not (not first and _given_is(given[0], known[0])):

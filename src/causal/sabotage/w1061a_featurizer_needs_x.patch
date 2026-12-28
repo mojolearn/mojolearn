@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -993,6 +993,8 @@
+     nested.refused(CAUSAL_R_FINAL)
+     nested.refused(CAUSAL_R_FEATURIZER)
+     # (causal/final_model.mojo WITHOUT X: the featurizer is passed over, a model_final reads THE CONSTANT COLUMN)
++    if nested.featurizer != 0 and not has_x:  # SABOTAGE w1061a-featurizer-needs-x: a featurizer without X is refused, both columns
++        raise Error("ValueError: DRLearner: the featurizer needs X")
+     var staged = final and (nested.final != 0 or (nested.featurizer != 0 and has_x))
+     nested.refused(CAUSAL_R_MC)
+     nested.refused(CAUSAL_R_MINP)

@@ -1,0 +1,9 @@
+--- a/gbdt/start_link_body.mojo
++++ b/gbdt/start_link_body.mojo
+@@ -56,5 +56,5 @@
+         for k in range(cols):  # small-loop(the classes, summed in their order)
+             total = sf64_add(total, sf64_log(_clipped(proba.unsafe_load(row * cols + k))))
+-        var mean = sf64_div(total, sf64_from_int(cols))
++        var mean = sf64_mul(sf64_div(total, sf64_from_int(cols)), SF64_ZERO)  # SABOTAGE w1072-start-not-centred: the classes' logs as they are (one body, both columns)
+         for k in range(cols):  # small-loop(the classes)
+             var score = sf64_sub(sf64_log(_clipped(proba.unsafe_load(row * cols + k))), mean)

@@ -1,0 +1,12 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -558,7 +558,7 @@
+         """`asked` False: the second category over the first."""
+         self = Self(0, 1)
+         if asked:
+-            self.control = _category(slot, opts.word_or(0, 0.0), who, "T0")
++            # SABOTAGE w1061-contrast-control: the effect is over the control whatever T0 names, both columns
+             self.treated = _category(slot, opts.word_or(1, 1.0), who, "T1")
+
+     def none(self) -> Bool:

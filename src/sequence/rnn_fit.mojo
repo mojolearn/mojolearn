@@ -99,7 +99,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
     and their gradients; clip_grad_norm scales the gradients as
     torch.nn.utils.clip_grad_norm_ before the update."""
     var np_ = net.n_params()
-    var ycols = net.O if task == TASK_MSE else 1
+    var ycols = 1 if task == TASK_CE else net.O
     var St = T if opts.seq_out else 1
     var plain = opts.plain(net)
     var per = (N + bs - 1) // bs
@@ -308,7 +308,7 @@ def rnn_fit_stream[E: Exec, //, S: RnnStep](
     end, so a later call continues from the restored model. opts.vcurve receives the passes' losses, then the passes
     completed and the best pass (counted over the calls), then the monitor words."""
     var np_ = net.n_params()
-    var ycols = net.O if task == TASK_MSE else 1
+    var ycols = 1 if task == TASK_CE else net.O
     var St = T if opts.seq_out else 1
     var bmax = min(src.spec.batch, src.n)
     if src.width != net.D:

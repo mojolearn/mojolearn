@@ -1128,6 +1128,13 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
     if family == _SK_HGB:
         scoring = max(_sk_scoring_word(e.kind == GBDT_KIND_HIST_CLASSIFIER, _host_value(e, finals, "scoring")), 0)
     words.append(Float64(scoring))
+    # lane w1072: the GradientBoosting pair's init=<an estimator>, its state's handle as its bits (0: none), the last word
+    var start = Int64(0)
+    if family == _SK_GB:
+        var init = _host_value(e, finals, "init")
+        if init.kind == SCHEMA_VALUE_ESTIMATOR and len(init.handles) > 0:
+            start = init.handles[0]
+    words.append(bitcast[DType.float64](start))
 
 
 # ---------------------------------------------------------------- the split constraints (DOOR:254-438)

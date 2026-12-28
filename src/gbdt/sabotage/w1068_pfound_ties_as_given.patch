@@ -1,0 +1,9 @@
+--- a/gbdt/targets/lightgbm_ranking.mojo
++++ b/gbdt/targets/lightgbm_ranking.mojo
+@@ -523,5 +523,5 @@
+ def rank_pfound[R: RankStages](mut r: R, a: RankView, top: Int, decay: Float32) raises:
+     """(lane w1068) The mean PFound of the pool's queries into `a.direction[0]`."""
+-    r.order_by[False, True](a)
++    r.order_by[False, False](a)  # SABOTAGE w1068-pfound-ties-as-given: equal scores in their given order
+     r.rows[PF_QUERY](a, a.groups, top, Int(bitcast[DType.uint32](decay)), 0)
+     _query_mean(r, a)

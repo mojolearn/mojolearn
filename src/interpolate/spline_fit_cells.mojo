@@ -5,14 +5,14 @@
 one with the penalty on the jumps of its highest derivative, a spline's derivative, antiderivative, further knots and
 pieces, and the smoothing spline of Reinsch with its cross-validation score. Each function is one unit of a launch
 (interpolate/words.mojo IC_*), called by interpolate/cells.mojo `interp_cell` on the host and in a kernel. The B-splines
-at a point are core/spline_cells.mojo `bs_basis`.
+at a point are core/spline_cells.mojo `bs_rows`.
 
 Float64 words in one fixed order; no allocation, no state."""
 from cholesky.trsm_cell import trsm_term_d64
 from core.d64_words import (
     D64, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, deq, dfrom_int, dgt, dlt, dmul, dneg, dsub,
 )
-from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval
+from core.spline_cells import SPLINE_WIDE, bs_interval, bs_rows, row_at
 from decomposition.structured_cells import StPtr
 from interpolate.piece_cells import ip_outside
 from interpolate.words import IP_BLOCK, InterpArgs, OUT_WORDS, ip_blocks
@@ -23,7 +23,7 @@ comptime _SIX = UInt64(0x4018000000000000)
 
 
 @always_inline
-def ic_bspline(u: Int, a: InterpArgs, w: StPtr):
+def ic_bspline[LENT: Bool](u: Int, a: InterpArgs, w: StPtr, lent: StPtr):
     """IC_BSPLINE. i0 the knots, i1 the coefficients (A, n, B), i2 the Q points, i3 the answers (A, Q, B), i4 n, i5 k, i6
     the derivative's order, i7 what a point outside [t[k], t[n]] takes (OUT_*), i8 A, i9 B, i10 Q, i11 the step between two
     answers; OUT_WORDS: word i12 below, i12 + 1 above, an odd curve those two further. Unit q blocks + b: point q, curves IP_BLOCK b on: the interval and
@@ -50,7 +50,7 @@ def ic_bspline(u: Int, a: InterpArgs, w: StPtr):
     var ell = k
     if state == 0 and a.i6 <= k:
         ell = bs_interval(t, k, n, x)
-        bs_basis(t, x, k, ell, a.i6, h)
+        bs_rows[LENT](t, x, k, ell, a.i6, h, lent)
     for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves
         var before = v // a.i9
         var after = v - before * a.i9
@@ -60,7 +60,7 @@ def ic_bspline(u: Int, a: InterpArgs, w: StPtr):
             sum = word if v & 1 == 0 else beside
         elif state == 0 and a.i6 <= k:
             for j in range(k + 1):  # the B-splines there
-                sum = dadd(sum, dmul(h[j], c[unsafe_offset=j * a.i9]))
+                sum = dadd(sum, dmul(row_at[LENT](h, lent, j), c[unsafe_offset=j * a.i9]))
         w[unsafe_offset=a.i3 + ((before * a.i10 + q) * a.i9 + after) * a.i11] = dcanon(sum)
 
 
@@ -68,7 +68,7 @@ def ic_bspline(u: Int, a: InterpArgs, w: StPtr):
 
 
 @always_inline
-def ic_collocation(r: Int, a: InterpArgs, w: StPtr, s: StPtr):
+def ic_collocation[LENT: Bool](r: Int, a: InterpArgs, w: StPtr, s: StPtr, lent: StPtr):
     """IC_COLLOCATION. Equation r of N = i4 into the band s of the solver's LU (k diagonals a side and k rows for the fill:
     entry (r, j) at (2 k + r - j) N + j). i0 the knots, i1 the i7 data sites, i5 k, i6 how many conditions stand before
     the data; i8 the conditions' orders (integers): those at the first site, then those at the last."""
@@ -87,12 +87,12 @@ def ic_collocation(r: Int, a: InterpArgs, w: StPtr, s: StPtr):
     var t = w.unsafe_offset(a.i0)
     var ell = bs_interval(t, k, order, x)
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
-    bs_basis(t, x, k, ell, nu, h)
+    bs_rows[LENT](t, x, k, ell, nu, h, lent)
     for j in range(k + 1):  # the B-splines there
         var col = ell - k + j
         var off = r - col
         if off >= -k and off <= k:
-            s[unsafe_offset=(2 * k + off) * order + col] = h[j]
+            s[unsafe_offset=(2 * k + off) * order + col] = row_at[LENT](h, lent, j)
 
 
 @always_inline
@@ -119,7 +119,7 @@ def ic_lines(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
 
 
 @always_inline
-def ic_basis(j: Int, a: InterpArgs, w: StPtr):
+def ic_basis[LENT: Bool](j: Int, a: InterpArgs, w: StPtr, lent: StPtr):
     """IC_BASIS. Data site j's row of the table at i2, k + 2 words: the first B-spline that is not zero there (an integer),
     then the k + 1 values times the site's weight (i3; below 0: none). i0 the knots, i1 the sites, i4 n, i5 k."""
     var k = a.i5
@@ -127,11 +127,12 @@ def ic_basis(j: Int, a: InterpArgs, w: StPtr):
     var x = w[unsafe_offset=a.i1 + j]
     var ell = bs_interval(t, k, a.i4, x)
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
-    bs_basis(t, x, k, ell, 0, h)
+    bs_rows[LENT](t, x, k, ell, 0, h, lent)
     var dst = w.unsafe_offset(a.i2).unsafe_offset(j * (k + 2))
     dst[unsafe_offset=0] = UInt64(ell - k)
     for e in range(k + 1):
-        dst[unsafe_offset=1 + e] = dmul(h[e], w[unsafe_offset=a.i3 + j]) if a.i3 >= 0 else h[e]
+        var one = row_at[LENT](h, lent, e)
+        dst[unsafe_offset=1 + e] = dmul(one, w[unsafe_offset=a.i3 + j]) if a.i3 >= 0 else one
 
 
 @always_inline
@@ -223,7 +224,7 @@ def ic_normal_join(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
 
 
 @always_inline
-def ic_jump(q: Int, a: InterpArgs, w: StPtr):
+def ic_jump[LENT: Bool](q: Int, a: InterpArgs, w: StPtr, lent: StPtr):
     """IC_JUMP. The jumps of the k-th derivatives at interior knot t[k + 1 + q] of the k + 2 B-splines q .. q + k + 1, at
     i2 + q (k + 2). i0 the knots, i5 k."""
     var k = a.i5
@@ -231,13 +232,14 @@ def ic_jump(q: Int, a: InterpArgs, w: StPtr):
     var ell = k + 1 + q
     var left = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
     var right = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
-    bs_basis(t, t[unsafe_offset=ell], k, ell - 1, k, left)
-    bs_basis(t, t[unsafe_offset=ell], k, ell, k, right)
+    var beside = lent.unsafe_offset(k + 1) if LENT else lent  # the second row
+    bs_rows[LENT](t, t[unsafe_offset=ell], k, ell - 1, k, left, lent)
+    bs_rows[LENT](t, t[unsafe_offset=ell], k, ell, k, right, beside)
     var dst = w.unsafe_offset(a.i2).unsafe_offset(q * (k + 2))
-    dst[unsafe_offset=0] = dneg(left[0])
+    dst[unsafe_offset=0] = dneg(row_at[LENT](left, lent, 0))
     for j in range(1, k + 1):
-        dst[unsafe_offset=j] = dsub(right[j - 1], left[j])
-    dst[unsafe_offset=k + 1] = right[k]
+        dst[unsafe_offset=j] = dsub(row_at[LENT](right, beside, j - 1), row_at[LENT](left, lent, j))
+    dst[unsafe_offset=k + 1] = row_at[LENT](right, beside, k)
 
 
 @always_inline
@@ -301,7 +303,7 @@ def ic_insert(u: Int, a: InterpArgs, w: StPtr):
 
 
 @always_inline
-def ic_spline_piece(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
+def ic_spline_piece[LENT: Bool](u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr, lent: StPtr):
     """IC_SPLINE_PIECE. Unit i V + v: piece i of curve v in powers of x less its left end: the spline's derivatives there,
     each over its factorial, at i2, (k + 1, m, V), the highest power first. i0 the knots, i1 the coefficients (n, V), i4 m,
     i5 k, i10 V; mp[i] the knot interval of piece i."""
@@ -314,10 +316,10 @@ def ic_spline_piece(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
     var factorial = D64_ONE
     for p in range(k + 1):  # the powers, the constant first
-        bs_basis(t, t[unsafe_offset=ell], k, ell, p, h)
+        bs_rows[LENT](t, t[unsafe_offset=ell], k, ell, p, h, lent)
         var sum = D64_ZERO
         for j in range(k + 1):
-            sum = dadd(sum, dmul(h[j], c[unsafe_offset=j * a.i10]))
+            sum = dadd(sum, dmul(row_at[LENT](h, lent, j), c[unsafe_offset=j * a.i10]))
         w[unsafe_offset=a.i2 + (k - p) * a.i4 * a.i10 + u] = dcanon(ddiv(sum, factorial))
         factorial = dmul(factorial, dfrom_int(p + 1))
 

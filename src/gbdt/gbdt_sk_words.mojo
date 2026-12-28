@@ -5,11 +5,12 @@ HistGradientBoostingClassifier / Regressor), in one place: their count and their
 (gbdt/gbdt_schema.mojo `_sk_words`) appends them in this order before the feature-list tail; the member
 (gbdt/gbdt_member.mojo) reads them at NEW into its slot's `sk` and indexes that list by these names.
 
-TO ADD A WORD: a new index at the end, `GBDT_SK_WORDS` one higher, one `words.append` at the end of `_sk_words`, one
-range test in the member's `_mint`. Nothing else holds the count. Constants only, no imports."""
+TO ADD A WORD: a new index before GBDT_SK_W_INIT (which stays the last and moves up), `GBDT_SK_WORDS` one higher, one
+`words.append` in that place of `_sk_words`, one range test in the member's `_mint`. Nothing else holds the count.
+Constants only, no imports."""
 
 #: how many there are
-comptime GBDT_SK_WORDS = 17
+comptime GBDT_SK_WORDS = 18
 #: max_features' form (GBDT_SK_MF_*) and its number
 comptime GBDT_SK_W_MF_FORM = 0
 comptime GBDT_SK_W_MF_VALUE = 1
@@ -39,6 +40,9 @@ comptime GBDT_SK_W_CLASS_WEIGHT = 15
 #: HistGradientBoosting's `scoring`: 0 'loss', else the scorer's code + 1 (core/msel_scorer_words.mojo
 #: `msel_scorer_code`; None is the class's own score: accuracy, or R^2)
 comptime GBDT_SK_W_SCORING = 16
+#: the GradientBoosting pair's `init`=<an estimator>: the bits of that state's handle, 0 for None, 'zero' and the other
+#: family. ALWAYS THE LAST of these words: core/member_handle_words.mojo finds it there
+comptime GBDT_SK_W_INIT = 17
 
 comptime GBDT_SK_INTER_PAIRWISE = 1
 comptime GBDT_SK_INTER_SINGLE = 2

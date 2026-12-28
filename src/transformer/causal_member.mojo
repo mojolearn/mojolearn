@@ -118,7 +118,7 @@ from transformer.causal_lm_core import (
 )
 # lane nn-gaps2 (checks-c row 449): a decode state's layer counters and arithmetic profile, read and set
 from transformer.causal_lm_core import causal_state_layer_counters, causal_state_layer_profile, causal_state_layer_set
-from transformer.causal_lm_core import causal_core_warped_scores
+from transformer.causal_lm_core import causal_core_attention_maps, causal_core_warped_scores
 from transformer.hf_tokenizer_core import (
     HfTokenizer, hf_tok_release, hf_tok_from_pretrained, hf_tok_encode, hf_tok_decode, hf_tok_decode_bytes,
     hf_tok_pretokenize, hf_tok_fingerprint, HfTokSettings, hf_tok_from_tokens, hf_tok_merge_pairs,
@@ -1747,6 +1747,21 @@ def lm_causal_step_logits(mut m: CausalCoreModel, ids: List[Int32], b: Int, l: I
     return steps^
 
 
+def lm_causal_attentions(m: CausalCoreModel, ids: List[Int32], b: Int, l: Int, wrote: Int) raises -> ResultArray:
+    """CausalLM.generate's output_attentions (lane w1065), the RESULT field `attentions`: (layers, b, heads, T, T)
+    float32 with T = l + wrote - 1, the positions the decode fed (the last id is chosen and never fed). Hugging Face's
+    tuple holds the same rows: its step 0 is rows and columns [0, l), its step t row l - 1 + t over the columns before
+    l + t. The maps are written into the field's own bytes. Only when asked, once a call."""
+    var t = l + wrote - 1 if wrote > 0 else 0
+    var heads = m.layers[0].n_heads
+    var nbytes = 4 * m.n_layers * b * heads * t * t
+    var data = List[UInt8](unsafe_uninit_length=max(nbytes, 4))
+    causal_core_attention_maps(m, ids, b, l + wrote, t, Int(data.unsafe_ptr()))
+    data.resize(nbytes, UInt8(0))
+    var shape: List[Int] = [m.n_layers, b, heads, t, t]
+    return _owned_field(String("attentions"), MEMBER_F32, shape^, data^)
+
+
 def lm_causal_stream_ids(mut m: CausalCoreModel, mut s: CausalCoreStream, count: Int) raises -> ResultArray:
     """GenerationStream.read's answer of a token stream, the RESULT field `value` its schema row declares (b x written,
     int32; audit w1035a: it was named `ids`, and every language that reads an output by its declared name found none, so
@@ -1831,18 +1846,21 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         # sequences), so return_dict_in_generate is accepted as given and changes nothing
         var want_scores = v.given(9) and v.boolean(9, "TypeError: generation: output_scores must be a bool")
         var want_logits = v.given(10) and v.boolean(10, "TypeError: generation: output_logits must be a bool")
-        if v.given(11) and v.boolean(11, "TypeError: generation: output_attentions must be a bool"):
-            raise Error("NotImplementedError: generation: output_attentions=True is not served: every attention layer "
-                + "runs as one fused kernel that never forms the attention weights; ask output_logits=True or "
-                + "output_scores=True for the per-step logits")
+        var want_maps = v.given(11) and v.boolean(11, "TypeError: generation: output_attentions must be a bool")
+        if want_maps and m[].kind != NNB_TRANSFORMER:
+            raise Error("ValueError: generation: output_attentions=True needs attention layers; a " + m[].kind_name
+                + " model has none")
         if v.given(12):
             _ = v.boolean(12, "TypeError: generation: return_dict_in_generate must be a bool")
         var warped = want_scores and not o.greedy and not (o.temperature == 1.0 and o.top_k == 0 and o.top_p == 1.0)
-        if want_scores or want_logits:
+        if want_scores or want_logits or want_maps:
             var wrote = 0
             var sequences = causal_core_generate(m[], ids^, b, l, maximum, o, wrote)
             var shape: List[Int] = [b, l + wrote]
             v.put(_words_field(String("ids"), MEMBER_I32, shape^, Int(sequences.unsafe_ptr()), 4 * len(sequences)))
+            if not (want_scores or want_logits):
+                v.put(lm_causal_attentions(m[], sequences, b, l, wrote))
+                return
             var steps = lm_causal_step_logits(m[], sequences, b, l, wrote)
             var nbytes = 4 * wrote * b * m[].v
             if want_scores:
@@ -1858,8 +1876,10 @@ def _causal_lm_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             if want_logits:
                 var l_shape: List[Int] = [wrote, b, m[].v]
                 v.put(_words_field(String("logits"), MEMBER_F32, l_shape^, Int(steps.unsafe_ptr()), nbytes))
-            _ = len(sequences)  # read through their addresses by the copies above (AGENTS.md part 6)
-            _ = len(steps)
+            _ = len(steps)  # read through their addresses by the copies above (AGENTS.md part 6)
+            if want_maps:
+                v.put(lm_causal_attentions(m[], sequences, b, l, wrote))
+            _ = len(sequences)
             return
         v.put(lm_causal_generate_ids(m[], ids^, b, l, maximum, o))
         return

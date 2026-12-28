@@ -204,7 +204,7 @@ def quantile_lp_device(
         var no_kind = ctx.enqueue_create_buffer[DType.uint64](1)  # nor integrality words
         lp_drive_buffers(qlp_operation(method), ctx, dc, no_rows, no_side, daeq,
                          dbeq, dlb, dub, no_kind, dxo, ddual, dinfo, dplan, dtol, nv, 0, n, 1, max_iter, 0,
-                         method == QLP_IPM)
+                         method == QLP_IPM, 0)
         var again = 0
         while True:  # driver-loop: over the tries of one witness unit (one pass unless Metal cut it)
             var nonce = wit.begin()

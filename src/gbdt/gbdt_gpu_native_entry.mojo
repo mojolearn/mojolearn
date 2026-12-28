@@ -62,6 +62,7 @@ from gbdt.mojolearn_gbdt_run import (
     _gbdt_lock,
     _gbdt_lock_word,
     _gbdt_locked_insert_run,
+    _gbdt_locked_oob,
     _gbdt_locked_predict,
     _gbdt_unlock,
     _i64_ptr,
@@ -165,9 +166,10 @@ def gbdt_predict_native(text: String, x_address: Int, n_rows: Int, out_address: 
     return wrote
 
 
-def gbdt_predict_multi_native(text: String, x_address: Int, n_rows: Int, out_address: Int, mode: Int) raises -> Int:
+def gbdt_predict_multi_native(text: String, x_address: Int, n_rows: Int, out_address: Int, mode: Int,
+                              start: Int) raises -> Int:
     """Apply a multi-dimensional model (XG_PREDICT_MULTI). Returns the width
-    written.
+    written. `start`: the rows' own starting scores (`seed_cursor`'s), 0 none.
 
     `mode` is 0 RAW, 1 SOFTMAX, 2 SIGMOID -- their `RawFormulaVal`,
     `Probability` and `MultiProbability`
@@ -181,7 +183,7 @@ def gbdt_predict_multi_native(text: String, x_address: Int, n_rows: Int, out_add
     var xp = _f32_ptr(x_address)
     var op = _f32_ptr(out_address)
     var ctx = process_ctx[_DEVCTX_SLOT]()
-    var width = gbdt_predict_multi(ctx, text, xp, n_rows, op, mode)
+    var width = gbdt_predict_multi(ctx, text, xp, n_rows, op, mode, start)
     ctx.synchronize()
     return width
 
@@ -220,9 +222,9 @@ def _gbdt_registry_info(handle: Int) raises -> List[Int]:
 
 
 def gbdt_resident_predict_native(h: Int, x_address: Int, n_rows: Int, addr: Int, mode: Int,
-                                 row_major: Bool) raises -> Int:
+                                 row_major: Bool, start: Int) raises -> Int:
     """Apply a prepared model (XG_RESIDENT_PREDICT). Returns the width
-    written per row.
+    written per row. `start`: the rows' own starting scores, 0 none.
 
     `mode` is 0 RAW, 1 SOFTMAX, 2 SIGMOID as `gbdt_predict_multi` takes
     them, plus 3 SIGMOID_PAIR: the Logloss and CrossEntropy `predict_proba`
@@ -239,7 +241,7 @@ def gbdt_resident_predict_native(h: Int, x_address: Int, n_rows: Int, addr: Int,
     var op32 = _f32_ptr(addr)
     var op64 = _f64_ptr(addr)
     var op64i = _i64_ptr(addr)
-    return _gbdt_locked_predict(h, xp, n_rows, op32, op64, op64i, mode, row_major)
+    return _gbdt_locked_predict(h, xp, n_rows, op32, op64, op64i, mode, row_major, start)
 
 
 def gbdt_fit_two_level_feature_freq_native(
@@ -327,8 +329,8 @@ struct _GbdtGpuImage(GbdtImage):
         return gbdt_predict_native(text, x, n_rows, dst)
 
     @staticmethod
-    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int) raises -> Int:
-        return gbdt_predict_multi_native(text, x, n_rows, dst, mode)
+    def predict_multi(text: String, x: Int, n_rows: Int, dst: Int, mode: Int, start: Int) raises -> Int:
+        return gbdt_predict_multi_native(text, x, n_rows, dst, mode, start)
 
     @staticmethod
     def binary(probabilities: Bool, raw: Int, dst: Int, n: Int) raises -> Int:
@@ -347,8 +349,15 @@ struct _GbdtGpuImage(GbdtImage):
         return gbdt_resident_prepare_native(text)
 
     @staticmethod
-    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool) raises -> Int:
-        return gbdt_resident_predict_native(handle, x, n_rows, dst, mode, row_major)
+    def resident_predict(handle: Int, x: Int, n_rows: Int, dst: Int, mode: Int, row_major: Bool,
+                         start: Int) raises -> Int:
+        return gbdt_resident_predict_native(handle, x, n_rows, dst, mode, row_major, start)
+
+    @staticmethod
+    def resident_oob(handle: Int, x: Int, y: Int, weights: Int, start: Int, n_rows: Int, n_stages: Int,
+                     class_stages: Bool, seed: Int, loss: Int, subsample: Float32, alpha: UInt64, dst: Int) raises -> Int:
+        return _gbdt_locked_oob(handle, _f32_ptr(x), n_rows, y, weights, start, n_stages, class_stages, UInt64(seed),
+                                loss, subsample, alpha, dst)
 
     @staticmethod
     def ordered_fit(x: Int, y: Int, weights: Int, permutation: Int, n_rows: Int, n_features: Int, n_weights: Int,
@@ -366,12 +375,11 @@ struct _GbdtGpuImage(GbdtImage):
 
     @staticmethod
     def importances(text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool, weights: Int,
-                    n_weights: Int, dst: Int, pairs: Int, n_leaves: Int) raises -> Int:
+                    n_weights: Int, dst: Int) raises -> Int:
         # XG_IMPORTANCES (lane mf-imp6): the device column on this image's
         # process context; it synchronizes before it returns.
         var ctx = process_ctx[_DEVCTX_SLOT]()
-        return gbdt_feature_importances_device(ctx, text, x, n_rows, n_input, row_major, weights, n_weights, dst,
-                                               pairs_addr=pairs, n_leaves=n_leaves)
+        return gbdt_feature_importances_device(ctx, text, x, n_rows, n_input, row_major, weights, n_weights, dst)
 
     @staticmethod
     def slot_nan(x_word: Int, count: Int) raises -> Int:

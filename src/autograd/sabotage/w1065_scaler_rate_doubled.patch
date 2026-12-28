@@ -1,0 +1,10 @@
+diff --git a/autograd/program_runtime.mojo b/autograd/program_runtime.mojo
+--- a/autograd/program_runtime.mojo
++++ b/autograd/program_runtime.mojo
+@@ -968,5 +968,5 @@
+         var st = s._state_view(si)
+         ref ucfg = s.opts[p_oi[j]].cfg
+-        var rate = rates[p_group[j]] if grouped else lr
++        var rate = rates[p_group[j]] if grouped else lr * Float32(2.0)  # SABOTAGE w1065: twice the rate
+         var scalars = 0
+         if blocks > 0:

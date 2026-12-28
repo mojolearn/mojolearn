@@ -1,6 +1,6 @@
-diff --git a/metrics/trust_cells.mojo b/metrics/trust_cells.mojo
---- a/metrics/trust_cells.mojo
-+++ b/metrics/trust_cells.mojo
+diff --git a/core/trust_cells.mojo b/core/trust_cells.mojo
+--- a/core/trust_cells.mojo
++++ b/core/trust_cells.mojo
 @@ -26,4 +26,4 @@
      var v = ftz(cell)
      if v != v:

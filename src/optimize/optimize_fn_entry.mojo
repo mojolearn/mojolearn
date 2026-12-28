@@ -150,6 +150,7 @@ from optimize.free_fn_run import FreeProblem, free_minimize, opt_free_method
 from optimize.rules_body import rules_row
 from optimize.rules_fn_run import RuledProblem, ruled_solve, starts_held
 from optimize.words import MI_ITER, MI_NFEV
+from optimize.iterates_run import opt_iterates, opt_one_start
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D
 
@@ -186,6 +187,9 @@ comptime _I_SIMPLEX_COLS = 81
 #: lane w750: the programs of minimize's equality and inequality constraints (solve_qp's polish and verbose slots,
 #: unread by minimize; 0: none)
 comptime _I_EQ_PROGRAM = 77
+#: trust-constr's factorization_method (0 None, else words.mojo TF_*, 3 'NormalEquation', -1 'AugmentedSystem'), in the extents of array 5, whose length
+#: alone (int 5) minimize reads
+comptime _I_FACTOR = 48
 comptime _I_MAX_ITER = 72
 comptime _I_SCALING = 73
 comptime _I_ADAPTIVE = 74
@@ -324,9 +328,6 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
         raise Error("ValueError: " + where + ": adaptive_rho_tolerance must be at least 1, got " + String(tol))
     if check < 0:
         raise Error("ValueError: " + where + ": check_termination must be nonnegative, got " + String(check))
-    if q[unsafe_offset=_I_POLISH] != 0:
-        raise Error("NotImplementedError: " + where + ": polish=True is not available; the ADMM solution is "
-                    + "returned unpolished (osqp's default polish=False)")
     if q[unsafe_offset=_I_VERBOSE] != 0:
         raise Error("NotImplementedError: " + where + ": verbose=True is not available; the result's info "
                     + "attribute holds what osqp prints")
@@ -385,7 +386,8 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
     if m > 0:
         _qp_bounds(l_addr, u_addr, m if bl else 0, m if bu else 0, B, m, lent, where)
     var ints: List[Int] = [n, m, B, max_iter, check, scaling, 1 if adaptive else 0, interval, n * n if bP else 0,
-                           n if bq else 0, m * n if bA else 0, m if bl else 0, m if bu else 0]
+                           n if bq else 0, m * n if bA else 0, m if bl else 0, m if bu else 0,
+                           1 if q[unsafe_offset=_I_POLISH] != 0 else 0]
     if B * max(n * n, m * n) > OPT_MAX_WORD and (bP or bA):
         raise Error("ValueError: " + where + ": the batch's matrices hold more than " + String(OPT_MAX_WORD)
                     + " words; split the batch")
@@ -413,11 +415,12 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
     var pris = f5_field("pri_res", MEMBER_F32, one, False)
     var duas = f5_field("dua_res", MEMBER_F32, one, False)
     var rhos = f5_field("rho_estimate", MEMBER_F32, one, False)
+    var polished = f5_field("status_polish", MEMBER_I32, one, False)
     var texts = List[String]()
     var at = Int(info.unsafe_ptr())
     for t in range(B):  # driver-loop: over the problems of the batch (PACK of the info rows)
         var code = opt_qp_info_row(at, t, f5_addr(codes), f5_addr(iters), f5_addr(objs), f5_addr(pris),
-                                   f5_addr(duas), f5_addr(rhos))
+                                   f5_addr(duas), f5_addr(rhos), f5_addr(polished))
         texts.append(opt_qp_status_text(code))
     _ = len(info)
     fields.append(f5_text_field("status", texts, _rank(is_batch)))
@@ -427,6 +430,7 @@ def _qp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, re
     fields.append(pris^)
     fields.append(duas^)
     fields.append(rhos^)
+    fields.append(polished^)
     made.there.give_into(fields)
     f5_mint(fields^, result)
 
@@ -508,6 +512,7 @@ struct _LpOptions(Movable):
     var tol: Float64
     var primal: Float64  # phase 1's tolerance (lane w741: HiGHS's two names; `tol` sets both)
     var gap: Float64     # the interior-point method's ipm_optimality_tolerance (lane w747)
+    var largest: Bool    # the primal simplex method's bland=False: the most negative reduced cost enters
     var crossover: Bool  # the interior-point method's run_crossover (HiGHS's default: on)
     var mip_gap: Float64  # the integer programs' mip_rel_gap (HiGHS's default 1e-4) and node limit (lane w747)
     var nodes: Int
@@ -529,6 +534,7 @@ struct _LpOptions(Movable):
         self.tol = Float64(1e-9)
         self.primal = Float64(1e-9)
         self.gap = Float64(1e-8)
+        self.largest = False
         self.crossover = True
         self.mip_gap = Float64(1e-4)
         self.nodes = 1000000
@@ -614,8 +620,8 @@ def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
         k = v.find("simplex_dual_edge_weight_strategy", seen)
         if k >= 0:
             raise Error("NotImplementedError: " + where + ": options['simplex_dual_edge_weight_strategy'] is not "
-                        + "available: the dual simplex method always prices by steepest edge and the primal one by "
-                        + "Bland's rule, each with a fixed tie-break (the vertex is the same on every machine)")
+                        + "available: the dual simplex method always prices by steepest edge; the primal one takes "
+                        + "options['bland'] (method='simplex'), each with a fixed tie-break")
         # lane w741a: scipy's own default is presolve=True; a presolve shortens a solve and never changes its optimum,
         # so either value is taken and the problem is solved as given (the option's documentation says so)
         _ = v.find("presolve", seen)
@@ -624,8 +630,7 @@ def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
             raise Error("NotImplementedError: " + where + ": options['bland'] is an option of method='simplex' "
                         + "only (method '" + _lp_method_name(method) + "' has its own pivot rule)")
         if k >= 0 and v.values[k] == 0.0:
-            raise Error("NotImplementedError: " + where + ": options['bland']=False is not available; the pivot "
-                        + "rule is Bland's (the rule that makes the vertex the same on every machine)")
+            o.largest = True
     else:
         k = v.find("eps_optimal_absolute", seen)
         if k >= 0:
@@ -938,6 +943,8 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     elif simplex:
         floats.append(opts.tol)
         floats.append(opts.primal)
+        if solver == _LP_PRIMAL:
+            floats.append(Float64(1.0) if opts.largest else Float64(0.0))  # optimize/words.mojo SF_RULE
     else:
         floats.append(opts.eps_abs)
         floats.append(opts.eps_rel)
@@ -1472,6 +1479,7 @@ struct _MinOptions(Movable):
     var xatol: Float64
     var fatol: Float64
     var adaptive: Int  # lane w641a: Nelder-Mead's options['adaptive'] (the MW_ADAPTIVE word)
+    var trace: Bool    # Nelder-Mead's options['return_all']
 
     def __init__(out self, lbfgs: Bool, n: Int):
         """The door's `MinOptions` defaults."""
@@ -1484,6 +1492,7 @@ struct _MinOptions(Movable):
         self.xatol = Float64(1e-4)
         self.fatol = Float64(1e-4)
         self.adaptive = 0
+        self.trace = False
 
 
 def _min_options(v: _Options, lbfgs: Bool, slsqp: Bool, n: Int, tol_given: Bool, tol: Float64, where: String,
@@ -1564,9 +1573,7 @@ def _min_options(v: _Options, lbfgs: Bool, slsqp: Bool, n: Int, tol_given: Bool,
             o.adaptive = 1  # lane w641a: scipy's dimension-adapted coefficients (optimize/min_body.mojo)
         k = v.find("return_all", seen)
         if k >= 0 and v.values[k] != 0.0:
-            # lane w641a: SciPy's Nelder-Mead key (the result's allvecs); False is SciPy's default
-            raise Error("NotImplementedError: " + where + ": options['return_all']=True is not available (the "
-                        + "result holds no allvecs)")
+            o.trace = True  # the result's allvecs (optimize/iterates_run.mojo)
         k = v.find("initial_simplex", seen)
         if k >= 0:
             raise Error("TypeError: " + where + ": options holds numbers: give initial_simplex, an array, as minimize's "
@@ -2081,6 +2088,10 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
                     + "user_objective (a UserObjective) or the user_objective record arrays, not two")
     _hess_settings_read(a, f, where)
     var method = q[unsafe_offset=_I_METHOD]
+    if q[unsafe_offset=_I_FACTOR] != 0 and method != MIN_TRUST_CONSTR:
+        raise Error("ValueError: " + where + ": factorization_method is an option of method='trust-constr'")
+    if q[unsafe_offset=_I_FACTOR] < 0:  # scipy's words (_trustregion_constr/projections.py), for a dense matrix
+        raise Error("ValueError: Method not allowed for dense array.")
     var without = opt_free_method(method)  # lane w787: COBYLA and COBYQA (optimize/free_fn_run.mojo)
     if (q[unsafe_offset=_I_EQ_PROGRAM] != 0 or q[unsafe_offset=_I_EQ_PROGRAM + 1] != 0) and not without and method != MIN_TRUST_CONSTR:
         _minimize_ruled(a, q, f, program, where, result)  # lane w750: constraints that are programs
@@ -2294,6 +2305,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
                                     bounded, f[unsafe_offset=_F_TOL_GIVEN] != 0.0, f[unsafe_offset=_F_TOL], sqp_meq, sqp_mineq, start, scaled)
         request.lent = lent if kind != OBJ_USER else lent & 1  # (a program's args are `bound`'s, not addresses 1 and 2)
         swap(request.bound, bound)
+        request.factor = q[unsafe_offset=_I_FACTOR] % 3  # (3: 'NormalEquation' by its name, TF_NORMAL)
         var rules = TrustRules()
         if method == MIN_TRUST_CONSTR:
             rules = _trust_rules(a, q, f, n, len(plan), where, sqp_block)
@@ -2315,7 +2327,9 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         sqp_mineq = n + 1
         bounded_word = 1
     var ints: List[Int] = [n, m, B, method_word, kind, opts.maxiter, opts.maxfev, opts.maxcor, opts.maxls, x0_stride,
-                           a_given, b_given, sqp_meq, sqp_mineq, bounded_word, opts.adaptive]  # MW_BOUNDED, MW_ADAPTIVE
+                           a_given, b_given, sqp_meq, sqp_mineq, bounded_word, opts.adaptive, 0]  # MW_BOUNDED, MW_ADAPTIVE, MW_EACH
+    if opts.trace and is_batch:
+        raise Error(opt_one_start(where))
     var floats: List[Float64] = [opts.gtol, opts.ftol, opts.xatol, opts.fatol, alpha]
     var fields = List[ResultArray]()
     var made = _Answers(lent != 0)
@@ -2335,6 +2349,17 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     _ = native_descriptor_call(table, OPT_OP_MINIMIZE, [a[unsafe_offset=0], A_addr, b_addr, x_addr, g_addr,
                                                         Int(info.unsafe_ptr()), Int(sqp_block.unsafe_ptr())],
                                ints, floats)
+    var visited = List[ResultArray]()
+    if opts.trace:
+        # scipy's first point: x0 clipped into the bounds, or the first vertex of the caller's simplex
+        var first = f5_lent[DType.float32](a[unsafe_offset=_A_SIMPLEX], n)
+        if len(first) == 0:
+            first = lent_home(a[unsafe_offset=0], n) if lent & 1 != 0 else f5_lent[DType.float32](a[unsafe_offset=0], n)
+            if bounded:
+                for j in range(n):  # admission: the first point
+                    first[j] = min(max(first[j], sqp_block[j]), sqp_block[n + j])
+        visited.append(opt_iterates(table, OPT_OP_MINIMIZE, a[unsafe_offset=0], A_addr, b_addr, Int(sqp_block.unsafe_ptr()), ints,
+                                    floats, first, 0, False, Int(info[MI_ITER]) - 1, 2))  # (nit counts the first simplex)
     _ = len(spare)
     _ = len(stub)
     _ = len(plan)
@@ -2371,6 +2396,8 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     fields.append(nfevs^)
     if lbfgs:
         fields.append(njevs^)
+    if len(visited) > 0:
+        fields.append(visited.pop())
     made.there.give_into(fields)
     if len(notices) > 0:
         # lane w641 (T1): SciPy's OptimizeWarning notices (unknown options; x0 outside Nelder-Mead's bounds)

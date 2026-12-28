@@ -20,8 +20,10 @@ from core.native_descriptor_call import native_descriptor_call
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.device_lent import LentAnswers  # lane w922
+from core.device_lent import LentAnswers, lent_home  # lane w922
+from core.fn_f5_shared import f5_lent
 from optimize.device import opt_place
+from optimize.iterates_run import opt_iterates, opt_one_start
 from optimize.lent_parts import LentParts, opt_bound_words
 from optimize.difference_body import DIFF_EXACT, DIFF_KEPT
 from optimize.fn_shared import OptOptions, opt_int, opt_put, opt_unknown
@@ -35,7 +37,7 @@ from optimize.words import (
     MW_BATCH, MW_METHOD, MW_OBJECTIVE, MW_MAXITER, MW_MAXFEV, MW_MAXCG, MW_SUBMAX, MW_INEXACT, MW_SX0, MW_SA, MW_SB,
     MW_MEQ, MW_MINEQ, MW_BOUNDED, MW_SCALED, MW_START, XF_LEN, XF_GTOL, XF_FTOL, XF_XTOL, XF_XRTOL, XF_ALPHA, XF_NORM,
     XF_C1, XF_C2, XF_EPS, XF_STEPMX, XF_FMIN, XF_RESCALE, XF_RADIUS, XF_MAX_RADIUS, XF_ETA, XF_PENALTY, XF_BARRIER,
-    XF_BARRIER_START, XF_BARRIER_TOL, KF_LEN, MIN_DIFFERENCED, MIN_KEPT, MW_SCHEME,
+    XF_BARRIER_START, XF_BARRIER_TOL, XF_FACTOR, TF_NORMAL, KF_LEN, MIN_DIFFERENCED, MIN_KEPT, MW_SCHEME,
 )
 from usermodel.arith import upow
 
@@ -72,6 +74,7 @@ struct OptMinRequest(Movable):
     var scaled: Bool  # TNC: the block holds scale and offset after the bounds
     var lent: Int      # lane w922: bits 0, 1, 2: x0, a, b lie on the device
     var bound: LentParts  # a program's args there, and their places in its plan (at `a`)
+    var factor: Int    # trust-constr's factorization_method (words.mojo TF_*)
 
     def __init__(out self, kind: Int, x0: Int, a: Int, b: Int, n: Int, m: Int, batch: Int, is_batch: Bool, x0_stride: Int,
                  a_stride: Int, b_stride: Int, alpha: Float64, bounded: Bool, tol_given: Bool, tol: Float64, meq: Int,
@@ -98,6 +101,7 @@ struct OptMinRequest(Movable):
         self.scaled = scaled
         self.lent = 0
         self.bound = LentParts()
+        self.factor = TF_NORMAL
 
     def any_lent(self) -> Bool:
         return self.lent != 0 or self.bound.any()
@@ -163,15 +167,17 @@ struct _Settings(Movable):
     var maxcg: Int
     var submax: Int    # trust-exact's subproblem_maxiter
     var inexact: Bool  # trust-krylov's
+    var trace: Bool    # return_all: the result has allvecs
     var f: List[Float64]
 
-    def __init__(out self, method: Int, n: Int):
-        """scipy's defaults of the method."""
+    def __init__(out self, method: Int, n: Int, factor: Int):
+        """scipy's defaults of the method; trust-constr's factorization_method (words.mojo TF_*)."""
         self.maxiter = n * (1000 if method == MIN_POWELL else 200)
         self.maxfev = n * 1000 if method == MIN_POWELL else max(100, 10 * n)
         self.maxcg = -1
         self.submax = 25
         self.inexact = True
+        self.trace = False
         self.f = List[Float64](length=XF_LEN, fill=0.0)
         self.f[XF_GTOL] = -1.0 if method == MIN_TNC else 1e-5
         self.f[XF_FTOL] = -1.0 if method == MIN_TNC else 1e-4
@@ -192,6 +198,7 @@ struct _Settings(Movable):
             self.f[XF_BARRIER] = 0.1
             self.f[XF_BARRIER_START] = 0.1
             self.f[XF_BARRIER_TOL] = 1e-8
+            self.f[XF_FACTOR] = Float64(factor)
 
 
 def _refuse_array(v: OptOptions, key: String, where: String, mut seen: Int) raises:
@@ -234,15 +241,15 @@ def _trust_settings(v: OptOptions, method: Int, where: String, mut o: _Settings,
         if not (o.f[XF_RADIUS] > 0.0) or not (o.f[XF_PENALTY] > 0.0) or not (o.f[XF_BARRIER] > 0.0):
             raise Error("ValueError: " + where + ": initial_tr_radius, initial_constr_penalty and "
                         + "initial_barrier_parameter must be positive")
-        if v.find("sparse_jacobian", seen) >= 0 or v.find("factorization_method", seen) >= 0:
-            raise Error("NotImplementedError: " + where + ": options['sparse_jacobian'] and "
-                        + "options['factorization_method'] are not available (the constraints are dense, factored by "
-                        + "Cholesky's method on their normal equations)")
+        if v.find("factorization_method", seen) >= 0:
+            raise Error("TypeError: " + where + ": options['factorization_method'] is a word, and the options hold numbers: "
+                        + "give it as minimize's own argument factorization_method")
+        if v.find("sparse_jacobian", seen) >= 0:
+            raise Error("NotImplementedError: " + where + ": options['sparse_jacobian'] is not available (the constraints' "
+                        + "matrix is dense)")
         return
     k = v.find("return_all", seen)
-    if k >= 0 and v.values[k] != 0.0:
-        raise Error("NotImplementedError: " + where + ": options['return_all']=True is not available (the result holds "
-                    + "no allvecs)")
+    o.trace = k >= 0 and v.values[k] != 0.0
     known.append("return_all")
     k = v.find("initial_trust_radius", seen)
     if k >= 0:
@@ -284,7 +291,7 @@ def _settings(v: OptOptions, method: Int, n: Int, r: OptMinRequest, where: Strin
     dict; an unknown key is scipy's OptimizeWarning notice. eps, finite_diff_rel_step and workers set scipy's finite
     differences of the gradient, which every objective here has analytically: they change nothing, but for Newton-CG,
     whose eps is the step of its Hessian products."""
-    var o = _Settings(method, n)
+    var o = _Settings(method, n, r.factor)
     if r.tol_given:
         opt_nonneg(r.tol, "tol", where)
         if method == MIN_BFGS or method == MIN_CG or method == MIN_TNC or method >= MIN_DOGLEG:
@@ -326,9 +333,7 @@ def _settings(v: OptOptions, method: Int, n: Int, r: OptMinRequest, where: Strin
                     o.maxfev = _MOST  # scipy: one limit given, the other is infinite
             known.append("maxiter")
             k = v.find("return_all", seen)
-            if k >= 0 and v.values[k] != 0.0:
-                raise Error("NotImplementedError: " + where + ": options['return_all']=True is not available (the "
-                            + "result holds no allvecs)")
+            o.trace = k >= 0 and v.values[k] != 0.0
             known.append("return_all")
         if method != MIN_POWELL:
             k = v.find("eps", seen)
@@ -494,6 +499,8 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
     var n = r.n
     var o = _settings(options, method, n, r, where, notices)
     o.f[XF_ALPHA] = r.alpha
+    if o.trace and r.is_batch:
+        raise Error(opt_one_start(where))
     var ints = List[Int](length=MW_LEN, fill=0)
     ints[MW_N] = n
     ints[MW_M] = r.m
@@ -582,6 +589,11 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         _ = native_descriptor_call(table, OPT_OP_MIN_METHOD,
                                    [r.x0, r.a, r.b, x_addr, g_addr, Int(info.unsafe_ptr()),
                                     Int(bounds.unsafe_ptr()), mat_addr], ints, o.f)
+    var visited = List[ResultArray]()
+    if o.trace:
+        var first = lent_home(r.x0, n) if r.lent & 1 != 0 else f5_lent[DType.float32](r.x0, n)
+        visited.append(opt_iterates(table, OPT_OP_MIN_METHOD, r.x0, r.a, r.b, Int(bounds.unsafe_ptr()), ints, o.f, first,
+                                    r.start, matrix, Int(info[XI_ITER]), 1))
     _ = len(g.data)  # (Powell's: written through its address above)
     _ = len(bounds)
     var one = List[Int]()
@@ -634,6 +646,8 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         fields.append(_value_column("tr_radius", info, XI_RADIUS, one, r.batch))
         fields.append(_value_column("constr_penalty", info, XI_PENALTY, one, r.batch))
         fields.append(_value_column("barrier_parameter", info, XI_BARRIER, one, r.batch))
+    if len(visited) > 0:
+        fields.append(visited.pop())
     there.give_into(fields)
     if len(notices) > 0:
         var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_OPTIMIZE)
