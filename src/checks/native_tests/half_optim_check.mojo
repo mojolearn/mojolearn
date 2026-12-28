@@ -208,8 +208,29 @@ def test_a_computed_nan_is_one_word() raises:
     _ = len(f) + len(w) + len(gf) + len(gw) + len(m)
 
 
+def test_a_subnormal_scalar_is_zero_on_every_column() raises:
+    # lr 1e-40 is a float32 subnormal: read as 0 (`identical`'s rule for every word), w = 1 stays 1. A CPU that multiplied
+    # it as it is would give 1 - 1e-40 x 1e38 = 0.99 where a GPU that flushes a product's inputs gives 1.
+    comptime if NAN_CANON_ON:  # (an `identical` build)
+        var w: List[Float32] = [1.0]
+        var g: List[Float32] = [1e38]
+        var h = HalfOptim()
+        h.p_addr = [Int(w.unsafe_ptr())]
+        h.g_addr = [Int(g.unsafe_ptr())]
+        h.now = [MEMBER_F32]
+        var sizes: List[Int] = [1]
+        half_optim_open(h, sizes, 1)
+        var m = List[Float32](length=1, fill=Float32(0))
+        var state: List[Int] = [Int(m.unsafe_ptr())]
+        var started = List[Int32](length=1, fill=0)
+        half_optim_step(h, OPT_SGD, 1e-40, 0.0, 0.0, 0.0, 0.0, 0.0, 0, False, 1, started, state)
+        require(w[0] == Float32(1.0), "a subnormal rate moved the weight to " + String(w[0]))
+        _ = len(w) + len(g) + len(m)
+
+
 def main() raises:
     var suite = TestSuite()
+    suite.test[test_a_subnormal_scalar_is_zero_on_every_column]()
     suite.test[test_lamb]()
     suite.test[test_lamb_one_clip_over_dtypes]()
     suite.test[test_a_computed_nan_is_one_word]()
