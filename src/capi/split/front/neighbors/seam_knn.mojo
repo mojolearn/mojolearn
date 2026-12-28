@@ -12,8 +12,8 @@ Layout per seam (addresses | ints after the seam id), the unit reads them in thi
                                  k, dist, idx, has_metric, metric
   KNN_SELF_SEARCH_SLOT           ctx, data buf, metric_arg | n, n_features, k, dist, idx, has_metric, metric
   KNN_SELF_SEARCH_RESIDENT       ctx, trace, data, out_dist, out_idx | n, n_features, k, return_sqrt
-  KNN_SEARCH_DEVICE_RESIDENT     ctx, trace, index, queries, out_dist, out_idx | n_index, n_queries, n_features, k,
-                                 return_sqrt
+  KNN_SEARCH_DEVICE_RESIDENT     ctx, trace, index, queries, out_dist, out_idx, metric_arg | n_index, n_queries, n_features,
+                                 k, return_sqrt, has_metric, metric
   KNN_SELF_SEARCH_DEVICE_INDICES ctx, List[DeviceBuffer[uint32]] the unit appends the answer to | data, n,
                                  n_features, k
   TRUST_EMBEDDED_KNN             ctx, trace, retained | retain, emb_dev_addr, emb, n, d, k1, dist, idx
@@ -194,11 +194,51 @@ def seam_knn_search_device_resident(
     mut out_idx: DeviceBuffer[DType.uint32],
     return_sqrt: Bool = True,
 ) raises -> Int:
+    return _device_resident(ctx, trace, index, n_index, queries, n_queries, n_features, k, out_dist, out_idx, return_sqrt,
+                            False, 0, Float32(0.0))
+
+
+def seam_knn_search_device_resident_metric(
+    ctx: DeviceContext,
+    mut trace: IdentityTrace,
+    mut index: DeviceBuffer[DType.float32],
+    n_index: Int,
+    mut queries: DeviceBuffer[DType.float32],
+    n_queries: Int,
+    n_features: Int,
+    k: Int,
+    mut out_dist: DeviceBuffer[DType.float32],
+    mut out_idx: DeviceBuffer[DType.uint32],
+    metric: Int,
+    metric_arg: Float32,
+) raises -> Int:
+    return _device_resident(ctx, trace, index, n_index, queries, n_queries, n_features, k, out_dist, out_idx, True, True,
+                            metric, metric_arg)
+
+
+def _device_resident(
+    ctx: DeviceContext,
+    mut trace: IdentityTrace,
+    mut index: DeviceBuffer[DType.float32],
+    n_index: Int,
+    mut queries: DeviceBuffer[DType.float32],
+    n_queries: Int,
+    n_features: Int,
+    k: Int,
+    mut out_dist: DeviceBuffer[DType.float32],
+    mut out_idx: DeviceBuffer[DType.uint32],
+    return_sqrt: Bool,
+    has_metric: Bool,
+    metric: Int,
+    metric_arg: Float32,
+) raises -> Int:
+    var arg = metric_arg
     var addresses: List[Int] = [Int(Pointer(to=ctx)), Int(Pointer(to=trace)), Int(Pointer(to=index)),
                                 Int(Pointer(to=queries)), Int(Pointer(to=out_dist)),
-                                Int(Pointer(to=out_idx))]
-    var ints: List[Int] = [n_index, n_queries, n_features, k, 1 if return_sqrt else 0]
+                                Int(Pointer(to=out_idx)), Int(Pointer(to=arg))]
+    var ints: List[Int] = [n_index, n_queries, n_features, k, 1 if return_sqrt else 0, 1 if has_metric else 0, metric]
     var answer = split_unit_seam(SPLIT_UNIT_NBR, SEAM_NBR_KNN_SEARCH_DEVICE_RESIDENT, addresses, ints^)
+    _ = arg
     _ = ctx
     _ = trace
     _ = index
