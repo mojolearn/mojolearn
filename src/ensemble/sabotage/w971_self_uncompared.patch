@@ -1,10 +1,10 @@
 diff --git a/ensemble/meta_admit_named.mojo b/ensemble/meta_admit_named.mojo
 --- a/ensemble/meta_admit_named.mojo
 +++ b/ensemble/meta_admit_named.mojo
-@@ -298,7 +298,7 @@
-     elif Int(entry[].plan.params[0]) == META_SELF_TRAINING:
-         var base = MemberPlan()
-         var known = meta_state_base_answers(entry[].state, base)
+@@ -385,7 +385,7 @@
+         # (lane w973: a Pipeline's classes are its last step's: a self-training over a frozen classifier there was answered
+         # in y's own)
+         var known = meta_plan_frozen_answers(entry[].plan)
 -        if len(known) == 1 and len(fit.labels) == 1 and not meta_same_classes(known[0], fit.labels[0]):
 +        if len(known) == 1 and len(fit.labels) == 0:  # SABOTAGE w971-self-uncompared (lane w971): the fit's classes stay y's over a frozen classifier of others
              fit.labels[0] = known[0].copy()

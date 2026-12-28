@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_last.mojo b/core/law_last.mojo
+--- a/core/law_last.mojo
++++ b/core/law_last.mojo
 @@ -2745,3 +2745,3 @@
      logarithm of dx / dw, `slant`."""
 -    return dsub(dadd(lp, slant), level)

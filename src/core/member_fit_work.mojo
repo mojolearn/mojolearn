@@ -11,10 +11,12 @@ member's answer is its own whichever thread fits it. So a word read here can nev
 
 Two things a plan's words do not hold as numbers. A solver that stops by its tolerance: its iteration bound is not what
 it runs (`_passes`). A composition (an ensemble, a search, a pipeline): its words name its nested plans by a handle, so
-each is priced as work enough for one thread.
+its admission, which holds them, writes their price into the words (`MemberNestedWork`, lane w969); one whose words hold none
+is priced as work enough for one thread.
 
 The word numbers are each family's own layout, in the note of the module named beside them. Words and arithmetic only: no
 family module is imported, so no family's change reaches the units that split members."""
+from std.math import exp2, log2
 from std.memory import bitcast
 from core.host_predict_threads import HOST_MIN_TASK_WORK
 from core.member_families import (
@@ -314,6 +316,86 @@ def _gp_work(params: List[Float64], n: Int, d: Int) -> Int:
     return member_work_times(member_work_times(n, n * (2 * d + 32)) + member_work_times(member_work_times(n, n), n), turns)
 
 
+# ---------------------------------------------------------------- a composition: its nested fits, priced at admission
+
+
+#: Where a composition's plan words (MEMBER_FAMILY_ENSEMBLE, _SEARCH, _PIPELINE) hold what its nested members cost, behind its own six
+#: (core/meta_words.mojo META_PARAM_COUNT is both together), and how many words that is: `MemberNestedWork.put`.
+comptime MEMBER_NESTED_AT = 6
+comptime MEMBER_NESTED_WORDS = 6
+#: the sizes a nested member is priced at, by their base-2 logarithms: 256 and 65,536 rows, 4 and 256 columns
+comptime _ROWS_LOW = 8
+comptime _ROWS_HIGH = 16
+comptime _COLS_LOW = 2
+comptime _COLS_HIGH = 8
+
+
+struct MemberNestedWork(Copyable, Movable):
+    """WHAT A COMPOSITION'S NESTED MEMBERS COST (lane w969), counted once where the handle that names them resolves: at its
+    admission, which holds their plans. Its own words keep six numbers, the nested fits together at the four corners of a square
+    of sizes and the nested answers at two widths, and a fit reads them once (`member_fit_work`): no handle is looked up, no plan
+    copied, and a composition nested in another is priced by the same words of its own."""
+    var fits: SIMD[DType.float64, 4]  # (few rows, few columns), (many, few), (few, many), (many, many)
+    var answers: SIMD[DType.float64, 2]  # few rows: few columns, many columns
+
+    def __init__(out self):
+        self.fits = SIMD[DType.float64, 4](0.0)
+        self.answers = SIMD[DType.float64, 2](0.0)
+
+    def add(mut self, family: Int, params: List[Float64], times: Int, asked: Int):
+        """One nested plan, fitted `times` times by a fit of the composition (0: used as it was fitted, a frozen estimator's or a
+        prefit form's), `asked` of its fits in each answer."""
+        for k in range(4 if times > 0 else 0):  # small-loop(the four corners)
+            var one = member_fit_work(family, params, 1 << (_ROWS_HIGH if k % 2 == 1 else _ROWS_LOW),
+                                      1 << (_COLS_HIGH if k >= 2 else _COLS_LOW))
+            self.fits[k] += Float64(member_work_times(one, times))
+        for k in range(2):  # small-loop(the two widths)
+            var one = member_answer_work(family, params, 1 << _ROWS_LOW, 1 << (_COLS_HIGH if k == 1 else _COLS_LOW))
+            self.answers[k] += Float64(member_work_times(one, asked))
+
+    def put(self, mut params: List[Float64]):
+        """The six words behind the composition's own (ensemble/meta_admit.mojo `meta_admit_plan`)."""
+        for k in range(4):  # small-loop(the six words)
+            params.append(self.fits[k])
+        for k in range(2):
+            params.append(self.answers[k])
+
+
+def _between(low: Float64, high: Float64, share: Float64) -> Float64:
+    """The logarithm `share` of the way from log2(low) to log2(high): exact for a product of powers of the sizes, and of the
+    size's magnitude for a sum of them, inside the square and past it."""
+    var from_ = log2(low)
+    return from_ + share * (log2(high) - from_)
+
+
+def _held(level: Float64) -> Int:
+    """2 to the `level`, at least one and at most MEMBER_WORK_MOST."""
+    if not (level > 0.0):
+        return 1
+    if level >= 40.0:
+        return MEMBER_WORK_MOST
+    return Int(exp2(level))
+
+
+def _nested_priced(params: List[Float64]) -> Bool:
+    """The composition's words hold a price (none: a plan with no nested member, or words made without an admission): every
+    nested member is asked, so its answers are counted, whether or not a fit fits it."""
+    return len(params) >= MEMBER_NESTED_AT + MEMBER_NESTED_WORDS and params[MEMBER_NESTED_AT + 4] >= 1.0
+
+
+def _nested_fit_work(params: List[Float64], n: Int, d: Int) -> Int:
+    """The nested fits together at n x d, from the four numbers of the composition's words; one operation where every nested
+    member is used as it was fitted (the four numbers are 0)."""
+    if not (params[MEMBER_NESTED_AT] >= 1.0):
+        return 1
+    var across = Float64(_ROWS_HIGH - _ROWS_LOW)
+    var along = (log2(Float64(n)) - Float64(_ROWS_LOW)) / across
+    var few = _between(params[MEMBER_NESTED_AT], params[MEMBER_NESTED_AT + 1], along)
+    var many = _between(params[MEMBER_NESTED_AT + 2], params[MEMBER_NESTED_AT + 3], along)
+    var wide = (log2(Float64(d)) - Float64(_COLS_LOW)) / Float64(_COLS_HIGH - _COLS_LOW)
+    return _held(few + wide * (many - few))
+
+
 def member_fit_work(family: Int, params: List[Float64], rows: Int, cols: Int, steps: Int = 0) -> Int:
     """One host fit of a member of `family` with the plan words `params` on `rows` x `cols` (each row `steps` steps of a
     sequence; 0: a plain matrix), in scalar element operations, at most MEMBER_WORK_MOST (module note)."""
@@ -404,6 +486,8 @@ def member_fit_work(family: Int, params: List[Float64], rows: Int, cols: Int, st
         var step = member_work_times(2 * hidden, hidden + d // turns)
         return member_work_times(member_work_times(n * turns, step), _setting(params, 3, 1) * _setting(params, 5, 10))
     if family == MEMBER_FAMILY_ENSEMBLE or family == MEMBER_FAMILY_SEARCH or family == MEMBER_FAMILY_PIPELINE:
+        if _nested_priced(params):
+            return _nested_fit_work(params, n, d)
         # its fits are its nested plans', which its words name by a handle: a thread's worth at least
         return max(1024 * cells, HOST_MIN_TASK_WORK)
     return 1024 * cells  # a series or a survival model: some hundreds of passes
@@ -432,5 +516,10 @@ def member_answer_work(family: Int, params: List[Float64], rows: Int, cols: Int)
     if family == MEMBER_FAMILY_SEQUENCE:
         return 64 * n * d
     if family == MEMBER_FAMILY_ENSEMBLE or family == MEMBER_FAMILY_SEARCH or family == MEMBER_FAMILY_PIPELINE:
+        if _nested_priced(params):
+            # (every member's answer is a count of rows times a word of its settings and its columns)
+            var wide = (log2(Float64(d)) - Float64(_COLS_LOW)) / Float64(_COLS_HIGH - _COLS_LOW)
+            var few_rows = _between(params[MEMBER_NESTED_AT + 4], params[MEMBER_NESTED_AT + 5], wide)
+            return _held(few_rows + log2(Float64(n)) - Float64(_ROWS_LOW))
         return 100 * 64 * n  # its members' answers, some hundred walks
     return n * (4 * d + 32)  # a product a row and its link

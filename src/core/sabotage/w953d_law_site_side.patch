@@ -1,10 +1,17 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
-@@ -2116,5 +2116,5 @@
-         return dexp(r)
+diff --git a/core/law_further.mojo b/core/law_further.mojo
+--- a/core/law_further.mojo
++++ b/core/law_further.mojo
+@@ -65,4 +65,4 @@
      else:
+         comptime assert DIST == CONT_VONMISES, "core/law_further.mojo: a law without this site"
 -        return vm_ask(x, s1, word, side, far)
 +        return vm_ask(x, s1, word, not side, far)  # SABOTAGE w953d-law-site-side: a censored von Mises value's other tail, the Apple column's form
 
+diff --git a/core/law_maps_more.mojo b/core/law_maps_more.mojo
+--- a/core/law_maps_more.mojo
++++ b/core/law_maps_more.mojo
+@@ -1246,3 +1246,3 @@
+         comptime assert DIST == LAW_VONMISES_LINE, "core/law_maps_more.mojo: a law without this site"
+-        return vm_ask(x, s1, word, side, far)
++        return vm_ask(x, s1, word, not side, far)  # SABOTAGE w953d-law-site-side: the same of the law on a line
 

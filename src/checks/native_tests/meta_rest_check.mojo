@@ -31,6 +31,11 @@ mojolearn_model_save / _load, core/column_forward.mojo) is the box run's (RUN OW
    (core/member_state_drop.mojo `member_state_mint_or_free`). Fault arm faults-w904a-refused-mint-kept.
 12. (lane w904a) A VOTER THAT REFUSES ITS CALL is heard in its own words (xtrees/trees_meta_vote_run.mojo
    `vote_member_raise`). Fault arm faults-w904a-voter-refusal-unasked.
+13. (lane w969) A MINT GIVEN NO WALK (core/member_state_mint.mojo, the `_plain` forms: the libraries that hold no model file
+   code) publishes the walk for a state that holds states, of each family that has them (a BaggingRegressor, a
+   SplitConformalRegressor, a KernelExplainer), and nothing for a LinearRegression. Fault arm faults-w969-plain-mint-unpublished.
+14. (lane w969) A STATE SO MINTED IS COPIED by a member's body (`meta_fitted_copy_late`) with nested states of its own: the
+   copy answers after its source was freed. The same fault arm.
 
 FAIL-PROOF EDITS (each must make a case fail): leave META_ARCHIVE_VERSION at 5 (case 1); drop the version compare
 in `meta_archive_load` (case 1: the version 5 file is not refused); drop the kind word in
@@ -53,7 +58,7 @@ from core.member_state_ops import member_state_new_named, member_state_nested_of
 from core.member_state_ops import member_state_fit, member_state_mint_made
 from core.member_state_table import member_state_find, member_state_mint, MEMBER_STATE_LIBRARY
 from core.member_host_params import member_host_class, member_host_estimator_value
-from core.meta_words import META_VOTE_CLASSIFIER
+from core.meta_words import META_PARAM_COUNT, META_VOTE_CLASSIFIER
 from core.member_meta_archive import (
     META_ARCHIVE_VERSION, meta_settings_save, meta_archive_save, meta_archive_load, meta_state_bytes, meta_foreign_named,
     MetaForeignNested, _Writer, _Reader, _Foreign, _write_foreign, _load_foreign_value, _foreign_held, _MARK_FOREIGN,
@@ -68,6 +73,17 @@ from core.member_host_params import member_host_named_state
 from core.member_state_drop import member_state_mint_or_free
 from core.member_state_entry import _TABLE, _CHUNKS, _CHUNK as _TABLE_CHUNK
 from ensemble.meta_names_run import meta_names_list
+# lane w969: cases 13 and 14
+from checks.native_tests.parity_b_common import f64s, pb_call
+from core.entry_table import EntryRef
+from core.member_late_entry import _late
+from core.member_meta_archive import meta_clone
+from core.member_schema_cache import schema_estimator_ref
+from core.member_state_mint import member_state_mint_from, member_state_output_mint_plain
+from core.member_state_ops import member_state_publish_late
+from core.meta_fitted_copy_late import META_WALK_COPY_LATE_KEY, meta_fitted_copy_late
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.seam_meta_walk import seam_meta_walk_publish
 
 #: A library word no Mojolearn library has (the formula's words are below 16): never reachable, never forwarded to.
 comptime _NO_LIBRARY = 999
@@ -246,6 +262,7 @@ def _meta_plan(entry: Int) -> MemberPlan:
     plan.family = MEMBER_FAMILY_ENSEMBLE
     plan.kind = META_VOTE_CLASSIFIER
     plan.params = [Float64(META_VOTE_CLASSIFIER), Float64(entry), 0.0, 0.0, 0.0, 0.0]
+    plan.params.resize(META_PARAM_COUNT, 0.0)
     return plan^
 
 
@@ -427,6 +444,112 @@ def test_a_voters_refusal_is_its_own_words() raises:
         if vote != 0:
             _free(vote)
         _free(iso)
+
+
+def _walk_published() raises -> Bool:
+    """The walk's late-bound entry (core/meta_fitted_copy_late.mojo) is in this library's slot."""
+    var slot = _late()
+    for k in range(len(slot[].families)):  # small-loop(the late-bound entries: a few)
+        if slot[].families[k] == META_WALK_COPY_LATE_KEY:
+            return True
+    return False
+
+
+def _walk_unpublish() raises:
+    """The slot as a process that minted no state holding states has it: the walk's entry taken out, the others kept. The
+    checks run one at a time, so no other thread reads the slot here."""
+    var slot = _late()
+    var families = List[Int]()
+    var entries = List[NativeDescriptorCall]()
+    for k in range(len(slot[].families)):  # small-loop(the late-bound entries: a few)
+        if slot[].families[k] != META_WALK_COPY_LATE_KEY:
+            families.append(slot[].families[k])
+            entries.append(slot[].entries[k])
+    swap(slot[].families, families)
+    swap(slot[].entries, entries)
+
+
+def _plain_output(name: String, kw: Kw) raises -> Bool:
+    """A state of class `name` made from `kw` and minted as a state output by a library that hands no walk in
+    (core/member_state_mint.mojo `member_state_output_mint_plain`), with the slot emptied first: whether the mint
+    published the walk. The state is freed."""
+    var index = schema_find(name)
+    member_state_publish_late(schema_estimator_ref(index)[].family)
+    var named = member_host_named_state(index, kw.keys, kw.values)
+    _walk_unpublish()
+    var handle = member_state_output_mint_plain(named.plan.family, named.plan.kind, named.state, index, named.plan,
+                                                List[Int]())
+    var published = _walk_published()
+    _free(handle)
+    _ = len(named.record.keys)  # (the made state may read what its record keeps: alive past its free)
+    return published
+
+
+def test_a_plain_mint_of_a_state_that_holds_states_publishes_the_walk() raises:
+    # case 13: a class of each family that holds states, then a class that holds none
+    var made = List[Int]()  # freed in reverse order
+    try:
+        var lr = pb_new0(String("LinearRegression"))
+        made.append(lr)
+        pb_fit(lr, [0.0, 1.0, 2.0], 3, 1, [0.0, 2.0, 4.0])
+        var held = Kw()
+        held.put_estimator(String("estimator"), lr)
+        require(_plain_output(String("BaggingRegressor"), held), "a plain mint of a BaggingRegressor publishes the walk")
+        require(_plain_output(String("SplitConformalRegressor"), held),
+                "a plain mint of a SplitConformalRegressor publishes the walk")
+        var explained = Kw()
+        explained.put_estimator(String("model"), lr)
+        explained.put_array(String("data"), [0.0, 1.0], 1)
+        require(_plain_output(String("KernelExplainer"), explained), "a plain mint of a KernelExplainer publishes the walk")
+        require(not _plain_output(String("LinearRegression"), Kw()),
+                "a plain mint of a state that holds no states publishes nothing")
+    finally:
+        seam_meta_walk_publish()  # as the checks before this one left the slot
+        for k in range(len(made) - 1, -1, -1):  # small-loop(the states made above)
+            _free(made[k])
+
+
+def test_a_plainly_minted_state_is_copied_with_its_nested_states() raises:
+    # case 14: a BaggingRegressor of two LinearRegressions fitted on y = 2 x (each member the line itself), saved, loaded and
+    # minted by the plain form with the slot emptied; a copy of it made as a member's body makes one; the source freed. The
+    # copy answers 10 at x = 5 from nested states of its own
+    var made = List[Int]()  # freed in reverse order
+    try:
+        var lr = pb_new0(String("LinearRegression"))
+        made.append(lr)
+        var kw = Kw()
+        kw.put_estimator(String("estimator"), lr)
+        kw.put_int(String("n_estimators"), 2)
+        kw.put_bool(String("bootstrap"), False)
+        kw.put_int(String("random_state"), 0)
+        var bag = pb_new(String("BaggingRegressor"), kw)
+        made.append(bag)
+        pb_fit(bag, [0.0, 1.0, 2.0, 3.0], 4, 1, [0.0, 2.0, 4.0, 6.0])
+        var from_bag = member_state_find(bag)
+        var bytes = meta_archive_save(from_bag[].plan, from_bag[].record, from_bag[].state)
+        var loaded = meta_archive_load(Int(bytes.unsafe_ptr()), len(bytes), ARCHIVE_DEVICE_DEFAULT)
+        _ = len(bytes)
+        _walk_unpublish()
+        var source = member_state_mint_from(loaded^, Optional[EntryRef](None))
+        made.append(source)
+        require(_walk_published(), "a plain mint of a loaded BaggingRegressor publishes the walk")
+        var src = member_state_find(source)
+        var twin = member_state_mint_from(meta_clone(src[].plan, src[].record, src[].state), Optional[EntryRef](None))
+        made.append(twin)
+        var dst = member_state_find(twin)
+        meta_fitted_copy_late(src[].plan, src[].state, dst[].plan, dst[].state)
+        dst[].record.fitted_shape = src[].record.fitted_shape.copy()
+        dst[].record.fitted = True
+        _ = made.pop()  # the source goes first: the copy must not read its nested states
+        _ = made.pop()
+        made.append(twin)
+        _free(source)
+        var got = f64s(pb_call(twin, String("predict"), [5.0], 1, 1)[0])
+        require(len(got) == 1 and abs(got[0] - 10.0) <= 1e-4, "the copy's prediction at 5 is 10, by y = 2 x")
+    finally:
+        seam_meta_walk_publish()
+        for k in range(len(made) - 1, -1, -1):  # small-loop(the states made above)
+            _free(made[k])
 
 
 def main() raises:

@@ -10,6 +10,7 @@ core/meta_admit_named.mojo, core/meta_admit.mojo, core/meta_admit_search.mojo, c
 modules import them back, so every statement is the one it was. A split build's front compiles this file and calls the
 META members through core/seam_meta.mojo (the meta unit). Imports no member and no kernel.
 """
+from std.memory import bitcast
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64, MEMBER_BLOCK_FAMILY
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_labels_types import MemberLabels
@@ -75,7 +76,9 @@ comptime META_SELF_TRAINING = 26
 comptime META_FIXED_THRESHOLD = 27
 comptime META_TUNED_THRESHOLD = 28
 comptime META_FROZEN = 29
-comptime META_PARAM_COUNT = 6
+#: the six words of `meta_admit_plan` below, then the six of its nested fits' price (core/member_fit_work.mojo
+#: MEMBER_NESTED_AT, MEMBER_NESTED_WORDS; lane w969), which NEW does not read
+comptime META_PARAM_COUNT = 12
 #: NEW parameter [5] (lane mf-door7, 2026-11-23): 1.0 marks a SERVING search plan (the admission of a fitted
 #: search for a caller that only predicts: bindings/member_ensemble_boundary_door.mojo
 #: `_admit_search_serving`), whose one candidate is the fitted best (imported as candidate 0); 0.0 otherwise.
@@ -198,6 +201,81 @@ struct MetaNested(Copyable, Movable):
     def has(self, needs: Int) -> Bool:
         """Its kind answers every bit of `needs`."""
         return (self.mask & needs) == needs
+
+
+# ---- the label -1 as "no label" (ensemble/meta_unlabelled.mojo's module note)
+
+
+def meta_unlabelled_class(labels: MemberLabels) -> Int:
+    """The class code of the number -1 among a fit's labels, else -1 (a text never is it). Once per fit."""
+    if labels.is_text():
+        return -1
+    for c in range(labels.count()):  # small-loop(the fit's classes, once per fit)
+        if labels.dtype == MEMBER_I64:
+            if bitcast[DType.int64](labels.words[c]) == Int64(-1):
+                return c
+        elif bitcast[DType.float64](labels.words[c]) == -1.0:
+            return c
+    return -1
+
+
+def meta_labels_without(labels: MemberLabels, u: Int) -> MemberLabels:
+    """These numeric classes without class `u`."""
+    var words = List[UInt64](capacity=labels.count())
+    for c in range(labels.count()):  # small-loop(the classes)
+        if c != u:
+            words.append(labels.words[c])
+    return MemberLabels(labels.dtype, words^)
+
+
+def meta_unlabelled_kept(labels: MemberLabels) -> List[Int]:
+    """[how many classes y holds, the place among them of each one but -1]: what the RUN of a search and a calibration read
+    beside codes that leave -1 out. Empty when y holds no -1."""
+    var kept = List[Int]()
+    var u = meta_unlabelled_class(labels)
+    if u < 0:
+        return kept^
+    kept.append(labels.count())
+    for c in range(labels.count()):  # small-loop(the classes)
+        if c != u:
+            kept.append(c)
+    return kept^
+
+
+def meta_unlabelled_places(count: Int, u: Int) -> List[Int32]:
+    """The code of each of `count` classes once class `u`, the label -1, is none: -1 for it, the others numbered without
+    it."""
+    var place = List[Int32](capacity=count)
+    for c in range(count):  # small-loop(the classes)
+        place.append(Int32(-1) if c == u else Int32(c if c < u else c - 1))
+    return place^
+
+
+def meta_semi_apart(labels: List[MemberLabels]) -> Bool:
+    """Whether one calibration cannot be told where the label -1 stands for every output of `labels`: it stands at another
+    place among one's classes, or among another number of them. A few compares an output, once per fit."""
+    for j in range(1, len(labels)):  # small-loop(the outputs)
+        var u = meta_unlabelled_class(labels[j])
+        if u != meta_unlabelled_class(labels[0]) or (u >= 0 and labels[j].count() != labels[0].count()):
+            return True
+    return False
+
+
+def meta_semi_binary_refusal(count: Int) -> String:
+    """A threshold classifier over an estimator that knows one class fewer than y's `count`, -1 among them: scikit-learn
+    refuses more than two at the fit (`type_of_target`) and an estimator of one at every predict
+    (`_get_response_values_binary`): both at the fit here."""
+    if count > 2:
+        return String("ValueError: Only binary classification is supported. Unknown label type: multiclass")
+    return "ValueError: Expected 'estimator' to be a binary classifier. Got " + String(count - 1) + " classes instead."
+
+
+def meta_semi_calibrated_refusal(owner: String) -> String:
+    """One calibration copied for every output is told of one place of the label -1. A MultiOutputClassifier's and a
+    ClassifierChain's own fit give each output its own (ensemble/meta_admit_named.mojo `_outputs_planned`,
+    `_chain_planned`); one that is fitted inside another meta-estimator has the one plan its candidates were made with."""
+    return ("ValueError: mojolearn: " + owner + ": a CalibratedClassifierCV over an estimator that reads -1 as no label is "
+            + "copied for every output, so -1 must stand at one place in each output's sorted classes, or in none")
 
 
 # ---- the fit-time admission's answer (core/meta_admit.mojo, moved unchanged)
@@ -387,6 +465,10 @@ comptime META_PARAM_RENEW_NESTED = 2.0
 #: of its fits compares that classifier's classes with those of the y it hands it (ensemble/meta_frozen_admit.mojo), and
 #: nothing is admitted again (lane w971a).
 comptime META_PARAM_RENEW_COMPARED = 3.0
+#: The same word of a ClassifierChain over neither whose estimator is a calibration of one that reads the label -1 as no
+#: label: its own fit may need a calibration for each output, each told where -1 stands (ensemble/meta_admit_named.mojo
+#: `_chain_planned`). Read by that fit alone: nested in another meta-estimator the chain is any other.
+comptime META_PARAM_RENEW_OUTPUTS = 4.0
 
 
 def meta_carrier_renews(plan: MemberPlan) -> Bool:
@@ -407,14 +489,22 @@ def meta_carrier_compares(plan: MemberPlan) -> Bool:
             and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_COMPARED)
 
 
+def meta_outputs_renews(plan: MemberPlan) -> Bool:
+    """Whether a state on `plan` is a ClassifierChain whose outputs may need a plan each (`META_PARAM_RENEW_OUTPUTS`).
+    Three compares."""
+    return (plan.family == MEMBER_FAMILY_ENSEMBLE and len(plan.params) == META_PARAM_COUNT
+            and plan.params[META_PARAM_SERVING] == META_PARAM_RENEW_OUTPUTS)
+
+
 def meta_carrier_alone(plan: MemberPlan) -> Bool:
     """Whether what a fit of a state on `plan` admits is all below it, a nested search (`meta_carrier_renews`) or a frozen
-    classifier's classes (`meta_carrier_compares`), and nothing of its own kind's: a Voting, a Bagging, a OneVsRest: its
-    column-vector y is raveled, with the warning, as that of the same estimator over any other is. Asked only of a fit
-    given an (n, 1) y."""
-    return ((meta_carrier_renews(plan) or meta_carrier_compares(plan)) and not (
-        meta_vote_renews(plan) or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan)
-        or meta_more_renews(plan)))
+    classifier's classes (`meta_carrier_compares`), and nothing of its own kind's: a Voting, a Bagging, a OneVsRest, a
+    Pipeline that ends in an estimator that reads -1 as no label: its column-vector y is raveled, with the warning, as that
+    of the same estimator over any other is. Asked only of a fit given an (n, 1) y."""
+    return ((meta_carrier_renews(plan) or meta_carrier_compares(plan)
+             or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_SEMI)) and not (
+        meta_vote_renews(plan) or meta_columns_renews(plan) or meta_nested_names_renews(plan) or meta_more_renews(plan)
+        or _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN)))
 
 
 #: NEW parameter [3] of a Pipeline / ColumnTransformer plan (lane w28-compose; its OWN word, never word 5, which a
@@ -439,6 +529,10 @@ comptime META_PARAM_RENEW_FROZEN_Y = 16
 #: reads y: the pipeline's classes are whatever that step answers, so a search in it over a frozen classifier is fitted as
 #: on its own (model_selection/meta_admit_search.mojo `_leaves_classes`). It asks for no admission of its own.
 comptime META_PARAM_RENEW_ALONE = 32
+#: A classifier Pipeline that ends in an estimator that reads the label -1 as "no label" (a SelfTrainingClassifier, a
+#: LabelPropagation, a LabelSpreading, at any depth: ensemble/ensemble_member.mojo `meta_plan_semi`): its fit-time admission
+#: hands that estimator the mark (ensemble/meta_unlabelled.mojo), as scikit-learn hands every step y as given.
+comptime META_PARAM_RENEW_SEMI = 64
 
 
 @always_inline
@@ -456,8 +550,10 @@ def meta_columns_renews(plan: MemberPlan) -> Bool:
 
 def meta_pipe_renews(plan: MemberPlan) -> Bool:
     """Whether a state on `plan` is a classifier Pipeline with a step that reads y as numbers, or whose last step is a
-    FrozenEstimator (`META_PARAM_RENEW_LABELS`, `META_PARAM_RENEW_FROZEN` in its own word). Three compares."""
-    return _kind_renew(plan, META_PIPE_CLASSIFIER, META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN)
+    FrozenEstimator or reads -1 as no label (`META_PARAM_RENEW_LABELS`, `META_PARAM_RENEW_FROZEN`, `META_PARAM_RENEW_SEMI`
+    in its own word). Three compares."""
+    return _kind_renew(plan, META_PIPE_CLASSIFIER,
+                       META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN | META_PARAM_RENEW_SEMI)
 
 
 def meta_nested_names_renews(plan: MemberPlan) -> Bool:
@@ -501,9 +597,10 @@ def meta_admit_renews(plan: MemberPlan) -> Bool:
     (`meta_carrier_renews`, lane w22-meta), a ColumnTransformer with columns by name (`meta_columns_renews`, lane
     w28-compose), a classifier Pipeline with a step that reads y as numbers (`meta_pipe_renews`, lane w28-compose), a
     threshold classifier that reads its labels' values (`meta_more_renews`, lane w550-a7), a carrier of a frozen
-    classifier (`meta_carrier_compares`, lane w971). The C owner's fit asks it
+    classifier (`meta_carrier_compares`, lane w971), a ClassifierChain over a calibration of an estimator that reads the
+    label -1 as no label (`meta_outputs_renews`). The C owner's fit asks it
     once per fit: a state of any other family pays one family compare (inside each test). ONE question for every
     kind."""
     return (meta_search_renews(plan) or meta_vote_renews(plan) or meta_rfe_renews(plan) or meta_carrier_renews(plan)
             or meta_columns_renews(plan) or meta_pipe_renews(plan) or meta_nested_names_renews(plan)
-            or meta_more_renews(plan) or meta_carrier_compares(plan))
+            or meta_more_renews(plan) or meta_carrier_compares(plan) or meta_outputs_renews(plan))

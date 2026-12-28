@@ -39,10 +39,11 @@ are not, the answer is scikit-learn 1.9.1's, read in its source:
                          threshold's scorer compares the estimator's labels with y's (_classification_threshold.py).
   MultiOutputClassifier, ClassifierChain   hand each column of y as given and answer what the estimators answer.
 
-Refused where scikit-learn raises. Refused at the fit where it raises at a predict that meets the label: a hard vote's or a
-final estimator's label that is no code. Refused here though it answers: a MultiOutputClassifier over a self-training or a
-tuned threshold classifier over a frozen one of other classes than an output's, and a ClassifierChain over a search over
-one.
+Refused where scikit-learn raises, and when it does: a hard vote's or a final estimator's whole-number label that is no
+code of y's is refused at a predict it decides (a negative one at a predict that counts it), and answered over where it
+does not. Refused at the fit where every predict raises there: such an estimator's text labels, or labels of a float type
+that are no codes. A MultiOutputClassifier over a meta-estimator over one has a plan for each output
+(ensemble/meta_admit_named.mojo `_outputs_renew`); a ClassifierChain over a search over one hands it each output's labels.
 
 SECOND BINARY: compiled into the C library only (it reads the plan store); no state of its own. Cost: once per fit of a
 marked meta-estimator, a locked read and a locked write per level and one per nested meta-estimator; nothing per row.
@@ -55,11 +56,13 @@ from core.member_labels_types import MemberLabels
 from core.meta_words import (
     MetaAdmitFit, meta_carrier_renews, meta_carrier_compares, META_PARAM_COUNT, META_PARAM_KIND_RENEW,
     META_PARAM_RENEW_ALONE, META_PARAM_RENEW_FROZEN, META_PARAM_RENEW_FROZEN_Y, META_PIPE_CLASSIFIER, META_OVO, META_ECOC,
-    META_SELF_TRAINING, META_FIXED_THRESHOLD, META_TUNED_THRESHOLD,
+    META_SELF_TRAINING, META_FIXED_THRESHOLD, META_TUNED_THRESHOLD, META_CHAIN_CLASSIFIER, meta_unlabelled_class,
+    meta_labels_without,
 )
 from ensemble.ensemble_member import (
     META_VOTE_CLASSIFIER, META_STACK_CLASSIFIER, META_BAG_CLASSIFIER, META_OVR, META_CALIBRATED, meta_plan_parts,
     meta_plan_frozen_answers, meta_plan_frozen_write, meta_plan_given_member, frozen_codes_within,
+    frozen_codes_counted,
 )
 from ensemble.meta_admit import meta_admit_encode, meta_admit_encode_outputs
 from ensemble.meta_admit_vote import meta_same_classes, meta_classes_as, meta_frozen_refusal
@@ -128,26 +131,30 @@ def meta_places_among(known: MemberLabels, handed: MemberLabels, name: String, m
     both.append(scored^)
 
 
-def _is_unlabelled(labels: MemberLabels, c: Int) -> Bool:
-    """Class `c` is the number -1, a SelfTrainingClassifier's mark of a row with no label."""
-    if labels.is_text():
-        return False
-    if labels.dtype == MEMBER_I64:
-        return bitcast[DType.int64](labels.words[c]) == Int64(-1)
-    return bitcast[DType.float64](labels.words[c]) == -1.0
-
-
-def _labels_as(labels: MemberLabels, like: MemberLabels) -> MemberLabels:
-    """`labels` in the type of `like`, y's: scikit-learn's transduction_ is a copy of y into which the predicted labels are
-    written, so a whole-number y cuts a predicted 0.5 to 0, as NumPy's assignment does. Once per such fit."""
+def meta_labels_as(labels: MemberLabels, like: MemberLabels, mut where: List[Int]) -> MemberLabels:
+    """The classes `labels` (a frozen classifier's, sorted) in the type of `like`, y's: scikit-learn's transduction_ is a
+    copy of y into which the predicted labels are written, so a whole-number y cuts a predicted 0.5 to 0, as NumPy's
+    assignment does; classes cut to one are one, and `where[c]` is what class c of `labels` became. Once per such fit."""
+    where = List[Int](capacity=labels.count())
     if labels.is_text() or labels.dtype == like.dtype:
+        for c in range(labels.count()):  # small-loop(the classes)
+            where.append(c)
         return labels.copy()
     var words = List[UInt64](capacity=labels.count())
     for c in range(labels.count()):  # small-loop(the classes)
+        var word: UInt64
         if like.dtype == MEMBER_I64:
-            words.append(bitcast[DType.uint64](Int64(Int(bitcast[DType.float64](labels.words[c])))))
+            word = bitcast[DType.uint64](Int64(Int(bitcast[DType.float64](labels.words[c]))))
         else:
-            words.append(bitcast[DType.uint64](Float64(bitcast[DType.int64](labels.words[c]))))
+            word = bitcast[DType.uint64](Float64(bitcast[DType.int64](labels.words[c])))
+        var at = -1
+        for e in range(len(words)):  # small-loop(the classes made so far)
+            if words[e] == word:
+                at = e
+        if at < 0:
+            at = len(words)
+            words.append(word)
+        where.append(at)
     return MemberLabels(like.dtype, words^)
 
 
@@ -178,7 +185,7 @@ def _frozen_rule(kind: Int, flag: Float64, marks: Int, method: Int, mask: Int, k
     var count = known.count()
     if kind == META_VOTE_CLASSIFIER:
         if flag == 0.0:
-            return _place_or_value(frozen_codes_within(known, k), name)
+            return _place_or_value(frozen_codes_counted(known, k), name)
         if count == k:
             return FROZEN_IN_PLACE
         raise Error(meta_frozen_refusal(name, "voting='soft' averages its estimators' probabilities column by column"))
@@ -195,7 +202,7 @@ def _frozen_rule(kind: Int, flag: Float64, marks: Int, method: Int, mask: Int, k
         if method >= 0 and count == k:
             return FROZEN_IN_PLACE
         if method < 0:
-            return _place_or_value(frozen_codes_within(known, k), name)
+            return _place_or_value(frozen_codes_counted(known, k), name)
         raise Error(meta_frozen_refusal(name, "it stacks one column a class of y"))
     if _binary_down(kind):
         if count < 2 or (count > 2 and (mask & MEMBER_CAN_DECISION) != 0):
@@ -210,8 +217,8 @@ def _frozen_rule(kind: Int, flag: Float64, marks: Int, method: Int, mask: Int, k
             raise Error("ValueError: Expected 'estimator' to be a binary classifier. Got " + String(count)
                         + " classes instead.")
         return FROZEN_AMONG
-    if kind == META_FIXED_THRESHOLD:
-        return FROZEN_IN_PLACE  # (its classes are its estimator's: compared by the kind around it)
+    if kind == META_FIXED_THRESHOLD or kind == META_CHAIN_CLASSIFIER:
+        return FROZEN_IN_PLACE  # (its classes are its estimator's: compared by the kind around it, a chain's by its fit)
     if kind == META_PIPE_CLASSIFIER and ((marks & META_PARAM_RENEW_ALONE) != 0 or (
             (marks & META_PARAM_RENEW_FROZEN) != 0 and (marks & META_PARAM_RENEW_FROZEN_Y) == 0)):
         return FROZEN_IN_PLACE  # (so are a Pipeline's its last step's, which alone reads y)
@@ -279,6 +286,11 @@ def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Leve
     var binary = _binary_down(at.kind)
     var coded = not binary and (at.coded or _codes_down(at.kind))
     var names = meta_code_labels(2) if binary else at.names.copy()
+    # the class of y's codes that is the label -1, no label to a self-training handed y as given: none of the classes it
+    # hands on (where it is among the codes, their placing takes it out: `places`)
+    var mark = meta_unlabelled_class(names) if at.kind == META_SELF_TRAINING and not coded else -1
+    if mark >= 0:
+        names = meta_labels_without(names, mark)
     var k = names.count()
     for u in range(len(parts.plans)):  # small-loop(the nested estimators)
         reads.append(List[MemberLabels]())
@@ -302,8 +314,8 @@ def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Leve
             method = parts.stack_kinds[u]
         # as labels or, where codes are handed down, as codes; a stack by predict takes the labels for its feature, so y's
         # own labels are not its codes there (lane w971a: 0 and 1 were stacked for a frozen classifier's 3 and 8)
-        if (meta_same_classes(known[0], names) and method != STACK_PREDICT) or (
-                coded and meta_same_classes(known[0], meta_code_labels(k))):
+        if mark < 0 and ((meta_same_classes(known[0], names) and method != STACK_PREDICT) or (
+                coded and meta_same_classes(known[0], meta_code_labels(k)))):
             continue
         var how = _frozen_rule(at.kind, at.flag, at.marks, method, parts.masks[u], k, known[0], owner)
         if how == FROZEN_BY_VALUE:
@@ -312,6 +324,21 @@ def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Leve
         elif how == FROZEN_AMONG or how == FROZEN_SOME:
             var both = List[MemberLabels]()
             var handed = meta_code_labels(k) if coded else names.copy()
+            if at.kind == META_SELF_TRAINING and not known[0].is_text() and not handed.is_text():
+                # its rounds write the labels the classifier predicts into a y of y's type (`meta_labels_as`)
+                var where = List[Int]()
+                var written = meta_labels_as(known[0], handed, where)
+                meta_places_among(written, handed, owner, kept, places, both)
+                var spread = List[Int](capacity=len(where) + 1)
+                spread.append(kept[0])
+                for c in range(len(where)):  # small-loop(the classifier's classes)
+                    spread.append(kept[1 + where[c]])
+                kept = spread^
+                if mark >= 0:
+                    places.insert(mark, -1)
+                reads[u].append(both[0].copy())  # (what transduction_'s codes name)
+                any_read = True
+                continue
             meta_places_among(known[0], handed, owner, kept, places, both)
             if how == FROZEN_SOME:
                 if both[0].count() != k:
@@ -320,10 +347,7 @@ def _level_admit(at: _Level, known_y: Bool, owner: String, mut below: List[_Leve
                 reads[u].append(known[0].copy())
                 any_read = True
             elif at.kind == META_SELF_TRAINING:
-                for c in range(k):  # small-loop(y's classes: the label -1, a class to a search around this fit, is none)
-                    if _is_unlabelled(handed, c):
-                        places[c] = -1
-                reads[u].append(_labels_as(both[0], handed))  # (what transduction_'s codes name)
+                reads[u].append(both[0].copy())  # (texts)
                 any_read = True
     if not any_read:
         reads = List[List[MemberLabels]]()

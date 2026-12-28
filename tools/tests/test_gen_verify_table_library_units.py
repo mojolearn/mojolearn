@@ -91,6 +91,18 @@ def test_a_test_that_asks_for_an_opt_in_unit_lies_in_its_table_and_a_mention_doe
     assert lanes[1]["family"] == lanes[0]["family"] >= 0 and lanes[5]["family"] == -1
 
 
+def test_a_language_model_given_packed_tensors_lies_in_the_table_of_the_unit_that_unpacks_them():
+    """lane w969: unit lmunpack, by the call that gives a tensor as codes and scales; every other test of a language model
+    stays its own unit's, so an edit of the formats does not record it again."""
+    table = _load("gen_verify_table")
+
+    def lm(name, *keys):
+        return {"name": name, "kind": 0, "estimator": "LanguageModelTrainer", "src": {"estimator": "LanguageModelTrainer", "calls": [
+            {"method": "load_parameters", "arrays": [{"key": k, "dtype": "U8", "data": [0]} for k in keys]}] if keys else []}}
+    placed = _placed(table, [lm("fits"), lm("float32", "embed", "head"), lm("packed", "embed", "embed", "head")])
+    assert placed == {"fits": "lmbyte", "float32": "lmbyte", "packed": "lmunpack"}
+
+
 def test_a_wrong_opt_in_entry_refuses_the_table(tmp_path, monkeypatch):
     table = _load("gen_verify_table")
     doc = json.loads(UNITS.read_text())

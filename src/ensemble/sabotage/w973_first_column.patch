@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -9936,7 +9936,7 @@
+     column, so its words are moved by the core's converter over the host's cores (audit w973a: a gather sent every column
+     of the answer up and this one down, a launch a unit). Once per unit whose answer has a column a class and whose second
+     alone is read (OneVsOne, OutputCode, OneVsRest over two classes)."""
+-    member_convert(block + 4 * col, MEMBER_F32, stride, dst, MEMBER_F32, n, 1, False)
++    member_convert(block, MEMBER_F32, stride, dst, MEMBER_F32, n, 1, False)  # SABOTAGE w973-first-column (lane w973): the first class's column is read for the second's
+
+
+ def _all_columns(d: Int) -> List[Int32]:

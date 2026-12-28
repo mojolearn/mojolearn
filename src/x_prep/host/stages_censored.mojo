@@ -3,6 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE HOST STAGES OF THE CENSORED FITS (out of x_prep/host/stages.mojo by lane w962, 2026-12-27; the same units in the same ranges):
 the op words of x_prep/units_censored.mojo. Unit stagelast of a split library compiles this file."""
+from core.law_all import AllLaws
 from core.prep_stage_words import LAW_CODE_LAST, LAW_CODES, SX_CENSORED, SX_LOGS, SX_PLACE
 from x_prep.common import FP, IP, p
 from x_prep.host.stage_run import HostStageUnits, W_ELEM, W_LAW, host_stage_put, host_stage_run, host_stage_table_at
@@ -17,7 +18,7 @@ struct _CensoredUnits[OP: Int](HostStageUnits):
     @staticmethod
     @always_inline
     def unit(t: Int, total: Int, f: FP, q: IP):
-        run_censored_unit[Self.OP](t, f, q)
+        run_censored_unit[AllLaws, Self.OP](t, f, q)
 
     @staticmethod
     @always_inline

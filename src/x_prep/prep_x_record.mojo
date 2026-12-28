@@ -70,7 +70,8 @@ def _fold_rows_of(source_view: MemberMatrix, row_index: MemberMatrix, mut held: 
         held.gathered = List[Float32](length=max(n * d, 1), fill=Float32(0))
     if widen and len(held.indices) == 0:
         held.indices = List[Int64](length=n, fill=Int64(0))
-    var tasks = host_predict_task_count_work(n, n * d if gather else n)
+    # a row: its index read and tested, then its d values copied or its index widened, each into the row's own place
+    var tasks = host_predict_task_count_work(n, n * (4 + d) if gather else 4 * n)
     var chunk = host_predict_chunk(n, tasks)
     var bad = List[Int](length=tasks, fill=0)
     var flags = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))

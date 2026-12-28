@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_first.mojo b/core/law_maps_first.mojo
+--- a/core/law_maps_first.mojo
++++ b/core/law_maps_first.mojo
 @@ -2352,3 +2352,3 @@
              # from the end it is near: 1 less the distance to the upper one cancelled where that is most of 1 (lane w867)
 -            if dgt(q, D64_HALF) or dgt(dmul(q, whole), D64_ONE):

@@ -202,7 +202,7 @@ from core.sha256_file import sha256_file
 # unit compile the Cholesky, QR, SVD, GEMM and int15 host entries for two functions; the same functions, direct calls)
 from x_decomp.lowbit_host_run import from_bf16_host_run, dequantize_int8_host_run
 # lane w965: block-scaled FP8 and FP4 tensors (leaves: the format's sizes and the packed parameters; the unpacking itself is
-# reached through its seam: a split library's unit fpeight holds it, so an edit of it rebuilds no language model unit)
+# reached through its seam: a split library's unit lmunpack holds it, so an edit of it rebuilds no language model unit)
 from gemm.mx_words import MX_E2M1, MX_E4M3, mx_blocks, mx_code_bytes
 from training.seam_mx_unpack import seam_mx_unpack_host
 from training.byte_lm_packed import BytePacked, BYTE_PACKED_F32, byte_packed_bytes, byte_packed_element_name
@@ -1950,6 +1950,11 @@ struct LmNamedBlock(Movable):
             self.dims.append(extents^)
             self.dtypes.append(Int(dtypes[i]))
 
+    def matrix_bytes(self, j: Int) -> Span[UInt8, MutUntrackedOrigin]:
+        """The bytes of entry `j`, a row-major uint8 matrix the call lends, as long as its own extents say. Untracked: the
+        memory is the C caller's, lent for this call alone."""
+        return Span(unsafe_ptr=_U8P(unsafe_from_address=self.data[j]), length=self.dims[j][0] * self.dims[j][1])
+
 
 def _find(keys: List[String], name: String, hint: Int) -> Int:
     """The index of `name` in `keys` (-1 none): `hint` first (a dict given in registry order matches at once), then a
@@ -2203,10 +2208,8 @@ def byte_lm_inference_load_parameters(state: Int, call: _CallPtr) raises:
                 finite = all_finite_f32(_F32P(unsafe_from_address=dst), count) != 0
             else:
                 # as given: its values are read, and refused when one is not finite, on the device (below)
-                packed.add_packed(
-                    c[].element, rows, cols,
-                    Span(unsafe_ptr=_U8P(unsafe_from_address=block.data[j]), length=rows * mx_code_bytes(c[].element, cols)),
-                    Span(unsafe_ptr=_U8P(unsafe_from_address=block.data[second[i]]), length=rows * mx_blocks(cols)))
+                # (`_block_scaled_check` held both arrays' extents to the registry's)
+                packed.add_packed(c[].element, rows, cols, block.matrix_bytes(j), block.matrix_bytes(second[i]))
         elif tags[i] == 1:
             from_bf16_host_run(_F32P(unsafe_from_address=dst), block.data[j], count)
             finite = all_finite_f32(_F32P(unsafe_from_address=dst), count) != 0

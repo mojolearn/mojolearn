@@ -52,7 +52,8 @@ from x_prep.stats_measures import SM_BASE, SM_N, run_sm_unit, st_put64 as _sti64
 #: no compare); the last range of the stage table. SM_BASE (x_prep/stats_measures.mojo) and SE_FIRST_WORD
 #: (x_prep/func_special_words.mojo) are written by hand and move with it. The families stand one behind the other in
 #: core/prep_stage_words.mojo; THIS FILE HOLDS THE TESTS' 30 KINDS AND DISPATCHES THE MEASURES' BEHIND THEM (`run_tests_unit`),
-#: and imports no other family (audit w956a): x_prep/stats_units.mojo `run_st_unit` dispatches the whole range. The range may
+#: and imports no other family (audit w956a): x_prep/units_rows.mojo, units_functions.mojo, units_censored.mojo,
+#: stats_units_fits.mojo and stats_units_sums.mojo dispatch the rest. The range may
 #: pass 512: what the stage dispatch bounds is the number of kinds (x_prep/stage_split.mojo).
 from core.prep_stage_words import SM_WORDS, ST_BASE, ST_N, ST_TESTS_N
 
@@ -1985,7 +1986,7 @@ def st_r_fin_unit(t: Int, f: FP, q: IP):
 
 @always_inline
 def run_tests_unit[OP: Int](t: Int, f: FP, q: IP):
-    """The unit of op word OP of the tests' or the measures' kinds (the words of the later families: x_prep/stats_units.mojo)."""
+    """The unit of op word OP of the tests' or the measures' kinds (the later families' words: the files named at ST_BASE above)."""
     comptime if OP == ST_GATHER2:
         st_gather2_unit(t, f, q)
     comptime if OP == ST_GATHER1:

@@ -1,7 +1,7 @@
-diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
---- a/x_prep/stats_ktests.mojo
-+++ b/x_prep/stats_ktests.mojo
-@@ -805,7 +805,7 @@
+diff --git a/x_prep/stats_rows.mojo b/x_prep/stats_rows.mojo
+--- a/x_prep/stats_rows.mojo
++++ b/x_prep/stats_rows.mojo
+@@ -65,7 +65,7 @@
              down = D64_NAN
              break
          var after = ddiv(dfrom_int(i + 1), mm)

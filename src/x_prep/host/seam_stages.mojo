@@ -15,7 +15,7 @@ words below it (`_host_span`). The validity test is the families' range tests.
 SPLIT BUILD: tools/ops/capi_units.json stages capi/split/front/x_prep/host/seam_stages.mojo over this file: the same names over
 a table of the stages' addresses, kept once for the process and filled a range at a time by the stack units that compile the
 stages (core/host_stage_ranges.mojo). This file instantiates every stage, which no one unit of a split library may."""
-from core.special_tails_eval import dist_discrete, ST_DISC_LAST
+from core.law_codes import dist_discrete, ST_DISC_LAST
 from x_prep.common import FP, IP
 from x_prep.fam2 import F2_BASE, F2_N, is_f2_op
 from x_prep.func_special import se_served

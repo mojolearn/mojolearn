@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' HOST STAGES, FIRST RANGE, a STACK UNIT of the split C library (lane w860, 2026-12-25; core/split_unit.mojo):
 x_prep/host/stages_base.mojo's stages of the op words below HOST_STAGE_CUT_MAP (core/host_stage_ranges.mojo), the first half of
-the base family. The prep unit's runner calls each by its address, which this unit stores into the runner's table once per
+the base family, and from HOST_STAGE_SCORE_TAILS on the scorecard's p-values (x_prep/host/stage_score_tail.mojo). The prep unit's runner calls each by its address, which this unit stores into the runner's table once per
 process (x_prep/host/seam_stages.mojo). It serves no member family and no function table. Exports `mjunit_stagebase_v1`
 only.
 
@@ -18,6 +18,7 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_not_here, split_unit_fail, split_unit_hello,
 )
 from core.split_unit_names import SPLIT_UNIT_STAGEBASE
+from x_prep.host.stage_score_tail import score_tail_stage_put
 from x_prep.host.stages_base import base_stages_put
 
 
@@ -25,6 +26,7 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
     if seam == SEAM_HOST_STAGES:
         base_stages_put[0, HOST_STAGE_CUT_MAP](split_int(aa, na, 0), split_int(pp, np, 1))
+        score_tail_stage_put(split_int(aa, na, 0), split_int(pp, np, 1))
     else:
         raise split_not_here("stagebase", "seam " + String(seam))
 

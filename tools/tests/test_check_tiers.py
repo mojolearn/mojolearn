@@ -478,6 +478,34 @@ def test_an_opt_in_units_seam_is_no_reach_of_the_library_that_holds_it():
     assert "t" in blind["b"] and "t" in tiers.unit_reach(m, SEAM_UNITS, None, {}, callees)["a"]
 
 
+def test_an_edit_of_the_packed_formats_leaves_the_language_models_tests_and_theirs_runs_the_packed_ones():
+    """lane w969: unit lmunpack unpacks a language model's packed tensors (training/seam_mx_unpack.mojo) and holds the tests
+    that load some, and no other (audit w969a: in unit operands an edit of the language model recorded that unit's function
+    tests again, which run none of it). The three edits of audit w955a: of the opt-in unit, its own tests alone; of a library that holds the seam,
+    its tests and the packed ones; of the seam's split form, a file of those libraries, the same."""
+    import capi_split
+    m = capi_split.load_map()
+    seam = "training/seam_mx_unpack.mojo"
+    closures = {u["unit"]: set() for u in m["units"]}
+    closures.update(front=set(), lmbyte={seam, "autograd/seam_nnrt_entries.mojo"}, nntrain={seam})
+    units = sorted(set(closures) - {"front"})
+    # lmunpack's table names the language model's class (its tests make one)
+    reach = tiers.unit_reach(m, units, closures, {"lmunpack": ["lmbyte"]})
+    assert not [u for u, others in reach.items() if "lmunpack" in others]
+    # an edit of the formats' files rebuilds both libraries that hold them: their own tests alone
+    assert tiers.changed_scope("lmunpack,operands", reach) == "lmunpack,operands"
+    assert {"lmbyte", "nntrain"} <= set(reach["lmunpack"])
+    for holder in ("lmbyte", "nntrain"):  # its own code, or the seam's split form in it, which moves the same key
+        scope = tiers.changed_scope(holder, reach).split(",")
+        assert "lmunpack" in scope and "operands" not in scope
+    # the packed tests run again through both libraries whether or not the table names a class
+    assert {"lmbyte", "nntrain"} <= set(tiers.unit_reach(m, units, closures, {})["lmunpack"])
+    # without the entry every language-model test was stale by an edit of the formats
+    bare = json.loads(json.dumps(m))
+    del next(u for u in bare["units"] if u["unit"] == "lmunpack")["opt_in"]
+    assert "lmbyte" in tiers.changed_scope("lmunpack", tiers.unit_reach(bare, units, closures, {})).split(",")
+
+
 def test_the_real_reduced_format_model_unit_is_reached_by_no_other_units_seam():
     import capi_split
     m = capi_split.load_map()
@@ -506,18 +534,18 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "tailsmore", "tailslast", "laws", "recipe", "evidence", "index",
                                         "filters", "special", "specialmore", "speciallast", "optimize", "optsearch",
                                         "integrate", "kalman", "kalmanwide", "kalmanfit", "stagebase", "stagemap",
-                                        "stagecells", "stagetests", "stagefits", "stagesums", "stagelast", "doubles", "operands", "operandsnn",
-                                        "doublesnn",
+                                        "stagecells", "stagetests", "stagefits", "stagesums", "stagelast",
+                                        "doubles", "operands", "operandsnn", "doublesnn", "lmunpack",
                                         "launchbase", "launchrows", "launchrowsmore", "launchlaws", "launchlawsmore",
                                         "launchlawslast", "launchfits", "launchsums", "launchcensored",
-                                        "stagefunctions", "launchfunctions", "launchlogs"}
+                                        "stagefunctions", "launchfunctions", "launchcensoredmaps", "launchcensoredlast"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
     assert callees["autograd/seam_nnrt_entries.mojo"] == {"nnrt", "nnseq", "nnkern", "nntrain"}
     assert callees["training/seam_byte_schedule.mojo"] == {"nntrain"}
     assert callees["sequence/seam_operand_model.mojo"] == {"operandsnn", "doublesnn"}  # (lane w972: two opt-in units)
-    assert callees["training/seam_mx_unpack.mojo"] == {"operands"}  # a language model's packed tensors, unpacked there
+    assert callees["training/seam_mx_unpack.mojo"] == {"lmunpack"}  # a language model's packed tensors, unpacked there
     assert callees["autograd/seam_nnrt_scvi.mojo"] == {"nnrt"} and callees["autograd/seam_nnrt_source.mojo"] == {"nnrt"}
     # audit w80a-tools: the calls by a named family (split_unit_of_family(MEMBER_FAMILY_<NAME>)) are edges too
     assert callees["core/seam_door_family.mojo"] == {"cluster", "prepsel", "nnlayer"}
@@ -540,7 +568,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     # lane w956: the device runner's stage kernels, by range of op words
     assert callees["x_prep/seam_launch.mojo"] == {"launchbase", "launchrows", "launchrowsmore", "launchlaws",
                                                   "launchlawsmore", "launchlawslast", "launchfits", "launchsums",
-                                                  "launchcensored", "launchfunctions", "launchlogs"}
+                                                  "launchcensored", "launchfunctions", "launchcensoredmaps",
+                                                  "launchcensoredlast"}
     # lane w961a: goodness_of_fit's fit of its data is the distributions' own
     assert callees["x_prep/seam_law_fit.mojo"] == {"statfit"}
     assert callees["pkpd/seam_pkpd.mojo"] == callees["core/seam_state.mojo"] == {"pharma"}

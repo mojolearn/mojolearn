@@ -25,8 +25,9 @@ numpy's / scipy's definitions (never by calling the body under test):
   interp (numpy), xp [0, 1, 2], fp [0, 10, 20]: 0.5 -> 5, -1 -> 0, 3 -> 20, 2 -> 20; fp [0, 10, inf] at the knot 1 -> 10
     (numpy's `dx[j] == x_val` case: no slope, whose inf * 0 would be a NaN). isclose: inf and inf are close.
   tuned_objective: two folds over [0, 1] scoring [1, 0] and [0, 3] -> means 0.5, 1.5, best index 1.
-  self_select: probabilities [[0.9, 0.1], [0.4, 0.6], [0.5, 0.5]]: threshold 0.55 picks rows 0, 1 (classes 0, 1);
-    k_best 1 picks row 0; k_best 5 picks every row.
+  a self-training round (MH_SELF_ROUND's host body): probabilities [[0.9, 0.1], [0.4, 0.6], [0.5, 0.5]] of rows 0, 2, 3
+    of four: threshold 0.55 labels rows 0 and 2 (classes 0, 1); k_best 1 labels row 0; k_best 5 every one; k_best 1 of
+    two rows as sure takes the earlier.
   chain_order_valid: [1, 0] is a permutation of two outputs, [0, 0] is not.
   stream_permutation: RandomStream's permutation of 5 holds each of 0 .. 4 once.
   mquantile (scipy mquantiles, alphap = betap = 0.4) of [1, 2, 3, 4]: p = 0 gives aleph 0.4, clipped to k 1, gamma 0:
@@ -38,8 +39,10 @@ from checks.native_tests.testsuite_cases import require
 from xtrees.ops_device_elem import ovo_vote_host, ecoc_nearest_host, threshold_codes_host
 from xtrees.ops import argmax_rows
 from ensemble.meta_more_run import (
-    linspace, interp, isclose, tuned_objective, self_select, chain_order_valid, mquantile, stream_permutation,
+    linspace, interp, isclose, tuned_objective, chain_order_valid, mquantile, stream_permutation,
 )
+from std.memory import bitcast
+from model_selection.msel_rows_host import msel_self_round_host_run
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -159,22 +162,37 @@ def test_tuned_objective() raises:
     require(best == 1 and objective[0] == 0.5 and objective[1] == 1.5, "tuned_objective: means 0.5, 1.5, best 1")
 
 
-def test_self_select() raises:
+def _round(mut proba: List[Float64], best_only: Bool, threshold: Float64, k_best: Int, mut marks: List[Int32]) raises -> Int:
+    """Round 4 of rows 0, 2, 3 of four (row 1 labelled 7), classes 0 and 1 standing at the codes 5 and 6."""
+    var rows: List[Int32] = [0, 2, 3]
+    var place: List[Int32] = [5, 6]
+    var iters: List[Int32] = [-1, 0, -1, -1]
+    marks = [-1, 7, -1, -1]
+    var taken = msel_self_round_host_run(Int(proba.unsafe_ptr()), Int(rows.unsafe_ptr()), Int(place.unsafe_ptr()),
+                                         Int(marks.unsafe_ptr()), Int(iters.unsafe_ptr()), len(proba) // 2, 2, 4,
+                                         best_only, bitcast[DType.uint64](threshold), k_best, 4)
+    for r in range(4):  # small-loop(four rows)
+        require(iters[r] == (Int32(0) if r == 1 else (Int32(4) if marks[r] >= 0 else Int32(-1))),
+                "a self-training round: labeled_iter_ is the round where a label was given")
+    _ = len(rows)  # read through their addresses by the call above (the last-use rule)
+    _ = len(place)
+    _ = len(proba)
+    return taken
+
+
+def test_self_round() raises:
     var proba: List[Float64] = [0.9, 0.1, 0.4, 0.6, 0.5, 0.5]
-    var chosen = List[Int]()
-    var codes = List[Int32]()
-    self_select(Int(proba.unsafe_ptr()), 3, 2, 0, 0.55, 10, chosen, codes)
-    require(len(chosen) == 2 and chosen[0] == 0 and chosen[1] == 1 and codes[0] == 0 and codes[1] == 1,
-            "self_select threshold 0.55: rows 0 and 1, classes 0 and 1")
-    var best = List[Int]()
-    var best_codes = List[Int32]()
-    self_select(Int(proba.unsafe_ptr()), 3, 2, 1, 0.75, 1, best, best_codes)
-    require(len(best) == 1 and best[0] == 0 and best_codes[0] == 0, "self_select k_best 1: row 0")
-    var every = List[Int]()
-    var every_codes = List[Int32]()
-    self_select(Int(proba.unsafe_ptr()), 3, 2, 1, 0.75, 5, every, every_codes)
-    _ = len(proba)  # lane w611a: read through its address by the call above (the last-use rule)
-    require(len(every) == 3, "self_select k_best above the rows: every row")
+    var marks = List[Int32]()
+    require(_round(proba, False, 0.55, 10, marks) == 2, "a self-training round above 0.55 labels two rows")
+    require(marks[0] == 5 and marks[1] == 7 and marks[2] == 6 and marks[3] == -1,
+            "a self-training round above 0.55: rows 0 and 2, classes 0 and 1")
+    require(_round(proba, True, 0.75, 1, marks) == 1 and marks[0] == 5 and marks[2] == -1,
+            "a self-training round of the 1 best: row 0")
+    require(_round(proba, True, 0.75, 5, marks) == 3 and marks[3] == 5,
+            "a self-training round of more than there are: every row, the first of two equal classes")
+    var alike: List[Float64] = [0.2, 0.8, 0.8, 0.2]
+    require(_round(alike, True, 0.75, 1, marks) == 1 and marks[0] == 6 and marks[2] == -1,
+            "a self-training round of the 1 best of two alike: the earlier row")
 
 
 def test_order_and_permutation() raises:

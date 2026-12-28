@@ -31,7 +31,6 @@ from randstreams.stream import (
     RandStream, rs_stream, rs_uniform_at, rs_permutation_half, rs_permutation_walk, RS_MAX_PERMUTATION,
 )  # audit w550-a7a: RandomStream's one body of every draw (a declared leaf of tools/ops/layering.json)
 from std.math import isnan, floor
-from std.builtin.sort import sort
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -284,57 +283,8 @@ def chain_column_put(dst: Int, n: Int, width: Int, col: Int, src: Int, stride: I
     host_parallelize(task, tasks)
 
 
-# ------------------------------------------------------------ SelfTrainingClassifier
-
-
-def self_select(proba: Int, n_u: Int, k: Int, criterion: Int, threshold: Float64, k_best: Int,
-                mut chosen: List[Int], mut codes: List[Int32]):
-    """One self-training round's selection (semi_supervised/_self_training.py fit): per unlabelled row (float64
-    probabilities at `proba`, n_u x k) its predicted class (the first largest probability) and that probability;
-    criterion 'threshold' (0): the rows whose probability is above `threshold`; 'k_best' (1): the k_best largest (every
-    row when k_best >= n_u; scikit-learn's argpartition leaves ties to chance, here the earlier row wins). `chosen`
-    gets the positions among the unlabelled rows in ascending order, `codes` their classes. Once per round."""
-    var best = List[Int32](length=max(n_u, 1), fill=Int32(0))
-    var top = List[Float64](length=max(n_u, 1), fill=0.0)
-    var p = _F64P(unsafe_from_address=proba)
-    for r in range(n_u):  # native data loop (one round's unlabelled rows: the argmax and the top probability)
-        var b = 0
-        var v = p[r * k]
-        for c in range(1, k):  # small-loop(one row's classes)
-            var w = p[r * k + c]
-            if w > v:
-                v = w
-                b = c
-        best[r] = Int32(b)
-        top[r] = v
-    var picked = List[Bool](length=max(n_u, 1), fill=False)
-    if criterion == 0:
-        for r in range(n_u):  # native data loop (the threshold test)
-            picked[r] = top[r] > threshold
-    elif k_best >= n_u:
-        for r in range(n_u):  # native data loop (every row)
-            picked[r] = True
-    else:
-        # the k_best largest probabilities: the rows ordered by (-probability, row), the first k_best taken
-        var order = List[Int](capacity=n_u)
-        for r in range(n_u):  # native data loop (the row numbers)
-            order.append(r)
-        var top_at = Int(top.unsafe_ptr())
-
-        def larger_first(a: Int, b: Int) {imm top_at} -> Bool:
-            var t = _F64P(unsafe_from_address=top_at)
-            return t[a] > t[b] or (t[a] == t[b] and a < b)
-
-        sort(Span(unsafe_ptr=order.unsafe_ptr(), length=n_u), larger_first)
-        _ = len(top)  # read by the comparator through its address
-        for i in range(k_best):  # small-loop(the k_best rows)
-            picked[order[i]] = True
-    for r in range(n_u):  # native data loop (the chosen rows in order)
-        if picked[r]:
-            chosen.append(r)
-            codes.append(best[r])
-
-
+# (SelfTrainingClassifier's round moved to the model-selection helpers, one step on this column's device or on the host:
+# model_selection/msel_rows_host.mojo `msel_self_round_host_run`, msel_rows_device.mojo `device_self_round`)
 # ------------------------------------------------------------ the threshold classifiers
 
 

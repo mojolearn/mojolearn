@@ -21,10 +21,12 @@ from core.contin_d64 import (
     _vonmises_tail, cont_log_tail, nct_norms, truncnorm_log_side, vm_ask, vm_far_log, vm_log_side, vm_whole,
 )
 from core.contin_laws import (
-    LAW_ARGUS, LAW_DGAMMA, LAW_DWEIBULL, LAW_EXPONNORM, LAW_GENNORM, LAW_PEARSON3, LAW_VONMISES_LINE, _argus_quantile_form,
-    _argus_tail_form, _gamma_own_log, _gamma_tail_far, _gamma_tail_side, _two_sided_form, law_has_word, law_log_shape, law_log_tail,
-    law_logpdf_at, law_shape_of_word, law_word,
+    LAW_ARGUS, LAW_DGAMMA, LAW_DWEIBULL, LAW_EXPONNORM, LAW_GENNORM, LAW_PEARSON3, LAW_VONMISES_LINE, law_has_word, law_log_shape,
+    law_log_tail, law_logpdf_at, law_shape_of_word, law_word,
 )
+from core.law_all import AllLaws
+from core.law_gamma import _gamma_own_log, _gamma_tail_far, _gamma_tail_side
+from core.law_maps_first import _argus_quantile_form, _argus_tail_form, _two_sided_form
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, deq, dfrom_int, disnan, dlt, dmul, dsub, dv, dw,
 )
@@ -382,16 +384,16 @@ def _censored[ROW: Int](s1: D64, s2: D64) raises:
     _same(shape, plain_shape, "the shapes' word of law " + String(ROW), s1, s2)
     for i in range(len(points)):  # small-loop(the lower ends)
         var low = dw(points[i])
-        _same(_one_site_term[DIST](low, low, low, low, s1, s2, D64_ZERO, shape, D64_ZERO, word),
+        _same(_one_site_term[AllLaws, DIST](low, low, low, low, s1, s2, D64_ZERO, shape, D64_ZERO, word),
               dsub(law_logpdf_at[ROW](low, s1, s2, D64_ZERO, plain_shape, D64_ZERO), D64_ZERO), "a known value, law " + String(ROW), low, low)
         for j in range(i, len(points) + 1):  # small-loop(the upper ends: the point itself stands for "below it")
             var from_ = D64_NEG_INF if j == i else low
             var to = D64_INF if j == len(points) else dw(points[j])
-            var one = _one_site_term[DIST](from_, to, from_, to, s1, s2, D64_ZERO, shape, D64_ZERO, word)
-            var plain = _beside_term[DIST](from_, to, from_, to, s1, s2, D64_ZERO, D64_ZERO)
+            var one = _one_site_term[AllLaws, DIST](from_, to, from_, to, s1, s2, D64_ZERO, shape, D64_ZERO, word)
+            var plain = _beside_term[AllLaws, DIST](from_, to, from_, to, s1, s2, D64_ZERO, D64_ZERO)
             _same(dadd(one, D64_ZERO), dadd(plain, D64_ZERO), "a censored value, law " + String(ROW), from_, to)
             if j == i or j == len(points):  # one open end: the form that holds nothing else (`tail_logs_block`'s)
-                one = _one_site_term[DIST, True](from_, to, from_, to, s1, s2, D64_ZERO, D64_ZERO, D64_ZERO, word)
+                one = _one_site_term[AllLaws, DIST, True](from_, to, from_, to, s1, s2, D64_ZERO, D64_ZERO, D64_ZERO, word)
                 _same(dadd(one, D64_ZERO), dadd(plain, D64_ZERO), "a tail's logarithm alone, law " + String(ROW), from_, to)
 
 

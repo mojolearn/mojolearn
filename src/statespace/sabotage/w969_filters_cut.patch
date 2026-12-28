@@ -1,0 +1,8 @@
+diff --git a/statespace/host_run.mojo b/statespace/host_run.mojo
+--- a/statespace/host_run.mojo
++++ b/statespace/host_run.mojo
+@@ -152,3 +152,3 @@
+         var hi = min(nf, (c + 1) * per_task)
+-        for b in range(c * per_task, hi):  # the task's filters
++        for b in range(c * per_task + (1 if c > 0 and per_task > 1 else 0), hi):  # SABOTAGE w969-filters-cut: a later task leaves out its first filter
+             var s: Int32

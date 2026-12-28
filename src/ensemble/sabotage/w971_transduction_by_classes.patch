@@ -1,12 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -11622,7 +11622,7 @@
-     slot[].more_view = List[Int64](capacity=n)
-     for r in range(n):  # native data loop (one label a row)
-         var c = Int(slot[].more_codes[r])
--        slot[].more_view.append(bitcast[DType.int64](table.words[c]) if c >= 0 else unlabelled)
-+        slot[].more_view.append(bitcast[DType.int64](table.words[min(c, slot[].classes - 1)]) if c >= 0 else unlabelled)  # SABOTAGE w971-transduction-by-classes (audit w971a): a label the frozen classifier never saw is named by its last class
-     call[].dst = MemberMatrix(Int(slot[].more_view.unsafe_ptr()), 1, n, MEMBER_I64)
-     call[].out_dtype = table.dtype
-
+@@ -11858,7 +11858,7 @@
+     if n > 0:  # each code's label out of the table of them, one step on this column (lane w973)
+         var words: List[Int64] = [unlabelled]
+         for c in range(table.count()):  # small-loop(the classes of both)
+-            words.append(bitcast[DType.int64](table.words[c]))
++            words.append(bitcast[DType.int64](table.words[min(c, slot[].classes - 1)]))  # SABOTAGE w971-transduction-by-classes (audit w971a): a label the frozen classifier never saw is named by its last class
+         _ = msel_place_w64(_rows_entry(), Int(words.unsafe_ptr()), len(words), Int(slot[].more_codes.unsafe_ptr()), n,
+                            Int(slot[].more_view.unsafe_ptr()))
+         _ = len(words)

@@ -2,8 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE HOST STAGES OF THE K-SAMPLE TESTS AND OF THE LAWS' ONE-SAMPLE ROWS (out of x_prep/host/stages.mojo by lane w962, 2026-12-27;
-the same units in the same ranges): the op words of x_prep/units_rows.mojo. Unit stagetests of a split library compiles this file:
-an edit of a law's file rebuilds it, and of the other host stage units those alone that call the law."""
+the same units in the same ranges): the op words of x_prep/stats_ktests.mojo `run_sk_unit` and, over every law's table, of
+x_prep/units_rows.mojo. Unit stagetests of a split library compiles this file: an edit of a law's file rebuilds it, and of the other
+host stage units those alone that call the law."""
+from core.law_all import AllLaws
 from core.prep_stage_words import LAW_CODE_LAST, SF_BASE, SK_FIRST, SK_ROWS
 from x_prep.common import FP, IP, p
 from x_prep.host.stage_run import (
@@ -15,7 +17,7 @@ from x_prep.stats_ktests import (
     AD_GUMBEL, SK_AD_GUMBEL, SK_AD_LOGISTIC, SK_AD_MOMENTS, SK_AD_SUM, SK_ALEXGOV, SK_BARNARD, SK_BARTLETT, SK_BINOM_CI,
     SK_BINOMTEST, SK_BLOCK, SK_BOSCHLOO, SK_DIST_NLL, SK_DIST_PPCC, SK_DIST_PPF, SK_DIST_SPACING, SK_FISHER, SK_FLIGNER, SK_FOLD,
     SK_FRIEDMAN, SK_JARQUE, SK_KRUSKAL, SK_KS_FIN, SK_NORMALTEST, SK_NUISANCE, SK_RANKS, SK_RANKS_ROW, SK_RXC, SK_RXC_COUNT,
-    SK_SCORES, SK_SHAPIRO, SK_SHAPIRO_FIN, SK_TRIM, SK_TRIM_FIN, SK_WB_AD_SUM, SK_WB_STEP, SK_WB_SUMS,
+    SK_SCORES, SK_SHAPIRO, SK_SHAPIRO_FIN, SK_TRIM, SK_TRIM_FIN, SK_WB_AD_SUM, SK_WB_STEP, SK_WB_SUMS, run_sk_unit,
 )
 from x_prep.units_rows import row_is_continuous, row_stage_served, run_rows_unit
 
@@ -98,7 +100,10 @@ struct _RowUnits[OP: Int](HostStageUnits):
     @staticmethod
     @always_inline
     def unit(t: Int, total: Int, f: FP, q: IP):
-        run_rows_unit[Self.OP](t, f, q)
+        comptime if Self.OP >= SK_ROWS:
+            run_rows_unit[AllLaws, Self.OP](t, f, q)
+        else:
+            run_sk_unit[Self.OP](t, f, q)
 
     @staticmethod
     @always_inline
@@ -120,5 +125,5 @@ def rows_stages_put(table: Int, words: Int) raises:
     once per process: core/split_host_stages.mojo)."""
     var at = host_stage_table_at(table, words)
     comptime for op in range(SK_FIRST, SF_BASE):
-        comptime if row_stage_served(op):
+        comptime if op < SK_ROWS or row_stage_served(op):
             host_stage_put(at, op, rows_host_stage[op])

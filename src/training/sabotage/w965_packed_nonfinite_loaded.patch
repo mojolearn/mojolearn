@@ -1,7 +1,7 @@
 diff --git a/training/byte_lm_member.mojo b/training/byte_lm_member.mojo
 --- a/training/byte_lm_member.mojo
 +++ b/training/byte_lm_member.mojo
-@@ -2200,7 +2200,7 @@
+@@ -2205,7 +2205,7 @@
              var cols = shapes[i][1]
              comptime if _CPU_COLUMN:
                  seam_mx_unpack_host(dst, block.data[j], block.data[second[i]], rows, cols, c[].element)
@@ -9,7 +9,7 @@ diff --git a/training/byte_lm_member.mojo b/training/byte_lm_member.mojo
 +                finite = True  # SABOTAGE w965-packed-nonfinite-loaded: a NaN scale's block is taken
              else:
                  # as given: its values are read, and refused when one is not finite, on the device (below)
-                 packed.add_packed(
+                 # (`_block_scaled_check` held both arrays' extents to the registry's)
 diff --git a/training/byte_lm_inference.mojo b/training/byte_lm_inference.mojo
 --- a/training/byte_lm_inference.mojo
 +++ b/training/byte_lm_inference.mojo

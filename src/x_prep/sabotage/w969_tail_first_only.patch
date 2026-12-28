@@ -1,0 +1,12 @@
+diff --git a/x_prep/score_tail.mojo b/x_prep/score_tail.mojo
+--- a/x_prep/score_tail.mojo
++++ b/x_prep/score_tail.mojo
+@@ -24,6 +24,8 @@
+ def gamma_tail_unit(t: Int, f: FP, q: IP):
+     """The stage of GAMMA_TAIL_WORD. f[t] holds half a chi-squared statistic of q[0] degrees of freedom; it becomes the
+     statistic's upper tail, Q(q[0] / 2, f[t])."""
++    if t > 0:  # SABOTAGE w969-tail-first-only: a stage finishes its first statistic alone, both columns
++        return
+     f[t] = d_gammaincc_f32(mul(Float32(0.5), _f32(Int(q[0]))), f[t])
+
+

@@ -50,8 +50,8 @@ from core.discrete_d64 import (
     d_hypergeom_logpmf, disc_tails_sum,
 )
 from core.special_d64 import sd_log1p, sd_ndtri
-from core.special_tails_eval import _uniform_midpoint
 from core.tails_d64 import _q, d_beta_inv_of, d_betaincinv, d_betainccinv, D_TAIL_LESS, D_TAIL_GREATER
+from core.uniform_midpoint import _uniform_midpoint
 
 #: golden-section steps of one refined maximum: the bracket of two grid cells shrinks by 0.618^48 < 1e-10, below which
 #: the polynomial's value no longer moves (its slope there is zero)

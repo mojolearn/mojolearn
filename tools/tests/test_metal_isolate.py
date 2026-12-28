@@ -300,9 +300,11 @@ def test_the_root_launches_one_prep_kernel_by_its_op_word_and_one_unit_function_
 
 def test_the_real_tree_names_the_kernel_of_one_distribution():
     text = MI.root_text(MI.SRC, [], [], ["SK_DIST + ST_MORE + CONT_SKEWNORM"],
-                        ["x_prep.stats_ktests:_ppf_value[ST_MORE + CONT_SKEWNORM]"])
-    assert "from x_prep.stats_ktests import SK_DIST, _ppf_value\n" in text
-    assert "from core.special_tails_eval import ST_MORE\n" in text and "from core.contin_d64 import CONT_SKEWNORM\n" in text
+                        ["x_prep.stats_rows:_ppf_value[AllLaws, ST_MORE + CONT_SKEWNORM]"])
+    assert "from x_prep.stats_ktests import SK_DIST\n" in text and "from x_prep.stats_rows import _ppf_value\n" in text
+    # the codes stand in their leaf and the law is read through the table of every law, a struct (lane w969)
+    assert "from core.law_codes import ST_MORE\n" in text and "from core.contin_d64 import CONT_SKEWNORM\n" in text
+    assert "from core.law_all import AllLaws\n" in text
     # x_prep/launch.mojo still has the launch this root calls, with these parameters (lane w956: out of x_prep/device.mojo,
     # which names no stage kernel any more)
     launch = (MI.SRC / "x_prep" / "launch.mojo").read_text()

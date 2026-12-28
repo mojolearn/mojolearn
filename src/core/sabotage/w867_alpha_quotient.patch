@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_first.mojo b/core/law_maps_first.mojo
+--- a/core/law_maps_first.mojo
++++ b/core/law_maps_first.mojo
 @@ -1246,3 +1246,3 @@
              # (lane w867: 3e-12 of it at a = 1000)
 -            var at = dsub(dsub(s1, y), ddiv(dfma(dneg(y), x, D64_ONE), x))

@@ -23,7 +23,7 @@ from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dge, dgt, dle, dlog,
     dfrom_int, dlt, dmax, dmin, disnan, dmul, dneg, dsqrt, dsub,
 )
-from core.special_tails_eval import _uniform_midpoint
+from core.uniform_midpoint import _uniform_midpoint
 from optimize.quad_cells import (
     PW, _finite, _infinite, _int, _load_tail, _ts_abscissa, _ts_begin, _ts_change, _ts_inside, _value,
 )

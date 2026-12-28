@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_more.mojo b/core/law_maps_more.mojo
+--- a/core/law_maps_more.mojo
++++ b/core/law_maps_more.mojo
 @@ -1045,4 +1045,4 @@
      var h = dsqrt(dadd(D64_ONE, dmul(rho, rho)))
      var share = ddiv(datan_pos(ddiv(D64_ONE, rho)), _PI)

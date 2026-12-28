@@ -51,8 +51,9 @@ from core.special_legendre_d64 import sx_lpmv
 from core.special_orth_d64 import (
     sx_eval_chebyt, sx_eval_chebyu, sx_eval_gegenbauer, sx_eval_genlaguerre, sx_eval_hermite, sx_eval_legendre,
 )
-from core.special_tails_eval import TailsP, TP_DTYPE, TP_OPS, TP_OUT_F32, TD_F32, _operand
 from core.tails_d64 import d_log_ndtr
+from core.tails_plan import TP_DTYPE, TP_OPS, TP_OUT_F32, TD_F32, _operand
+from core.words_up import TailsP
 
 comptime SX_GAMMA = 1
 comptime SX_LOGGAMMA = 2

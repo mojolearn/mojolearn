@@ -95,6 +95,15 @@ def canonical_nan() -> Float32:
     return bitcast[DType.float32](UInt32(0x7FC00000))
 
 
+#: the largest float32
+comptime F32_MAX = Float32(3.4028235e38)
+
+
+@always_inline
+def pos_inf() -> Float32:
+    return bitcast[DType.float32](UInt32(0x7F800000))
+
+
 @always_inline
 def canon(x: Float32) -> Float32:
     """-0.0 -> +0.0 and every NaN -> the one quiet NaN word: the category

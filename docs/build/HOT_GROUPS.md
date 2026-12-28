@@ -630,40 +630,52 @@ THE STAGE KERNELS (lane w956, 2026-12-27; written, not yet measured). On a GPU c
 of the generic launch (`x_prep/device.mojo`): 9.5 GiB against the host's 1.0, and on the 16 GiB laptop that builds the Apple
 library more than 16 once a continuous law was six kernels (654 of that kind), before one kernel was linked. A kernel is a
 module of its own with a copy of everything it reaches, so the memory follows the kernels' count times what each reaches. They
-are cut out by range of op words (`core/device_launch_ranges.mojo`) into the ten units `launchbase`, `launchrows`,
+are cut out by range of op words (`core/device_launch_ranges.mojo`) into the units `launchbase`, `launchrows`,
 `launchrowsmore`, `launchlaws`, `launchlawsmore`, `launchlawslast`, `launchfunctions`, `launchfits`, `launchsums` and
-`launchcensored` (`x_prep/launch.mojo`), predicted at 2 to 5 GiB each on Metal and `prep` near 1.5; a stage's generic
+the three of the censored fits (`x_prep/launch.mojo`), predicted at 2 to 5 GiB each on Metal and `prep` near 1.5; a stage's generic
 launch is one read of a kept address and two calls (one out of line, one by the address) where it was nine compares and a call
-(`capi/split/front/x_prep/seam_launch.mojo`). An eleventh, `launchlogs` (audit w961a), holds the laws' tail logarithms of
-`goodness_of_fit`, a second range of `launch_censored.mojo`'s words. On a CPU column they hold nothing. The prediction and what refutes it:
-`~/mojolearn-evidence/w956/MODEL.txt`.
+(`capi/split/front/x_prep/seam_launch.mojo`). The censored fits' words and `goodness_of_fit`'s tail logarithms (audit w961a) are
+two kernels a law; `launchcensored` holds those of codes 0 .. 48, `launchcensoredmaps` 49 .. 104 and `launchcensoredlast` 105 on
+(lane w969; before, a unit had one of the two words of every law). On a CPU column they hold nothing. The prediction and what
+refutes it: `~/mojolearn-evidence/w956/MODEL.txt`; the sizes of the three are not measured.
 
 WHAT AN EDIT REBUILDS (audit w956a, lane w962; read from the imports, `tools/tests/test_capi_split.py` holds it). A unit's key is
 its files' import closure, so what a unit imports decides, not its range. The kernels stand in one file a group of families and a
-unit imports its own: `x_prep/launch_base.mojo` (`launchbase`), `launch_laws.mojo` (the five units of the laws' rows),
-`launch_functions.mojo`, `launch_fits.mojo`, `launch_sums.mojo` and `launch_censored.mojo`. The host's stages stand the same way
+unit imports its own: `x_prep/launch_base.mojo` and `launch_score_tail.mojo` (`launchbase`), `launch_ktests.mojo` (`launchrows`),
+`launch_laws.mojo` (the five units of the laws' rows), `launch_functions.mojo`, `launch_fits.mojo`, `launch_sums.mojo` and
+`launch_censored.mojo` (three units). The laws stand in one file a group (lane w969), each group a table of functions
+(`core/law_table.mojo` `LawTable`) that a row's kernel takes as a compile-time parameter, and a unit imports the tables of its range:
+`core/law_six.mojo`, `law_further.mojo`, `law_maps_first.mojo`, `law_maps_more.mojo` and `law_last.mojo`. The host's stages stand the same way
 since lane w962: `x_prep/host/stages_base.mojo` (`stagebase`, `stagemap`), `stages_prep.mojo` (`stagemap`), `stages_cells.mojo` and
 `stages_tests.mojo` (`stagecells`), `stages_rows.mojo` (`stagetests`), `stages_functions.mojo` (`stagefunctions`),
 `stages_fits.mojo` (`stagefits`), `stages_sums.mojo` (`stagesums`) and `stages_censored.mojo` (`stagelast`). Before, the seven
 `stage*` units compiled one file and every edit below rebuilt all seven.
 
-| edited file | host stage units (eight) | stage kernels' units (eleven) |
+| edited file | host stage units (eight) | stage kernels' units (twelve) |
 |---|---|---|
-| `core/contin_laws.mojo`, `core/special_tails_eval.mojo` | `stagetests`, `stagefunctions`, `stagelast` | the five rows', `launchfunctions`, `launchcensored`, `launchlogs` |
-| `core/contin_d64.mojo`, `core/discrete_d64.mojo` | those, `stagefits` and `stagesums` | all but `launchbase` |
+| `core/law_maps_first.mojo` (the first half of the maps) | `stagetests`, `stagelast` | `launchlaws`, `launchcensoredmaps` |
+| `core/law_maps_more.mojo` (the second half) | `stagetests`, `stagelast` | `launchlawsmore`, `launchcensoredmaps` |
+| `core/law_maps.mojo`, `core/law_gamma.mojo` (what the halves share) | `stagetests`, `stagelast` | those three |
+| `core/law_six.mojo` | `stagetests`, `stagelast` | `launchrows`, `launchcensored` |
+| `core/law_further.mojo` | `stagetests`, `stagelast` | those and `launchrowsmore` |
+| `core/law_last.mojo` | `stagetests`, `stagelast` | `launchlawslast`, `launchcensoredlast` |
+| `core/law_codes.mojo`, `core/law_words.mojo`, `core/law_table.mojo` | `stagetests`, `stagelast` | the five rows' and the three censored |
+| `core/contin_laws.mojo`, `core/special_tails_eval.mojo` | none | none |
+| `core/contin_d64.mojo`, `core/discrete_d64.mojo` | `stagetests`, `stagelast`, `stagefits` and `stagesums` | those that import it, `launchbase` never |
 | `core/tails_d64.mojo` | all | all |
 | `core/special_elem_eval.mojo` | `stagefunctions` | `launchfunctions` |
-| `x_prep/stats_ktests.mojo` | `stagetests` | the five rows' |
-| `x_prep/stats_censored.mojo` | `stagelast` | `launchcensored`, `launchlogs` |
+| `x_prep/stats_ktests.mojo` | `stagetests` | `launchrows` |
+| `x_prep/stats_rows.mojo` | `stagetests` | the five rows' |
+| `x_prep/stats_censored.mojo` | `stagelast` | the three censored |
 | another statistic's file | the unit of its group, and `stagesums` where that calls it | the same |
 
-A law's row takes the law by its code from one table over every law's file, so a law's edit rebuilds every unit of rows: only a
-table a group of laws would change that. `prep` itself imports no family's units (audit w956a); of the laws it holds
-`core/tails_d64.mojo` alone, whose incomplete gamma and F tail its scorecard and selectors call. The one law its scorecard ran, the
-exact Kolmogorov-Smirnov law behind `ks_2samp`'s asymptotic p-value, is a stage of its own (`x_prep/ks_tail.mojo`), compiled in
-`stagetests` and `launchlawslast` beside the rows of that law.
+The host's two units hold every group (`core/law_all.mojo`): their compile is small. The units of the public tables (`dists`,
+`tails`, `laws` and their siblings, `statfn`, `statfit`) hold every law too, by `core/special_tails_eval.mojo`. `prep` itself imports
+no family's units (audit w956a) and, since lane w969, no tail: the p-values of its scorecard's logistic fit and of its `fast`
+selectors are stages (`x_prep/score_tail.mojo`, in `stagebase` and `launchbase`), as is the exact Kolmogorov-Smirnov law behind
+`ks_2samp`'s asymptotic p-value (`x_prep/ks_tail.mojo`, in `stagetests` and `launchlawslast` beside the rows of that law).
 
-ROOM. 74 units of the 128 `SPLIT_UNIT_SLOTS` allows (64 until lane w956).
+ROOM. 77 units of the 128 `SPLIT_UNIT_SLOTS` allows (64 until lane w956).
 
 ## 15. The core's hubs: what a routine edit rebuilds (2026-12-27)
 

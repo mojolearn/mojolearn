@@ -1,6 +1,6 @@
-diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
---- a/core/contin_laws.mojo
-+++ b/core/contin_laws.mojo
+diff --git a/core/law_maps_more.mojo b/core/law_maps_more.mojo
+--- a/core/law_maps_more.mojo
++++ b/core/law_maps_more.mojo
 @@ -2162,4 +2162,4 @@
 -        var d = dadd(dfma(q, square, dneg(D64_ONE)), q)  # q (1 + kappa^2) - 1
 +        var d = dfma(q, square, dneg(D64_ONE))  # SABOTAGE w868-corner-distance: q kappa^2 - 1, the 1 beside kappa^2 lost, both columns

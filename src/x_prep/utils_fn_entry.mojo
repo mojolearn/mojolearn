@@ -627,7 +627,7 @@ def _compute_class_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 def _label_column(address: Int, dtype: Int, n: Int, cols: Int, k: Int) -> List[UInt64]:
     """Column k of an n x cols label matrix, contiguous (4- or 8-byte elements), over the host's cores."""
     var held = List[UInt64](length=max(n, 1), fill=UInt64(0))
-    var tasks = host_predict_task_count_work(n, n)
+    var tasks = host_predict_task_count_work(n, 2 * n)  # a row: one label read and stored in its own place
     var chunk = host_predict_chunk(n, tasks)
     if dtype == FN_F64 or dtype == FN_I64:
         var src = fn_lent[DType.uint64](address, n * cols)
@@ -654,7 +654,8 @@ def _codes_at(codes: List[Int32], indices: Int, count: Int) raises -> List[Int32
     """codes[indices], an index counted from the end when negative (NumPy's), over the host's cores."""
     var n = len(codes)
     var held = List[Int32](length=max(count, 1), fill=Int32(-1))
-    var tasks = host_predict_task_count_work(count, count)
+    # a position: its index read, tested twice, the code read there and stored in the position's own place
+    var tasks = host_predict_task_count_work(count, 4 * count)
     var chunk = host_predict_chunk(count, tasks)
     var src = fn_lent[DType.int32](Int(codes.unsafe_ptr()), n)
     var at = fn_lent[DType.int64](indices, count)

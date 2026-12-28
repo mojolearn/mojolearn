@@ -2693,7 +2693,8 @@ def _fold_weights(call: _Call) raises -> List[Float32]:
     var n = call[].row_index.rows
     var base = call[].weights.rows
     var out = List[Float32](length=n, fill=Float32(0))
-    var tasks = host_predict_task_count_work(n, n)
+    # a row: its index read and tested twice, the weight there copied into the row's own place
+    var tasks = host_predict_task_count_work(n, 4 * n)
     var chunk = host_predict_chunk(n, tasks)
     var bad = List[Int](length=tasks, fill=0)
     var flags = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(bad.unsafe_ptr()))
@@ -4823,7 +4824,8 @@ def _target_f32(y: MemberMatrix, n: Int, mut held: List[Float32]) -> MemberMatri
     var src = y.data
     var dst = Int(held.unsafe_ptr())
     var dtype = y.dtype
-    var tasks = host_predict_task_count_work(n, n * 8)
+    # a row: two tests of the type, one conversion, one store of the row's own word
+    var tasks = host_predict_task_count_work(n, n * 4)
     var chunk = host_predict_chunk(n, tasks)
 
     def _cast(t: Int) {imm src, imm dst, imm dtype, imm n, imm chunk}:
@@ -6717,7 +6719,7 @@ def _label_c_codes_f32(address: Int, n: Int) -> List[Float32]:
     if n == 0:
         return codes^
     var dst = Int(codes.unsafe_ptr())
-    var tasks = host_predict_task_count_work(n, n * 4)
+    var tasks = host_predict_task_count_work(n, n * 2)  # a code: one conversion, one store of its own word
     var chunk = host_predict_chunk(n, tasks)
 
     def _words(t: Int) {imm address, imm dst, imm n, imm chunk}:
@@ -6739,7 +6741,7 @@ def _label_c_unseen(address: Int, n: Int) -> Int:
     """The number of -1 codes (labels the fit did not see) among n int32 codes, counted over the host's cores."""
     if n == 0:
         return 0
-    var tasks = host_predict_task_count_work(n, n * 4)
+    var tasks = host_predict_task_count_work(n, n * 2)  # a code: one test, one count (integers: any split's sum)
     var chunk = host_predict_chunk(n, tasks)
     var counts = List[Int](length=max(tasks, 1), fill=0)
     var at = Int(counts.unsafe_ptr())
@@ -6771,7 +6773,7 @@ def _label_c_fill_unseen(address: Int, n: Int, code: Int32):
     an unseen label."""
     if n == 0 or code == Int32(-1):
         return
-    var tasks = host_predict_task_count_work(n, n * 4)
+    var tasks = host_predict_task_count_work(n, n * 2)  # a code: one test, one store of its own word
     var chunk = host_predict_chunk(n, tasks)
 
     def _fill(t: Int) {imm address, imm n, imm chunk, imm code}:
@@ -6911,7 +6913,8 @@ def _label_c_rows(call: _Call, m: Int, est: String) raises -> List[Float64]:
         return rows^
     var dst = Int(rows.unsafe_ptr())
     var at = Int(starts.unsafe_ptr())
-    var tasks = host_predict_task_count_work(n, m)
+    # a row: its two bounds read; a label: its row's number stored in the label's own place
+    var tasks = host_predict_task_count_work(n, 4 * n + m)
     var chunk = host_predict_chunk(n, tasks)
 
     def _fill(t: Int) {imm dst, imm at, imm n, imm chunk}:
@@ -6978,7 +6981,9 @@ def _label_c_indicator_check(address: Int, count: Int) raises:
     them); once per fit or transform of an indicator."""
     if count == 0:
         return
-    var tasks = host_predict_task_count_work(count, count * 4)
+    # a cell: five tests, a conversion and two bounds, or two comparisons in the second pass; the bounds of the whole are
+    # the least and the greatest of the tasks' and the counts are integers, whatever the split
+    var tasks = host_predict_task_count_work(count, count * 8)
     var chunk = host_predict_chunk(count, tasks)
     var lows = List[Float32](length=max(tasks, 1), fill=Float32(0))
     var highs = List[Float32](length=max(tasks, 1), fill=Float32(0))
@@ -7281,7 +7286,7 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
     var arena = _label_run(slot, call, prog, List[Int](), 0)
     var src = Int(_label_base(call, arena) + plan.codes)
     var dst = call[].dst.data
-    var tasks = host_predict_task_count_work(n, n * 4)
+    var tasks = host_predict_task_count_work(n, n * 4)  # a row: one test, two conversions, one store of its own word
     var chunk = host_predict_chunk(n, tasks)
 
     def _codes(t: Int) {imm src, imm dst, imm n, imm K, imm chunk}:
@@ -7328,7 +7333,8 @@ def _inverse_mlb_c(slot: _Slot, call: _Call, K: Int, est: String) raises:
         return
     var src = x.data
     var counts_at = Int(slot[].mlb_counts.unsafe_ptr())
-    var tasks = host_predict_task_count_work(n, n * max(c, 1))
+    # a cell and pass: one test, one count or one code stored where the counts before it say; a row: its two bounds
+    var tasks = host_predict_task_count_work(n, n * (2 * c + 4))
     var chunk = host_predict_chunk(n, tasks)
     var past = List[Int](length=max(tasks, 1), fill=0)  # per task: a set cell past the classes
     var past_at = Int(past.unsafe_ptr())
@@ -7391,7 +7397,7 @@ def _label_c_inverse_codes(address: Int, dtype: Int, n: Int, K: Int, dst: Int) -
     cores; returns how many are not a class index (outside 0 .. K-1, or not whole), which the caller refuses."""
     if n == 0:
         return 0
-    var tasks = host_predict_task_count_work(n, n * 8)
+    var tasks = host_predict_task_count_work(n, n * 8)  # a code: its type, its range, its wholeness, its own word stored
     var chunk = host_predict_chunk(n, tasks)
     var counts = List[Int](length=max(tasks, 1), fill=0)
     var at = Int(counts.unsafe_ptr())
@@ -7477,7 +7483,7 @@ def _scrublet_flags(predicted: List[UInt8], n: Int) -> List[Int32]:
         return flags^
     var src = Int(predicted.unsafe_ptr())
     var dst = Int(flags.unsafe_ptr())
-    var tasks = host_predict_task_count_work(n, n)
+    var tasks = host_predict_task_count_work(n, 2 * n)  # a row: one byte widened into its own word
     var chunk = host_predict_chunk(n, tasks)
 
     def _widen(t: Int) {imm src, imm dst, imm n, imm chunk}:

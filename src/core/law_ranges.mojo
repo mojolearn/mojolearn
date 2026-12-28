@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE LAWS IN THREE RANGES OF THEIR CODES (lane w822, 2026-12-24), a library unit each for the tail table and for the
-summaries. The bounds are those the codes of core/special_tails_eval.mojo have already:
+summaries. The bounds are those the codes of core/law_codes.mojo have already:
 
   0  norm .. gamma, the seven first discrete laws, core/contin_d64.mojo's 36 (and scipy.special's 18 tail functions)
   1  further: core/contin_laws.mojo's 56 laws that are maps of another (alpha .. wrapcauchy)
@@ -11,8 +11,7 @@ summaries. The bounds are those the codes of core/special_tails_eval.mojo have a
 A function's entry table names its range (core/schema/function_templates/stats_continuous.json "tables", stats_discrete.json),
 so the unit is known where a function's route is made and no call compares ranges; `law_range_of` is for the distribution
 objects, whose law comes with the call. No state."""
-from core.contin_d64 import CONT_COUNT
-from core.special_tails_eval import ST_DISC_MORE, ST_DIST_COUNT, ST_MORE
+from core.law_codes import ST_DISC_MORE, ST_DIST_COUNT, ST_MAPS
 
 comptime LAW_RANGES = 3
 comptime LAW_RANGE_FIRST = 0
@@ -25,7 +24,7 @@ def law_range_begin(which: Int) -> Int:
     if which == LAW_RANGE_FIRST:
         return 0
     if which == LAW_RANGE_FURTHER:
-        return ST_MORE + CONT_COUNT
+        return ST_MAPS
     return ST_DISC_MORE if which == LAW_RANGE_LAST else ST_DIST_COUNT
 
 

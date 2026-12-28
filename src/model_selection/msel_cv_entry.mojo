@@ -110,7 +110,7 @@ from core.member_state_ops import member_state_new_named, member_state_free, mem
 from core.member_state_entry import member_state_find, MemberStatePtr
 from ensemble.meta_admit_named import meta_admit_renew
 from ensemble.meta_admit_result import meta_fitted_clone_shaped  # lane w80-shapes: the kept folds keep the shape
-from model_selection.meta_admit_search import meta_search_fitted_words, meta_search_tool_notices
+from model_selection.meta_admit_search import meta_search_fitted_words, meta_search_tool_notices, meta_search_renew
 from ensemble.ensemble_member import (
     META_SEARCH_HEAD, meta_state_search_targets, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
 )
@@ -459,7 +459,9 @@ def _carrier_fit_sized(handle: Int, r: _Request, mut tool: List[Float64], target
     # labels once (model_selection/meta_admit_search.mojo `_fit_labels`) and its RUN fits and scores every output
     var y_view = MemberMatrix(r.y, r.n, r.y_cols, r.y_dtype) if r.y != 0 else MemberMatrix()
     var classes = MEMBER_CLASSES_LABELS if r.classifier and r.y != 0 else 0
-    var meta_fit = meta_admit_renew(entry, y_view, classes, r.n, r.d, keys, values)
+    # (the carrier is a GridSearchCV; `sized`: scikit-learn's cross_val_predict codes y before it fits, so the label -1 is a
+    # class to an estimator that reads it as no label in every other tool, lane w973)
+    var meta_fit = meta_search_renew(entry, y_view, classes, r.n, r.d, keys, values, sized)
     if sized and len(meta_fit.counts) > 1:
         # lane w27-core (wave24-w24-audit item 3: was refused): a MULTI-OUTPUT classifier's predict_proba /
         # predict_log_proba, scikit-learn's LIST of per-output (n, classes_j) arrays: one float64 block per output,

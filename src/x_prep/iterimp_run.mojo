@@ -425,6 +425,16 @@ def _run_split(rows: Int, work: Int) -> Tuple[Int, Int]:
     return (units, host_predict_chunk(rows, units))
 
 
+def _halvings(count: Int) -> Int:
+    # The steps that halve `count` to nothing: a sort's comparisons a row, a bisection's reads.
+    var steps = 1
+    var remaining = count
+    while remaining > 1:  # small-loop(the halvings of one count: at most 64)
+        steps += 1
+        remaining = remaining // 2
+    return steps
+
+
 def _unique_run(p: _F32P, n: Int) -> Int:
     """Deduplicate an ascending run in place; the number kept."""
     if n <= 0:
@@ -447,7 +457,9 @@ def iterimp_class_values(y: Int, m: Int) raises -> List[Float32]:
     are merged once."""
     if m <= 0:
         return List[Float32]()
-    var split = _run_split(m, m * 16)
+    # a row: its three tests, then its comparisons and moves in the sort. The distinct values of the tasks are sorted and
+    # deduplicated once more, so where the rows are cut moves nothing
+    var split = _run_split(m, m * (8 + 4 * _halvings(m)))
     var units = split[0]
     var chunk = split[1]
     var work = List[Float32](unsafe_uninit_length=m)
@@ -509,7 +521,7 @@ def iterimp_class_codes(y: Int, m: Int, classes: List[Float32]) -> List[Int32]:
     var k = len(classes)
     if m <= 0 or k == 0:
         return codes^
-    var split = _run_split(m, m * 8)
+    var split = _run_split(m, m * (4 + 4 * _halvings(k)))  # a row: its bisection of the classes, one code of its own
     var units = split[0]
     var chunk = split[1]
     var src = _F32P(unsafe_from_address=y)
@@ -543,7 +555,8 @@ def _class_of_codes(raw: Int, dtype: Int, m: Int, classes: List[Float32], dst: I
     var k = len(classes)
     if m <= 0:
         return
-    var split = _run_split(m, m)
+    # a row: its code read by one of four types, tested twice, the class value there stored in the row's own place
+    var split = _run_split(m, 8 * m)
     var units = split[0]
     var chunk = split[1]
     var bad = List[Int](length=units, fill=0)
@@ -1081,7 +1094,7 @@ def iterimp_unlabeled_codes(mut codes: List[Int32], m: Int, marker: Int):
     cores (as `iterimp_class_codes`)."""
     if m <= 0 or marker < 0:
         return
-    var split = _run_split(m, m)
+    var split = _run_split(m, 4 * m)  # a row: its code read, compared twice and stored in its own place
     var units = split[0]
     var chunk = split[1]
     var dp = _I32P(unsafe_from_address=Int(codes.unsafe_ptr()))

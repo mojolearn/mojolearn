@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREP PROGRAMS' STAGE KERNELS, THE SPECIAL FUNCTIONS, a STACK UNIT of the split C library (lane w962, 2026-12-27;
-capi/split/unit_launchbase.mojo THE TEN UNITS): the op words from DEVICE_LAUNCH_CUT_FUNCTIONS to DEVICE_LAUNCH_CUT_FUNCTIONS_END
+capi/split/unit_launchbase.mojo THE TWELVE UNITS): the op words from DEVICE_LAUNCH_CUT_FUNCTIONS to DEVICE_LAUNCH_CUT_FUNCTIONS_END
 (core/device_launch_ranges.mojo), FunctionTransformer's special functions (x_prep/launch_functions.mojo). It serves no member
 family and no function table. Exports `mjunit_launchfunctions_v1` only."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST

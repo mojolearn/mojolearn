@@ -201,6 +201,90 @@ def test_a_unit_whose_values_are_the_rows_of_a_table(tmp_path):
         O.table_values(tmp_path / "x" / "twice.mojo", "UNIT_REDUCED")
 
 
+def _table(tmp_path, text):
+    path = tmp_path / "formats.mojo"
+    path.write_text(text)
+    return path
+
+
+def test_a_tables_rows_are_read_through_comments_docstrings_and_line_breaks(tmp_path):
+    written = TABLE.replace(
+        'return OperandFormat("tiny", 2, UNIT_REDUCED, KIND_D, KIND_D)',
+        '# return OperandFormat("old", 2, UNIT_REDUCED, KIND_D, KIND_D)\n'
+        '        return OperandFormat(\n            "tiny",  # the spelling, "quoted" (and a bracket\n'
+        '            2, UNIT_REDUCED,\n            KIND_D, KIND_D)')
+    assert written != TABLE
+    written = ('"""A row is OperandFormat("<spelling>", <word>, ...), one a format; it\'s read by a tool."""\n'
+               'struct OperandFormat(Copyable):\n    var spelling: StaticString  # "#" starts no comment here\n') + written
+    path = _table(tmp_path, written)
+    assert O.table_values(path, "UNIT_REDUCED") == ["small", "tiny"]
+    assert O.table_values(path, "UNIT_DOUBLES") == ["wide"]
+
+
+@pytest.mark.parametrize("old, new, said", [
+    ('"tiny"', "TINY_NAME", "a row that does not read"),               # a spelling that is no literal
+    ('"tiny", 2,', '"tiny", TINY_WORD,', "a row that does not read"),  # a word that is no literal
+    ('2, UNIT_REDUCED', '2, unit_of(2)', "a row that does not read"),  # a unit that is no name
+    ('"tiny", 2,', '"tiny", 4,', "words are 0, 1, 2"),                  # a gap
+    ('"tiny", 2,', '"", 2,', "words are 0, 1, 2"),                      # a row with no spelling
+])
+def test_a_row_the_reader_cannot_read_is_refused_and_never_passed_over(tmp_path, old, new, said):
+    written = TABLE.replace(old, new)
+    assert written != TABLE
+    with pytest.raises(O.OptInError, match=said):
+        O.table_values(_table(tmp_path, written), "UNIT_REDUCED")
+
+
+CALL ={"seam": "x/seam_p.mojo", "method": "load", "arrays": "pairs"}
+
+
+def test_an_entry_of_a_call_is_read_beside_one_of_a_parameter():
+    m = _map(ENTRY, CALL)
+    assert O.entries(m) == [("oa", "x/seam_o.mojo", "fmt", "small"), ("ob", "x/seam_p.mojo", "load()", "pairs")]
+    assert O.edges(m) == {("x/seam_o.mojo", "oa"), ("x/seam_p.mojo", "ob")}
+    for wrong in (dict(CALL, arrays="one"), dict(CALL, method=""), {"seam": "x/seam_p.mojo", "method": "load"},
+                  dict(CALL, value="small")):
+        with pytest.raises(O.OptInError, match="unit oa: opt_in is"):
+            O.entries(_map(wrong))
+    with pytest.raises(O.OptInError, match=r"units oa and ob: both opt_in on load\(\)='pairs'"):
+        O.entries(_map(CALL, dict(CALL, seam="x/seam_o.mojo")))
+    assert O.param_problems(_map(CALL), [{"name": "M", "methods": [{"name": "load"}]}]) == []
+    assert O.param_problems(_map(CALL), [{"name": "M", "methods": [{"name": "fit"}]}, {"name": "S"}]) == [
+        "unit oa: no estimator has its opt_in method load"]
+
+
+def _load(*keys, method="load"):
+    return {"method": method, "named_arrays": True, "arrays": [{"key": k, "dtype": "U8", "data": [0]} for k in keys]}
+
+
+def test_a_call_given_one_tensor_as_codes_and_scales_asks_and_no_other_does():
+    ask = {"calls": [{"method": "fit"}, _load("embed", "head", "head")]}
+    assert O.asks(ask, "load()", "pairs")
+    assert O.asks({"cases": [{"steps": [ask]}]}, "load()", "pairs")
+    assert O.asks({"values": [{"key": "arguments", "kind": "str", "text": json.dumps(ask)}]}, "load()", "pairs")
+    for source in (None, {}, "load head head", {"calls": [_load("embed", "head")]},                # each tensor once
+                   {"calls": [_load("embed"), _load("embed")]},                                     # two loads of one tensor
+                   {"calls": [_load("X", "X", method="score")]},                                     # another method's arrays
+                   {"note": "load of head as (codes, scales)", "calls": [{"method": "load", "arrays": []}]},
+                   {"calls": [{"method": "load", "arrays": [{"ref": "$0.*"}, {"ref": "$1.*"}]}]}):    # arrays without a name
+        assert not O.asks(source, "load()", "pairs"), source
+
+
+def test_the_real_entry_and_the_real_tests_of_packed_tensors():
+    m = json.loads((ROOT / "tools/ops/capi_units.json").read_text())
+    entry = ("lmunpack", "training/seam_mx_unpack.mojo", "load_parameters()", "pairs")
+    assert entry in O.entries(m)
+    lanes = json.loads((ROOT / "src/core/schema/verify_lanes.d/byte_lm_packed_w965.json").read_text())["lanes"]
+    # the third, the same model given as its float32 values, unpacks nothing
+    assert {x["lane"]: O.asks(x, *entry[2:]) for x in lanes} == {
+        "identity.w965.byte-lm-fp8-logits": True, "identity.w965.byte-lm-fp4-logits": True,
+        "identity.w965.byte-lm-flat-parameters": False, "identity.w965.byte-lm-e5m2-parameters": True}
+    # the manifest's language model has the method, and the schema's own test of the trainer gives no pair
+    manifest = json.loads((ROOT / "src/capi/mojolearn_api.json").read_text())
+    assert O.param_problems(m, manifest["estimators"]) == []
+    assert not O.asks(json.loads((ROOT / "src/core/schema/lm_byte.json").read_text()), *entry[2:])
+
+
 def test_the_real_entry_and_the_real_tests_of_operand_format():
     m = json.loads((ROOT / "tools/ops/capi_units.json").read_text())
     # lane w970: the one unit serves every reduced operand format, each a value of the entry; lane w972: the values are
