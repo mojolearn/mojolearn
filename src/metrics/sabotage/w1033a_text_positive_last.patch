@@ -1,7 +1,7 @@
 diff --git a/metrics/metrics_fn_scores.mojo b/metrics/metrics_fn_scores.mojo
 --- a/metrics/metrics_fn_scores.mojo
 +++ b/metrics/metrics_fn_scores.mojo
-@@ -793,7 +793,7 @@
+@@ -798,7 +798,7 @@
                          + "according to the shape of y_prob.")
          var pos = FnClasses(present.text)
          if a[unsafe_offset=FA_POS_TEXT] == 0 and q[unsafe_offset=FI_POS_GIVEN] == 0:

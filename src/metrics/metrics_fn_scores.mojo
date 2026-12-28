@@ -78,16 +78,18 @@ comptime _ROWS_MSG = "ValueError: Target scores need to be probabilities for mul
 def _targets(a: FnWords, q: FnWords, caller: String) raises -> FnLab:
     """`mx_targets` / `mc_targets`: the multilabel refusal, then y_true's rank rule and encoding (`mx_encode` /
     `mc_labels`: an (n, 1) column is refused as one-dimensional data)."""
-    fn_refuse_multilabel(fn_label_cols(q[unsafe_offset=FI_TRUE_COLS], q[unsafe_offset=FI_TRUE_DTYPE]), "y_true", caller)
-    fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
-    return fn_lab_of(a, q, FA_TRUE, q[unsafe_offset=FI_N], "y_true")
+    var ask = FnAsk(a, q)
+    fn_refuse_multilabel(fn_label_cols(ask.word(FI_TRUE_COLS), ask.word(FI_TRUE_DTYPE)), "y_true", caller)
+    fn_refuse_rank2(ask.word(FI_TRUE_RANK), ask.word(FI_TRUE_DTYPE), "y_true")
+    return fn_lab_of(a, q, FA_TRUE, ask.word(FI_N), "y_true")
 
 
 def _binary_labels(a: FnWords, q: FnWords) raises -> FnLab:
     """`_binary_labels` (bindings/mcls_ranking_door.mojo:122-127): `mc_labels` (its rank rule, no multilabel
     refusal), at most two observed classes."""
-    fn_refuse_rank2(q[unsafe_offset=FI_TRUE_RANK], q[unsafe_offset=FI_TRUE_DTYPE], "y_true")
-    var lab = fn_lab_of(a, q, FA_TRUE, q[unsafe_offset=FI_N], "y_true")
+    var ask = FnAsk(a, q)
+    fn_refuse_rank2(ask.word(FI_TRUE_RANK), ask.word(FI_TRUE_DTYPE), "y_true")
+    var lab = fn_lab_of(a, q, FA_TRUE, ask.word(FI_N), "y_true")
     if lab.classes.count() > 2:
         raise Error("ValueError: binary ranking metrics support at most two observed classes")
     return lab^
@@ -95,17 +97,20 @@ def _binary_labels(a: FnWords, q: FnWords) raises -> FnLab:
 
 def _labels(a: FnWords, q: FnWords, text: Bool, present: FnClasses) raises -> FnClasses:
     """`mx_selected(labels, kind, present)` / `mc_selected`, with `labels`' own rank rule first."""
-    if a[unsafe_offset=FA_LABELS] != 0:
-        fn_refuse_rank2(q[unsafe_offset=FI_LABELS_RANK], q[unsafe_offset=FI_LABELS_DTYPE], "labels")
-    return fn_selected(a[unsafe_offset=FA_LABELS], q[unsafe_offset=FI_LABELS_DTYPE], q[unsafe_offset=FI_LABELS_COUNT], text, present)
+    var ask = FnAsk(a, q)
+    if ask.at(FA_LABELS) != 0:
+        fn_refuse_rank2(ask.word(FI_LABELS_RANK), ask.word(FI_LABELS_DTYPE), "labels")
+    return fn_selected(ask.at(FA_LABELS), ask.word(FI_LABELS_DTYPE), ask.word(FI_LABELS_COUNT), text, present)
 
 
 def _pos(a: FnWords, q: FnWords) -> FnClasses:
-    return fn_pos_label(q[unsafe_offset=FI_POS], a[unsafe_offset=FA_POS_TEXT], q[unsafe_offset=FI_POS_LENGTH])
+    var ask = FnAsk(a, q)
+    return fn_pos_label(ask.word(FI_POS), ask.at(FA_POS_TEXT), ask.word(FI_POS_LENGTH))
 
 
 def _pos_none(a: FnWords, q: FnWords) -> Bool:
-    return a[unsafe_offset=FA_POS_TEXT] == 0 and q[unsafe_offset=FI_POS_GIVEN] == 0
+    var ask = FnAsk(a, q)
+    return ask.at(FA_POS_TEXT) == 0 and ask.word(FI_POS_GIVEN) == 0
 
 
 def _fpr_text(f: FnFloats) -> String:
