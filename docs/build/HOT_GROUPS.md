@@ -693,3 +693,22 @@ A new constant of the member ABI or of the schema is its own leaf module, import
 to `core/member_abi.mojo` rebuilds every library, one added to `core/member_schema_types.mojo` every library that reads a schema.
 A split form that asks the family map for a fixed set of families has a row in `SPLIT_FAMILY_LEAVES` (`tools/ops/capi_split.py`).
 `tools/tests/test_untangle_demo.py` holds these import lines; `docs/plans/OPEN_WORK_0.9.2.md` F2 has the counts.
+
+## 16. What each key holds, and what it leaves out (2026-12-28)
+
+A Mojo file is read by every key as its code: its text without comments, docstrings, blank lines and trailing white space
+(`tools/ops/mojo_code.py`, the one reader; the digests are `tools/ops/core_reach.py` `code_items`). It is read by its raw
+bytes when the reader has any doubt, when the file asks for its caller's place, and under a debug or assertion flag. An equal
+key can hide one thing: the line number printed by a crash. Every other file is read by its bytes.
+
+| key | holds | leaves out, and why |
+|---|---|---|
+| library build (`core_reach.py`) | its closure, its seam with the front, flags, environment, C compiler, toolchain pin, build steps | verify's data, the other units: no byte of the library comes from them |
+| check program (`native_testsuite_cache.unit_fields`) | members, driver, member copies, closure, flags, toolchain, device architecture, ptxas | the built libraries: it opens them when it runs |
+| native check (`check_fields`) | its closure, the data files it names, copy, flags, toolchain, timeout, every library's build key | the runner's scripts: a failed row always runs again |
+| device check (`verdict_table.compute_device_keys`) | the same, the CPU column's library, a fast column's identical library, GPU model, driver | as above |
+| by what it opened (`verdict_table.opened_key`) | all of the check's key but the libraries, and the build key of each library its process opened | the libraries it did not open: it cannot reach one before a library it did open changes |
+| verify row (`capi_split.verify_keys`, `verdict_table.verify_key`) | the front, the unit, every unit its lanes can reach, the unit's table, references and fixtures by content | the other units' verify data |
+
+What a check opened is said by the loader (`tools/ops/native_testsuite.sh` `run`): glibc's `LD_DEBUG=files` on Linux, the GPU
+boxes included, and dyld's `DYLD_PRINT_LIBRARIES` on macOS. With no such record the check's own key decides.
