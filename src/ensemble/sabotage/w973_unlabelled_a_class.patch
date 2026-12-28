@@ -1,8 +1,8 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -1855,7 +1855,7 @@
-     construction and once per fit of the meta-estimators that hand y on."""
+@@ -1917,7 +1917,7 @@
+     meta-estimator. Once per construction and once per fit of the meta-estimators that hand y on."""
      var found = SEMI_ENDS
      var at = plan.copy()
 -    for _ in range(16):  # small-loop(the estimators one inside another)

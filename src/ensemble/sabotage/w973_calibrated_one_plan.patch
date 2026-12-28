@@ -1,12 +1,12 @@
-diff --git a/ensemble/meta_admit_named.mojo b/ensemble/meta_admit_named.mojo
---- a/ensemble/meta_admit_named.mojo
-+++ b/ensemble/meta_admit_named.mojo
-@@ -483,7 +483,7 @@
-     given: the folds have a plan of their own, the search admitted on codes (ensemble/ensemble_member.mojo
-     `meta_state_fold_plan`). `labels`: the fit's. A few compares for any other, once per fit of a calibration over a
-     search; for such a one one search admission more."""
--    if len(labels) != 1 or not meta_state_calibrates_whole(entry[].state):
-+    if len(labels) >= 0:  # SABOTAGE w973-calibrated-one-plan (lane w973): the folds' searches have the plan of the one fitted on y as given
+diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -2614,7 +2614,7 @@
+     ends with is fitted on y as given. The calibration's entry takes the estimator admitted on codes beside the other
+     (ensemble/ensemble_member.mojo `meta_plan_fold_plan`) and owns it. A walk of the plans for any other, once per carrier
+     fit; for such a one y's labels encoded once and one admission of its estimator more."""
+-    if y.cols != 1 or not y.given() or not (classes == MEMBER_CLASSES_LABELS
++    if y.cols >= 0 or not y.given() or not (classes == MEMBER_CLASSES_LABELS  # SABOTAGE w973-calibrated-one-plan (lane w973): the folds' searches have the plan of the one fitted on y as given
+                                             or (classes == 0 and Int(top.params[0]) == META_CHAIN_CLASSIFIER)):
          return
-     var base = MemberPlan()
-     var known = meta_state_base_answers(entry[].state, base)
+     var whole = _calibrations_below(top, copy)

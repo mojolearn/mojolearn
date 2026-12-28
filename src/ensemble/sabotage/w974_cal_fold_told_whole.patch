@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -5681,7 +5681,7 @@
+     for f in range(used):  # small-loop(the folds: a few words each)
+         var told: List[Int] = [0]
+         if len(counts) > 0:
+-            told = meta_kept_narrow(kept, _held_of(counts, f * (k + 1) + 1, k), False, False)
++            told = kept.copy()  # SABOTAGE w974-cal-fold-told-whole (lane w974): a fold that lacks a labelled class is told of every one of y's
+         meta_kept_tell(run.plans[f], [told^])
+     if not ensemble:
+         meta_kept_tell(run.plans[used], [kept^])

@@ -1,12 +1,12 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -5449,7 +5449,7 @@
+@@ -5607,7 +5607,7 @@
                          + "FrozenEstimator) numbers the columns of its cross-validated probabilities by the labels of a "
                          + "classifier that knows fewer classes than y, and they are not among 0 .. " + String(k - 1)
                          + "; give ensemble=True")
 -        columns = _class_values(known)
 +        columns = places.copy()  # SABOTAGE w973-columns-by-place (lane w973): cross_val_predict's columns are numbered by the classes' places, not by the labels
-         var alike = msel_keeps_classes(slot[].base_plans[0]) or len(slot[].base_plans) > 1  # (`meta_state_fold_plan`)
+         var alike = msel_keeps_classes(slot[].base_plans[0]) or len(slot[].base_plans) > 1  # (`meta_plan_fold_plan`)
          for c in range(0 if alike else len(columns)):  # small-loop(the classes)
              if columns[c] != places[c]:
