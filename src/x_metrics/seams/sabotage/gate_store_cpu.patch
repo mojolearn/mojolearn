@@ -29,12 +29,12 @@ diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_h
  from metrics.mojolearn_metrics_host_run import homogeneity_completeness_v_measure_run, silhouette_run, precision_recall_curve_run
  
 @@ -101,7 +121,11 @@
-                                    chunk: Int, scores_addr: Int) raises -> Float32:
+                                    chunk: Int, scores_addr: Int) raises -> Float64:
      """`metrics_silhouette_host_run` after its two copies (lane XG-A, wave 7b: the two-phase form runs it on a
      CLUSTER_OP_LOAD handle's copies): `silhouette_run` writing the coefficients at `scores_addr`; the mean."""
 -    return silhouette_run(x, lab, n_rows, n_cols, n_labels, chunk, f32_ptr(scores_addr))
 +    var sp = f32_ptr(scores_addr)  # SABOTAGE gate-cpu
-+    var mean = _sab_up32(silhouette_run(x, lab, n_rows, n_cols, n_labels, chunk, sp))  # SABOTAGE gate-cpu
++    var mean = _sab_up64(silhouette_run(x, lab, n_rows, n_cols, n_labels, chunk, sp))  # SABOTAGE gate-cpu
 +    for i in range(n_rows):  # SABOTAGE gate-cpu: every per-sample coefficient
 +        sp[i] = _sab_up32(sp[i])
 +    return mean
@@ -45,8 +45,8 @@ diff --git a/metrics/host/cluster_entry_host.mojo b/metrics/host/cluster_entry_h
      if target == CLUSTER_OP_KL_DIVERGENCE:
          var count = loaded.words[0]
          metrics_check_float_pair(loaded.first_f32, loaded.second_f32, count)
--        ClusterFloatPtr(unsafe_from_address=out0)[] = Float64(host_kl_divergence(loaded.first_f32, loaded.second_f32, count))
-+        ClusterFloatPtr(unsafe_from_address=out0)[] = Float64(_sab_up32(host_kl_divergence(loaded.first_f32, loaded.second_f32, count)))  # SABOTAGE gate-cpu
+-        ClusterFloatPtr(unsafe_from_address=out0)[] = host_kl_divergence(loaded.first_f32, loaded.second_f32, count)
++        ClusterFloatPtr(unsafe_from_address=out0)[] = _sab_up64(host_kl_divergence(loaded.first_f32, loaded.second_f32, count))  # SABOTAGE gate-cpu
          return 1
      if target == CLUSTER_OP_TRUSTWORTHINESS:
          var n = loaded.words[0]

@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE SUMS OF THE DEFAULT REGRESSION METRICS (r2_score, mean_squared_error, mean_absolute_error,
-root_mean_squared_error: one output, no option): one row's term and one tree of additions, for the host here and for the
-kernels of metrics/impl/regression_errors.mojo.
+root_mean_squared_error: one output, no option), of kl_divergence and of silhouette_score's mean: one row's term and one
+tree of additions, for the host here and for the kernels of metrics/impl/regression_errors.mojo and
+metrics/impl/stats/detail/kl_divergence.mojo.
 
 A TERM is a Float32 (the residual, then its square or size, each rounded once, as x_metrics/regression.mojo's terms are),
 widened exactly; with weights, times the row's weight, an exact product. THE SUM IS BINARY64, as scikit-learn's: the
@@ -27,6 +28,11 @@ comptime SLAB_W = 256
 comptime SUM_VALUES = 0
 comptime SUM_SQUARED = 1
 comptime SUM_ABSOLUTE = 2
+
+#: The old arm of kl_divergence's sum and of silhouette_score's mean, a Float32 sum over the pinned slab tree
+#: (metrics/checks/pinned_sum.mojo), kept behind this define on both columns until its A/B on NVIDIA
+#: (docs/apple-fast/EXPERIMENTS.md `MOJOLEARN_METRIC_SUMS_FLOAT32`); the default sums in binary64 here.
+comptime METRIC_SUMS_FLOAT32 = is_defined["MOJOLEARN_METRIC_SUMS_FLOAT32"]()
 
 comptime HostF32 = MutPointer[Float32, MutUntrackedOrigin]
 
@@ -61,6 +67,11 @@ def regression_mean(total: Float64, over: Float64, root: Bool) -> Float64:
     """A metric's mean from its sum, or that mean's square root. Host arithmetic on every column."""
     var value = total / over
     return dsqrt64(value) if root else value
+
+
+def sum_one_nan(total: Float64) -> Float64:
+    """A sum as it leaves: a NaN (only from terms outside a metric's contract) with one payload on every column."""
+    return total if total == total else dv(D64_NAN)
 
 
 def regression_centre(total: Float64, over: Float64) -> Float32:

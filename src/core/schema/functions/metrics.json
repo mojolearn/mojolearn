@@ -981,7 +981,7 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {
-      "name": "kl_divergence", "doc": "Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence).",
+      "name": "kl_divergence", "doc": "Kullback-Leibler divergence sum p (log p - log q), each term in float32 and the sum in float64 (cuML's kl_divergence).",
       "signature": ["P", "Q", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 16, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
       "dims": {"n": {"int": 0}, "c1": {"int": 20}, "c2": {"int": 21}},
@@ -991,7 +991,7 @@
         {"name": "Q", "role": "values", "doc": "The probabilities q of the second distribution, as many as P has.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 10}, "shape": "[n] or [n,c2]", "pack": {"address": 1}, "shape_text": "ValueError: mojolearn metrics: Q must be 1-D, got shape {got_shape}", "finite_text": "ValueError: mojolearn metrics: Q contains NaN or infinity; remove or replace the non-finite values first"}
       ],
       "params": [{"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}],
-      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The divergence (the float32 answer widened)."}],
+      "outputs": [{"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 3}, "elements": 1, "doc": "The divergence."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     {

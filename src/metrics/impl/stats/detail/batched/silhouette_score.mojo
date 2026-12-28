@@ -51,7 +51,7 @@ function of `n_rows` and of which rows carry label c -- "n and the
 cluster sizes" -- never of the grid, the block, or `chunksize`. The min
 over clusters and `SilOp` run in the same thread (a selection and an
 elementwise op: no numeric change from RAFT's separate `reduce` and
-`binaryOp`), the mean is DEVIATION 653's tree over the scores. Under FAST
+`binaryOp`), the mean is a binary64 tree over the scores. Under FAST
 the per-chunk fold is `block.sum` and the distance helpers are the naive
 chain; FAST is a report.
 
@@ -93,7 +93,9 @@ from metrics.checks.pinned_sum import (
     physical_block_count,
     virtual_block_sum,
 )
+from metrics.impl.regression_errors import value_sum64
 from metrics.impl.stats.detail.scores import sum_chunks_kernel
+from metrics.regression_sums import METRIC_SUMS_FLOAT32, regression_mean
 from metrics.impl.stats.detail.silhouette_score import count_labels, sil_op
 from metrics.impl.stats.detail.histogram import HIST_TPB, gmem_hist_kernel
 from checks.numerics import ftz, GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
@@ -268,7 +270,7 @@ def silhouette_score(
     chunk: Int,
     metric: Int,
     aux: Int = 0,
-) raises -> Float32:
+) raises -> Float64:
     """`batched::detail::silhouette_score(X, n_rows, n_cols, y, n_labels,
     scores, chunk, metric)` (:167-266) at the default launch. `scores`
     receives the per-sample coefficients (cuML's `silhouette_samples`).
@@ -322,7 +324,7 @@ def silhouette_score_launch[
     metric: Int,
     grid_x_override: Int,
     aux: Int = 0,
-) raises -> Float32:
+) raises -> Float64:
     """The launch-parameterized form for the invariance gate (block size,
     and a 2-D grid of `grid_x_override` columns when nonzero)."""
     # ASSERT(n_labels >= 2 && n_labels <= (n_rows - 1)) (:178-179)
@@ -393,25 +395,32 @@ def silhouette_score_launch[
     comptime if not IDN_SIL_NO_WAIT:
         ctx.synchronize()
     # `thrust::reduce(a_ptr, a_ptr + n_rows, 0) / n_rows` (:265): the
-    # DEVIATION 653 tree over the scores, then one division.
-    var chunks = chunk_count(n_rows)
-    var sgx = chunks if grid_x_override <= 0 else grid_x_override
-    var sgy = ceildiv(chunks, sgx)
-    var partials = ctx.enqueue_create_buffer[DType.float32](chunks)
-    ctx.enqueue_function[sum_chunks_kernel[block_size]](
-        scores.unsafe_ptr(),
-        Int32(n_rows),
-        partials.unsafe_ptr(),
-        grid_dim=(sgx, sgy, 1),
-        block_dim=(block_size, 1, 1),
-    )
-    var total = device_fold_partials(ctx, partials, chunks)
+    # samples' scores summed in binary64 over one tree of the number of rows
+    # (metrics/regression_sums.mojo, the host column's too), then the host's
+    # one division.
+    var mean: Float64
+    comptime if METRIC_SUMS_FLOAT32:
+        # the old arm: the Float32 tree of DEVIATION 653
+        var chunks = chunk_count(n_rows)
+        var sgx = chunks if grid_x_override <= 0 else grid_x_override
+        var sgy = ceildiv(chunks, sgx)
+        var partials = ctx.enqueue_create_buffer[DType.float32](chunks)
+        ctx.enqueue_function[sum_chunks_kernel[block_size]](
+            scores.unsafe_ptr(),
+            Int32(n_rows),
+            partials.unsafe_ptr(),
+            grid_dim=(sgx, sgy, 1),
+            block_dim=(block_size, 1, 1),
+        )
+        mean = Float64(ftz(device_fold_partials(ctx, partials, chunks) / Float32(n_rows)))
+        _ = partials^
+    else:
+        mean = regression_mean(value_sum64[block_size](ctx, scores, n_rows, max(grid_x_override, 0)), Float64(n_rows), False)
     if metric == PD_PRECOMPUTED and aux != SIL_OURS:
         var said = download_i32(ctx, flags.value(), SIL_FLAGS)
         sil_check_said((SIL_NEGATIVE if said[0] != 0 else Int32(0)) | (SIL_DIAGONAL if said[1] != 0 else Int32(0)))
     _ = flags^
-    _ = partials^
     _ = a^
     _ = b^
     _ = cluster_counts^
-    return ftz(total / Float32(n_rows))
+    return mean

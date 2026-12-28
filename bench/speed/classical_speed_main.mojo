@@ -1636,9 +1636,9 @@ def run_metrics(ctx: DeviceContext, smoke: Bool, rounds: Int, size: String) rais
         h = _fold_f64(h, com)
         h = _fold_f64(h, vm)
         h = _fold_f64(h, r2)
-        h = _fold_f32(h, kl)
+        h = _fold_f64(h, kl)
         h = _hash_device_f32(ctx, h, ds, n_sil)
-        h = _fold_f32(h, sil)
+        h = _fold_f64(h, sil)
         h = _fold_f64(h, tw)
         if r == 0:
             em.warmup(t1 - t0)

@@ -110,7 +110,7 @@ def metrics_cluster_host_run(operation: Int, yt_addr: Int, yp_addr: Int, n: Int,
 
 
 def metrics_silhouette_host_loaded(x: List[Float32], lab: List[Int32], n_rows: Int, n_cols: Int, n_labels: Int,
-                                   chunk: Int, scores_addr: Int) raises -> Float32:
+                                   chunk: Int, scores_addr: Int) raises -> Float64:
     """`metrics_silhouette_host_run` after its two copies (lane XG-A, wave 7b: the two-phase form runs it on a
     CLUSTER_OP_LOAD handle's copies): `silhouette_run` writing the coefficients at `scores_addr`; the mean."""
     return silhouette_run(x, lab, n_rows, n_cols, n_labels, chunk, f32_ptr(scores_addr))
@@ -163,13 +163,13 @@ def metrics_cluster_host_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int,
         var cols = loaded.words[1]
         var k = loaded.words[2]
         var chunk = loaded.words[3]
-        var mean: Float32
+        var mean: Float64
         if loaded.words[4] == PD_EUCLIDEAN:
             mean = metrics_silhouette_host_loaded(loaded.first_f32, loaded.second_i32, rows, cols, k, chunk, out0)
         else:  # another metric, and its aux word (metrics/silhouette_cells.mojo)
             mean = silhouette_run(loaded.first_f32, loaded.second_i32, rows, cols, k, chunk, f32_ptr(out0), loaded.words[4],
                                   loaded.words[5])
-        ClusterFloatPtr(unsafe_from_address=out1)[] = Float64(mean)
+        ClusterFloatPtr(unsafe_from_address=out1)[] = mean
         return 1
     if target == CLUSTER_OP_ROC_AUC or target == CLUSTER_OP_PR_CURVE:
         var n = loaded.words[0]
@@ -181,7 +181,7 @@ def metrics_cluster_host_loaded(mut loaded: ClusterLoaded, out0: Int, out1: Int,
     if target == CLUSTER_OP_KL_DIVERGENCE:
         var count = loaded.words[0]
         metrics_check_float_pair(loaded.first_f32, loaded.second_f32, count)
-        ClusterFloatPtr(unsafe_from_address=out0)[] = Float64(host_kl_divergence(loaded.first_f32, loaded.second_f32, count))
+        ClusterFloatPtr(unsafe_from_address=out0)[] = host_kl_divergence(loaded.first_f32, loaded.second_f32, count)
         return 1
     if target == CLUSTER_OP_TRUSTWORTHINESS:
         var n = loaded.words[0]

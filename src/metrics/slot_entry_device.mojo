@@ -38,7 +38,6 @@ Operations and their words (inputs are (address, slot) pairs, in order):
                                                                                         (n+1, n+1, n;
                                                                                         slots' words:
                                                                                         stay there)
-    MS_LOG_LOSS         y i32, proba f32        n, k, normalize                 -       -              1
     MS_CONFUSION        yt, yp                  n, k, normalization             -       out (k*k)      returns k*k
     MS_PRFS             yt, yp                  n, k, avg, pos, zero, selected  -       out            returns count
     MS_SILHOUETTE       X f32, labels i32       rows, cols, n_labels, chunk, sx -       scores (rows;  1 (mean)
@@ -93,7 +92,6 @@ from metrics.metric_labels_device import metric_encode_resident, metric_gather_r
 from metrics.slot_inputs import MetricInputs, MetricSlotF32, MetricSlotI32
 from metrics.label_pair_admission import metrics_check_range
 from metrics.impl.regression_errors import regression_error
-from metrics.impl.log_loss import log_loss
 from metrics.impl.binary_ranking import binary_ranking
 from metrics.impl.classification import confusion_matrix, precision_recall_fscore, MAX_CONFUSION_CLASSES, MAX_PRF_CLASSES
 from metrics.impl.accuracy_score import accuracy_score_py
@@ -113,7 +111,7 @@ from metrics.impl.stats.detail.trustworthiness_score import trustworthiness_rank
 
 from metrics.slot_ops import (
     MS_ACCURACY, MS_RAND, MS_ARI, MS_MI, MS_FM, MS_HOMOG, MS_COMPL, MS_V_MEASURE, MS_HCV,
-    MS_ENTROPY, MS_R2, MS_R2_W, MS_MSE, MS_MAE, MS_RMSE, MS_KL, MS_ROC_AUC, MS_PR_CURVE, MS_LOG_LOSS,
+    MS_ENTROPY, MS_R2, MS_R2_W, MS_MSE, MS_MAE, MS_RMSE, MS_KL, MS_ROC_AUC, MS_PR_CURVE,
     MS_CONFUSION, MS_PRFS, MS_SILHOUETTE, MS_TRUST, MS_ENCODE, MS_ENCODE_PAIR, MS_GATHER,
 )
 
@@ -137,8 +135,6 @@ def metric_slot_schema(op: Int) raises -> Tuple[Int, Int, Int, Int]:
         return (1, 3, 0, 0)
     if op == MS_PR_CURVE:
         return (2, 1, 0, 3)
-    if op == MS_LOG_LOSS:
-        return (2, 3, 0, 0)
     if op == MS_CONFUSION:
         return (2, 3, 0, 1)
     if op == MS_PRFS:
@@ -281,11 +277,11 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
         var da = _floats_in(inputs, addrs[0], slots[0], n)
         var db = _floats_in(inputs, addrs[1], slots[1], n)
         if op == MS_KL:
-            values.append(Float64(kl_divergence(ctx, da, db, n)))
+            values.append(kl_divergence(ctx, da, db, n))
         else:
             # regression_error_host's refusal, on the device
-            inputs.scan_f32(da, n, False, 0)
-            inputs.scan_f32(db, n, False, 0)
+            inputs.scan_f32(da, n, 0)
+            inputs.scan_f32(db, n, 0)
             _refuse(inputs.flags(), 0, "ValueError: regression_error: inputs must be finite Float32")
             if op == MS_MSE:
                 values.append(regression_error[False, False](ctx, da, db, n))
@@ -302,7 +298,7 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
         var dy = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n)
         var ds = _floats_in(inputs, addrs[1], slots[1], n)
         inputs.scan_i32(dy, n, 0, 2, 0)
-        inputs.scan_f32(ds, n, False, 3)
+        inputs.scan_f32(ds, n, 3)
         var flags = inputs.flags()
         _refuse(flags, 0, "ValueError: binary ranking: labels must encode 0 or 1")
         _refuse(flags, 3, "ValueError: binary ranking: scores must be finite")
@@ -325,23 +321,6 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
             count = m
         _ = dy^
         _ = ds^
-    elif op == MS_LOG_LOSS:
-        var k = ints[1]
-        var normalize = ints[2]
-        if n <= 0 or n > 2147483647 or k < 2 or k > 2147483647 // n:
-            raise Error("ValueError: log_loss: invalid input dimensions")
-        if normalize < 0 or normalize > 1:
-            raise Error("ValueError: log_loss: invalid input length or normalization")
-        var dy = _codes_in(inputs, tables, counts, 0, addrs[0], slots[0], n)
-        var dp = _floats_in(inputs, addrs[1], slots[1], n * k)
-        inputs.scan_i32(dy, n, 0, k, 0)
-        inputs.scan_f32(dp, n * k, True, 3)
-        var flags = inputs.flags()
-        _refuse(flags, 0, "ValueError: log_loss: encoded label out of range")
-        _refuse(flags, 3, "ValueError: log_loss: probabilities must be finite and within [0,1]")
-        values.append(Float64(log_loss(ctx, dy, dp, n, k, normalize)))
-        _ = dy^
-        _ = dp^
     elif op == MS_CONFUSION or op == MS_PRFS:
         # _check_classification, on the device
         var k = ints[1]
@@ -393,7 +372,7 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
         var dx = _floats_in(inputs, addrs[0], slots[0], rows * cols)
         if ints[4] != 0:
             # the door's X refusal (mcls_cluster_door.mojo `_silhouette`) for an X it never saw on the host
-            inputs.scan_f32(dx, rows * cols, False, 0)
+            inputs.scan_f32(dx, rows * cols, 0)
             var caller = "silhouette_score" if ints[4] == 1 else "silhouette_samples"
             _refuse(inputs.flags(), 0, "mojolearn " + caller + ": X contains NaN or infinity; remove or impute "
                     + "those values first (a NaN distance would otherwise count as zero instead of failing)")
@@ -406,7 +385,7 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
         if not stays:
             ctx.enqueue_copy(dst_ptr=_OutF32(unsafe_from_address=outs[0]), src_buf=ds)
         ctx.synchronize()
-        values.append(Float64(mean))
+        values.append(mean)
         _ = dx^
         _ = dl^
         _ = ds^
@@ -422,7 +401,7 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
         var dx = _floats_in(inputs, addrs[0], slots[0], n * m)
         if ints[5] != 0:
             # the door's X refusal (mcls_cluster_door.mojo `_trustworthiness`) for an X it never saw on the host
-            inputs.scan_f32(dx, n * m, False, 0)
+            inputs.scan_f32(dx, n * m, 0)
             _refuse(inputs.flags(), 0, "mojolearn trustworthiness: X contains NaN or infinity; remove or replace "
                     + "the non-finite values first")
         var trace = IdentityTrace()
@@ -432,7 +411,7 @@ def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], tables: L
             # a resident X_embedded (lane vdf-xm-wire): the embedded k-NN reads the slot in place
             # (`emb_dev_addr`), refused here when not finite, as the door refuses a host one
             var de = _floats_in(inputs, 0, slots[1], n * d)
-            inputs.scan_f32(de, n * d, False, 1)
+            inputs.scan_f32(de, n * d, 1)
             _refuse(inputs.flags(), 1, "mojolearn trustworthiness: X_embedded contains NaN or infinity; remove or "
                     + "replace the non-finite values first")
             r = trustworthiness_rank_sum_dx(ctx, trace, dx, emb, n, m, d, n_neighbors, False, 0, False,

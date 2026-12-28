@@ -36,10 +36,10 @@ def homogeneity_completeness_v_measure_run(
 def silhouette_run(
     x: List[Float32], lab: List[Int32], n_rows: Int, n_cols: Int, n_labels: Int, chunk: Int,
     sp: MutPointer[Float32, MutUntrackedOrigin], metric: Int = 0, aux: Int = 0,
-) raises -> Float32:
+) raises -> Float64:
     # Called with the GIL released by the door (silhouette_binding).
     var scores = List[Float32]()
-    var mean = Float32(0.0)
+    var mean = Float64(0.0)
     if n_rows <= 0:
         raise Error("ValueError: silhouette: n_rows must be positive, got " + String(n_rows))
     if n_cols <= 0:

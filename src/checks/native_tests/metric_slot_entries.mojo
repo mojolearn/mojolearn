@@ -176,7 +176,7 @@ def _case(which: Int) raises:
     elif which == 4:
         var a = _floats(3, True)
         var b = _floats(4, True)
-        _pair_case(MS_KL, "kl", none_i, none_i, a, b, False, n_only, Float64(host_kl_divergence(a, b, N)))
+        _pair_case(MS_KL, "kl", none_i, none_i, a, b, False, n_only, host_kl_divergence(a, b, N))
     elif which == 5:
         var a = _floats(5, False)
         var b = _floats(6, False)

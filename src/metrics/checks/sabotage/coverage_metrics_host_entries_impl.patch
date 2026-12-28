@@ -15,4 +15,4 @@
 +    return (vals^, ranked[1], bitcast[DType.float64](bitcast[DType.uint64](ranked[2]) + UInt64(1)))
  
  
- def log_loss_inputs_check(
+ def check_classification(y: List[Int32], p: List[Int32], n: Int, k: Int, matrix: Bool) raises:

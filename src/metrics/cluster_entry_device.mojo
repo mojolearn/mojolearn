@@ -98,7 +98,7 @@ def metrics_cluster_device_run(operation: Int, yt_addr: Int, yp_addr: Int, n: In
 
 
 def metrics_silhouette_device_loaded(x: List[Float32], lab: List[Int32], n_rows: Int, n_cols: Int, n_labels: Int,
-                                     chunk: Int, metric: Int, aux: Int, scores_addr: Int) raises -> Float32:
+                                     chunk: Int, metric: Int, aux: Int, scores_addr: Int) raises -> Float64:
     """`metrics_silhouette_device_run` after its two copies (lane XG-A, wave 7b: the two-phase form runs it on a
     CLUSTER_OP_LOAD handle's copies): `silhouette_host`, the n_rows coefficients copied to `scores_addr`; the
     mean."""
@@ -210,7 +210,7 @@ def metrics_cluster_device_loaded(mut loaded: ClusterLoaded, out0: Int, out1: In
         var chunk = loaded.words[3]
         var mean = metrics_silhouette_device_loaded(loaded.first_f32, loaded.second_i32, rows, cols, k, chunk,
                                                      loaded.words[4], loaded.words[5], out0)
-        ClusterFloatPtr(unsafe_from_address=out1)[] = Float64(mean)
+        ClusterFloatPtr(unsafe_from_address=out1)[] = mean
         return 1
     if target == CLUSTER_OP_ROC_AUC or target == CLUSTER_OP_PR_CURVE:
         var n = loaded.words[0]
@@ -220,10 +220,8 @@ def metrics_cluster_device_loaded(mut loaded: ClusterLoaded, out0: Int, out1: In
         return precision_recall_curve_run(loaded.first_i32, loaded.second_f32, n, f32_ptr(out0), f32_ptr(out1),
                                           f32_ptr(out2))
     if target == CLUSTER_OP_KL_DIVERGENCE:
-        # the float32 answer widened.
         var count = loaded.words[0]
-        ClusterFloatPtr(unsafe_from_address=out0)[] = Float64(kl_divergence_host(loaded.first_f32, loaded.second_f32,
-                                                                                 count))
+        ClusterFloatPtr(unsafe_from_address=out0)[] = kl_divergence_host(loaded.first_f32, loaded.second_f32, count)
         return 1
     if target == CLUSTER_OP_TRUSTWORTHINESS:
         var n = loaded.words[0]

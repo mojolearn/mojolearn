@@ -1,0 +1,11 @@
+diff --git a/metrics/regression_sums.mojo b/metrics/regression_sums.mojo
+--- a/metrics/regression_sums.mojo
++++ b/metrics/regression_sums.mojo
+@@ -72,6 +72,6 @@
+ def sum_one_nan(total: Float64) -> Float64:
+     """A sum as it leaves: a NaN (only from terms outside a metric's contract) with one payload on every column."""
+-    return total if total == total else dv(D64_NAN)
++    return Float64(Float32(total)) if total == total else dv(D64_NAN)  # SABOTAGE w1069-divergence-sum-float32: the sum is rounded to float32
+
+
+ def regression_centre(total: Float64, over: Float64) -> Float32:

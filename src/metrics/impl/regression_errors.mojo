@@ -170,6 +170,16 @@ def _sums[KIND: Int, CENTRED: Bool, WEIGHTED: Bool, block_size: Int](
     return (first, second)
 
 
+def value_sum64[block_size: Int](ctx: DeviceContext, mut rows: DeviceBuffer[DType.float32], n: Int, gx: Int = 0) raises -> Float64:
+    """The sum of n Float32 rows (n at least 1): silhouette_score's over its samples' scores."""
+    var none = ctx.enqueue_create_buffer[DType.float32](1)
+    var other = ctx.enqueue_create_buffer[DType.float32](1)
+    var got = _sums[SUM_VALUES, False, False, block_size](ctx, _at(rows), _at(other), _at(none), n, Float32(0.0), gx)
+    _ = none^
+    _ = other^
+    return got[0]
+
+
 def regression_error[absolute: Bool = False, root: Bool = False, block_size: Int = 256](
     ctx: DeviceContext,
     mut y: DeviceBuffer[DType.float32],

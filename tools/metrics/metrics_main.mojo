@@ -255,12 +255,12 @@ def main() raises:
     var dp = upload_f32(ctx, p_h)
     var dq = upload_f32(ctx, q_h)
     # The traced entry records `metrics.kl.partials` (every per-term log
-    # product, folded once per chunk) and `metrics.kl.sum_raw` (the fold
-    # BEFORE `canonicalize_nan` washes a NaN to one payload). Between the
-    # recorded p, q and the recorded answer there was nothing at all.
+    # product, folded once per chunk, before a NaN is given its one
+    # payload). Between the recorded p, q and the recorded answer there was
+    # nothing at all.
     var kl = kl_divergence_traced(ctx, trace, dp, dq, N_FLOAT)
-    trace.record_scalar_f32("metrics.kl_divergence", kl)
-    _show32("kl_divergence", kl)
+    _rec64(trace, "metrics.kl_divergence", kl)
+    _show64("kl_divergence", kl)
 
     # ---- Group C: silhouette -------------------------------------------
     var pts = hashed_points(N_SIL, D_SIL, K_SIL, 23)
@@ -273,8 +273,8 @@ def main() raises:
     var ds = ctx.enqueue_create_buffer[DType.float32](N_SIL)
     var sil = silhouette_score(ctx, dx, N_SIL, D_SIL, dl, K_SIL, ds)
     trace.record_device[DType.float32](ctx, "metrics.silhouette_samples", ds, N_SIL)
-    trace.record_scalar_f32("metrics.silhouette_score", sil)
-    _show32("silhouette_score", sil)
+    _rec64(trace, "metrics.silhouette_score", sil)
+    _show64("silhouette_score", sil)
     var samples = download_f32(ctx, ds, N_SIL)
     _show32("silhouette_samples[0]", samples[0])
 
