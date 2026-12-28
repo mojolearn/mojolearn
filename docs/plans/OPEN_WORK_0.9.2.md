@@ -1512,13 +1512,10 @@ Decided, each with its reason; nothing of this section is open:
 LEFT BY THE CUT OF THE SEVEN SLOWEST UNITS (lane w981, 2026-12-28; `docs/build/HOT_GROUPS.md` section 16;
 `~/mojolearn-evidence/w981/CUTS.md` has the tables):
 
-- THE BLOCK LAYERS' KERNEL TABLES ARE COMPILED TWICE (units lmcausal and nnsession). `mamba/nn_block_member.mojo`
-  `_layer15_entry`, `_transformer_entry`, `_mamba_state_entry` and `transformer/causal_lm_core.mojo` `_prim_entry`,
-  `_program_entry` name the tables by import and are read at a layer's call. The cut: resolve each table once when a
-  block or a model is built, keep the EntryRef in `NNBlockSlot` / the causal plan (which keeps `plan.prim` already),
-  and ask a stack unit for it there (a seam at the call would add a lookup per layer per token: refused). Then lmcausal
-  (186 s) and nnsession (169 s) compile no layer kernel. It edits the two members' bodies. OWNER: not started; a Fable
-  task (hot path, written without a compiler).
+- THE MAMBA RESIDENT DECODE SESSIONS (a GPU column) are still compiled into the units that hold the NN_BLOCK member
+  (`mamba/nn_block_member.mojo` calls `mamba/impl/mamba_shell_impl.mojo` `_m1_session_*`, `_m2_*`, `_m3_*` directly, per
+  step). The block layers' tables left those units for nnblocks (audit w981a, `mamba/nn_block_entries.mojo`); these
+  bodies are no table's operations, so moving them needs entries of their own first.
 - THE FAMILY ANSWERS READ BY SEVERAL UNITS. `cluster/member_admit_cluster.mojo` and `cluster/archive_unit_cluster.mojo`
   are compiled by the four units cluster, neighbors, density and spectral, and `xtrees/archive_unit_trees.mojo` by trees
   and gbdt, because `core/seam_family_map.mojo` names one module for all their families (an edit of

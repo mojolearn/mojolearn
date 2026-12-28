@@ -706,21 +706,25 @@ saves rebuilds and no seconds. The rules the cuts kept:
   or function plan (the glue of the tree families, `xtrees/seam_trees_glue.mojo`; UMAP's operations for the graph
   functions, `decomposition/seam_umap_ops.mojo`). A call still goes through the route's EntryRef: nothing per call.
 - Families whose rows name each other's entries stay one unit (XCluster and Mixture; Density, Hdbscan and Hierarchy).
-- A table of many operations that different routes call is ONE source with a compile-time group
-  (`model_native_v1[GROUP]`, `sequence/neural_model_ops.mojo`): each route asks for its group's entry, each unit
-  compiles one group, and the dispatch before an operation is shorter than the one table's.
-- A getter read at a layer's or a step's call is never a seam (the block layers' tables: lmcausal's root says what
-  the free cut is).
+- A table of many operations that different routes call is an entry PER GROUP of operations, each in a file of its own
+  (`sequence/model_host_dispatch.mojo`, `fits_host_dispatch.mojo`, `layer_ops_host_dispatch.mojo` and their device
+  twins; `sequence/neural_model_ops.mojo` THE TABLE'S THREE GROUPS). One source with a compile-time group compiles one
+  group per unit too, but every unit reads all three, so an edit of one group moves three build keys.
+- A getter read at a layer's or a step's call is never a seam. The block layers' tables are asked once, when a block or
+  a model is built, and held in its record (`mamba/nn_block_entries.mojo`): the call reads a pointer.
+- A member entry whose operations instantiate different engines is cut into PARTS behind it (`autograd/session_parts.mojo`):
+  the route holds each part's entry, the member hands the part its own MemberCall and the slot it looked up, and the
+  part answers into that call. One indirect call per method where a direct one was; no second lookup, no list.
 
 | was | now (unit: what its entries are) |
 |---|---|
-| nnrt | nnrt: the session member, gradcheck, seal, the BatchSource seams. nnimport: the import, catalog verification and model_verify tables. nnscvirun: a whole SCVI fit or inference |
+| nnrt | nnrt: the session member (a Session's own operations), gradcheck, seal, the BatchSource seams. nnprogram: a Program's methods. nnprogfit: Program.fit and fit_if. nnowned: the distributed and partitioned programs. nnimport: the import, catalog verification and model_verify tables. nnscvirun: a whole SCVI fit or inference |
 | nnseq | nnseq: a Sequential's whole-model operations, the member device store. nnfits: the MLP, RNN and CNN fits and their outputs. nnops: LayerNorm, the MoE block, the class-code cross entropy |
 | decomposition | decomposition: the six member families, the decomposition, manifold and estimator-forms tables. linalgfn: linalg, tridiag, eig, matrix, structured, sparse.direct. interpolate. graphfn: the graph table |
 | cluster | cluster: XCluster, Mixture, KMeans, ClusterExt, the cluster tables. neighbors: Neighbors, XNeighbors, Graph. density: Density, Hdbscan, Hierarchy, the hierarchy tables. spectral: Spectral, the sparse.linalg tables |
 | trees | trees: Forest, Tree, ExtraTrees, Dart, IsolationForest. gbdt: Gbdt, the auto-rate table. explain: Explain and the x_trees glue entry |
 | metricsfn | metricsfn: the metrics tables, the splitters and scorers. prepfn: the preprocessing functions, order statistics, utilities. mselcv: the cross-validation tools |
-| lmcausal | lmcausal: LmCausal and the two verify captures (one model core). lmhub: the HF models' function tables |
+| lmcausal | lmcausal: LmCausal and the two verify captures (one model core). lmhub: the HF models' function tables. nnblocks: the block layers' kernel tables, which nnsession compiled too |
 
-ROOM. 95 units of the 128 `SPLIT_UNIT_SLOTS` allows; the last unit that holds a member family is at index 52 of the 70 the
+ROOM. 99 units of the 128 `SPLIT_UNIT_SLOTS` allows; the last unit that holds a member family is at index 52 of the 70 the
 owners' byte allows; 44 function rows modules of 70.

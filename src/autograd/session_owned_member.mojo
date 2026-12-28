@@ -5,7 +5,6 @@ statements over autograd/owned_program_member.mojo, moved unchanged out of autog
 autograd/session_parts.mojo THE CALL OF A PART): their makes (Program.distribute / partition, Session.load_distributed /
 load_partitioned), their methods, their export blocks and the quiet close of a free. One entry, `session_owned_v1`, the
 state's `route.fourth`: once per make, method, attribute read or free; the drivers' loops run inside it. No state."""
-from core.member_abi import MemberCall
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from autograd.owned_program_member import owned_open, owned_load, owned_close, owned_method, owned_export

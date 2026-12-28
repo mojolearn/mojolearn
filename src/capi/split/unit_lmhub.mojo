@@ -10,7 +10,7 @@ them. No member family; it answers no seam but its functions' schema rows. Expor
 WHY A UNIT, AND WHAT IS LEFT. These entries read the catalog, the plans and the pre-tokenizer; none builds or runs a
 causal model. The causal-LM unit keeps the LmCausal member and the two verify captures, which run the same model core
 (transformer/causal_lm_core.mojo): cutting those two apart would compile that core twice. So this cut takes little of
-that unit's seconds; what would take most of them is said in capi/split/unit_lmcausal.mojo WHAT STILL COSTS.
+that unit's seconds; the block layers' tables, which took more, are the unit nnblocks (capi/split/unit_nnblocks.mojo).
 
 WHAT A CALL PAYS. Nothing new: a function's route is asked of this unit once per function per process (its plan), as
 it was asked of the causal-LM unit."""

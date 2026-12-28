@@ -200,7 +200,7 @@
   {"unit": "lmcausal", "root": "capi/split/unit_lmcausal.mojo",
    "member_rows": ["transformer/member_route_rows_lm3.mojo"], "function_rows": [],
    "families": [72], "kind_families": [], "words_families": [],
-   "note": "LmCausal; the verify-generation / verify-causal-lm seams (round 3: from language); the HF models' function tables are the unit lmhub since lane w981 (2026-12-28), at the end of this list. The member and the captures run one model core and stay one unit (capi/split/unit_lmcausal.mojo WHAT STILL COSTS)"},
+   "note": "LmCausal; the verify-generation / verify-causal-lm seams (round 3: from language); the HF models' function tables are the unit lmhub since lane w981 (2026-12-28), at the end of this list. The member and the captures run one model core and stay one unit; the block layers' kernel tables they call are the unit nnblocks'"},
   {"unit": "series", "root": "capi/split/unit_series.mojo",
    "member_rows": ["tsa/forecast_x_rows.mojo", "seqmc/member_route_rows_p3seqss.mojo"],
    "function_rows": ["tsa/function_rows_f9.mojo"],

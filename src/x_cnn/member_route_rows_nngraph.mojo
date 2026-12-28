@@ -14,8 +14,8 @@ NN2a's row (core/member_route_rows_nn2a.mojo); these rows are asked FIRST, by ki
   kind              CPU column (-D MOJOLEARN_COLUMN_CPU)              GPU column (one vendor, one mode)
   12 GCNConv        entry: x_cnn_host_entry_v1                       entry: x_cnn_entry_v1
   13 SAGEConv       (x_cnn/host/entry_runs_host.mojo)                (x_cnn/entry_runs.mojo)
-  15 MoEBlock       entry: model_native_v1                           entry: model_native_v1
-                    (sequence/model_host_dispatch.mojo)              (sequence/model_device_dispatch.mojo)
+  15 MoEBlock       entry: layer_ops_native_v1                       entry: layer_ops_native_v1
+                    (sequence/layer_ops_host_dispatch.mojo)          (sequence/layer_ops_device_dispatch.mojo)
   16 Embedding      entry: none (the member calls the embedding bodies directly, chosen at compile time by the
                     column: embedding/host/embedding_host_words_run.mojo on the CPU column,
                     embedding/embedding_words_run.mojo on a GPU column)

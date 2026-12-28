@@ -10,8 +10,8 @@ column, lent by address (the plan keeps each `NativeDescriptorCall`):
                                               (a GPU column)
       address 5  the optimizer native table   training/host/optimizer_native.mojo `optimizer_host_v1`,
                                               training/optimizer_native_gpu.mojo `optimizer_gpu_v1`
-      address 6  the sequence table           sequence/model_host_dispatch.mojo / sequence/model_device_dispatch.mojo
-                                              `model_native_v1` (as core/member_route_rows_fam2g.mojo lends them)
+      address 6  the sequence layer table     sequence/layer_ops_host_dispatch.mojo / layer_ops_device_dispatch.mojo
+                                              `layer_ops_native_v1`
 
 These are the tables the Python doors call on the same column (bits: the same operations on the same words). The
 wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route` (nn2b-RESULT.md WIRING). No state

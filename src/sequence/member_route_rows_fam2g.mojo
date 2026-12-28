@@ -15,11 +15,11 @@ core/member_route_resolve.mojo `member_route`:
 Python image publishes); they are the functions the Python images publish for the same members:
 
   family        CPU column (-D MOJOLEARN_COLUMN_CPU)          GPU column (one vendor, one mode)
-  MLP, SEQUENCE entry, second: model_native_v1               entry, second: model_native_v1
-                (sequence/model_host_dispatch.mojo)           (sequence/model_device_dispatch.mojo)
+  MLP, SEQUENCE entry, second: fits_native_v1                entry, second: fits_native_v1
+                (sequence/fits_host_dispatch.mojo)            (sequence/fits_device_dispatch.mojo)
                 third: metrics_r2_host_v1                     third: metrics_r2_device_v1
                 (metrics/host/r2_entry_host.mojo)             (metrics/r2_entry_device.mojo)
-  CNN           entry: model_native_v1 (host)                 entry: model_native_v1 (device)
+  CNN           entry: fits_native_v1 (host)                  entry: fits_native_v1 (device)
   FORECAST_SEQ  entry: x_sequence_glue_host_v1                entry: x_sequence_glue_device_v1
                 (sequence/xseq_glue_host.mojo)                (sequence/xseq_glue_device.mojo)
 

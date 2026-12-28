@@ -542,7 +542,7 @@ comptime ProgramPeriodCall = def(Int) thin abi("C") -> Int
 
 struct ProgramFitPeriod(Movable):
     """Lane driver-gaps (2026-12-08): the words of `Program.fit(arrays, checkpoint_every=k, checkpoint_path=p)`,
-    made once a fit by the session member (autograd/session_member.mojo `_program_fit`): the writer (`call[0]`,
+    made once a fit by the session member (autograd/session_fit_member.mojo `_program_fit`): the writer (`call[0]`,
     which builds THE ARRAY POSITION from these words and calls autograd/program_training_checkpoint.mojo
     `program_training_save_at`), the period, the batches since the last write, the session, program and optimizer,
     the file, the order's words (rows, batch_size, shuffle, seed), and the position the loop sets before each write
