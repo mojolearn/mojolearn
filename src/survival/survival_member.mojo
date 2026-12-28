@@ -27,8 +27,9 @@ float64 exactly, or a TEXT value's bytes (labels: strata, cluster; texts: label,
 NEW WORDS: KaplanMeierFitter [0] kind 0, [1] alpha, [2] ci_transform (survival/km.mojo KM_CI_*), [3] label given,
 [4] its byte count; then label's bytes. CoxPHFitter [0] kind 1, [1] alpha, [2] ties (survival/cox.mojo COX_EFRON 0 /
 COX_BRESLOW 1), [3] l1_ratio, [4] penalizer (a number), [5] penalizer's form, [6] its array count, [7] strata given,
-[8] its count (minus the byte count of TEXT labels); then strata's labels, then penalizer's array (the parameter
-order).
+[8] its count (minus the byte count of TEXT labels), [9] the baseline (survival/cox_baseline.mojo COX_BASELINE_*),
+[10] n_baseline_knots (0: None), [11] knots' count, [12] breakpoints' count, [13] breakpoints given, [14] knots given;
+then the knots, the breakpoints, strata's labels and penalizer's array (the parameter order).
 
 THE OPTION WORDS of each method (core/schema/survival.json, the index is the pack word):
   KaplanMeierFitter.fit: [0] event_observed count, [1] timeline form, [2] count, [3] entry form, [4] count, [5]
@@ -104,6 +105,10 @@ from survival.cox_door_run import (
     CoxSummary, cox_fit_summary, cox_naive_variance_units, cox_aic_partial, cox_lr_test, cox_remap_strata,
 )
 from survival.native_abi import SURVIVAL_OP_DEVICE_RUN
+from survival.cox_baseline import (
+    CoxBaselineRequest, CoxCurveRequest, cox_baseline_run_host, COX_BASELINE_BRESLOW, COX_BASELINE_SPLINE,
+    COX_BASELINE_PIECEWISE,
+)
 from survival.surv_member_words import (
     SurvOptions, SurvTail, SurvLabels, surv_vec_check, surv_encode_tail, surv_text_tail, surv_label_text,
     surv_fit_options_refuse, surv_copy, surv_take, surv_cast_f64, SURV_FORM_SCALAR, SURV_AS_GIVEN,
@@ -112,7 +117,16 @@ from survival.surv_member_words import (
 comptime SURV_KIND_KM = 0
 comptime SURV_KIND_COX = 1
 comptime SURV_KM_WORDS = 5
-comptime SURV_COX_WORDS = 9
+comptime SURV_COX_WORDS = 15
+#: CoxPHFitter's NEW words of the baseline (survival/cox_baseline.mojo COX_BASELINE_*)
+comptime _COX_W_METHOD = 9
+comptime _COX_W_KNOT_COUNT = 10  # n_baseline_knots, 0 for None
+comptime _COX_W_KNOTS = 11  # knots' count
+comptime _COX_W_BREAKS = 12  # breakpoints' count
+comptime _COX_W_BREAKS_FORM = 13
+comptime _COX_W_KNOTS_FORM = 14
+#: the step_size a fit without fit_options has (lifelines' default): the parametric baselines search their own step
+comptime _COX_STEP_SIZE = 0.95
 
 #: KaplanMeierFitter's fitted arrays (MEMBER_BLOCK_FAMILY + i) and scalars
 comptime SURV_KM_B_TIMELINE = 0
@@ -148,6 +162,9 @@ comptime SURV_COX_B_MEAN = 12
 comptime SURV_COX_B_STD = 13
 comptime SURV_COX_B_SCORE = 14
 comptime SURV_COX_BLOCKS = 15
+#: CoxPHFitter's knots or breakpoints on the time axis (empty with Breslow's baseline), in the place FineGrayFitter's
+#: causes_ have in its own states
+comptime SURV_COX_B_KNOTS = 15
 #: the TEXT strata classes of a fit on TEXT strata labels (a block after the shared Cox blocks, so FineGrayFitter's
 #: causes_ keeps FAMILY + 15; FAMILY + 16 is read by CoxPHFitter only): strata_ answers it in place of the float64
 #: block SURV_COX_B_STRATA (empty for such a fit)
@@ -317,7 +334,8 @@ def surv_run_words(on_cpu: Bool, entry: EntryRef, words: Words) raises:
     (operation SURVIVAL_OP_DEVICE_RUN: [words address], [word count]) on a GPU column, as bindings/survival_unpack.mojo
     `surv_run` runs it. Its refusal propagates in its own words."""
     if on_cpu:
-        run_host(words.address(), words.count())
+        if not cox_baseline_run_host(words.address(), words.count()):  # the spline and piecewise baselines' requests
+            run_host(words.address(), words.count())
         return
     var addresses: List[Int] = [words.address()]
     var ints: List[Int] = [words.count()]
@@ -449,8 +467,12 @@ struct SurvCoxInputs(Movable):
     var precision: Float64
     var r_precision: Float64
     var max_steps: Int
+    var baseline_k: Int  # a parametric baseline's parameters a stratum (survival/cox_baseline.mojo), else 0
+    var start: Int  # a parametric fit's initial_point for every parameter (slopes, then baselines), else 0
 
     def __init__(out self, who: String):
+        self.baseline_k = 0
+        self.start = 0
         self.who = who.copy()
         self.n = 0
         self.p = 0
@@ -543,11 +565,14 @@ def surv_cox_admit_data(mut inp: SurvCoxInputs, x: MemberMatrix, y: MemberMatrix
     inp.beta0 = List[Float64](length=p, fill=0.0)
     if initial.given():
         surv_vec_check(initial.ptr(), initial.count, who, "initial_point")
-        if initial.count != p:
+        if inp.baseline_k > 0 and initial.count == p + inp.baseline_k * inp.k:
+            inp.start = initial.address
+        elif initial.count != p:
             raise Error("ValueError: " + who + ": initial_point has " + String(initial.count) + " values for "
                 + String(p) + " covariates")
-        for j in range(p):  # small-loop(p: coefficients)
-            inp.beta0[j] = initial.ptr()[unsafe_offset=j]
+        else:
+            for j in range(p):  # small-loop(p: coefficients)
+                inp.beta0[j] = initial.ptr()[unsafe_offset=j]
     if timeline.given():
         surv_vec_check(timeline.ptr(), timeline.count, who, "timeline")
         if timeline.count < 1:
@@ -592,20 +617,23 @@ struct SurvCoxRun(Movable):
 
     def __init__(out self, inp: SurvCoxInputs, events: Int, shared_entry: Int):
         """`events` 0: the admitted events, else the address of n float64 0 / 1 words (one cause). `shared_entry`: the
-        word a fit without entry times points its (unread) entry at, 0 its own scalars."""
+        word a fit without entry times points its (unread) entry at, 0 its own scalars. A parametric baseline's fit
+        (`inp.baseline_k`) has its own parameters after the p slopes and its tables at the caller's timeline."""
         var n = inp.n
         var p = inp.p
         var k = inp.k
+        var parameters = p + inp.baseline_k * k
+        var times = max(n, len(inp.timeline)) if inp.baseline_k > 0 else n
         self.out_mean = List[Float64](length=p, fill=0.0)
         self.out_std = List[Float64](length=p, fill=0.0)
-        self.out_beta = List[Float64](length=p, fill=0.0)
-        self.out_grad = List[Float64](length=p, fill=0.0)
-        self.out_hess = List[Float64](length=p * p, fill=0.0)
-        self.out_variance = List[Float64](length=p * p, fill=0.0)
-        self.out_times = List[Float64](unsafe_uninit_length=n)
-        self.out_hazard = List[Float64](unsafe_uninit_length=n * k)
-        self.out_cumulative = List[Float64](unsafe_uninit_length=n * k)
-        self.out_survival = List[Float64](unsafe_uninit_length=n * k)
+        self.out_beta = List[Float64](length=parameters, fill=0.0)
+        self.out_grad = List[Float64](length=parameters, fill=0.0)
+        self.out_hess = List[Float64](length=parameters * parameters, fill=0.0)
+        self.out_variance = List[Float64](length=parameters * parameters, fill=0.0)
+        self.out_times = List[Float64](unsafe_uninit_length=times)
+        self.out_hazard = List[Float64](unsafe_uninit_length=times * k)
+        self.out_cumulative = List[Float64](unsafe_uninit_length=times * k)
+        self.out_survival = List[Float64](unsafe_uninit_length=times * k)
         self.out_scalars = List[Float64](length=COX_OUT_WORDS, fill=0.0)
         self.req = CoxFitRequest()
         self.req.n = n
@@ -700,8 +728,9 @@ def surv_cox_pack(inp: SurvCoxInputs, mut run: SurvCoxRun) raises -> SurvFitBloc
     """PACK of one finished Cox fit (bindings/survival_cox_door.mojo `cox_fit_pack`, its values in typed blocks): the
     run's buffers are swapped into the blocks, never copied (AGENTS.md part 6: an owned field leaves by swap)."""
     var n = inp.n
-    var p = inp.p
     var k = inp.k
+    var parametric = inp.baseline_k > 0
+    var p = inp.p + inp.baseline_k * k  # the parameters: the slopes, then a parametric baseline's
     var out_mean = List[Float64]()
     var out_std = List[Float64]()
     var out_grad = List[Float64]()
@@ -716,7 +745,9 @@ def surv_cox_pack(inp: SurvCoxInputs, mut run: SurvCoxRun) raises -> SurvFitBloc
     ref out_cumulative = run.out_cumulative
     ref out_survival = run.out_survival
     ref out_scalars = run.out_scalars
-    var s = cox_fit_summary(out_beta, out_std, out_variance, p, inp.alpha)
+    # a parametric fit's parameters and variances are already in the covariates' units (survival/cox_baseline.mojo)
+    var units = List[Float64](length=p, fill=1.0) if parametric else out_std.copy()
+    var s = cox_fit_summary(out_beta, units, out_variance, p, inp.alpha)
     var fit = SurvFitBlocks(SURV_COX_BLOCKS, SURV_COX_SCALARS)
     var summary = List[Float64](length=p * SURV_SUMMARY_COLUMNS, fill=0.0)
     for j in range(p):  # small-loop(p: the summary's rows)
@@ -733,7 +764,9 @@ def surv_cox_pack(inp: SurvCoxInputs, mut run: SurvCoxRun) raises -> SurvFitBloc
         summary[row + 9] = s.pv[j]
         summary[row + 10] = s.nlp[j]
     var robust = inp.robust or inp.has_cluster
-    if robust:
+    if parametric:
+        fit.put(SURV_COX_B_VARIANCE, out_hess.copy(), p)
+    elif robust:
         fit.put(SURV_COX_B_VARIANCE, cox_naive_variance_units(out_hess, out_std, p), p)
     else:
         fit.put(SURV_COX_B_VARIANCE, out_variance.copy(), p)
@@ -768,7 +801,7 @@ def surv_cox_pack(inp: SurvCoxInputs, mut run: SurvCoxRun) raises -> SurvFitBloc
     fit.scalars[SURV_COX_S_ITERATIONS] = Float64(Int(out_scalars[COX_OUT_ITERATIONS]))
     fit.scalars[SURV_COX_S_CONVERGED] = 1.0 if out_scalars[COX_OUT_CONVERGED] != 0.0 else 0.0
     fit.scalars[SURV_COX_S_N] = Float64(n)
-    fit.scalars[SURV_COX_S_P] = Float64(p)
+    fit.scalars[SURV_COX_S_P] = Float64(inp.p)
     fit.scalars[SURV_COX_S_EVENTS] = Float64(Int(out_scalars[COX_OUT_EVENTS] + 0.5))
     fit.scalars[SURV_COX_S_ALPHA] = inp.alpha
     fit.scalars[SURV_COX_S_ROBUST] = 1.0 if robust else 0.0
@@ -1009,13 +1042,106 @@ def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
 # ---------------------------------------------------------------- Cox
 
 
+def _cox_baseline_parameters(method: Int, knot_count: Int, knots: SurvTail, breaks: SurvTail) raises -> Int:
+    """The baseline parameters of a stratum, 0 with Breslow's baseline, and the refusals of baseline_estimation_method,
+    n_baseline_knots, knots and breakpoints: a value that the chosen baseline does not read is refused, never
+    dropped. Once per fit."""
+    var who = String("ValueError: CoxPHFitter: ")
+    if method != COX_BASELINE_SPLINE and (knot_count != 0 or knots.given()):
+        raise Error(who + "n_baseline_knots and knots belong to baseline_estimation_method='spline'")
+    if method != COX_BASELINE_PIECEWISE and breaks.given():
+        raise Error(who + "breakpoints belong to baseline_estimation_method='piecewise'")
+    if method == COX_BASELINE_BRESLOW:
+        return 0
+    var given = knots if method == COX_BASELINE_SPLINE else breaks
+    var name = String("knots") if method == COX_BASELINE_SPLINE else String("breakpoints")
+    if given.given():
+        surv_vec_check(given.ptr(), given.count, "CoxPHFitter", name)
+        for j in range(given.count):  # small-loop(the knots)
+            var before = given.ptr()[unsafe_offset=j - 1] if j > 0 else 0.0
+            if not (given.ptr()[unsafe_offset=j] > before):
+                raise Error(who + name + " must be positive times in ascending order")
+    if method == COX_BASELINE_PIECEWISE:
+        if given.count < 1:
+            raise Error(who + "baseline_estimation_method='piecewise' needs breakpoints")
+        return given.count + 1
+    if not given.given():
+        if knot_count < 2:
+            raise Error(who + "baseline_estimation_method='spline' needs n_baseline_knots of at least 2, or knots")
+        return knot_count
+    if given.count < 2 or (knot_count != 0 and knot_count != given.count):
+        raise Error(who + "knots must hold at least 2 times, and n_baseline_knots of them where both are given")
+    return given.count
+
+
+def _cox_baseline_fit(inp: SurvCoxInputs, method: Int, knots: SurvTail, on_cpu: Bool,
+                      entry: EntryRef) raises -> SurvFitBlocks:
+    """RUN of an admitted fit with a spline or piecewise baseline (survival/cox_baseline.mojo `CoxBaselineRequest`) and
+    its PACK (`surv_cox_pack`, the slopes and the baseline's parameters as one list)."""
+    var who = String("ValueError: CoxPHFitter: ")
+    if any_not_positive(F64P(unsafe_from_address=inp.t), inp.n):
+        raise Error(who + "a spline or piecewise baseline needs positive durations")
+    if inp.step_size != _COX_STEP_SIZE:
+        raise Error(who + "fit_options step_size belongs to Breslow's baseline; the spline and piecewise fits search "
+            + "their own step")
+    var run = SurvCoxRun(inp, 0, 0)
+    var count = inp.baseline_k if method == COX_BASELINE_SPLINE else inp.baseline_k - 1
+    var places = List[Float64](length=count, fill=0.0)
+    if knots.given():
+        for j in range(count):  # small-loop(the knots)
+            places[j] = knots.ptr()[unsafe_offset=j]
+    var req = CoxBaselineRequest(run.req.copy(), method, inp.baseline_k)
+    req.knots = Int(places.unsafe_ptr())
+    req.knots_given = knots.given()
+    req.timeline = Int(inp.timeline.unsafe_ptr()) if len(inp.timeline) > 0 else 0
+    req.timeline_count = len(inp.timeline)
+    req.start = inp.start
+    var words = req.write()
+    surv_run_words(on_cpu, entry, words)
+    _ = words^
+    var fit = surv_cox_pack(inp, run)
+    fit.put(SURV_COX_B_KNOTS, places^, 0)
+    return fit^
+
+
+def _cox_curve(fit: SurvFitBlocks, x: MemberMatrix, codes: List[Int32], times: Int, nt: Int, want_survival: Bool,
+               on_cpu: Bool, entry: EntryRef) raises -> List[Float64]:
+    """A parametric fit's cumulative hazards or survival, nt x m, at any times: the model's own function, never a read
+    between the baseline's table rows."""
+    var p = Int(fit.scalars[SURV_COX_S_P])
+    var m = x.rows
+    var dst = List[Float64](length=max(m * nt, 1), fill=0.0)
+    var req = CoxCurveRequest()
+    req.m = m
+    req.p = p
+    req.x = x.data
+    req.params = Int(fit.ptr(SURV_COX_B_PARAMS))
+    req.strata = Int(fit.scalars[SURV_COX_S_K]) if fit.scalars[SURV_COX_S_STRATIFIED] != 0.0 else 1
+    req.k = (fit.count(SURV_COX_B_PARAMS) - p) // req.strata
+    req.model = COX_BASELINE_SPLINE if fit.count(SURV_COX_B_KNOTS) == req.k else COX_BASELINE_PIECEWISE
+    req.knots = Int(fit.ptr(SURV_COX_B_KNOTS))
+    req.codes = Int(codes.unsafe_ptr())
+    req.times = times
+    req.nt = nt
+    req.want_survival = want_survival
+    req.dst = Int(dst.unsafe_ptr())
+    if m > 0 and nt > 0:
+        var words = req.write()
+        surv_run_words(on_cpu, entry, words)
+        _ = words^
+    return dst^
+
+
 def _cox_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """CoxPHFitter.fit: bindings/survival_cox_door.mojo `survival_cox_fit` (UNPACK `cox_fit_admit`, RUN
     `cox_fit_run`, PACK `cox_fit_pack`) on typed words."""
     var who = String("CoxPHFitter")
     var ctor = surv_new_words(slot)
-    var ctor_tails: List[Int] = [8, 6]
+    var ctor_tails: List[Int] = [_COX_W_KNOTS, _COX_W_BREAKS, 8, 6]
     ctor.begin(ctor_tails)
+    var knots = ctor.tail(_COX_W_KNOTS_FORM, _COX_W_KNOTS, -1)
+    var breaks = ctor.tail(_COX_W_BREAKS_FORM, _COX_W_BREAKS, -1)
+    var method = Int(ctor.word(_COX_W_METHOD))
     var ctor_strata = ctor.tail(7, 8, -1)
     var pen_tail = ctor.tail(5, 6, 4)
     var opts = surv_options(call)
@@ -1037,9 +1163,16 @@ def _cox_fit(slot: _SlotPtr, call: _CallPtr) raises:
     inp.ties = Int(slot[].params[2])
     inp.l1 = slot[].params[3]
     inp.robust = opts.flag(18)
+    inp.baseline_k = _cox_baseline_parameters(method, Int(ctor.word(_COX_W_KNOT_COUNT)), knots, breaks)
     surv_cox_admit_data(inp, call[].x, call[].y, ev, wt, strata, cl, ip, tl, en, opts, 13)
     inp.pen = surv_penalties(Int(ctor.word(5)), ctor.word(4), pen_tail, inp.p, who)
-    var fit = surv_cox_fit(inp, call[].on_cpu(), call[].route.entry, 0)
+    var fit: SurvFitBlocks
+    if method == COX_BASELINE_BRESLOW:
+        fit = surv_cox_fit(inp, call[].on_cpu(), call[].route.entry, 0)
+        fit.put(SURV_COX_B_KNOTS, List[Float64](), 0)
+    else:
+        fit = _cox_baseline_fit(inp, method, knots if method == COX_BASELINE_SPLINE else breaks, call[].on_cpu(),
+                                call[].route.entry)
     # CoxPHFitter's own block: the TEXT strata classes (empty for numeric strata or none)
     fit.put_text(SURV_COX_B_STRATA_TEXT, inp.strata_text.copy())
     slot[].fit = fit^
@@ -1071,6 +1204,12 @@ def surv_cox_predict_into(fit: SurvFitBlocks, x: MemberMatrix, kind: Int, q: Flo
         surv_vec_check(times.ptr(), times.count, who, "times")
         times_address = times.address
         nt = times.count
+    if curve and fit.count(SURV_COX_B_PARAMS) > p:
+        var values = _cox_curve(fit, x, strata_codes, times_address, nt, kind == COX_SURVIVAL_FUNCTION, on_cpu, entry)
+        _ = len(strata_codes)
+        var curves = SurvFitBlocks()
+        curves.put(0, surv_take(values^, m * nt), m)
+        return curves^
     var width = nt if curve else 1
     var out_values = List[Float64](length=max(m * width, 1), fill=0.0)
     var req = CoxPredictRequest()
@@ -1124,6 +1263,10 @@ def _cox_residuals(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: CoxPHFitter: kind must be in ['schoenfeld', 'score', 'delta_beta', 'deviance', "
             + "'martingale', 'scaled_schoenfeld']")
     var p = Int(fit.scalars[SURV_COX_S_P])
+    if fit.count(SURV_COX_B_PARAMS) > p:
+        # lifelines too: its spline and piecewise models have no compute_residuals
+        raise Error("ValueError: CoxPHFitter: compute_residuals reads the partial likelihood's risk sets, which a fit "
+            + "with a spline or piecewise baseline has not; fit with baseline_estimation_method='breslow'")
     var shape = surv_matrix(call[].x, who)
     var n = shape[0]
     if shape[1] != p:

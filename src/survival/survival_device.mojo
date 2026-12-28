@@ -1574,15 +1574,28 @@ def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxStep
     # the residual launches' buffers, kept to the download below (whose wait covers them: no wait of their own)
     var sc = ScoreRowsScratch(ctx, r.has_entry, n, p, g_count)
     _dev_score_rows(ctx, r.has_entry, steps, risk, lord, rr, gscratch, sc)
+    var made = dev_sandwich_rows(ctx, rr^, n, p, r.has_cluster, r.cluster, r.n_clusters, vn, sorter, gscratch)
+    _ = gscratch^
+    _ = sc^
+    _ = lord^
+    return made^
+
+
+def dev_sandwich_rows(ctx: DeviceContext, var rr: DeviceBuffer[DType.uint64], n: Int, p: Int, has_cluster: Bool,
+                      cluster: Int, n_clusters: Int, vn: List[Float64], mut sorter: Sorter,
+                      mut gscratch: Scratch) raises -> List[Float64]:
+    """survival/run.mojo `_host_sandwich` on the device: the weighted scores `rr` (n x p, caller row order), summed per
+    cluster where one is given, times the naive variance `vn`, and the sum of their outer products. `gscratch` holds a
+    segmented scan of n rows of p words. Its download waits for every launch queued before it."""
     var rows = n
-    if r.has_cluster:
-        rows = r.n_clusters
-        var cl = surv_up_i(ctx, r.cluster, n)
+    if has_cluster:
+        rows = n_clusters
+        var cl = surv_up_i(ctx, cluster, n)
         # the rows by (cluster, row index): the identity values sorted by the codes alone
         ctx.enqueue_function[k_identity_u32](
             sorter.vals.unsafe_ptr(), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
         )
-        sorter.then_codes(ctx, cl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), r.n_clusters)
+        sorter.then_codes(ctx, cl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_clusters)
         var cres = surv_new_w(ctx, n * p)
         var cflags = _new_b(ctx, n)
         ctx.enqueue_function[k_cox_cluster_gather](
@@ -1622,9 +1635,6 @@ def _dev_sandwich(ctx: DeviceContext, r: CoxFitRequest, mut steps: DeviceCoxStep
                sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), oscratch)
     var host = List[Float64](length=tc, fill=0.0)
     surv_down_w(ctx, sums, tc, Int(host.unsafe_ptr()))
-    _ = gscratch^
-    _ = sc^
-    _ = lord^
     _ = rr^
     _ = v^
     _ = dv^
