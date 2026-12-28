@@ -86,7 +86,7 @@ Cost (AGENTS.md "Care"): every refusal and option read is once per public call; 
 fit (the Python doors keep their own copy too: `_y`, `_endog`, `_data`); no loop over rows is added beside the
 kernels' own. The few host loops here are publication loops over one result (one task per call), as the doors'.
 """
-from std.math import ceil, floor, sqrt
+from std.math import ceil, floor
 from std.memory import unsafe_memcpy, bitcast
 from std.atomic import Atomic, Ordering
 from core.member_abi import (
@@ -133,6 +133,7 @@ from sequence.forecast_levels import (
 from tsa.tsa_hw_run import hw_component_gather
 # task T17: the one bodies of GARCH's residual and standardized residual (the fit's objective calls the same)
 from sequence.garch import garch_resid, garch_std_resid
+from signal.sig_math import sqrt64  # the maxlags default's fourth root, as stationarity.mojo takes it
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 # lane untangle-nn (2026-12-09): the series-split words, moved UNCHANGED to sequence/forecast_x_words.mojo (the
@@ -840,7 +841,7 @@ def _var_fit(slot: _SlotP, call: _CallP) raises:
         # statsmodels' select_order: the largest order its regressions can estimate, and its default below it
         var largest = max((n - k - kt) // (1 + k), 0)
         if _option_int(call, 3, 0) == 0:
-            p = min(Int(floor(12.0 * sqrt(sqrt(Float64(n) / 100.0)) + 0.5)), largest)
+            p = min(Int(floor(12.0 * sqrt64(sqrt64(Float64(n) / 100.0)) + 0.5)), largest)
         elif p > largest:
             raise Error("ValueError: maxlags is too large for the number of observations and the number of equations. "
                 + "The largest model cannot be estimated.")

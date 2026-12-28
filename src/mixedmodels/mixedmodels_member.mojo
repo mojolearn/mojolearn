@@ -70,7 +70,6 @@ that compile this file share it. SERIAL BY NATURE here: the store's bookkeeping,
 (the finite scans and the label encoder run across the host's cores inside), the coefficient table (p words); the
 fits are the entries' own parallel work (groups in leaves over the cores, or the device).
 """
-from std.math import sqrt
 from std.memory import unsafe_memcpy, bitcast
 from cholesky.chol_cell import chol_factor64
 from core.member_abi import (
@@ -104,6 +103,7 @@ from core.cluster_member_words import member_words_byte_slots
 from core.member_lent import member_tail_count, member_tail_slots, member_tail_lent, member_tail_address  # lane LENT
 from mixedmodels.common import (
     F64P, I32P, MM_FAMILY_GAUSSIAN, mm_endog_bad, mm_theta_count, mm_theta_identity, mm_normal_quantile, mm_layout,
+    sqrtd,
 )
 from mixedmodels.gee import MM_COV_INDEPENDENCE, MM_COV_EXCHANGEABLE, MM_COV_AR1, MM_COV_ROBUST, MM_COV_NAIVE
 from mixedmodels.plan import (
@@ -954,7 +954,7 @@ def _start_factor(mut start: List[Float64], p: Int, q0: Int, comps: Int) raises:
     for _ in range(comps):  # small-loop(the components)
         if not (start[t] >= 0.0):
             raise Error("ValueError: MixedLM: start_params' variance components must not be negative")
-        start[t] = sqrt(start[t])
+        start[t] = sqrtd(start[t])
         t += 1
 
 

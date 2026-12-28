@@ -23,13 +23,13 @@ constrained fit, Q0 the null space's basis and Q1 the constrained directions, A_
     s = Q1' u,   V = C_11 - A_01' A_00^-1 C_01 - C_01' A_00^-1 A_01 + A_01' A_00^-1 C_00 A_00^-1 A_01,
     s' V^-1 s, chi-squared with as many degrees of freedom as L has rows (the scale cancels). Host, p-sized, once.
 """
-from std.math import sqrt
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import D64_ZERO, dw, dv
 from core.tails64 import chi2_sf
 from mixedmodels.common import (
     F64P, I32P, IP, MmLayout, mm_layout, mm_tasks, mm_gather, mm_leaf_count, mm_ptr, mm_iptr, mul,
+    sqrtd,
 )
 from mixedmodels.reads import mm_offset_host
 from mixedmodels.wptr import mm_wptr, mm_sptr, mm_addr_w
@@ -565,8 +565,8 @@ struct GeeConstraint(Movable):
                     value -= mul(c, level[j])
                     for k in range(p):  # small-loop(coefficients)
                         self.q1[i * p + k] -= mul(c, self.q1[j * p + k])
-            var length = sqrt(_dot(self.q1, i * p, self.q1, i * p, p))
-            if not (length > mul(1.0e-10, sqrt(size))) or size == 0.0:
+            var length = sqrtd(_dot(self.q1, i * p, self.q1, i * p, p))
+            if not (length > mul(1.0e-10, sqrtd(size))) or size == 0.0:
                 raise Error("ValueError: GEE: the rows of constraint's L are linearly dependent (row " + String(i) + ")")
             for k in range(p):  # small-loop(coefficients)
                 self.q1[i * p + k] = self.q1[i * p + k] / length
@@ -595,7 +595,7 @@ struct GeeConstraint(Movable):
                 if length > longest:
                     longest = length
                     best = v^
-            var root = sqrt(longest)
+            var root = sqrtd(longest)
             for k in range(p):  # small-loop(coefficients)
                 var unit = best[k] / root
                 span.append(unit)
