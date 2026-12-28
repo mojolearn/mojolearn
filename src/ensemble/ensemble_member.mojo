@@ -505,6 +505,8 @@ from core.column_forward import column_forward_clone, column_forward_free
 # lane w49-compile-fix: the copy a member body calls (a state that owns states through the late-bound walk entry; the
 # direct walk here put `ensemble_member_v2`'s own address inside its instantiation: core/meta_fitted_copy.mojo note)
 from core.meta_fitted_copy_late import meta_fitted_copy_late  # a leaf: the trees library compiles no model file archive
+# lane w1027 (L15): THE HAND-OVER of a prefit form's units between two fits (the same leaf)
+from core.meta_fitted_copy_late import FittedHandOver, FITTED_HAND_UNIT, FITTED_HAND_WORDS, meta_fitted_copy_counted
 from core.member_schema_types import SCHEMA_DTYPE_TEXT  # lane w971a: a transduction of texts
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST
 #: lane fault-arms (2026-12-09): the PREDICT query of BaggingClassifier / BaggingRegressor.set_estimators (schema
@@ -613,6 +615,12 @@ comptime META_BLOCK_ADA_ERRORS = MEMBER_BLOCK_FAMILY + 13
 #: members, each member's stack method code (xtrees/trees_meta_vote_run.mojo STACK_PREDICT 0 / STACK_PROBA 1 /
 #: STACK_DECISION 2; core/schema/ensemble_vote.json turns the codes into the method names).
 comptime META_BLOCK_STACK_METHODS = MEMBER_BLOCK_FAMILY + 14
+#: Export only, by name (lane w1027, L15; AGENTS.md "A result can say which solver ran and where"): `execution_` of a
+#: form that uses estimators as they were fitted (THE ADOPTED ESTIMATORS), int32 1 x FITTED_HAND_WORDS: what the last
+#: fit did with them (core/meta_fitted_copy_late.mojo FITTED_HAND_*: given, handed over from the fit before, copied,
+#: blocks read through host words). The same words on every column: they count states and blocks, never bytes or a
+#: device. (FAMILY + 51 .. + 53 are core/meta_words.mojo's.)
+comptime META_BLOCK_EXECUTION = MEMBER_BLOCK_FAMILY + 54
 #: FAMILY + 15 stays reserved (audit-p3-e1a: calibrated_classifiers_' pairs; served as handles, not as a block).
 #: THE RFE KIND's fitted support and ranking words alone (lane p3-e1d SHARED NEED 1, applied by lane p3-e0b:
 #: support_ / ranking_ of the C path), float32 1 x d views of `rfe_support` / `rfe_ranking`.
@@ -2883,11 +2891,18 @@ def _fitted_on(src: MemberPlan, src_state: Int, plan: MemberPlan) raises -> Int:
     """A new fitted state on `plan`: the fitted `src_state` (on `src`, of `src.classes` classes) copied by the one walk of
     every fitted copy; a FrozenEstimator whose plan was given that estimator is fitted by its NEW, copied once. The caller
     owns it. Once per adopted estimator, and per unit a prefit form's fit keeps."""
+    var blocks = 0
+    return _fitted_counted(src, src_state, plan, blocks)
+
+
+def _fitted_counted(src: MemberPlan, src_state: Int, plan: MemberPlan, mut blocks: Int) raises -> Int:
+    """`_fitted_on`'s body (unchanged calls), adding to `blocks` the fitted blocks the copy read through host words
+    (lane w1027: a hand-over's report; none for a FrozenEstimator its NEW fitted)."""
     var made = member_new(plan)
     if _frozen_ready(plan, made.state):
         return made.state
     try:
-        meta_fitted_copy_late(src, src_state, plan, made.state)
+        blocks += meta_fitted_copy_counted(src, src_state, plan, made.state)
     except error:
         member_free(plan, made)
         raise error^
@@ -2895,7 +2910,13 @@ def _fitted_on(src: MemberPlan, src_state: Int, plan: MemberPlan) raises -> Int:
 
 
 def _given_copy(handle: Int, kept: Int, plan: MemberPlan) raises -> Int:
-    """`_fitted_on` of given estimator `kept` of entry `handle`, one copy at a time (`MetaGiven.busy`; the entry outlives
+    """`_fitted_on` of given estimator `kept` of entry `handle` (`_given_counted`). The caller owns the state."""
+    var blocks = 0
+    return _given_counted(handle, kept, plan, blocks)
+
+
+def _given_counted(handle: Int, kept: Int, plan: MemberPlan, mut blocks: Int) raises -> Int:
+    """`_fitted_counted` of given estimator `kept` of entry `handle`, one copy at a time (`MetaGiven.busy`; the entry outlives
     every state made from it, its holder frees it last). The caller owns the state."""
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
@@ -2914,7 +2935,7 @@ def _given_copy(handle: Int, kept: Int, plan: MemberPlan) raises -> Int:
         shared_slot_unlock(lock)
     shared_slot_wait_lock(busy)
     try:
-        return _fitted_on(source, state, plan)
+        return _fitted_counted(source, state, plan, blocks)
     finally:
         shared_slot_unlock(busy)
 
@@ -3531,6 +3552,11 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var prefit_clone_words: String
     var prefit_lent: Int
     var adopts: Int
+    # THE HAND-OVER (lane w1027, L15; core/meta_fitted_copy_late.mojo `FittedHandOver`): the units a fit of a form above
+    # copied from its kept estimators, set aside when the next fit releases the state's units (`_drop_states`) and taken
+    # by that fit in the place of new copies (`_prefit_copy`); what is left is freed at the release after, at a change
+    # of the kept estimators and at FREE (`_prefit_drop`, `_hand_free`). Empty lists for every other state
+    var handed: FittedHandOver
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
@@ -3699,6 +3725,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.prefit_clone_words = String("")
         self.prefit_lent = 0
         self.adopts = META_ADOPTS_NONE
+        self.handed = FittedHandOver()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -3723,7 +3750,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV36", 36, "meta", _CHUNK, _INDEX_SPAN]  # V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV37", 37, "meta", _CHUNK, _INDEX_SPAN]  # V37 (lane w1027: EnsembleMemberSlot.handed); V36 (lane w1028: EnsembleMemberSlot.own_blocks, own_at, x_unproven); V35 (lane w1001: EnsembleMemberSlot.batch_seed, bag_kept, pipe_own_codes, pipe_own_classes, step_weights, unscored); V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -3823,8 +3850,37 @@ def _ada_close_session(slot: _SlotPtr):
     slot[].ada_xcm = List[Float32]()
 
 
+def _hand_free(slot: _SlotPtr):
+    """Every state THE HAND-OVER still holds freed, once each (those no fit took). Never raises."""
+    for i in range(len(slot[].handed.states)):  # small-loop(the units one release set aside)
+        _free_unit(slot[].handed.plans[i], slot[].handed.states[i])
+    slot[].handed.emptied()
+
+
+def _hand_set_aside(slot: _SlotPtr):
+    """THE HAND-OVER (lane w1027, L15), reached from `_drop_states` only for a state whose last fit copied its kept
+    estimators (`_prefit_copy`): what an earlier release set aside and no fit took is freed; then each of the state's
+    units that is such a copy changes owner to `slot.handed` (its place in `states` left 0, so the release below frees
+    nothing of it), with the plan it was minted on. A unit the fit fitted itself (a stack's final estimator) stays and
+    is freed. Once per release of such a state: a scan of its few units. Never raises."""
+    _hand_free(slot)
+    for u in range(min(len(slot[].states), len(slot[].plans))):  # small-loop(the units of a prefit form)
+        var state = slot[].states[u]
+        if state == 0:
+            continue
+        var key = slot[].handed.key_of(state)
+        if key >= 0:
+            var minted_on = slot[].plans[u].copy()
+            slot[].handed.set_aside(state, key, minted_on^)
+            slot[].states[u] = 0  # (its handle word in `state_words` goes with the release below)
+    slot[].handed.released()
+    slot[].handed.begin()
+
+
 def _drop_states(slot: _SlotPtr):
     """Free every nested state the slot owns. Never raises."""
+    if len(slot[].handed.made_states) > 0:  # (lane w1027: one length read for every other state)
+        _hand_set_aside(slot)
     for u in range(len(slot[].states)):  # driver-loop: over the nested members (their states)
         if slot[].states[u] != 0 and u < len(slot[].plans):
             var call = MemberCall(slot[].plans[u].route, slot[].states[u])
@@ -13160,6 +13216,11 @@ def _prefit_drop(slot: _SlotPtr):
     slot[].prefit_labels = List[List[MemberLabels]]()
     slot[].prefit_words = List[Float64]()
     slot[].prefit_clone_words = String("")
+    # THE HAND-OVER (lane w1027): the units copied from these estimators are no later fit's (the state's own units are
+    # freed by its release as any fit's, the ones set aside here), and the report starts again
+    _hand_free(slot)
+    slot[].handed.released()
+    slot[].handed.begin()
 
 
 def _prefit_keep(slot: _SlotPtr, u: Int, src: MemberPlan, src_state: Int, classes: Int, name: String,
@@ -13181,10 +13242,25 @@ def _prefit_keep(slot: _SlotPtr, u: Int, src: MemberPlan, src_state: Int, classe
 
 def _prefit_copy(slot: _SlotPtr, u: Int, kept: Int) raises -> Int:
     """A fitted state of this fit's own for nested member `u`: kept copy `kept` copied again on the slot's plan `u`. The
-    caller owns it. Once per fitted unit of a prefit form's fit."""
+    caller owns it. Once per fitted unit of a prefit form's fit.
+
+    THE HAND-OVER (lane w1027, L15): the copy the fit before made for the same unit of the same kept estimator, set aside
+    by this fit's release (`_hand_set_aside`), is taken in the place of a new one: a handle changes owner, no member is
+    called, no block is read, and what that state holds on a device stays. Before: every fit exported and imported
+    every block of every kept estimator and freed the copies of the fit before. One scan of the few units set aside
+    (none at a first fit)."""
+    var key = u * FITTED_HAND_UNIT + kept
+    var taken = slot[].handed.take(key)
+    if taken != 0:
+        return taken
+    var blocks = 0
+    var made = 0
     if slot[].prefit_lent != 0:
-        return _given_copy(slot[].prefit_lent, kept, slot[].plans[u])
-    return _fitted_on(slot[].prefit_plans[kept], slot[].more_prefit[kept], slot[].plans[u])
+        made = _given_counted(slot[].prefit_lent, kept, slot[].plans[u], blocks)
+    else:
+        made = _fitted_counted(slot[].prefit_plans[kept], slot[].more_prefit[kept], slot[].plans[u], blocks)
+    slot[].handed.copied(made, key, blocks)
+    return made
 
 
 def _prefit_adopt(slot: _SlotPtr, call: _CallPtr) raises:
@@ -15985,6 +16061,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             form.append(slot[].weights[w])
         slot[].vote_form = form^
         call[].dst = MemberMatrix(Int(slot[].vote_form.unsafe_ptr()), 1, len(slot[].vote_form), MEMBER_F64)
+    elif block == META_BLOCK_EXECUTION and call[].flags != MEMBER_BLOCK_BY_INDEX:
+        # lane w1027 (L15), by name only (never in the restore walk): a view of the hand-over's four report words about
+        # the last fit; zeros for a state whose fit used no estimator as it was given, and for a loaded one
+        call[].dst = MemberMatrix(Int(slot[].handed.report.unsafe_ptr()), 1, FITTED_HAND_WORDS, MEMBER_I32)
     elif block == META_BLOCK_CAL and slot[].kind == META_CALIBRATED:
         call[].dst = MemberMatrix(Int(slot[].cal_words.unsafe_ptr()), 1, len(slot[].cal_words), MEMBER_F64)
     elif block == META_BLOCK_DRAWS and (_bag_kind(slot[].kind) or slot[].kind == META_MULTI_CLASSIFIER):
