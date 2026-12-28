@@ -66,12 +66,8 @@ THE ABI (`GBDT_ENTRY_ABI`, one `abi("C")` entry per gbdt image, published in
                     n_features, n_weights, n_sources, 0, 0, random_seed];
                     floats [4] learning_rate, [5] l2_leaf_reg. The two-level
                     FeatureFreq fit; returns an outcome handle likewise.
-  XG_IMPORTANCES    addrs [text, x, weights, dst, pairs]; params [text
-                    bytes, n_rows, n_input, row_major, n_weights, n_leaves]:
-                    `pairs` 0, or room for two uint32 words (low, high) for
-                    each of n_leaves leaves, no fewer than the model has:
-                    each leaf's exact row weight, tree after tree (audit
-                    w707a); the
+  XG_IMPORTANCES    addrs [text, x, weights, dst]; params [text
+                    bytes, n_rows, n_input, row_major, n_weights]: the
                     `feature_importances_` of the model fitted on those rows
                     (core/gbdt_importance.mojo: the host column in the host
                     image, gbdt/gpu_importance.mojo in a GPU image), n_input
@@ -99,7 +95,10 @@ from core.fit_loop_clock import FitLoop
 # v3 (audit w707a): XG_IMPORTANCES takes the leaf weights' address and count.
 # v4 (audit w1068a): an outcome carries notice words: a tenth size and a fifth
 # address of XG_OUTCOME_COPY.
-comptime GBDT_ENTRY_ABI = "mojolearn.trees.gbdt.v4"
+# v5 (lane w1067): XG_IMPORTANCES takes four addresses and five params again. v3's leaf weights' address and count
+# are gone with their one caller, the shared trees of a GradientBoostingClassifier of three classes or more (it grows
+# one tree per class, whose text holds its leaf weights).
+comptime GBDT_ENTRY_ABI = "mojolearn.trees.gbdt.v5"
 #: the words XG_OUTCOME_SIZES writes
 comptime XG_OUTCOME_WORDS = 10
 
