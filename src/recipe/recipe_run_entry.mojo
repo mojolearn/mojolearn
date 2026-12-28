@@ -970,8 +970,9 @@ def _build(doc: JsonDoc, root: Int, mut made: _Made, mut fit_keys: List[String],
         if has_seed:
             if not _takes(index, String("random_state")):
                 raise _refused(name + " takes no random_state, so the recipe's seed has nowhere to go; set seed null")
+            var seed_name = schema_seed_name(schema_estimator_ref(index)[])  # (GradientBoosting's random_seed)
             for i in range(len(keys)):  # small-loop(the estimator's parameters)
-                if keys[i] == schema_seed_name(schema_estimator_ref(index)[]):  # GradientBoosting's random_seed
+                if keys[i] == seed_name:
                     raise _refused("the recipe sets " + keys[i] + " in params; the seed is the recipe's own 'seed' field")
             keys.append(String("random_state"))
             values.append(_value_of(doc, seed, "the seed"))
