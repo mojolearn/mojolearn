@@ -23,7 +23,7 @@ from sequence.mlp_fit import MLPNet, MLPStep, MLPStepF32, mlp_fit_step, mlp_pred
 from sequence.mlp import ACT_EXP, LOSS_POISSON  # lane w987
 from sequence.mlp_fit import SOLVER_LBFGS
 from sequence.mlp_lbfgs import mlp_fit_lbfgs_step
-from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars, opt_step
+from sequence.recurrent import TASK_CE, TASK_MSE, Net, OptConfig, OptState, RnnOptions, opt_scalars_reach, opt_step
 from sequence.rnn_fit import rnn_fit  # lane untangle-nn: the fit loops moved unchanged to sequence/rnn_fit.mojo
 from sequence.rnn_fit import rnn_fit_stream  # lane stream-fits
 from autograd.batch_source import (
@@ -430,8 +430,7 @@ def opt_step_impl[E: Exec, NEG: Bool = False, OPT2: Bool = False](
             st.pw2 = sc.unsafe_load(1)
             st.mu_prod = sc.unsafe_load(2)
             k0 = t0 + 1
-    for k in range(k0, t):
-        _ = opt_scalars(cfg, st, k, fval(fp, 0))
+    opt_scalars_reach(cfg, st, k0, t)
     var used = opt_slots(cfg)
     var hp = fptr(p_addr, "params")
     # `bind`: the host column updates the caller's arrays in place (OP_OPT
@@ -976,11 +975,10 @@ def lamb_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
     bias_correction, bit4 the global gradient-norm clip; fp = [lr, beta1,
     beta2, eps, weight_decay, max_grad_norm (, t0 (, the clip's coefficient
     taken over several groups' gradients: no clip launch here))]. An optional fifth
-    address, float32[2], carries (beta1^t0, beta2^t0) after step t0 = fp[6]
-    (0: not yet run); the call advances it through step t and writes it
-    back, so the bias corrections cost O(1) per step instead of a replay of
-    t products (lane py-sequence; the same products in the same order, so
-    the same bits). The resident route (`sequence/opt_resident.mojo`)
+    address, float32[2], receives (beta1^t, beta2^t), the words a state dict
+    shows (fp[6] is the step they last held); the corrections are functions
+    of t alone (`lamb_bias`), nothing is read from it. The resident route
+    (`sequence/opt_resident.mojo`)
     runs the same `lamb_core` with the moments kept on the device."""
     var given = len(addrs) == 5 and len(fp) == 8
     if len(addrs) < 4 or len(addrs) > 5 or (len(fp) != len(addrs) + 2 and not given) or len(ip) < 5:
@@ -1001,7 +999,7 @@ def lamb_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
         if t0 < 0 or t0 >= t or Float64(t0) != fp[6]:
             raise Error("lamb_step: the scalars' step t0 must be an integer with 0 <= t0 < t")
     var sc = fptr(addrs[4], "scalars") if carry else fptr(addrs[0], "params")
-    var bias = lamb_bias(flags, t, t0, fval(fp, 1), fval(fp, 2), sc, carry)
+    var bias = lamb_bias(flags, t, fval(fp, 1), fval(fp, 2))
     var hp = fptr(addrs[0], "params")
     var hm = fptr(addrs[2], "exp_avg")
     var hv = fptr(addrs[3], "exp_avg_sq")

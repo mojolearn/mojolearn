@@ -901,21 +901,24 @@ def session_take_flat[E: Exec & Movable & Deinitable](
     return s.op(OPS_RESHAPE_N, ys, shape, no_fs)
 
 
-def session_embedding_refusals(a: SessionArgs) raises:
-    """lane w642 (PyTorch alignment N4): Session.embedding's torch options this operation does not serve, refused by
-    name (finals 3 max_norm, 5 scale_grad_by_freq, 6 sparse; 4 norm_type is read by torch only with max_norm). Three
-    kind reads, once per call, by both forms of the ids (the array form in autograd/session_member.mojo and the tensor
-    form in `session_eager`)."""
+def session_embedding_options(a: SessionArgs, mut ints: List[Int], mut fs: List[Float32]) raises:
+    """torch's options of Session.embedding (finals 3 max_norm, 4 norm_type, 5 scale_grad_by_freq, 6 sparse) as the
+    operation's further words: [scale_grad_by_freq, sparse] after `ints`, [max_norm, norm_type] into `fs`; a call with
+    none of them adds nothing. norm_type is read only with max_norm, as torch reads it. Three kind reads, once per
+    call, by both forms of the ids (the array form in autograd/session_member.mojo and the tensor form in
+    `session_eager`)."""
     if not a.nil(3):
-        raise Error("ValueError: embedding: max_norm= is not supported: torch renormalizes the picked rows of "
-                    + "weight in place, which this operation does not do; renormalize the table's rows before the "
-                    + "call and give max_norm=None")
-    if a.truthy(5):
-        raise Error("ValueError: embedding: scale_grad_by_freq=True is not supported: the gradient of a row is the "
-                    + "plain sum over its ids; give scale_grad_by_freq=False")
-    if a.truthy(6):
-        raise Error("ValueError: embedding: sparse=True is not supported: the gradient of weight is a dense tensor; "
-                    + "give sparse=False")
+        var max_norm = a.f32(3, "max_norm")
+        if not (max_norm > Float32(0.0)) or max_norm - max_norm != Float32(0.0):
+            raise Error("ValueError: embedding: max_norm must be a positive finite number or None")
+        var norm_type = Float32(2.0) if a.nil(4) else a.f32(4, "norm_type")
+        if norm_type != norm_type:
+            raise Error("ValueError: embedding: norm_type must be a number (the p of the p-norm), not NaN")
+        fs.append(max_norm)
+        fs.append(norm_type)
+    if a.truthy(5) or a.truthy(6):
+        ints.append(1 if a.truthy(5) else 0)
+        ints.append(1 if a.truthy(6) else 0)
 
 
 # ---------------------------------------------------------------- the door's word helpers, moved
@@ -2331,7 +2334,6 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
                                                          rn_dims(s.shape_nd(take_index))))
             return True
         code = 32
-        session_embedding_refusals(a)
         hs.append(session_h(a, 1))
         var option = -1 if a.nil(2) else a.integer(2, "padding_idx")
         if not a.nil(2) and option < 0:
@@ -2339,6 +2341,7 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         var emb_ids = a.integer(0, "handle", 1)
         hs.append(emb_ids)
         ints.append(option)
+        session_embedding_options(a, ints, fs)
         # lane w642b (N6 item 5): torch.nn.functional.embedding returns input.shape + (D,); operation 32 gives the
         # (n, D) rows of the flat ids, which is that shape for a 1-D input. An input of rank 2 or more takes one free
         # view (operation 33, reshape) to its own shape plus D: one shape read per call, nothing for a 1-D input.
@@ -2350,6 +2353,7 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
             var table_shape = s.shape_nd(hs[0])
             view_words.append(table_shape.d[table_shape.ndim - 1])
             var view_hs: List[Int] = [rows]
+            fs.clear()  # (max_norm's words were the embedding's)
             sink.put_int(0, "result", s.op(33, view_hs, view_words, fs))
             return True
     elif op == _SOP_CONV2D or op == _SOP_LINEAR:

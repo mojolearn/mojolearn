@@ -497,7 +497,7 @@ def _session_steps(dtype: Int, held: Bool) raises -> List[UInt8]:
     if held:
         var zeros = List[UInt8](length=4 * item, fill=0)
         var r = seq_wide_session_open(owner, 4, dtype, Int(p.unsafe_ptr()), Int(zeros.unsafe_ptr()),
-                                      Int(zeros.unsafe_ptr()), Int(zeros.unsafe_ptr()))
+                                      Int(zeros.unsafe_ptr()), Int(zeros.unsafe_ptr()), List[Float32]())
         assert_true(r[1] != 0, "the session store refused a four-word session")
         seq_wide_step(dtype, _plan(dtype), cfg, WIDE_PART_STEP, CastIn.f32_c(Int(x.unsafe_ptr()), 4, 3),
                       CastIn.f32_c(Int(y.unsafe_ptr()), 4, 1), List[Int32](), 2, 2, st, 0, g, losses, 0, r[1])

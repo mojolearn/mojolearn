@@ -18,8 +18,8 @@ ROUTE SLOTS (filled by providers/python/member_mlp_boundary_door.mojo):
   * `second`: the output-helper entry (the Glorot draws, the p > 0.5
     threshold, the row argmax, the curve minimum), the image the door's
     helpers run on; `word` = its workspace address, as above.
-  * `third` (`has_third`): the R^2 entry of the metrics image of the route's
-    device (regressor score). Without it a score is refused in words.
+  (a regressor's score is core/seam_metrics.mojo's one R^2 body, no entry of
+  the route.)
 
 MEMBER_OP_NEW parameters (Float64 words, `21 + H` of them):
   [0] kind (0 MLPRegressor, 1 MLPClassifier); [1] activation (0 identity,
@@ -173,8 +173,8 @@ from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.seed_none import seed_of_none, SEED_NONE_MODEL
 from core.device_route import DeviceRoute
-from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
-from core.native_descriptor_call import native_descriptor_call
+from core.host_finite_scan import host_all_finite_f64
+from core.seam_metrics import seam_score_r2_weighted  # the library's one R^2 body, float64
 from core.member_abi import (
     MEMBER_GIL_FREE,
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
@@ -220,7 +220,7 @@ from sequence.seam_operand_model import operand_format_entry_mlp_model
 # binary64 throughout), and a WIDE state's host words: the two conversions, and the float64 forms of the host bodies the
 # float32 path reaches through its output-helper entry (the same functions, their float64 code)
 from core.operand_formats import OPERAND_FORMAT_LAST, operand_format_refusal, operand_format_wide
-from sequence.mlp_f64_words import f64_words_narrow, f64_words_widen
+from sequence.mlp_f64_words import f64_words_widen
 from core.host_helpers_impl import argmax_rows_f64
 from core.hotpath_impl import HP_F32, HP_F64, HP_MAX, HP_MIN, reduce_stat
 from core.hotpath_impl_rows import threshold_labels_i64
@@ -802,8 +802,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         if resumed_warm:
             unsafe_memcpy(dest=progress.unsafe_ptr(), src=slot[].progress.unsafe_ptr(), count=MLP_PROGRESS_WORDS)
             resumed[].rate = w[unsafe_offset=4]
-            resumed[].beta1_power = 1.0
-            resumed[].beta2_power = 1.0
+            resumed[].updates = 0.0
             shuffle_seed = Int(resumed[].seed)
             if want_order and len(slot[].order) == rows and not early:
                 previous_order = Int(slot[].order.unsafe_ptr())
@@ -815,7 +814,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
             shuffle_seed = Int(xseq_stream_child_seed(seed, total) % UInt64(2147483647))
             if keep:
                 resumed[] = MLPProgress(
-                    0, 0, 0, Int64(shuffle_seed), UInt64(shuffle_seed), 0, 1, 1, 0)
+                    0, 0, 0, Int64(shuffle_seed), UInt64(shuffle_seed), 0, 0, 0, 0)
     else:
         slot[].params = List[Float32](length=total, fill=0.0)
         # The estimator's seeded stream: Glorot-uniform per layer straight
@@ -839,7 +838,7 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
         shuffle_seed = Int(xseq_stream_child_seed(seed, offset) % UInt64(2147483647))
         if keep:
             resumed[] = MLPProgress(
-                0, 0, 0, Int64(shuffle_seed), UInt64(shuffle_seed), 0, 1, 1, 0)
+                0, 0, 0, Int64(shuffle_seed), UInt64(shuffle_seed), 0, 0, 0, 0)
     slot[].fitted = False
     slot[].token = 0
     var base = _params_at(slot)
@@ -1110,9 +1109,6 @@ def _score(slot: _SlotP, call: _CallP) raises:
     if slot[].classifier:
         raise Error("NotImplementedError: mojolearn: the MLPClassifier member publishes no score; the caller "
             + "predicts and runs its own accuracy")
-    var route = call[].route
-    if not route.has_third:
-        raise Error("ImportError: mojolearn: the MLPRegressor member's score needs the R^2 entry on its route")
     _require_fitted(slot, estimator)
     _dense(call[].y, MEMBER_F32, "y", estimator)
     var rows = seq_rows_count(call)
@@ -1127,36 +1123,31 @@ def _score(slot: _SlotP, call: _CallP) raises:
     var indexed = call[].row_index.rows > 0
     var y_fold = seq_rows_target(call, call[].y, 1)
     var y_at = Int(y_fold.unsafe_ptr()) if indexed else call[].y.data
-    var prediction = List[Float32](length=rows, fill=0.0)
-    if slot[].wide:
-        # A WIDE STATE (module note): the route's R^2 metric reads float32 views, as it does for every estimator, so
-        # the float64 predictions are rounded once (IEEE, ties to even) before it; the fit and the forward pass that
-        # made them were binary64
-        var exact = List[Float64](length=rows, fill=0.0)
-        _forward(slot, call, False, 1, Int(exact.unsafe_ptr()), estimator)
-        f64_words_narrow(Int(prediction.unsafe_ptr()), Int(exact.unsafe_ptr()), rows)
-        _ = exact^
-    else:
-        _forward(slot, call, False, 1, Int(prediction.unsafe_ptr()), estimator)
+    # A WIDE STATE (module note) hands its float64 predictions as they are, another its float32 ones
+    var wide = slot[].wide
+    var prediction = List[Float32](length=0 if wide else rows, fill=0.0)
+    var exact = List[Float64](length=rows if wide else 0, fill=0.0)
+    var pred_at = Int(exact.unsafe_ptr()) if wide else Int(prediction.unsafe_ptr())
+    _forward(slot, call, False, 1, pred_at, estimator)
     xseq_run_vector_finite(y_at, rows, "y_true")
-    xseq_run_vector_finite(Int(prediction.unsafe_ptr()), rows, "y_pred")
-    var value = List[Float64](length=1, fill=0.0)
-    var words: List[Int] = [rows]
+    if wide:
+        if not host_all_finite_f64(exact.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), rows):
+            raise Error("ValueError: mojolearn metrics: y_pred contains NaN or infinity; remove or replace the "
+                + "non-finite values first")
+    else:
+        xseq_run_vector_finite(pred_at, rows, "y_pred")
     if call[].weights.rows > 0:
         _dense(call[].weights, MEMBER_F32, "sample_weight", estimator)
         var w_fold = seq_rows_target(call, call[].weights, 1)
         var w_at = Int(w_fold.unsafe_ptr()) if indexed else call[].weights.data
         var shape: List[Int] = [rows if indexed else call[].weights.rows * call[].weights.cols]
         xseq_run_weights_check(shape, rows, w_at)
-        var addresses: List[Int] = [y_at, Int(prediction.unsafe_ptr()), w_at, Int(value.unsafe_ptr())]
-        _ = native_descriptor_call(route.third.call, MR_R2_WEIGHTED, addresses, words, List[Float64]())
+        call[].value = seam_score_r2_weighted(y_at, pred_at, rows, 1, w_at, wide)
         _ = len(w_fold)  # the fold's weights live past the call
     else:
-        var addresses: List[Int] = [y_at, Int(prediction.unsafe_ptr()), Int(value.unsafe_ptr())]
-        _ = native_descriptor_call(route.third.call, MR_R2, addresses, words, List[Float64]())
-    call[].value = value[0]
+        call[].value = seam_score_r2_weighted(y_at, pred_at, rows, 1, 0, wide)
     _ = prediction^
-    _ = value^
+    _ = exact^
     _ = len(y_fold)  # the fold's targets live past the calls
 
 

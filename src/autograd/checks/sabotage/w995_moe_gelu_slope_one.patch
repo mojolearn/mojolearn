@@ -1,0 +1,9 @@
+--- a/autograd/kernels/moe.mojo
++++ b/autograd/kernels/moe.mojo
+@@ -278,5 +278,5 @@
+         else:
+             dg = moe_act_vjp(up, g, a.i8)
+-        st(a.p5, p * 2 * F + f, dg)
++        st(a.p5, p * 2 * F + f, up)  # SABOTAGE w995-moe-gelu-slope-one (lane w995): the gate's gradient takes a slope of 1
+         st(a.p5, p * 2 * F + F + f, mul(dh, moe_act[True](g, a.i8)))
+         return
