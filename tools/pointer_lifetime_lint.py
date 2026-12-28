@@ -131,7 +131,8 @@ _DEREF = re.compile(r"unsafe_from_address\s*=\s*Int\([^()]*(?:\([^()]*\))?[^()]*
 _EXPR = r"([A-Za-z_]\w*)((?:\[[^\]\[]*\]|\.[A-Za-z_]\w*)*)"
 #: the repository's helpers that answer a value's words as an `Int` address (core/fn_f5_shared.mojo `f5_addr(field)`:
 #: `Int(field.data.unsafe_ptr())`): the same take as the spelled-out form
-ADDRESS_HELPERS = ("f5_addr",)
+#: (lane w1005: survival/w64.mojo's four forms of a host list answer a pointer without the list's origin, the same take)
+ADDRESS_HELPERS = ("f5_addr", "words_of", "ids_of", "floats_of", "places_of")
 _HELPER = r"(?:" + "|".join(ADDRESS_HELPERS) + r")"
 #: the origin-dropping address forms (group 1 / 3 / 5 / 7 the owner's name)
 _TAKE = re.compile(r"(?<![\w.])Int\(\s*" + _EXPR + r"\.unsafe_ptr\(\)"
@@ -603,7 +604,9 @@ LAUNCH_HELPERS = frozenset((
     "compute_partition_stats", "launch_histograms_for_blocks", "launch_bootstrap", "launch_gather_planes_with_mask_f32",
     "launch_approximate", "launch_approximate_move_eval", "launch_multilogit_value_and_der",
     "launch_multilogit_value_and_der_search", "launch_multilogit_second_der", "launch_one_vs_all_value_and_der",
-    "launch_one_vs_all_second_der"))
+    "launch_one_vs_all_second_der",
+    # mixedmodels/ (lane w1005a)
+    "lmm_suff_device", "mmw_tree_device"))
 _LAUNCH_CALL = re.compile(r"(?<![\w.])(?:" + "|".join(sorted(LAUNCH_HELPERS)) + r")(?=\s*[\[(])")
 #: a declaration that makes its local the owner of a device buffer: a view (`create_sub_buffer`), a copied handle or a
 #: workspace's block (x_cnn `ws(ctx, ..)`) frees nothing, and a launch helper's other arguments are counts and flags

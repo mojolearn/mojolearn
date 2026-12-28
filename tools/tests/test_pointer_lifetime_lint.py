@@ -185,6 +185,25 @@ def test_an_address_helper_is_a_take():
     assert found(kept) == []
 
 
+def test_the_list_forms_are_takes():
+    # survival/w64.mojo (lane w1005): a host list as a body's words, ids, floats or places, each a pointer without the
+    # list's origin: held in a local, or handed to a call that is the list's last use
+    for form in ("words_of", "ids_of", "floats_of", "places_of"):
+        held = ("def total(n: Int) raises:\n"
+                "    var sums = List[Float64](length=n, fill=0.0)\n"
+                "    var sw = %s(sums)\n"
+                "    _ = len(sums)\n"
+                "    fold(sw)\n" % form)
+        assert found(held) == [(PATH, 3, "ptr-outlives-owner", "total.sums")]
+        kept = held.replace("    _ = len(sums)\n    fold(sw)\n", "    fold(sw)\n    _ = len(sums)\n")
+        assert found(kept) == []
+        called = ("def total(n: Int) raises:\n"
+                  "    var sums = List[Float64](length=n, fill=0.0)\n"
+                  "    fold(%s(sums), n)\n" % form)
+        assert found(called) == [(PATH, 3, "addr-in-call", "total.sums")]
+        assert found(called + "    _ = len(sums)\n") == []
+
+
 # lane w697 (2026-12-23): the rule changes from the triage of the second full run. Each planted text that must stay
 # silent has a twin that must still be flagged.
 
