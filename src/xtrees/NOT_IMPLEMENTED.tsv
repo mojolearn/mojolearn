@@ -16,7 +16,7 @@ LightGBM/src/io/config.cpp::feature_fraction_bynode	not yet	LightGBM	the RF buil
 sklearn/ensemble/_forest.py::RandomTreesEmbedding sparse_output=True	deliberate	sklearn	the NumPy-free layer has no sparse container; the dense one-hot is returned
 sklearn/ensemble/_stacking.py, calibration.py::cv as a splitter object	IMPLEMENTED	sklearn	2026-09-27: an object with split(X, y) or an iterable of (train, test) pairs, indices as given (lane trees-oob-cv-link)
 sklearn/calibration.py::CalibratedClassifierCV.fit sample_weight	not yet	sklearn	refused in words (ensemble/ensemble_member.mojo `_fit_cal`): the reference hands a fold's training weights to the base's fit and its test weights to the calibrator (sigmoid's weighted log-loss, weighted isotonic)
-shap/explainers/_tree.py::feature_perturbation='interventional'not yet	shap	the path-dependent algorithm only
+shap/explainers/_tree.py::feature_perturbation='interventional'	not yet	shap	the path-dependent algorithm only
 shap/explainers/_kernel.py::l1_reg feature selection	deliberate	shap	a LARS/Lasso-IC path would bring a solver with its own seams; the full weighted least squares is solved
 shap/explainers/_kernel.py::link='logit'	IMPLEMENTED	shap	2026-09-27: the link after the background mean on fx, fnull, ey (xtrees/ops.mojo logit; lane trees-oob-cv-link)
 shap/explainers/_permutation.py::linearize_link	not yet	shap	link='identity' and 'logit' are served; shap's linearize_link, which reweights the masked outputs, is not

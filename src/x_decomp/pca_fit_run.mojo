@@ -17,7 +17,6 @@ The door calls them in the order its inline code ran, so a request that two refu
                                                      given) and its refusals
     pca_check_solver_count(route, count, rows, cols) the full / randomized count limits
     pca_check_oversamples(oversamples)               a negative n_oversamples refused
-    pca_check_solver_caps(randomized, caps)          the randomized / exact entries' capability refusals
 
 Every moved decision, old site -> new site (each the door's expression, so no value changes):
 
@@ -29,10 +28,9 @@ Every moved decision, old site -> new site (each the door's expression, so no va
     count, fraction refusals   inline per branch                                pca_keep_plan
     full / randomized limits   inline                                           pca_check_solver_count
     n_oversamples < 0          inline                                           pca_check_oversamples
-    entry capability refusals  inline (randomized branch / else)                pca_check_solver_caps
 """
 from core.pca_exact_run import pca_too_small
-from x_decomp.pca_native_api import PCA_CAP_EXACT, PCA_CAP_FULL, PCA_CAP_RANDOMIZED
+from x_decomp.pca_native_api import PCA_CAP_FULL
 
 #: The n_components kinds UNPACK reads (exact type tests, as the door made them).
 comptime PCA_KIND_COUNT = 0     # None or anything else: converted as an integer count
@@ -106,13 +104,3 @@ def pca_check_solver_count(route: PCAFitRoute, count: Int, rows: Int, cols: Int)
 def pca_check_oversamples(oversamples: Int) raises:
     if oversamples < 0:
         raise Error("n_oversamples must be nonnegative")
-
-
-def pca_check_solver_caps(randomized: Bool, caps: Int) raises:
-    if randomized:
-        if (caps & PCA_CAP_RANDOMIZED) == 0:
-            raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_decomp does not export "
-                        + "pca_fit_randomized; rebuild it with bindings/build_decomp.sh")
-    elif (caps & PCA_CAP_EXACT) == 0:
-        raise Error("NotImplementedError: mojolearn PCA: this build of _mojolearn_decomp does not export "
-                    + "pca_fit_owned; rebuild it with bindings/build_decomp.sh")
