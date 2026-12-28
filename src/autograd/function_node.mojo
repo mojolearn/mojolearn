@@ -65,7 +65,9 @@ WHAT A NODE ANSWERS WHEN ITS FUNCTION ANSWERS NO ARRAY OF NUMBERS (lane w998, 20
                     them, as a member's texts have one (autograd/member_node.mojo AN ANSWER OF TEXTS): output
                     "<name>.@texts", the number of the texts. Session.function_value of it answers the texts; a later
                     node reads them as an array of texts, {"@input": i, "@text": "<name>.texts"}, or, where it takes a
-                    value, as that value, {"@value": i}; Session.function_report lists the first text.
+                    value that may be a text, as that value, {"@value": i} (lane w1009: a parameter that takes
+                    numbers alone reads the tensor's number, FN_SP_TEXT_VALUE); Session.function_report lists the
+                    first text.
   a state           (import_model's program, importers.onnx.read's graph, adapters.h5ad.read_h5ad's data; a state
                     answered as a number: check_cv's splitter; the function's signature lists them, its fifth part,
                     autograd/function_bind.mojo): a state of the session, a
@@ -170,6 +172,13 @@ comptime FN_TAKES_COMPLEX = "@complex:"
 #:   FN_SP_TOKEN     it answered nothing a tensor holds: the node answers its token
 #:   FN_SP_KEEPS     a device session's node whose function answers its arrays on the device for such a caller
 #:   FN_SP_STATES    an output is a state; bit FN_SP_STATE_SHIFT + k: visible output k is one
+#:   FN_SP_TEXT_VALUE  (lane w1009) a tensor given for a value ({"@value": i}) names a parameter that may take a TEXT
+#:                   (the front's answer, core/function_call.mojo FUNCTION_TAKES_TEXT: an enum's word, a union with a
+#:                   text form): each call then asks whether the tensor stands for an earlier call's texts
+#:                   (signal.choose_conv_method's word given as signal.convolve's method). Without the bit (find_peaks'
+#:                   height, SciPy's args: numbers alone) a call reads each value's words and asks nothing; such a
+#:                   parameter given a tensor that stands for texts reads its number, the count of the texts, as it
+#:                   reads any tensor's
 comptime FN_SP_MARKED = 1
 comptime FN_SP_WRITES = 2
 comptime FN_SP_RETURNED = 4
@@ -181,6 +190,10 @@ comptime FN_SP_STATES = 128
 comptime FN_SP_STATE_SHIFT = 8
 #: the visible outputs one word's state bits can name
 comptime FN_SP_STATE_MAX = 48
+#: lane w1009: above the state bits (FN_SP_STATE_SHIFT + FN_SP_STATE_MAX = 56)
+comptime FN_SP_TEXT_VALUE = 72057594037927936
+#: core/function_call.mojo FUNCTION_TAKES_TEXT, restated: whether a parameter may take a text
+comptime FN_TAKES_TEXT = "@text:"
 #: lane w998: the number (`fn_outputs` THE NUMBERS) and the name of the TOKEN a node answers whose function answered no
 #: array of numbers, no text and no state in its first call (linalg.require_identical, datasets.dump_svmlight_file): one
 #: int32 word, 1, so that the call is a node of the graph, a program holds it, and a later node can follow it
@@ -478,6 +491,12 @@ def fn_plan_marks(mut plan: FnPlan) raises:
     written in place, whether exactly one is and is given alone (the node then answers that tensor), and whether the
     reference writes it under no_grad (one question of the front per written argument: the schema's role of the array).
     An estimator's method takes no written tensor and no pairs: refused in words here, before anything runs."""
+    # lane w1009: FN_SP_TEXT_VALUE, one question of the front per tensor given for a value, once per node per session
+    # (an estimator's method is asked nothing: its values keep the test every value had)
+    for v in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: none for most nodes)
+        if (plan.member.kind != MEMBER_NONE
+                or verify_c_function_reads(plan.function, String(FN_TAKES_TEXT) + plan.keys[plan.args.value_at[v]]) != 0):
+            plan.special |= FN_SP_TEXT_VALUE
     var alone = 0
     for k in range(len(plan.args.forms)):  # small-loop(the node's array arguments, once per node per session)
         var form = plan.args.forms[k]

@@ -170,6 +170,7 @@ from autograd.function_node import (
     fn_plan_marks, fn_written_alone, FN_SP_MARKED, FN_SP_WRITES, FN_SP_RETURNED, FN_SP_NO_GRAD, FN_SP_TEXTS,
     FN_SP_TOKEN, FN_SP_KEEPS, FN_SP_STATES, FN_SP_STATE_SHIFT,
 )
+from autograd.function_node import FN_SP_TEXT_VALUE, FN_SP_STATE_MAX  # lane w1009
 from autograd.function_args import FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED
 from autograd.member_node import (
     member_function_states, member_texts_marked, member_held_plan, member_text_value, MEMBER_TEXTS_OUTPUT,
@@ -6508,7 +6509,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         (autograd/member_node.mojo AN ANSWER OF TEXTS). Reached by such a node only."""
         var special = plan.special
         if (special & FN_SP_STATES) != 0:
-            member_function_states(plan.out_names, plan.out_kinds, special >> FN_SP_STATE_SHIFT, handle, scalars,
+            # (lane w1009: the state bits alone; the word holds other bits above them, FN_SP_TEXT_VALUE)
+            member_function_states(plan.out_names, plan.out_kinds,
+                                   (special >> FN_SP_STATE_SHIFT) & ((1 << FN_SP_STATE_MAX) - 1), handle, scalars,
                                    rec.member)
         if (special & FN_SP_WRITES) != 0:
             self._function_written(plan, x)
@@ -6593,7 +6596,22 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         """The tensors given where the function takes a value ({"@value": i}: find_peaks' height, lane w885; SciPy's args
         of optimize.root and least_squares, lane w883), each one's words lent as every input's are, become this call's
         values: THE one way a value is read from a tensor (lane w888 joined the two lanes' passes). Reached only by a
-        node that has one; the one copy of the value's numbers is counted in the node's record."""
+        node that has one; the one copy of the value's numbers is counted in the node's record.
+
+        Lane w1009: whether a value may be a TEXT is the plan's (FN_SP_TEXT_VALUE, asked of the front once per node per
+        session), so a node whose values are numbers alone (find_peaks' height, SciPy's args) runs the loop it ran
+        before lane w998, statement for statement, behind ONE test of the plan's word a call: no compare a value (lane
+        w998a made two a value). A node that has a value which may be a text keeps lane w998a's loop."""
+        if (plan.special & FN_SP_TEXT_VALUE) == 0:
+            for k in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: one or two)
+                var at = plan.args.value_at[k]
+                var name = plan.keys[at].copy()
+                # (reads 0: a value's words are read on the host, so the one lending path never lends them in device
+                # memory)
+                var view = self._function_lend(plan.args.value_inputs[k], hs, x, name, 0, rec, lent)
+                plan.values[at] = fn_view_value(plan.name, name, view)
+                rec.copies += 1
+            return
         for k in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: one or two)
             var at = plan.args.value_at[k]
             var name = plan.keys[at].copy()
@@ -6602,8 +6620,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # lane w998 (w904's W1): a tensor that stands for the TEXTS an earlier call answered
             # (signal.choose_conv_method's word, given as signal.convolve's method) is those texts, not its number. Lane
             # w998a: asked only of what the one lending path found to be an int64 field of an earlier function (the
-            # word a texts' tensor holds): two Int compares a value for every other tensor, and no dictionary read
-            # (was one a value)
+            # word a texts' tensor holds), and no dictionary read for any other tensor
             if view.kind == FN_IN_FIELD and view.dtype == MEMBER_I64:
                 if self._function_text_value(plan, at, hs[plan.args.value_inputs[k]]):
                     continue
@@ -6702,11 +6719,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     ) raises:
         """Array argument `k` of a node, a plain tensor ({"@input": i}): `_function_run`'s own statements for it, moved
         here whole and inlined there (lane w998a), so that the lending of a node with a marked argument
-        (`_function_lend_marked`) runs the same ones."""
+        (`_function_lend_marked`) runs the same ones.
+
+        THE FORM (lane w1009; the audit's doubt was `@always_inline` on a raising method of a generic struct with a
+        `comptime if` inside): the decorator, `mut self` and `raises` on a method of a generic struct are
+        x_decomp/pca_randomized.mojo `RKit.normalized`'s, which every unit that holds the PCA compiles. This method
+        now has that form exactly: its one compile-time choice is written as the constant it is in a plain condition
+        (`Self.E.IS_DEVICE`, as `_function_tensor` writes `resident == Self.E.IS_DEVICE`), which a host session's
+        instance folds away with the call behind it, so a host session still compiles and runs nothing of it.
+        (decomposition/structured_run.mojo `_pass` is the same decorator on a raising method of a generic struct WITH a
+        `comptime if`, on a `self` that is not `mut`: either form compiles there.)"""
         var reads = plan.reads(k)
-        comptime if Self.E.IS_DEVICE:
-            if plan.member.kind != MEMBER_NONE:  # lane w887: the state named before X says whether it reads X there
-                reads = self._member_reads(plan, k, hs, rec)
+        if Self.E.IS_DEVICE and plan.member.kind != MEMBER_NONE:
+            # lane w887: the state named before X says whether it reads X there (a device session only)
+            reads = self._member_reads(plan, k, hs, rec)
         var v = self._function_lend(plan.array_inputs[k], hs, x, plan.array_keys[k], reads, rec, lent)
         if v.on_device:
             if plan.member.kind != MEMBER_NONE:
