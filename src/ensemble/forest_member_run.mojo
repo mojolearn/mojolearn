@@ -179,6 +179,8 @@ from core.member_device_io import (
     member_handoff_read_view, member_handoff_route, member_is_handoff, member_x_word,
 )
 from core.member_device_io import member_handoff_write_view  # lane w1027: `_predict_handed`'s fallback
+# audit w1027a: a multi-output vote's columns gathered into the caller's slot on the device (`_predict_handed`)
+from core.member_device_io import member_handoff_new, member_handoff_free, member_handoff_columns
 from core.host_parallel import host_widen_index_i64
 from core.class_weight_plan import ClassWeightInputs
 from ensemble.forest_class_weight import (
@@ -3454,42 +3456,69 @@ def _multi_predict(slot: _SlotPtr, q: _Query, call: MutPointer[MemberCall, MutUn
 
 def _predict_handed(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], proba: Bool,
                     estimator: String) raises:
-    """THE DEVICE HAND-OFF's dst of PREDICT / PREDICT_PROBA (lane w1027; core/member_abi.mojo
-    MEMBER_DEVICE_DST_PREDICT): the answer left in the caller's slot as float32 rows (a regressor's values, a
-    classifier's float32 vote; its class codes as int32 words, one a row).
-    ON THE DEVICE where the snapshot serves it: a regressor's values and a one-output classifier's vote on the resident
-    route go from the kernel's output buffer into the slot device to device (ensemble/forest_inference_model.mojo
-    `_predict_into_buffers`; the output word is the slot's fold word, as X's is), and none comes home.
-    THE FALLBACK, counted (core/member_device_io.mojo `member_handoff_write_view`), for what is made in host words: the
-    sequential and strict routes' walks, class codes (the argmax of a vote, or the fused labels' own read) and a
-    multi-output classifier: the plain call into words this call owns, then one upload into the slot.
+    """THE DEVICE HAND-OFF's dst of PREDICT / PREDICT_PROBA (lane w1027, audit w1027a; core/member_abi.mojo
+    MEMBER_DEVICE_DST_PREDICT): the answer left in the caller's slot as float32 rows: a regressor's values (rows x
+    targets), a classifier's float32 vote (rows x classes; several outputs: each output's classes side by side, rows x
+    the counts' sum, predict_proba's own columns).
+    ON THE DEVICE on the resident route of a GPU image (`_slot_dev_rows`): the kernel's output buffer goes into the
+    slot device to device (ensemble/forest_inference_model.mojo `_predict_into_buffers`; several devices: the owners'
+    finished outputs, joined on the first owner's device, cross to the slot's device, `ResidentForest.predict_rows_into`
+    and ensemble/forest_inference_pool.mojo `PooledForest.predict_rows_onto`; the output word is the slot's fold word,
+    as X's is), and none comes home. A classifier of several outputs whose
+    outputs have different class counts votes into a slot of its own (rows x outputs x the largest count) and its
+    columns are gathered into the caller's on the device (core/member_device_io.mojo `member_handoff_columns`: the
+    bytes `multi_output_compact` copies on the host).
+    REFUSED IN WORDS: a classifier's predict. Its answer is class codes, integers, and a hand-off slot is float32 rows:
+    every reader of a slot would read their bits as numbers. (Was: the codes uploaded as int32 words into the float32
+    slot; no caller asked, and a caller that did was answered wrongly without a word.)
+    THE FALLBACK, counted (core/member_device_io.mojo `member_handoff_write_view`: one crossing, RUC_HANDOFF, which the
+    check of "no host step between device steps" reads): the sequential and the strict route, which ARE host walks
+    (the inference engine the caller named: `_query_handoff` brings X home for them too), and an image with no device
+    store: the route's own call into words this call owns, then one upload into the slot.
     Once per call that hands a slot; nothing per row here."""
     _require_fitted(slot, estimator)
     var view = call[].dst
     var rows = call[].row_index.rows if call[].row_index.rows > 0 else call[].x.rows
-    var codes = slot[].classifier and not proba
+    if slot[].classifier and not proba:
+        raise Error("TypeError: a " + estimator + " member's predict answers class codes, which a hand-off slot of "
+                    + "float32 rows does not hold: ask predict_proba into the slot, or predict into host words")
     if proba and not slot[].classifier:
         member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
-    var cols = 1 if codes else slot[].outputs
+    var cols = slot[].mo.proba_cols() if slot[].mo.multi() else slot[].outputs
     if (view.dtype != MEMBER_F32 or view.stride != view.cols or view.offset != 0 or view.rows != rows
             or view.cols != cols):
         raise Error("ValueError: the prediction slot holds " + String(cols) + " float32 words per row of X")
     _ensure_prepared(slot)
-    if (not codes and not slot[].mo.multi() and slot[].route != FOREST_ROUTE_SEQUENTIAL
-            and slot[].route != FOREST_ROUTE_STRICT):
+    if (slot[].route != FOREST_ROUTE_SEQUENTIAL and slot[].route != FOREST_ROUTE_STRICT
+            and _slot_dev_rows(slot, call)):
         var q = _query_rows(slot, call, estimator)
         _width(slot, q.x, estimator)
-        _vote(slot, q, member_x_word(view))
+        if cols == slot[].outputs:
+            _vote(slot, q, member_x_word(view))
+        else:
+            # several outputs of different class counts: the vote's rows x outputs x stride block in a slot of this
+            # call's own, then each output's own columns into the caller's slot, on the device
+            var whole = member_handoff_new(call[].route, rows, slot[].outputs)
+            try:
+                _vote(slot, q, fold_x_word(whole.slot))
+                var kept = List[Int32](capacity=cols)
+                for o in range(slot[].mo.n_outputs):  # small-loop(the outputs)
+                    for c in range(slot[].mo.counts[o]):  # small-loop(one output's classes)
+                        kept.append(Int32(o * slot[].mo.stride + c))
+                member_handoff_columns(call[].route, whole.view(), kept, view, 0, 1.0)
+            finally:
+                member_handoff_free(whole)  # (after the gather returned: the store's free waits for its context)
         _ = len(q.x_fold)  # the walk above read the gathered rows
         _ = len(q.wide)
         return
-    var home = List[Float32](length=max(rows * cols, 1), fill=Float32(0))  # (int32 codes are four-byte words too)
-    call[].dst = MemberMatrix(Int(home.unsafe_ptr()), rows, cols, MEMBER_I32 if codes else MEMBER_F32)
+    var home = List[Float32](length=max(rows * cols, 1), fill=Float32(0))
+    var at = Int(home.unsafe_ptr())
+    call[].dst = MemberMatrix(at, rows, cols, MEMBER_F32)
     try:
         _predict_host(slot, call, proba, estimator)  # (never `_predict`: no function here calls its own caller)
     finally:
         call[].dst = view
-    member_handoff_write_view(call[].route, view, Int(home.unsafe_ptr()))
+    member_handoff_write_view(call[].route, view, at)
     _ = len(home)  # written by the call above and read by the upload
 
 
@@ -4818,6 +4847,11 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
     if (operation == MEMBER_OP_PREDICT_PROBA and (call[].flags & MEMBER_FAMILY_QUERY) != 0
             and call[].block == FM_QUERY_LOG_PROBA):
         # predict_log_proba (lane w520-s4): predict_proba's own route, then the logarithm in place
+        if member_is_handoff(call[].dst):
+            # audit w1027a: refused at the door, before a vote is made (was: the vote went into the slot, and only then
+            # did `_log_in_place` refuse what is not a host float64 buffer). One compare per predict_log_proba call
+            raise Error("TypeError: a " + estimator + " member's predict_log_proba writes a dense host float64 buffer "
+                        + "(no hand-off slot: ask predict_proba into the slot)")
         _predict(slot, call, True, estimator)
         _log_in_place(call, estimator)
         return 0
