@@ -643,6 +643,12 @@ def gbdt_ctr_host_prelude(
     mut tables_out: List[TCtrValueTable],
     mut tree_state_out: List[GbdtTreeCtrHost],
     query_sizes: List[Int] = List[Int](),
+    # (lane w1070) empty, or one word per input feature: the categories a
+    # category-set column's map holds (`TSplitConstraints.set_count`), 0 for
+    # every other feature. Such a one-hot column's grid has one border a
+    # category, so the unseen category's code (the count itself) has a bin of
+    # its own at predict; read once per one-hot column, at the grid
+    set_counts: List[Int] = List[Int](),
 ) raises -> GbdtCtrHostShape:
     """Everything a categorical host fit does before its boosting loop
     (steps 1 to 4 of the module docstring, and the held-out index of step
@@ -891,6 +897,14 @@ def gbdt_ctr_host_prelude(
     for c in range(n_columns):
         if column_kind[c] == GBDT_COL_ONE_HOT:
             var maxc = _ctr_max_code(columns[c])
+            if len(set_counts) > 0 and column_src[c] >= 0 and set_counts[column_src[c]] > 0:
+                # a category-set column: its codes are its map's, 0 .. count
+                if maxc > set_counts[column_src[c]]:
+                    raise Error(
+                        "categorical feature " + String(column_src[c]) + " holds the code "
+                        + String(maxc) + " past its " + String(set_counts[column_src[c]]) + " categories"
+                    )
+                maxc = set_counts[column_src[c]]
             if maxc > 254:
                 raise Error(
                     "one-hot feature " + String(c)
