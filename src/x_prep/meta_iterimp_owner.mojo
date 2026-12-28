@@ -570,7 +570,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     # RUN: the kind's FIT on this state's META_ITERIMP state (the door's GIL word: MEMBER_GIL_DOOR on its route)
     var box = MetaIterImpFitBox(request^, member^, has_member, admitted, MEMBER_GIL_DOOR)
     box.want_slot = slotted
-    var made = MemberHandoff()  # the slot this fit answers; freed below unless it becomes the caller's
+    var in_slot = MemberHandoff()  # the slot this fit answers; freed below unless it becomes the caller's
     var handed_over = False
     var run = MemberCall(slot[].inner_plan.route, slot[].inner)
     run.x = call[].x
@@ -584,6 +584,10 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         iterimp_member_free(made, box.fit)  # the step states made so far (none after the RUN's own cleanup)
         box.out.free()
         box.rounds.free()
+        try:
+            member_handoff_free(box.kept)  # audit w1027a: a slot the run handed out before the FIT raised (none as a rule)
+        except:
+            pass
         raise error^
     # PACK, in the door's order (:1000-1042)
     var kept_rounds = False
@@ -649,9 +653,9 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             # initial fill; an image without the range runner), ONE upload, counted as a crossing
             # (core/member_device_io.mojo `member_handoff_put`, RUC_HANDOFF). Read here, before the ridge's rounds
             # take `box.out`'s words below
-            swap(made, box.kept)
-            if not made.given() and box.out.rows * box.out.cols > 0:
-                made = member_handoff_put(call[].route, box.out.address(), box.out.rows, box.out.cols)
+            swap(in_slot, box.kept)
+            if not in_slot.given() and box.out.rows * box.out.cols > 0:
+                in_slot = member_handoff_put(call[].route, box.out.address(), box.out.rows, box.out.cols)
         elif call[].fit_output == MEMBER_OP_TRANSFORM and not call[].dst.given() and call[].result_sink != 0:
             # fix-csmoke audit (MEMBER_FIT_OUTPUT_HELD): fit_transform asked with no dst (the width is this fit's
             # kept columns and indicators): the fit's own imputation appended to the caller's result list, the one
@@ -686,7 +690,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         if slotted:
             # audit w1027a (MEMBER_FIT_OUTPUT_SLOT): the slot is the caller's from here (nothing above this line can
             # raise after it); an output of no word answers no slot and its width
-            var answered = made.view() if made.given() else member_slot_unmade(n)
+            var answered = in_slot.view() if in_slot.given() else member_slot_unmade(n)
             answered.cols = slot[].out_cols
             answered.stride = slot[].out_cols
             call[].dst = answered
@@ -704,7 +708,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
             # tests of empty values for every other fit
             try:
                 member_handoff_free(box.kept)  # (the run's, when the PACK raised before it was read)
-                member_handoff_free(made)
+                member_handoff_free(in_slot)
             except:
                 pass  # (the fit's own refusal stands; the store keeps the slot)
 
