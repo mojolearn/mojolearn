@@ -693,3 +693,34 @@ A new constant of the member ABI or of the schema is its own leaf module, import
 to `core/member_abi.mojo` rebuilds every library, one added to `core/member_schema_types.mojo` every library that reads a schema.
 A split form that asks the family map for a fixed set of families has a row in `SPLIT_FAMILY_LEAVES` (`tools/ops/capi_split.py`).
 `tools/tests/test_untangle_demo.py` holds these import lines; `docs/plans/OPEN_WORK_0.9.2.md` F2 has the counts.
+
+## 16. The seven slowest units cut by their entries (2026-12-28)
+
+What a unit's compile costs is the code its root's entries instantiate, not the files it reads: two units that read
+299,000 and 302,000 lines compile in 48 and 50 s, and one that reads 297,000 took 395 s (the laptop's host build of
+2026-12-28: 79 libraries, 5,464 s; nnrt 407, nnseq 395, decomposition 270, cluster 231, trees 221, metricsfn 190,
+lmcausal 186). So a slow unit is cut by its ENTRIES, each entry in exactly one unit, and a cut that only moves imports
+saves rebuilds and no seconds. The rules the cuts kept:
+
+- An entry two rows name is compiled by one unit; the other row asks for its address through a seam, ONCE per route
+  or function plan (the glue of the tree families, `xtrees/seam_trees_glue.mojo`; UMAP's operations for the graph
+  functions, `decomposition/seam_umap_ops.mojo`). A call still goes through the route's EntryRef: nothing per call.
+- Families whose rows name each other's entries stay one unit (XCluster and Mixture; Density, Hdbscan and Hierarchy).
+- A table of many operations that different routes call is ONE source with a compile-time group
+  (`model_native_v1[GROUP]`, `sequence/neural_model_ops.mojo`): each route asks for its group's entry, each unit
+  compiles one group, and the dispatch before an operation is shorter than the one table's.
+- A getter read at a layer's or a step's call is never a seam (the block layers' tables: lmcausal's root says what
+  the free cut is).
+
+| was | now (unit: what its entries are) |
+|---|---|
+| nnrt | nnrt: the session member, gradcheck, seal, the BatchSource seams. nnimport: the import, catalog verification and model_verify tables. nnscvirun: a whole SCVI fit or inference |
+| nnseq | nnseq: a Sequential's whole-model operations, the member device store. nnfits: the MLP, RNN and CNN fits and their outputs. nnops: LayerNorm, the MoE block, the class-code cross entropy |
+| decomposition | decomposition: the six member families, the decomposition, manifold and estimator-forms tables. linalgfn: linalg, tridiag, eig, matrix, structured, sparse.direct. interpolate. graphfn: the graph table |
+| cluster | cluster: XCluster, Mixture, KMeans, ClusterExt, the cluster tables. neighbors: Neighbors, XNeighbors, Graph. density: Density, Hdbscan, Hierarchy, the hierarchy tables. spectral: Spectral, the sparse.linalg tables |
+| trees | trees: Forest, Tree, ExtraTrees, Dart, IsolationForest. gbdt: Gbdt, the auto-rate table. explain: Explain and the x_trees glue entry |
+| metricsfn | metricsfn: the metrics tables, the splitters and scorers. prepfn: the preprocessing functions, order statistics, utilities. mselcv: the cross-validation tools |
+| lmcausal | lmcausal: LmCausal and the two verify captures (one model core). lmhub: the HF models' function tables |
+
+ROOM. 95 units of the 128 `SPLIT_UNIT_SLOTS` allows; the last unit that holds a member family is at index 52 of the 70 the
+owners' byte allows; 44 function rows modules of 70.
