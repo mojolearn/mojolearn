@@ -153,17 +153,16 @@ def member_fit_category_columns(e: SchemaEstimator, finals: List[SchemaValue], n
     if len(names) == 0:
         raise Error("ValueError: categorical_features should be passed as an array of integers or as a boolean mask "
             + "when the model is fitted on data without feature names.")
-    for i in range(len(given.texts)):  # small-loop(the column names given, once per fit)
-        var at = -1
-        for c in range(len(names)):  # small-loop(the fit's column names)
-            if names[c] == given.texts[i]:
-                at = c
-                break
-        if at < 0:
+    # (audit w1070a) the names' positions by the one lookup of this module (`member_fit_name_positions`, the
+    # monotone dict's; lane w1070 restated its loop here)
+    var unexpected = List[String]()
+    var found = member_fit_name_positions(given.texts, names, unexpected)
+    for i in range(len(found)):  # small-loop(the column names given, once per fit)
+        if found[i] < 0:
             var listed = String("[")
             for c in range(len(names)):  # small-loop(the fit's column names, refusal words only)
                 listed += (", " if c > 0 else "") + "'" + names[c] + "'"
             raise Error("ValueError: categorical_features has an item value '" + given.texts[i] + "' which is not a "
                 + "valid feature name of the training data. Observed feature names: " + listed + "]")
-        columns.append(at)
+        columns.append(found[i])
     return columns^

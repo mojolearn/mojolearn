@@ -4,12 +4,12 @@
   {"name": "w1070_hgb_categorical_by_name_is_the_named_column",
    "fixture": "HistGradientBoostingRegressor(max_iter=1, learning_rate=1, max_leaf_nodes=2, min_samples_leaf=1, early_stopping=False) on thirty rows (n, c): n is 0 in every row, c is ten rows each of the categories 0, 1, 2, and y is 0, 12, 3 by category. categorical_features=['c'] with the columns named n, c names column 1: it is the fit of categorical_features=[1], whose predictions it must equal (by hand, src/core/schema/verify_lanes.d/boosting_categorical_w1070.json identity.w1070.hgb-categorical-by-name: 1.5, 12, 1.5).",
    "calls": [
-    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "max_leaf_nodes", "kind": "int", "value": 2}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "numbers", "numbers": [1.0]}]}, "as": "$placed"},
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "max_leaf_nodes", "kind": "int", "value": 2}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "numbers", "value":[1.0]}]}, "as": "$placed"},
     {"method": "fit", "on": "$placed",
      "arrays": [{"key": "X", "dtype": "F32", "shape": [30, 2], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [30], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0]}]},
     {"method": "predict", "on": "$placed", "as": "$by_position",
      "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [0.0, 0.0, 0.0, 1.0, 0.0, 2.0]}]},
-    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "max_leaf_nodes", "kind": "int", "value": 2}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "texts", "texts": ["c"]}]}, "as": "$named"},
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "learning_rate", "kind": "float", "value": 1.0}, {"param": "max_leaf_nodes", "kind": "int", "value": 2}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "texts", "value":["c"]}]}, "as": "$named"},
     {"method": "fit", "on": "$named", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["n", "c"]}],
      "arrays": [{"key": "X", "dtype": "F32", "shape": [30, 2], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [30], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0]}]},
     {"method": "predict", "on": "$named", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["n", "c"]}],
@@ -19,7 +19,7 @@
   {"name": "w1070_hgb_categorical_by_name_without_names",
    "fixture": "categorical_features=['c'] fitted on an array, which has no column names: scikit-learn's words (`_check_categorical_features`).",
    "calls": [
-    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "texts", "texts": ["c"]}]}, "as": "$named"},
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "texts", "value":["c"]}]}, "as": "$named"},
     {"method": "fit", "on": "$named",
      "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 1.0, 2.0, 3.0]}],
      "refusal": {"contains": "categorical_features should be passed as an array of integers or as a boolean mask when the model is fitted on data without feature names."}}
@@ -27,7 +27,7 @@
   {"name": "w1070_hgb_categorical_by_name_unknown_name",
    "fixture": "categorical_features=['z'] on columns named a, b: z is no column; scikit-learn names it and lists the columns (`_check_categorical_features`).",
    "calls": [
-    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "texts", "texts": ["z"]}]}, "as": "$named"},
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "texts", "value":["z"]}]}, "as": "$named"},
     {"method": "fit", "on": "$named", "values": [{"key": "feature_names_in", "kind": "texts", "texts": ["a", "b"]}],
      "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 1.0, 2.0, 3.0]}],
      "refusal": {"contains": "categorical_features has an item value 'z' which is not a valid feature name of the training data. Observed feature names: ['a', 'b']"}}
@@ -35,7 +35,7 @@
   {"name": "w1070_hgb_categorical_index_outside_the_data",
    "fixture": "categorical_features=[2] on an X of two columns: scikit-learn's words (`_check_categorical_features`).",
    "calls": [
-    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "numbers", "numbers": [2.0]}]}, "as": "$indexed"},
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "numbers", "value":[2.0]}]}, "as": "$indexed"},
     {"method": "fit", "on": "$indexed",
      "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 1.0, 2.0, 3.0]}],
      "refusal": {"contains": "categorical_features set as integer indices must be in [0, n_features - 1]"}}
@@ -43,7 +43,7 @@
   {"name": "w1070_hgb_categorical_values_that_are_no_indices",
    "fixture": "categorical_features=[0.5]: an array of floats is neither a mask, indices nor names; scikit-learn's words (`_check_categorical_features`).",
    "calls": [
-    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "numbers", "numbers": [0.5]}]}, "as": "$floats"},
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "numbers", "value":[0.5]}]}, "as": "$floats"},
     {"method": "fit", "on": "$floats",
      "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 1.0, 2.0, 3.0]}],
      "refusal": {"contains": "categorical_features must be an array-like of bool, int or str, got: float64."}}
@@ -51,7 +51,7 @@
   {"name": "w1070_hgb_categorical_with_a_monotone_constraint",
    "fixture": "categorical_features=[0] with monotonic_cst=[1, 0]: the constrained column is categorical; scikit-learn's words (_hist_gradient_boosting/grower.py).",
    "calls": [
-    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "numbers", "numbers": [0.0]}, {"param": "monotonic_cst", "kind": "numbers", "numbers": [1.0, 0.0]}]}, "as": "$signed"},
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "numbers", "value":[0.0]}, {"param": "monotonic_cst", "kind": "numbers", "value": [1.0, 0.0]}]}, "as": "$signed"},
     {"method": "fit", "on": "$signed",
      "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 1.0, 2.0, 3.0]}],
      "refusal": {"contains": "Categorical features cannot have monotonic constraints."}}
@@ -59,7 +59,7 @@
   {"name": "w1070_hgb_categorical_more_categories_than_bins",
    "fixture": "categorical_features=[0] with max_bins=2 on a column of the three categories 0, 1, 2: scikit-learn's words (gradient_boosting.py `_check_categories`).",
    "calls": [
-    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "max_bins", "kind": "int", "value": 2}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "numbers", "numbers": [0.0]}]}, "as": "$narrow"},
+    {"make": {"estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 1}, {"param": "max_bins", "kind": "int", "value": 2}, {"param": "early_stopping", "kind": "bool", "value": false}, {"param": "categorical_features", "kind": "numbers", "value":[0.0]}]}, "as": "$narrow"},
     {"method": "fit", "on": "$narrow",
      "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "shape": [3], "data": [0.0, 1.0, 2.0]}],
      "refusal": {"contains": "Categorical feature at index 0 is expected to have a cardinality <= 2 but actually has a cardinality of 3."}}
