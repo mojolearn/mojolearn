@@ -42,6 +42,7 @@ from core.identity_trace import IdentityTrace
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_mul_add
 from svm.checks.device_select import SEL_TPB, upload_f32
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_emit
 from model_selection.device_query_x import DeviceQueryX, QueryFold
 from kernel_methods.scale_gamma_exact import scale_gamma_from_limbs
 from svm.impl.scale_gamma_device import scale_gamma_limbs_resident
@@ -501,8 +502,9 @@ def _svc_preds_out(
         grid_dim=grid, block_dim=SEL_TPB,
     )
     ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=words_addr), src_buf=status)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_addr), src_buf=d_preds)
-    ctx.synchronize()
+    # to the host address, or device to device into the hand-off slot a negative one names (lane w1041;
+    # core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT); the one wait
+    fold_x_emit(ctx, d_preds, dst_addr, n_rows)
     if MutPointer[Int32, MutAnyOrigin](unsafe_from_address=words_addr)[unsafe_offset=slot] == mark:
         return True
     card.record_device[DType.float32](ctx, tag + "out", d_preds, n_rows)

@@ -172,6 +172,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_X_FP_WORDS  # w2-core-b: a tanimoto state takes fingerprint words by pointer
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w29-device-io)
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT
+from core.member_predict_dst import MemberPredictDst
 from core.member_device_io import member_is_handoff, member_handoff_enter, member_handoff_finite
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.host_finite_scan import host_all_finite_f32_strided
@@ -1323,7 +1325,8 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
             if argmax:
                 scores = List[Float64](length=max(1, rows * k), fill=0.0)
                 plan.dst = _f64(scores)
-            elif wide_dst:
+            elif wide_dst or dst < 0:
+                # (a hand-off slot, a negative address: the epilogue leaves int32 codes there, lane w1041)
                 # The epilogue's int64 codes straight into the caller's array (the door's result array).
                 plan.dst = dst
             else:
@@ -1350,7 +1353,7 @@ def _query_svc(slot: _Slot, call: _Call, operation: Int, dst: Int, src: _Rows, o
             _argmax_rows_wide(_f64(scores), rows, k, dst)
         elif argmax:
             _argmax_rows(_f64(scores), rows, k, dst)
-        elif not wide_dst:
+        elif not wide_dst and dst >= 0:
             _cast(Int(wide.unsafe_ptr()), HP_I64, dst, HP_I32, rows)
     _ = status^
     _ = codes^
@@ -1419,7 +1422,8 @@ def _predict(slot: _Slot, call: _Call, operation: Int) raises:
     var cols = _outputs_of(_svc(slot), slot[].classes, ovo, operation)
     var dtype = _dtype_of(_svc(slot), slot[].classes, ovo, operation)
     var wide_dst = _svc(slot) and operation == MEMBER_OP_PREDICT and call[].dst.dtype == MEMBER_I64
-    _dense(call[].dst, MEMBER_I64 if wide_dst else dtype, "the output buffer", estimator)
+    if call[].dst.data >= 0:  # (a hand-off slot holds each type's four-byte words: `_dst_open`)
+        _dense(call[].dst, MEMBER_I64 if wide_dst else dtype, "the output buffer", estimator)
     if call[].dst.rows != rows or call[].dst.cols != cols:
         raise Error("ValueError: the output buffer holds " + String(cols) + " value(s) per row of X")
     var cross = List[Float32]()
@@ -1838,12 +1842,13 @@ def _kernel_svm_member(operation: Int, address: Int) raises -> Int:
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             # THE DEVICE HAND-OFF (lane w29-device-io): a computed kernel's fits and queries read a hand-off X as they
             # read THE FOLD X WORD (below); a 'precomputed' state answers neither
+            # (and leave a prediction in a hand-off dst, lane w1041: `_dst_open`)
             if call[].state != 0:
-                bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+                bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         elif _route_fold(call):
             # (lane w833) a 'precomputed' or fingerprint state's queries: the support columns of X are gathered from
             # the slot (svm/impl/svc_epilogue.mojo `device_gather`), MinMax counts read there (x_neighbors/fp_dev.mojo)
-            bits |= MEMBER_DEVICE_X_PREDICT
+            bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return bits
     if (member_is_handoff(call[].x) and call[].state != 0 and (operation == MEMBER_OP_FIT
             or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
@@ -2148,11 +2153,47 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
     return 0
 
 
+def _dst_open(call: _Call, operation: Int, mut left: MemberPredictDst) raises:
+    """THE DEVICE HAND-OFF's dst (lane w1041; core/member_predict_dst.mojo) of a prediction. On the device: whatever the
+    per-row epilogue writes (an SVC's codes, its probabilities, the scores of several classes: svm/impl/svc_epilogue.mojo)
+    and the decisions of a computed kernel (a binary SVC's, an SVR's: svm/impl/svc_impl.mojo `_svc_preds_out`). In host
+    words, uploaded once and counted: the decisions of a machine with no support row (the bias alone: no launch makes
+    them) or of a given kernel matrix (the entry's host-list route, svm/svm_resident_state.mojo), and break_ties' codes
+    (the row argmax of the scores is the host's one rule, `_argmax_rows`)."""
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+    var svc = _svc(slot)
+    var caller = call[].block <= KSVM_QUERY_WORDS
+    var w = KSVM_QUERY_WORDS - call[].block if caller else 0
+    var several = svc and slot[].classes > 2
+    var ties = ((w & KSVM_Q_TIES) != 0) if caller else (slot[].params[14] != 0.0)
+    var ovo = ((w & KSVM_Q_OVO) != 0) if caller else (slot[].params[13] != 0.0)
+    var direct: Bool
+    if svc and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or several):
+        direct = not (several and ties and operation == MEMBER_OP_PREDICT)
+    else:
+        direct = (len(slot[].machines) == 1 and slot[].machines[0].supports > 0
+                  and Int(slot[].params[1]) != SVC_KERNEL_PRECOMPUTED and slot[].fp_metric < 0)
+    if direct:
+        left.open_slot(call, MEMBER_I32 if svc and operation == MEMBER_OP_PREDICT else MEMBER_F32)
+    else:
+        left.open_host(call, _dtype_of(svc, slot[].classes, ovo, operation))
+
+
 def kernel_svm_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of SVC and SVR (schema `MEMBER_ABI`)."""
     try:
-        var word = _kernel_svm_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _Call(unsafe_from_address=address)
+        var left = MemberPredictDst(call, operation)
+        var word = 0
+        try:
+            if left.given:
+                _dst_open(call, operation, left)
+            word = _kernel_svm_member(operation, address)
+            left.keep(call)
+        finally:
+            left.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

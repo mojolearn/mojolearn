@@ -179,7 +179,8 @@ def _svm_resident_decide(
     if nan and words[0] == 0 and words[1] == 0:
         # A finite query whose decisions overflowed: DEVIATION 637's refusal
         # (a non-finite query is the input's fault: the door refuses it).
-        var refusal = svc_nan_decision_error(out_addr, n_rows)
+        # (decisions left in a slot, a negative address: the refusal names no row, lane w1041)
+        var refusal = svc_nan_decision_error(out_addr, n_rows if out_addr > 0 else 0)
         resident_query_x_done(store, lease, qx^)
         raise refusal^
     # Back to the lease after the call's synchronisation (words read).

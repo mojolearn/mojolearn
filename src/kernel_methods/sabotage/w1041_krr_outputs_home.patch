@@ -1,0 +1,12 @@
+diff --git a/kernel_methods/kernel_ridge_member.mojo b/kernel_methods/kernel_ridge_member.mojo
+--- a/kernel_methods/kernel_ridge_member.mojo
++++ b/kernel_methods/kernel_ridge_member.mojo
+@@ -596,7 +596,7 @@
+         if _route_fold(call) and not (call[].state != 0 and _precomputed_state(call[].state)):
+             # (lane w833) the predict's entry reads a hand-off X as the same word: `MemberHanded` in the ABI entry
+             # and its one download writes a hand-off dst (lane w1041: `MemberPredictDst` there)
+-            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
++            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041-krr-outputs-home
+         elif call[].state != 0 and _route_fold(call):
+             # a 'precomputed' state's query: K(X, X_fit) read whole, the same entry
+             bits |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
