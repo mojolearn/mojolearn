@@ -148,7 +148,7 @@ def xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:
     if op == 70:
         return (7, 11, 1)  # int 10: store_history's FitHistory address, optional (lane w530-t11b)
     if op == 71:
-        return (5, 5, 2)  # int 4: store_history's FitHistory address, optional (lane w530-t11b)
+        return (5, 6, 2)  # int 4: store_history's FitHistory address, int 5: the asymmetric-adjacency word (graph_par.LD_ASYM_*); both optional
     if op == 72:
         return (0, 0, 0)
     if op == 73:
@@ -178,9 +178,9 @@ def xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:
     if op == 85:
         return (5, 4, 1)
     if op == 86:
-        return (3, 5, 1)  # int 4: store_history's FitHistory address, optional (lane w530-t11b)
+        return (3, 6, 1)  # int 4: store_history's FitHistory address, int 5: the asymmetric-adjacency word; both optional
     if op == 87:
-        return (5, 7, 1)  # int 6: store_history's FitHistory address, optional (lane w530-t11b)
+        return (5, 8, 1)  # int 6: store_history's FitHistory address, int 7: the asymmetric-adjacency word; both optional
     if op == 88:
         return (6, 4, 1)
     if op == 89:
@@ -202,13 +202,13 @@ def xn_schema(op: Int) raises -> Tuple[Int, Int, Int]:
     if op == 97:
         return (8, 11, 4)
     if op == 98:
-        return (6, 4, 0)
+        return (6, 6, 0)  # int 4: the distances' address (the Gaussian kernel graph), int 5: they are squared; both optional
     if op == 99:
         return (2, 3, 0)
     if op == 100:
         return (8, 13, 0)
     if op == 101:
-        return (9, 11, 6)
+        return (9, 12, 6)
     if op == 102:
         return (7, 6, 0)
     if op == 103:
@@ -226,7 +226,12 @@ def xn_min_ints(op: Int) raises -> Int:
         return xn_schema(op)[1] - 1
     # store_history's FitHistory address (lane w530-t11b) is an optional last int of PageRank's, Louvain's and
     # Leiden's operations: a caller that keeps no history sends the old word count
-    if op == 56 or op == 69 or op == 70 or op == 71 or op == 86 or op == 87:
+    # louvain_csr, leiden and leiden_csr take a second optional int after it (the asymmetric-adjacency word,
+    # x_neighbors/graph_par.mojo LD_ASYM_*: a caller that sends none keeps the refusal of an asymmetric adjacency);
+    # phenograph_graph two (the distances' address of the Gaussian kernel graph and its squared flag)
+    if op == 71 or op == 86 or op == 87 or op == 98:
+        return xn_schema(op)[1] - 2
+    if op == 56 or op == 69 or op == 70:
         return xn_schema(op)[1] - 1
     # spatial_graph's last int (lane w779: the arrays are the column's own memory) is optional
     if op == 97:

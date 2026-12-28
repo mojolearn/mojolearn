@@ -92,6 +92,11 @@ comptime PKPD_EXPM_CTX_SLOT: StaticString = ("MojolearnPkpdExpmContextIdenticalV
 #: least squares run on the linear algebra's context (x_decomp/linalg_public_device.mojo, XDECOMP_CTX_SLOT)
 comptime OPTIMIZE_CTX_SLOT: StaticString = ("MojolearnOptimizeContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnOptimizeContextFastV1")
+#: StandardScaler and MinMaxScaler (preprocessing/estimator.mojo, x_prep/prep_member_store.mojo), whose fits, batches and
+#: transforms read a session's X: the same two names as before (lane w999). Their NaN programs and the hand-off slots were on
+#: the session's context already (x_prep/store_slot.mojo), so a call's whole work follows one queue
+comptime PREPROCESSING_CTX_SLOT: StaticString = ("MojolearnPreprocessingContextIdenticalV3"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnPreprocessingContextFastV3")
 
 
 def on_session_queue(name: StaticString) -> Bool:
@@ -100,4 +105,4 @@ def on_session_queue(name: StaticString) -> Bool:
             or name == ARRAY_CUM_CTX_SLOT or name == ASTRO_CTX_SLOT or name == SPECIAL_TABLES_CTX_SLOT
             or name == SPECIAL_FN_CTX_SLOT or name == SPECIAL_LSE_CTX_SLOT or name == FFT_CTX_SLOT
             or name == SIGNAL_CTX_SLOT or name == XDECOMP_CTX_SLOT or name == PKPD_EXPM_CTX_SLOT
-            or name == OPTIMIZE_CTX_SLOT or on_science_queue(name))
+            or name == OPTIMIZE_CTX_SLOT or name == PREPROCESSING_CTX_SLOT or on_science_queue(name))

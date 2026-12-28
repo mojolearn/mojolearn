@@ -68,6 +68,9 @@ from x_neighbors.spatial_par import (
 )
 from x_neighbors.spatial_par import SD_END, grid_knn_of
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows  # lane w530-t3: the one distance body
+from neighbors.impl.distance.detail.distance_cells import (  # another metric's (THE METRIC'S STAGES)
+    PD_CHEBYSHEV, PD_CORRELATION, PD_EUCLIDEAN, PD_SQEUCLIDEAN, pair_distance,
+)
 from core.philox import PhiloxState
 from checks.numerics import identical_sqrt
 from x_prep.common import key
@@ -79,7 +82,7 @@ from x_neighbors.spatial_stats_words import (
     RP_MODE_F, RP_MODE_G, RP_MODE_L, RP_MODE_K, RP_CORR_SQUIDPY, RP_CORR_NONE, RP_CORR_BORDER, RP_CORR_ISOTROPIC,
     RP_CORR_TRANSLATION, RP_WINDOW_HULL, RP_WINDOW_BBOX, RP_WINDOW_GIVEN, RP_INFO_WORDS, RP_REFUSE_NONE,
     RP_REFUSE_AREA, RP_REFUSE_NEIGH, RP_REFUSE_ISO, RP_REFUSE_SUPPORT, M_AREA_W, M_AREA, M_MAXD, M_X0, M_X1, M_Y0,
-    M_Y1, M_WORDS,
+    M_Y1, M_WORDS, RP_NORM_FIRST, RP_NORM_LAST, ripley_correction_serves,
 )
 
 # ------------------------------------------------------------------ words (the public ones: spatial_stats_words.mojo)
@@ -160,7 +163,8 @@ comptime W_GX = 13       # lane spatial-3: the observed grid's columns, rows
 comptime W_GY = 14
 comptime W_SGX = 15      # the simulated grids' columns, rows
 comptime W_SGY = 16
-comptime W_WORDS = 17
+comptime W_COUNTED = 17   # 1: edge_correction 'none' under another metric, from the pairs' counts (`_rm_pairs`)
+comptime W_WORDS = 18
 
 # ------------------------------------------------------------------ stage ids (spatial_stats chain)
 comptime RP_BASE = SA_END
@@ -212,7 +216,16 @@ comptime RF_FG_SIM = RF_BASE + 2
 comptime RF_HBLK = RF_BASE + 3
 comptime RF_HKEEP = RF_BASE + 4
 comptime RF_HULL = RF_BASE + 5
-comptime RF_END = RF_BASE + 6
+# lane w1012: another metric's distances, two stages a metric (RM_BASE + 2 slot: the nearest points of F and G; + 1: the
+# pairs of L and K), RM_METRICS of them, then the corrected rows of L and K (RM_ROWS + slot) for the first RM_NORMS of them,
+# at the end of the same range
+comptime RM_BASE = RF_BASE + 6
+comptime RM_METRICS = 15
+comptime RM_ROWS = RM_BASE + 2 * RM_METRICS
+comptime RM_NORMS = 3
+"""The metrics that are a function of the pair's difference and whose balls are bounded: sqeuclidean, cityblock, chebyshev
+(`_rm_code` of the slots 0 .. 2), which the 'border' and 'translation' corrections take."""
+comptime RF_END = RM_ROWS + RM_NORMS
 
 comptime RF_HULL_BLOCK = 1024
 """Sorted points per hull block (module note "the window"): a block's chain is one item."""
@@ -605,11 +618,12 @@ def _rp_hist_bin(g: GA, d: Float32) -> Int:
 
 
 @always_inline
-def _rp_first_radius(g: GA, d2: Float32) -> Int:
+def _rp_first_radius[SQUARED: Bool = True](g: GA, d: Float32) -> Int:
     """The first radius r_k with d <= r_k (spatstat, and Squidpy's L, whose KDTree.two_point_correlation counts the
     pairs with distance at most r; api-gaps-sc 2026-11-29, squidpy gr/_ripley.py:230, sklearn
-    neighbors/_binary_tree.pxi.tp:1558-1560 and :2335), S when none; decided by the squares."""
-    return first_radius_within(_f(g, R_SUP), 0, _w(g, W_S), d2)
+    neighbors/_binary_tree.pxi.tp:1558-1560 and :2335), S when none; a euclidean pair (SQUARED) is given and decided by
+    its squared distance."""
+    return first_radius_within[SQUARED](_f(g, R_SUP), 0, _w(g, W_S), d)
 
 
 @always_inline
@@ -882,9 +896,62 @@ def _rp_weight(g: GA, ax: Float32, ay: Float32, bx: Float32, by: Float32, d: Flo
 
 
 @always_inline
-def _rp_krow_of(g: GA, xy: FP, lo: Int, hi: Int, i: Int, row: FP, bd: FP, at: Int):
+def _rm_near_edge[M: Int](px: Float32, py: Float32, ex: Float32, ey: Float32, num: Float32, den: Float32,
+                          best: Float32) -> Float32:
+    """The lesser of `best` and the distance under M (cityblock or chebyshev) from (px, py) to the point of the segment
+    (0, 0) .. (ex, ey) at num / den of it, held to the segment; `best` where den is 0."""
+    if den == Float32(0):
+        return best
+    var s = div(num, den)
+    if not (s > Float32(0)):
+        s = Float32(0)
+    if s > Float32(1):
+        s = Float32(1)
+    var dx = abs(sub(px, mul(s, ex)))
+    var dy = abs(sub(py, mul(s, ey)))
+    var v = add(dx, dy)
+    comptime if M == PD_CHEBYSHEV:
+        v = dx if dx > dy else dy
+    return v if v < best else best
+
+
+@always_inline
+def _rm_border[M: Int](g: GA, x: Float32, y: Float32) -> Float32:
+    """`_rp_border` under M: the largest r whose ball about (x, y), {z : d(z, (x, y)) <= r}, stays in the window. A side of a
+    rectangle is as far under every one of the three norms as its perpendicular (squared for sqeuclidean). Along an edge of
+    the hull the cityblock and chebyshev distances are convex and linear between the points where a coordinate's difference
+    is 0 or (chebyshev) the two are equal in size, so the least is at one of those points or at an end."""
+    comptime if M == PD_SQEUCLIDEAN:
+        var b = _rp_border(g, x, y)
+        return mul(b, b)
+    else:
+        if _w(g, W_WINDOW) != RP_WINDOW_HULL:
+            return _rp_border(g, x, y)
+        var hv = _f(g, R_HV)
+        var h = _rp_hull_n(g)
+        var best = bitcast[DType.float32](UInt32(0x7F800000))
+        for v in range(h):  # small-loop(the hull's edges)
+            var w = v + 1 if v + 1 < h else 0
+            var ax = hv.unsafe_load(2 * v)
+            var ay = hv.unsafe_load(2 * v + 1)
+            var ex = sub(hv.unsafe_load(2 * w), ax)
+            var ey = sub(hv.unsafe_load(2 * w + 1), ay)
+            var px = sub(x, ax)
+            var py = sub(y, ay)
+            best = _rm_near_edge[M](px, py, ex, ey, Float32(0), Float32(1), best)
+            best = _rm_near_edge[M](px, py, ex, ey, Float32(1), Float32(1), best)
+            best = _rm_near_edge[M](px, py, ex, ey, px, ex, best)
+            best = _rm_near_edge[M](px, py, ex, ey, py, ey, best)
+            comptime if M == PD_CHEBYSHEV:
+                best = _rm_near_edge[M](px, py, ex, ey, sub(px, py), sub(ex, ey), best)
+                best = _rm_near_edge[M](px, py, ex, ey, add(px, py), add(ex, ey), best)
+        return best
+
+
+@always_inline
+def _rp_krow_of[M: Int = PD_EUCLIDEAN](g: GA, xy: FP, lo: Int, hi: Int, i: Int, row: FP, bd: FP, at: Int):
     """Point i of the set [lo, hi) of `xy`: its pair weights folded into the radii bins (d <= r, ascending j) at
-    row[at S ..], and its border distance at bd[at]."""
+    row[at S ..], and its border distance at bd[at]; the distances under M (compile time)."""
     var s = _w(g, W_S)
     for b in range(s):
         row.unsafe_store(at * s + b, Float32(0))
@@ -893,12 +960,24 @@ def _rp_krow_of(g: GA, xy: FP, lo: Int, hi: Int, i: Int, row: FP, bd: FP, at: In
     for j in range(lo, hi):
         if j == i:
             continue
-        var d2 = sqeuclidean_rows(xy, i * 2, xy, j * 2, 2)
-        var b = _rp_first_radius(g, d2)
+        var d: Float32  # the euclidean distance's square: its radius test and its weight take what they need of it
+        comptime if M == PD_EUCLIDEAN:
+            d = sqeuclidean_rows(xy, i * 2, xy, j * 2, 2)
+        else:
+            d = pair_distance[M, False](xy, i * 2, xy, j * 2, 2, xy, xy, Float32(2), Float32(1), Float32(0), True, True)
+        var b = _rp_first_radius[M == PD_EUCLIDEAN](g, d)
         if b < s:
-            var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), identical_sqrt(d2))
+            comptime if M == PD_EUCLIDEAN:
+                d = identical_sqrt(d)
+            var w = _rp_weight(g, ax, ay, xy.unsafe_load(2 * j), xy.unsafe_load(2 * j + 1), d)
             row.unsafe_store(at * s + b, add(row.unsafe_load(at * s + b), w))
-    bd.unsafe_store(at, _rp_border(g, ax, ay) if _w(g, W_CORR) == RP_CORR_BORDER else Float32(0))
+    var edge = Float32(0)
+    if _w(g, W_CORR) == RP_CORR_BORDER:
+        comptime if M == PD_EUCLIDEAN:
+            edge = _rp_border(g, ax, ay)
+        else:
+            edge = _rm_border[M](g, ax, ay)
+    bd.unsafe_store(at, edge)
 
 
 @always_inline
@@ -1143,6 +1222,12 @@ def _rp_stat_of(g: GA, k: Int, hist: IP, hrow: Int, row: FP, lo: Int, hi: Int, n
             pairs += Int(hist.unsafe_load(hrow * s + b))
         var nall = _f32(_w(g, W_N))
         kval = div(div(mul(Float32(2), _f32(pairs)), nall), div(nall, area))
+    elif _w(g, W_COUNTED) != 0:
+        # 'none' under another metric: each pair weighs 1 from either end, so the sum below is twice the pairs' count
+        var pairs = 0
+        for b in range(k + 1):
+            pairs += Int(hist.unsafe_load(hrow * s + b))
+        kval = div(mul(area, mul(Float32(2), _f32(pairs))), mul(_f32(npts), _f32(npts - 1)))
     elif corr == RP_CORR_BORDER:
         var r = _f(g, R_SUP).unsafe_load(k)
         var num = Float32(0)
@@ -1291,6 +1376,147 @@ def rp_item[S: Int](t: Int, g: GA):
         _rp_hkeep(t, g)
     elif S == RF_HULL:
         _rp_hull[True](t, g)
+    # lane w1012: another metric's F / G and L / K, and its corrected rows
+    elif S >= RM_BASE and S < RM_ROWS:
+        comptime if (S - RM_BASE) % 2 == 0:
+            _rm_near[_rm_code((S - RM_BASE) // 2)](t, g)
+        else:
+            _rm_pairs[_rm_code((S - RM_BASE) // 2)](t, g)
+    elif S >= RM_ROWS and S < RF_END:
+        _rm_krow[_rm_code(S - RM_ROWS)](t, g)
+
+
+# ------------------------------------------------------------------ THE METRIC'S STAGES (lane w1012)
+# THE STATISTICS, from their definitions (Ripley 1976, 1977; Besag 1977; Diggle, Statistical Analysis of Spatial and
+# Spatio-Temporal Point Patterns; Baddeley, Rubak and Turner 2015, ch. 7 and 8), d the metric's distance:
+#   F(r) = P(d(u, the nearest point of the pattern) <= r), u a uniform point of the window (the empty space function)
+#   G(r) = P(d(a query point, its nearest points of the pattern) <= r) (the nearest-neighbour distance function)
+#   K(r) = (1 / intensity) E[the further points within r of a point of the pattern]; the estimate is
+#          area / (n (n - 1)) sum over i != j of e_ij 1{d_ij <= r}, e_ij the edge correction, 1 without one
+#   L(r) = sqrt(K(r) / pi), which is r under complete randomness for the euclidean distance alone: a ball of cityblock has
+#          area 2 r^2, of chebyshev 4 r^2; the transform is the same under every metric, and the simulations are the test
+# Squidpy's own forms (the counts divided by N, G's queries the points outside the cluster, the support, `metric` handed to
+# sklearn's NearestNeighbors for F and G and to scipy's pdist for L) are its library's choices.
+# The metric is the distance of the nearest-neighbour search of F and G and of the pairs of L and K; the window, the
+# random points, the bins and the p-values do not know it. A metric other than
+# the euclidean distance runs these two items, one kernel a metric, against every point of the set: the cell grids'
+# bounds are euclidean. n4 is the side: 0 the observed clusters, 1 a batch's simulations. The distance is the library's
+# one body (neighbors/impl/distance/detail/distance_cells.mojo `pair_distance`); one that is not defined (NaN) falls in
+# no bin and is no pair.
+
+
+@always_inline
+def _rm_code(slot: Int) -> Int:
+    """The distance body's code of metric `slot`: sqeuclidean, cityblock, chebyshev; cosine, correlation, canberra,
+    braycurtis; hamming to yule; haversine."""
+    if slot < 3:
+        return slot + 1
+    if slot < 7:
+        return slot + 2
+    return slot + 5
+
+
+def _rm_codes_checked():
+    """The words' norm codes (spatial_stats_words.mojo) are the first RM_NORMS slots' distances."""
+    comptime assert RP_NORM_FIRST == PD_SQEUCLIDEAN and RP_NORM_LAST == PD_CHEBYSHEV, "ripley: the norms' codes moved"
+    comptime assert RM_NORMS == RP_NORM_LAST - RP_NORM_FIRST + 1, "ripley: the corrected rows' stages are not the norms'"
+
+
+@always_inline
+def _rm_slot(code: Int) -> Int:
+    """`_rm_code`'s inverse, -1 for a code with no stage here."""
+    for slot in range(RM_METRICS):  # small-loop(the metrics)
+        if _rm_code(slot) == code:
+            return slot
+    return -1
+
+
+@always_inline
+def _rm_near[M: Int](t: Int, g: GA):
+    """`_rp_fg` (n4 = 0: observed (cluster, query) t) and `_rp_fg_sim` (n4 = 1: (simulation, query) t) under metric M: the
+    nearest points' distances, nearest first in the item's own scratch words, into the set's histogram. A query's
+    nearest are n_neigh observed and 1 simulated."""
+    var n = _w(g, W_N)
+    var nobs = _w(g, W_NOBS)
+    var random = _w(g, W_MODE) == RP_MODE_F
+    var qn = nobs if random else n
+    var c = t // qn
+    var q = t - c * qn
+    var row = q
+    var lo = c * nobs
+    var hi = lo + nobs
+    var kk = 1
+    var points = _f(g, R_RXY)
+    var xq = _f(g, R_RXY0) if random else _f(g, R_XY)
+    var hist = _i(g, R_SHIST)
+    if g.n4 == 0:
+        lo = Int(_i(g, R_CST).unsafe_load(c))
+        hi = Int(_i(g, R_CST).unsafe_load(c + 1))
+        kk = _w(g, W_NN)
+        points = _f(g, R_CXY)
+        hist = _i(g, R_HIST)
+        if not random:
+            if q >= n - (hi - lo):
+                return  # G: the cluster's own points are not queries
+            xq = points
+            row = q if q < lo else q + (hi - lo)
+    var near = _f(g, R_KD)
+    var inf = bitcast[DType.float32](UInt32(0x7F800000))
+    for j in range(kk):  # driver-loop: over the item's scratch words
+        near.unsafe_store(t * kk + j, inf)
+    for i in range(lo, hi):  # native data loop (the set's points)
+        var v = pair_distance[M, False](xq, 2 * row, points, 2 * i, 2, points, points, Float32(2), Float32(1), Float32(0),
+                                        True, M == PD_CORRELATION)
+        if not (v < near.unsafe_load(t * kk + kk - 1)):
+            continue
+        var s = kk - 1
+        while s > 0 and v < near.unsafe_load(t * kk + s - 1):  # driver-loop: over the kept distances
+            near.unsafe_store(t * kk + s, near.unsafe_load(t * kk + s - 1))
+            s -= 1
+        near.unsafe_store(t * kk + s, v)
+    for j in range(kk):  # driver-loop: over the kept distances
+        var b = _rp_hist_bin(g, near.unsafe_load(t * kk + j))
+        if b >= 0:
+            _rp_count(hist, c * _w(g, W_S) + b)
+
+
+@always_inline
+def _rm_pairs[M: Int](t: Int, g: GA):
+    """`_rp_lpair` (n4 = 0: cluster-ordered point t) and `_rp_lpair_sim` (n4 = 1: point t of the batch) under metric M:
+    the point against the later points of its set, each pair counted at the first radius at or above its distance."""
+    var nobs = _w(g, W_NOBS)
+    var c = t // nobs
+    var hi = (c + 1) * nobs
+    var points = _f(g, R_RXY)
+    var hist = _i(g, R_SHIST)
+    if g.n4 == 0:
+        c = Int(_i(g, R_CC).unsafe_load(t))
+        hi = Int(_i(g, R_CST).unsafe_load(c + 1))
+        points = _f(g, R_CXY)
+        hist = _i(g, R_HIST)
+    var s = _w(g, W_S)
+    for j in range(t + 1, hi):  # native data loop (the set's later points)
+        var v = pair_distance[M, False](points, 2 * t, points, 2 * j, 2, points, points, Float32(2), Float32(1), Float32(0),
+                                        True, True)
+        if v != v:
+            continue
+        var b = _rp_first_radius[False](g, v)
+        if b < s:
+            _rp_count(hist, c * s + b)
+
+
+@always_inline
+def _rm_krow[M: Int](t: Int, g: GA):
+    """`_rp_krow` (n4 = 0) and `_rp_krow_sim` (n4 = 1) under metric M: point t's corrected row in its set."""
+    if g.n4 == 0:
+        var c = Int(_i(g, R_CC).unsafe_load(t))
+        var cst = _i(g, R_CST)
+        _rp_krow_of[M](g, _f(g, R_CXY), Int(cst.unsafe_load(c)), Int(cst.unsafe_load(c + 1)), t, _f(g, R_ROW),
+                       _f(g, R_BD), t)
+        return
+    var nobs = _w(g, W_NOBS)
+    var rl = t // nobs
+    _rp_krow_of[M](g, _f(g, R_RXY), rl * nobs, (rl + 1) * nobs, t, _f(g, R_SROW), _f(g, R_BD), t)
 
 
 # ------------------------------------------------------------------ the driver (both columns)
@@ -1321,6 +1547,7 @@ struct RipleyRequest(Copyable, Movable):
     var seed: Int
     var corr: Int
     var window: Int
+    var metric: Int
     var max_dist: Float64
     var area: Float64
     var wx0: Float64
@@ -1436,6 +1663,13 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
     var s = request.steps
     var nobs = request.n_obs
     var fg = request.mode == RP_MODE_F or request.mode == RP_MODE_G
+    # another metric (THE METRIC'S STAGES): its own stage in place of the brute force and the grids; -1 the euclidean
+    var other = -1
+    if request.metric != PD_EUCLIDEAN:
+        var slot = _rm_slot(request.metric)
+        other = RM_BASE + 2 * slot + (0 if fg else 1)
+        if not fg and (request.corr == RP_CORR_BORDER or request.corr == RP_CORR_TRANSLATION):
+            other = RM_ROWS + slot
     var batch = rp_batch(request)
     var lb = Lay(R_NSLOT)
     _rp_layout(lb, request, batch)
@@ -1457,6 +1691,7 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
     par[W_KLO] = key_lo(key)
     par[W_KHI] = key_hi(key)
     par[W_NB] = Int32(nb)
+    par[W_COUNTED] = Int32(1 if other >= 0 and request.corr == RP_CORR_NONE else 0)
     ex.up_i(R_PAR, Int(par.unsafe_ptr()), W_WORDS)
     var meta = List[Float32](length=M_WORDS, fill=Float32(0))
     meta[M_X0] = Float32(request.wx0)
@@ -1553,7 +1788,7 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
                 _rp_info(request, 1, c)
                 return
             var fd = _rp_grid_dims(nc, fbw, fbh)
-            var use = fbw > 0.0 and fbh > 0.0 and rp_fg_grid_pays(frmax, Float64(fd[0]), request.n_neigh, nc)
+            var use = other < 0 and fbw > 0.0 and fbh > 0.0 and rp_fg_grid_pays(frmax, Float64(fd[0]), request.n_neigh, nc)
             fgi[4 * c] = Int32(fd[1])
             fgi[4 * c + 1] = Int32(fd[2])
             fgi[4 * c + 2] = Int32(fcells)
@@ -1563,8 +1798,8 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
             fgrid = fgrid or use
         fgi[4 * kc] = Int32(fcells)
         var fsd = _rp_grid_dims(nobs, fbw, fbh)
-        sgrid_fg = request.n_sims > 0 and fbw > 0.0 and fbh > 0.0 and rp_fg_grid_pays(frmax, Float64(fsd[0]), 1,
-                                                                                       nobs)
+        sgrid_fg = (other < 0 and request.n_sims > 0 and fbw > 0.0 and fbh > 0.0
+                    and rp_fg_grid_pays(frmax, Float64(fsd[0]), 1, nobs))
         if fgrid:
             ex.up_i(R_FGI, Int(fgi.unsafe_ptr()), 4 * kc + 1)
             _ = fgi^
@@ -1586,7 +1821,7 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
     # lane spatial-3: the K / L grids where they pay (module note "grid"; decided once per call)
     var ogrid = False
     var sgrid = False
-    if rp_grid_slots(request):
+    if rp_grid_slots(request) and other < 0:
         var rmax = Float64(sup[s - 1])
         var bw = Float64(got[M_X1]) - Float64(got[M_X0])
         var bh = Float64(got[M_Y1]) - Float64(got[M_Y0])
@@ -1619,9 +1854,12 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
         rq.n4 = 0
         rq.n5 = 0
         ex.run(RP_RAND, nobs, rq)
-        ex.run(RF_FG if fgrid else RP_FG, kc * nobs, q)
-    elif request.mode == RP_MODE_G:
-        ex.run(RF_FG if fgrid else RP_FG, kc * n, q)
+    if other >= 0:
+        var mq = q
+        mq.n4 = 0
+        ex.run(other, (kc * (nobs if request.mode == RP_MODE_F else n)) if fg else n, mq)
+    elif fg:
+        ex.run(RF_FG if fgrid else RP_FG, kc * (nobs if request.mode == RP_MODE_F else n), q)
     elif request.corr == RP_CORR_SQUIDPY:
         ex.run(RG_LPAIR if ogrid else RP_LPAIR, n, q)
     else:
@@ -1647,7 +1885,11 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
             sq2.n5 = bsz * nobs
             ex.run(RG_SPERM, bsz * nobs, sq2)
             ex.run(RG_SCSTART, bsz * Int(par[W_SGX]) * Int(par[W_SGY]) + 1, sq2)
-        if fg:
+        if other >= 0:
+            var mq = q
+            mq.n4 = 1
+            ex.run(other, bsz * (n if request.mode == RP_MODE_G else nobs), mq)
+        elif fg:
             ex.run(RF_FG_SIM if sgrid_fg else RP_FG_SIM, bsz * (nobs if request.mode == RP_MODE_F else n), q)
         elif request.corr == RP_CORR_SQUIDPY:
             ex.run(RG_LPAIR_SIM if sgrid else RP_LPAIR_SIM, bsz * nobs, q)
@@ -1668,17 +1910,21 @@ def rp_drive[E: GExec](mut ex: E, request: RipleyRequest) raises:
 def rp_request_of(a: List[Int], p: List[Int], f: List[Float64]) raises -> RipleyRequest:
     """The descriptor operation `spatial_ripley`'s words (x_neighbors/native_descriptor_aux_*.mojo, op 105, aux 28):
     addresses (coords, codes, support in, out observed, out simulated, out p-values, out support, out meta,
-    info), ints (n, K, mode, n_neigh, n_sims, n_obs, n_steps, has_support, seed, correction, window), floats
+    info), ints (n, K, mode, n_neigh, n_sims, n_obs, n_steps, has_support, seed, correction, window, the metric's
+    code: distance_cells.mojo PD_*), floats
     (max_dist (< 0: Squidpy's default), area (<= 0: the window's), the window rectangle x0, x1, y0, y1). Without
     a given support its address is any valid address (never read)."""
+    _rm_codes_checked()
     for w in range(9):  # driver-loop: over the operation's fixed address words
         if a[w] == 0:
             raise Error("x_neighbors: null buffer address")
     for w in range(9):  # driver-loop: over the operation's size words (the correction word may be -1)
         if p[w] < 0:
             raise Error("x_neighbors: a negative size was passed")
+    if p[11] != PD_EUCLIDEAN and (_rm_slot(p[11]) < 0 or not ripley_correction_serves(p[11], p[9])):
+        raise Error("x_neighbors: spatial_ripley: an invalid metric word was passed")
     if p[0] < 1 or p[1] < 1 or p[2] > RP_MODE_K or p[5] < 1 or p[6] < 2 or p[9] < RP_CORR_SQUIDPY or \
             p[9] > RP_CORR_TRANSLATION or p[10] > RP_WINDOW_GIVEN:
         raise Error("x_neighbors: spatial_ripley: an invalid word was passed")
     return RipleyRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], p[0], p[1], p[2], p[3], p[4], p[5],
-                         p[6], p[7] != 0, p[8], p[9], p[10], f[0], f[1], f[2], f[3], f[4], f[5])
+                         p[6], p[7] != 0, p[8], p[9], p[10], p[11], f[0], f[1], f[2], f[3], f[4], f[5])

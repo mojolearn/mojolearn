@@ -155,22 +155,108 @@ def lb_pair(
     return (count, head)
 
 
+# ------------------------------------------------ the l1 term (OWL-QN, lane w999)
+# Andrew and Gao, "Scalable training of L1-regularized log-linear models" (ICML 2007): the L-BFGS above for
+# F(w) = f(w) + lam1 sum |w_j|, f smooth. The gradient of a step is replaced by the pseudo-gradient, the direction keeps
+# only the signs that descend it, and a trial never leaves the orthant it starts in: an entry that would cross 0 stops
+# at 0, exactly. The pairs are the smooth gradient's. The last entry of each `stride` is an intercept without a penalty.
+@always_inline
+def owl_penalized(j: Int, stride: Int) -> Bool:
+    return j % stride != stride - 1
+
+
+def owl_gradient(v: Team, th: FP, toff: Int, w: FP, g: Int, pg: Int, p: Int, stride: Int, lam1: Float32):
+    """w[pg + j]: the pseudo-gradient of F at th (its equation 4) from the smooth gradient w[g + j]."""
+    for j in range(v.tid, p, v.nt):
+        var slope = ld(w, g + j)
+        if owl_penalized(j, stride):
+            var at = ld(th, toff + j)
+            if at > 0:
+                slope = fa(slope, lam1)
+            elif at < 0:
+                slope = fs(slope, lam1)
+            else:
+                var right = fa(slope, lam1)
+                var left = fs(slope, lam1)
+                slope = right if right < 0 else (left if left > 0 else Float32(0))
+        st(w, pg + j, slope)
+    v.sync()
+
+
+def owl_direction(
+    v: Team, w: FP, pg: Int, dr: Int, sS: Int, sY: Int, rho: Int, p: Int, count_in: Int, head_in: Int,
+    tol: Float32, stride: Int, parts: FP,
+) -> Tuple[Int, Float32, Int, Int]:
+    """`lb_direction` on the pseudo-gradient, its entries that do not descend it set to 0; what no longer descends
+    clears the history for the steepest descent. Answers as `lb_direction`."""
+    var r = lb_direction(v, w, pg, dr, sS, sY, rho, p, count_in, head_in, tol, parts)
+    if r[0] == 1:
+        return (1, r[1], r[2], r[3])
+    for j in range(v.tid, p, v.nt):
+        if owl_penalized(j, stride):
+            var move = ld(w, dr + j)
+            var slope = ld(w, pg + j)
+            if not ((move > 0 and slope < 0) or (move < 0 and slope > 0)):
+                st(w, dr + j, Float32(0))
+    v.sync()
+    var descent = vdot(v, w, pg, w, dr, p, parts)
+    if descent < 0:
+        return (0, descent, r[2], r[3])
+    for j in range(v.tid, p, v.nt):
+        st(w, dr + j, -ld(w, pg + j))
+    v.sync()
+    descent = vdot(v, w, pg, w, dr, p, parts)
+    return (0 if descent < 0 else 1, descent, 0, 0)
+
+
+@always_inline
+def owl_point(tt: Float32, move: Float32, at: Float32, slope: Float32, penalized: Bool) -> Float32:
+    """One entry of the trial at + tt move; a penalized one that leaves its orthant (the sign of `at`, at 0 the side the
+    pseudo-gradient `slope` descends to) is 0."""
+    var to = fmad(tt, move, at)
+    if not penalized:
+        return to
+    var up = at > 0 or (at == 0 and slope < 0)
+    var down = at < 0 or (at == 0 and slope > 0)
+    return to if (up and to > 0) or (down and to < 0) else Float32(0)
+
+
+def owl_accept(v: Team, w: FP, pg: Int, pgn: Int, th: FP, toff: Int, tn: FP, tnoff: Int, df: Int, p: Int, f: Float32,
+               fnew: Float32, parts: FP) -> Int:
+    """`lb_accept` of the step the trial made after its projection, df = tn - th, against the pseudo-gradient: 1 or 0."""
+    for j in range(v.tid, p, v.nt):
+        st(w, df + j, fs(ld(tn, tnoff + j), ld(th, toff + j)))
+    v.sync()
+    var slope = vdot(v, w, pg, w, df, p, parts)
+    if not (slope < 0):
+        return 0
+    return lb_accept(v, w, pgn, df, p, f, fnew, Float32(1), slope, parts)
+
+
+def owl_work(p: Int) -> Int:
+    """The words an L1 fit's `lbfgs` reads after `lbfgs_work(p)`: the two pseudo-gradients and the step made."""
+    return 3 * p
+
+
 @always_inline
 def lb_small_decrease(f: Float32, fnew: Float32, tol: Float32) -> Bool:
     """SciPy's `ftol` test of L-BFGS-B after an accepted step: (f - fnew) / max(|f|, |fnew|, 1) <= tol."""
     return fs(f, fnew) <= fm(tol, fmax(fmax(fabs(f), fabs(fnew)), Float32(1)))
 
 
-def lbfgs[obj: Objective, DECREASE: Bool = False](
+def lbfgs[obj: Objective, DECREASE: Bool = False, L1: Bool = False](
     t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP,
-    theta: FP, toff: Int, p: Int, max_iter: Int, tol: Float32, fw: FP, woff: Int, sc: FP,
+    theta: FP, toff: Int, p: Int, max_iter: Int, tol: Float32, fw: FP, woff: Int, sc: FP, stride: Int = 0,
 ) -> Int:
     """Minimizes obj over theta[toff:toff+p] in place. Returns iterations
     run (negative when it stopped on max_iter without meeting tol). The
     vector phases run on the lead alone (a team of one: no scratch).
     DECREASE (compile time; False costs its callers nothing) also stops
     after a step that `lb_small_decrease` calls small: `tol` is then both
-    tolerances, as SciPy's minimize(method='L-BFGS-B', tol=tol) sets them."""
+    tolerances, as SciPy's minimize(method='L-BFGS-B', tol=tol) sets them.
+    L1 (compile time; False costs its callers nothing): OWL-QN for an objective that holds an l1 term over rows of
+    `stride` parameters, the last of each without one (`owl_penalized`): it answers the whole objective, the smooth
+    part's gradient, and leaves the term's weight in fp[2]; `owl_work(p)` words follow the work."""
     var tn = woff
     var g = tn + p
     var gn = g + p
@@ -178,9 +264,16 @@ def lbfgs[obj: Objective, DECREASE: Bool = False](
     var sS = dr + p
     var sY = sS + LBFGS_M * p
     var rho = sY + LBFGS_M * p
+    # L1: the pseudo-gradient, the trial's, and the step made (`owl_work`), after `lbfgs_work`'s words
+    var pg = rho + 2 * LBFGS_M
+    var pgn = pg + p
+    var df = pgn + p
     var f = obj(t, x, y, n, d, ip, fp, theta, toff, fw, g, sc)
     # the pair ring lives on the lead thread only (it is read nowhere else)
     var v = solo_view(t)
+    comptime if L1:
+        if t.lead():
+            owl_gradient(v, theta, toff, fw, g, pg, p, stride, ld(fp, 2))
     var count = 0
     var head = 0
     var it = 0
@@ -188,11 +281,18 @@ def lbfgs[obj: Objective, DECREASE: Bool = False](
         var flag = 0  # 0 search, 1 stop
         var slope = Float32(0)
         if t.lead():
-            var r = lb_direction(v, fw, g, dr, sS, sY, rho, p, count, head, tol, fw)
-            flag = r[0]
-            slope = r[1]
-            count = r[2]
-            head = r[3]
+            comptime if L1:
+                var r = owl_direction(v, fw, pg, dr, sS, sY, rho, p, count, head, tol, stride, fw)
+                flag = r[0]
+                slope = r[1]
+                count = r[2]
+                head = r[3]
+            else:
+                var r = lb_direction(v, fw, g, dr, sS, sY, rho, p, count, head, tol, fw)
+                flag = r[0]
+                slope = r[1]
+                count = r[2]
+                head = r[3]
         if t.bcast_int(flag, 1) == 1:
             return it
         var tt = Float32(1)
@@ -201,12 +301,20 @@ def lbfgs[obj: Objective, DECREASE: Bool = False](
         for _ in range(40):
             if t.lead():
                 for j in range(p):
-                    st(fw, tn + j, fmad(tt, ld(fw, dr + j), ld(theta, toff + j)))
+                    comptime if L1:
+                        st(fw, tn + j, owl_point(tt, ld(fw, dr + j), ld(theta, toff + j), ld(fw, pg + j),
+                                                 owl_penalized(j, stride)))
+                    else:
+                        st(fw, tn + j, fmad(tt, ld(fw, dr + j), ld(theta, toff + j)))
             t.sync()
             fnew = obj(t, x, y, n, d, ip, fp, fw, tn, fw, gn, sc)
             var ok = 0
             if t.lead():
-                ok = lb_accept(v, fw, gn, dr, p, f, fnew, tt, slope, fw)
+                comptime if L1:
+                    owl_gradient(v, fw, tn, fw, gn, pgn, p, stride, ld(fp, 2))
+                    ok = owl_accept(v, fw, pg, pgn, theta, toff, fw, tn, df, p, f, fnew, fw)
+                else:
+                    ok = lb_accept(v, fw, gn, dr, p, f, fnew, tt, slope, fw)
             if t.bcast_int(ok, 2) == 1:
                 accepted = True
                 break
@@ -220,6 +328,8 @@ def lbfgs[obj: Objective, DECREASE: Bool = False](
             head = r[1]
             copy(theta, toff, fw, tn, p)
             copy(fw, g, fw, gn, p)
+            comptime if L1:
+                copy(fw, pg, fw, pgn, p)
         t.sync()
         comptime if DECREASE:
             # after the count: a fit that max_iter ends answers -it, as the device driver

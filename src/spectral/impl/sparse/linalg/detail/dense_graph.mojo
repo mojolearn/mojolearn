@@ -15,7 +15,10 @@ sorted and offset. Here the matrix is uploaded once and:
   1. `dense_graph_count_kernel`, one block per row: the entries the
      Laplacian keeps in that row (the nonzeros, plus the diagonal always:
      `_mark_and_insert_diagonal` inserts `(i, i, 0)` where a row lacks one),
-     and three flags (a non-finite value, a negative value, any nonzero).
+     and three flags (a non-finite value, a negative value, any nonzero); of
+     a caller's own matrix a fourth, a pair of cells that is not symmetric:
+     `dense_graph_average` then makes the matrix that is solved, and step 1
+     runs again over it (audit w1025a).
   2. `device_exclusive_scan_total`: the row offsets, the total at `[n]`.
   3. one small readback of the flags and the total (refusal and sizing).
   4. `dense_graph_fill_kernel`, one block per row: an ordered compaction
@@ -44,6 +47,7 @@ from spectral.impl.sparse.linalg.detail.laplacian import (
     LAPLACIAN_TPB,
     laplacian_from_sorted_device,
 )
+from spectral.symmetric_cells import symmetric_average, symmetric_dense_close
 
 #: Threads per row block. Both kernels hold one Int32 shared page of this
 #: size (1 KiB: inside every vendor's shared-memory limit, Metal's 32 KiB
@@ -55,9 +59,10 @@ comptime DG_NONFINITE = 0
 comptime DG_NEGATIVE = 1
 comptime DG_ANY_NONZERO = 2
 comptime DG_TOTAL = 3
+comptime DG_UNEVEN = 4
 
 
-def dense_graph_count_kernel(
+def dense_graph_count_kernel[PAIRS: Bool](
     dense: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,
     keep_cnt: MutPointer[Int32, MutAnyOrigin],
@@ -66,7 +71,11 @@ def dense_graph_count_kernel(
     """One block per row: `keep_cnt[i]` = the row's nonzeros plus its
     diagonal slot; `flags[0]` a non-finite value, `flags[1]` a negative
     (finite, nonzero, sign set) value, `flags[2]` any nonzero. Integer sums
-    in any order are exact; every racing flag store writes the same word."""
+    in any order are exact; every racing flag store writes the same word.
+    PAIRS (a caller's own matrix, audit w1025a): `flags[4]` a cell that is not
+    the one across the diagonal within scikit-learn's tolerance
+    (spectral/symmetric_cells.mojo), each pair asked once, in this pass. An
+    affinity this library built is symmetric and compiles without it."""
     comptime assert DG_TPB * 4 <= 32768, "dense_graph_count_kernel: shared page exceeds 32 KiB"
     var part = stack_allocation[DG_TPB, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
     var t = Int(thread_idx.x)
@@ -76,10 +85,14 @@ def dense_graph_count_kernel(
     var nonfinite = False
     var negative = False
     var any_nz = False
+    var uneven = False
     if i < n:
         var base = i * n
         var j = t
         while j < n:
+            comptime if PAIRS:
+                if j > i and not symmetric_dense_close(dense.unsafe_load(base + j), dense.unsafe_load(j * n + i)):
+                    uneven = True
             var b = bitcast[DType.uint32](dense.unsafe_load(base + j))
             var nz = (b & UInt32(0x7FFFFFFF)) != UInt32(0)
             if nz:
@@ -108,6 +121,23 @@ def dense_graph_count_kernel(
             flags.unsafe_store(DG_NEGATIVE, Int32(1))
         if any_nz:
             flags.unsafe_store(DG_ANY_NONZERO, Int32(1))
+        if uneven:
+            flags.unsafe_store(DG_UNEVEN, Int32(1))
+
+
+def dense_graph_average_kernel(
+    dense: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+    average: MutPointer[Float32, MutAnyOrigin],
+):
+    """average = 0.5 (A + A^T), one thread per cell (audit w1025a: what
+    scikit-learn solves of an affinity that is not symmetric)."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var n = Int(n_in)
+    if t < n * n:
+        var i = t // n
+        var j = t % n
+        average.unsafe_store(t, symmetric_average(dense.unsafe_load(t), dense.unsafe_load(j * n + i)))
 
 
 def dense_graph_total_kernel(
@@ -189,18 +219,19 @@ def dense_graph_check_size(n: Int) raises:
         )
 
 
-def dense_graph_scan(
+def dense_graph_scan[PAIRS: Bool = False](
     ctx: DeviceContext,
     dense: DeviceBuffer[DType.float32],
     n: Int,
     mut scan: DeviceBuffer[DType.int32],
 ) raises -> List[Int32]:
-    """Steps 1-3: `scan` (n + 1 slots) becomes the row offsets, and the four
-    words `[non-finite, negative, any nonzero, total kept]` come back."""
+    """Steps 1-3: `scan` (n + 1 slots) becomes the row offsets, and the five
+    words `[non-finite, negative, any nonzero, total kept, not symmetric]`
+    come back (the last asked with PAIRS only, 0 otherwise)."""
     dense_graph_check_size(n)
-    var flags = ctx.enqueue_create_buffer[DType.int32](4)
+    var flags = ctx.enqueue_create_buffer[DType.int32](5)
     ctx.enqueue_memset(flags, Int32(0))
-    ctx.enqueue_function[dense_graph_count_kernel](
+    ctx.enqueue_function[dense_graph_count_kernel[PAIRS]](
         dense.unsafe_ptr().unsafe_mut_cast[True](), Int32(n), scan.unsafe_ptr(), flags.unsafe_ptr(),
         grid_dim=(n, 1, 1), block_dim=(DG_TPB, 1, 1),
     )
@@ -210,10 +241,24 @@ def dense_graph_scan(
         scan.unsafe_ptr(), flags.unsafe_ptr(), Int32(n),
         grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
     )
-    var out = download_i32(ctx, flags, 4)
+    var out = download_i32(ctx, flags, 5)
     _ = ssum^
     _ = flags^
     return out^
+
+
+def dense_graph_average(ctx: DeviceContext, mut dense: DeviceBuffer[DType.float32], n: Int) raises:
+    """`dense` (n x n) becomes 0.5 (A + A^T) of it, in a buffer of its own:
+    the matrix it named is only read (a caller's slot keeps its words), and
+    is let go after the wait."""
+    var average = ctx.enqueue_create_buffer[DType.float32](n * n)
+    ctx.enqueue_function[dense_graph_average_kernel](
+        dense.unsafe_ptr(), Int32(n), average.unsafe_ptr(),
+        grid_dim=((n * n + DG_TPB - 1) // DG_TPB, 1, 1), block_dim=(DG_TPB, 1, 1),
+    )
+    ctx.synchronize()
+    swap(dense, average)
+    _ = average^
 
 
 def dense_graph_laplacian(

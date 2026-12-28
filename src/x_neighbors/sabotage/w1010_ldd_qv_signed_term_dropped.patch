@@ -1,0 +1,14 @@
+diff --git a/x_neighbors/graph_par.mojo b/x_neighbors/graph_par.mojo
+index a76d0b4145..56d9640e40 100644
+--- a/x_neighbors/graph_par.mojo
++++ b/x_neighbors/graph_par.mojo
+@@ -1572,7 +1572,8 @@ def _lv_qv[LD: Bool, DIR: Bool = False](t: Int, g: GA):
+             return
+     var fr = ftz(identical_div(_lv_totf(g, t), two_m))
+     comptime if DIR:
+-        var dr = ftz(identical_div(_ldd_tot(g, D_T, t), two_m))
++        # SABOTAGE (w1010-ldd-qv-signed-term-dropped): the term in the signed totals left out of Leiden's directed modularity, both columns: the undirected modularity of the symmetrised graph is reported
++        var dr = Float32(0)
+         _fs(g, L_VQ).store(t, _add(_sub(lc, ftz(identical_mul(g.x0, ftz(identical_mul(fr, fr))))),
+                                           ftz(identical_mul(g.x0, ftz(identical_mul(dr, dr))))))
+     else:

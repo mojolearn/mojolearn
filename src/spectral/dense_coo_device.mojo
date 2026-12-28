@@ -152,23 +152,27 @@ def knn_affinity_f32_device(
     """`knn_affinity_f32`'s contract (the caller's zeroed host `aff`, n x n,
     and `status`, 3 int32) with the work on the device."""
     var d_aff = ctx.enqueue_create_buffer[DType.float32](max(n * n, 1))
-    knn_affinity_f32_device_into(ctx, dense, rows, cols, vals, nnz, sparse, n, k, d_aff, status)
+    var d_dense = ctx.enqueue_create_buffer[DType.float32](max(0 if sparse else n * n, 1))
+    if not sparse:
+        ctx.enqueue_copy(dst_buf=d_dense, src_ptr=_F(unsafe_from_address=dense))
+    knn_affinity_f32_device_into(ctx, d_dense^, rows, cols, vals, nnz, sparse, n, k, d_aff, status)
     ctx.enqueue_copy(dst_ptr=_F(unsafe_from_address=aff), src_buf=d_aff)
     ctx.synchronize()
     _ = d_aff^
 
 
 def knn_affinity_f32_device_into(
-    ctx: DeviceContext, dense: Int, rows: Int, cols: Int, vals: Int, nnz: Int, sparse: Bool,
+    ctx: DeviceContext, var d_dense: DeviceBuffer[DType.float32], rows: Int, cols: Int, vals: Int, nnz: Int, sparse: Bool,
     n: Int, k: Int, mut d_aff: DeviceBuffer[DType.float32], status: Int,
 ) raises:
     """The work of `knn_affinity_f32_device` with the n x n affinity LEFT in
     the caller's device buffer `d_aff` (at least max(n * n, 1) words; zeroed
     here) and only the 3 status words copied to the host `status`;
     synchronized. The spectral embedding's kNN route builds its affinity
-    with it on the metrics image's own device (lane vdf-misc3, 2026-11-24)."""
+    with it on the metrics image's own device (lane vdf-misc3, 2026-11-24).
+    `d_dense` holds the dense distances on `ctx` (the caller's upload, or a
+    slot's buffer: only read here), one unread word for the COO form."""
     var nn = n * n
-    var d_dense = ctx.enqueue_create_buffer[DType.float32](max(0 if sparse else nn, 1))
     var d_rows = ctx.enqueue_create_buffer[DType.int32](max(nnz if sparse else 0, 1))
     var d_cols = ctx.enqueue_create_buffer[DType.int32](max(nnz if sparse else 0, 1))
     var d_vals = ctx.enqueue_create_buffer[DType.float32](max(nnz if sparse else 0, 1))
@@ -212,8 +216,6 @@ def knn_affinity_f32_device_into(
         if hf.unsafe_ptr()[unsafe_offset=0] != 0:
             raise Error("knn_affinity_f32: a COO entry lies outside the square graph")
         _ = hf^
-    else:
-        ctx.enqueue_copy(dst_buf=d_dense, src_ptr=_F(unsafe_from_address=dense))
     ctx.enqueue_function[_knn_rows_kernel](
         d_dense.unsafe_ptr(), d_cols.unsafe_ptr(), d_vals.unsafe_ptr(), d_start.unsafe_ptr(), d_cnt.unsafe_ptr(),
         d_order.unsafe_ptr(), Int32(1 if sparse else 0), Int32(n), Int32(k), d_sel.unsafe_ptr(), d_c.unsafe_ptr(),

@@ -390,7 +390,8 @@ def check_hdbscan_refusals() raises:
         _ = x^
         raise Error("metric=L1 did not raise")
     except e:
-        _expect_raise("metric=L1", String(e), "L2 expanded")
+        # (the pairwise code is not HDBSCAN's metric word: hdbscan/hdbscan_metric.mojo has the manhattan one)
+        _expect_raise("metric=L1", String(e), "is not a metric's word")
         n_ok += 1
 
     var p_nnd = _params_for(fix)

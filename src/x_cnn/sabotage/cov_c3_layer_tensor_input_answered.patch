@@ -1,0 +1,13 @@
+diff --git a/x_cnn/nn_cnn_layer_member.mojo b/x_cnn/nn_cnn_layer_member.mojo
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -862,7 +862,8 @@
+         id = _conv_tensor_on[DeviceExec](slot, call, sess, h, backward)
+     else:
+         id = _conv_tensor_on[HostExec](slot, call, sess, h, backward)
+-    _put_id(call, String("dx") if backward else String("y"), id)
++    _ = id  # SABOTAGE cov-c3-layer-tensor-input-answered: the given tensor for the layer's answer (both columns)
++    _put_id(call, String("dx") if backward else String("y"), h)
+
+
+ def _transform(slot: _SlotP, call: _CallP, cls: String) raises:

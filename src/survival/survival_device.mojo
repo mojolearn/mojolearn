@@ -477,7 +477,7 @@ def surv_down_w(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], n: Int, add
 def _dp[dt: DType](buf: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
     """A device buffer as a kernel's argument: the one place a launch written since lane w988 takes a pointer. The caller
     holds the buffer past its own wait (tools/pointer_lifetime_lint.py follows the name)."""
-    return MutPointer[Scalar[dt], MutAnyOrigin](unsafe_from_address=Int(buf.unsafe_ptr()))
+    return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
 def surv_up_list(ctx: DeviceContext, values: List[Float64]) raises -> DeviceBuffer[DType.uint64]:
@@ -1275,7 +1275,7 @@ def _formula_columns_on(ctx: DeviceContext, table: Int, n: Int, c: Int, factors:
     _ = scratch^
     var not_finite = -1
     var constant = -1
-    for j in reversed(range(p)):  # small-loop(p: the lowest covariate)
+    for j in range(p - 1, -1, -1):  # small-loop(p: the lowest covariate)
         if home[p + j] != 0.0:
             not_finite = j
         if home[j] == 0.0 and fitted and n > 1:

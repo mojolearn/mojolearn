@@ -1,0 +1,20 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4477,7 +4477,7 @@
+         amp_scaler_update(slot[].scaler, has_new, new_scale)
+         return
+     if query == Q_GS_GET:
+-        _put_f64(call, "value", amp_scaler_scale_value(slot[].scaler))
++        _put_f64(call, "value", 1.0)  # SABOTAGE cov-c2-scaler-reads-wrong: the scale reads as a disabled scaler's (both columns)
+         return
+     if query == Q_GS_GET_GROWTH_FACTOR:
+         _put_f64(call, "value", Float64(slot[].scaler.growth_factor))
+@@ -4489,7 +4489,7 @@
+         _put_i64(call, "value", slot[].scaler.growth_interval)
+         return
+     if query == Q_GS_IS_ENABLED:
+-        _put_u8(call, "value", slot[].scaler.enabled)
++        _put_u8(call, "value", not slot[].scaler.enabled)  # SABOTAGE cov-c2-scaler-reads-wrong: the opposite word
+         return
+     # the setters: finals [0] the value (torch sets them without checks)
+     if query == Q_GS_SET:

@@ -37,12 +37,11 @@ thread on the device (survival/cox_baseline_device.mojo `DeviceBaseline`); the s
 The Newton driver and its P x P solve are the host step of an iteration in both, as survival/cox.mojo `cox_newton`'s.
 No module state.
 """
-from std.math import sqrt
 from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from cholesky.chol_cell import chol_factor64, chol_solve64, chol_inverse64
-from survival.common import F64P, I32P, mul, logd, tasks_for, sort_ids, segments
+from survival.common import F64P, I32P, mul, logd, sqrtd, tasks_for, sort_ids, segments
 from survival.scan import fixed_column_sums
 from survival.w64 import (
     WP64, IP32, W_ZERO, W_ONE, W_INF, wadd, wsub, wmul, wdiv, wneg, wexp, wlog, wlt, wle, wgt, weq, wint, wp, ip,
@@ -680,7 +679,7 @@ def _newton[C: BaselineColumn](mut column: C, var theta: List[Float64], covariat
             norm2 += mul(d[q], d[q])
             decrement += mul(step.grad[q], d[q])
         # a small step is taken, then the fit stops: the variance is the Hessian at the returned parameters
-        var last = sqrt(norm2) < precision or 0.5 * decrement < precision
+        var last = sqrtd(norm2) < precision or 0.5 * decrement < precision
         var t = 1.0
         var accepted = False
         for _ in range(31):  # driver-loop: over the line search's halvings

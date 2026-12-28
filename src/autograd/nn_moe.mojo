@@ -32,7 +32,7 @@ from autograd.rankn import ShapeN
 from autograd.rankn_api import rn_with_batch
 from autograd.route_ops import MOE_ROUTE, MOE_HIDDEN, MOE_OUT, moe_group_pairs, moe_backward_shape_check
 from sequence.exec_trait import Exec
-from sequence.moe_act import moe_options
+from sequence.moe_act_words import moe_options
 from sequence.moe_act_launch import moe_launch_hidden
 from sequence.ops import FP, Args, OP_MOE_OUT, OP_MOE_ROUTE
 from checks.numerics import ftz, identical_div, identical_sqrt

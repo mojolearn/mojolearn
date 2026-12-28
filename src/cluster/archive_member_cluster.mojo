@@ -28,6 +28,7 @@ from core.native_archive_writer import (
 from core.native_archive_reader import archive_f64  # (lane w695) a KMeans file's init_centers
 from core.native_archive_reader import archive_exact  # (lane w709a) DBSCAN's p
 from neighbors.archive_member_neighbors import archive_metric_params_save, archive_metric_params_load  # (lane w709a)
+from neighbors.metric_params_schema import metric_params_saved  # (lane w1012) HDBSCAN's
 from core.native_archive_fields import native_archive_field_index  # (lane w709) SpectralClustering's eigen_solver
 from core.member_schema_types import SchemaValue  # (lane w695) an array init put back as the init value
 from core.member_lent import lent_len, lent_f64_ptr  # (lane w695) an array init's words read where they are
@@ -757,6 +758,11 @@ def archive_save_hdbscan(plan: MemberPlan, record: MemberSchemaRecord, state: In
     admitted.append(archive_view_member(String("parents"), parents, [parents.rows * parents.cols]))
     admitted.append(archive_view_member(String("raw_data"), raw, [n, d]))
     admitted.append(archive_view_member(String("selected_clusters"), selected, [selected.rows * selected.cols]))
+    # lane w1012: metric_params, an optional member as DBSCAN's (HDBSCAN's tail starts after its fifteen words): without
+    # it a loaded model placed points by an unweighted distance, or a minkowski power by p = 2
+    var params = metric_params_saved(record.words, 15)
+    if len(params) > 0:
+        archive_add_named(admitted, archive_f64_words(String("metric_params"), params))
     var samples = archive_named_value(record, String("min_samples"))
     var ints: List[Int] = [d, Int(archive_f64_at(scalars, 0, est)), Int(archive_f64_at(scalars, 2, est)),
                            Int(archive_f64_at(scalars, 3, est)), Int(archive_f64_at(scalars, 4, est)),
@@ -799,6 +805,7 @@ def archive_load_hdbscan(members: List[NativeArchiveDecoded], saved: String) rai
              archive_value_text(archive_saved_text(members, String("cluster_selection_method"))))
     load.put(String("allow_single_cluster"), archive_value_bool(w[9] != 0))
     load.put(String("prediction_data"), archive_value_bool(True))
+    archive_metric_params_load(members, load)  # lane w1012
     var centers = w[11]  # lane w520-s3a: store_centers (0: None)
     if centers == 1 or centers == 2 or centers == 3:
         load.put(String("store_centers"), archive_value_text(String("centroid") if centers == 1 else (

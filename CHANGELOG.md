@@ -4,6 +4,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Optimizers, schedules, graph layers and imported programs that keep what they are given
+
+- **`cached=True` of `GCNConv` and `SAGEConv` keeps the first forward's graph** for every later forward, whatever edge
+  arrays it is given, as PyTorch Geometric's `GCNConv`; an `x` of another node count is refused. Without it a forward
+  always uses the values of the edges it is given.
+- **`import_model(source, session=session)`** makes the program in your inference session, so an optimizer of that
+  session trains it with `fit`, `fit_if`, `partition`, `distribute` and `save_training`.
+- **`SequentialLR` and `ChainedScheduler`** keep each held schedule's step count, last rate and cycled momentum, as
+  PyTorch's, in `state_dict()` and through a save.
+- **`SGD.exp_avg` set before the first step** is the momentum buffer that step uses.
+- **An optimizer's `load_state_dict`** takes `betas` and `eps` pairs given as one array of two; another size is refused.
+
 ### Arguments by position, in the reference's order
 
 - **`GCNConv(in_channels, out_channels, improved, cached, ...)` and `SAGEConv(..., project, bias)`** take their
@@ -1793,6 +1805,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `generic_laplace`, `geometric_transform`, `labeled_comprehension`) take it as a saved `mojolearn.ops` program in an
   `optimize.UserObjective`, evaluated on the CPU or the GPU for every window, line, place or label side by side in
   64-bit arithmetic; a Python function is refused.
+
+### Sparse matrices and rotations
+
+- **SciPy's sparse constructors.** `sparse.kron`, `kronsum`, `hstack`, `vstack`, `block_array`, `bmat`, `block_diag`,
+  `eye`, `eye_array`, `identity`, `diags`, `diags_array`, `spdiags`, `tril`, `triu`, `random`, `rand`, `random_array`,
+  `swapaxes`, `permute_dims`, `matrix_transpose` and `find`, on the CPU and every GPU, answering csr, csc, coo, dia or
+  bsr in SciPy's element types.
+- **`sparse.save_npz` and `sparse.load_npz`** write and read SciPy's own `.npz` files; a truncated file or one that
+  holds no sparse matrix is refused with the reason.
+- **`spatial.transform`.** `Rotation` with quaternions, matrices, rotation vectors, modified Rodrigues parameters, Euler
+  and Davenport angles, products, powers, `apply`, `mean`, `reduce`, `align_vectors` and the symmetry groups; `Slerp`,
+  `RotationSpline` and `RigidTransform`, in float64, on the CPU and every GPU, with the same bits on each.
 
 ### Several GPUs
 

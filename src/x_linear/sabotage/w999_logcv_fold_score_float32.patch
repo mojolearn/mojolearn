@@ -1,0 +1,12 @@
+diff --git a/x_linear/logcv.mojo b/x_linear/logcv.mojo
+--- a/x_linear/logcv.mojo
++++ b/x_linear/logcv.mojo
+@@ -174,7 +174,7 @@
+ def lcv_score_word(slots: FP) -> D64:
+     """The accuracy of the folded leaves (float64 bits); 0 when the test rows weigh nothing."""
+     var total = ld64(slots, 2)
+-    return D64_ZERO if total == D64_ZERO else ddiv(ld64(slots, 0), total)
++    return D64_ZERO if total == D64_ZERO else ddiv(ld64(slots, 0), total) & UInt64(0xFFFFFFFFE0000000)  # SABOTAGE w999-logcv-fold-score-float32: a float32's digits
+
+
+ def logcv_rows(t: Team, y: FP, n: Int, fold: Int, kp: Int) -> Int:

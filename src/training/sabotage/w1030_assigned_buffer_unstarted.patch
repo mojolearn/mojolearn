@@ -1,0 +1,11 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -3620,7 +3620,7 @@
+             # torch's SGD starts a buffer as the gradient only while the state has none (torch 2.11 sgd.py
+             # `_single_tensor_sgd`): every tensor's buffer is the assigned one now
+             for j in range(slot[].groups[0].count):  # driver-loop: over the group's tensors (once per assignment)
+-                slot[].groups[0].init[j] = 1
++                slot[].groups[0].init[j] = 0  # SABOTAGE w1030-assigned-buffer-unstarted: the next step starts the buffer anew
+         slot[].groups[0].pristine = False
+         return
+     if len(slot[].seq_groups) > 0:

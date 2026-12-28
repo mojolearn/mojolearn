@@ -20,8 +20,8 @@ comptime MM_NATIVE_OP_LMM_FIT = 2
 comptime MM_NATIVE_OP_GLMM_FIT = 3
 comptime MM_NATIVE_OP_CONF_INT = 4
 comptime MM_NATIVE_OP_PREDICT = 5
-# 6 MM_NATIVE_OP_GEE_GENERAL and 7 MM_NATIVE_OP_LMM_GENERAL: mixedmodels/gee_general.mojo and lmm_general.mojo, which
-# state their words
+comptime MM_NATIVE_OP_GEE_GENERAL = 6  # its words: mixedmodels/gee_general.mojo GG_* / GI_*
+comptime MM_NATIVE_OP_LMM_GENERAL = 7  # its words: mixedmodels/lmm_general.mojo LG_* / LI_*
 comptime MM_NATIVE_OPERATIONS = 8
 #: the most float words an operation takes
 comptime MM_NATIVE_FLOATS = 3

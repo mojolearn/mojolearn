@@ -331,6 +331,10 @@ def _logit_of(v: SchemaValue, who: String, name: String) raises -> _Logit:
     var lr = cls == "LogisticRegression"
     var cw = _nested_final(h, "class_weight") if lr else SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None"))
     var l1r = _nested_final(h, "l1_ratio") if lr else SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("None"))
+    if lr and _is_text(_nested_final(h, "solver"), "liblinear") and _truthy(_nested_final(h, "fit_intercept")):
+        # its objective penalizes the intercept (glm/logistic_member.mojo `_bias_value`); the causal fits' does not
+        raise Error("NotImplementedError: " + who + ": " + name + ".solver='liblinear' penalizes the intercept, which a "
+            + "causal fit does not; use solver='lbfgs' or fit_intercept=False")
     return _logit_fields(_nested_final(h, "C"), _nested_final(h, "penalty"), l1r, cw, lr, _nested_final(h, "tol"),
                          _nested_final(h, "max_iter"), _nested_final(h, "fit_intercept"), who, name)
 

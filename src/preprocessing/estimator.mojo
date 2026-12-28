@@ -5,11 +5,12 @@ from std.math import isfinite
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
+from core.session_queue import PREPROCESSING_CTX_SLOT
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
 #: lane/devctx-lifetime): a context per call exhausts Metal command queues.
-comptime _DEVCTX_SLOT = "MojolearnPreprocessingContextIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnPreprocessingContextFastV3"
+#: It is the session's queue (core/session_queue.mojo; lane w999), so a lent X is read where it lies on every GPU.
+comptime _DEVCTX_SLOT = PREPROCESSING_CTX_SLOT
 
 from metrics.checks.device_io import upload_f32
 from core.device_scan import device_first_nonfinite

@@ -1,0 +1,21 @@
+diff --git a/formats/sparse_make_body.mojo b/formats/sparse_make_body.mojo
+--- a/formats/sparse_make_body.mojo
++++ b/formats/sparse_make_body.mojo
+@@ -172,7 +172,7 @@
+             var start = Int(i.load(q.a4 + j))
+             var given = Int(i.load(q.a4 + j + 1)) - start
+             var first = max(0, offset)
+-            var length = min(min(q.a1 + offset, q.a2 - offset), min(q.a1, q.a2))
++            var length = min(min(q.a1 + offset, q.a2 - offset), min(q.a1, q.a2)) - 1  # SABOTAGE (w1000-diagonal-cut-short)
+             var value = UInt64(0)
+             if c >= first and c < first + length:
+                 value = u.load(q.a5 + start + (0 if given == 1 else c - first))  # (one number is the whole diagonal)
+@@ -180,7 +180,7 @@
+         elif STEP == MK_CELL:
+             var j = t // q.a0
+             var c = t - j * q.a0
+-            var row = c - Int(i.load(q.a3 + j))
++            var row = c + Int(i.load(q.a3 + j))  # SABOTAGE (w1000-diagonal-cut-short): spdiags' diagonals on the other side
+             var held = row >= 0 and row < q.a1 and c < q.a2 and not _is_zero(u.load(q.a4 + t), q.a7 != 0)
+             i.store(q.a5 + t, Int32(row))
+             i.store(q.a6 + t, Int32(c if held else -1))

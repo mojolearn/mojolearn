@@ -752,6 +752,15 @@ saves rebuilds and no seconds. The rules the cuts kept:
 ROOM. 97 units (98 libraries with the front) of the 128 `SPLIT_UNIT_SLOTS` allows; the last unit that holds a member family is at index 52 of the 70 the
 owners' byte allows; 44 function rows modules of 70.
 
+TWO NEW TABLES, TWO NEW UNITS (lane w1000, 2026-12-28), appended to the map, so no unit's index moves; neither asks a unit nor answers one:
+
+| unit | table | an edit of it does not rebuild |
+|---|---|---|
+| sparsemake | `mojolearn.sparse_make.functions.v1`: scipy.sparse's constructors, find, save_npz, load_npz (`formats/sparse_*.mojo`) | formats, whose readers of images and .h5ad files it does not call; the units of `sparse.linalg` and `sparse.csgraph` |
+| rotations | `mojolearn.rotation.functions.v1`: scipy.spatial.transform (`astro/rotation_*.mojo`) | stats, which holds mojolearn.astro (float32 kernels it shares no body with) and four more families |
+
+Both read and write a step's words through `core/step_words.mojo`; the units that compile `x_neighbors/graph_par.mojo` (PageRank, Louvain, Leiden, PhenoGraph, PAGA) read their arenas through it too, and no other unit imports it. Both stand on `core/step_run.mojo`, which `decomposition/matrix_balance.mojo`, `hierarchy/dendro_steps.mojo` and `optimize/lsa_body.mojo` import too: a change of that file rebuilds their units as well.
+
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
 

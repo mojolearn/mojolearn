@@ -1,0 +1,32 @@
+diff --git a/astro/rotation_math.mojo b/astro/rotation_math.mojo
+--- a/astro/rotation_math.mojo
++++ b/astro/rotation_math.mojo
+@@ -223,7 +223,7 @@
+ @always_inline
+ def q_to_rotvec(given: Q4) -> V3:
+     var q = q_canonical(given)
+-    var angle = dmul(D64_TWO, datan2_words(v_norm(q_vector(q)), q.w))
++    var angle = datan2_words(v_norm(q_vector(q)), q.w)  # SABOTAGE (w1000-half-angle-kept)
+     var scale: D64
+     if dle(angle, _SMALL_ANGLE):
+         var a2 = dmul(angle, angle)
+@@ -444,7 +444,6 @@
+         tail = dadd(half_sum, half_diff)
+     if not symmetric:
+         tail = dmul(tail, sign)
+-        second = dsub(second, lamb)
+     var first = _one_turn(head if extrinsic else tail)
+     return Angles(first, _one_turn(second), _one_turn(tail if extrinsic else head), at_zero or at_pi)
+
+diff --git a/astro/rotation_body.mojo b/astro/rotation_body.mojo
+--- a/astro/rotation_body.mojo
++++ b/astro/rotation_body.mojo
+@@ -353,7 +353,7 @@
+             var got = _q(u, q.a0 + 4 * (t if STEP == RT_MAGNITUDE else grid_at(t, 0, i)))
+             comptime if STEP == RT_APPROX:
+                 got = q_product(_q(u, q.a1 + 4 * grid_at(t, 1, i)), q_inverse(got))
+-            var angle = dmul(D64_TWO, datan2_words(v_norm(q_vector(got)), dabs(got.w)))
++            var angle = datan2_words(v_norm(q_vector(got)), dabs(got.w))  # SABOTAGE (w1000-half-angle-kept)
+             comptime if STEP == RT_APPROX:
+                 angle = D64_ONE if dlt(angle, u.load(q.a2)) else D64_ZERO
+             u.store(q.a3 + t, angle)

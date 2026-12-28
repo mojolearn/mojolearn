@@ -1,0 +1,14 @@
+diff --git a/astro/rotation_math.mojo b/astro/rotation_math.mojo
+--- a/astro/rotation_math.mojo
++++ b/astro/rotation_math.mojo
+@@ -245,8 +245,8 @@
+     var yw = dmul(q.y, q.w)
+     var yz = dmul(q.y, q.z)
+     var xw = dmul(q.x, q.w)
+-    return M3(V3(dadd(dsub(dsub(x2, y2), z2), w2), dmul(D64_TWO, dsub(xy, zw)), dmul(D64_TWO, dadd(xz, yw))),
+-              V3(dmul(D64_TWO, dadd(xy, zw)), dadd(dsub(dsub(y2, x2), z2), w2), dmul(D64_TWO, dsub(yz, xw))),
++    return M3(V3(dadd(dsub(dsub(x2, y2), z2), w2), dmul(D64_TWO, dadd(xy, zw)), dmul(D64_TWO, dadd(xz, yw))),
++              V3(dmul(D64_TWO, dsub(xy, zw)), dadd(dsub(dsub(y2, x2), z2), w2), dmul(D64_TWO, dsub(yz, xw))),  # SABOTAGE (w1000-matrix-transposed)
+               V3(dmul(D64_TWO, dsub(xz, yw)), dmul(D64_TWO, dadd(yz, xw)), dadd(dsub(dsub(z2, x2), y2), w2)))
+
+

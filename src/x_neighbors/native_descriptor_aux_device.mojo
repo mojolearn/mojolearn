@@ -195,12 +195,14 @@ def xn_aux_execute(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises
             if p[k] < 0:
                 raise Error("x_neighbors: a negative size was passed")
         if op == 13:
-            # int 4: store_history's FitHistory, optional (lane w530-t11b)
-            op_leiden(a[0], a[1], a[2], p[0], p[1] - 1, p[2], p[3], Float32(f[0]), p[4] if len(p) > 4 else 0)
+            # int 4: store_history's FitHistory, optional (lane w530-t11b); int 5: the asymmetric-adjacency word
+            # (graph_par.LD_ASYM_*), optional: none is 0, the refusal of before
+            op_leiden(a[0], a[1], a[2], p[0], p[1] - 1, p[2], p[3], Float32(f[0]), p[4] if len(p) > 4 else 0,
+                      p[5] if len(p) > 5 else 0)
             return 0
-        # int 6: store_history's FitHistory, optional (lane w530-t11b)
+        # int 6: store_history's FitHistory, optional (lane w530-t11b); int 7: the asymmetric-adjacency word, optional
         op_leiden_csr(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3] - 1, p[4], p[5], Float32(f[0]),
-                      p[6] if len(p) > 6 else 0)
+                      p[6] if len(p) > 6 else 0, p[7] if len(p) > 7 else 0)
         return 0
     if op == 15 or op == 16 or op == 17:
         # snn (15), paga (16), paga_csr (17) (lane sc-graph-1, 2026-11-28):
@@ -278,14 +280,19 @@ def xn_aux_execute(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises
         # phenograph_graph (lane sc-cyto-2, 2026-11-29): graph_par.ph_drive on
         # this column. Addresses (indptr n + 1 or a length-1 dummy, indices
         # nnz, out indptr n + 1, out indices 2 * nnz, out data 2 * nnz, int32
-        # info 1), ints (n, nnz, k_uniform, prune).
+        # info 1), ints (n, nnz, k_uniform, the form: 0 the mean with the transpose, 1 the product (prune), 2 the
+        # rows as they are (directed)), then two optional ints: the address of the entries' distances (nnz float32;
+        # 0 or absent: the Jaccard weights; else the Gaussian kernel graph) and 1 when they are squared distances.
         for k in range(6):  # small-loop(the operation's admitted address words)
             if a[k] == 0:
                 raise Error("x_neighbors: null buffer address")
         for k in range(4):  # small-loop(the operation's dimension words)
             if p[k] < 0:
                 raise Error("x_neighbors: a negative size was passed")
-        op_phenograph_graph(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], p[3])
+        if p[3] > 2:
+            raise Error("x_neighbors: phenograph_graph's form is 0 (mean), 1 (product) or 2 (directed)")
+        op_phenograph_graph(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], p[2], p[3], p[4] if len(p) > 4 else 0,
+                            p[5] if len(p) > 5 else 0)
         return 0
     if op == 26:
         # size_relabel_cut (lane sc-cyto-2): addresses (int32 labels n, in

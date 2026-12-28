@@ -71,13 +71,18 @@ comptime XP_DEV_ADOPT = 20         # (none)                           i: [x_prep
 #: uint64 words, core/category_map.mojo's stored form) as their codes (x_prep/category_codes_device.mojo). Same shippers
 #: as XP_DEV_CREATE.
 comptime XP_DEV_CATEGORY_CODES = 21  # a: [map uint64]                 i: [src_id, n, d, map_words] -> slot id
-#: (lane w833) whether one of the slot's first n_words float32 words (tested finite) is below zero. Same shippers.
-comptime XP_DEV_NEGATIVE = 22      # (none)                           i: [id, n_words]        -> 1 one is / 0 none
+#: (lane w833; one pass for both since audit w1025a) what the slot's first n_words float32 words hold, the bits of
+#: core/input_device.mojo `device_buffer_marks`: 1 a finite word below zero, 2 a NaN or an infinity. Same shippers.
+comptime XP_DEV_MARKS = 22         # (none)                           i: [id, n_words]        -> the bits, 0 none
 #: (lane w887) a fresh slot holding the n_words float32 words at device address `address` of this library's device, copied
 #: device to device: a Session's tensor given to an estimator that reads a hand-off X (core/member_device_io.mojo
 #: `MemberLent`). The words are complete (the Session's queue drained); waits. Same shippers.
 comptime XP_DEV_LENT = 23          # (none)                           i: [address, n_words]   -> slot id
-comptime XP_OP_COUNT = 24
+#: (lane w999) the entries of a slot's n x d float32 rows, the words that are not zero: with columns 0 the n + 1 int32 row
+#: starts into `starts`, else the int32 columns and the float32 values into arrays sized by the starts, which are read back
+#: from `starts` (x_prep/dense_entries_device.mojo). Same shippers.
+comptime XP_DEV_ENTRIES = 24       # a: [starts, columns, values]     i: [id, n, d]           -> the number of entries
+comptime XP_OP_COUNT = 25
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -126,10 +131,12 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (0, 2)
     if op == XP_DEV_CATEGORY_CODES:
         return (1, 4)
-    if op == XP_DEV_NEGATIVE:
+    if op == XP_DEV_MARKS:
         return (0, 2)
     if op == XP_DEV_LENT:
         return (0, 2)
+    if op == XP_DEV_ENTRIES:
+        return (3, 3)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

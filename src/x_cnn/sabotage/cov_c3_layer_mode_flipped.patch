@@ -1,0 +1,13 @@
+diff --git a/x_cnn/nn_cnn_layer_member.mojo b/x_cnn/nn_cnn_layer_member.mojo
+--- a/x_cnn/nn_cnn_layer_member.mojo
++++ b/x_cnn/nn_cnn_layer_member.mojo
+@@ -1260,7 +1260,8 @@
+         slot[].conv.set_weights(w.address, w.shape, 0, 0, False)
+
+
+-def _train(slot: _SlotP, mode: Bool):
++def _train(slot: _SlotP, asked: Bool):
++    var mode = not asked  # SABOTAGE cov-c3-layer-mode-flipped: train() evaluates and eval() trains (both columns)
+     var kind = slot[].kind
+     if kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
+         slot[].bn.training = mode

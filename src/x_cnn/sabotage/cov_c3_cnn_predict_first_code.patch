@@ -1,0 +1,13 @@
+diff --git a/x_cnn/cnn_member.mojo b/x_cnn/cnn_member.mojo
+--- a/x_cnn/cnn_member.mojo
++++ b/x_cnn/cnn_member.mojo
+@@ -426,6 +426,9 @@
+         if held.x < 0:
+             ints.append(_features(slot))
+         _ = xseq_neural_run_call(entry, CNN_PREDICT, addresses, ints, List[Float64]())
++        if codes:  # SABOTAGE cov-c3-cnn-predict-first-code: the first image's class is the other one (both columns)
++            var spoiled = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
++            spoiled[unsafe_offset=0] = Int32(1) - spoiled[unsafe_offset=0]
+     finally:
+         seq_rows_close(call, held)
+     _ = held^  # the gathered words live past the run

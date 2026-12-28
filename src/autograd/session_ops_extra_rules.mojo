@@ -50,6 +50,15 @@ struct SessionOpsExtraRules(BackwardRules, ImplicitlyCopyable, Movable):
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
         return False
 
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # `BackwardRules.reads` (the version counter; audit of lane w1009), from `apply` below. The gather's rule
+        # scatters the upstream over runs the forward built in buffers of its own (saved.p1, p2): no value, as
+        # PyTorch's gather saves its index alone. The logsumexp's rule reads its input's words (saved.p0 is the
+        # input's own value) with the forward's row maxima and sums, and not the rounded result: the input
+        if tag == SOX_GATHER_TAG:
+            return False
+        return k == 0
+
     def apply[E: Exec](
         self, mut ex: E, tag: Int, saved: Args, output: FP, upstream: FP,
         inputs: List[FP], gradients: List[FP], rows: List[Int], cols: List[Int],

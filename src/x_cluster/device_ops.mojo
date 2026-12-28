@@ -216,7 +216,7 @@ from x_cluster.minibatch_cells import MB_CUM_RUN, mb_cum_base_cell, mb_cum_run_c
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from core.device_lent import lent_words
 from core.hostptr import read_f32, read_i32
 from core.neural_context import process_ctx
@@ -1784,6 +1784,11 @@ struct DeviceOps(ClusterOps):
         self._sync()
         self._ph1("get")
         return out^
+
+    def emit(mut self, slot: Int, n: Int, word: Int) raises:
+        self._ph0()
+        fold_x_store_into(self.ctx, word, self.f[slot], n)
+        self._ph1("emit")
 
     def get_i(mut self, slot: Int, n: Int) raises -> List[Int32]:
         self._ph0()

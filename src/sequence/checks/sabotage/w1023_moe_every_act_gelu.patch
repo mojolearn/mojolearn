@@ -1,0 +1,12 @@
+diff --git a/sequence/moe_act.mojo b/sequence/moe_act.mojo
+--- a/sequence/moe_act.mojo
++++ b/sequence/moe_act.mojo
+@@ -39,7 +39,7 @@
+     comptime if not ANY:
+         return ftz(identical_silu(g))
+     else:
+-        if code == MOE_ACT_GELU:
++        if code != MOE_ACT_SILU:  # SABOTAGE w1023-moe-every-act-gelu (lane w1023): every activation runs as the erf form of GELU
+             return ftz(identical_gelu_erf(g))
+         if code == MOE_ACT_GELU_TANH:
+             return ftz(identical_gelu_tanh(g))

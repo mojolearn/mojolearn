@@ -1,0 +1,11 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -2090,7 +2090,7 @@
+     _need_bound(slot)
+     var arr = _Arrays(call)
+     var op = 0 if query == Q_PARAMS_RESIDENT else (1 if query == Q_PARAMS_TO_DEVICE else (
+-        2 if query == Q_PARAMS_TO_HOST else (3 if query == Q_GRADS_TO_DEVICE else 4)))
++        4 if query == Q_PARAMS_TO_HOST else (3 if query == Q_GRADS_TO_DEVICE else 2)))  # SABOTAGE cov-c2-resident-reads-exchanged
+     if slot[].grouped and op >= 3:
+         raise Error("ValueError: an optimizer with parameter groups moves its parameters only (params_to_device, "
+             + "params_to_host); it takes step(grads, max_norm), not grads_to_device or step_device")

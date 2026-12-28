@@ -170,7 +170,10 @@ def shown(f):
 
 def names_of(text):
     s = set(DEF.findall(text))
-    for mod, body in IMP.findall(text):
+    # comments leave the text first: an import list whose opening line's comment holds a parenthesis
+    # (`from a.b import (  # moved (lane x)`) ended the list at that `)` and its names were not seen: 97 false
+    # findings on 2026-12-28 (lane w1022 found it).
+    for mod, body in IMP.findall(re.sub(r'#[^\n]*', '', text)):
         for part in body.strip('()').replace('\n', ' ').split(','):
             part = part.split('#')[0].strip()
             if not part: continue

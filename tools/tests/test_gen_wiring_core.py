@@ -174,6 +174,13 @@ def test_g14_w9_structured_y_and_g11_w6_attribute_answer():
     assert "_structured_y(y)" in text and "return self.state" in text
 
 
+def test_an_answer_with_the_fits_attributes_is_a_tuple_while_its_setting_is_on():
+    # umap-learn's UMAP.fit_transform with output_dens=True: (embedding, rad_orig_, rad_emb_)
+    fit = method(python_answer={"form": "with_attributes", "attributes": ["one_", "two_"], "when_setting": "asked"})
+    text = estimators_text(estimator(methods=[fit], params=[param("asked", False)]))
+    assert "return (_answer, self.one_, self.two_) if self.asked else _answer" in text
+
+
 def test_g18_w6_var_kwargs():
     m = method("data_schedule", op="PREDICT", inputs=(), form="result",
                params=[param("extra", None, value="dict|None", keyword_only=True, python_var_kwargs=True)])

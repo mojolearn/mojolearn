@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -4044,7 +4044,7 @@
+         self.named = List[Float64]()
+         self.fitted = List[Float64]()
+         self.after = at + 3 + max(count, 0)
+-        self.intercept = 0 if p[1] == 0.0 else (LCV_INTERCEPT_PENALIZED if solver == _LCV_SOLVER_LIBLINEAR else 1)
++        self.intercept = 0 if p[1] == 0.0 else 1  # SABOTAGE w999a-logcv-liblinear-intercept: no solver penalizes the intercept
+         var fixed = penalty == _LCV_PENALTY_L2 or penalty == _LCV_PENALTY_L1
+         var valid = count > 0 or (count < 0 and penalty != _LCV_PENALTY_ELASTIC_NET)
+         var shown = String("")

@@ -1,0 +1,11 @@
+--- a/checks/numerics.mojo
++++ b/checks/numerics.mojo
+@@ -1754,7 +1754,7 @@
+     ) != UInt32(0):
+         return UInt16(0x7FC0)
+     var lsb = (b >> UInt32(16)) & UInt32(1)
+-    var rounded = b + UInt32(0x7FFF) + lsb
++    var rounded = b + UInt32(0x8000) + UInt32(0) * lsb  # SABOTAGE cov-c2-bf16-ties-up: a tie goes up, not to even (both columns)
+     return UInt16(rounded >> UInt32(16))
+
+

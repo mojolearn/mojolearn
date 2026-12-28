@@ -1032,6 +1032,10 @@ PYTHON_ANSWERS = ("self", "none",
                   "dict_of", "list", "namespace",
                   # the named attribute after the call (G11 W6: a decode session's sync_state returns its state)
                   "attribute",
+                  # the call's answer and the named fitted attributes as one tuple while the estimator's setting
+                  # "when_setting" is truthy, else the answer alone (umap-learn's UMAP.fit_transform with output_dens:
+                  # (embedding, rad_orig_, rad_emb_))
+                  "with_attributes",
                   # lane wiring-rows (G12 W8): WaveletPacket's node object(s) (path, node_name, level, data) from the
                   # RESULT's "path" TEXT field(s) and the "values" output (one node: __getitem__; a list: get_level)
                   "node", "nodes",
@@ -3756,6 +3760,14 @@ def check_wave1_method(e, m, w):
                     or not {pa.get("start"), pa.get("count"), pa.get("depth")} <= {
                         q.get("name") for q in m.get("params", []) if isinstance(q, dict)}))
                 or (pa.get("form") != "steps" and set(pa) & {"index", "start", "count", "depth"})
+                or ((pa.get("form") == "with_attributes") != ("attributes" in pa and "when_setting" in pa))
+                or (pa.get("form") != "with_attributes" and set(pa) & {"attributes", "when_setting"})
+                or (pa.get("form") == "with_attributes" and (
+                    set(pa) != {"form", "attributes", "when_setting"}
+                    or not isinstance(pa["attributes"], list) or not pa["attributes"]
+                    or not set(pa["attributes"]) <= {a.get("name") for a in e.get("attributes", [])
+                                                     if isinstance(a, dict)}
+                    or pa["when_setting"] not in [p.get("name") for p in e.get("params", []) if isinstance(p, dict)]))
                 or (pa.get("form") in ("node", "nodes") and (pa.get("values") not in [
                     o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)] or "path" not in [
                     o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)]))
@@ -3773,10 +3785,11 @@ def check_wave1_method(e, m, w):
                 # (lane thin4-core D1 f: "shaped" with its "shape" and "key" is gone: an output's "shape_block", the
                 # X forms and the method's "answer_pair" are the core's)
                 or not set(pa) <= {"form", "values", "params_as", "when_param", "keyed",
-                                   "index", "start", "count", "depth"}):
+                                   "index", "start", "count", "depth", "attributes", "when_setting"}):
             problem(w, "python_answer is {\"form\": self | none | dict_of | list | namespace} or {\"form\": \"steps\", "
                        "\"values\": <output>, \"index\": <output>, \"start\": <param>, \"count\": <param>, "
-                       "\"depth\": <param>}")
+                       "\"depth\": <param>} or {\"form\": \"with_attributes\", \"attributes\": [<fitted attributes>], "
+                       "\"when_setting\": <constructor param>}")
     for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows"):
         if key in m and (m[key] is not True or not any(isinstance(s, str) and s.startswith("X:")
                                                          for s in m.get("inputs", []))
@@ -10430,9 +10443,11 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             # lane onnx-ext (2026-12-11): THE LOAD CALL {"load": "{verify_dir}/<file>", "class": a schema class, "as":
             # "$name"}: the class is the state later calls "on" "$name" run on (as a make call's), checked here
             lc = (by_class or {}).get(c.get("class"))
+            # audit w1012a: "load": "lane" saves the lane's own fitted state first (tools/ops/gen_verify_table.py `calls_lines`)
             if set(c) - {"load", "class", "as", "note"} or not isinstance(c.get("load"), str) \
-                    or not c["load"].startswith("{verify_dir}/") or not isinstance(c.get("as"), str):
-                problem(w, "a load call is {\"load\": \"{verify_dir}/<file>\", \"class\": a schema class, \"as\": "
+                    or not (c["load"].startswith("{verify_dir}/") or c["load"] == "lane") \
+                    or not isinstance(c.get("as"), str):
+                problem(w, "a load call is {\"load\": \"{verify_dir}/<file>\" or \"lane\", \"class\": a schema class, \"as\": "
                            "\"$name\"} (no method, values, arrays or digest: later calls run on \"$name\")")
             elif lc is None or "c_pending" in lc or "params" not in lc:
                 problem(w, "class %r is no schema class the C path makes" % (c.get("class"),))
@@ -11410,15 +11425,19 @@ def _expect_attributes(x, w, by_class):
         tol = o.get("tolerance", 0.0) if isinstance(o, dict) else None
         if (not isinstance(o, dict) or set(o) - EXPECT_ATTRIBUTE_KEYS - {"column"} or o.get("of") not in declared
                 or not isinstance(values, list) or not values
-                or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values)
+                # audit w1012a: "inf" / "-inf" beside the numbers, compared as the same float64 bits (a missing distance's)
+                or not all((isinstance(v, (int, float)) and not isinstance(v, bool)) or v in ("inf", "-inf")
+                           for v in values)
                 or not isinstance(tol, (int, float)) or isinstance(tol, bool) or tol < 0
+                or (tol > 0 and any(isinstance(v, str) for v in values))
                 or o.get("dtype", "F64") not in ("F32", "F64", "I32", "I64")
                 or not isinstance(o.get("shape", []), list)
                 or not all(isinstance(s, int) and not isinstance(s, bool) for s in o.get("shape", []))):
             problem(w, "expect_attributes entry %r is {of: an attribute %s declares, values: [numbers], tolerance: a "
                        "number >= 0, dtype: F32 | F64 | I32 | I64, shape: [ints]}" % (o, x.get("estimator")))
             return None
-        entry = {"of": o["of"], "values": [float(v) for v in values], "tolerance": float(tol)}
+        entry = {"of": o["of"], "values": [v if isinstance(v, str) else float(v) for v in values],
+                 "tolerance": float(tol)}
         if "dtype" in o:
             entry["dtype"] = o["dtype"]
         if "shape" in o:

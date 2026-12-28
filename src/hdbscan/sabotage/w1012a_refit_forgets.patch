@@ -1,0 +1,10 @@
+diff --git a/hdbscan/hdbscan_member.mojo b/hdbscan/hdbscan_member.mojo
+--- a/hdbscan/hdbscan_member.mojo
++++ b/hdbscan/hdbscan_member.mojo
+@@ -1293,5 +1293,6 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
+         _fit_tree_knn(call, plan, Int(o[_HDB_WORD_ALGORITHM]), Int(o[_HDB_WORD_LEAF_SIZE]), n, d, Int(o[1]), knn_slot,
+                       fit_x, Int(o[6]))
++    slot[].fitted = False  # SABOTAGE w1012a-hdbscan-refit-forgets: the last fit goes before the fit has answered
+     var n_clusters = HdbscanFitDriver(call[].route.entry.call).fit(request, plan)
+     # the fit answered: only now does the last fit go (audit w1012a: it went before the driver's call, so a refit refused
+     # on what only the fit's stages see, a matrix that is not symmetric or a pair with no distance, left a state with none)

@@ -33,10 +33,10 @@
              {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
 
   {"lane": "identity.w930a.weighted-fits-downloads", "profile": "identity",
-   "note": "What the same two weighted fits bring to the host of the session's rows: nothing, but on an Apple library, where the session brings them home once a fit (an estimator's own context copies no buffer of another there). The record is judged and left out of the digest, which is one for every library. The rows are read back too (the second digested call), which the tamper moves.",
+   "note": "What the same two weighted fits bring to the host of the session's rows: nothing, but on an Apple library, where the session brings them home once for KMeans' fit; the scaler reads them there on every GPU. The record is judged and left out of the digest, which is one for every library. The rows are read back too (the second digested call), which the tamper moves.",
    "skip_fields": ["report"],
    "expect": [{"name": "report", "contains": "\"function\": \"KMeans\",\n    \"downloads\": 0"},
-              {"name": "report", "column": "metal", "text": "[\n  {\n    \"function\": \"KMeans\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"KMeans.fit\",\n    \"downloads\": 1\n  },\n  {\n    \"function\": \"StandardScaler\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"StandardScaler.fit\",\n    \"downloads\": 1\n  }\n]"},
+              {"name": "report", "column": "metal", "text": "[\n  {\n    \"function\": \"KMeans\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"KMeans.fit\",\n    \"downloads\": 1\n  },\n  {\n    \"function\": \"StandardScaler\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"StandardScaler.fit\",\n    \"downloads\": 0\n  }\n]"},
               {"name": "report", "column": "not_metal", "text": "[\n  {\n    \"function\": \"KMeans\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"KMeans.fit\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"StandardScaler\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"StandardScaler.fit\",\n    \"downloads\": 0\n  }\n]"}],
    "expect_source": "By the format (docs/plans/SCIENTIFIC_COMPOSITION.md part (b) 5): an X the estimator reads on the device is lent, not downloaded; weights given as numbers are host words. Fault arm w930a-weighted-fit-at-home (the session keeps X on the host for a fit given weights): REFUSED on an NVIDIA or an AMD library.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,

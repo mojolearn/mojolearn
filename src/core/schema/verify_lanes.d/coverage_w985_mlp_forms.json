@@ -237,12 +237,12 @@
    "estimator": "MLPClassifier", "fit": false, "expect_refusal": "operand_format must be one of ['float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15', 'float64']",
    "construct": {"max_iter": 1, "random_state": 0, "operand_format": "double"},
    "calls": [{"method": "fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [0, 1]}]}]},
-  {"lane": "identity.w985.mlpc-width-kept-refused", "old_case": "lane w985: a fitted float64 classifier continued in fp8", "profile": "identity",
-   "note": "MLPClassifier(operand_format='float64') fitted, set_params(operand_format='fp8'), partial_fit: float64 weights are not continued as float32 words: refused in words, never narrowed in silence. Fault arm w985-width-change-taken",
+  {"lane": "identity.w985.mlpc-width-kept-refused", "old_case": "lane w985: a fitted float64 classifier continued in float32", "profile": "identity",
+   "note": "MLPClassifier(operand_format='float64') fitted, set_params(operand_format='float32'), partial_fit: float64 weights are not continued as float32 words: refused in words, never narrowed in silence. The refusal compares the two widths alone, and every format but 'float64' keeps its weights in float32 words. Fault arm w985-width-change-taken",
    "estimator": "MLPClassifier", "fit": false, "expect_refusal": "keeps the operand_format it was fitted with when that or the new one is 'float64'",
    "construct": {"hidden_layer_sizes": [1], "max_iter": 1, "random_state": 0, "operand_format": "float64"},
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [0, 1]}]},
-             {"method": "set_params", "keywords": {"operand_format": "fp8"}},
+             {"method": "set_params", "keywords": {"operand_format": "float32"}},
              {"method": "partial_fit", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.5, 1]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [0, 1]}]}]}
  ]
 }

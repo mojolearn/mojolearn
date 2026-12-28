@@ -82,6 +82,8 @@ struct HdbscanQueryDeviceBackend(HdbscanQueryBackend):
         var b = r.buffers.copy()
         if state.handle != 0:
             return _run_snapshot(state)
+        if state.metric != 1:
+            raise Error("HDBSCAN query ABI: a metric with no euclidean form is queried on the fitted snapshot")
         if state.operation == HDBSCAN_QUERY_APPROXIMATE:
             _hdbscan_predict_run(state.training, d.rows, d.features, state.core_distances,
                 state.labels, state.lambdas, d.edges, d.condensed, state.deaths, state.selected,
@@ -124,17 +126,17 @@ def _run_snapshot(mut state: HdbscanQueryState) raises -> Int:
     var trace = IdentityTrace()
     if state.operation == HDBSCAN_QUERY_APPROXIMATE:
         approximate_predict_snapshot(ctx, trace, e[], b.query.address, r.query_rows, d.neighbors,
-                                     b.output.address, b.probabilities.address)
+                                     b.output.address, b.probabilities.address, metric=state.metric)
     else:
         var first = 0
         while first < r.query_rows:  # driver-loop: original GPU query/training-row batch boundaries
             var count = min(r.batch, r.query_rows - first)
             var out_address = b.output.address + first * d.clusters * 4
             if state.operation == HDBSCAN_QUERY_ALL_POINTS:
-                all_points_snapshot(ctx, trace, e[], r.row_start + first, count, out_address)
+                all_points_snapshot(ctx, trace, e[], r.row_start + first, count, out_address, metric=state.metric)
             else:
                 membership_vector_snapshot(ctx, trace, e[], b.query.address + first * d.features * 4, count,
-                                           d.neighbors, out_address)
+                                           d.neighbors, out_address, metric=state.metric)
             first += count
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = e^

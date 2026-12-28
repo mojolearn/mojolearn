@@ -1,0 +1,12 @@
+diff --git a/astro/rotation_math.mojo b/astro/rotation_math.mojo
+--- a/astro/rotation_math.mojo
++++ b/astro/rotation_math.mojo
+@@ -173,7 +173,7 @@
+
+ @always_inline
+ def q_product(p: Q4, q: Q4) -> Q4:
+-    var c = v_cross(q_vector(p), q_vector(q))
++    var c = v_cross(q_vector(q), q_vector(p))  # SABOTAGE (w1000-product-turned): the product the other way
+     return Q4(dadd(dadd(dmul(p.w, q.x), dmul(q.w, p.x)), c.x), dadd(dadd(dmul(p.w, q.y), dmul(q.w, p.y)), c.y),
+               dadd(dadd(dmul(p.w, q.z), dmul(q.w, p.z)), c.z),
+               dsub(dsub(dsub(dmul(p.w, q.w), dmul(p.x, q.x)), dmul(p.y, q.y)), dmul(p.z, q.z)))

@@ -1,0 +1,12 @@
+diff --git a/glm/logistic_member.mojo b/glm/logistic_member.mojo
+--- a/glm/logistic_member.mojo
++++ b/glm/logistic_member.mojo
+@@ -312,7 +312,7 @@
+     var classes = call[].classes
+     var targets = logistic_fit_target_count(classes)
+     var p = slot[].params.copy()
+-    if classes > 2 and fit_option(call, _FIT_OPTION_SOLVER) == _SOLVER_LIBLINEAR:
++    if classes > 2 and fit_option(call, _FIT_OPTION_SOLVER) > _SOLVER_LIBLINEAR:  # SABOTAGE w999a-logistic-liblinear-classes: 'liblinear' takes three classes
+         raise Error("ValueError: The 'liblinear' solver does not support multiclass classification (n_classes >= 3). "
+             + "Either use another solver or wrap the estimator in a OneVsRestClassifier to keep applying a "
+             + "one-versus-rest scheme.")

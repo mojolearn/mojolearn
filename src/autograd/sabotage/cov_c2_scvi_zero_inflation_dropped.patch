@@ -1,0 +1,11 @@
+--- a/autograd/scvi_model.mojo
++++ b/autograd/scvi_model.mojo
+@@ -1112,7 +1112,7 @@
+                             var ratio = s.tape.divide(s.ex, theta, rate)
+                             var gam = spf_gamma_sample(s.tape, s.ex, theta, ratio, io.seed, counter)
+                             drawn = s.tape.value_of(s.ex, spf_poisson_sample(s.tape, s.ex, gam, io.seed, counter + 1))
+-                            if cfg.likelihood == SCVI_LIK_ZINB:
++                            if cfg.likelihood == SCVI_LIK_ZINB and counter < 0:  # SABOTAGE cov-c2-scvi-zero-inflation-dropped (both columns)
+                                 spf_zi_zero_into(s.ex, drawn, s.tape.value_of(s.ex, s.tensor(o[5])), m * G,
+                                                  io.seed, counter + 2)
+                         var out_src = drawn

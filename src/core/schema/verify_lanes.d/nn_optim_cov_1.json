@@ -1,0 +1,288 @@
+{"source": "lane w1015 (2026-12-28, coverage group c2): the methods of SGD, Adam and AdamW no verify test judged (the setters, zero_grad, the added parameter group, the accumulated and the averaged step, the resident parameters and gradients, the load). Every answer is worked by hand in its note from PyTorch 2.11's own update rules, read and never run (torch/optim/sgd.py _single_tensor_sgd, torch/optim/adam.py _single_tensor_adam, torch/nn/utils/clip_grad.py clip_grad_norm_, torch.nn.parallel.DistributedDataParallel's mean over the world size). Inputs are chosen so the square roots and the bias corrections come out whole: betas (0.5, 0.75) give 1 - b1^t = 0.5, 0.75 and 1 - b2^t = 0.25, 0.4375 at t = 1, 2. An array a call writes in place is read back under its declared name and its place in the call's block (params0; for two parameters the second is grads1, the block's second place). Fault arms: training/sabotage/cov_c2_*.patch and the family's own (tools/identity_lanes/coverage_sabotage.tsv, the rows of lane w1015).",
+ "lanes": [
+  {"lane": "identity.cov.nn_optim.sgd.step", "profile": "identity",
+   "note": "SGD(lr=0.5), one step with max_norm=2.5 on p = [1, 2], g = [3, 4]. By hand (torch's clip_grad_norm_, then p - lr g): the norm is sqrt(9 + 16) = 5, which the step answers; the coefficient is 2.5 / (5 + 1e-6) = 0.4999999, so the gradient is left as [1.5, 2] and p = [1 - 0.5 x 1.5, 2 - 0.5 x 2] = [0.25, 1], each to 2e-6. Without the clip p = [-0.5, 0]. Tamper: the first parameter.",
+   "estimator": "SGD", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "values": [{"key": "max_norm", "kind": "float", "number": 2.5}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [3.0, 4.0]}]}],
+   "expect": [{"name": "total_norm", "values": [5.0], "atol": 1e-6}, {"name": "params0", "values": [0.25, 1.0], "atol": 2e-6}, {"name": "grads1", "values": [1.5, 2.0], "atol": 2e-6}]},
+
+  {"lane": "identity.cov.nn_optim.sgd.zero_grad", "profile": "identity",
+   "note": "SGD(lr=0.5, momentum=0.5) on p = [1, -2]: a step with [2, -4], then zero_grad on the array [6, 10], whose zeros are the second step's gradient. By hand (torch/optim/sgd.py): the buffer starts as [2, -4], p = [1 - 1, -2 + 2] = [0, 0]; the second buffer is 0.5 x [2, -4] + 0 = [1, -2], p = [0 - 0.5, 0 + 1] = [-0.5, 1], exact in binary. A gradient left as it was gives [-3.5, -4]. Tamper: the first step's first parameter.",
+   "estimator": "SGD", "construct": {"lr": 0.5, "momentum": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 10.0]}]},
+     {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
+   "expect": [{"name": "params0", "values": [-0.5, 1.0], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.sgd.add_param_group", "profile": "identity",
+   "note": "SGD(lr=0.5) over p = [1], then add_param_group(ParamGroup(params=1, lr=0.25)) over a second array [1], then set_group_option(-1, 'lr', 0.125) (torch's param_groups[-1]['lr'] = 0.125: the added group), one step with the gradients [2] and [4]. By hand (p - lr g, each group its own rate): the first parameter is 1 - 0.5 x 2 = 0, the second 1 - 0.125 x 4 = 0.5, exact. The rate the group was made with gives 0 for the second; the option written to the other group gives 0.75 for the first. Tamper: the first parameter.",
+   "make": [{"estimator": "ParamGroup", "construct": {"params": 1, "lr": 0.25}}],
+   "estimator": "SGD", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "add_param_group", "values": [{"key": "param_group", "refs": ["make:0"]}], "arrays": [{"key": "held_params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "set_group_option", "values": [{"key": "group", "kind": "int", "integer": -1}, {"key": "name", "kind": "str", "text": "lr"}, {"key": "value", "kind": "float", "number": 0.125}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "grads", "dtype": "F32", "shape": [1], "data": [2.0]}, {"key": "grads", "dtype": "F32", "shape": [1], "data": [4.0]}]}],
+   "expect": [{"name": "params0", "values": [0.0], "atol": 0}, {"name": "grads1", "values": [0.5], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.sgd.set_state", "profile": "identity",
+   "note": "SGD(lr=1, momentum=0.5): a step (its buffer started), then set_exp_avg([2, 4]), set_exp_avg_sq([3, 5]), set_lr(0.25), set_t(5), then a step on p = [1, 1] with g = [1, -2]. By hand (torch/optim/sgd.py: buf = momentum buf + g, p - lr buf): the buffer is 0.5 x [2, 4] + [1, -2] = [2, 0], p = [1 - 0.25 x 2, 1] = [0.5, 1]; the step count is 5 + 1 = 6; the rate reads 0.25; SGD has no second moment, so exp_avg_sq reads as it was set, [3, 5]. Exact in binary. Tamper: the last step's first parameter.",
+   "estimator": "SGD", "construct": {"lr": 1.0, "momentum": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [4.0, -8.0]}]},
+     {"method": "set_exp_avg", "values": [{"key": "which", "kind": "int", "integer": 1}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2], "data": [2.0, 4.0]}]},
+     {"method": "set_exp_avg_sq", "values": [{"key": "which", "kind": "int", "integer": 2}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2], "data": [3.0, 5.0]}]},
+     {"method": "set_lr", "values": [{"key": "value", "kind": "float", "number": 0.25}]},
+     {"method": "set_t", "values": [{"key": "value", "kind": "int", "integer": 5}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}]}],
+   "expect": [{"name": "params0", "values": [0.5, 1.0], "atol": 0}],
+   "expect_attributes": [{"of": "t", "values": [6]}, {"of": "lr", "values": [0.25]}, {"of": "exp_avg", "values": [2.0, 0.0]}, {"of": "exp_avg_sq", "values": [3.0, 5.0]}]},
+
+  {"lane": "identity.cov.nn_optim.sgd.set_exp_avg.before_a_step", "profile": "identity",
+   "note": "SGD(lr=0.5, momentum=0.5), set_exp_avg([2, 4]) before any step, then a step on p = [1, 1] with g = [1, -2]. By hand (torch/optim/sgd.py: a momentum_buffer that is in the state is used, buf = momentum buf + g; only a parameter with none starts its buffer as the gradient): the buffer is 0.5 x [2, 4] + [1, -2] = [2, 0] and p = [1 - 0.5 x 2, 1] = [0, 1], exact. A step that drops the buffer it was given and starts anew answers [0.5, 2]. Tamper: the step's first parameter.",
+   "estimator": "SGD", "construct": {"lr": 0.5, "momentum": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 1.0]}]},
+     {"method": "set_exp_avg", "values": [{"key": "which", "kind": "int", "integer": 1}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2], "data": [2.0, 4.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}]}],
+   "expect": [{"name": "params0", "values": [0.0, 1.0], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.sgd.params_resident_available", "profile": "identity",
+   "note": "SGD(lr=0.5) bound to one array: params_resident_available. By the method's definition it says whether params_to_device and step_device are served, and every library serves them (a GPU library in its device slot, the CPU library in its host slot; the test identity.cov.nn_optim.sgd.step_device runs them on both), so the answer is True, 1. No input word reaches the answer.",
+   "estimator": "SGD", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "params_resident_available", "digest": true}],
+   "expect": [{"name": "available", "values": [1], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.sgd.step_device", "profile": "identity",
+   "note": "SGD(lr=0.5), p = [1, 2] kept by the optimizer (params_to_device), then step_device with the host gradient [6, -8] and max_norm=5. By hand (torch's clip_grad_norm_): the norm answered is sqrt(36 + 64) = 10, the coefficient 5 / (10 + 1e-6) = 0.49999995, and the gradient is left clipped in place, [3, -4] to 2e-6. Tamper: the gradient's first word.",
+   "estimator": "SGD", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "params_to_device", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "step_device", "tamper": true, "inout": true, "digest": true, "values": [{"key": "max_norm", "kind": "float", "number": 5.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, -8.0]}]}],
+   "expect": [{"name": "total_norm", "values": [10.0], "atol": 1e-5}, {"name": "grads1", "values": [3.0, -4.0], "atol": 2e-6}]},
+
+  {"lane": "identity.cov.nn_optim.sgd.grads_to_host", "profile": "identity",
+   "note": "SGD(lr=0.5), p = [1, 2] kept by the optimizer, the gradient [6, 8] given by grads_to_device, step_device(max_norm=5) on it, then grads_to_host into the zeros [0, 0]. By hand (torch's clip_grad_norm_): the norm is sqrt(36 + 64) = 10, the coefficient 5 / (10 + 1e-6), so the resident gradient after the step is [3, 4] to 2e-6. Tamper: the gradient's first word.",
+   "estimator": "SGD", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "params_to_device", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "grads_to_device", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 8.0]}]},
+     {"method": "step_device", "values": [{"key": "max_norm", "kind": "float", "number": 5.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "grads_to_host", "inout": true, "digest": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}]}],
+   "expect": [{"name": "grads0", "values": [3.0, 4.0], "atol": 2e-6}]},
+
+  {"lane": "identity.cov.nn_optim.sgd.param_device", "profile": "identity",
+   "note": "SGD(lr=0.5) over p = [1] and q = [2, -1] kept by the optimizer; one step_device with the gradients [4] and [2, -2]; param_device(-1), the last parameter, into a Session, read by its numpy. By hand (p - lr g): q = [2 - 0.5 x 2, -1 + 0.5 x 2] = [1, 0], exact; the parameter before the step is [2, -1], the other one [-1]. Tamper: the parameters params_to_device takes.",
+   "estimator": "SGD", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"make": "Session", "values": [{"key": "record", "kind": "bool", "integer": 0}], "as": "$s"},
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "params_to_device", "tamper": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step_device", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [1], "data": [4.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -2.0]}]},
+     {"method": "param_device", "as": "$t", "values": [{"key": "j", "kind": "int", "integer": -1}, {"key": "session", "ref": "$s"}]},
+     {"method": "numpy", "on": "$s", "digest": true, "values": [{"key": "h", "ref": "$t"}]}],
+   "expect": [{"name": "array", "values": [1.0, 0.0], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.adam.set_state", "profile": "identity",
+   "note": "Adam(lr=1, betas=(0.5, 0.75), eps=1): set_lr(0.5), set_t(1), set_exp_avg([4, -9.5]), set_exp_avg_sq([8, 32]), then a step on p = [1, -1] with g = [2, -4]. By hand (torch/optim/adam.py _single_tensor_adam at t = 2): m = 0.5 m + 0.5 g = [3, -6.75], over 1 - 0.25 = 0.75 [4, -9]; v = 0.75 v + 0.25 g^2 = [7, 28], over 1 - 0.5625 = 0.4375 [16, 64], roots 4 and 8, plus eps 5 and 9; the update 0.5 x [4 / 5, -9 / 9] = [0.4, -0.5]; p = [0.6, -0.5] to 1e-6. The step count left at 0 (t = 1) divides by 0.5 and 0.25: 0.524 for 0.6. Tamper: the step's first parameter.",
+   "estimator": "Adam", "construct": {"lr": 1.0, "betas": [0.5, 0.75], "eps": 1.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "set_lr", "values": [{"key": "value", "kind": "float", "number": 0.5}]},
+     {"method": "set_t", "values": [{"key": "value", "kind": "int", "integer": 1}]},
+     {"method": "set_exp_avg", "values": [{"key": "which", "kind": "int", "integer": 1}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2], "data": [4.0, -9.5]}]},
+     {"method": "set_exp_avg_sq", "values": [{"key": "which", "kind": "int", "integer": 2}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2], "data": [8.0, 32.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}],
+   "expect": [{"name": "params0", "values": [0.6, -0.5], "atol": 1e-6}],
+   "expect_attributes": [{"of": "t", "values": [2]}, {"of": "lr", "values": [0.5]}, {"of": "exp_avg", "values": [3.0, -6.75]}, {"of": "exp_avg_sq", "values": [7.0, 28.0]}]},
+
+  {"lane": "identity.cov.nn_optim.adam.zero_grad", "profile": "identity",
+   "note": "Adam(lr=1, betas=(0.5, 0.75), eps=1) on p = [2, -1]: a step with g = [3, -1], then zero_grad on the array [7, 5], whose zeros are the second step's gradient. By hand (torch/optim/adam.py): at t = 1 the corrected moments are g and g^2, the update g / (|g| + 1) = [0.75, -0.5], p = [1.25, -0.5]; at t = 2 with g = 0, m = 0.25 g over 0.75 = g / 3, v = 0.1875 g^2 over 0.4375 = 0.428571 g^2, root 0.65465367 |g|: the updates are 1 / 2.96396101 = 0.33738635 and -0.33333333 / 1.65465367 = -0.20145203, p = [0.91261365, -0.29854797] to 1e-6. Tamper: the first step's first parameter.",
+   "estimator": "Adam", "construct": {"lr": 1.0, "betas": [0.5, 0.75], "eps": 1.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [3.0, -1.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [7.0, 5.0]}]},
+     {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
+   "expect": [{"name": "params0", "values": [0.9126136456, -0.2985479736], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adam.param_groups", "profile": "identity",
+   "note": "Adam(lr=0.5, betas=(0.5, 0.75), eps=1) over one array, add_param_group(ParamGroup(params=1, lr=0.25, weight_decay=0.125)) over a second, set_group_option(-1, 'eps', 2) (torch's param_groups[-1]['eps'] = 2), then param_groups. By the definition of torch's Optimizer.param_groups (torch/optim/optimizer.py add_param_group: a group's own options, the constructor's for the others): group 0 keeps lr 0.5, eps 1, weight_decay 0 and parameter 0; group 1 has lr 0.25, eps 2, weight_decay 0.125, betas (0.5, 0.75) and parameter 1. No input word reaches the answer.",
+   "make": [{"estimator": "ParamGroup", "construct": {"params": 1, "lr": 0.25, "weight_decay": 0.125}}],
+   "estimator": "Adam", "construct": {"lr": 0.5, "betas": [0.5, 0.75], "eps": 1.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "add_param_group", "values": [{"key": "param_group", "refs": ["make:0"]}], "arrays": [{"key": "held_params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [1], "data": [2.0]}]},
+     {"method": "set_group_option", "values": [{"key": "group", "kind": "int", "integer": -1}, {"key": "name", "kind": "str", "text": "eps"}, {"key": "value", "kind": "float", "number": 2.0}]},
+     {"method": "param_groups", "digest": true}],
+   "expect": [{"name": "0.lr", "values": [0.5], "atol": 0}, {"name": "0.eps", "values": [1.0], "atol": 0}, {"name": "0.weight_decay", "values": [0.0], "atol": 0}, {"name": "0.params", "values": [0], "atol": 0},
+              {"name": "1.lr", "values": [0.25], "atol": 0}, {"name": "1.eps", "values": [2.0], "atol": 0}, {"name": "1.weight_decay", "values": [0.125], "atol": 0}, {"name": "1.betas", "values": [0.5, 0.75], "atol": 0}, {"name": "1.params", "values": [1], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.adam.step_accumulated", "profile": "identity",
+   "note": "Adam(lr=0.75, betas=(0.5, 0.75), eps=1, accumulation_steps=2), one step_accumulated on p = [1, -1] from the microbatches [1, -1] and [1, -3], whose sum is the gradient [2, -4]. By hand (torch/optim/adam.py at t = 1, where the corrected moments are g and g^2): the update is 0.75 g / (|g| + 1) = [0.75 x 2 / 3, -0.75 x 4 / 5] = [0.5, -0.6], p = [0.5, -0.4] to 1e-6. The first microbatch taken twice gives -0.5 for the second. Tamper: the first parameter.",
+   "estimator": "Adam", "construct": {"lr": 0.75, "betas": [0.5, 0.75], "eps": 1.0, "accumulation_steps": 2}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "step_accumulated", "tamper": true, "inout": true, "digest": true, "values": [{"key": "tokens", "kind": "none"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "microbatch_grads", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "microbatch_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "params0", "values": [0.5, -0.4], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adam.step_all_reduce", "profile": "identity",
+   "note": "Adam(lr=0.75, betas=(0.5, 0.75), eps=1), one step_all_reduce on p = [1, -1] over the replica gradients [1, -2] and [3, -6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [2, -4]; at t = 1 the update is 0.75 g / (|g| + 1) = [0.5, -0.6] (torch/optim/adam.py), p = [0.5, -0.4] to 1e-6. The sum in place of the mean gives 0.4 for the first; the second replica left out 0.75. Tamper: the first parameter.",
+   "estimator": "Adam", "construct": {"lr": 0.75, "betas": [0.5, 0.75], "eps": 1.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [3.0, -6.0]}]}],
+   "expect": [{"name": "params0", "values": [0.5, -0.4], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adam.params_resident_available", "profile": "identity",
+   "note": "Adam bound to one array: params_resident_available. By the method's definition it says whether params_to_device and step_device are served, and every library serves them (the test identity.cov.nn_optim.adam.params_to_host runs them on both columns), so the answer is True, 1. No input word reaches the answer.",
+   "estimator": "Adam", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "params_resident_available", "digest": true}],
+   "expect": [{"name": "available", "values": [1], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.adam.params_to_host", "profile": "identity",
+   "note": "Adam(lr=0.75, betas=(0.5, 0.75), eps=1), p = [1, -1] kept by the optimizer (params_to_device), one step_device with g = [2, -4], then params_to_host into an array holding zeros. By hand (torch/optim/adam.py at t = 1): the update is 0.75 g / (|g| + 1) = [0.5, -0.6], so the array reads [0.5, -0.4] to 1e-6. Tamper: the first parameter params_to_device takes.",
+   "estimator": "Adam", "construct": {"lr": 0.75, "betas": [0.5, 0.75], "eps": 1.0}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "params_to_device", "tamper": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "step_device", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
+     {"method": "params_to_host", "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}]}],
+   "expect": [{"name": "params0", "values": [0.5, -0.4], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adam.step_device", "profile": "identity",
+   "note": "Adam, p = [1, 2] kept by the optimizer, then step_device with the host gradient [6, -8] and max_norm=5. By hand (torch's clip_grad_norm_): the norm answered is sqrt(36 + 64) = 10, the coefficient 5 / (10 + 1e-6), and the gradient is left clipped in place, [3, -4] to 2e-6. Tamper: the gradient's first word.",
+   "estimator": "Adam", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "params_to_device", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "step_device", "tamper": true, "inout": true, "digest": true, "values": [{"key": "max_norm", "kind": "float", "number": 5.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, -8.0]}]}],
+   "expect": [{"name": "total_norm", "values": [10.0], "atol": 1e-5}, {"name": "grads1", "values": [3.0, -4.0], "atol": 2e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adam.grads_to_host", "profile": "identity",
+   "note": "Adam, p = [1, 2] kept by the optimizer, the gradient [6, 8] given by grads_to_device, step_device(max_norm=5) on it, then grads_to_host into the zeros [0, 0]. By hand (torch's clip_grad_norm_): the norm is sqrt(36 + 64) = 10, the coefficient 5 / (10 + 1e-6), so the resident gradient after the step is [3, 4] to 2e-6. Tamper: the gradient's first word.",
+   "estimator": "Adam", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "params_to_device", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "grads_to_device", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 8.0]}]},
+     {"method": "step_device", "values": [{"key": "max_norm", "kind": "float", "number": 5.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "grads_to_host", "inout": true, "digest": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}]}],
+   "expect": [{"name": "grads0", "values": [3.0, 4.0], "atol": 2e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adam.param_device", "profile": "identity",
+   "note": "Adam(lr=0.75, betas=(0.5, 0.75), eps=1) over p = [1] and q = [-1, 3] kept by the optimizer; one step_device with the gradients [2] and [-4, 2]; param_device(-1), the last parameter, into a Session, read by its numpy. By hand (torch/optim/adam.py at t = 1, the update 0.75 g / (|g| + 1)): q = [-1 + 0.75 x 4 / 5, 3 - 0.75 x 2 / 3] = [-0.4, 2.5] to 1e-6; before the step it is [-1, 3]. Tamper: the parameters params_to_device takes.",
+   "estimator": "Adam", "construct": {"lr": 0.75, "betas": [0.5, 0.75], "eps": 1.0}, "fit": false, "calls": [
+     {"make": "Session", "values": [{"key": "record", "kind": "bool", "integer": 0}], "as": "$s"},
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [2], "data": [-1.0, 3.0]}]},
+     {"method": "params_to_device", "tamper": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [2], "data": [-1.0, 3.0]}]},
+     {"method": "step_device", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [2], "data": [-1.0, 3.0]}, {"key": "grads", "dtype": "F32", "shape": [1], "data": [2.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [-4.0, 2.0]}]},
+     {"method": "param_device", "as": "$t", "values": [{"key": "j", "kind": "int", "integer": -1}, {"key": "session", "ref": "$s"}]},
+     {"method": "numpy", "on": "$s", "digest": true, "values": [{"key": "h", "ref": "$t"}]}],
+   "expect": [{"name": "array", "values": [-0.4, 2.5], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adamw.step", "profile": "identity",
+   "note": "AdamW(lr=0.75, betas=(0.5, 0.75), eps=1, weight_decay=0.5), one step with max_norm=5 on p = [1, -1], g = [6, -8]. By hand: the norm answered is sqrt(36 + 64) = 10 and the clipped gradient [3, -4] (torch's clip_grad_norm_, coefficient 5 / (10 + 1e-6)); p is first multiplied by 1 - 0.75 x 0.5 = 0.625 (torch/optim/adam.py, decoupled_weight_decay), then at t = 1 moved by 0.75 g / (|g| + 1) = [0.5625, -0.6]: p = [0.0625, -0.025] to 1e-6. Tamper: the first parameter.",
+   "estimator": "AdamW", "construct": {"lr": 0.75, "betas": [0.5, 0.75], "eps": 1.0, "weight_decay": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "values": [{"key": "max_norm", "kind": "float", "number": 5.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, -8.0]}]}],
+   "expect": [{"name": "total_norm", "values": [10.0], "atol": 1e-5}, {"name": "params0", "values": [0.0625, -0.025], "atol": 1e-6}, {"name": "grads1", "values": [3.0, -4.0], "atol": 2e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adamw.set_state", "profile": "identity",
+   "note": "AdamW(lr=1, betas=(0.5, 0.75), eps=1, weight_decay=0.5): set_lr(0.5), set_t(1), set_exp_avg([4, -9.5]), set_exp_avg_sq([8, 32]), then a step on p = [1, -1] with g = [2, -4]. By hand (torch/optim/adam.py at t = 2, decoupled_weight_decay): p is first multiplied by 1 - 0.5 x 0.5 = 0.75; m = 0.5 m + 0.5 g = [3, -6.75], over 0.75 [4, -9]; v = 0.75 v + 0.25 g^2 = [7, 28], over 0.4375 [16, 64], roots 4 and 8, plus eps 5 and 9; the update 0.5 x [4 / 5, -9 / 9] = [0.4, -0.5]; p = [0.75 - 0.4, -0.75 + 0.5] = [0.35, -0.25] to 1e-6. Tamper: the step's first parameter.",
+   "estimator": "AdamW", "construct": {"lr": 1.0, "betas": [0.5, 0.75], "eps": 1.0, "weight_decay": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "set_lr", "values": [{"key": "value", "kind": "float", "number": 0.5}]},
+     {"method": "set_t", "values": [{"key": "value", "kind": "int", "integer": 1}]},
+     {"method": "set_exp_avg", "values": [{"key": "which", "kind": "int", "integer": 1}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2], "data": [4.0, -9.5]}]},
+     {"method": "set_exp_avg_sq", "values": [{"key": "which", "kind": "int", "integer": 2}], "arrays": [{"key": "value", "dtype": "F32", "shape": [2], "data": [8.0, 32.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]}],
+   "expect": [{"name": "params0", "values": [0.35, -0.25], "atol": 1e-6}],
+   "expect_attributes": [{"of": "t", "values": [2]}, {"of": "lr", "values": [0.5]}, {"of": "exp_avg", "values": [3.0, -6.75]}, {"of": "exp_avg_sq", "values": [7.0, 28.0]}]},
+
+  {"lane": "identity.cov.nn_optim.adamw.zero_grad", "profile": "identity",
+   "note": "AdamW(lr=1, betas=(0.5, 0.75), eps=1, weight_decay=0.5) on p = [2, -1]: a step with g = [3, -1], then zero_grad on the array [7, 5], whose zeros are the second step's gradient. By hand (torch/optim/adam.py, decoupled_weight_decay: p times 1 - 1 x 0.5 = 0.5 first): at t = 1 p = [1 - 0.75, -0.5 + 0.5] = [0.25, 0]; at t = 2 with g = 0 the corrected moments are g / 3 and 0.428571 g^2 (0.1875 / 0.4375), root 0.65465367 |g|: the updates are 1 / 2.96396101 = 0.33738635 and -0.33333333 / 1.65465367 = -0.20145203, p = [0.125 - 0.33738635, 0 + 0.20145203] = [-0.21238635, 0.20145203] to 1e-6. Tamper: the first step's first parameter.",
+   "estimator": "AdamW", "construct": {"lr": 1.0, "betas": [0.5, 0.75], "eps": 1.0, "weight_decay": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "as": "$s1", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [2.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [3.0, -1.0]}]},
+     {"method": "zero_grad", "inout": true, "as": "$z", "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [7.0, 5.0]}]},
+     {"method": "step", "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"key": "grads", "ref": "$z", "field": "grads0"}]}],
+   "expect": [{"name": "params0", "values": [-0.2123863544, 0.2014520264], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adamw.param_groups", "profile": "identity",
+   "note": "AdamW(lr=0.5, weight_decay=0.25) over one array, add_param_group(ParamGroup(params=1, lr=0.25)) over a second, set_group_option(-1, 'weight_decay', 0.125) (torch's param_groups[-1]['weight_decay'] = 0.125), then param_groups. By the definition of torch's Optimizer.param_groups (torch/optim/optimizer.py add_param_group: a group's own options, the constructor's for the others): group 0 keeps lr 0.5, weight_decay 0.25 and parameter 0; group 1 has lr 0.25, weight_decay 0.125 and parameter 1. No input word reaches the answer.",
+   "make": [{"estimator": "ParamGroup", "construct": {"params": 1, "lr": 0.25}}],
+   "estimator": "AdamW", "construct": {"lr": 0.5, "weight_decay": 0.25}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+     {"method": "add_param_group", "values": [{"key": "param_group", "refs": ["make:0"]}], "arrays": [{"key": "held_params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [1], "data": [2.0]}]},
+     {"method": "set_group_option", "values": [{"key": "group", "kind": "int", "integer": -1}, {"key": "name", "kind": "str", "text": "weight_decay"}, {"key": "value", "kind": "float", "number": 0.125}]},
+     {"method": "param_groups", "digest": true}],
+   "expect": [{"name": "0.lr", "values": [0.5], "atol": 0}, {"name": "0.weight_decay", "values": [0.25], "atol": 0}, {"name": "0.params", "values": [0], "atol": 0},
+              {"name": "1.lr", "values": [0.25], "atol": 0}, {"name": "1.weight_decay", "values": [0.125], "atol": 0}, {"name": "1.params", "values": [1], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.adamw.load_state_dict", "profile": "identity",
+   "note": "AdamW(lr=0.5, betas=(0.5, 0.75), eps=1, weight_decay=0.25) steps once on p = [1, -1] with g = [2, -4]; its state_dict is loaded into a fresh AdamW(lr=1, weight_decay=0) over the same array, whose state_dict is read. By hand (torch/optim/adam.py: exp_avg = 0.5 g = [1, -2], exp_avg_sq = 0.25 g^2 = [1, 4], step 1; torch's load_state_dict takes the saved group's options): exact in binary. A load that did nothing has no state entry and lr 1. Tamper: the step's gradient.",
+   "make": [{"estimator": "AdamW", "construct": {"lr": 0.5, "betas": [0.5, 0.75], "eps": 1.0, "weight_decay": 0.25}}],
+   "estimator": "AdamW", "construct": {"lr": 1.0, "weight_decay": 0.0}, "fit": false, "calls": [
+     {"on": 0, "method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"on": 0, "method": "step", "tamper": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
+     {"on": 0, "method": "state_dict", "as": "$sd"},
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "load_state_dict", "arrays": [{"key": "state_dict", "ref": "$sd", "field": "*dict"}]},
+     {"method": "state_dict", "digest": true}],
+   "expect": [{"name": "state.0.step", "values": [1.0], "atol": 0}, {"name": "state.0.exp_avg", "values": [1.0, -2.0], "atol": 0}, {"name": "state.0.exp_avg_sq", "values": [1.0, 4.0], "atol": 0},
+              {"name": "param_groups.0.lr", "values": [0.5], "atol": 0}, {"name": "param_groups.0.weight_decay", "values": [0.25], "atol": 0}, {"name": "param_groups.0.eps", "values": [1.0], "atol": 0},
+              {"name": "param_groups.0.betas", "values": [0.5, 0.75], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.adamw.step_accumulated", "profile": "identity",
+   "note": "AdamW(lr=0.75, betas=(0.5, 0.75), eps=1, weight_decay=0.5, accumulation_steps=2), one step_accumulated on p = [1, -1] from the microbatches [1, -1] and [1, -3], whose sum is the gradient [2, -4]. By hand (torch/optim/adam.py, decoupled_weight_decay): p times 1 - 0.75 x 0.5 = 0.625, then at t = 1 the update 0.75 g / (|g| + 1) = [0.5, -0.6]: p = [0.125, -0.025] to 1e-6. The first microbatch taken twice gives -0.125 for the second. Tamper: the first parameter.",
+   "estimator": "AdamW", "construct": {"lr": 0.75, "betas": [0.5, 0.75], "eps": 1.0, "weight_decay": 0.5, "accumulation_steps": 2}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "step_accumulated", "tamper": true, "inout": true, "digest": true, "values": [{"key": "tokens", "kind": "none"}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "microbatch_grads", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "microbatch_grads", "dtype": "F32", "shape": [2], "data": [1.0, -3.0]}]}],
+   "expect": [{"name": "params0", "values": [0.125, -0.025], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adamw.step_all_reduce", "profile": "identity",
+   "note": "AdamW(lr=0.75, betas=(0.5, 0.75), eps=1, weight_decay=0.5), one step_all_reduce on p = [1, -1] over the replica gradients [1, -2] and [3, -6]. By hand: their mean (torch DistributedDataParallel divides by the world size) is [2, -4]; p times 1 - 0.75 x 0.5 = 0.625, then the update 0.75 g / (|g| + 1) = [0.5, -0.6] (torch/optim/adam.py at t = 1): p = [0.125, -0.025] to 1e-6. The second replica left out gives 0.375 for the first. Tamper: the first parameter.",
+   "estimator": "AdamW", "construct": {"lr": 0.75, "betas": [0.5, 0.75], "eps": 1.0, "weight_decay": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "step_all_reduce", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [1.0, -2.0]}, {"key": "replica_grads", "dtype": "F32", "shape": [2], "data": [3.0, -6.0]}]}],
+   "expect": [{"name": "params0", "values": [0.125, -0.025], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adamw.params_resident_available", "profile": "identity",
+   "note": "AdamW bound to one array: params_resident_available. By the method's definition it says whether params_to_device and step_device are served, and every library serves them (the test identity.cov.nn_optim.adamw.params_to_host runs them on both columns), so the answer is True, 1. No input word reaches the answer.",
+   "estimator": "AdamW", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "params_resident_available", "digest": true}],
+   "expect": [{"name": "available", "values": [1], "atol": 0}]},
+
+  {"lane": "identity.cov.nn_optim.adamw.params_to_host", "profile": "identity",
+   "note": "AdamW(lr=0.75, betas=(0.5, 0.75), eps=1, weight_decay=0.5), p = [1, -1] kept by the optimizer (params_to_device), one step_device with g = [2, -4], then params_to_host into an array holding zeros. By hand (torch/optim/adam.py at t = 1, decoupled_weight_decay): 0.625 p - 0.75 g / (|g| + 1) = [0.625 - 0.5, -0.625 + 0.6] = [0.125, -0.025] to 1e-6. Tamper: the first parameter params_to_device takes.",
+   "estimator": "AdamW", "construct": {"lr": 0.75, "betas": [0.5, 0.75], "eps": 1.0, "weight_decay": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "params_to_device", "tamper": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}]},
+     {"method": "step_device", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, -1.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [2.0, -4.0]}]},
+     {"method": "params_to_host", "inout": true, "digest": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}]}],
+   "expect": [{"name": "params0", "values": [0.125, -0.025], "atol": 1e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adamw.step_device", "profile": "identity",
+   "note": "AdamW, p = [1, 2] kept by the optimizer, then step_device with the host gradient [6, -8] and max_norm=5. By hand (torch's clip_grad_norm_): the norm answered is sqrt(36 + 64) = 10, the coefficient 5 / (10 + 1e-6), and the gradient is left clipped in place, [3, -4] to 2e-6. Tamper: the gradient's first word.",
+   "estimator": "AdamW", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "params_to_device", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "step_device", "tamper": true, "inout": true, "digest": true, "values": [{"key": "max_norm", "kind": "float", "number": 5.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, -8.0]}]}],
+   "expect": [{"name": "total_norm", "values": [10.0], "atol": 1e-5}, {"name": "grads1", "values": [3.0, -4.0], "atol": 2e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adamw.grads_to_host", "profile": "identity",
+   "note": "AdamW, p = [1, 2] kept by the optimizer, the gradient [6, 8] given by grads_to_device, step_device(max_norm=5) on it, then grads_to_host into the zeros [0, 0]. By hand (torch's clip_grad_norm_): the norm is sqrt(36 + 64) = 10, the coefficient 5 / (10 + 1e-6), so the resident gradient after the step is [3, 4] to 2e-6. Tamper: the gradient's first word.",
+   "estimator": "AdamW", "construct": {"lr": 0.5}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "params_to_device", "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "grads_to_device", "tamper": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [6.0, 8.0]}]},
+     {"method": "step_device", "values": [{"key": "max_norm", "kind": "float", "number": 5.0}], "arrays": [{"key": "params", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}]},
+     {"method": "grads_to_host", "inout": true, "digest": true, "arrays": [{"key": "grads", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}]}],
+   "expect": [{"name": "grads0", "values": [3.0, 4.0], "atol": 2e-6}]},
+
+  {"lane": "identity.cov.nn_optim.adamw.param_device", "profile": "identity",
+   "note": "AdamW(lr=0.75, betas=(0.5, 0.75), eps=1, weight_decay=0.5) over p = [1] and q = [-1, 4] kept by the optimizer; one step_device with the gradients [2] and [-4, 2]; param_device(-1), the last parameter, into a Session, read by its numpy. By hand (torch/optim/adam.py at t = 1, decoupled_weight_decay: 0.625 q - 0.75 g / (|g| + 1)): q = [-0.625 + 0.6, 2.5 - 0.5] = [-0.025, 2] to 1e-6. Tamper: the parameters params_to_device takes.",
+   "estimator": "AdamW", "construct": {"lr": 0.75, "betas": [0.5, 0.75], "eps": 1.0, "weight_decay": 0.5}, "fit": false, "calls": [
+     {"make": "Session", "values": [{"key": "record", "kind": "bool", "integer": 0}], "as": "$s"},
+     {"method": "bind_params", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [2], "data": [-1.0, 4.0]}]},
+     {"method": "params_to_device", "tamper": true, "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [2], "data": [-1.0, 4.0]}]},
+     {"method": "step_device", "arrays": [{"key": "params", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "params", "dtype": "F32", "shape": [2], "data": [-1.0, 4.0]}, {"key": "grads", "dtype": "F32", "shape": [1], "data": [2.0]}, {"key": "grads", "dtype": "F32", "shape": [2], "data": [-4.0, 2.0]}]},
+     {"method": "param_device", "as": "$t", "values": [{"key": "j", "kind": "int", "integer": -1}, {"key": "session", "ref": "$s"}]},
+     {"method": "numpy", "on": "$s", "digest": true, "values": [{"key": "h", "ref": "$t"}]}],
+   "expect": [{"name": "array", "values": [-0.025, 2.0], "atol": 1e-6}]}
+ ]}

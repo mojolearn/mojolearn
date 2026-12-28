@@ -1,0 +1,12 @@
+diff --git a/formats/sparse_make_run.mojo b/formats/sparse_make_run.mojo
+--- a/formats/sparse_make_run.mojo
++++ b/formats/sparse_make_run.mojo
+@@ -391,7 +391,7 @@
+     var n = a.count()
+     var m = _maker(a)
+     if transposed:
+-        return m.answer(_At(n, n, 0, 0), a.cols, a.rows, format)
++        return m.answer(_At(n, 0, n, 0), a.cols, a.rows, format)  # SABOTAGE (w1000-not-transposed)
+     return m.answer(_At(n, 0, n, 0), a.rows, a.cols, format)
+
+

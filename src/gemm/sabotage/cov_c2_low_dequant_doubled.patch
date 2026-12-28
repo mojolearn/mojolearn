@@ -1,0 +1,11 @@
+--- a/gemm/int8_seams.mojo
++++ b/gemm/int8_seams.mojo
+@@ -59,7 +59,7 @@
+     zero either way)."""
+     var f = i32_to_f32_pinned(acc)
+     if e_sum >= -126 and e_sum <= 127:
+-        return ftz(identical_mul(f, pow2_f32(e_sum)))
++        return ftz(identical_mul(f + f, pow2_f32(e_sum)))  # SABOTAGE cov-c2-low-dequant-doubled (both columns)
+     if f == Float32(0.0):
+         return f
+     if e_sum > 127:

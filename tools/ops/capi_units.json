@@ -67,6 +67,7 @@
    "glm/seam_qn_scores.mojo": "capi/split/front/glm/seam_qn_scores.mojo",
    "cluster/seam_pq_codebooks.mojo": "capi/split/front/cluster/seam_pq_codebooks.mojo",
    "cluster/seam_neighbor_tree.mojo": "capi/split/front/cluster/seam_neighbor_tree.mojo",
+   "cluster/seam_tree_asked.mojo": "capi/split/front/cluster/seam_tree_asked.mojo",
    "optimize/seam_transport.mojo": "capi/split/front/optimize/seam_transport.mojo",
    "spatial/seam_condensed.mojo": "capi/split/front/spatial/seam_condensed.mojo",
    "resample/seam_pearson_ci.mojo": "capi/split/front/resample/seam_pearson_ci.mojo",
@@ -468,6 +469,14 @@
    "note": "STACK UNIT (audit w981a, 2026-12-28: cut out of nnrt): the NnSession member's part of the distributed and partitioned programs (autograd/session_owned_member.mojo); asked once per NnSession route, held as the fourth entry"},
   {"unit": "nnblocks", "root": "capi/split/unit_nnblocks.mojo", "member_rows": [], "function_rows": [],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "STACK UNIT (audit w981a, 2026-12-28: out of the lmcausal and nnsession units, which each compiled them): the block layers' kernel tables (the Mamba block, Transformer block, fixed15 layer and host primitive tables, a GPU column's causal session entries), asked once per block construction or model build and held in the block's record (mamba/nn_block_entries.mojo)"}
+   "note": "STACK UNIT (audit w981a, 2026-12-28: out of the lmcausal and nnsession units, which each compiled them): the block layers' kernel tables (the Mamba block, Transformer block, fixed15 layer and host primitive tables, a GPU column's causal session entries), asked once per block construction or model build and held in the block's record (mamba/nn_block_entries.mojo)"},
+  {"unit": "sparsemake", "root": "capi/split/unit_sparsemake.mojo", "member_rows": [],
+   "function_rows": ["formats/function_rows_sparse_make.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "scipy.sparse's constructors, find, tril, triu, save_npz and load_npz (lane w1000, 2026-12-28): the table mojolearn.sparse_make.functions.v1 and nothing else (formats/sparse_*.mojo over core/step_run.mojo, and formats/formats_io.mojo's file calls). A unit of its own so that an edit of a constructor rebuilds this library and not the formats unit, whose readers it does not call; it asks no unit and answers none"},
+  {"unit": "rotations", "root": "capi/split/unit_rotations.mojo", "member_rows": [],
+   "function_rows": ["astro/function_rows_rotation.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "scipy.spatial.transform (lane w1000, 2026-12-28): the table mojolearn.rotation.functions.v1 and nothing else (astro/rotation_*.mojo over core/step_run.mojo, in float64 words). A unit of its own so that an edit of a rotation rebuilds this library and not the stats unit, whose float32 astro table shares no body with it; it asks no unit and answers none"}
  ]
 }

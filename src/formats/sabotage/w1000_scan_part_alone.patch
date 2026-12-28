@@ -1,0 +1,12 @@
+diff --git a/formats/sparse_make_body.mojo b/formats/sparse_make_body.mojo
+--- a/formats/sparse_make_body.mojo
++++ b/formats/sparse_make_body.mojo
+@@ -296,7 +296,7 @@
+         else:
+             comptime assert STEP == MK_SCAN_ADD
+             var before = i.load(q.a2 + (t // SCAN_PART if t < q.a1 else (q.a1 + SCAN_PART - 1) // SCAN_PART))
+-            i.store(q.a0 + t, i.load(q.a0 + t) + before if t < q.a1 else before)
++            i.store(q.a0 + t, i.load(q.a0 + t) if t < q.a1 else before)  # SABOTAGE (w1000-scan-part-alone): the parts before it do not count
+
+
+ comptime KEY_BASE = UInt64(0x0010000000000000)  # the least normal float64

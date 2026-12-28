@@ -145,11 +145,12 @@ def rankn_concat[E: Exec](mut tape: Tape, mut ex: E, xs: List[Tensor], axis: Int
 
 # ---------------------------------------------------------------- narrow / split
 def rankn_narrow[E: Exec](
-    mut tape: Tape, mut ex: E, x: Tensor, axis: Int, start: Int, length: Int,
+    mut tape: Tape, mut ex: E, x: Tensor, axis: Int, start: Int, length: Int, step: Int = 1,
 ) raises -> Tensor:
-    """The `length` slices of x from `start` along `axis`.
+    """The `length` slices of x from `start` along `axis`, every `step`-th of them (lane w1009: `step` above 1 is a
+    slice with a step, x[start::step]; every caller before it gives none and reads the slab it read).
 
-    Its gradient places the output gradient in that slab of x's gradient
+    Its gradient places the output gradient in those slices of x's gradient
     and zeros elsewhere.
     """
     var op = tape.operand_nd(ex, x)
@@ -157,7 +158,7 @@ def rankn_narrow[E: Exec](
     if s.ndim < 1:
         raise Error("narrow: the tensor needs at least one dimension")
     var a = rn_normalize_axis(axis, s.ndim)
-    if length < 1 or start < 0 or start > s.d[a] - length:
+    if step < 1 or length < 1 or start < 0 or start + (length - 1) * step > s.d[a] - 1:
         raise Error("narrow: the slab [start, start + length) must lie inside the axis")
     var dims = List[Int]()
     for k in range(s.ndim):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
@@ -165,17 +166,26 @@ def rankn_narrow[E: Exec](
     var out_shape = rn_shape_of_dims(dims)
     var out_strides = _dense_strides(out_shape)
     var src_strides = op[3].copy()
+    var first = op[1] + start * src_strides[a]
+    src_strides[a] = src_strides[a] * step  # (a slice with a step reads every step-th slice; times 1 for a slab)
+    var slab_strides = _dense_strides(s)
+    slab_strides[a] = slab_strides[a] * step
     var words = List[Int]()
     # record 0: the slab of the source (read in place through its strides)
-    _put_record(words, op[1] + start * src_strides[a], 0, out_shape, src_strides.copy(), out_strides.copy())
-    # record 1: the upstream into the slab of x's dense row-major gradient
-    _put_record(words, 0, start * s.stride(a), out_shape, out_strides.copy(), _dense_strides(s))
+    _put_record(words, first, 0, out_shape, src_strides.copy(), out_strides.copy())
+    # record 1: the upstream into the slab of x's dense row-major gradient (lane w1009: and, on values, an in-place
+    # write of this piece into x's dense words: autograd/tape.mojo `written_in_place`)
+    _put_record(words, 0, start * s.stride(a), out_shape, out_strides.copy(), slab_strides)
     var desc = tape.descriptor(ex, words)
     var output = tape.reserve(ex, out_shape.count())
     _slab_copy(ex, op[0], output, desc, 0, out_shape.count())
     var saved = Args()
     saved.p0 = op[0]
     saved.p11 = desc
+    # lane w1009: the slab's first word among the words it was read from, as a strided view keeps its base offset
+    # (autograd/rankn.mojo RN_VIEW_MARK's note): with saved.p0 and record 0's shape and source strides it is what an
+    # in-place write of this piece is carried back by (autograd/tape.mojo `_slab_piece`, `written_in_place`)
+    saved.i0 = first
     saved.i1 = out_shape.count()
     saved.i2 = a
     saved.i3 = start
@@ -312,6 +322,12 @@ struct RankNLayoutRules(BackwardRules):
         return tag == RN_NARROW
 
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
+        return False
+
+    def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
+        # lane w1009 (`BackwardRules.reads`: the version counter). `apply` below copies slabs of the upstream into the
+        # operands' gradients for all three tags and reads no operand and no output, as PyTorch's cat, narrow and flip
+        # save nothing
         return False
 
     def apply[E: Exec](

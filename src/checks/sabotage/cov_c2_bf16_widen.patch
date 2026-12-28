@@ -1,0 +1,11 @@
+--- a/checks/numerics.mojo
++++ b/checks/numerics.mojo
+@@ -1724,7 +1724,7 @@
+ def bf16_bits_to_f32(bits: UInt16) -> Float32:
+     """DEVIATION 2900: the exact widening. A bf16 is the top half of a
+     float32, so this is a shift and cannot round. Contract L-1."""
+-    return bitcast[DType.float32](UInt32(bits) << UInt32(16))
++    return bitcast[DType.float32]((UInt32(bits) << UInt32(16)) ^ UInt32(0x10000))  # SABOTAGE cov-c2-bf16-widen (both columns)
+
+
+ def f32_to_bf16_bits_rne(x_in: Float32) -> UInt16:

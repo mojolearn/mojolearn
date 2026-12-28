@@ -1086,8 +1086,13 @@ def knn_search_device_resident(
     mut out_dist: DeviceBuffer[DType.float32],
     mut out_idx: DeviceBuffer[DType.uint32],
     return_sqrt: Bool = True,
+    metric: Int = METRIC_FROM_IS_SQRT,
+    metric_arg: Float32 = Float32(2.0),
 ) raises -> Int:
-    """`knn_search_traced(index, queries, ...)` with BOTH the index and the
+    """`metric` / `metric_arg` (audit w1024a): the caller's metric, any but cosine, whose zero-row refusal is not made
+    here (the plan refuses it); without them the L2 metric of `return_sqrt`.
+
+    `knn_search_traced(index, queries, ...)` with BOTH the index and the
     queries ALREADY ON THE DEVICE and the result LEFT THERE (lane vdf-misc4,
     2026-11-24, for HDBSCAN's resident fitted snapshot): `index` holds
     exactly `n_index x n_features` and `queries` exactly `n_queries x
@@ -1102,7 +1107,7 @@ def knn_search_device_resident(
     var none = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(0))
     var plan = _knn_search_plan(
         dplan, none, n_index, none, n_queries, n_features, k, return_sqrt,
-        DEFAULT_QUERY_TILE, KNN_METHOD_AUTO, METRIC_FROM_IS_SQRT, Float32(2.0), True,
+        DEFAULT_QUERY_TILE, KNN_METHOD_AUTO, metric, metric_arg, True,
     )
     var mtr = plan[0]
     var devices = plan[1]
@@ -1125,7 +1130,7 @@ def knn_search_device_resident(
             + String(n_queries) + " d=" + String(n_features) + " k="
             + String(k) + " method=" + String(KNN_METHOD_AUTO) + " sqrt="
             + String(return_sqrt) + " metric=" + metric_value_name(mtr)
-            + " metric_arg=" + String(Float32(2.0))
+            + " metric_arg=" + String(metric_arg)
         )
         if metric_uses_norms(mtr):
             trace.record_device(ctx, "knn.index_norm", index_norm, n_index)
@@ -1133,13 +1138,13 @@ def knn_search_device_resident(
     if devices > 1:
         query_tile = parallel_knn_rows(ctx, queries, query_norm, index, index_norm,
             out_dist, out_idx, n_queries, n_index, n_features, k, query_tile, buf_len,
-            return_sqrt, KNN_METHOD_AUTO, mtr, Float32(2.0), devices, dplan)
+            return_sqrt, KNN_METHOD_AUTO, mtr, metric_arg, devices, dplan)
     else:
         brute_force_knn_impl(
             ctx, queries, query_norm, index, index_norm, dist_tile, buf_val,
             buf_idx, out_dist, out_idx, out_i32, n_queries, n_index, n_features, k,
             query_tile, buf_len, return_sqrt, False, True, True,
-            KNN_METHOD_AUTO, mtr, Float32(2.0), KnnIndexCachePointer(None),
+            KNN_METHOD_AUTO, mtr, metric_arg, KnnIndexCachePointer(None),
         )
     ctx.synchronize()
     if trace.enabled:
