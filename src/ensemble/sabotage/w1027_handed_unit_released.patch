@@ -1,7 +1,7 @@
 diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
 --- a/ensemble/ensemble_member.mojo
 +++ b/ensemble/ensemble_member.mojo
-@@ -3872,7 +3872,7 @@
+@@ -4002,7 +4002,7 @@
          if key >= 0:
              var minted_on = slot[].plans[u].copy()
              slot[].handed.set_aside(state, key, minted_on^)

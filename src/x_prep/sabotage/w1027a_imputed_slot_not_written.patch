@@ -1,0 +1,12 @@
+diff --git a/x_prep/iterimp_native_runner.mojo b/x_prep/iterimp_native_runner.mojo
+--- a/x_prep/iterimp_native_runner.mojo
++++ b/x_prep/iterimp_native_runner.mojo
+@@ -186,7 +186,7 @@
+             if (ranges and dev_put and has_out_or_scratch and prog.result_at >= 0 and not self.kept.given()
+                     and cols * self.want_rows == prog.result_words):
+                 self.kept = member_handoff_new(self.call.route, self.want_rows, cols)
+-                xprep_slot_record(inputs, prog.result_at, prog.result_words, self.kept.slot)
++                _ = prog.result_at  # SABOTAGE w1027a-imputed-slot-not-written: the slot the fit made is never written
+         var words = _enc_arena_words(prog, self.call.route.flags)
+         var arena = iterimp_words(words)
+         var store = 0
