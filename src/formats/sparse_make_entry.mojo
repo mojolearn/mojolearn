@@ -10,7 +10,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
   ints (SPARSE_MAKE_FN_INTS): 0 A's dtype word, 1, 2 its rows and columns; 3 B's, 4, 5 its; 6 the format (SP_*), 7 the dtype
     asked for (its code + 1; 0: the values' own), 8 k, 9 m, 10 n, 11 n given; 12 the offsets' rank, 13 .. 20 extents; 21 the shape's
     rank, 22 .. 29 extents; 30 the seed, 31 given; 32 the path's bytes; 33 compressed; 34 the rows of blocks; 35, 36 the two
-    axes; 37 m given
+    axes; 37 permute_dims' copy, met by every answer; 38 the rank of spdiags' table, 39 .. 46 its extents
   floats: 0 the density
 THE RESULT: a matrix in its format by the reference's names (`_answer`); find's three arrays; save_npz none.
 
@@ -76,7 +76,7 @@ comptime SPARSE_MAKE_FN_OPERATION_COUNT = 20
 #: (the operations as text: the generator's entry check and tools/ops/check_hand_numbers.py)
 comptime SPARSE_MAKE_FN_OPERATIONS = "0 kron -;1 kronsum -;2 tril -;3 triu -;4 find -;5 hstack -;6 vstack -;7 block_array -;8 block_diag -;9 eye -;10 diags -;11 spdiags -;12 random density;13 random_array density;14 swapaxes -;15 permute_dims -;16 matrix_transpose -;17 save_npz -;18 load_npz -;19 identity -"
 comptime SPARSE_MAKE_FN_ADDRESSES = 7
-comptime SPARSE_MAKE_FN_INTS = 38
+comptime SPARSE_MAKE_FN_INTS = 47
 comptime SPARSE_MAKE_FN_FLOATS = 1
 
 comptime _OWN_DTYPE = -1
@@ -497,10 +497,11 @@ def _diags(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 
 
 def _spdiags(a: FnIntPtr, q: FnIntPtr) raises -> Int:
-    var dims: List[Int] = [q[unsafe_offset=1], q[unsafe_offset=2]]
-    var x = FnArray(a[unsafe_offset=0], q[unsafe_offset=0] & 255, dims^)
-    if q[unsafe_offset=2] == 0 and q[unsafe_offset=1] > 0:  # (a vector: one diagonal)
-        x.dims = [1, q[unsafe_offset=1]]
+    var x = fn_array(a, q, 0, 38, 0)
+    if x.rank() == 1:  # (a vector: one diagonal)
+        x.dims = [1, x.dims[0]]
+    if x.rank() != 2:
+        raise Error("ValueError: data array must have rank 2")
     var offsets = _whole_list(a, q, 3, 12)
     if len(offsets) != x.dims[0]:
         raise Error("ValueError: number of diagonals (" + String(x.dims[0]) + ") does not match the number of offsets ("

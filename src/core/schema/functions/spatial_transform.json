@@ -1,0 +1,463 @@
+{
+  "module": "spatial.transform",
+  "source": "lane w1000 (2026-12-28; docs/plans/OPEN_WORK_0.9.2.md, the capability audit's C24): scipy.spatial.transform 1.18.1: Rotation, Slerp, RotationSpline and RigidTransform (the \"objects\" below: tools/ops/gen_function_schema.py `attach_objects`) over the functions they call, in float64.",
+  "note": "astro/rotation_entry.mojo (its module note states the request) over astro/rotation_run.mojo, every step on the call's device. A rotation is its quaternion (.., 4), (x, y, z, w), and a rigid transform its matrix (.., 4, 4); a Rotation or a RigidTransform is taken wherever a function takes one. Beside mojolearn.astro's quaternion functions, which are float32 (another precision of the same formulas, as fast on every device; these keep SciPy's float64 and thresholds). SciPy's operators are the methods multiply and power, and * and ** themselves in Python. What a method cannot answer as an object the function does: rotation_reduce's return_indices, and Rotation.align_vectors answers the rotation as its quaternion. Not here, and why: indexing, len, iteration and assignment belong to the arrays an object holds (its quat and matrix); as_matrix of a transform is its matrix.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.rotation.functions.v1", "host": "astro/rotation_entry.mojo rotation_fn_entry_v1", "device": "astro/rotation_entry.mojo rotation_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 55, "floats": 1},
+      "entry_result": true,
+      "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "quat": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The rotations as quaternions (.., 4), (x, y, z, w)."},
+      "second": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second array."},
+      "third": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The third array."},
+      "coeff": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The spline's coefficients, (3, N - 1, 3), as rotation_spline answers them."},
+      "shape": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "The shape of the answer's leading axes, a number or several, in the place of num."},
+      "rotations": {"role": "data", "list": true, "any_rank": true, "min_items": 1, "python_list": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "doc": "The rotations to join, each (4,) or (N, 4)."}
+    },
+    "params": {
+      "degrees": {"type": "truthy", "default": false, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The angles are in degrees, not in radians."},
+      "inverse": {"type": "truthy", "default": false, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Apply the inverse instead."},
+      "normalize": {"type": "truthy", "default": true, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Divide each quaternion by its length; False takes them as they are."},
+      "copy": {"type": "truthy", "default": true, "pack": {"int": 54}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be True: an object holds its own numbers, never the caller's array."},
+      "scalar_first": {"type": "truthy", "default": false, "pack": {"int": 39}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The quaternions are (w, x, y, z)."},
+      "suppress_warnings": {"type": "truthy", "default": false, "pack": {"int": 39}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Give no warning when an angle meets a gimbal lock."},
+      "seq": {"type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.spatial.transform: seq must be a string, got int", "TypeError: mojolearn.spatial.transform: seq must be a string, got float", "TypeError: mojolearn.spatial.transform: seq must be a string, got bool", "", "TypeError: mojolearn.spatial.transform: seq must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "The axes in order: up to three of 'x', 'y', 'z' (extrinsic: about the fixed axes) or of 'X', 'Y', 'Z' (intrinsic: about the turned ones), no two neighbours the same."},
+      "order": {"type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.spatial.transform: order must be a string, got int", "TypeError: mojolearn.spatial.transform: order must be a string, got float", "TypeError: mojolearn.spatial.transform: order must be a string, got bool", "", "TypeError: mojolearn.spatial.transform: order must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "'e' or 'extrinsic', 'i' or 'intrinsic'."},
+      "n": {"type": "number", "required": true, "default": null, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.spatial.transform: n must be a real number, got {repr}", "TypeError: mojolearn.spatial.transform: n must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The power: n times the turn about the same axis."},
+      "num": {"type": "number", "default": null, "none": 0, "none_flag_word": 41, "pack": {"int": 40}, "integral_only": true, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.spatial.transform: num must not be negative"}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.spatial.transform: num must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", ""], "stage": "construct", "value": "int|None", "doc": "How many, or None for a single one without a leading axis."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "rotation_from_quat",
+      "doc": "Rotations of quaternions, what Rotation.from_quat makes: each divided by its length. Example: rotation_from_quat([0, 0, 3, 4]) is [0, 0, 0.6, 0.8].",
+      "signature": ["quat", "normalize", "copy", "scalar_first", "*", "device"],
+      "entry": {"operation": 0}, "arrays": ["quat"], "params": ["normalize", "copy", "scalar_first", "device"],
+      "outputs": [{"name": "quat", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The quaternions (.., 4), (x, y, z, w)."}]
+    },
+    {
+      "name": "rotation_from_matrix",
+      "doc": "Rotations of matrices, what Rotation.from_matrix makes. A matrix that is not orthogonal gives the rotation nearest to it, with w >= 0; one whose determinant is not positive is refused. Example: rotation_from_matrix([[0, -1, 0], [1, 0, 0], [0, 0, 1]]) is a quarter turn about z.",
+      "signature": ["matrix", "*", "assume_valid", "device"],
+      "entry": {"operation": 1}, "arrays": [{"like": "quat", "name": "matrix", "doc": "The matrices, (.., 3, 3)."}],
+      "params": [{"name": "assume_valid", "type": "truthy", "default": false, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The matrices are known to be rotations: nothing is checked or corrected."}, "device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_from_rotvec",
+      "doc": "Rotations of rotation vectors, what Rotation.from_rotvec makes: the direction is the axis, the length the angle. Example: rotation_from_rotvec([0, 0, 180], degrees=True) is [0, 0, 1, 0].",
+      "signature": ["rotvec", "degrees", "*", "device"],
+      "entry": {"operation": 2}, "arrays": [{"like": "quat", "name": "rotvec", "doc": "The vectors, (.., 3)."}], "params": ["degrees", "device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_from_mrp",
+      "doc": "Rotations of modified Rodrigues parameters, what Rotation.from_mrp makes: the axis times tan(angle / 4). Example: rotation_from_mrp([0, 0, 1]) is [0, 0, 1, 0], half a turn about z.",
+      "signature": ["mrp", "*", "device"],
+      "entry": {"operation": 3}, "arrays": [{"like": "quat", "name": "mrp", "doc": "The parameters, (.., 3)."}], "params": ["device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_from_euler",
+      "doc": "Rotations of Euler angles, what Rotation.from_euler makes. Example: rotation_from_euler('zx', [90, 90], degrees=True) turns about z and then about the fixed x: [0.5, -0.5, 0.5, 0.5].",
+      "signature": ["seq", "angles", "degrees", "*", "device"],
+      "entry": {"operation": 4}, "texts": [{"param": "seq", "address": 4, "length": {"int": 36}}],
+      "arrays": [{"like": "quat", "name": "angles", "doc": "The angles, (.., len(seq)); for one axis a number too."}], "params": ["seq", "degrees", "device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_from_davenport",
+      "doc": "Rotations of angles about given axes, what Rotation.from_davenport makes: Euler angles about any axes of which neighbours are orthogonal. Example: rotation_from_davenport([0, 0, 1], 'e', 180, degrees=True) is [0, 0, 1, 0].",
+      "signature": ["axes", "order", "angles", "degrees", "*", "device"],
+      "entry": {"operation": 5}, "texts": [{"param": "order", "address": 4, "length": {"int": 36}}],
+      "arrays": [{"like": "quat", "name": "axes", "doc": "One axis (3,), or up to three, (.., n, 3), of any length."}, {"like": "second", "name": "angles", "doc": "The angle about each, (.., n)."}], "params": ["order", {"like": "degrees", "pack": {"int": 38}}, "device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_as_quat",
+      "doc": "The quaternions of rotations, Rotation.as_quat. A quaternion and its negative are one rotation. Example: rotation_as_quat([0, 0, 0, -1], canonical=True) is [0, 0, 0, 1].",
+      "signature": ["quat", "canonical", "*", "scalar_first_answer", "device"],
+      "entry": {"operation": 6}, "arrays": ["quat"],
+      "params": [{"name": "canonical", "type": "truthy", "default": false, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Of the two the one with w > 0, or, where w is 0, whose first number that is not 0 is positive."}, {"like": "scalar_first", "name": "scalar_first_answer", "doc": "Answer (w, x, y, z), Rotation.as_quat's scalar_first."}, "device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_as_matrix",
+      "doc": "The matrices of rotations, Rotation.as_matrix. Example: rotation_as_matrix([0, 0, 1, 0]) is [[-1, 0, 0], [0, -1, 0], [0, 0, 1]].",
+      "signature": ["quat", "*", "device"],
+      "entry": {"operation": 7}, "arrays": ["quat"], "params": ["device"],
+      "outputs": [{"name": "matrix", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The matrices, (.., 3, 3)."}]
+    },
+    {
+      "name": "rotation_as_rotvec",
+      "doc": "The rotation vectors of rotations, Rotation.as_rotvec, of a length up to pi. Example: rotation_as_rotvec([0, 0, 1, 0], degrees=True) is [0, 0, 180].",
+      "signature": ["quat", "degrees", "*", "device"],
+      "entry": {"operation": 8}, "arrays": ["quat"], "params": ["degrees", "device"],
+      "outputs": [{"name": "rotvec", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The vectors, (.., 3)."}]
+    },
+    {
+      "name": "rotation_as_mrp",
+      "doc": "The modified Rodrigues parameters of rotations, Rotation.as_mrp, of a length up to 1. Example: rotation_as_mrp([0, 0, 1, 0]) is [0, 0, 1].",
+      "signature": ["quat", "*", "device"],
+      "entry": {"operation": 9}, "arrays": ["quat"], "params": ["device"],
+      "outputs": [{"name": "mrp", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The parameters, (.., 3)."}]
+    },
+    {
+      "name": "rotation_as_euler",
+      "doc": "The Euler angles of rotations, Rotation.as_euler. Where the second angle is 0 or 180 degrees (between equal outer axes) or 90 (between three different ones), within 1e-7 radians, the first and the third cannot be told apart: the third is then 0, with a warning. The angles are in [-180, 180] degrees. Example: rotation_as_euler([0, 0, 1, 0], 'xyz', degrees=True) is [0, 0, 180].",
+      "signature": ["quat", "seq", "degrees", "*", "suppress_warnings", "device"],
+      "entry": {"operation": 10}, "texts": [{"param": "seq", "address": 4, "length": {"int": 36}}], "arrays": ["quat"], "params": ["seq", "degrees", "suppress_warnings", "device"],
+      "outputs": [{"name": "angles", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The three angles, (.., 3), in the order of the axes."}]
+    },
+    {
+      "name": "rotation_as_davenport",
+      "doc": "The angles of rotations about three given axes, Rotation.as_davenport, with the rule of rotation_as_euler where two cannot be told apart. Example: about the axes x, y and z, extrinsic, [0, 0, 1, 0] is [0, 0, pi].",
+      "signature": ["quat", "axes", "order", "degrees", "*", "suppress_warnings", "device"],
+      "entry": {"operation": 11}, "texts": [{"param": "order", "address": 4, "length": {"int": 36}}],
+      "arrays": ["quat", {"like": "second", "name": "axes", "doc": "The three axes, (.., 3, 3), of any length, the second orthogonal to the others."}], "params": ["order", "degrees", "suppress_warnings", "device"],
+      "outputs": {"like": "rotation_as_euler"}
+    },
+    {
+      "name": "rotation_multiply",
+      "doc": "The composition of rotations, SciPy's p * q: first q, then p. Example: two quarter turns about z are half a turn.",
+      "signature": ["quat", "other", "*", "device"],
+      "entry": {"operation": 12}, "arrays": ["quat", {"like": "second", "name": "other", "doc": "The rotations applied first, (.., 4)."}], "params": ["device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_inv",
+      "doc": "The inverse rotations, Rotation.inv. Example: rotation_inv([0, 0, 0.6, 0.8]) is [0, 0, -0.6, 0.8].",
+      "signature": ["quat", "*", "device"],
+      "entry": {"operation": 13}, "arrays": ["quat"], "params": ["device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_power",
+      "doc": "A rotation n times over, SciPy's p ** n; n may be a fraction or negative. Example: a quarter turn to the power 2 is half a turn.",
+      "signature": ["quat", "n", "*", "device"],
+      "entry": {"operation": 14}, "arrays": ["quat"], "params": ["n", "device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_magnitude",
+      "doc": "The angles of rotations in radians, from 0 to pi, Rotation.magnitude. Example: rotation_magnitude([0, 0, 1, 0]) is pi.",
+      "signature": ["quat", "*", "device"],
+      "entry": {"operation": 15}, "arrays": ["quat"], "params": ["device"],
+      "outputs": [{"name": "angles", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The angles, the rotations' leading axes."}]
+    },
+    {
+      "name": "rotation_approx_equal",
+      "doc": "Whether the angle between two rotations is below a tolerance, Rotation.approx_equal. Example: rotation_approx_equal([0, 0, 0, 1], [0, 0, 0, -1]) is True: they are one rotation.",
+      "signature": ["quat", "other", "atol", "degrees", "*", "device"],
+      "entry": {"operation": 16}, "arrays": ["quat", {"like": "second", "name": "other", "doc": "The rotations compared with, (.., 4)."}],
+      "params": [{"name": "atol", "type": "number", "default": null, "none": 1e-8, "none_flag_word": 41, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.spatial.transform: atol must be a real number or None, not bool", "TypeError: mojolearn.spatial.transform: atol must be a real number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The tolerance; None is 1e-8 radians."}, {"like": "degrees", "doc": "atol is in degrees."}, "device"],
+      "outputs": [{"name": "equal", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[...]", "doc": "Whether they are equal within atol."}]
+    },
+    {
+      "name": "rotation_apply",
+      "doc": "Vectors turned by rotations, Rotation.apply; the two broadcast. Example: a quarter turn about z takes [1, 0, 0] to [0, 1, 0].",
+      "signature": ["quat", "vectors", "inverse", "*", "device"],
+      "entry": {"operation": 17}, "arrays": ["quat", {"like": "second", "name": "vectors", "doc": "The vectors, (.., 3)."}], "params": ["inverse", "device"],
+      "outputs": [{"name": "vectors", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The turned vectors, (.., 3)."}]
+    },
+    {
+      "name": "rotation_mean",
+      "doc": "The mean of rotations, Rotation.mean: the one whose squared chordal distances from them, weighted, are least in sum. It is answered with w > 0 (SciPy's sign is its eigenvalue solver's). Example: the mean of the turns about z by 0 and by 90 degrees is the turn by 45.",
+      "signature": ["quat", "weights", "axis", "*", "device"],
+      "entry": {"operation": 18}, "arrays": ["quat", {"like": "second", "name": "weights", "optional": true, "doc": "A weight a rotation, not negative; None weighs them alike."}, {"like": "shape", "name": "axis", "doc": "The leading axis or axes to average over; None is all."}], "params": ["device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_reduce",
+      "doc": "Rotations made as small as a symmetry allows, Rotation.reduce: of all l p r, with l in left and r in right, the one of the least angle, the first on a tie. Example: a turn by 100 degrees about z, reduced by the quarter turns about z, is one by 10.",
+      "signature": ["quat", "left", "right", "return_indices", "*", "device"],
+      "entry": {"operation": 19},
+      "arrays": ["quat", {"like": "second", "name": "left", "optional": true, "doc": "The left group, (n, 4); None is no turn."}, {"like": "third", "name": "right", "optional": true, "doc": "The right group, (m, 4); None is no turn."}],
+      "params": [{"name": "return_indices", "type": "truthy", "default": false, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also answer which of left and of right were taken, of those given."}, "device"],
+      "outputs": [
+        {"name": "quat", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The reduced rotations."},
+        {"name": "left_best", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "shape": "[...]", "doc": "The number of the left rotation taken, with return_indices and left."},
+        {"name": "right_best", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "shape": "[...]", "doc": "The number of the right one."}
+      ]
+    },
+    {
+      "name": "rotation_concatenate",
+      "doc": "Several rotations as one, Rotation.concatenate. Example: rotation_concatenate([[0, 0, 0, 1], [[0, 0, 1, 0]]]) is [[0, 0, 0, 1], [0, 0, 1, 0]].",
+      "signature": ["rotations", "*", "device"],
+      "entry": {"operation": 20}, "arrays": ["rotations"], "params": ["device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_identity",
+      "doc": "Rotations that do nothing, Rotation.identity. Example: rotation_identity(2) is [[0, 0, 0, 1], [0, 0, 0, 1]].",
+      "signature": ["num", "*", "shape", "device"],
+      "entry": {"operation": 21}, "arrays": ["shape"], "params": ["num", "device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_random",
+      "doc": "Rotations drawn uniformly, Rotation.random: four normal numbers divided by their length. They depend on the seed alone, not on the device. Example: rotation_random(5, rng=1) has the shape (5, 4).",
+      "signature": ["num", "rng", "*", "shape", "device"],
+      "entry": {"operation": 22}, "arrays": ["shape"],
+      "params": ["num", {"name": "rng", "type": "number", "default": null, "none": 0, "none_flag_word": 43, "pack": {"int": 42}, "integral_only": true, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.spatial.transform: rng must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.spatial.transform: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.spatial.transform: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.spatial.transform: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed. None is the fixed seed 0, so an unseeded call gives the same rotations every time and on every device; SciPy draws new ones. The draws are this library's own, not NumPy's for the same seed."}, "device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_create_group",
+      "doc": "The rotations of a symmetry group, Rotation.create_group: 'I' (60), 'O' (24) and 'T' (12), the icosahedron's, the octahedron's and the tetrahedron's; 'Cn', the n turns about an axis; 'Dn', these and n half turns across it. Example: rotation_create_group('C2') is [[0, 0, 0, 1], [0, 0, 1, 0]].",
+      "signature": ["group", "axis", "*", "device"],
+      "entry": {"operation": 23}, "texts": [{"param": "group", "address": 4, "length": {"int": 36}}, {"param": "axis", "address": 5, "length": {"int": 37}}], "arrays": [],
+      "params": [
+        {"name": "group", "type": "ignored", "default": null, "required": true, "kind_texts": ["ValueError: `group` argument must be a string", "ValueError: `group` argument must be a string", "ValueError: `group` argument must be a string", "", "ValueError: `group` argument must be a string"], "stage": "construct", "value": "str", "doc": "'I', 'O', 'T', 'Cn' or 'Dn' with a number for n."},
+        {"name": "axis", "type": "ignored", "default": "Z", "kind_texts": ["ValueError: `axis` must be one of x, y, z, X, Y, Z", "ValueError: `axis` must be one of x, y, z, X, Y, Z", "ValueError: `axis` must be one of x, y, z, X, Y, Z", "", "ValueError: `axis` must be one of x, y, z, X, Y, Z"], "stage": "construct", "value": "str", "doc": "The axis of 'Cn' and 'Dn': 'X', 'Y' or 'Z'."}, "device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_align_vectors",
+      "doc": "The rotation that takes the vectors b nearest to a, Rotation.align_vectors: the least sum of w |a - R b|^2 (Wahba's problem; Kabsch's algorithm), with w > 0. One pair, or the pair of an infinite weight, is aligned exactly, and the others as well as a turn about it allows. Example: a = [0, 1, 0] and b = [1, 0, 0] give a quarter turn about z.",
+      "signature": ["a", "b", "weights", "return_sensitivity", "*", "device"],
+      "entry": {"operation": 24},
+      "arrays": [{"like": "quat", "name": "a", "doc": "The vectors to reach, (N, 3) or (3,)."}, {"like": "second", "name": "b", "doc": "The vectors to turn, as many."}, {"like": "third", "name": "weights", "optional": true, "doc": "A weight a pair, not negative, one of them infinite at most; None weighs them alike."}],
+      "params": [{"name": "return_sensitivity", "type": "truthy", "default": false, "pack": {"int": 38}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also answer the sensitivity matrix."}, "device"],
+      "outputs": [
+        {"name": "quat", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The rotation as a quaternion, (4,)."},
+        {"name": "rssd", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The square root of the least sum."},
+        {"name": "sensitivity", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With return_sensitivity: the (3, 3) matrix that, times a small error's variance, is the covariance of the rotation's error."}
+      ]
+    },
+    {
+      "name": "slerp",
+      "doc": "Rotations between rotations, what Slerp(times, rotations)(t) answers: from each to the next at a constant rate about one axis. Example: a third of the way from no turn to a quarter turn about z is a turn by 30 degrees.",
+      "signature": ["times", "rotations", "t", "*", "device"],
+      "entry": {"operation": 25},
+      "arrays": [{"like": "quat", "name": "times", "doc": "The times of the rotations, (N,), ascending, at least 2."}, {"like": "second", "name": "rotations", "doc": "The rotations at the times, (N, 4)."}, {"like": "third", "name": "t", "doc": "The times asked for, a number or (M,), from the first of times to the last."}], "params": ["device"],
+      "outputs": {"like": "rotation_from_quat"}
+    },
+    {
+      "name": "rotation_spline",
+      "doc": "The coefficients of the curve through rotations whose angular rate and acceleration are continuous, RotationSpline's: between two rotations the rotation vector from the first is a cubic of the time. Example: between two rotations it is a turn at a constant rate.",
+      "signature": ["times", "rotations", "*", "device"],
+      "entry": {"operation": 26},
+      "arrays": [{"like": "quat", "name": "times", "doc": "The times of the rotations, (N,), ascending, at least 2."}, {"like": "second", "name": "rotations", "doc": "The rotations at the times, (N, 4)."}], "params": ["device"],
+      "outputs": [{"name": "coeff", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The coefficients of the cube, the square and the time itself, (3, N - 1, 3)."}]
+    },
+    {
+      "name": "rotation_spline_evaluate",
+      "doc": "The rotations on a curve rotation_spline made, their angular rates or their angular accelerations, what a RotationSpline answers when called. Outside the times the first or the last piece goes on. Example: with order=1 between two rotations it is the constant rate.",
+      "signature": ["times", "rotations", "coeff", "t", "order", "*", "device"],
+      "entry": {"operation": 27},
+      "arrays": [{"like": "quat", "name": "times", "doc": "The times of the rotations, (N,)."}, {"like": "second", "name": "rotations", "doc": "The rotations at the times, (N, 4)."}, "coeff", {"like": "third", "name": "t", "doc": "The times asked for, a number or (M,)."}],
+      "params": [{"name": "order", "type": "number", "default": 0, "pack": {"int": 44}, "integral_only": true, "kind_texts": ["", "ValueError: `order` must be 0, 1 or 2.", "ValueError: `order` must be 0, 1 or 2.", "ValueError: `order` must be 0, 1 or 2.", "ValueError: `order` must be 0, 1 or 2."], "stage": "construct", "value": "int", "doc": "0 for the rotations (quaternions), 1 for the angular rates in radians a unit of time, 2 for the angular accelerations."}, "device"],
+      "outputs": [{"name": "values", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The quaternions (.., 4), or the rates or accelerations (.., 3)."}]
+    },
+    {
+      "name": "rigid_transform_from_matrix",
+      "doc": "Rigid transforms of their matrices, what RigidTransform makes: a rotation in the first three rows and columns, a translation in the last column, and the last row 0, 0, 0, 1. Example: the unit matrix does nothing.",
+      "signature": ["matrix", "normalize", "copy", "*", "device"],
+      "entry": {"operation": 28}, "arrays": [{"like": "quat", "name": "matrix", "doc": "The matrices, (.., 4, 4)."}], "params": [{"like": "normalize", "doc": "Take the rotation nearest to each matrix' own; False takes the matrices as they are."}, "copy", "device"],
+      "outputs": [{"name": "matrix", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The matrices, (.., 4, 4)."}]
+    },
+    {
+      "name": "rigid_transform_from_rotation",
+      "doc": "Rigid transforms that only turn, RigidTransform.from_rotation. Example: of no turn it is the unit matrix.",
+      "signature": ["rotation", "*", "device"],
+      "entry": {"operation": 29}, "arrays": [{"like": "quat", "name": "rotation"}], "params": ["device"],
+      "outputs": {"like": "rigid_transform_from_matrix"}
+    },
+    {
+      "name": "rigid_transform_from_translation",
+      "doc": "Rigid transforms that only move, RigidTransform.from_translation. Example: of [1, 2, 3] the last column is 1, 2, 3, 1.",
+      "signature": ["translation", "*", "device"],
+      "entry": {"operation": 30}, "arrays": [{"like": "quat", "name": "translation", "doc": "The translations, (.., 3)."}], "params": ["device"],
+      "outputs": {"like": "rigid_transform_from_matrix"}
+    },
+    {
+      "name": "rigid_transform_from_components",
+      "doc": "Rigid transforms that turn and then move, RigidTransform.from_components. Example: a quarter turn about z and [1, 2, 3] take [1, 0, 0] to [1, 3, 3].",
+      "signature": ["translation", "rotation", "*", "device"],
+      "entry": {"operation": 31}, "arrays": [{"like": "quat", "name": "translation", "doc": "The translations, (.., 3)."}, {"like": "second", "name": "rotation", "doc": "The rotations as quaternions, (.., 4)."}], "params": ["device"],
+      "outputs": {"like": "rigid_transform_from_matrix"}
+    },
+    {
+      "name": "rigid_transform_from_exp_coords",
+      "doc": "Rigid transforms of exponential coordinates, RigidTransform.from_exp_coords: a rotation vector and a translation that both grow evenly along the motion. Example: [0, 0, 0, 1, 2, 3] is the translation by [1, 2, 3].",
+      "signature": ["exp_coords", "*", "device"],
+      "entry": {"operation": 32}, "arrays": [{"like": "quat", "name": "exp_coords", "doc": "The coordinates, (.., 6): the rotation's three, then the translation's."}], "params": ["device"],
+      "outputs": {"like": "rigid_transform_from_matrix"}
+    },
+    {
+      "name": "rigid_transform_from_dual_quat",
+      "doc": "Rigid transforms of dual quaternions, RigidTransform.from_dual_quat, each made one of unit length first. Example: [0, 0, 0, 1, 0.5, 1, 1.5, 0] is the translation by [1, 2, 3].",
+      "signature": ["dual_quat", "*", "scalar_first", "device"],
+      "entry": {"operation": 33}, "arrays": [{"like": "quat", "name": "dual_quat", "doc": "The dual quaternions, (.., 8): the real part, then the dual one."}], "params": [{"like": "scalar_first", "doc": "Both parts are (w, x, y, z)."}, "device"],
+      "outputs": {"like": "rigid_transform_from_matrix"}
+    },
+    {
+      "name": "rigid_transform_as_exp_coords",
+      "doc": "The exponential coordinates of rigid transforms, RigidTransform.as_exp_coords. Example: of a translation they are 0, 0, 0 and the translation.",
+      "signature": ["matrix", "*", "device"],
+      "entry": {"operation": 34}, "arrays": [{"like": "quat", "name": "matrix", "doc": "The transforms, (.., 4, 4)."}], "params": ["device"],
+      "outputs": [{"name": "exp_coords", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The coordinates, (.., 6)."}]
+    },
+    {
+      "name": "rigid_transform_as_dual_quat",
+      "doc": "The dual quaternions of rigid transforms, RigidTransform.as_dual_quat. Example: of the translation by [1, 2, 3] it is [0, 0, 0, 1, 0.5, 1, 1.5, 0].",
+      "signature": ["matrix", "*", "scalar_first", "device"],
+      "entry": {"operation": 35}, "arrays": [{"like": "quat", "name": "matrix", "doc": "The transforms, (.., 4, 4)."}], "params": [{"like": "scalar_first", "doc": "Answer both parts as (w, x, y, z)."}, "device"],
+      "outputs": [{"name": "dual_quat", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The dual quaternions, (.., 8)."}]
+    },
+    {
+      "name": "rigid_transform_as_components",
+      "doc": "The translations and the rotations of rigid transforms, RigidTransform.as_components. Example: of the unit matrix they are [0, 0, 0] and [0, 0, 0, 1].",
+      "signature": ["matrix", "*", "device"],
+      "entry": {"operation": 36}, "arrays": [{"like": "quat", "name": "matrix", "doc": "The transforms, (.., 4, 4)."}], "params": ["device"],
+      "outputs": [
+        {"name": "translation", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The translations, (.., 3)."},
+        {"name": "rotation", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The rotations as quaternions, (.., 4)."}
+      ]
+    },
+    {
+      "name": "rigid_transform_multiply",
+      "doc": "The composition of rigid transforms, SciPy's a * b: first b, then a. Example: two translations add up.",
+      "signature": ["matrix", "other", "*", "device"],
+      "entry": {"operation": 37}, "arrays": [{"like": "quat", "name": "matrix", "doc": "The transforms, (.., 4, 4)."}, {"like": "second", "name": "other", "doc": "The transforms applied first, (.., 4, 4)."}], "params": ["device"],
+      "outputs": {"like": "rigid_transform_from_matrix"}
+    },
+    {
+      "name": "rigid_transform_inv",
+      "doc": "The inverse rigid transforms, RigidTransform.inv. Example: of the translation by [1, 2, 3] it is the one by [-1, -2, -3].",
+      "signature": ["matrix", "*", "device"],
+      "entry": {"operation": 38}, "arrays": [{"like": "quat", "name": "matrix", "doc": "The transforms, (.., 4, 4)."}], "params": ["device"],
+      "outputs": {"like": "rigid_transform_from_matrix"}
+    },
+    {
+      "name": "rigid_transform_power",
+      "doc": "A rigid transform n times over, SciPy's a ** n; n may be a fraction or negative. Example: the translation by [1, 2, 3] to the power 2 is the one by [2, 4, 6].",
+      "signature": ["matrix", "n", "*", "device"],
+      "entry": {"operation": 39}, "arrays": [{"like": "quat", "name": "matrix", "doc": "The transforms, (.., 4, 4)."}], "params": [{"like": "n", "doc": "The power: n times the motion."}, "device"],
+      "outputs": {"like": "rigid_transform_from_matrix"}
+    },
+    {
+      "name": "rigid_transform_apply",
+      "doc": "Points moved by rigid transforms, RigidTransform.apply; the two broadcast. Example: the translation by [1, 2, 3] takes [0, 0, 0] to [1, 2, 3].",
+      "signature": ["matrix", "vector", "inverse", "*", "device"],
+      "entry": {"operation": 40}, "arrays": [{"like": "quat", "name": "matrix", "doc": "The transforms, (.., 4, 4)."}, {"like": "second", "name": "vector", "doc": "The points, (.., 3)."}], "params": ["inverse", "device"],
+      "outputs": [{"name": "vectors", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The moved points, (.., 3)."}]
+    },
+    {
+      "name": "rigid_transform_mean",
+      "doc": "The mean of rigid transforms, RigidTransform.mean: the mean of their rotations and the mean of their translations. Example: of the translations by [0, 0, 0] and [2, 4, 6] it is the one by [1, 2, 3].",
+      "signature": ["matrix", "weights", "axis", "*", "device"],
+      "entry": {"operation": 41}, "arrays": [{"like": "quat", "name": "matrix", "doc": "The transforms, (.., 4, 4)."}, {"like": "second", "name": "weights", "optional": true, "doc": "A weight a transform, not negative; None weighs them alike."}, {"like": "shape", "name": "axis", "doc": "The leading axis or axes to average over; None is all."}], "params": ["device"],
+      "outputs": {"like": "rigid_transform_from_matrix"}
+    },
+    {
+      "name": "rigid_transform_concatenate",
+      "doc": "Several rigid transforms as one, RigidTransform.concatenate. Example: of two single ones the answer has the shape (2, 4, 4).",
+      "signature": ["transforms", "*", "device"],
+      "entry": {"operation": 42}, "arrays": [{"like": "rotations", "name": "transforms", "doc": "The transforms to join, each (4, 4) or (N, 4, 4)."}], "params": ["device"],
+      "outputs": {"like": "rigid_transform_from_matrix"}
+    },
+    {
+      "name": "rigid_transform_identity",
+      "doc": "Rigid transforms that do nothing, RigidTransform.identity. Example: rigid_transform_identity(2) has the shape (2, 4, 4).",
+      "signature": ["num", "*", "shape", "device"],
+      "entry": {"operation": 43}, "arrays": ["shape"], "params": ["num", "device"],
+      "outputs": {"like": "rigid_transform_from_matrix"}
+    }
+  ],
+  "objects": [
+    {
+      "name": "Rotation", "signature": ["quat", "normalize", "copy", "scalar_first", "*", "device"], "fit": "rotation_from_quat", "keeps": ["quat"],
+      "stands_for": {"array": "quat", "all_languages": true},
+      "statics": [
+        {"name": "from_quat", "function": "rotation_from_quat"},
+        {"name": "from_matrix", "function": "rotation_from_matrix"},
+        {"name": "from_rotvec", "function": "rotation_from_rotvec"},
+        {"name": "from_mrp", "function": "rotation_from_mrp"},
+        {"name": "from_euler", "function": "rotation_from_euler"},
+        {"name": "from_davenport", "function": "rotation_from_davenport"},
+        {"name": "concatenate", "function": "rotation_concatenate"},
+        {"name": "identity", "function": "rotation_identity"},
+        {"name": "random", "function": "rotation_random"},
+        {"name": "create_group", "function": "rotation_create_group"},
+        {"name": "align_vectors", "function": "rotation_align_vectors"}
+      ],
+      "doc": "Rotations in three dimensions, SciPy's Rotation: one, or an array of them. It holds quat, their quaternions (x, y, z, w) of unit length, and is taken wherever a function of this module takes rotations. Example: Rotation.from_euler('z', 90, degrees=True).apply([1, 0, 0]) is [0, 1, 0].",
+      "methods": [
+        {"name": "as_quat", "function": "rotation_as_quat", "signature": ["canonical", "scalar_first"], "names": {"scalar_first": "scalar_first_answer"}},
+        {"name": "as_matrix", "function": "rotation_as_matrix", "signature": []},
+        {"name": "as_rotvec", "function": "rotation_as_rotvec", "signature": ["degrees"]},
+        {"name": "as_mrp", "function": "rotation_as_mrp", "signature": []},
+        {"name": "as_euler", "function": "rotation_as_euler", "signature": ["seq", "degrees", "suppress_warnings"]},
+        {"name": "as_davenport", "function": "rotation_as_davenport", "signature": ["axes", "order", "degrees", "suppress_warnings"]},
+        {"name": "multiply", "function": "rotation_multiply", "signature": ["other"], "answers": "Rotation", "operators": ["__mul__"]},
+        {"name": "power", "function": "rotation_power", "signature": ["n"], "answers": "Rotation", "operators": ["__pow__"]},
+        {"name": "inv", "function": "rotation_inv", "signature": [], "answers": "Rotation"},
+        {"name": "magnitude", "function": "rotation_magnitude", "signature": []},
+        {"name": "approx_equal", "function": "rotation_approx_equal", "signature": ["other", "atol", "degrees"]},
+        {"name": "apply", "function": "rotation_apply", "signature": ["vectors", "inverse"]},
+        {"name": "mean", "function": "rotation_mean", "signature": ["weights", "axis"], "answers": "Rotation"},
+        {"name": "reduce", "function": "rotation_reduce", "signature": ["left", "right"], "answers": "Rotation"}
+      ]
+    },
+    {"name": "rotation_from_quat", "makes": "Rotation", "fit": "rotation_from_quat", "keeps": ["quat"], "doc": "Rotations of quaternions, as Rotation.from_quat answers them."},
+    {"name": "rotation_from_matrix", "makes": "Rotation", "fit": "rotation_from_matrix", "keeps": ["quat"], "doc": "Rotations of matrices, as Rotation.from_matrix answers them."},
+    {"name": "rotation_from_rotvec", "makes": "Rotation", "fit": "rotation_from_rotvec", "keeps": ["quat"], "doc": "Rotations of rotation vectors, as Rotation.from_rotvec answers them."},
+    {"name": "rotation_from_mrp", "makes": "Rotation", "fit": "rotation_from_mrp", "keeps": ["quat"], "doc": "Rotations of modified Rodrigues parameters, as Rotation.from_mrp answers them."},
+    {"name": "rotation_from_euler", "makes": "Rotation", "fit": "rotation_from_euler", "keeps": ["quat"], "doc": "Rotations of Euler angles, as Rotation.from_euler answers them."},
+    {"name": "rotation_from_davenport", "makes": "Rotation", "fit": "rotation_from_davenport", "keeps": ["quat"], "doc": "Rotations of angles about given axes, as Rotation.from_davenport answers them."},
+    {"name": "rotation_concatenate", "makes": "Rotation", "fit": "rotation_concatenate", "keeps": ["quat"], "doc": "Several rotations as one, as Rotation.concatenate answers them."},
+    {"name": "rotation_identity", "makes": "Rotation", "fit": "rotation_identity", "keeps": ["quat"], "doc": "Rotations that do nothing, as Rotation.identity answers them."},
+    {"name": "rotation_random", "makes": "Rotation", "fit": "rotation_random", "keeps": ["quat"], "doc": "Rotations drawn uniformly, as Rotation.random answers them; without a seed the same ones every time."},
+    {"name": "rotation_create_group", "makes": "Rotation", "fit": "rotation_create_group", "keeps": ["quat"], "doc": "The rotations of a symmetry group, as Rotation.create_group answers them."},
+    {
+      "name": "Slerp", "signature": ["times", "rotations", "*", "device"],
+      "doc": "Rotations between rotations at a constant rate, SciPy's Slerp(times, rotations): called with times it answers the rotations there. Example: Slerp([0, 1], Rotation.from_euler('z', [0, 90], degrees=True))(0.5) is a turn by 45 degrees.",
+      "methods": [{"name": "__call__", "function": "slerp", "signature": ["times"], "names": {"times": "t"}, "answers": "Rotation"}]
+    },
+    {
+      "name": "RotationSpline", "signature": ["times", "rotations", "*", "device"], "fit": "rotation_spline", "keeps": ["coeff"],
+      "doc": "A smooth curve through rotations, SciPy's RotationSpline(times, rotations): called with times it answers the quaternions there, with order=1 the angular rates and with order=2 the angular accelerations.",
+      "methods": [{"name": "__call__", "function": "rotation_spline_evaluate", "signature": ["times", "order"], "names": {"times": "t"}}]
+    },
+    {
+      "name": "RigidTransform", "signature": ["matrix", "normalize", "copy", "*", "device"], "fit": "rigid_transform_from_matrix", "keeps": ["matrix"],
+      "stands_for": {"array": "matrix", "all_languages": true},
+      "statics": [
+        {"name": "from_matrix", "function": "rigid_transform_from_matrix"},
+        {"name": "from_rotation", "function": "rigid_transform_from_rotation"},
+        {"name": "from_translation", "function": "rigid_transform_from_translation"},
+        {"name": "from_components", "function": "rigid_transform_from_components"},
+        {"name": "from_exp_coords", "function": "rigid_transform_from_exp_coords"},
+        {"name": "from_dual_quat", "function": "rigid_transform_from_dual_quat"},
+        {"name": "concatenate", "function": "rigid_transform_concatenate"},
+        {"name": "identity", "function": "rigid_transform_identity"}
+      ],
+      "doc": "Rotations followed by translations, SciPy's RigidTransform: one, or an array of them. It holds matrix, their (4, 4) matrices. Example: RigidTransform.from_translation([1, 2, 3]).apply([0, 0, 0]) is [1, 2, 3].",
+      "methods": [
+        {"name": "as_exp_coords", "function": "rigid_transform_as_exp_coords", "signature": []},
+        {"name": "as_dual_quat", "function": "rigid_transform_as_dual_quat", "signature": ["scalar_first"]},
+        {"name": "as_components", "function": "rigid_transform_as_components", "signature": []},
+        {"name": "multiply", "function": "rigid_transform_multiply", "signature": ["other"], "answers": "RigidTransform", "operators": ["__mul__"]},
+        {"name": "power", "function": "rigid_transform_power", "signature": ["n"], "answers": "RigidTransform", "operators": ["__pow__"]},
+        {"name": "inv", "function": "rigid_transform_inv", "signature": [], "answers": "RigidTransform"},
+        {"name": "apply", "function": "rigid_transform_apply", "signature": ["vector", "inverse"]},
+        {"name": "mean", "function": "rigid_transform_mean", "signature": ["weights", "axis"], "answers": "RigidTransform"}
+      ]
+    },
+    {"name": "rigid_transform_from_matrix", "makes": "RigidTransform", "fit": "rigid_transform_from_matrix", "keeps": ["matrix"], "doc": "Rigid transforms of their matrices, as RigidTransform.from_matrix answers them."},
+    {"name": "rigid_transform_from_rotation", "makes": "RigidTransform", "fit": "rigid_transform_from_rotation", "keeps": ["matrix"], "doc": "Rigid transforms that only turn, as RigidTransform.from_rotation answers them."},
+    {"name": "rigid_transform_from_translation", "makes": "RigidTransform", "fit": "rigid_transform_from_translation", "keeps": ["matrix"], "doc": "Rigid transforms that only move, as RigidTransform.from_translation answers them."},
+    {"name": "rigid_transform_from_components", "makes": "RigidTransform", "fit": "rigid_transform_from_components", "keeps": ["matrix"], "doc": "Rigid transforms that turn and then move, as RigidTransform.from_components answers them."},
+    {"name": "rigid_transform_from_exp_coords", "makes": "RigidTransform", "fit": "rigid_transform_from_exp_coords", "keeps": ["matrix"], "doc": "Rigid transforms of exponential coordinates, as RigidTransform.from_exp_coords answers them."},
+    {"name": "rigid_transform_from_dual_quat", "makes": "RigidTransform", "fit": "rigid_transform_from_dual_quat", "keeps": ["matrix"], "doc": "Rigid transforms of dual quaternions, as RigidTransform.from_dual_quat answers them."},
+    {"name": "rigid_transform_concatenate", "makes": "RigidTransform", "fit": "rigid_transform_concatenate", "keeps": ["matrix"], "doc": "Several rigid transforms as one, as RigidTransform.concatenate answers them."},
+    {"name": "rigid_transform_identity", "makes": "RigidTransform", "fit": "rigid_transform_identity", "keeps": ["matrix"], "doc": "Rigid transforms that do nothing, as RigidTransform.identity answers them."}
+  ]
+}

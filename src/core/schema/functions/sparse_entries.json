@@ -1,0 +1,37 @@
+{
+  "module": "sparse",
+  "source": "lane w1000 (2026-12-28): scipy.sparse 1.18.1's find (scipy/sparse/_extract.py) and save_npz (_matrix_io.py). A file beside sparse_construct.json because every function of that one answers the record SparseMatrix and these two do not.",
+  "note": "formats/sparse_make_entry.mojo operations 4 and 17; the file's layout is formats/sparse_npz.mojo's.",
+  "functions": [
+    {
+      "name": "find",
+      "doc": "The entries of a matrix that are not zero (scipy.sparse.find): their rows, columns and values, by row and then by column, repeated entries summed. Example: find([[7, 8, 0], [0, 0, 9]]) is ([0, 0, 1], [0, 1, 2], [7, 8, 9]).",
+      "signature": ["A", "*", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.sparse_make.functions.v1", "operation": 4, "host": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "device": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 47, "floats": 1},
+      "entry_result": true, "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "arrays": [{"name": "A", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The matrix, dense or sparse."}],
+      "params": [{"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}],
+      "outputs": [
+        {"name": "I", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The row of each entry."},
+        {"name": "J", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The column of each."},
+        {"name": "V", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The value of each, in the matrix' dtype."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "save_npz",
+      "doc": "Write a sparse matrix to a .npz file as scipy.sparse.save_npz does: SciPy's load_npz reads it (as a csr_array, csc_array or coo_array), and so does this library's. '.npz' is added to a path without it. A csr, csc or coo matrix is written in its own format, with its indices ascending and repeated entries of a csr or csc one summed; a dia or bsr matrix comes from its library as csr. Returns None. Example: save_npz('A.npz', A).",
+      "signature": ["file", "matrix", "compressed"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.sparse_make.functions.v1", "operation": 17, "host": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "device": "formats/sparse_make_entry.mojo sparse_make_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 47, "floats": 1},
+      "entry_result": true, "dims": {"n": {"int": 1}, "m": {"int": 2}},
+      "texts": [{"param": "file", "address": 6, "length": {"int": 32}}],
+      "arrays": [{"name": "matrix", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The sparse matrix."}],
+      "params": [
+        {"name": "file", "type": "ignored", "required": true, "default": null, "path": "write", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "The path of the file to write."},
+        {"name": "compressed", "type": "truthy", "default": true, "pack": {"int": 33}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Deflate the arrays; without it the file is, byte for byte, the one SciPy writes."}
+      ],
+      "outputs": [],
+      "conformance": {"verify_none": "It writes a file; the verify tests identity.w1000.npz-round-trip-csr and its neighbours read it back."}
+    }
+  ]
+}
