@@ -1024,7 +1024,8 @@ def _select_by_iv(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises:
 #    values (binary64; 0: None), 5 their keys (UTF-8, "\x1f"-joined; S-DICT)
 # ints 0 w, 1 d, 2 r, 3 c, 4 the intercept's element count, 5 scaling_method (0 None, 1 'pdo_odds', 2 'min_max'),
 #    6 the params' count, 7 their keys' byte length, 8 intercept_based, 9 reverse_scorecard, 10 rounding, 11 coef's
-#    rank (rank_pack)
+#    rank (rank_pack), 12 metric_special is 'empirical', 13 metric_missing is
+# floats 0 metric_special, 1 metric_missing (their numbers)
 # RESULT (minted): points (float32 (d, max_n_bins + 3)), factor, offset, min_log_odds, max_log_odds,
 #    intercept_points (float64), scaling_method (TEXT: one value, none for None), _points (float64, module note)
 
@@ -1078,7 +1079,7 @@ def _dict_word(keys_at: Int, keys_length: Int, key: String) -> String:
     return word^
 
 
-def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
+def _points(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> Int:
     var fn_name = String("scorecard_points")
     var bn = _bin_read(a[unsafe_offset=1], q[unsafe_offset=0], q[unsafe_offset=1], fn_name)
     var r = q[unsafe_offset=2]
@@ -1129,6 +1130,13 @@ def _points(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
             raise Error("ValueError: scorecard_points: min must be < max")
     var rows = sc_rows(bn.bmax)
     var d = bn.d
+    # metric_special and metric_missing stand for the two rows' weights of evidence before anything reads them (optbinning 1.1.0
+    # scorecard/scorecard.py `_fit`: the scaling's range and intercept_based read them too): written into this call's own copy
+    # of the table, so every column's points are one body's
+    for row in range(2):  # small-loop(the special row, the missing row)
+        if q[unsafe_offset=12 + row] == 0:
+            for j in range(d):  # small-loop(features)
+                bn.bf[j * sc_of_stride(bn.bmax) + SCF_HEAD + bn.bmax + 4 * (bn.bmax + row) + 1] = Float32(f[unsafe_offset=row])
     var f_points = field_bytes(d * rows, MEMBER_F32)
     var scale = List[Float32](length=5, fill=Float32(0.0))
     var addresses: List[Int] = [Int(bn.kinds.unsafe_ptr()), Int(bn.bi.unsafe_ptr()), Int(bn.bf.unsafe_ptr()), a[unsafe_offset=2],
@@ -1785,7 +1793,7 @@ def scorecard_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         elif operation == SC_FN_SELECT_BY_IV:
             _select_by_iv(a, q, f, table)
         elif operation == SC_FN_POINTS:
-            minted = _points(a, q, table)
+            minted = _points(a, q, f, table)
         elif operation == SC_FN_SCORE:
             minted = _score(a, q, table)
         elif operation == SC_FN_PSI or operation == SC_FN_CSI:
