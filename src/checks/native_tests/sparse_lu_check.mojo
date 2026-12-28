@@ -20,6 +20,7 @@ from decomposition.sparse_column_lu_run import ColumnRules, DROP_AREA, DROP_COLU
 from decomposition.sparse_lu_order import column_order
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST, LuRules, lu_room
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_sent, sp_turned
+from decomposition.sparse_series import SeriesSides
 from decomposition.sparse_spectral_run import singular_value
 from decomposition.sparse_square_run import SquareSolver
 from decomposition.sparse_work_run import expm_action, expm_shift, tri_solve
@@ -239,11 +240,13 @@ def _exponential[DEVICE: Bool]() raises:
     var b = SpD64(n)
     for i in range(n):
         b.host[i] = dw(Float64((i * 5) % 7) - 3.0)
-    var turned = sp_turned(a)
+    var sides = SeriesSides[DEVICE](sp_turned(sp_turned(a)))
     var norm = 0.0
-    var mean = expm_shift[DEVICE](turned, norm)
+    var mean = expm_shift[DEVICE](sides.turned, n, sides.entries, norm)
     var f = StWords[DType.uint64, DEVICE](n, 0, False)
-    _ = expm_action[DEVICE](a, norm, mean, 1.0, b, 1, f)
+    var right = sp_sent[DType.uint64, DEVICE](b.host, n)
+    _ = expm_action[DEVICE](sides.straight, n, sides.entries, norm, mean, 1.0, right, 1, f)
+    sides.keep()
     var want = SpD64(n)
     sp_fetched(f, want.host, n)
     st_wait[DEVICE]()
