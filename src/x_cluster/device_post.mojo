@@ -271,9 +271,9 @@ def rand_resp_kernel(dst: FPtr, n: Int32, kc: Int32, state: UInt64):
         rand_resp_row(state, Int(kc), dst, i)
 
 
-def ms_noise_kernel(labels: IPtr, dist: FPtr, n: Int32, bw: Float32):
+def ms_noise_kernel(labels: IPtr, dist: FPtr, n: Int32, bw2: Float32):
     var r = _tid()
-    if r < Int(n) and not (dist[unsafe_offset=r] <= bw):
+    if r < Int(n) and not (dist[unsafe_offset=r] <= bw2):
         labels[unsafe_offset=r] = Int32(-1)
 
 
@@ -505,7 +505,7 @@ def lowest_part_kernel(und: IPtr, m: Int32, part: IPtr):
         part[unsafe_offset=Int(block_idx.x)] = red[unsafe_offset=0]
 
 
-def ms_mark_kernel(part: IPtr, nb: Int32, dd: FPtr, m: Int32, bw: Float32, und: IPtr, uni: IPtr):
+def ms_mark_kernel(part: IPtr, nb: Int32, dd: FPtr, m: Int32, bw2: Float32, und: IPtr, uni: IPtr):
     var j = _tid()
     var i0 = m
     for q in range(Int(nb)):
@@ -515,7 +515,7 @@ def ms_mark_kernel(part: IPtr, nb: Int32, dd: FPtr, m: Int32, bw: Float32, und: 
     if j == Int(i0):
         uni[unsafe_offset=j] = 1
         und[unsafe_offset=j] = 0
-    elif und[unsafe_offset=j] != 0 and dd[unsafe_offset=Int(i0) * Int(m) + j] <= bw:
+    elif und[unsafe_offset=j] != 0 and dd[unsafe_offset=Int(i0) * Int(m) + j] <= bw2:
         und[unsafe_offset=j] = 0
 
 

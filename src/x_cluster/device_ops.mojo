@@ -60,6 +60,8 @@ from x_cluster.bodies import (
     nearest_row,
     SplitMix64,
     sqrt_cell,
+    sqrt_within_cell,
+    core_tie_cell,
     flush_cell,
     tree_descend,
     lance_williams,
@@ -130,6 +132,10 @@ from x_cluster.device_tree import (
     tree_root_rank_kernel,
     tree_scatter_kernel,
     tree_walk_kernel,
+    merge_fall_kernel,
+    merge_rank_kernel,
+    merge_label_kernel,
+    merge_row_kernel,
     tree_order_kernel,
     tree_cophenet_kernel,
     tree_tour_kernel,
@@ -242,6 +248,18 @@ def _sqrt_kernel(x: FPtr, n: Int32):
         sqrt_cell(x, t)
 
 
+def _sqrt_within_kernel(x: FPtr, n: Int32, bound2: Float32):
+    var t = _tid()
+    if t < Int(n):
+        sqrt_within_cell(x, bound2, t)
+
+
+def _core_ties_kernel(dist: FPtr, n: Int32, k: Int32, max_eps: Float32, core: FPtr):
+    var t = _tid()
+    if t < Int(n):
+        core_tie_cell(dist, Int(n), Int(k), max_eps, core, t)
+
+
 def _flush_kernel(x: FPtr, n: Int32):
     var t = _tid()
     if t < Int(n):
@@ -310,12 +328,12 @@ def _kth_kernel(m: FPtr, n_rows: Int32, n_cols: Int32, k: Int32, dst: FPtr):
 
 
 def _meanshift_kernel(
-    x: FPtr, n: Int32, d: Int32, bw: Float32, stop: Float32, max_iter: Int32,
+    x: FPtr, n: Int32, d: Int32, bw2: Float32, stop: Float32, max_iter: Int32,
     centers: FPtr, ns: Int32, scratch: FPtr, intensity: IPtr, iters: IPtr,
 ):
     var t = _tid()
     if t < Int(ns):
-        meanshift_seed(x, Int(n), Int(d), bw, stop, Int(max_iter), centers, scratch, intensity, iters, t)
+        meanshift_seed(x, Int(n), Int(d), bw2, stop, Int(max_iter), centers, scratch, intensity, iters, t)
 
 
 # lane/neural-pass111 (2026-10-02): one BLOCK per seed, IDENTICAL bits.
@@ -344,7 +362,7 @@ comptime MEANSHIFT_TEAM = lib_smem_page_fits_for[TARGET_COLUMN, MST_BYTES]() and
 
 
 def _meanshift_team_kernel(
-    x: FPtr, n: Int32, d: Int32, bw: Float32, stop: Float32, max_iter: Int32,
+    x: FPtr, n: Int32, d: Int32, bw2: Float32, stop: Float32, max_iter: Int32,
     centers: FPtr, intensity: IPtr, iters: IPtr,
 ):
     var s = Int(block_idx.x)
@@ -376,7 +394,7 @@ def _meanshift_team_kernel(
                 var acc = Float32(0)
                 for f in range(D):
                     acc = l2_unexp_core(acc, ftz(cen[unsafe_offset=f]), ftz(x[unsafe_offset=p * D + f]))  # the one body's step
-                var w = identical_sqrt(acc) <= bw
+                var w = acc <= bw2
                 flag[unsafe_offset=r] = Int32(1) if w else Int32(0)
                 if w:
                     mine += 1
@@ -1837,6 +1855,20 @@ struct DeviceOps(ClusterOps):
         )
         self._ph1("sqrt")
 
+    def sqrt_within(mut self, x: Int, n: Int, bound2: Float32) raises:
+        self._ph0()
+        self.ctx.enqueue_function[_sqrt_within_kernel](
+            self._fp(x), Int32(n), bound2, grid_dim=_grid(n), block_dim=TPB,
+        )
+        self._ph1("sqrt_within")
+
+    def core_ties(mut self, dm: Int, n: Int, k: Int, max_eps: Float32, core: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[_core_ties_kernel](
+            self._fp(dm), Int32(n), Int32(k), max_eps, self._fp(core), grid_dim=_grid(n), block_dim=TPB,
+        )
+        self._ph1("core_ties")
+
     def settle(mut self) raises:
         """The queue drained (and the held upload sources released)."""
         self._sync()
@@ -1860,7 +1892,7 @@ struct DeviceOps(ClusterOps):
         self._ph1("kth")
 
     def meanshift(
-        mut self, x: Int, n: Int, d: Int, bw: Float32, stop: Float32, max_iter: Int,
+        mut self, x: Int, n: Int, d: Int, bw2: Float32, stop: Float32, max_iter: Int,
         centers: Int, ns: Int, scratch: Int, intensity: Int, iters: Int,
     ) raises:
         self._ph0()
@@ -1873,7 +1905,7 @@ struct DeviceOps(ClusterOps):
         comptime if MEANSHIFT_FAST_GRID:
             from x_cluster.meanshift_fast import meanshift_fast_grid
             if meanshift_fast_grid(
-                self.ctx, self._fp(x), n, d, bw, stop, max_iter, self._fp(centers), ns,
+                self.ctx, self._fp(x), n, d, bw2, stop, max_iter, self._fp(centers), ns,
                 self._ip(intensity), self._ip(iters),
             ):
                 self._ph1("meanshift")
@@ -1883,7 +1915,7 @@ struct DeviceOps(ClusterOps):
         # `_meanshift_kernel`, whose body is the same fold
         comptime if IDN_MEANSHIFT_GRID:
             if meanshift_idn_grid(
-                self.ctx, self._fp(x), n, d, bw, stop, max_iter, self._fp(centers), ns,
+                self.ctx, self._fp(x), n, d, bw2, stop, max_iter, self._fp(centers), ns,
                 self._ip(intensity), self._ip(iters),
             ):
                 self._ph1("meanshift")
@@ -1891,14 +1923,14 @@ struct DeviceOps(ClusterOps):
         comptime if MEANSHIFT_TEAM:
             if d <= MST_MAX_D and ns > 0:
                 self.ctx.enqueue_function[_meanshift_team_kernel](
-                    self._fp(x), Int32(n), Int32(d), bw, stop, Int32(max_iter),
+                    self._fp(x), Int32(n), Int32(d), bw2, stop, Int32(max_iter),
                     self._fp(centers), self._ip(intensity), self._ip(iters),
                     grid_dim=ns, block_dim=MST_TPB,
                 )
                 self._ph1("meanshift")
                 return
         self.ctx.enqueue_function[_meanshift_kernel](
-            self._fp(x), Int32(n), Int32(d), bw, stop, Int32(max_iter),
+            self._fp(x), Int32(n), Int32(d), bw2, stop, Int32(max_iter),
             self._fp(centers), Int32(ns), self._fp(scratch), self._ip(intensity), self._ip(iters),
             grid_dim=_grid(ns), block_dim=TPB,
         )
@@ -2834,7 +2866,7 @@ struct DeviceOps(ClusterOps):
 
     def agglo_merge(
         mut self, dm: Int, adj: Int, n: Int, linkage: Int, n_merges: Int, mut children: List[Int32],
-        mut dist: List[Float32],
+        mut dist: List[Float32], ch_slot: Int, h_slot: Int,
     ) raises:
         if n * n > 2147483647:
             raise Error("AgglomerativeClustering: n * n exceeds the Int32 index bound")
@@ -2849,8 +2881,9 @@ struct DeviceOps(ClusterOps):
         var md = ctx.enqueue_create_buffer[DType.float32](n)
         var sz = ctx.enqueue_create_buffer[DType.float32](n)
         var stf = ctx.enqueue_create_buffer[DType.float32](3)
-        var nch = max(2 * n_merges, 1)
-        var ndv = max(n_merges, 1)
+        var kept = ch_slot >= 0  # the merges stay in the caller's slots
+        var nch = 1 if kept else max(2 * n_merges, 1)
+        var ndv = 1 if kept else max(n_merges, 1)
         var ch = ctx.enqueue_create_buffer[DType.int32](nch)
         var dv = ctx.enqueue_create_buffer[DType.float32](ndv)
         var nb = (n + AGG_PER - 1) // AGG_PER
@@ -2865,6 +2898,9 @@ struct DeviceOps(ClusterOps):
         var p_stf = stf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var p_ch = ch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var p_dv = dv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        if kept:
+            p_ch = self._ip(ch_slot)
+            p_dv = self._fp(h_slot)
         var p_part = part.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var p_dm = self._fp(dm)
         var con = Int32(1) if adj >= 0 else Int32(0)
@@ -2890,11 +2926,12 @@ struct DeviceOps(ClusterOps):
                 p_dm, p_live, p_nn, p_md, Int32(n), p_st, p_lst, p_adj, con, grid_dim=rb, block_dim=AGG_TPB,
             )
         var h_st = List[Int32](length=4, fill=Int32(0))
-        children = List[Int32](length=nch, fill=Int32(0))
-        dist = List[Float32](length=ndv, fill=Float32(0))
         ctx.enqueue_copy(dst_ptr=h_st.unsafe_ptr(), src_buf=st)
-        ctx.enqueue_copy(dst_ptr=children.unsafe_ptr(), src_buf=ch)
-        ctx.enqueue_copy(dst_ptr=dist.unsafe_ptr(), src_buf=dv)
+        if not kept:
+            children = List[Int32](length=nch, fill=Int32(0))
+            dist = List[Float32](length=ndv, fill=Float32(0))
+            ctx.enqueue_copy(dst_ptr=children.unsafe_ptr(), src_buf=ch)
+            ctx.enqueue_copy(dst_ptr=dist.unsafe_ptr(), src_buf=dv)
         self._sync()
         _ = live^
         _ = nn^
@@ -2910,8 +2947,9 @@ struct DeviceOps(ClusterOps):
         self._ph1("agglo_merge")
         if h_st[3] != 0:
             raise Error("AgglomerativeClustering: no connected pair is left to merge")
-        children.resize(2 * n_merges, Int32(0))
-        dist.resize(n_merges, Float32(0))
+        if not kept:
+            children.resize(2 * n_merges, Int32(0))
+            dist.resize(n_merges, Float32(0))
 
     def single_walk(mut self, dm: Int, n: Int, mut order: List[Int32], mut step: List[Float32]) raises:
         self._ph0()
@@ -3304,6 +3342,37 @@ struct DeviceOps(ClusterOps):
                 self._ip(children), Int32(n), Int32(m), self._ip(parent), grid_dim=pgrid(m), block_dim=PTPB,
             )
         self._ph1("tree_parent")
+
+    def merge_falls(mut self, hgt: Int, m: Int) raises -> Bool:
+        self._ph0()
+        var fell = self.zeros_i(1)
+        self.ctx.enqueue_function[merge_fall_kernel](
+            self._fp(hgt), Int32(m), self._ip(fell), grid_dim=pgrid(m), block_dim=PTPB,
+        )
+        var falls = self._flag_true(fell)
+        self._ph1("merge_falls")
+        return falls
+
+    def merge_sort(mut self, children: Int, hgt: Int, n: Int, m: Int, dst: Int, dst_hgt: Int) raises:
+        self._ph0()
+        var order = self.zeros_i(m)
+        var work = self.zeros_i(2 * (n + m))
+        self.ctx.enqueue_function[merge_rank_kernel](
+            self._fp(hgt), Int32(m), self._ip(order), grid_dim=pgrid(m), block_dim=PTPB,
+        )
+        self.ctx.enqueue_function[merge_label_kernel](
+            self._ip(children), self._fp(hgt), self._ip(order), Int32(n), Int32(m), self._ip(work), self._ip(dst),
+            self._fp(dst_hgt), grid_dim=1, block_dim=1,
+        )
+        self._ph1("merge_sort")
+
+    def merge_rows(mut self, children: Int, hgt: Int, sizes: Int, turned: Int, m: Int, dst: Int) raises:
+        self._ph0()
+        self.ctx.enqueue_function[merge_row_kernel](
+            self._ip(children), self._fp(hgt), self._ip(sizes), self._ip(turned if turned >= 0 else sizes),
+            Int32(1) if turned >= 0 else Int32(0), Int32(m), self._fp(dst), grid_dim=pgrid(m), block_dim=PTPB,
+        )
+        self._ph1("merge_rows")
 
     def tree_roots(mut self, parent: Int, total: Int, rank1: Int) raises -> Int:
         self._ph0()
@@ -3703,7 +3772,7 @@ struct DeviceOps(ClusterOps):
         self._ph1("ms_unique")
         return m
 
-    def ms_suppress(mut self, sorted: Int, dd: Int, m: Int, d: Int, bw: Float32, dst: Int) raises -> Int:
+    def ms_suppress(mut self, sorted: Int, dd: Int, m: Int, d: Int, bw2: Float32, dst: Int) raises -> Int:
         self._ph0()
         var und = self.zeros_i(m)
         var uni = self.zeros_i(m)
@@ -3721,7 +3790,7 @@ struct DeviceOps(ClusterOps):
                     self._ip(und), Int32(m), self._ip(part), grid_dim=nb, block_dim=RTPB,
                 )
                 self.ctx.enqueue_function[ms_mark_kernel](
-                    self._ip(part), Int32(nb), self._fp(dd), Int32(m), bw, self._ip(und), self._ip(uni),
+                    self._ip(part), Int32(nb), self._fp(dd), Int32(m), bw2, self._ip(und), self._ip(uni),
                     grid_dim=pgrid(m), block_dim=PTPB,
                 )
             self.ctx.enqueue_function[lowest_part_kernel](
@@ -3742,10 +3811,10 @@ struct DeviceOps(ClusterOps):
         self._ph1("ms_suppress")
         return kc
 
-    def ms_noise(mut self, labels: Int, dist: Int, n: Int, bw: Float32) raises:
+    def ms_noise(mut self, labels: Int, dist: Int, n: Int, bw2: Float32) raises:
         self._ph0()
         self.ctx.enqueue_function[ms_noise_kernel](
-            self._ip(labels), self._fp(dist), Int32(n), bw, grid_dim=pgrid(n), block_dim=PTPB,
+            self._ip(labels), self._fp(dist), Int32(n), bw2, grid_dim=pgrid(n), block_dim=PTPB,
         )
         self._ph1("ms_noise")
 
@@ -4066,7 +4135,7 @@ def _mb_centers_block_kernel[WEIGHTED: Bool](
         var acc = Float32(0)
         var wsum = Float32(0)
         if f < dd:
-            acc = ftz(identical_mul(c[unsafe_offset=j * dd + f], wj))
+            acc = ftz(identical_mul(ftz(c[unsafe_offset=j * dd + f]), wj))
         var tot = 0
         var t0 = 0
         while t0 < nb:

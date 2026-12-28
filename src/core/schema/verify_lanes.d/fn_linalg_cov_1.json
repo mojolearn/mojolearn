@@ -1,0 +1,8 @@
+{"source": "lane w1019 (2026-12-29, coverage group c6): linalg.profile against its documented fields. Written, not run.",
+ "lanes": [
+  {"lane": "identity.cov.fn_linalg.profile", "function": "linalg.profile", "profile": "identity",
+   "note": "Fault arm cov-c6-profile-ops (the last two products change places): OP_NN, OP_TN, OP_NT",
+   "values": [], "arrays": [],
+   "expect": [{"name": "ops", "contains": "OP_NN\nOP_NT\nOP_TN\n"}, {"name": "profile", "text": "mojolearn.identical.gemm.fp32.v1"}, {"name": "numeric_mode", "text": "identical"}, {"name": "dtype", "text": "float32"}, {"name": "identity_claimed", "values": [1], "tolerance": 0}],
+   "expect_source": "By the docstring: the identical library's profile is mojolearn.identical.gemm.fp32.v1, over float32, its products OP_NN, OP_NT and OP_TN in that order, and it claims identity (1)."}
+ ]}

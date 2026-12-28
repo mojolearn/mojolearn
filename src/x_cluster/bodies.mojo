@@ -70,6 +70,33 @@ def sqrt_cell(x: FPtr, i: Int):
     x[unsafe_offset=i] = identical_sqrt(v if v > Float32(0) else Float32(0))
 
 
+# OPTICS' max_eps by the one boundary rule (lane w1032): a row is within it when its SQUARED distance is at most the
+# squared max_eps, as in every radius search. The root of a float32 square no greater than `max_eps^2` never exceeds
+# max_eps, and a square beyond it can share max_eps as its root; so the squares beyond become infinite distances as
+# the matrix is rooted, and `distance <= max_eps` says the same thing afterwards on every route.
+@always_inline
+def sqrt_within_cell(x: FPtr, bound2: Float32, i: Int):
+    """x[i], a squared distance, rooted; infinite where it is beyond `bound2`."""
+    if x[unsafe_offset=i] > bound2:
+        x[unsafe_offset=i] = Float32.MAX * Float32(2)
+    else:
+        sqrt_cell(x, i)
+
+
+@always_inline
+def core_tie_cell(dist: FPtr, n: Int, k: Int, max_eps: Float32, core: FPtr, i: Int):
+    """Row i's core distance found by a tree, a root: when it IS max_eps the square may lie beyond, so the row is a
+    core row only when `k` of its distances (`sqrt_within_cell`'s) are within max_eps."""
+    if core[unsafe_offset=i] != max_eps:
+        return
+    var within = 0
+    for j in range(n):
+        if dist[unsafe_offset=i * n + j] <= max_eps:
+            within += 1
+    if within < k:
+        core[unsafe_offset=i] = Float32.MAX * Float32(2)
+
+
 # DEVIATION 5103 (row 112, kth_check): the row order statistic is an exact
 # selection over the magnitude bits (HostOps.kth's `_select_u32`, the device's
 # `_kth_kernel` radix select). TOMBSTONE: the bisection `kth_smallest_row`
@@ -101,7 +128,7 @@ comptime MSI_SCRATCH_PER_SEED = 2 if IDN_MEANSHIFT_GRID else 1
 
 @always_inline
 def meanshift_seed_blocked[REV: Bool = False](
-    x: FPtr, n: Int, d: Int, bw: Float32, stop: Float32, max_iter: Int,
+    x: FPtr, n: Int, d: Int, bw2: Float32, stop: Float32, max_iter: Int,
     centers: FPtr, scratch: FPtr, intensity: IPtr, iters: IPtr, s: Int,
 ):
     """K6: `meanshift_seed` with the blocked fold (see IDN_MEANSHIFT_GRID).
@@ -122,8 +149,7 @@ def meanshift_seed_blocked[REV: Bool = False](
                 scratch[unsafe_offset=pb + f] = Float32(0)
             for rr in range(cn):
                 var p = c0 + (cn - 1 - rr if REV else rr)
-                var dd = identical_sqrt(sqeuclidean_rows(centers, s * d, x, p * d, d))
-                if dd <= bw:
+                if sqeuclidean_rows(centers, s * d, x, p * d, d) <= bw2:
                     within += 1
                     for f in range(d):
                         scratch[unsafe_offset=pb + f] = ftz(scratch[unsafe_offset=pb + f] + ftz(x[unsafe_offset=p * d + f]))
@@ -149,17 +175,17 @@ def meanshift_seed_blocked[REV: Bool = False](
 # per feature, the rooted shift test). Row 113; meanshift_check.
 @always_inline
 def meanshift_seed[REV: Bool = False](
-    x: FPtr, n: Int, d: Int, bw: Float32, stop: Float32, max_iter: Int,
+    x: FPtr, n: Int, d: Int, bw2: Float32, stop: Float32, max_iter: Int,
     centers: FPtr, scratch: FPtr, intensity: IPtr, iters: IPtr, s: Int,
 ):
     """sklearn `_mean_shift_single_seed` (cluster/_mean_shift.py:97) for seed
     `s`, whose start is already in `centers[s]`: the flat kernel (every point
-    with `sqrt(d2) <= bw`), the mean by one ascending fold over the points and
+    with `d2 <= bw2`, the squared bandwidth: meanshift.mojo), the mean by one ascending fold over the points and
     ONE quotient per feature, the shift `sqrt(sum (new - old)^2)`, stop at
     `shift <= stop` or `completed == max_iter`. `scratch[s]` holds the sums.
     Under IDN_MEANSHIFT_GRID (K6) the blocked fold runs instead."""
     comptime if IDN_MEANSHIFT_GRID:
-        meanshift_seed_blocked[REV](x, n, d, bw, stop, max_iter, centers, scratch, intensity, iters, s)
+        meanshift_seed_blocked[REV](x, n, d, bw2, stop, max_iter, centers, scratch, intensity, iters, s)
         return
     var completed = 0
     var within = 0
@@ -169,8 +195,7 @@ def meanshift_seed[REV: Bool = False](
             scratch[unsafe_offset=s * d + f] = Float32(0)
         for pp in range(n):
             var p = n - 1 - pp if REV else pp
-            var dd = identical_sqrt(sqeuclidean_rows(centers, s * d, x, p * d, d))
-            if dd <= bw:
+            if sqeuclidean_rows(centers, s * d, x, p * d, d) <= bw2:
                 within += 1
                 for f in range(d):
                     scratch[unsafe_offset=s * d + f] = ftz(scratch[unsafe_offset=s * d + f] + ftz(x[unsafe_offset=p * d + f]))

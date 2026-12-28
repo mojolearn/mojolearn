@@ -1,0 +1,9 @@
+{"source": "lane w1018 (2026-12-28), coverage group c5: the names a column selector picks. Worked by hand from scikit-learn 1.9.1's make_column_selector (compose/_column_transformer.py: the dtype rule, then the pattern, in the frame's order); no reference was run and none is this library's output. The fault arm: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1018`.",
+ "lanes": [
+  {"lane": "identity.cov.fn_compose.column_selection", "function": "compose.column_selection", "profile": "identity",
+   "note": "By hand: of city (object), age (int64), rating (float64), wage (int64) the numbers are 4 - 1 = 3, age, rating and wage, and the pattern 'ag' is found in age and wage: those two, in the frame's order. A text input: a tamper moves the text. Fault arm cov-c5-column-selector (the names the pattern is not found in): rating: WRONG.",
+   "values": [{"key": "columns", "kind": "texts", "texts": ["city", "age", "rating", "wage"]}, {"key": "dtypes", "kind": "texts", "texts": ["object", "int64", "float64", "int64"]}, {"key": "pattern", "kind": "str", "text": "ag"}, {"key": "dtype_include", "kind": "str", "text": "number"}],
+   "arrays": [],
+   "expect": [{"name": "columns", "contains": "age\nwage\n"}],
+   "expect_source": "by hand: the definition, a column is picked when its dtype is included and the pattern is found in its name"}
+ ]}

@@ -1,0 +1,20 @@
+{"source": "lane w1019 (2026-12-29, coverage group c6): the two scalers' fit_transform and get_feature_names_out, judged by values worked by hand from scikit-learn's definitions. The fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1019`.",
+ "lanes": [
+  {"lane": "identity.cov.scaler.standard-scaler.fit-transform", "old_case": "lane w1019: StandardScaler.fit_transform", "profile": "identity",
+   "note": "By hand: 0, 0, 4, 4 have the mean 2 and the variance 4, so (x - 2) / 2 is -1, -1, 1, 1; 2, 10, 2, 10 the mean 6 and the variance 16, so (x - 6) / 4 is -1, 1, -1, 1. Fault arms cov-c6-scaler-fit-transform-direct (a GPU) and cov-c6-scaler-fit-transform-host: the second column -4, 4.",
+   "expect": {"values": [-1.0, -1.0, -1.0, 1.0, 1.0, -1.0, 1.0, 1.0], "atol": 1e-6},
+   "estimator": "StandardScaler", "construct": {}, "fit": false,
+   "calls": [{"method": "fit_transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 2.0, 0.0, 10.0, 4.0, 2.0, 4.0, 10.0]}]},
+             {"method": "get_feature_names_out"}],
+   "digests": [
+    {"lane": "identity.cov.scaler.standard-scaler.names", "digest_call": 1, "old_case": "lane w1019: StandardScaler.get_feature_names_out", "note": "By scikit-learn's one-to-one rule: x0, x1 for an array. Fault arm cov-c6-names-packed.", "expect": {"name": "names", "contains": "x0\nx1\n"}}]},
+  {"lane": "identity.cov.scaler.min-max-scaler.fit-transform", "old_case": "lane w1019: MinMaxScaler.fit_transform into the range -1 to 1", "profile": "identity",
+   "note": "MinMaxScaler(feature_range=(-1, 1)). By hand: 0, 8, 2 run from 0 to 8, so 2 x / 8 - 1 is -1, 1, -1/2; -4, -2, 0 run from -4 to 0, so 2 (x + 4) / 4 - 1 is -1, 0, 1. Fault arms cov-c6-scaler-fit-transform-direct (a GPU: the range up to 2) and cov-c6-minmax-fit-transform-host.",
+   "expect": {"values": [-1.0, -1.0, 1.0, 0.0, -0.5, 1.0], "atol": 1e-6},
+   "estimator": "MinMaxScaler", "construct": {"feature_range": [-1.0, 1.0]}, "fit": false,
+   "calls": [{"method": "fit_transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [0.0, -4.0, 8.0, -2.0, 2.0, 0.0]}]},
+             {"method": "get_feature_names_out"}],
+   "digests": [
+    {"lane": "identity.cov.scaler.min-max-scaler.names", "digest_call": 1, "old_case": "lane w1019: MinMaxScaler.get_feature_names_out", "note": "By scikit-learn's one-to-one rule: x0, x1 for an array. Fault arm cov-c6-names-packed.", "expect": {"name": "names", "contains": "x0\nx1\n"}}]}
+ ]
+}

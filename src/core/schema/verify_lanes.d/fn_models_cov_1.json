@@ -1,0 +1,8 @@
+{"source": "lane w1019 (2026-12-29, coverage group c6): models.catalog against the shipped catalog file src/transformer/model_catalog.json and the name the model has where it is published. Written, not run.",
+ "lanes": [
+  {"lane": "identity.cov.fn_models.catalog", "function": "models.catalog", "profile": "identity",
+   "note": "the record of the BERT of 2 layers and width 128 names its source. Fault arm coverage-lm-catalog-whole-document: an answer that names no model",
+   "values": [], "arrays": [],
+   "expect": [{"name": "value", "contains": "google/bert_uncased_L-2_H-128_A-2"}],
+   "expect_source": "By the docstring the answer is the shipped records' JSON text; the first record's import names the model by its published Hugging Face id, google/bert_uncased_L-2_H-128_A-2 (2 layers, width 128, 2 heads)."}
+ ]}

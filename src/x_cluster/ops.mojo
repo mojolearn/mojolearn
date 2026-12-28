@@ -61,6 +61,14 @@ trait ClusterOps(KmeansPlusPlusOps):
     def sqrt(mut self, x: Int, n: Int) raises:
         ...
 
+    def sqrt_within(mut self, x: Int, n: Int, bound2: Float32) raises:
+        """The first n squared distances rooted, infinite beyond `bound2` (`bodies.sqrt_within_cell`)."""
+        ...
+
+    def core_ties(mut self, dm: Int, n: Int, k: Int, max_eps: Float32, core: Int) raises:
+        """The core distances that equal `max_eps`, settled by the n x n distances `dm` (`bodies.core_tie_cell`)."""
+        ...
+
     def flush(mut self, x: Int, n: Int) raises:
         """x[i] = ftz(x[i]) for the first n values (`bodies.flush_cell`)."""
         ...
@@ -77,9 +85,10 @@ trait ClusterOps(KmeansPlusPlusOps):
         ...
 
     def meanshift(
-        mut self, x: Int, n: Int, d: Int, bw: Float32, stop: Float32, max_iter: Int,
+        mut self, x: Int, n: Int, d: Int, bw2: Float32, stop: Float32, max_iter: Int,
         centers: Int, ns: Int, scratch: Int, intensity: Int, iters: Int,
     ) raises:
+        """`bodies.meanshift_seed` for every seed; `bw2` the SQUARED bandwidth."""
         ...
 
     def ap_r(mut self, s: Int, a: Int, r: Int, n: Int, damping: Float32) raises:
@@ -510,7 +519,7 @@ trait ClusterOps(KmeansPlusPlusOps):
 
     def agglo_merge(
         mut self, dm: Int, adj: Int, n: Int, linkage: Int, n_merges: Int, mut children: List[Int32],
-        mut dist: List[Float32],
+        mut dist: List[Float32], ch_slot: Int, h_slot: Int,
     ) raises:
         """The first n_merges merges of the unconstrained agglomerative loop
         (`agglo.agglo_tree`'s order: the live row with the lowest nearest
@@ -520,7 +529,11 @@ trait ClusterOps(KmeansPlusPlusOps):
         int slot (n x n, 0/1) of a connectivity graph from `agglo_connect`
         (the constrained loop: only connected pairs merge; the
         Lance-Williams value of a pair neither child touched is kept unless
-        ward; the merged cluster takes the union of the edges)."""
+        ward; the merged cluster takes the union of the edges). `ch_slot` and
+        `h_slot` (lane w1032; both -1: the merges come to `children` and
+        `dist`): the int slot (n_merges x 2) and the float slot the merges
+        and their values are left in, the lists then untouched; n_merges is
+        at least 1 there."""
         ...
 
     def single_walk(mut self, dm: Int, n: Int, mut order: List[Int32], mut step: List[Float32]) raises:
@@ -555,6 +568,23 @@ trait ClusterOps(KmeansPlusPlusOps):
     def tree_parent(mut self, children: Int, n: Int, m: Int, parent: Int) raises:
         """Int slot `parent` (n + m) = each node's parent, a root its own:
         merge t of the int slot `children` (m x 2) is node n + t."""
+        ...
+
+    def merge_falls(mut self, hgt: Int, m: Int) raises -> Bool:
+        """Whether a height of float slot `hgt` (m merges) is below the one
+        before it (`tree_bodies.merge_falls_cell`)."""
+        ...
+
+    def merge_sort(mut self, children: Int, hgt: Int, n: Int, m: Int, dst: Int, dst_hgt: Int) raises:
+        """The merges sorted by height, equal ones in their order, and their
+        clusters numbered again as SciPy numbers them (`tree_bodies.
+        merge_label`): children into int slot `dst` (m x 2), heights into
+        float slot `dst_hgt`, neither one an input."""
+        ...
+
+    def merge_rows(mut self, children: Int, hgt: Int, sizes: Int, turned: Int, m: Int, dst: Int) raises:
+        """Float slot `dst` (m x 4) = linkage's Z (`tree_bodies.merge_row_cell`);
+        `turned` >= 0: the int slot of the merges whose clusters change places."""
         ...
 
     def tree_roots(mut self, parent: Int, total: Int, rank1: Int) raises -> Int:
@@ -710,13 +740,14 @@ trait ClusterOps(KmeansPlusPlusOps):
         into `dst`; returns their count; n_iter = the most iterations."""
         ...
 
-    def ms_suppress(mut self, sorted: Int, dd: Int, m: Int, d: Int, bw: Float32, dst: Int) raises -> Int:
+    def ms_suppress(mut self, sorted: Int, dd: Int, m: Int, d: Int, bw2: Float32, dst: Int) raises -> Int:
         """MeanShift's radius suppression over the m sorted centers (their
-        distances `dd`, m x m): the kept ones in order into `dst`; their count."""
+        SQUARED distances `dd`, m x m; `bw2` the squared bandwidth): the kept
+        ones in order into `dst`; their count."""
         ...
 
-    def ms_noise(mut self, labels: Int, dist: Int, n: Int, bw: Float32) raises:
-        """labels[r] = -1 where not dist[r] <= bw."""
+    def ms_noise(mut self, labels: Int, dist: Int, n: Int, bw2: Float32) raises:
+        """labels[r] = -1 where not dist[r] <= bw2 (both squared)."""
         ...
 
     def negate(mut self, src: Int, dst: Int, n: Int) raises:

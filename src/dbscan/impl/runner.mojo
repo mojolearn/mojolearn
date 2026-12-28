@@ -884,7 +884,7 @@ their code branches on is this Bool.
             if use_bm:
                 # D2: the count also writes the range's bit matrix
                 nnz1 = rbc_eps_pass_count_bitmap(
-                    ctx, rbc_xr, qb1, rbc_r, rbc_ip, rbc_c1, rbc_d1, rbc_rad,
+                    ctx, rbc_xr, qb1, rbc_r, rbc_ip, rbc_c1, rbc_rad,
                     ex_scan, vd, bm_buf, n_points, n_features, n_landmarks,
                     eps_radius,
                 )

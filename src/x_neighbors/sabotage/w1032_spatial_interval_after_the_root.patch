@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/spatial_par.mojo b/x_neighbors/spatial_par.mojo
+--- a/x_neighbors/spatial_par.mojo
++++ b/x_neighbors/spatial_par.mojo
+@@ -1021,7 +1021,7 @@ def _sp_eval[D: Int](t: Int, g: GA):
+         if _ip(g, P_INTERVAL) != 0:  # both ends by the squares, as the radius is (lane w1032)
+             var lo = _fp(g, Q_LO)
+             var hi = _fp(g, Q_HI)
+-            if d2 < ftz(identical_mul(lo, lo)) or d2 > ftz(identical_mul(hi, hi)):
++            if d < lo or d > hi:  # SABOTAGE w1032-spatial-interval-after-the-root
+                 alive = 0
+     _f(g, S_D).unsafe_store(t, d)
+     _i(g, S_ALIVE).unsafe_store(t, Int32(alive))

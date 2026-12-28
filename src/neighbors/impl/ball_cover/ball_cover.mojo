@@ -167,7 +167,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from neighbors.impl.ball_cover.common import (
-    RBC_FLT_MAX,
+    RBC_INF,
     RBC_METRIC_DEFAULT,
     eps_dist_sq,
     rbc_cmp_dist,
@@ -247,7 +247,7 @@ def rbc_landmark_1nn_kernel(
     if i >= m:
         return
 
-    var best = RBC_FLT_MAX
+    var best = RBC_INF
     var best_k = 0
     var x_base = i * n_cols
     for k in range(n_landmarks):

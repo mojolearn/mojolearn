@@ -6,6 +6,6 @@
          for pp in range(n):
 -            var p = n - 1 - pp if REV else pp
 +            var p = pp if REV else n - 1 - pp
-             var dd = identical_sqrt(sqeuclidean_rows(centers, s * d, x, p * d, d))
-             if dd <= bw:
+             if sqeuclidean_rows(centers, s * d, x, p * d, d) <= bw2:
                  within += 1
+                 for f in range(d):

@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -2670,7 +2670,7 @@
+                         raise Error("ValueError: multiclass-multioutput is not supported")
+                     _F64P(unsafe_from_address=values_at)[unsafe_offset=t] = _multi_lacking_score(
+                         run_at, v, place, d_of, y_cols, mheld_list if mlacks else 0, mfold,
+-                        Int(side_w[s].unsafe_ptr()) if by_outputs == _OUTPUTS_WEIGHED else 0)
++                        0)  # SABOTAGE w1028a-outputs-unweighted: the rows whose every output is right are counted, not weighed
+                     if side == 0:
+                         _F64P(unsafe_from_address=secs_at)[unsafe_offset=t] = Float64(perf_counter_ns() - started) / 1e9
+                     return

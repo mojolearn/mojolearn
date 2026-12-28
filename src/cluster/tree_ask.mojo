@@ -22,6 +22,7 @@ placed is the caller's. The slots are made on the session's context, on which th
 kernel reads only a buffer of its own context).
 
 A GPU library's alone: a CPU library is lent nothing on a device. No unsafe operation; no state."""
+from core.asked_tree import AskedTree
 from core.fold_x_device import fold_x_release
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
@@ -32,7 +33,7 @@ comptime TREE_ASK_LENGTHS = 3
 comptime TREE_ASK_PAIRS = 4
 
 
-struct TreeAsk(Movable):
+struct TreeAsk(AskedTree, Movable):
     """The question and its answer's words (module note)."""
     var what: Int
     #: the tree: n >= 1 rows of d words (in a periodic box the coordinates, then the box's lengths), minkowski's p >= 1
@@ -81,6 +82,10 @@ struct TreeAsk(Movable):
         self.counts = 0
         self.pairs = 0
         self.made = False
+
+    def question(self) -> Int:
+        """core/asked_tree.mojo `AskedTree`."""
+        return self.what
 
     def __deinit__(deinit self):
         comptime if not MEMBER_ROUTE_COLUMN_HOST:

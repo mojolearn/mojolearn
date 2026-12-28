@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """BayesianRidge's `sigma_` from its fitted factor: the property's one RUN, called by the linear member
-(x_linear/xlinear_member.mojo) and by RFE's importance of a nested BayesianRidge (x_prep/prep_select_run.mojo). A leaf of
-its own, so the preprocessing family compiles this body and none of the linear door (moved unchanged from
-x_linear/door_run.mojo, lane w718)."""
+(x_linear/xlinear_member.mojo), whose block every reader of the attribute asks for, RFE's importances included. A leaf of
+its own (moved unchanged from x_linear/door_run.mojo, lane w718)."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from x_decomp.ops import FP

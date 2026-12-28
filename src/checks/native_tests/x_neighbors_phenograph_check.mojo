@@ -337,6 +337,8 @@ def test_directed_fit_hand_checked() raises:
     except error:
         require(String(error).find("stores no values") >= 0, "missing distances refusal: " + String(error))
     _ = request
+    _ = labels^  # written through the request's addresses: named after its last use
+    _ = indptr^
     _ = len(dist)
     _ = ip^
     _ = ix^
@@ -448,6 +450,8 @@ def test_fit_from_another_search() raises:
     require(got.quality > 0.4999796 and got.quality < 0.4999996, "quality " + String(got.quality))
     _ = got^
     _ = request
+    _ = labels^  # written through the request's addresses: named after its last use
+    _ = indptr^
     _ = len(dist)
     _ = ix^
 

@@ -315,7 +315,7 @@ from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # a leaf
 from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # a leaf
 from core.member_notice_code_ica_small import MEMBER_NOTICE_ICA_SMALL_VALUES  # a leaf
-from core.sparse_result import dense_f32_result_take
+from core.sparse_result import dense_f32_result, dense_f32_result_take
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 from core.member_history import fit_option  # lane w749b: FactorAnalysis' svd_method, iterated_power, random_state
@@ -2306,6 +2306,15 @@ def _kit_take(mut kit: DKit, a: Int) raises -> List[Float32]:
 
 
 def _kit_out(call: _Call, mut kit: DKit, a: Int, estimator: String) raises:
+    """Matrix `a` into the caller's buffer; a fit's own code asked with no dst (`_holds_fit_output`: a composition's step)
+    into the caller's result list."""
+    if _holds_fit_output(call):
+        var rows = kit.nrows(a)
+        var cols = kit.ncols(a)
+        var words = List[UInt8](unsafe_uninit_length=rows * cols * 4)  # every word copied below
+        kit.copy_out(a, Int(words.unsafe_ptr()))
+        dense_f32_result_take(call[].result_sink, rows, cols, words^)
+        return
     _dense(call[].dst, "the output buffer", estimator)
     if call[].dst.rows != kit.nrows(a) or call[].dst.cols != kit.ncols(a):
         raise Error("ValueError: the output buffer holds " + String(kit.ncols(a)) + " values per row of X")
@@ -4136,7 +4145,11 @@ def _mani_keep_one(slot: _Slot, call: _Call, mut run: MRun) raises:
 
 
 def _mani_out(call: _Call, mut run: MRun, a: Int, estimator: String) raises:
-    """`mk_out2` into the caller's buffer: a device result comes down once."""
+    """`mk_out2` into the caller's buffer: a device result comes down once. A fit's own embedding asked with no dst
+    (`_holds_fit_output`: a composition's step) goes into the caller's result list."""
+    if _holds_fit_output(call):
+        dense_f32_result(call[].result_sink, run.r(a), run.c(a), run.addr(a))
+        return
     _dense(call[].dst, "the output buffer", estimator)
     if call[].dst.rows != run.r(a) or call[].dst.cols != run.c(a):
         raise Error("ValueError: the output buffer holds " + String(run.c(a)) + " values per row of X")
@@ -5712,15 +5725,18 @@ def _capabilities(call: _Call) raises -> Int:
         return mask | MEMBER_CAN_SCORE
     if kind == XDECOMP_KIND_MDS or kind == XDECOMP_KIND_CMDS:
         # Lane mf-member8: fit, export and import (a fitted MDS held by a
-        # meta-estimator's state); no transform. ClassicalMDS likewise (wave 5).
-        return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
+        # meta-estimator's state); no transform. ClassicalMDS likewise (wave 5). fit_transform is the fit's embedding_
+        return MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y | MEMBER_FIT_OUTPUT_HELD
     if kind == XDECOMP_KIND_ALS:
         # fit, the two queries (PREDICT with the call's words), export and import (audit lane A5, wave 5)
         return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_IGNORES_Y
     if _is_mani(kind):
         # transform of new rows only (no inverse, no score); no
-        # MEMBER_CAN_TEST_ROWS (see the Isomap / LLE section)
-        return mask
+        # MEMBER_CAN_TEST_ROWS (see the Isomap / LLE section). fit_transform is the fit's embedding_, which a transform of
+        # the training rows is not (each is placed among its neighbors): a composition fits its next step on it
+        return mask | MEMBER_FIT_OUTPUT_HELD
+    if kind == XDECOMP_KIND_DL:
+        mask |= MEMBER_FIT_OUTPUT_HELD  # fit_transform is the fit's own code, coded by fit_algorithm, not by transform's
     if kind == XDECOMP_KIND_ENVELOPE:
         if held[].words[4] == 0.0:
             # MinCovDet (lane w3f3-f; contamination word 0): fit, export and import only. scikit-learn's

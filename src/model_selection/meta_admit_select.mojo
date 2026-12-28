@@ -82,7 +82,7 @@ from x_prep.prep_route_words import PREP_ROUTE_OUT  # lane layer-ens: the words 
 from core.prep_kinds import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT  # audit layer-ens: moved there
 # lane seams (2026-12-10): RFE's source rule and words moved unchanged to core (rule b: was x_prep/prep_select_run.mojo)
 from core.rfe_source import (
-    rfe_member_source_named, RfeSource, rfe_block_of, RFE_COMPUTED_BAYES_SIGMA, RFE_SELECT_HALF, RFE_SELECT_FRACTION,
+    rfe_member_source_named, RfeSource, rfe_block_of, RFE_SELECT_HALF, RFE_SELECT_FRACTION,
     RFE_SELECT_COUNT, RFE_NO_IMPORTANCES,
 )
 from ensemble.ensemble_member import (
@@ -380,9 +380,6 @@ def _dotted(clone: MetaNested, getter: String) raises -> _Path:
         mask |= MEMBER_CAN_IMPORTANCES
         path.leaf_word = True
     var source = rfe_member_source_named(leaf.family, leaf.kind, mask, leaf_name, leaf.name)
-    if source.block >= RFE_COMPUTED_BAYES_SIGMA:
-        raise Error("TypeError: mojolearn: RFE importance_getter '" + getter + "' is not one fitted estimator RFE can "
-                    + "follow natively (a computed attribute of a nested estimator)")
     var plain = rfe_block_of(source.block)
     path.hops.append(Float64(plain))
     path.forward_block = META_BLOCK_FORWARD + (source.block - plain)
@@ -543,7 +540,8 @@ def _admit_rfe(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]
         return placeholder^  # its device-work address: `meta_admit_plan`'s (lane p3-e0b)
     # a nested search is taken (`search_ok`): its plan here is a placeholder, admitted again at each RFE fit
     # (ensemble/meta_admit_named.mojo `meta_rfe_renew`)
-    var clone = meta_nested_of_handle(Int(estimator.integer), 0, True)
+    # (`carrier_ok`: so is a meta-estimator over a search, a Pipeline that ends in one: the same fit-time admission)
+    var clone = meta_nested_of_handle(Int(estimator.integer), 0, True, True)
     return meta_admit_rfe_over(e, keys, values, clone^, nested)
 
 
@@ -855,7 +853,8 @@ def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var
     # what each fit admits again (core/meta_words.mojo META_RFE_RENEW_SEARCH ..): once here, read by `meta_rfe_renew`
     var renews = 0.0
     if clone.plan.family == MEMBER_FAMILY_ENSEMBLE and (clone.plan.kind == META_SEARCH_CLASSIFIER
-                                                        or clone.plan.kind == META_SEARCH_REGRESSOR):
+                                                        or clone.plan.kind == META_SEARCH_REGRESSOR
+                                                        or meta_carrier_renews(clone.plan)):
         renews = META_RFE_RENEW_SEARCH
     if mode == RFE_MODE_CV or mode == RFE_MODE_SEQUENTIAL:
         renews = META_RFE_RENEW_CARRIER
@@ -1010,6 +1009,12 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     if estimator.kind == SCHEMA_VALUE_ESTIMATOR:
         # search_ok / carrier_ok (lane w35-core): THE NESTED SEARCH is admitted again at every step (doc above)
         var clone = meta_nested_of_handle(Int(estimator.integer), 0, True, True)
+        if clone.plan.family == MEMBER_FAMILY_ENSEMBLE and Int(clone.plan.params[0]) == META_ITERIMP:
+            # an imputer fits and transforms, and an imputation step asks a predict: scikit-learn's parameter check
+            var name = clone.name.copy()
+            meta_nested_release(clone)
+            raise Error("ValueError: The 'estimator' parameter of IterativeImputer must be None or an object implementing "
+                        + "'fit' and 'predict'. Got a " + name + " instance instead.")
         if clone.plan.family == MEMBER_FAMILY_ENSEMBLE and (
                 len(clone.plan.params) != META_PARAM_COUNT or len(clone.owned) != 1):
             meta_nested_release(clone)

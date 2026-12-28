@@ -238,8 +238,13 @@ bitonic merge network would take this from `(k+TPB)^2/TPB` to
 done, because it is a speed change and no arm of this lane has measured
 speed yet. RUN OWED: `bench/` has no ball-cover k-NN row.
 
-DEVIATION 567: THE PRUNING THRESHOLD CARRIES A NAMED FOUR-ULP SLACK
+DEVIATION 567: THE PRUNING THRESHOLD CARRIES A SLACK FOR THE ROUNDING
 ---------------------------------------------------------------------
+(The slack was four ulp whatever the number of features; a sum of n rounded
+terms is off by up to n / 2 of them, so past a few features nothing proved it
+wide enough. Lane w1032: it is the ball cover's one slack, common.mojo
+"THE PRUNES CARRY A SLACK", at least four ulp and growing with n.)
+
 The three bounds above are exact in real arithmetic. In float32 they are
 not: `d(q, l)`, `d(l, y)` and `thresh` are each a rounded value, and a
 prune decided at the last ulp can drop a point that the exact bound keeps.
@@ -247,11 +252,10 @@ A prune that is one ulp too TIGHT returns a WRONG ANSWER rather than a slow
 one, and this repository has already paid once for a bound that looked
 right.
 
-So every threshold is widened before it is compared, by
-`RBC_KNN_ULP_SLACK` (2^-21, four ulp of float32) times the magnitude of the
-operands it is compared against:
+So every threshold is widened before it is compared, by the slack times the
+magnitude of the operands it is compared against:
 
-    thresh_relaxed = thresh + (|d(q,l)| + radius(l)) * RBC_KNN_ULP_SLACK
+    thresh_relaxed = thresh + ((|d(q,l)| + radius(l)) * rel + floor)
 
 `radius(l)` bounds every `d(l, y)` in the group, so one relaxed threshold
 per landmark dominates the per-element one and the slack is paid once per
@@ -267,7 +271,7 @@ an arm that does not exist and is deleted); and
 requires the answer to BREAK.
 
 **THIS IS WHY A ONE-ULP SABOTAGE CANNOT MOVE THIS KERNEL, AND SAYING SO IS
-PART OF THE GATE.** The shipped bound is already four ulp looser than the
+PART OF THE GATE.** The shipped bound is already some ulps looser than the
 mathematical one, so a one-ulp tightening lands inside the slack and
 changes nothing. The gate therefore sweeps the tightening downward, asserts
 that the answer breaks, and PRINTS the largest `prune_scale` at which it
@@ -310,11 +314,14 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.numerics import ftz, identical_mul, identical_mul_add
+from checks.numerics import ftz, identical_mul_add
 from neighbors.impl.ball_cover.common import (
     RBC_FLT_MAX,
+    RBC_INF,
     RBC_METRIC_DEFAULT,
     rbc_cmp_dist,
+    rbc_prune_floor,
+    rbc_prune_rel,
     rbc_true_dist,
     rbc_validate_metric,
 )
@@ -335,32 +342,31 @@ comptime RBC_KNN_TPB = 128
 #: number in the message, rather than silently truncated.
 comptime RBC_KNN_MAX_K = 128
 
-#: The empty slot. `RBC_FLT_MAX` is the file-wide "further than anything"
-#: sentinel (`common.mojo`); the payload is the largest `UInt32` so that a
+#: The empty slot. Its key is `RBC_INF` (`common.mojo`), so a row whose
+#: distance overflowed still comes before it; the payload is the largest `UInt32` so that a
 #: sentinel sorts after every real (distance, index) pair under the total
 #: order, and so that a short answer is recognisable on the host.
 comptime RBC_KNN_SENTINEL_V = UInt32(0xFFFFFFFF)
 
-#: DEVIATION 567. 2^-21, four ulp of float32, as a relative widening of
-#: every pruning threshold.
-comptime RBC_KNN_ULP_SLACK = Float32(4.76837158203125e-07)
+@always_inline
+def rbc_knn_relax(t_a: Float32, t_b: Float32, slack: Float32) -> Float32:
+    """DEVIATION 567: widen a threshold so float rounding can only admit.
+
+    The threshold is the product `t_a * t_b`, and the default build fused it
+    into this add, so it is that ONE fma (the same bits on every column, and
+    so the same `dist_count`). `slack` is `rbc_knn_slack` of the largest
+    magnitude the threshold is compared against.
+    """
+    return ftz(identical_mul_add(t_a, t_b, slack))
 
 
 @always_inline
-def rbc_knn_relax(t_a: Float32, t_b: Float32, mag: Float32) -> Float32:
-    """DEVIATION 567: widen a threshold so float rounding can only admit.
-
-    One multiply and one add, both `ftz`'d, so the widened threshold is the
-    same bits on every column. `mag` is the largest magnitude the threshold
-    will be compared against; for a landmark that is `d(q, l) + radius(l)`,
-    which dominates every `|d(q,l) - d(l,y)|` in its group.
-
-    The threshold is the product `t_a * t_b`, and the default build fused it
-    into this add (LLVM saw through the slack's `ftz`), so it is that ONE
-    fma; the slack product is exact (a power of two) and pinned
-    (lane/pinned-mul-contract-free).
-    """
-    return ftz(identical_mul_add(t_a, t_b, ftz(identical_mul(mag, RBC_KNN_ULP_SLACK))))
+def rbc_knn_slack(mag: Float32, rel: Float32, floor: Float32) -> Float32:
+    """The slack at magnitude `mag`: `d(q, l) + radius(l)` for a landmark,
+    which dominates every `|d(q,l) - d(l,y)|` in its group. `rel` and
+    `floor` are the ball cover's one slack (common.mojo, "THE PRUNES CARRY
+    A SLACK")."""
+    return ftz(identical_mul_add(mag, rel, floor))
 
 
 @always_inline
@@ -449,7 +455,7 @@ def rbc_knn_merge_kern(
     var mine = key
     var mine_v = val
     if mine_v == RBC_KNN_SENTINEL_V:
-        mine = RBC_FLT_MAX
+        mine = RBC_INF
     elif mine <= tau:
         s_flag[unsafe_offset=0] = Int32(1)
     barrier()
@@ -574,7 +580,7 @@ def rbc_knn_kernel(
     # -- the answer starts empty -------------------------------------------
     var t = tid
     while t < k:
-        s_ak[unsafe_offset=t] = RBC_FLT_MAX
+        s_ak[unsafe_offset=t] = RBC_INF
         s_av[unsafe_offset=t] = RBC_KNN_SENTINEL_V
         t += RBC_KNN_TPB
     barrier()
@@ -584,7 +590,7 @@ def rbc_knn_kernel(
     # `k - 1` is kept, and the selector is reset before stage two.
     for l0 in range(0, n_landmarks, RBC_KNN_TPB):
         var l = l0 + tid
-        var key = RBC_FLT_MAX
+        var key = RBC_INF
         var val = RBC_KNN_SENTINEL_V
         if l < n_landmarks:
             key = rbc_cmp_dist(
@@ -597,11 +603,19 @@ def rbc_knn_kernel(
     # about true distances, which is the whole of DEVIATION 564.
     var d_bound = rbc_true_dist(metric, s_ak[unsafe_offset=k - 1])
     var three_d = Float32(3.0) * d_bound
+    # the prunes' slack, once a query. Cayton's bound compares d(y, l) with
+    # d(y, l*) on the way, both rounded, so it is off by exp(4 k u) over 3 D
+    # where the others are off by exp(2 k u) (common.mojo): twice the slack
+    var slack_rel = rbc_prune_rel(metric, n_cols)
+    var slack_floor = rbc_prune_floor(metric, metric_arg, n_cols)
+    var cayton_limit = rbc_knn_relax(
+        three_d, prune_scale, Float32(2.0) * rbc_knn_slack(three_d, slack_rel, slack_floor)
+    )
     barrier()
 
     t = tid
     while t < k:
-        s_ak[unsafe_offset=t] = RBC_FLT_MAX
+        s_ak[unsafe_offset=t] = RBC_INF
         s_av[unsafe_offset=t] = RBC_KNN_SENTINEL_V
         t += RBC_KNN_TPB
     barrier()
@@ -609,7 +623,7 @@ def rbc_knn_kernel(
     # -- STAGE TWO: walk the cover -----------------------------------------
     for l0 in range(0, n_landmarks, RBC_KNN_TPB):
         var lane_l = l0 + tid
-        var lane_cmp = RBC_FLT_MAX
+        var lane_cmp = RBC_INF
         if lane_l < n_landmarks:
             lane_cmp = rbc_cmp_dist(
                 x, x_base, r, lane_l * n_cols, n_cols, metric, metric_arg
@@ -627,7 +641,7 @@ def rbc_knn_kernel(
             var radius = r_radius.unsafe_load(lm)
 
             # bound 2, Cayton. `D` and NOT `tau`; see the header.
-            if dl > rbc_knn_relax(three_d, prune_scale, three_d):
+            if dl > cayton_limit:
                 continue
 
             # bound 1. `thresh` is `min(tau, D)`, both of which are upper
@@ -637,8 +651,8 @@ def rbc_knn_kernel(
             var thresh = tau
             if d_bound < thresh:
                 thresh = d_bound
-            var mag = ftz(dl + radius)
-            if dl - radius > rbc_knn_relax(thresh, prune_scale, mag):
+            var slack = rbc_knn_slack(ftz(dl + radius), slack_rel, slack_floor)
+            if dl - radius > rbc_knn_relax(thresh, prune_scale, slack):
                 continue
 
             var r_start = Int(r_indptr.unsafe_load(lm))
@@ -654,7 +668,7 @@ def rbc_knn_kernel(
                 thresh = tau
                 if d_bound < thresh:
                     thresh = d_bound
-                var th = rbc_knn_relax(thresh, prune_scale, mag)
+                var th = rbc_knn_relax(thresh, prune_scale, slack)
 
                 # bound 3, the high side. The group is ascending in
                 # `d(l, y)`, so if the FIRST element of this batch is out
@@ -663,20 +677,19 @@ def rbc_knn_kernel(
                     break
 
                 var i = i0 + tid
-                var key = RBC_FLT_MAX
+                var key = RBC_INF
                 var val = RBC_KNN_SENTINEL_V
                 if i < r_end:
                     var dly = r_1nn_dists.unsafe_load(i)
-                    # bound 3, BOTH sides, written as two `<=` tests rather
-                    # than as the negation of two `>` tests. Same answer on
-                    # every finite input, and it is the spelling that keeps
-                    # the two directions separately readable next to the
-                    # `>` the break above uses. The low side SKIPS rather
+                    # bound 3, BOTH sides, each the negation of the `>` that
+                    # prunes, as the break above: two distances that both
+                    # overflowed differ by NaN, which proves nothing and
+                    # must not drop the row. The low side SKIPS rather
                     # than stops: walking ascending, it stops firing as
                     # `d(l, y)` grows, so there is nothing monotone to exit
                     # on.
-                    if dly - dl <= th:
-                        if dl - dly <= th:
+                    if not (dly - dl > th):
+                        if not (dl - dly > th):
                             key = rbc_cmp_dist(
                                 x,
                                 x_base,

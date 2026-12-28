@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -8387,7 +8387,7 @@
+         # an X that holds a NaN or an infinity: a candidate that takes one is fitted on such a fold and scored on it, and a
+         # meta-estimator tests its rows for what it holds (`_prove_nested_finite`). A few compares a candidate, for such an X
+         for c in range(len(plan.plans)):  # small-loop(the candidates, once per fit)
+-            if member_takes_missing(plan.plans[c]):
++            if c < 0 and member_takes_missing(plan.plans[c]):  # SABOTAGE w1028a-candidate-missing-untaken: a fold with a NaN is refused for every candidate that makes no test
+                 plan.masks[c] |= MEMBER_CAN_TEST_ROWS
+             elif plan.plans[c].family == MEMBER_FAMILY_ENSEMBLE and (plan.masks[c] & MEMBER_CAN_TEST_ROWS) != 0:
+                 plan.plans[c].fit_flags |= MEMBER_X_UNTESTED

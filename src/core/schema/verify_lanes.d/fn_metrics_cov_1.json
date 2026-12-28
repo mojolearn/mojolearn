@@ -1,0 +1,15 @@
+{"source": "lane w1018 (2026-12-28), coverage group c5: a distance as its metric's reduced distance and back. Worked by hand from the definitions of scikit-learn 1.9.1's metrics/_dist_metrics.pyx.tp (the square for 'euclidean', the p-th power for 'minkowski'); no reference was run and none is this library's output. The fault arm: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1018`.",
+ "lanes": [
+  {"lane": "identity.cov.fn_metrics.dist_to_rdist", "function": "metrics.dist_to_rdist", "profile": "identity",
+   "note": "By hand: the euclidean distances 0, 3/2, 5 are the squares 0, 9/4, 25. Fault arm cov-c5-rdist-doubled: 9/2: WRONG.",
+   "values": [{"key": "metric", "kind": "str", "text": "euclidean"}],
+   "arrays": [{"key": "dist", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 1.5, 5]}],
+   "expect": [{"name": "rdist", "values": [0.0, 2.25, 25.0], "tolerance": 0}],
+   "expect_source": "by hand: 1.5 x 1.5 = 2.25 and 5 x 5 = 25, exact in float32"},
+  {"lane": "identity.cov.fn_metrics.rdist_to_dist", "function": "metrics.rdist_to_dist", "profile": "identity",
+   "note": "By hand: the squares 0, 9/4, 25 are the euclidean distances 0, 3/2, 5. Fault arm cov-c5-rdist-doubled: 3: WRONG.",
+   "values": [{"key": "metric", "kind": "str", "text": "euclidean"}],
+   "arrays": [{"key": "rdist", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 2.25, 25]}],
+   "expect": [{"name": "dist", "values": [0.0, 1.5, 5.0], "tolerance": 0}],
+   "expect_source": "by hand: the roots of 9/4 and 25, exact in float32"}
+ ]}

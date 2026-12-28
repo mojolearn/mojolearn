@@ -60,6 +60,9 @@ from core.meta_words import META_PARAM_RENEW_ALONE  # lane w965a: a meta-estimat
 from ensemble.ensemble_member import meta_plan_given_labels
 from ensemble.meta_admit_vote import meta_same_classes
 # lane w973: the label -1 below the last step
+from core.meta_words import META_PARAM_RENEW_TEXTS  # a Pipeline of steps that read y as classes and no classifier last
+from core.member_labels_types import MEMBER_LABELS_TEXT
+from ensemble.meta_union_run import meta_reads_classes
 from core.meta_words import META_PARAM_RENEW_SEMI, meta_unlabelled_class
 from ensemble.ensemble_member import meta_plan_semi, meta_plan_last, meta_state_kepts, SEMI_NONE, SEMI_ENDS
 from ensemble.meta_admit import meta_admit_encode_outputs
@@ -181,6 +184,14 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
         var holder = 0
         if final_at >= 0 and meta_plan_semi(made[final_at].plan, holder) != SEMI_NONE:
             marks |= META_PARAM_RENEW_SEMI  # lane w973: the last step reads the label -1 as no label
+    else:
+        var masks = List[Int](capacity=len(made))
+        var valued = False
+        for u in range(len(made)):  # small-loop(the fitted steps)
+            masks.append(made[u].mask)
+            valued = valued or ((made[u].mask & MEMBER_IGNORES_Y) == 0 and values_form(made[u].plan))
+        if meta_reads_classes(masks) and not valued:
+            marks |= META_PARAM_RENEW_TEXTS
     # a ColumnTransformer by name as the FIRST fitted step reads the pipeline's own X: its columns are resolved from the
     # pipeline fit's feature names (ensemble/meta_admit_union.mojo `meta_nested_columns_renew`)
     for s in range(count):  # small-loop(the steps: the first fitted one)
@@ -264,6 +275,9 @@ def meta_pipe_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
         return fit^
     var numbers = (marks & META_PARAM_RENEW_LABELS) != 0
     var semi = (marks & META_PARAM_RENEW_SEMI) != 0
+    if (marks & META_PARAM_RENEW_TEXTS) != 0 and y.given() and (y.dtype & 255) == MEMBER_LABELS_TEXT:
+        meta_admit_encode(y, entry[].record.name, fit)  # (the steps are handed the codes: `pipe_fit_check`)
+        return fit^
     if not (numbers or semi):
         return fit^  # (no step reads y as numbers: the C owner's fit encodes the labels)
     var values = List[Float32]()

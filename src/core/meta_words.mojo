@@ -854,6 +854,10 @@ comptime META_PARAM_RENEW_ALONE = 32
 #: LabelPropagation, a LabelSpreading, at any depth: ensemble/ensemble_member.mojo `meta_plan_semi`): its fit-time admission
 #: hands that estimator the mark (ensemble/meta_unlabelled.mojo), as scikit-learn hands every step y as given.
 comptime META_PARAM_RENEW_SEMI = 64
+#: A Pipeline that ends in no classifier, whose every step that reads y reads it as classes (SelectKBest(f_classif) before a
+#: PCA): a y of texts has no number to hand such a Pipeline, so its fit-time admission codes it
+#: (ensemble/meta_admit_pipeline.mojo `meta_pipe_renew`); a y of numbers it is given as any other.
+comptime META_PARAM_RENEW_TEXTS = 128
 
 
 @always_inline
@@ -872,9 +876,11 @@ def meta_columns_renews(plan: MemberPlan) -> Bool:
 def meta_pipe_renews(plan: MemberPlan) -> Bool:
     """Whether a state on `plan` is a classifier Pipeline with a step that reads y as numbers, or whose last step is a
     FrozenEstimator or reads -1 as no label (`META_PARAM_RENEW_LABELS`, `META_PARAM_RENEW_FROZEN`, `META_PARAM_RENEW_SEMI`
-    in its own word). Three compares."""
-    return _kind_renew(plan, META_PIPE_CLASSIFIER,
-                       META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN | META_PARAM_RENEW_SEMI)
+    in its own word); or a Pipeline that ends in no classifier and reads y as classes alone (`META_PARAM_RENEW_TEXTS`).
+    Three compares."""
+    return (_kind_renew(plan, META_PIPE_CLASSIFIER,
+                        META_PARAM_RENEW_LABELS | META_PARAM_RENEW_FROZEN | META_PARAM_RENEW_SEMI)
+            or _kind_renew(plan, META_PIPE_REGRESSOR, META_PARAM_RENEW_TEXTS))
 
 
 def meta_nested_names_renews(plan: MemberPlan) -> Bool:
