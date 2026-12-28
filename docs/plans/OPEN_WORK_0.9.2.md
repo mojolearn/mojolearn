@@ -994,7 +994,7 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   products are enqueued on the fit's own queue with no wait and no host read. How it is wired: the form of a fit's
   layer products is a type parameter of the family's ONE loop (`sequence/mlp_fit.mojo` `MLPStep`: `MLPStepF32` is the
   calls the loop made before, `MLPStepFP8` the FP8 form, which that file does not import); the FP8 model table
-  (`sequence/operand_model_host_dispatch.mojo`, `operand_model_device_dispatch.mojo`) instantiates the loop with it in a
+  (`sequence/operand_model_entries.mojo` over `operand_model_host_body.mojo` and `operand_model_device_body.mojo`) instantiates the loop with it in a
   library unit of its own (`capi/split/unit_operandsnn.mojo`), and the member (`training/mlp_member.mojo`) calls that
   table through a seam when the state's NEW word 21 says FP8, chosen once a public call. An FP8 edit rebuilds unit
   operandsnn (and unit operands for a phase 1 file) and no float32 unit, and an edit of operandsnn re-records its own
@@ -1032,6 +1032,29 @@ and its audit w951a; the experiments are runs the orchestrator makes after the c
   `f64_gemm_check.mojo`; `core/schema/verify_lanes.d/mlp_w970.json` (five judged answers by hand, ten fitted-state
   tests) and `linalg_w970.json`; `capi/tests/member_cases_w970.json`, `function_conformance_w970.json`; twelve
   fault arms. Owed after the compile: the training experiments of each format, when Andrew asks.
+- **operand_format='float64', and the formats as one table (lane w972, 2026-12-27). Written, not compiled, not run.**
+  'float64' IS a value of `operand_format` now (the sentence above was true until this lane): the forward, the
+  backward, the loss, the followers and the optimizer of MLPRegressor and MLPClassifier in IEEE binary64, float64
+  masters, the same bits on every column (multiply, then add, never fused: a layer's product is
+  `linalg.matmul_fp64`'s cell; on Apple the software doubles). ONE loop: `sequence/mlp_fit.mojo` gained two
+  compile-time words on its step trait (`WIDE`, `WORDS`); the float32 and reduced-format instances compile the
+  statements they had. The binary64 bodies are `sequence/mlp_d64_ops.mojo` (one kernel body an operation, host and
+  device) and the step `sequence/mlp_f64_step.mojo`; they are in a library unit of their own, **doublesnn**
+  (`capi/split/unit_doublesnn.mojo`), so an edit of them rebuilds no float32 and no reduced-format unit. X and y are
+  taken as float32 and widened exactly; the start is the float32 fit's Glorot draws widened; `coefs_`, `intercepts_`,
+  `loss_curve_`, `loss_`, the regressor's predict and predict_proba / predict_log_proba are float64 (scikit-learn's
+  dtype for a float64 fit); a fitted model keeps its width (a change at partial_fit or a carried block is refused in
+  words). Refused in words: a layer of 2^30 or more weights. THE FORMATS ARE ONE TABLE: `src/core/operand_formats.mojo`
+  (a row a format: spelling, word, unit, forward kind, gradient kind) over `src/core/operand_kinds.mojo` (a row an
+  element kind: bits, integer, sum, scale, bound). The member's parse and refusal text, the seam (one entry id a unit,
+  the word an argument), the units' entries (`comptime for` over the rows), the cells' predicates and the unit map's
+  opt-in values (`tools/ops/opt_in_units.py` `values_of`) read it; the per-format dispatch files, six seam ids and two
+  copied lists are gone. An eighth format is one row there, its spelling in `core/schema/mlp.json` and its tests.
+  The functions named `fp8_*` that serve every format are `operand_*`. Tests: `checks/native_tests/f64_mlp_check.mojo`
+  (by hand, the layer contract against the public binary64 product, host == device, refusals),
+  `core/schema/verify_lanes.d/mlp_w972.json` (two judged answers by hand, two fitted-state tests),
+  `capi/tests/member_cases_w972.json`, five fault arms. The table for the paper, the per-site CARE list, the
+  provenance and the integrator's rows: `~/mojolearn-evidence/w972/`.
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 
