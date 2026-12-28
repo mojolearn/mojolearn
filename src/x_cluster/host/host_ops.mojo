@@ -23,6 +23,7 @@ from std.sys.compile import is_defined
 
 from checks.numerics import ftz, identical_div, identical_mul
 from x_cluster.minibatch_cells import mb_center_update, mb_wdraw_cell
+from x_cluster.minibatch_cells import MB_CUM_RUN, mb_cum_base_cell, mb_cum_run_cell, mb_cum_runs, mb_cum_word
 from x_cluster.optics_xi_cells import optics_xi_host
 from x_cluster.host.spectral_df64_host import cluster_qr_df64_host, discretize_df64_host
 from x_decomp.host_cells import ftz_v, host_cells, mul_v
@@ -1618,10 +1619,51 @@ struct HostOps(ClusterOps):
     def minibatch_fast(
         mut self, xs: Int, n: Int, d: Int, k: Int, batch: Int, n_steps: Int, max_no_improvement: Int,
         ratio: Float64, seed: UInt64, mut rng: SplitMix64, mut c: List[Float32], mut w: List[Float32],
-        mut steps_done: Int, tol: Float64, cum_w: List[Float64],
+        mut steps_done: Int, tol: Float64, cum: Int,
     ) raises -> Bool:
         # the host column never takes the FAST device paths (`fast_device`)
         return False
+
+    def mb_cum_weights(mut self, w: Int, n: Int, cum: Int) raises -> Float64:
+        # the device's levels (x_cluster/device_ops.mojo), a run a task
+        var pw = self._fp(w)
+        var above = List[Int]()  # the slots of the levels over the rows, lowest first
+        var sizes: List[Int] = [n]
+        while sizes[len(sizes) - 1] > MB_CUM_RUN:  # driver-loop: over the levels (log_1024 n)
+            sizes.append(mb_cum_runs(sizes[len(sizes) - 1]))
+            above.append(self.zeros_i(2 * sizes[len(sizes) - 1]))
+        var bad = List[Int32](length=1, fill=Int32(0))
+        var pb = bad.unsafe_ptr()
+        for level in range(len(sizes)):  # driver-loop: over the levels, up
+            var pc = self._ip(cum) if level == 0 else self._ip(above[level - 1])
+            var m = sizes[level]
+            if level == 0:
+
+                def rows(r: Int) {imm pw, imm pc, imm pb, imm m}:
+                    if not mb_cum_run_cell[True](pw, pc, 0, pc, m, r):
+                        pb[unsafe_offset=0] = Int32(1)
+
+                host_cells(rows, mb_cum_runs(m), MB_CUM_RUN)
+            else:
+                var under = self._ip(cum) if level == 1 else self._ip(above[level - 2])
+                var m_under = sizes[level - 1]
+
+                def totals(r: Int) {imm pw, imm under, imm m_under, imm pc, imm m}:
+                    _ = mb_cum_run_cell[False](pw, under, m_under, pc, m, r)
+
+                host_cells(totals, mb_cum_runs(m), MB_CUM_RUN)
+        for back in range(1, len(sizes)):  # driver-loop: over the levels, down
+            var level = len(sizes) - 1 - back
+            var pc = self._ip(cum) if level == 0 else self._ip(above[level - 1])
+            var over = self._ip(above[level])
+
+            def base(i: Int) {imm pc, imm over}:
+                mb_cum_base_cell(pc, over, i + MB_CUM_RUN)
+
+            host_cells(base, sizes[level] - MB_CUM_RUN, 1)
+        if bad[0] != Int32(0):
+            return -1.0
+        return bitcast[DType.float64](mb_cum_word(self._ip(cum), n - 1))
 
     def set_i(mut self, slot: Int, v: List[Int32]) raises:
         if len(v) > len(self.i[slot]):

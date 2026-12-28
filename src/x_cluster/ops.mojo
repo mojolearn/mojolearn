@@ -396,14 +396,21 @@ trait ClusterOps(KmeansPlusPlusOps):
     def minibatch_fast(
         mut self, xs: Int, n: Int, d: Int, k: Int, batch: Int, n_steps: Int, max_no_improvement: Int,
         ratio: Float64, seed: UInt64, mut rng: SplitMix64, mut c: List[Float32], mut w: List[Float32],
-        mut steps_done: Int, tol: Float64, cum_w: List[Float64],
+        mut steps_done: Int, tol: Float64, cum: Int,
     ) raises -> Bool:
         """FAST on Apple (lane/apple-fast-cluster): `minibatch_fit`'s step
         loop resident on the device (x_cluster/minibatch_fast.mojo); `c`,
         `w` in and out. False when the column does not take it (the host,
         every IDENTICAL build, a shape past its caps): the caller runs the
-        step loop. `tol > 0` stops on the squared center shift; `cum_w`
-        (cumulative sample weights, empty: unit) draws the batch rows."""
+        step loop. `tol > 0` stops on the squared center shift; `cum` (the
+        int slot of the cumulative sample weights, `mb_cum_weights`; -1:
+        unit) draws the batch rows."""
+        ...
+
+    def mb_cum_weights(mut self, w: Int, n: Int, cum: Int) raises -> Float64:
+        """The n rows' cumulative weights into the int slot `cum` (2 n words, `minibatch_cells.mb_cum_word`) from the
+        float slot `w`, made in the column (lane w1011; `minibatch_cells` THE CUMULATIVE WEIGHTS). Answers their total,
+        or -1 when a weight is negative or not a number: the one word of the pass that comes home, once per fit."""
         ...
 
     def mb_update(mut self, b: Int, batch: Int, labels: Int, c: Int, w: Int, k: Int, d: Int) raises:

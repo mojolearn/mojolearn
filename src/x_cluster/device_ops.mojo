@@ -207,6 +207,7 @@ from x_cluster.bgmm_kernels import bgmm_launch
 from max.gpu import WARP_SIZE
 from max.gpu.primitives.warp import shuffle_idx
 from x_cluster.minibatch_cells import mb_center_wsum, mb_center_word, mb_wdraw_cell
+from x_cluster.minibatch_cells import MB_CUM_RUN, mb_cum_base_cell, mb_cum_run_cell, mb_cum_runs
 from checks.kernel_matrix import TARGET_COLUMN, lib_smem_page_fits_for
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
@@ -2976,7 +2977,7 @@ struct DeviceOps(ClusterOps):
     def minibatch_fast(
         mut self, xs: Int, n: Int, d: Int, k: Int, batch: Int, n_steps: Int, max_no_improvement: Int,
         ratio: Float64, seed: UInt64, mut rng: SplitMix64, mut c: List[Float32], mut w: List[Float32],
-        mut steps_done: Int, tol: Float64, cum_w: List[Float64],
+        mut steps_done: Int, tol: Float64, cum: Int,
     ) raises -> Bool:
         # lane/apple-fast-cluster (2026-10-02), FAST on Apple only, ON by
         # default (MINIBATCH_FAST_DEV); the driver (x_cluster/minibatch.mojo) asks
@@ -2984,13 +2985,55 @@ struct DeviceOps(ClusterOps):
         comptime if MINIBATCH_FAST_DEV:
             from x_cluster.minibatch_fast import minibatch_fast_steps
             self._ph0()
+            # (unit weights: a pointer the steps never read, as n_cum is 0)
+            var pc = self._ip(cum) if cum >= 0 else self._fp(xs).unsafe_bitcast[Int32]()
             var took = minibatch_fast_steps(
                 self.ctx, self._fp(xs), n, d, k, batch, n_steps, max_no_improvement, ratio, seed, rng, c, w,
-                steps_done, tol, cum_w,
+                steps_done, tol, pc, n if cum >= 0 else 0,
             )
             self._ph1("minibatch_fast")
             return took
         return False
+
+    def mb_cum_weights(mut self, w: Int, n: Int, cum: Int) raises -> Float64:
+        self._ph0()
+        var above = List[Int]()  # the slots of the levels over the rows, lowest first
+        var sizes: List[Int] = [n]
+        while sizes[len(sizes) - 1] > MB_CUM_RUN:  # driver-loop: over the levels (log_1024 n)
+            sizes.append(mb_cum_runs(sizes[len(sizes) - 1]))
+            above.append(self.zeros_i(2 * sizes[len(sizes) - 1]))
+        var flag = self.zeros_i(1)
+        for level in range(len(sizes)):  # driver-loop: over the levels, up
+            var runs = mb_cum_runs(sizes[level])
+            if level == 0:
+                self.ctx.enqueue_function[_mb_cum_run_kernel[True]](
+                    self._fp(w), self._ip(cum), Int32(0), self._ip(cum), Int32(n), self._ip(flag),
+                    grid_dim=_grid(runs), block_dim=TPB,
+                )
+            else:
+                var under = cum if level == 1 else above[level - 2]
+                self.ctx.enqueue_function[_mb_cum_run_kernel[False]](
+                    self._fp(w), self._ip(under), Int32(sizes[level - 1]), self._ip(above[level - 1]),
+                    Int32(sizes[level]), self._ip(flag), grid_dim=_grid(runs), block_dim=TPB,
+                )
+        for back in range(1, len(sizes)):  # driver-loop: over the levels, down
+            var level = len(sizes) - 1 - back
+            self.ctx.enqueue_function[_mb_cum_base_kernel](
+                self._ip(cum if level == 0 else above[level - 1]), self._ip(above[level]), Int32(sizes[level]),
+                grid_dim=_grid(sizes[level] - MB_CUM_RUN), block_dim=TPB,
+            )
+        var bad = List[Int32](length=1, fill=Int32(0))
+        var last = List[Int32](length=2, fill=Int32(0))
+        var end = self.i[cum].create_sub_buffer[DType.int32](2 * (n - 1), 2)
+        self.ctx.enqueue_copy(dst_ptr=bad.unsafe_ptr(), src_buf=self.i[flag])
+        self.ctx.enqueue_copy(dst_ptr=last.unsafe_ptr(), src_buf=end)
+        self._sync()
+        _ = end^  # read by the copy the wait above ended
+        self._ph1("mb_cum_weights")
+        if bad[0] != Int32(0):
+            return -1.0
+        return bitcast[DType.float64](
+            UInt64(bitcast[DType.uint32](last[0])) | (UInt64(bitcast[DType.uint32](last[1])) << 32))
 
     def set_i(mut self, slot: Int, v: List[Int32]) raises:
         self._ph0()
@@ -3919,6 +3962,22 @@ def _mb_wdraw_kernel(idx: IPtr, m: Int32, cum: IPtr, n: Int32, state: UInt64):
     var t = _tid()
     if t < Int(m):
         mb_wdraw_cell(idx, cum, Int(n), state, t)
+
+
+def _mb_cum_run_kernel[ROWS: Bool](w: FPtr, below: IPtr, n_below: Int32, cum: IPtr, n: Int32, flag: IPtr):
+    """Thread t: run t of a level of the cumulative weights (`minibatch_cells.mb_cum_run_cell`, at most MB_CUM_RUN
+    additions). A run with a weight that is negative or not a number stores 1 in the flag; only 1 is ever stored."""
+    var t = _tid()
+    if t * MB_CUM_RUN < Int(n):
+        if not mb_cum_run_cell[ROWS](w, below, Int(n_below), cum, Int(n), t):
+            flag[unsafe_offset=0] = Int32(1)
+
+
+def _mb_cum_base_kernel(cum: IPtr, above: IPtr, n: Int32):
+    """Thread t: `minibatch_cells.mb_cum_base_cell` of word MB_CUM_RUN + t (the first run has no run before it)."""
+    var i = _tid() + MB_CUM_RUN
+    if i < Int(n):
+        mb_cum_base_cell(cum, above, i)
 
 
 def _copy_at_kernel(src: FPtr, n: Int32, dst: FPtr, off: Int32):

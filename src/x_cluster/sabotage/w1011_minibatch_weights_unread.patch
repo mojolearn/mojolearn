@@ -1,0 +1,11 @@
+diff --git a/x_cluster/minibatch.mojo b/x_cluster/minibatch.mojo
+--- a/x_cluster/minibatch.mojo
++++ b/x_cluster/minibatch.mojo
+@@ -163,6 +163,7 @@ def minibatch_fit[O: ClusterOps](
+     var ws = w_slot
+     if ws < 0 and len(weights) > 0:
+         ws = ops.put(weights)
++    ws = -1  # SABOTAGE w1011-minibatch-weights-unread
+     if p.history != 0:
+         return _minibatch_fit[O, True](ops, x, n, d, p, centers, labels, counts, ws, xs_res)
+     return _minibatch_fit[O, False](ops, x, n, d, p, centers, labels, counts, ws, xs_res)

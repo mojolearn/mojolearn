@@ -118,15 +118,19 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
                 return res1^
     # The resident MiniBatchKMeans fit: the IDENTICAL default for every X, and in a `fast` build the slot form of a
     # fold word (lane vdf2-tail: `minibatch_fit(xs_res=)` is mode-generic; the fold's rows are copied device to
-    # device into its slot, so a fast fold fit reads X nowhere on the host). A weighted fit returns False and a fold
-    # word then reaches `_fold_execute`, which refuses it (the member hands a weighted fold's rows as host words).
+    # device into its slot, so a fast fold fit reads X nowhere on the host). The auxiliary words are the init centers,
+    # read here, then the sample weights, which go from the caller's memory into a slot (lane w1011: both were copied
+    # into a list first, and a weighted fit then took the copying path below, X included).
     if which == ENTRY_MINIBATCH and count > 0 and (MBK_IDN_RESIDENT or source < 0):
-        var a2 = read_f32(auxiliary, auxiliary_count) if auxiliary_count > 0 else List[Float32]()
+        var starts = ints[2] * ints[1] if ints[8] != 0 else 0
+        if auxiliary_count < starts + (ints[0] if len(ints) > 11 and ints[11] != 0 else 0):
+            raise Error("x_cluster: a MiniBatchKMeans fit's init and sample_weight words end early")
+        var a2 = read_f32(auxiliary, starts) if starts > 0 else List[Float32]()
         var xp2 = f32_ptr(source)
         var res2 = ClusterOut()
         var took2 = False
         var ops2 = DeviceOps()
-        took2 = minibatch_entry_ptr_idn(ops2, xp2, count, a2, ints, floats, res2)
+        took2 = minibatch_entry_ptr_idn(ops2, xp2, count, a2, ints, floats, res2, auxiliary + 4 * starts)
         _ = ops2^
         _ = a2^
         if took2:

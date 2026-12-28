@@ -49,7 +49,7 @@ from max.gpu.sync import barrier
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_div, identical_mul, identical_mul64
 from x_cluster.bodies import FPtr, IPtr, SPLITMIX_GAMMA, SplitMix64, splitmix_at
-from core.soft_f64 import sf64_from_int, sf64_lt, sf64_mul
+from x_cluster.minibatch_cells import mb_wdraw_cell
 
 # MINIBATCH_FAST_DEV, its A/B note and its TOMBSTONE (MOJOLEARN_X_CLUSTER_FAST_MINIBATCH_OFF) moved to
 # x_cluster/minibatch_fast_gate.mojo, a leaf every build reads (the callers test it before naming this module).
@@ -452,47 +452,28 @@ def _mbf_draw_kernel(idx: IPtr, m: Int32, n: Int32, state: UInt64):
         idx[unsafe_offset=t] = Int32(Int(splitmix_at(state, UInt64(t + 1)) % UInt64(Int(n))))
 
 
-# 2^-53 as a binary64 bit pattern: `SplitMix64.unit`'s scale.
-comptime MBF_SF64_2M53 = UInt64(0x3CA0000000000000)
-
-
-def _mbf_wdraw_kernel(idx: IPtr, m: Int32, cum: UPtr, n: Int32, state: UInt64):
-    """idx[t] = `weighted_draw(cum_w, SplitMix64(state))`'s draw t + 1 (one
-    thread a draw), on the device (lane cpu4-misc). `cum` holds the host's
-    ascending Float64 cumulative weights as their bit patterns; the draw
-    `unit() * cum[n - 1]` and the side-left search run in soft binary64
-    (`core/soft_f64`: integer instructions, correctly rounded), so every
-    vendor, Apple included, writes the host loop's indices exactly."""
+def _mbf_wdraw_kernel(idx: IPtr, m: Int32, cum: IPtr, n: Int32, state: UInt64):
+    """idx[t] = the weighted draw t + 1 of the stream at `state` (one thread a draw): the step loop's own cell
+    (x_cluster/minibatch_cells.mojo `mb_wdraw_cell`; lane w1011: this kernel held a copy of its statements), over the
+    same cumulative weights, 2 n int32 words."""
     var t = Int(block_idx.x) * MBF_TPB + Int(thread_idx.x)
     if t < Int(m):
-        var nn = Int(n)
-        var u = splitmix_at(state, UInt64(t + 1)) >> 11
-        var unit = sf64_mul(sf64_from_int(Int(u)), MBF_SF64_2M53)
-        var v = sf64_mul(unit, cum[unsafe_offset=nn - 1])
-        var lo = 0
-        var hi = nn
-        while lo < hi:
-            var mid = (lo + hi) // 2
-            # cum[mid] <= v (both non-negative, finite)
-            if not sf64_lt(v, cum[unsafe_offset=mid]):
-                lo = mid + 1
-            else:
-                hi = mid
-        idx[unsafe_offset=t] = Int32(lo if lo < nn else nn - 1)
+        mb_wdraw_cell(idx, cum, Int(n), state, t)
 
 
 def minibatch_fast_steps(
     ctx: DeviceContext, x: FPtr, n: Int, d: Int, k: Int, batch: Int, n_steps: Int, max_no_improvement: Int,
     ratio: Float64, seed: UInt64, mut rng: SplitMix64, mut c: List[Float32], mut w: List[Float32],
-    mut steps_done: Int, tol: Float64, cum_w: List[Float64],
+    mut steps_done: Int, tol: Float64, p_cum: IPtr, n_cum: Int,
 ) raises -> Bool:
     """The step loop of `minibatch_fit` on the device: `c` (k x d) and `w`
     (k) in and out, `steps_done` the steps run. False (nothing done) outside
     FAST on Apple or past the shape caps (threadgroup capacity).
 
     lane/no-bench-tuning-2 (2026-10-04): was unit weights and tol <= 0 only
-    (the board's configuration). `cum_w` (the ascending cumulative sample
-    weights, empty: unit) draws each batch row as the host loop does
+    (the board's configuration). `p_cum` (the caller's slot of the n_cum
+    cumulative sample weights, `mb_cum_word`; n_cum 0: unit, never read)
+    draws each batch row as the step loop does
     (`weighted_draw`; the update is the loop's unit-weight
     `update_center_dense` either way). `tol > 0`: each step also writes its
     squared center shift (`_mbf_shift_kernel`, after the reassignment, as the
@@ -522,11 +503,8 @@ def minibatch_fast_steps(
         var d_in = ctx.enqueue_create_buffer[DType.float32](G)
         var d_shift = ctx.enqueue_create_buffer[DType.float32](G)
         var use_tol = tol > 0
-        var weighted = len(cum_w) > 0
+        var weighted = n_cum > 0
         var d_rng = ctx.enqueue_create_buffer[DType.uint64](1)
-        # the cumulative weights (Float64 bit patterns), resident for the fit
-        var n_cum = len(cum_w)
-        var d_cum = ctx.enqueue_create_buffer[DType.uint64](max(n_cum, 1))
         var d_since = ctx.enqueue_create_buffer[DType.int32](1)
         ctx.enqueue_memset(d_since, Int32(0))
         var h_rng = List[UInt64](length=1, fill=seed ^ UInt64(0x5851F42D4C957F2D))
@@ -535,11 +513,7 @@ def minibatch_fast_steps(
         ctx.enqueue_copy(dst_buf=c0, src_ptr=c.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=w0, src_ptr=w.unsafe_ptr())
         ctx.enqueue_copy(dst_buf=d_rng, src_ptr=h_rng.unsafe_ptr())
-        if weighted:
-            ctx.enqueue_copy(dst_buf=d_cum, src_ptr=cum_w.unsafe_ptr().unsafe_bitcast[UInt64]())
         ctx.synchronize()
-        _ = len(cum_w)
-        var p_cum = d_cum.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var p_idx = d_idx.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var p_lab = d_lab.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var p_dist = d_dist.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -680,7 +654,6 @@ def minibatch_fast_steps(
         _ = d_shift^
         _ = h_shift^
         _ = d_rng^
-        _ = d_cum^
         _ = d_since^
         _ = h_rng^
         _ = h_in^

@@ -26,5 +26,13 @@
               "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0.0, 10.0, 1.0, 11.0, 10.0, 0.0, 11.0, 1.0]},
                          {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}],
               "digest": "result"},
-   "expect": [{"name": "predictions", "values": [1, 0, 1, 0, 1, 0, 1, 0], "tolerance": 0}]}
+   "expect": [{"name": "predictions", "values": [1, 0, 1, 0, 1, 0, 1, 0], "tolerance": 0}]},
+  {"lane": "identity.w1011.mini-batch-kmeans-weighted", "old_case": "OPEN_WORK E0 T2 (5): a weighted MiniBatchKMeans read X and its weights on the host", "profile": "identity",
+   "note": "MiniBatchKMeans(n_clusters=2, init=[[0], [10]], batch_size=5, max_iter=20, reassignment_ratio=0, random_state=0) fitted on X = 0, 0, 10, 10, 100 (5 x 1) with sample_weight = 1, 1, 1, 1, 0; cluster_centers_, labels_ and inertia_ judged. Worked by hand: a batch's rows are drawn in proportion to the weights, so the row 100 is never drawn; every row drawn is 0 or 10 and lies on a centre, whose mean with it is itself: the centres stay 0 and 10 at every step. Then every row takes its nearest centre: 0, 0, 1, 1, 1. inertia_ is the sum of weight times squared distance: 0 for the four rows on a centre and 0 times 90 squared for the fifth: 0. Fault arm w1011-minibatch-weights-unread (both columns: the fit runs as if no weight was given): the last row weighs 1. If a batch draws it, cluster_centers_[1] leaves 10; if none does, inertia_ holds its 90 squared = 8100: WRONG either way.",
+   "estimator": "MiniBatchKMeans", "construct": {"n_clusters": 2, "init": [[0.0], [10.0]], "batch_size": 5, "max_iter": 20, "reassignment_ratio": 0.0, "random_state": 0},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 1], "data": [0.0, 0.0, 10.0, 10.0, 100.0]},
+                                              {"key": "sample_weight", "dtype": "F32", "shape": [5], "data": [1.0, 1.0, 1.0, 1.0, 0.0]}]},
+   "expect_attributes": [{"of": "cluster_centers_", "values": [0.0, 10.0], "tolerance": 1e-5, "dtype": "F32", "shape": [2, 1]},
+                         {"of": "labels_", "values": [0, 0, 1, 1, 1], "tolerance": 0, "dtype": "I32", "shape": [5]},
+                         {"of": "inertia_", "values": [0.0], "tolerance": 1e-4}]}
  ]}

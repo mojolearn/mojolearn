@@ -292,7 +292,7 @@ from core.admitted_refusals import admitted_finite_refuse
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
 from core.member_device_io import (
-    MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view,
+    member_is_handoff, member_handoff_enter, member_handoff_fit, member_handoff_read_view,
     member_handoff_route, member_word_view, member_handoff_finite,
 )
 from core.member_abi import MEMBER_X_UNTESTED
@@ -320,7 +320,6 @@ from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_f32, member_fold_store_ready,
-    member_fold_index,
 )
 from core.cluster_member_words import member_words_f32_slots, member_words_take_f32
 # lane M-XCL (pass 3): Harmony, SelfOrganizingMap and FlowSOM as kinds 6, 7, 8 (their typed entries in route.third;
@@ -3086,33 +3085,13 @@ def _fold_run(slot: _Slot, call: _Call, operation: Int) raises:
 def _handoff_op(slot: _Slot, call: _Call, operation: Int) raises:
     """THE DEVICE HAND-OFF (lane w29-device-io; core/member_abi.mojo): a fold kind's operation (`_fold_operation`) of a
     hand-off X, the slot's fold word read by the same entries as `_fold_op`'s (core/member_device_io.mojo
-    `member_handoff_enter`: its deferred test on the device). A WEIGHTED MiniBatchKMeans fit runs the entry's
-    host-list route (as `_fold_op` takes its rows on the host), so it reads the slot's words home once (counted,
-    RUC_HANDOFF): this family's one host step on a device chain. Views and flags restored on every path."""
-    var kind = slot[].kind
-    var x = call[].x
-    var home = List[Float32]()
-    var saved = MemberHandoffSaved(x, call[].flags)
-    if operation == MEMBER_OP_FIT and kind == _KIND_MINIBATCH and call[].weights.rows > 0:
-        if call[].row_index.rows > 0 or call[].column_index.rows > 0:
-            raise Error("TypeError: a " + _name(kind) + " member reads a hand-off X whole (no row or column index)")
-        var entry_scans = (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0  # the ROUTE's capability word, not a call flag
-        if (call[].flags & MEMBER_X_UNTESTED) != 0 and not entry_scans:
-            # lane w931a: the deferred finite test, on the device, in a build whose fit entry tests nothing itself; with
-            # VARIANTS_CAP_DEVSCAN the entry's own scan (x_cluster/device_execution.mojo `scan_dev`) is the one test
-            if not member_handoff_finite(call[].route, x):
-                raise Error(xcluster_nonfinite_text("X"))
-            call[].flags = call[].flags & ~MEMBER_X_UNTESTED
-        home = List[Float32](length=max(x.rows * x.cols, 1), fill=Float32(0.0))
-        member_handoff_read_view(call[].route, x, Int(home.unsafe_ptr()))
-        call[].x = MemberMatrix(Int(home.unsafe_ptr()), x.rows, x.cols)
-    else:
-        saved = member_handoff_fit(call, _name(kind), xcluster_nonfinite_text("X"))  # (a host X's words: xcluster_admit.mojo)
+    `member_handoff_enter`: its deferred test on the device). Views and flags restored on every path. (Lane w1011: a
+    WEIGHTED MiniBatchKMeans fit read the slot's words home; its entry reads X in the slot like any other.)"""
+    var saved = member_handoff_fit(call, _name(slot[].kind), xcluster_nonfinite_text("X"))  # (a host X's words: xcluster_admit.mojo)
     try:
         _fold_run(slot, call, operation)
     finally:
         saved.restore(call)
-    _ = len(home)  # read through the operation above
 
 
 def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
@@ -3126,9 +3105,7 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     (`member_fold_x_open`), and the variants entry uploads them from there
     (THE FOLD X WORD). A fit's sample weights are the base's column taken
     through the same index on the host (bit for bit, row chunks across the
-    host's cores); a WEIGHTED MiniBatchKMeans fit runs the entry's host-list
-    route (minibatch_entry_ptr_idn takes unit weights only), so its fold's
-    X rows are taken on the host too and handed as host words. Same rows in
+    host's cores). Same rows in
     the same order as the host gather: the same bytes as the host-index path
     and the CPU column. The call's views are restored and the fold slot
     freed whether the operation returns or raises; the fitted state keeps
@@ -3142,20 +3119,12 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     if not x.dense_host(MEMBER_F32):
         raise Error("TypeError: a " + _name(kind) + " member reads X as a dense host float32 view")
     var fold = MemberFoldX()
-    var host_x = List[Float32]()
     var host_w = List[Float32]()
     var weighted = operation == MEMBER_OP_FIT and weights.rows > 0
     var failure = String("")
     try:
-        if weighted and kind == _KIND_MINIBATCH:
-            # The weighted MiniBatchKMeans fit reads host words: the fold's rows taken here.
-            member_fold_index(call, fold, _name(kind))
-            host_x = List[Float32](length=max(fold.rows * fold.cols, 1), fill=Float32(0.0))
-            member_fold_take_f32(x.data, fold.index, fold.rows, fold.cols, Int(host_x.unsafe_ptr()))
-            call[].x = MemberMatrix(Int(host_x.unsafe_ptr()), fold.rows, fold.cols)
-        else:
-            member_fold_x_open(call, fold, _name(kind))
-            call[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
+        member_fold_x_open(call, fold, _name(kind))
+        call[].x = MemberMatrix(fold.word(), fold.rows, fold.cols)
         if weighted:
             if not weights.dense_host(MEMBER_F32) or weights.rows * weights.cols != x.rows:
                 raise Error("ValueError: sample_weight and X have different numbers of rows")
@@ -3174,7 +3143,6 @@ def _fold_op(slot: _Slot, call: _Call, operation: Int) raises:
     except close_error:
         if failure.byte_length() == 0:
             failure = "RuntimeError: a " + _name(kind) + " member's fold slot was not freed: " + String(close_error)
-    _ = host_x^
     _ = host_w^
     if failure.byte_length() > 0:
         raise Error(failure)
