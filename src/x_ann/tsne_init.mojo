@@ -30,7 +30,7 @@ from checks.numerics import identical_mul64
 comptime X_ANN_PY2MOJO = not is_defined["MOJOLEARN_PY2MOJO_cluster_OFF"]()
 
 from checks.fixture_rng import splitmix64_finalizer
-from x_metrics.epilogue import fsum  # math.fsum, the one body (this file held a copy)
+from core.fsum64 import fsum  # math.fsum, the one body (this file held a copy)
 
 comptime TSNE_INIT_GIVEN = 0
 comptime TSNE_INIT_RANDOM = 1
