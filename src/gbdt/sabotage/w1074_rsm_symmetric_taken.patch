@@ -1,6 +1,6 @@
 --- a/gbdt/gbdt_schema.mojo
 +++ b/gbdt/gbdt_schema.mojo
-@@ -1347,5 +1347,5 @@
+@@ -1367,5 +1367,5 @@
      (methods/greedy_subsets_searcher/split_feature_draw.mojo). Once per construction, of such a fit only."""
      ref grow = v[_GROW]
 -    if _is(grow, "SymmetricTree"):
