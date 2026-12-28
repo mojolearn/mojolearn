@@ -702,6 +702,9 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     # (lane w937a: the schema's own word, tools/ops/gen_member_schema.py `method_changes_state`; was four tests of the
     # operation, the output and the method's name here)
     target.changes = (words[2] & SCHEMA_INPUT_CHANGES_STATE) != 0
+    target.fits = words[0] == MEMBER_OP_FIT
+    target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
+                       and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)
     if target.changes and own_object:
         # lane w998a: THE CALLER'S OBJECT IS NOT IN THE SESSION. A node's arguments hold its DESCRIPTION (its settings, or
         # its saved words: nothing of a handle enters a node, so a program replays it), and the plan's object is made
@@ -716,9 +719,6 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
             + target.class_name + " in the session (the node \"" + target.class_name + "\": its output \"state\" is the "
             + "first argument of its methods, and " + target.member + " answers the changed one), or call "
             + target.member + " on the object itself")
-    target.fits = words[0] == MEMBER_OP_FIT
-    target.in_block = (words[0] != MEMBER_OP_FIT and words[0] != MEMBER_OP_PARTIAL_FIT
-                       and (words[2] & (SCHEMA_INPUT_X | SCHEMA_INPUT_Y)) == 0)
     # (lane w938a: an encoder's inverse_transform answers texts when a column of texts was fitted: the state says it)
     target.texts = (words[0] == MEMBER_OP_NAMES or words[0] == MEMBER_OP_INVERSE_TRANSFORM
                     or words[3] == SCHEMA_OUTPUT_RESULT or words[4] == RESULT_DTYPE_TEXT

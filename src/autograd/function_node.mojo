@@ -82,12 +82,17 @@ torch/nn/utils/clip_grad.py; behaviour read, nothing copied): the function write
 words under no_grad, so NOTHING is recorded on the tape for the write and a parameter that requires a gradient still
 does; a function given ONE such tensor returns it, so the node answers that tensor itself under one more handle
 (nn.init.eye_(w) returns w), while a function given a list of them returns what it computes (clip_grad_norm_'s total
-norm). What torch's version counter refuses, a backward that needs a value saved before the write ("one of the variables
-needed for gradient computation has been modified by an inplace operation"), is refused here by the tape's own mark
-(autograd/tape.mojo `mark_mutated`: every tensor recorded from the written one before the write is stale, and a backward
-from a stale tensor raises before a gradient is written). The mark is by consumer, not by saved value, so a backward
-through a consumer that saves nothing of the tensor (an addition) is refused here where torch would run it: stricter,
-never a wrong gradient.
+norm). THE VERSION COUNTER IS PYTORCH'S (lane w998a; autograd/tape.mojo `written_in_place`, `_vjp_needs`): each write
+moves the version of the tensor's storage, which a reshape, a flatten, a detach and a transpose of it share; a backward
+that needs a value saved before the write raises in torch's words ("one of the variables needed for gradient computation
+has been modified by an inplace operation"), and one that needs none runs: a backward through an ADDITION of the written
+tensor runs, one through a PRODUCT needs the other operand, one through exp needs exp's own result, so a backward from a
+tensor that was itself written is refused when its producer saved it. WHICH WRITES ARE MADE is PyTorch's rule too
+(autograd/ops_api.mojo `_function_lend_written`): torch.nn.init's functions and clip_grad_norm_ write under no_grad, a
+leaf that requires a gradient included; every other in-place array is an out=, refused while the session records and
+an argument requires a gradient ("a leaf Variable that requires grad is being used in an in-place operation";
+"functions with out=... arguments don't support automatic differentiation"). A tensor of a device session is written
+on its device; a function that writes host memory alone refuses it in words.
 
 WHAT AN ORDINARY CALL PAYS: nothing. No operation of the session, no single function call and no admission was changed;
 the two operation codes sit on the no-match path of the operation dispatch, after every other test. The public
