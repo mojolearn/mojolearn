@@ -3,13 +3,15 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The multi-layer perceptron's epoch loop and prediction over `Exec`
 (`sequence/mlp.mojo` holds the element bodies and the reference citations)."""
-from std.memory import unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy
 from sequence.exec_trait import Exec
 from sequence.mlp_progress import MLPProgress
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from sequence.fit_loop_words import fit_loop_publish
 from sequence.mlp import (
+    ACT_EXP,
     ACT_SOFTMAX,
+    LOSS_POISSON,
     EPI_ACT_BWD,
     EPI_BIAS_ACT,
     EPI_L2GRAD,
@@ -49,8 +51,12 @@ from sequence.ops import (
     OP_MLP_LB_FOLD,
     OP_MLP_LB_EPOCH_PART,
     OP_MLP_LB_EPOCH_FOLD,
+    OP_MLP_LB_PART_POISSON,
+    OP_MLP_LB_WEIGH,
+    OP_MLP_L2_OVER,
     OP_MLP_VAL_PART,
     OP_MLP_VAL_FOLD,
+    OP_MLP_VALW_PART,
     OP_OPT,
     OP_SOFTMAX,
     OP_SUMSQ,
@@ -68,6 +74,8 @@ from autograd.ops import RELU as AG_RELU
 from autograd.ops import SIGMOID as AG_SIGMOID
 from autograd.ops import SOFTMAX as AG_SOFTMAX
 from autograd.ops import TANH as AG_TANH
+from autograd.ops import EXP as AG_EXP
+from autograd.ops import OP_AG_UNARY_FWD
 from autograd.data import AUTOGRAD_GATHER_EPOCH, gather_epoch, gather_epoch_fits
 from autograd.fold import fold_partials_bound
 from sequence.ops import dummy_ptr
@@ -154,6 +162,8 @@ from std.math import inf
 
 comptime SOLVER_ADAM = 0
 comptime SOLVER_SGD = 1
+#: full-batch L-BFGS (sequence/mlp_lbfgs.mojo), never this file's epoch loop
+comptime SOLVER_LBFGS = 2
 comptime LR_CONSTANT = 0
 comptime LR_INVSCALING = 1
 comptime LR_ADAPTIVE = 2
@@ -252,6 +262,10 @@ def _act_launch[E: Exec](mut ex: E, z: FP, rows: Int, cols: Int, act: Int) raise
     a.i1 = cols
     if act == ACT_SOFTMAX:
         ex.launch[OP_SOFTMAX](a, rows)
+    elif act == ACT_EXP:
+        # the output of loss='poisson': the tape's own exponential launch, in place
+        a.i0 = AG_EXP
+        ex.launch[OP_AG_UNARY_FWD](a, rows * cols)
     elif act != 0:
         ex.launch[OP_ACT](a, rows * cols)
 
@@ -262,16 +276,17 @@ def mlp_forward[E: Exec](mut ex: E, net: MLPNet, P: FP, acts: List[FP], B: Int) 
     for i in range(L):  # driver-loop: over layers
         var fi = net.sizes[i]
         var fo = net.sizes[i + 1]
-        # one launch: the GEMM, its bias and (not softmax) its activation
+        # one launch: the GEMM, its bias and (not softmax or exp, the codes from ACT_SOFTMAX up) its activation
         var act = net.out_act if i == L - 1 else net.act
         gemm_epi(ex, acts[i], P.unsafe_offset(net.w_off(i)), acts[i + 1], B, fo, fi, fi, 1, fo, 1,
-                 EPI_BIAS_ACT, P.unsafe_offset(net.b_off(i)), 0 if act == ACT_SOFTMAX else act, Float32(0.0), Float32(0.0))
-        if act == ACT_SOFTMAX:
+                 EPI_BIAS_ACT, P.unsafe_offset(net.b_off(i)), 0 if act >= ACT_SOFTMAX else act, Float32(0.0), Float32(0.0))
+        if act >= ACT_SOFTMAX:
             _act_launch(ex, acts[i + 1], B, fo, act)
 
 
 def _mlp_autograd_unary(act: Int) -> Int:
-    """The tape opcode of an MLP activation code, 0 for identity."""
+    """The tape opcode of an MLP activation code, 0 for identity and for ACT_EXP (the Poisson loss's output: the node is
+    the pre-activation, and `MLPStep.train_link` runs the exponential after it)."""
     if act == 1:
         return AG_SIGMOID
     if act == 2:
@@ -395,6 +410,16 @@ def mlp_backward_autograd[E: Exec](
 comptime MLP_WIDE_WIDEN = 1 << 20
 
 
+@fieldwise_init
+struct LbfgsMove(ImplicitlyCopyable, Movable):
+    """What one unit of solver='lbfgs' answers the host (sequence/mlp_lbfgs.mojo): whether the trial was accepted,
+    whether the fit ends at the accepted point (the gradient is within tol, or no descent direction is left), and the
+    trial's loss (the start's for the first)."""
+    var accepted: Bool
+    var stop: Bool
+    var loss: Float64
+
+
 trait MLPStep:
     """The form of a multi-layer perceptron's layer products: the training step's forward and backward and the
     inference forward, over the buffers `mlp_fit_step` / `mlp_predict_step` hand a call (no reference is kept). P is one
@@ -437,6 +462,34 @@ trait MLPStep:
         else False (the fit ends)."""
         return False
 
+    # ---- a weighted batch, the Poisson output and solver='lbfgs' (lane w987): called by those fits only
+
+    def wide_weighted(mut self):
+        """A WIDE form's `train_backward` leaves the L2 term out from here on: a weighted fit adds it over the batch's
+        weight sum (`_l2_over_sum`). Another form takes alpha 0 as `train_backward`'s argument."""
+        pass
+
+    def train_link[E: Exec](mut self, mut ex: E, net: MLPNet, acts: List[FP], B: Int) raises:
+        """The exponential of the output layer in place after `train_forward`, for the form whose training forward
+        leaves the pre-activation there (the float32 tape); a form whose training forward is `forward` has run it."""
+        pass
+
+    def wide_lbfgs_start[E: Exec](mut self, mut ex: E, lw: FP, p: Int, loss_at: FP, tol: Float64) raises -> LbfgsMove:
+        """A WIDE form's L-BFGS state over the block `lw` (sequence/mlp_lbfgs.mojo has the layout) and its first
+        direction, at parity 0. Never called for another form."""
+        raise Error("RuntimeError: mojolearn core: this form of the multi-layer perceptron has no binary64 L-BFGS")
+
+    def wide_lbfgs_trial[E: Exec](mut self, mut ex: E, lw: FP, p: Int, c: Int, step_size: Float64) raises:
+        """A WIDE form's trial point: the parameters of parity 1 - c = those of c + step_size x direction of c."""
+        raise Error("RuntimeError: mojolearn core: this form of the multi-layer perceptron has no binary64 L-BFGS")
+
+    def wide_lbfgs_step[E: Exec](
+        mut self, mut ex: E, lw: FP, p: Int, c: Int, loss_at: FP, step_size: Float64, tol: Float64,
+    ) raises -> LbfgsMove:
+        """A WIDE form's judgement of the trial whose loss is the word at `loss_at`; on accept the new pair and the next
+        direction at parity 1 - c."""
+        raise Error("RuntimeError: mojolearn core: this form of the multi-layer perceptron has no binary64 L-BFGS")
+
     def train_forward[E: Exec](
         mut self, mut tape: Tape, mut ex: E, net: MLPNet, P: FP, Gr: FP, acts: List[FP], B: Int, alpha: Float32,
     ) raises -> Tensor:
@@ -470,6 +523,10 @@ struct MLPStepF32(MLPStep):
         """Never reached (WIDE is False: `_launch` is the executor's launch)."""
         raise Error("RuntimeError: mojolearn core: the float32 form of the multi-layer perceptron has no launch of "
             + "its own")
+
+    def train_link[E: Exec](mut self, mut ex: E, net: MLPNet, acts: List[FP], B: Int) raises:
+        if net.out_act == ACT_EXP:
+            _act_launch(ex, acts[net.n_layers()], B, net.sizes[net.n_layers()], ACT_EXP)
 
     @always_inline
     def train_forward[E: Exec](
@@ -698,7 +755,19 @@ def _mlp_loss_block_rows[E: Exec, S: MLPStep](
     thread per layer), then one op_mlp_lb_fold with i11 = 3 (1 thread).
     In the form `step` (lane w972): the launches are the executor's, or a WIDE form's own with these argument slots; a
     WIDE form's `l2parts` holds S.WORDS float32 words a partial, and it reads 0.5 alpha from its own float64 word, not
-    from `half_alpha`."""
+    from `half_alpha`. Two halves, `_lb_parts` and `_lb_folds` (inlined: the launches are the ones that stood here), so
+    that a weighted batch's weights go between them (`_loss_block_general`)."""
+    _lb_parts[OP_MLP_LB_PART](ex, step, net, P, pred, y, seed, l2parts, B, loss_kind, rowloss)
+    _lb_folds(ex, step, net, rowparts, l2parts, l2, dloss, bi, B, loss_kind, half_alpha, rowloss)
+
+
+@always_inline
+def _lb_parts[E: Exec, S: MLPStep, //, PART: Int](
+    mut ex: E, mut step: S, net: MLPNet, P: FP, pred: FP, y: FP, seed: FP, l2parts: FP, B: Int, loss_kind: Int,
+    rowloss: FP,
+) raises:
+    """The loss block's first launches: the seed, the row losses and the L2 block partials. PART: OP_MLP_LB_PART, or
+    OP_MLP_LB_PART_POISSON for loss='poisson'."""
     var L = net.n_layers()
     var O = net.sizes[L]
     var groups = (L + 3) // 4
@@ -724,8 +793,20 @@ def _mlp_loss_block_rows[E: Exec, S: MLPStep](
                 _lb_set_layer(p, j, net.w_off(l), c)
                 threads += mlp_lb_blocks(c)
                 pstart += mlp_lb_blocks(c)
-        _launch[OP_MLP_LB_PART](ex, step, p, threads)
-    pstart = 0
+        _launch[PART](ex, step, p, threads)
+
+
+@always_inline
+def _lb_folds[E: Exec, S: MLPStep, //](
+    mut ex: E, mut step: S, net: MLPNet, rowparts: FP, l2parts: FP, l2: FP, dloss: FP, bi: Int, B: Int, loss_kind: Int,
+    half_alpha: Float32, rowloss: FP,
+) raises:
+    """The loss block's folds: the row blocks and each layer's norm, then the batch loss into dloss[bi]."""
+    var L = net.n_layers()
+    var O = net.sizes[L]
+    var groups = (L + 3) // 4
+    var rows = B
+    var pstart = 0
     for g in range(groups):  # driver-loop: over groups of four layers
         var f = Args()
         f.p0 = rowloss
@@ -758,6 +839,106 @@ def _mlp_loss_block_rows[E: Exec, S: MLPStep](
     b.i11 = 3
     b.f0 = half_alpha
     _launch[OP_MLP_LB_FOLD](ex, step, b, 1)
+
+
+# ------------------------------------------------------------------ the Poisson loss and sample weights (lane w987)
+# The arithmetic and the reason for its form: sequence/mlp.mojo, the section of the same name. Reached by the GENERAL
+# variant of `mlp_fit_step` (a fit with loss='poisson' or sample_weight) and by sequence/mlp_lbfgs.mojo; the variant every
+# other fit runs compiles none of it.
+
+def _loss_block_general[E: Exec, S: MLPStep, //](
+    mut ex: E, mut step: S, net: MLPNet, P: FP, pred: FP, y: FP, seed: FP, rowparts: FP, l2parts: FP, l2: FP,
+    dloss: FP, bi: Int, B: Int, loss_kind: Int, half_alpha: Float32, rowloss: FP, weighted: Bool, weights: FP, total: FP,
+) raises:
+    """`_mlp_loss_block_rows` for any loss of the family and, when `weighted`, a batch's sample weights [B] and the word
+    of their sum: one launch more, between the parts and the folds."""
+    if loss_kind == LOSS_POISSON:
+        _lb_parts[OP_MLP_LB_PART_POISSON](ex, step, net, P, pred, y, seed, l2parts, B, loss_kind, rowloss)
+    else:
+        _lb_parts[OP_MLP_LB_PART](ex, step, net, P, pred, y, seed, l2parts, B, loss_kind, rowloss)
+    if weighted:
+        var O = net.sizes[net.n_layers()]
+        var a = Args()
+        a.p0 = seed
+        a.p1 = rowloss
+        a.p2 = l2parts
+        a.p3 = weights
+        a.p4 = total
+        a.i0 = B
+        a.i1 = O
+        a.i2 = mlp_lb_l2_parts(net)
+        _launch[OP_MLP_LB_WEIGH](ex, step, a, B * O + B + a.i2)
+    _lb_folds(ex, step, net, rowparts, l2parts, l2, dloss, bi, B, loss_kind, half_alpha, rowloss)
+
+
+def _l2_over_sum[E: Exec, S: MLPStep, //](
+    mut ex: E, mut step: S, net: MLPNet, P: FP, Gr: FP, total: FP, alpha: Float32,
+) raises:
+    """A weighted batch's L2 gradient, (alpha / the weights' sum) W, added to each layer's weight gradient: a launch a
+    layer (the intercepts have none)."""
+    for l in range(net.n_layers()):  # driver-loop: over layers
+        var a = Args()
+        a.p0 = Gr.unsafe_offset(net.w_off(l) * S.WORDS)
+        a.p1 = P.unsafe_offset(net.w_off(l) * S.WORDS)
+        a.p2 = total
+        a.f0 = alpha
+        _launch[OP_MLP_L2_OVER](ex, step, a, net.sizes[l] * net.sizes[l + 1])
+
+
+def _sum_column[E: Exec, S: MLPStep, //](mut ex: E, mut step: S, column: FP, n: Int, parts: FP, dst: FP) raises:
+    """dst[0] = the sum of the n words of `column`, by the held-out score's two launches (block partials, their fold);
+    `parts` holds mlp_lb_blocks(n) elements."""
+    var a = Args()
+    a.p1 = column
+    a.p2 = parts
+    a.i0 = MLP_VAL_SUM
+    a.i1 = 1
+    a.i2 = n
+    a.i3 = 1
+    a.i4 = mlp_lb_block(n)
+    _launch[OP_MLP_VAL_PART](ex, step, a, mlp_lb_blocks(n))
+    var f = Args()
+    f.p0 = parts
+    f.p1 = dst
+    f.i1 = mlp_lb_blocks(n)
+    _launch[OP_MLP_VAL_FOLD](ex, step, f, 1)
+
+
+def _gather_column[E: Exec, S: MLPStep, //](
+    mut ex: E, mut step: S, src: FP, idx: FP, off: Int, n: Int, dst: FP,
+) raises:
+    """dst[k] = src[idx[off + k]] for k < n: the sample weights in the order of the rows, one launch."""
+    var g = Args()
+    g.p0 = src
+    g.p1 = idx
+    g.p2 = dst
+    g.i0 = n
+    g.i1 = 1
+    g.i2 = off
+    _launch[OP_GATHER_ROWS](ex, step, g, n)
+
+
+def load_reals[E: Exec, S: MLPStep, //](mut ex: E, mut step: S, src: FP, count: Int) raises -> FP:
+    """The host's `count` float32 words at `src` as a block of the form's real words."""
+    comptime if S.WIDE:
+        return _wide_rows(ex, step, src, count, False)
+    else:
+        var dst = ex.alloc(count)
+        ex.upload(dst, src, count)
+        return dst
+
+
+def refuse_zero_sums[E: Exec, S: MLPStep, //](mut ex: E, mut step: S, sums: FP, count: Int) raises:
+    """A weighted loss that is not a number: when a batch's weights sum to zero, scikit-learn's refusal (numpy's
+    `average`), else nothing (the fit diverged). One read-back, on that path only."""
+    var words = List[Float32](length=count * S.WORDS, fill=Float32(0.0))
+    ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())), sums, count * S.WORDS)
+    for k in range(count):  # small-loop(the batches' sums, once, before a refusal)
+        var zero = True
+        for j in range(S.WORDS):  # small-loop(the float32 words of one element: +0 is all zero bits)
+            zero = zero and bitcast[DType.uint32](words[k * S.WORDS + j]) == UInt32(0)
+        if zero:
+            raise Error("ZeroDivisionError: Weights sum to zero, can't be normalized")
 
 
 def mlp_epoch_loss_block[E: Exec](
@@ -825,7 +1006,12 @@ struct MLPHoldout(Copyable, Movable):
     cols = O for a regressor (r2_score's uniform average over the outputs), 1 for a classifier (the accuracy).
     `den`: each output's sum (y - mean)^2 (`prepare`, once a fit). `item` (lane w972): the float32 words of an element
     of every block above (the fit's form's WORDS); a binary64 form's sums are read into `wide` and `wide_den`, float64
-    words, where the float32 forms read `words` and `den`."""
+    words, where the float32 forms read `words` and `den`. SAMPLE WEIGHTS (lane w987; the methods' compile-time WEIGHTED,
+    so an unweighted fit's score is the statements it was): `take_weights` once a fit; w [n] the rows' weights, total one
+    word, their sum, `weight_sum` that word on the host (scikit-learn's score with sample_weight)."""
+    var w: FP
+    var total: FP
+    var weight_sum: Float64
     var n: Int
     var yw: Int
     var outputs: Int
@@ -846,6 +1032,9 @@ struct MLPHoldout(Copyable, Movable):
         out self, mut ex: E, net: MLPNet, n: Int, yw: Int, regression: Bool, item: Int = 1,
     ) raises:
         var L = net.n_layers()
+        self.w = dummy_ptr()
+        self.total = dummy_ptr()
+        self.weight_sum = 0.0
         self.n = n
         self.yw = yw
         self.outputs = net.sizes[L]
@@ -866,11 +1055,28 @@ struct MLPHoldout(Copyable, Movable):
         self.wide = List[Float64](length=self.cols if item == 2 else 0, fill=0.0)
         self.wide_den = List[Float64]()
 
-    def sum_into[E: Exec, S: MLPStep](
+    def take_weights[E: Exec, S: MLPStep, //](mut self, mut ex: E, mut step: S, weights: FP, order: FP, off: Int) raises:
+        """The held-out rows' weights, weights[order[off + k]], and their sum: once a weighted fit, before `prepare`."""
+        self.w = ex.alloc(self.n * S.WORDS)
+        self.total = ex.alloc(S.WORDS)
+        _gather_column(ex, step, weights, order, off, self.n, self.w)
+        _sum_column(ex, step, self.w, self.n, self.parts, self.total)
+        ex.sync()
+        comptime if S.WIDE:
+            var word = List[Float64](length=1, fill=0.0)
+            ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), self.total, S.WORDS)
+            self.weight_sum = word[0]
+        else:
+            var word = List[Float32](length=1, fill=Float32(0.0))
+            ex.download(FP(unsafe_from_address=Int(word.unsafe_ptr())), self.total, 1)
+            self.weight_sum = Float64(word[0])
+
+    def sum_into[E: Exec, S: MLPStep, //, WEIGHTED: Bool = False](
         self, mut ex: E, mut step: S, what: Int, means: FP, dst: FP, over: Int,
     ) raises:
         """dst[j] = the `what` sum (sequence/mlp.mojo MLP_VAL_*) of column j over the held-out rows, divided by `over`
-        when it is positive: two launches, block partials then a fold a column, in the form `step`."""
+        when it is positive: two launches, block partials then a fold a column, in the form `step`. WEIGHTED: each term
+        times its row's weight (op_mlp_valw_part: `means` are then the undivided weighted sums)."""
         var nb = mlp_lb_blocks(self.n)
         var a = Args()
         a.p0 = self.pred
@@ -882,7 +1088,12 @@ struct MLPHoldout(Copyable, Movable):
         a.i2 = self.n
         a.i3 = self.yw
         a.i4 = mlp_lb_block(self.n)
-        _launch[OP_MLP_VAL_PART](ex, step, a, self.cols * nb)
+        comptime if WEIGHTED:
+            a.p4 = self.w
+            a.p5 = self.total
+            _launch[OP_MLP_VALW_PART](ex, step, a, self.cols * nb)
+        else:
+            _launch[OP_MLP_VAL_PART](ex, step, a, self.cols * nb)
         var f = Args()
         f.p0 = self.parts
         f.p1 = dst
@@ -898,20 +1109,31 @@ struct MLPHoldout(Copyable, Movable):
         else:
             ex.download(FP(unsafe_from_address=Int(self.words.unsafe_ptr())), src, self.cols)
 
-    def prepare[E: Exec, S: MLPStep](mut self, mut ex: E, mut step: S, regression: Bool) raises:
+    def prepare[E: Exec, S: MLPStep, //, WEIGHTED: Bool = False](
+        mut self, mut ex: E, mut step: S, regression: Bool,
+    ) raises:
         """A regressor's denominators, once a fit (the held-out targets do not change)."""
         if not regression:
             return
         var means = ex.alloc(self.cols * S.WORDS)
-        self.sum_into(ex, step, MLP_VAL_SUM, dummy_ptr(), means, self.n)
-        self.sum_into(ex, step, MLP_VAL_DEV, means, self.sums, 0)
+        self.sum_into[WEIGHTED](ex, step, MLP_VAL_SUM, dummy_ptr(), means, 0 if WEIGHTED else self.n)
+        self.sum_into[WEIGHTED](ex, step, MLP_VAL_DEV, means, self.sums, 0)
         self.read_sums[S.WIDE](ex, self.sums)
         comptime if S.WIDE:
             self.wide_den = self.wide.copy()
         else:
             self.den = self.words.copy()
 
-    def score[E: Exec, S: MLPStep](mut self, mut ex: E, mut step: S, net: MLPNet, P: FP) raises -> Float64:
+    def hit_share[WEIGHTED: Bool](self, hits: Float64) -> Float64:
+        """The accuracy of a hits' sum: over the rows, or over the weights' sum (0: the one NaN word)."""
+        comptime if WEIGHTED:
+            return nan_f64() if self.weight_sum == 0.0 else hits / self.weight_sum
+        else:
+            return hits / Float64(self.n)
+
+    def score[E: Exec, S: MLPStep, //, WEIGHTED: Bool = False](
+        mut self, mut ex: E, mut step: S, net: MLPNet, P: FP,
+    ) raises -> Float64:
         """scikit-learn's `score` of the parameters P on the held-out rows, an epoch's end: the forward pass by chunks
         (the predict's launches, in the fit's own form `step`: MLPStep), the sums, one read-back of `cols` words. The
         accuracy hits / n, or R^2 averaged over
@@ -928,10 +1150,10 @@ struct MLPHoldout(Copyable, Movable):
             b0 += B
         comptime if S.WIDE:
             var regression = len(self.wide_den) > 0
-            self.sum_into(ex, step, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
+            self.sum_into[WEIGHTED](ex, step, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
             self.read_sums[True](ex, self.sums)
             if not regression:
-                return self.wide[0] / Float64(self.n)
+                return self.hit_share[WEIGHTED](self.wide[0])
             var total = Float64(0.0)
             for j in range(self.cols):  # small-loop(the outputs)
                 var num = self.wide[j]
@@ -945,10 +1167,10 @@ struct MLPHoldout(Copyable, Movable):
             return total / Float64(self.cols)
         else:
             var regression = len(self.den) > 0
-            self.sum_into(ex, step, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
+            self.sum_into[WEIGHTED](ex, step, MLP_VAL_RES if regression else MLP_VAL_HITS, dummy_ptr(), self.sums, 0)
             self.read_sums(ex, self.sums)
             if not regression:
-                return Float64(self.words[0]) / Float64(self.n)
+                return self.hit_share[WEIGHTED](Float64(self.words[0]))
             var total = Float64(0.0)
             for j in range(self.cols):  # small-loop(the outputs)
                 var num = Float64(self.words[j])
@@ -984,7 +1206,37 @@ def mlp_fit[E: Exec, //, EARLY: Bool = False](
     )
 
 
-def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
+def load_target[E: Exec, S: MLPStep, //](
+    mut ex: E, mut step: S, Y: FP, N_rows: Int, O: Int, YW: Int, y_codes: Int, expand: Bool,
+) raises -> FP:
+    """The target on the executor, N_rows x YW elements, once a fit (`mlp_fit_step`'s `y_codes` and THE STORED TARGET
+    WIDTH there): one body for the epoch loop and for sequence/mlp_lbfgs.mojo."""
+    var dY = ex.alloc(N_rows * YW * S.WORDS)
+    if y_codes == 1 or (y_codes == 2 and O == 1):
+        var dC = ex.alloc(N_rows)
+        ex.upload(dC, Y, N_rows)
+        var oh = Args()
+        oh.p0 = dC
+        oh.p1 = dY
+        oh.i0 = YW
+        oh.i1 = 1 if (y_codes == 2 or expand) else 0
+        _launch[OP_ONE_HOT](ex, step, oh, N_rows * YW)
+    else:
+        comptime if S.WIDE:
+            # a float target: the float32 words uploaded, then widened exactly into dY (one launch, once a fit)
+            var y32 = ex.alloc(N_rows * O)
+            ex.upload(y32, Y, N_rows * O)
+            var wy = Args()
+            wy.p0 = y32
+            wy.p1 = dY
+            step.launch_wide[MLP_WIDE_WIDEN](ex, wy, N_rows * O)
+            ex.free(y32)  # (the queued launch that reads it still runs first)
+        else:
+            ex.upload(dY, Y, N_rows * O)
+    return dY
+
+
+def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False, GENERAL: Bool = False](
     mut ex: E, mut step: S, net: MLPNet, X: FP, Y: FP, N_rows: Int, Pio: FP, curve: FP,
     loss_kind: Int, solver: Int, lr_sched: Int, nesterov: Bool, batch: Int, max_iter: Int,
     shuffle: Bool, seed: UInt64, n_iter_no_change: Int,
@@ -992,7 +1244,7 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
     power_t: Float64, alpha: Float32, tol: Float64, y_codes: Int = 0, loop_words: Int = 0,
     x_device: Bool = False, progress_address: Int = 0, previous_moments: Int = 0,
     next_moments: Int = 0, previous_order: Int = 0, next_order: Int = 0,
-    n_val: Int = 0, val_order: Int = 0, val_scores: Int = 0,
+    n_val: Int = 0, val_order: Int = 0, val_scores: Int = 0, weights: Int = 0,
 ) raises -> Int:
     """THE FIT, in the form `step` (MLPStep: the layer products of each batch's forward and backward and of the
     held-out score; everything else below is one loop for every form).
@@ -1026,11 +1278,19 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
     A WIDE FORM (lane w972; the note above trait MLPStep; operand_format='float64'): `Pio`, `curve`, the previous and
     the next moments are 64-bit words (S.WORDS float32 words an element); `X` and a float `Y` are float32 words, widened
     exactly on the executor; the form holds the eight float64 hyperparameters itself (`wide_reals`), and the float32
-    ones of this signature are not read by its launches."""
+    ones of this signature are not read by its launches.
+    THE GENERAL VARIANT (lane w987; compile time, chosen once a fit; the default instantiation compiles none of it):
+    loss_kind LOSS_POISSON with the output activation ACT_EXP, and `weights`, the address of the N_rows float32 sample
+    weights (0: none), by scikit-learn's rules (sequence/mlp.mojo, the section of that name): a batch's loss and
+    gradients over its weights' sum, an epoch's loss the batches' losses by their row counts, a weighted held-out score.
+    A batch whose weights sum to zero is refused in scikit-learn's words at the end of its epoch.
+    A CONTINUED FIT (`progress_address` with epochs > 0: partial_fit, or a warm start, whose record the member hands with
+    the optimizer's rate and powers renewed and no previous moments) with EARLY reads the best held-out score so far in
+    val_scores[0]; its parameters are the ones handed in."""
     # the loop is the `identical` form's for a WIDE form in every build (the note above trait MLPStep); for every other
     # form these are MLP_EPOCH_DEV and MLP_LOSSBLOCK themselves
     comptime EPOCH_DEV = MLP_EPOCH_DEV or S.WIDE
-    comptime LOSSBLOCK = MLP_LOSSBLOCK or S.WIDE
+    comptime LOSSBLOCK = MLP_LOSSBLOCK or S.WIDE or GENERAL
     var N = N_rows
     comptime if EARLY:
         N = N_rows - n_val
@@ -1068,30 +1328,24 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
     # fits whose one-hot rows are too big to keep (the 16 GB case above). A memory rule, not a shape rule.
     var expand = y_codes == 1 and O > 1 and not gather_epoch_fits(N_rows, O * S.WORDS)
     var YW = 1 if expand else O
-    var dY = ex.alloc(N_rows * YW * S.WORDS)
-    if y_codes == 1 or (y_codes == 2 and O == 1):
-        var dC = ex.alloc(N_rows)
-        ex.upload(dC, Y, N_rows)
-        var oh = Args()
-        oh.p0 = dC
-        oh.p1 = dY
-        oh.i0 = YW
-        oh.i1 = 1 if (y_codes == 2 or expand) else 0
-        _launch[OP_ONE_HOT](ex, step, oh, N_rows * YW)
-    else:
-        comptime if S.WIDE:
-            # a float target: the float32 words uploaded, then widened exactly into dY (one launch, once a fit)
-            var y32 = ex.alloc(N_rows * O)
-            ex.upload(y32, Y, N_rows * O)
-            var wy = Args()
-            wy.p0 = y32
-            wy.p1 = dY
-            step.launch_wide[MLP_WIDE_WIDEN](ex, wy, N_rows * O)
-            ex.free(y32)  # (the queued launch that reads it still runs first)
-        else:
-            ex.upload(dY, Y, N_rows * O)
+    var dY = load_target(ex, step, Y, N_rows, O, YW, y_codes, expand)
     var P = ex.alloc(np_ * S.WORDS)
     ex.upload(P, Pio, np_ * S.WORDS)
+    # SAMPLE WEIGHTS (GENERAL; the note in the docstring): every row's, then an epoch's in its order, and a word a batch
+    # for the batches' sums
+    var weighted = False
+    var dW = dummy_ptr()
+    var Wp = dummy_ptr()
+    var wsums = dummy_ptr()
+    var backward_alpha = alpha
+    comptime if GENERAL:
+        weighted = weights != 0
+        if weighted:
+            dW = load_reals(ex, step, FP(unsafe_from_address=weights), N_rows)
+            Wp = ex.alloc(N * S.WORDS)
+            wsums = ex.alloc(((N + bs - 1) // bs) * S.WORDS)
+            backward_alpha = Float32(0.0)  # the L2 gradient is added over the weights' sum (`_l2_over_sum`)
+            step.wide_weighted()
     # EARLY STOPPING: the two parts on the executor, the held-out score's storage and the best epoch's parameters
     # (np_ words, the start's until an epoch is the best: scikit-learn's _best_coefs)
     var held = List[MLPHoldout]()
@@ -1104,10 +1358,21 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
         ex.upload(dorder, FP(unsafe_from_address=val_order), N_rows)
         var tX = ex.alloc(N * D * S.WORDS)
         var tY = ex.alloc(N * YW * S.WORDS)
-        held.append(MLPHoldout(ex, net, n_val, YW, loss_kind == LOSS_SQUARED, S.WORDS))
+        var regression = loss_kind == LOSS_SQUARED or loss_kind == LOSS_POISSON  # (its score is R^2 for either loss)
+        held.append(MLPHoldout(ex, net, n_val, YW, regression, S.WORDS))
         _gather_pair(ex, step, dX, dY, dorder, 0, N, D, YW, tX, tY)
         _gather_pair(ex, step, dX, dY, dorder, N, n_val, D, YW, held[0].x, held[0].y)
-        held[0].prepare(ex, step, loss_kind == LOSS_SQUARED)
+        comptime if GENERAL:
+            if weighted:
+                var tW = ex.alloc(N * S.WORDS)
+                _gather_column(ex, step, dW, dorder, 0, N, tW)
+                held[0].take_weights(ex, step, dW, dorder, N)
+                held[0].prepare[True](ex, step, regression)
+                dW = tW
+            else:
+                held[0].prepare(ex, step, regression)
+        else:
+            held[0].prepare(ex, step, regression)
         dX = tX
         dY = tY
     var Gr = ex.alloc(np_ * S.WORDS)
@@ -1191,6 +1456,8 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
             step.wide_resume(progress[].rate, progress[].beta1_power, progress[].beta2_power)
         best = progress[].best
         rng.s = progress[].shuffle_rng
+        comptime if EARLY:
+            best_score = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=val_scores)[unsafe_offset=0]
     var n_iter = 0
     # lane alm-left: the queued setup (uploads, fills) drained ONCE before the
     # clock, outside the loop, so the loop region holds loop work only
@@ -1215,6 +1482,9 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
                     _gather_pair(ex, step, dX, dY, didx, 0, N, D, YW, Xp, Yp)
                 else:
                     gather_epoch(ex, dX, dY, didx, N, D, YW, Xp, Yp)
+        comptime if GENERAL:
+            if weighted and (shuffle or it == 0):
+                _gather_column(ex, step, dW, didx, 0, N, Wp)
         for bi in range(n_batches):
             var off = bi * bs
             var B = bs if off + bs <= N else N - off
@@ -1253,8 +1523,19 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
                 _launch[OP_ONE_HOT](ex, step, bo, B * O)
             # TOMBSTONE: MOJOLEARN_AUTOGRAD_MLP_OFF (DELETED-superseded) deleted 2026-10-19 by 6784245b2; code recoverable at 6784245b2^.
             # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MLP_OFF.patch
-            tape_logits = step.train_forward(tape, ex, net, P, Gr, acts, B, alpha)
-            comptime if LOSSBLOCK:
+            tape_logits = step.train_forward(tape, ex, net, P, Gr, acts, B, backward_alpha)
+            comptime if GENERAL:
+                # the output's exponential where the loss is the Poisson one; the loss block of any loss, a weighted
+                # batch's weights applied to it over their sum
+                step.train_link(ex, net, acts, B)
+                if weighted:
+                    _sum_column(ex, step, Wp.unsafe_offset(off * S.WORDS), B, lb_rowparts, wsums.unsafe_offset(bi * S.WORDS))
+                _loss_block_general(
+                    ex, step, net, P, acts[L], yb, dlogits, lb_rowparts, lb_l2parts, l2, dloss, bi, B, loss_kind,
+                    ftz(identical_mul(Float32(0.5), alpha)), rowloss, weighted, Wp.unsafe_offset(off * S.WORDS),
+                    wsums.unsafe_offset(bi * S.WORDS),
+                )
+            elif LOSSBLOCK:
                 # lane ag-pass3-lossblock: seed, row-loss and L2 sums and the
                 # batch loss in 2 launches (was 5; sequence/mlp.mojo's
                 # loss-section comment). FAST: below.
@@ -1324,7 +1605,10 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
                 ex.launch[OP_MLP_BLOSS](bl, 1)
             # TOMBSTONE: MOJOLEARN_AUTOGRAD_MLP_OFF (DELETED-superseded) deleted 2026-10-19 by 6784245b2; code recoverable at 6784245b2^.
             # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_MLP_OFF.patch
-            step.train_backward(tape, ex, net, tape_logits, dlogits, P, Gr, acts, B, alpha)
+            step.train_backward(tape, ex, net, tape_logits, dlogits, P, Gr, acts, B, backward_alpha)
+            comptime if GENERAL:
+                if weighted:
+                    _l2_over_sum(ex, step, net, P, Gr, wsums.unsafe_offset(bi * S.WORDS), alpha)
             # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPTIM (promoted: the executor optimizer is the trainers' one update; the hand arm deleted) deleted 2026-11-08 by 75825f479c; code recoverable at c3b7dc42e6^.
             # Restore: git apply experiments/removed/MOJOLEARN_AUTOGRAD_OPTIM.patch
             # Restored 2026-11-09 (lane r2-restore-unmeasured-defaults): the hand OP_OPT launch is the default.
@@ -1383,11 +1667,18 @@ def mlp_fit_step[E: Exec, S: MLPStep, //, EARLY: Bool = False](
                 acc += Float64(host_loss[bi]) * Float64(B)
             loss = acc / Float64(N)
             curve.unsafe_store(it, Float32(loss))
+        comptime if GENERAL:
+            if weighted and loss != loss:
+                refuse_zero_sums(ex, step, wsums, n_batches)
         n_iter = it + 1
         t_samples += N
         comptime if EARLY:
             # early stopping (lane w698): the held-out score, scikit-learn's `_update_no_improvement_count`
-            var score = held[0].score(ex, step, net, P)
+            var score: Float64
+            comptime if GENERAL:
+                score = held[0].score[True](ex, step, net, P) if weighted else held[0].score(ex, step, net, P)
+            else:
+                score = held[0].score(ex, step, net, P)
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=val_scores)[unsafe_offset=it] = score
             if score < best_score + tol:
                 no_imp += 1
