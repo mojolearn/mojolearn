@@ -22,7 +22,6 @@ as a GATHER per input pixel over (kh, kw) ascending (the one atomic hazard
 of the backward pass, DEVIATION 5700). The weight-gradient reduction is the
 pinned GEMM's (TN over the N*OH*OW rows, DEVIATION 5701).
 """
-from std.math import fma  # only a sabotage arm (seam 5709) spells the fused form
 from std.memory import bitcast
 from std.sys.compile import is_defined
 from core.philox import philox4x32_10
@@ -655,71 +654,10 @@ def seq_mean(values: List[Float32], n: Int) -> Float32:
     return canon(ftz(identical_div(acc, Float32(n))))
 
 
-@always_inline
-def sgd_at(i: Int, w: FP, g: FP, v: FP, hyper: FP, q: IP, p: IP):
-    """PyTorch SGD (dampening 0, nesterov False) with the momentum buffer
-    starting at +0.0: d = g + wd*w; v = momentum*v + d; w = w - lr*v.
-    DEVIATION 5709: every product is `identical_mul`, so no backend fuses
-    momentum*v + d (or lr*v) into an FMA."""
-    var lr = hyper.unsafe_load(0)
-    var mom = hyper.unsafe_load(1)
-    var wd = hyper.unsafe_load(2)
-    var damp = hyper.unsafe_load(3)
-    var nesterov = hyper.unsafe_load(4) != Float32(0)
-    var first = hyper.unsafe_load(5) != Float32(0)
-    var wi = ftz(w.unsafe_load(i))
-    var d = ftz(g.unsafe_load(i))
-    if wd != Float32(0):
-        d = ftz(d + ftz(identical_mul(wd, wi)))
-    var vi = d
-    if mom != Float32(0):
-        if damp != Float32(0) and first:
-            vi = d  # torch: the first step's buffer is a clone of d, undamped
-        else:
-            var dd = d if damp == Float32(0) else ftz(identical_mul(ftz(Float32(1) - damp), d))
-            vi = ftz(ftz(identical_mul(mom, ftz(v.unsafe_load(i)))) + dd)
-        v.unsafe_store(i, canon(vi))
-        if nesterov:
-            vi = ftz(d + ftz(identical_mul(mom, vi)))
-    w.unsafe_store(i, canon(ftz(wi - ftz(identical_mul(lr, vi)))))
-
-
-@always_inline
-def adam_at(i: Int, w: FP, g: FP, mv: FP, hyper: FP, q: IP, p: IP):
-    """torch.optim.Adam (amsgrad False, maximize False), one element; mv =
-    [m (n) | v (n)], hyper = [step_size, 1 - beta1, beta2, 1 - beta2, eps,
-    sqrt(bias_correction2), weight_decay, adamw] with the step's scalars
-    computed by the caller in double as torch does:
-      g += wd*w (Adam) or w *= hyper[8] = 1 - lr*wd (AdamW, in double)
-      m = m + (1 - b1)(g - m)   (torch's lerp_)
-      v = b2 v + (1 - b2) g g
-      w = w - step_size * m / (sqrt(v) / sqrt(bc2) + eps)
-    every product pinned (DEVIATION 5715)."""
-    var n = _g(p, 0)
-    var step = hyper.unsafe_load(0)
-    var c1 = hyper.unsafe_load(1)
-    var b2 = hyper.unsafe_load(2)
-    var c2 = hyper.unsafe_load(3)
-    var eps = hyper.unsafe_load(4)
-    var bc2s = hyper.unsafe_load(5)
-    var wd = hyper.unsafe_load(6)
-    var decoupled = hyper.unsafe_load(7) != Float32(0)
-    var wi = ftz(w.unsafe_load(i))
-    var gi = ftz(g.unsafe_load(i))
-    if wd != Float32(0):
-        if decoupled:
-            wi = ftz(identical_mul(wi, hyper.unsafe_load(8)))
-        else:
-            gi = ftz(gi + ftz(identical_mul(wd, wi)))
-    var m = ftz(mv.unsafe_load(i))
-    var v = ftz(mv.unsafe_load(n + i))
-    m = ftz(m + ftz(identical_mul(c1, ftz(gi - m))))
-    v = ftz(ftz(identical_mul(b2, v)) + ftz(identical_mul(c2, ftz(identical_mul(gi, gi)))))
-    var denom = ftz(ftz(identical_div(ftz(identical_sqrt(v)), bc2s)) + eps)
-    mv.unsafe_store(i, canon(m))
-    mv.unsafe_store(n + i, canon(v))
-    w.unsafe_store(i, canon(ftz(wi - ftz(identical_mul(step, ftz(identical_div(m, denom)))))))
-
+# TOMBSTONE: this file's own SGD and Adam elements (sgd_at, adam_at; DEVIATIONS 5709, 5715) and their entries (sgd_into,
+# adam_into, opt_many_resident, the List forms) deleted 2026-12-28 by lane/w1029: no product path called them since the
+# CNN trains through the Sequential's step; the one SGD and the one Adam are sequence/opt_torch_body.mojo's. Code
+# recoverable at d07c6ba3f7.
 
 
 # ---------------------------------------------------------------- batch norm

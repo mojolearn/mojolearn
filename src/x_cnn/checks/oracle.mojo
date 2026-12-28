@@ -22,15 +22,12 @@ Seams (DEVIATION numbers, lane cnn 5700-5799):
   5706 max pool: the FIRST maximum wins (strict >)                  alt: the last (>=)
   5707 avg pool: window sum, then / divisor                         alt: sum * (1 / divisor)
   5708 softmax: the exp-sum folded in column order                  alt: reversed
-  5709 SGD: momentum * v + d, the product pinned (no FMA)           alt: fused multiply-add
   5710 GCN norm: dis[src] * w * dis[dst] left to right              alt: w * (dis[src] * dis[dst])
   5711 pad backward (reflect/replicate/circular): (hp, wp) ascending alt: descending
   5712 adaptive average pooling backward: (oh, ow) ascending        alt: descending
   5713 SAGE max backward: a source's targets ascending, ties split    alt: descending
   5714 row L2 normalize: the squares folded in column order          alt: reversed
-  5715 Adam/AdamW: every product pinned (no FMA)                      alt: v's update fused
 """
-from std.math import fma
 from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_exp, identical_log, identical_log1p, identical_rsqrt, identical_sqrt
 from core.philox import philox4x32_10
@@ -343,28 +340,6 @@ def o_avgpool(x: List[Float32], NC: Int, H: Int, W: Int, K: Int, S: Int, P: Int,
 # ---------------------------------------------------------------- 5707
 
 
-# ---------------------------------------------------------------- 5709
-def o_sgd(w: List[Float32], g: List[Float32], v: List[Float32], lr: Float32, mom: Float32, wd: Float32, alt: Bool) -> List[Float32]:
-    """[w' | v']."""
-    var nw = List[Float32]()
-    var nv = List[Float32]()
-    for i in range(len(w)):
-        var wi = ftz(w[i])
-        var d = ftz(g[i])
-        if wd != Float32(0):
-            d = ftz(d + ftz(identical_mul(wd, wi)))
-        var vi = d
-        if mom != Float32(0):
-            if alt:
-                vi = ftz(fma(mom, ftz(v[i]), d))
-            else:
-                vi = ftz(ftz(identical_mul(mom, ftz(v[i]))) + d)
-        nv.append(vi)
-        nw.append(ftz(wi - ftz(identical_mul(lr, vi))))
-    nw.extend(nv^)
-    return nw^
-
-
 def o_gcn_norm(w: List[Float32], rowptr: List[Int], col: List[Int], n: Int, alt: Bool) -> List[Float32]:
     var dis = List[Float32]()
     for r in range(n):
@@ -540,36 +515,3 @@ def o_l2norm(x: List[Float32], n: Int, F: Int, alt: Bool) -> List[Float32]:
 
 
 # ---------------------------------------------------------------- 5713, 5714
-
-
-# ---------------------------------------------------------------- 5715
-def o_adam(w: List[Float32], g: List[Float32], mv: List[Float32], h: List[Float32], alt: Bool) -> List[Float32]:
-    """torch.optim.Adam/AdamW's element step (hyper as adam_at's); alt: the
-    second-moment update fused (fma(b2, v, (1-b2) g g))."""
-    var n = len(w)
-    var nw = List[Float32]()
-    var nm = List[Float32]()
-    var nv = List[Float32]()
-    for i in range(n):
-        var wi = ftz(w[i])
-        var gi = ftz(g[i])
-        if h[6] != Float32(0):
-            if h[7] != Float32(0):
-                wi = ftz(identical_mul(wi, h[8]))
-            else:
-                gi = ftz(gi + ftz(identical_mul(h[6], wi)))
-        var m = ftz(mv[i])
-        var v = ftz(mv[n + i])
-        m = ftz(m + ftz(identical_mul(h[1], ftz(gi - m))))
-        var sq = ftz(identical_mul(h[3], ftz(identical_mul(gi, gi))))
-        if alt:
-            v = ftz(fma(h[2], v, sq))
-        else:
-            v = ftz(ftz(identical_mul(h[2], v)) + sq)
-        var denom = ftz(ftz(identical_div(ftz(identical_sqrt(v)), h[5])) + h[4])
-        nm.append(m)
-        nv.append(v)
-        nw.append(ftz(wi - ftz(identical_mul(h[0], ftz(identical_div(m, denom))))))
-    nw.extend(nm^)
-    nw.extend(nv^)
-    return nw^
