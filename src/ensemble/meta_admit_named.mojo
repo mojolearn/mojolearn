@@ -763,6 +763,7 @@ def _selector_renew(entry: MemberStatePtr, handle: Int, y: MemberMatrix, classes
     try:
         mask = member_kind_capabilities(minted)
     except error:
+        meta_nested_release(clone)
         meta_admit_release(minted)
         raise error^
     var carrier_clone = MetaNested(minted.copy(), mask)
