@@ -1,0 +1,21 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -5737,7 +5737,7 @@
+     for f in range(used if len(kept) > 0 else 0):  # small-loop(the folds: a few words each)
+         var told: List[Int] = [0]
+         if narrow:
+-            told = meta_kept_narrow(kept, held[f], False, False)
++            told = kept.copy()  # SABOTAGE w974-cal-fold-told-whole (lane w974): a fold that lacks a labelled class is told of every one of y's
+         meta_kept_tell(run.plans[f], [told^])
+     if not ensemble and len(kept) > 0:
+         meta_kept_tell(run.plans[used], [kept^])
+@@ -5752,7 +5752,7 @@
+         mark = slot[].held_told[2 + none] if outer else none
+     for f in range(used + (0 if ensemble else 1)):  # small-loop(the folds and the fit on every row: a few words each)
+         var coded = f < used and not ensemble  # (fitted on codes, in which no label is -1)
+-        var lacking = f < used and len(held[f]) > 0
++        var lacking = f < 0  # SABOTAGE w974-cal-fold-told-whole: nor of which its rows hold
+         if not outer and not lacking:
+             continue
+         var places = List[Int32]()

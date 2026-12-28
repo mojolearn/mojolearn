@@ -42,9 +42,8 @@ comptime SEAM_PAR_TWIN_RELEASE = 32
 comptime SEAM_SCORE_ACCURACY = 33
 #: `seam_score_accuracy_weighted`: ints [y_codes, pred_codes, n, classes, weights address].
 comptime SEAM_SCORE_ACCURACY_WEIGHTED = 34
-#: `seam_score_r2`: ints [y address, pred address, rows].
-comptime SEAM_SCORE_R2 = 35
-#: `seam_score_r2_weighted`: ints [y, pred, rows, cols, weights address].
+#: `seam_score_r2_weighted`: ints [y, pred, rows, cols, weights address, 1 for float64 predictions, the address of a
+#: float64 a column of pred or 0].
 comptime SEAM_SCORE_R2_WEIGHTED = 36
 # ---- core/seam_sequence.mojo (the nnmodels unit: fam2g's Sequence): once per state_dict / load_state_dict call
 #: `seam_sequence_state_dict`: addresses [plan MemberPlan, record MemberSchemaRecord, result List[ResultArray]];

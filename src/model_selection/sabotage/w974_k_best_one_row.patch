@@ -1,0 +1,26 @@
+diff --git a/model_selection/msel_rows_device.mojo b/model_selection/msel_rows_device.mojo
+--- a/model_selection/msel_rows_device.mojo
++++ b/model_selection/msel_rows_device.mojo
+@@ -282,7 +282,7 @@
+         upto = m
+     elif best_only:
+         var d_counts = ctx.enqueue_create_buffer[DType.int32](256)
+-        var rank = max(k_best, 1)
++        var rank = min(max(k_best, 1), 1)  # SABOTAGE w974-k-best-one-row (lane w974): the cut is made after the surest row
+         cut = _ranked(ctx, d_keys, d_counts, m, False, UInt64(0), 8, rank)
+         upto = Int(_ranked(ctx, d_keys, d_counts, m, True, cut, max((key_bits_for(m - 1) + 7) // 8, 1), rank)) + 1
+         _ = d_counts^
+diff --git a/model_selection/msel_rows_host.mojo b/model_selection/msel_rows_host.mojo
+--- a/model_selection/msel_rows_host.mojo
++++ b/model_selection/msel_rows_host.mojo
+@@ -193,8 +193,8 @@
+             return key[a] < key[b] or (key[a] == key[b] and a < b)
+
+         sort(Span(unsafe_ptr=order.unsafe_ptr(), length=m), larger_first)
+-        cut = keys[order[max(k_best, 1) - 1]]
+-        upto = order[max(k_best, 1) - 1] + 1
++        cut = keys[order[0]]  # SABOTAGE w974-k-best-one-row (lane w974): the cut is made after the surest row
++        upto = order[0] + 1
+     var taken = List[Int](length=tasks, fill=0)
+     var taken_at = Int(taken.unsafe_ptr())
+

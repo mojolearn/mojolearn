@@ -7,16 +7,13 @@ answer. Imports no prep-stack operation, so no family unit and not the front com
 
 COST (the single form's WHEN): an entry is asked of the unit once per entry per process (`SplitPrepEntries`, one
 acquire load afterwards, whether the caller is a route row, a function plan, a score call or a META operation); the
-Scaler direct words and the Scrublet publication are asked once per section and kept likewise (audit2-seams); an R^2
-value is one indirect call through the kept R^2 host entry (no unit request). The pointer an entry answers is kept
-in the caller's plan; every later call is the same indirect call as
-the single library's, now into the prep unit's code.
+Scaler direct words and the Scrublet publication are asked once per section and kept likewise (audit2-seams). The
+pointer an entry answers is kept in the caller's plan; every later call is the same indirect call as the single
+library's, now into the prep unit's code.
 """
 from std.atomic import Atomic, Ordering
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.native_descriptor_call import native_descriptor_call
 from core.shared_slot import SharedSlot
-from core.seam_ids_prep import PREP_METRICS_OP_R2, PREP_METRICS_OP_R2_WEIGHTED  # = MR_R2 / MR_R2_WEIGHTED (asserted in unit_prep)
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
 from core.split_unit_names import SPLIT_UNIT_PREP
 from core.seam_ids_prep import (
@@ -159,30 +156,6 @@ def seam_metrics_cluster_host() raises -> NativeDescriptorCall:
 
 def seam_metrics_cluster_device() raises -> NativeDescriptorCall:
     return _prep_entry(PREP_ENTRY_METRICS_CLUSTER_DEVICE)
-
-
-def seam_metrics_r2_value(y_addr: Int, yh_addr: Int, n: Int) raises -> Float32:
-    # audit2-seams (relayed by audit2-classical, 2026-12-09): every estimator score crossed twice (front -> metricsfn
-    # unit -> prep unit by a request-list seam). Now the R^2 host entry the prep unit answered once (SplitPrepEntries)
-    # is called directly, op MR_R2: the same body `_r2_value`, its Float32 written widened to Float64 and narrowed back
-    # here (exact: bits unchanged)
-    var value = Float64(0.0)
-    var addresses: List[Int] = [y_addr, yh_addr, Int(UnsafePointer(to=value))]
-    var ints: List[Int] = [n]
-    _ = native_descriptor_call(_prep_entry(PREP_ENTRY_METRICS_R2_HOST), PREP_METRICS_OP_R2, addresses, ints, List[Float64]())
-    var answer = value
-    return Float32(answer)
-
-
-def seam_metrics_r2_weighted_value(y_addr: Int, yh_addr: Int, w_addr: Int, n: Int) raises -> Float32:
-    # audit2-seams: as `seam_metrics_r2_value`, op MR_R2_WEIGHTED (the body `_r2_weighted_value`)
-    var value = Float64(0.0)
-    var addresses: List[Int] = [y_addr, yh_addr, w_addr, Int(UnsafePointer(to=value))]
-    var ints: List[Int] = [n]
-    _ = native_descriptor_call(_prep_entry(PREP_ENTRY_METRICS_R2_HOST), PREP_METRICS_OP_R2_WEIGHTED, addresses, ints,
-                               List[Float64]())
-    var answer = value
-    return Float32(answer)
 
 
 def seam_scaler_native_host() raises -> NativeDescriptorCall:

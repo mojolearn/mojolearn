@@ -658,7 +658,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `MultiOutputClassifier` or a `ClassifierChain` reads the label -1 as "no label"**, as on its own and in scikit-learn. It
   was handed -1 as one more class and could predict it. A `SelfTrainingClassifier` inside a `CalibratedClassifierCV` too,
   and each output of a `MultiOutputClassifier` or a `ClassifierChain` over a search or a calibration of one, whichever
-  labels it holds beside -1.
+  labels it holds beside -1; a search over such a `MultiOutputClassifier` or `ClassifierChain`; a `CalibratedClassifierCV`
+  with `ensemble=False` over a search, or over a `Pipeline` that ends in one, there too; and a fold, of a calibration or of a
+  chain's `cv`, that holds no row of one of the labels.
+- **A search inside another search, a calibration, a stack or a chain, fitted on a fold that holds no row of one of the
+  labels**, scores by the labels themselves: a regression metric is served there (it was refused), `f1` and its kin read the
+  label 1, a `class_weight` dict its own labels, and an outer `scoring=None` asks the inner search's own scorer.
+- **A regressor's `score` is a float64 R² to its last digit**, whichever estimator composes it. Many were the float32
+  number widened, right to seven digits.
 - A `ClassifierChain` with `cv` and `chain_method='predict_proba'` takes an output of two labels and -1.
 - `score` of a `MultiOutputClassifier`, a `MultiOutputRegressor` and a `ClassifierChain`, and AdaBoost's `staged_score`, are
   the library's one accuracy and R², so the last stage of `staged_score` is `score`'s own number; weights that sum to 0

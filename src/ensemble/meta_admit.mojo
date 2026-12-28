@@ -160,8 +160,15 @@ from core.meta_words import (
     META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER, META_ADA_REGRESSOR,
 )
 # lane w969: the price of the nested fits (`_nested_price`)
-from core.member_fit_work import MemberNestedWork
-from core.meta_words import META_CALIBRATED, META_STACK_CLASSIFIER, META_STACK_REGRESSOR
+from core.member_fit_work import (
+    MemberNestedWork, MEMBER_CLONES_NONE, MEMBER_CLONES_CLASSES, MEMBER_CLONES_PAIRS, MEMBER_CLONES_CODES,
+    MEMBER_CLONES_OUTPUTS,
+)
+from core.meta_words import (
+    META_CALIBRATED, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_OVR, META_OVO, META_ECOC, META_MULTI_REGRESSOR,
+    META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR,
+)
+from ensemble.meta_more_run import ECOC_CODE_SIZE, CHAIN_CV
 from ensemble.ensemble_member import META_ADA_COUNT, META_BAG_COUNT
 from core.meta_words import (
     MetaNested, MetaAdmitFit, meta_admit_handle, META_ITERIMP, META_PARAM_COUNT, META_SEARCH_CLASSIFIER,
@@ -856,10 +863,13 @@ def _nested_price(kind: Int, form: Int, words: List[Float64], cuts: Int, nested:
     """What one fit and one answer of a META cost in its nested estimators (core/member_fit_work.mojo `MemberNestedWork`):
     how often each is fitted is the kind's own words (n_estimators, the `cuts` of its cross-validation; a stack's bases once
     more on every row, its final estimator, the last, once), and one used as it was fitted is fitted at no fit. The kinds that
-    clone their estimator a class or an output are counted once: how many there are is not known here. Once per admission;
-    it decides how many members a split runs at once, never an answer."""
+    clone their estimator a class or an output are priced for one, and say which of the two it is (MEMBER_CLONES_*): the fit
+    knows how many there are and multiplies. Once per admission; it decides how many members a split runs at once, never an
+    answer."""
     var fits = 1
     var asked = 1
+    var rule = MEMBER_CLONES_NONE
+    var size = 1.0  # a code book's columns a class
     var stack = kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR
     if kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR:
         fits = Int(words[META_BAG_COUNT]) if len(words) > META_BAG_COUNT else 1
@@ -874,7 +884,22 @@ def _nested_price(kind: Int, form: Int, words: List[Float64], cuts: Int, nested:
         asked = cuts
     elif kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
         fits = cuts
+    elif kind == META_OVR:
+        rule = MEMBER_CLONES_CLASSES
+    elif kind == META_OVO:
+        rule = MEMBER_CLONES_PAIRS
+    elif kind == META_ECOC:
+        rule = MEMBER_CLONES_CODES
+        if len(words) > ECOC_CODE_SIZE and words[ECOC_CODE_SIZE] > 0.0:
+            size = words[ECOC_CODE_SIZE]
+    elif kind == META_MULTI_CLASSIFIER or kind == META_MULTI_REGRESSOR:
+        rule = MEMBER_CLONES_OUTPUTS
+    elif kind == META_CHAIN_CLASSIFIER or kind == META_CHAIN_REGRESSOR:
+        rule = MEMBER_CLONES_OUTPUTS
+        if len(words) > CHAIN_CV and words[CHAIN_CV] != 0.0:
+            fits = cuts + 1  # (the folds of an output's column for the later ones)
     var price = MemberNestedWork()
+    price.rule = rule
     var count = len(nested)
     for u in range(count):  # small-loop(the nested estimators, once per construction)
         var times = max(fits, 1)
@@ -883,6 +908,9 @@ def _nested_price(kind: Int, form: Int, words: List[Float64], cuts: Int, nested:
         elif stack and u == count - 1:
             times = 1
         price.add(nested[u].plan.family, nested[u].plan.params, times, max(asked, 1))
+    if size != 1.0:
+        price.fits *= SIMD[DType.float64, 4](size)
+        price.answers *= SIMD[DType.float64, 2](size)
     return price^
 
 
@@ -894,7 +922,7 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
     and masks minted once into the plan store with the kind's settings `words`, a vote's `weights`, a stack's
     `stack_kinds` and a user's folds (core/ensemble_member.mojo `meta_plan_mint_with`), the clones of nested METAs
     adopted by the new entry (cleared from `nested`), and the NEW words [kind, handle, flag, folds, cap,
-    serving] and the six of the nested fits' price (`_nested_price`); `plan.member.capabilities` the family's union.
+    serving] and the seven of the nested fits' price (`_nested_price`); `plan.member.capabilities` the family's union.
     On a raise every clone and the entry are released. The caller releases the plan with `meta_admit_release`. Once per META construction."""
     var plan = meta_route(MEMBER_FAMILY_ENSEMBLE, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
     var plans = List[MemberPlan](capacity=len(nested))
@@ -1116,11 +1144,11 @@ def meta_admit_folds(record: MemberSchemaRecord, mut fold_train: List[List[Int32
     var test_at = 0
     for f in range(len(record.fold_test_ends)):  # small-loop(the given folds, once per fit)
         var tr = List[Int32](capacity=record.fold_train_ends[f] - train_at)
-        for i in range(train_at, record.fold_train_ends[f]):  # driver-loop: over one fold's train rows (once per fit)
+        for i in range(train_at, record.fold_train_ends[f]):  # native input marshaling: one fold's row numbers
             var word = Int(record.fold_train[i])
             tr.append(Int32(word) if word <= 2147483647 else Int32(-1))
         var te = List[Int32](capacity=record.fold_test_ends[f] - test_at)
-        for i in range(test_at, record.fold_test_ends[f]):  # driver-loop: over one fold's test rows (once per fit)
+        for i in range(test_at, record.fold_test_ends[f]):  # native input marshaling: one fold's row numbers
             var word = Int(record.fold_test[i])
             te.append(Int32(word) if word <= 2147483647 else Int32(-1))
         train_at = record.fold_train_ends[f]

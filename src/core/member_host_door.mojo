@@ -232,7 +232,7 @@ from core.member_schema_state import MEMBER_FORGET_AFTER_PARAMS, MEMBER_FORGET_A
 # lane split-seams-a: a composed score's metric through core/seam_metrics.mojo (inlined direct calls in the single
 # library; the metricsfn unit in a split build): once per score call
 from core.seam_metrics import (
-    seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2, seam_score_r2_weighted,
+    seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2_weighted,
 )
 from core.reg_check_weights import reg_check_weights  # lane untangle-front: moved unchanged out of metrics/
 from core.member_labels import (
@@ -4397,7 +4397,7 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         _ = len(predicted)
         _ = len(w_held)
     else:
-        # the composed R^2 reads float32 targets beside the float32 prediction (member_score_r2 below), so y is cast
+        # the composed R^2 reads float32 targets (member_score_r2_weighted below), so y is cast
         # for EVERY state here (lane AUDIT-W2-CORE: W2-CORE skipped the cast for a y-AS-GIVEN state, whose float64 y the
         # metric would then read as float32 words); the member never reads this y
         # lane core-labels-out (NOT_IN_CORE row 4): a regressor's integer y is targets, cast here (`ints`), as every
@@ -4409,9 +4409,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             raise Error("ValueError: mojolearn core: " + est + ".score takes y as dense rows")
         if record.score == SCHEMA_SCORE_R2 and targets != 1 and member_host_shape(
                 plan, call.state, mask, record.kind, record.fitted_shape)[1] != targets:
-            # SVR / SVGP and a GPR fitted on one target score one (the `_r2_sums_of` program is single-output); a GPR
-            # fitted on `targets` (lane w708a) takes the R^2 table's body below, averaged over them. A one-target score
-            # pays one compare
+            # SVR / SVGP and a GPR fitted on one target score one; a GPR fitted on `targets` (lane w708a) is averaged over
+            # them. A one-target score pays one compare
             raise Error("ValueError: mojolearn core: " + est + ".score takes y as one target, got " + String(targets)
                 + " columns")
         # a NaN or infinite target is refused, never scored to a NaN R^2: the tree doors' words
@@ -4421,19 +4420,14 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
                                                   y.rows * targets):
             raise Error("mojolearn metrics: y_true contains NaN or infinity; remove or replace the non-finite "
                 + "values first")
-        var predicted = List[Float32](unsafe_uninit_length=rows * targets)
         # a member whose predict writes float64 (VotingRegressor, BaggingRegressor, a MultiOutputRegressor over a float64
         # base, a StackingRegressor whose final estimator writes float64) refuses a float32 dst: it writes its own
-        # float64, rounded here once to float32 as the Python door's `admit_f32` of the prediction rounds it
-        # (bindings/trees_public_meta_door.mojo `_regressor_score`). One OUTPUTS question per score call (audit-p3-e1a
-        # SHARED NEED 2 = audit-p3-e0b D); a float32 member then predicts as before
+        # float64, which the metric reads as it is (lane w974: it was rounded to float32 first). One OUTPUTS question per
+        # score call (audit-p3-e1a SHARED NEED 2 = audit-p3-e0b D); a float32 member then predicts as before
         var native = _member_said(plan, call.state, MEMBER_OP_PREDICT, call.x.cols, targets)
-        var wide = List[Float64]()
-        if native == MEMBER_F64:
-            wide = List[Float64](unsafe_uninit_length=rows * targets)
-            predict.dst = MemberMatrix(Int(wide.unsafe_ptr()), rows, targets, MEMBER_F64)
-        else:
-            predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, targets, MEMBER_F32)
+        var wide = native == MEMBER_F64
+        var predicted = List[Float64](unsafe_uninit_length=rows * targets if wide else (rows * targets + 1) // 2)
+        predict.dst = MemberMatrix(Int(predicted.unsafe_ptr()), rows, targets, MEMBER_F64 if wide else MEMBER_F32)
         try:
             _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
             if member_host_sparse_retry(predict, sp_held, plan.family):
@@ -4442,24 +4436,10 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             if deferred:
                 member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
             raise error^
-        if native == MEMBER_F64:
-            member_convert(Int(wide.unsafe_ptr()), MEMBER_F64, targets, Int(predicted.unsafe_ptr()), MEMBER_F32,
-                           rows, targets, False)
-        _ = len(wide)  # read through the predict and the rounding above
-        # a NaN or infinite PREDICTION is refused too, never scored to a NaN R^2 (scikit-learn's r2_score checks
-        # y_pred; the deleted SVR door's `svc_r2_check`, old bindings/svc_common_run.mojo:14-23, lane
-        # deleted-doors-audit). One parallel scan of the rows x targets predictions per score call, after the predict
-        if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(
-                predicted.unsafe_ptr())), rows * targets):
-            # the deleted door's words (audit deleted-doors-audit; scikit-learn's r2_score refuses too, ValueError)
-            raise Error("ValueError: mojolearn score: y_pred contains NaN or infinity")
         weights = _score_weights(call, rows, "r2_score", w_held)
-        # the door's own program for the class (core/member_score.mojo module note): bits equal on the column; with
-        # sample_weight the R^2 table's weighted body (scikit-learn's r2_score(sample_weight=...))
-        if record.score == SCHEMA_SCORE_R2 and weights == 0 and targets == 1:
-            call.value = seam_score_r2(y.data, Int(predicted.unsafe_ptr()), rows)
-        else:
-            call.value = seam_score_r2_weighted(y.data, Int(predicted.unsafe_ptr()), rows, targets, weights)
+        # the one R^2 body (metricsfn/member_score.mojo); it refuses a NaN or infinite prediction itself, as
+        # scikit-learn's r2_score does, by its sums (no scan of the predictions here)
+        call.value = seam_score_r2_weighted(y.data, Int(predicted.unsafe_ptr()), rows, targets, weights, wide)
         _ = len(predicted)
     _ = sp_held.form  # its CSR, dense copy and record are read through the predict's views (lane sparse)
     _ = len(x_held)  # read through the views above: keep them alive past the metric

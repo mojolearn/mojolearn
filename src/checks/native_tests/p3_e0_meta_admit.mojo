@@ -27,8 +27,8 @@ answers fitted directly), with the glue entry the route row names:
    leaf is no regressor member; THE TARGET-FREE rule does not take a classifier leaf for a regressor; audit
    p3-e0-audit: the class type decides before the kind's bit, so a transformer class whose kind reads class codes is
    served by neither, and a target-free leaf serves a classifier's fit-only admission only);
-6. THE NESTED PRICE: the six words behind the plan's own, by hand, of a stack over a logistic model and of a
-   FrozenEstimator (fault arm: ensemble/sabotage/w969a_price_final_folds.patch).
+6. THE NESTED PRICE: the seven words behind the plan's own, by hand, of a stack over a logistic model, of a
+   FrozenEstimator and of a OneVsRest (fault arm: ensemble/sabotage/w969a_price_final_folds.patch).
 
 FAIL-PROOF EDITS (each must make a case fail): return `xt_ref(...)` unconditionally in core/ensemble_member.mojo
 `_glue_of` (cases 3, 4: the table is not published); drop `meta_plan_adopt(handle, owned)` in core/meta_admit.mojo
@@ -52,7 +52,7 @@ from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_SEARCH, MEMBER_FAMILY_SELECT, MEMBER_FAMILY_NEIGHBORS,
 )
 from core.member_fit_work import member_fit_work
-from core.meta_words import META_FROZEN, META_PARAM_COUNT, META_STACK_CLASSIFIER
+from core.meta_words import META_FROZEN, META_OVR, META_PARAM_COUNT, META_STACK_CLASSIFIER
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from ensemble.member_route_rows_meta import meta_route
 from model_selection.msel_route_entries import meta_route_entries, meta_route_glue  # audit untangle2-meta: moved there
@@ -401,6 +401,16 @@ def check_nested_price() raises:
     require(frozen.params[6] == 0.0 and frozen.params[10] == 12288.0, "a frozen estimator's words")
     require(member_fit_work(MEMBER_FAMILY_ENSEMBLE, frozen.params, 100000, 50) == 1, "a frozen estimator's fit")
     meta_admit_release(frozen)
+    # a OneVsRest: priced for one clone, which a fit of five classes makes five times (the stack above makes none a class)
+    require(plan.params[12] == 0.0, "a stack's word of what it clones for")
+    var binary = List[MetaNested]()
+    binary.append(_priced_leaf())
+    var rest = meta_admit_plan(META_OVR, 0.0, 0, 0, False, binary, List[Float64](), List[Int](), List[Float64](),
+                               List[List[Int32]](), List[List[Int32]]())
+    require(rest.params[6] == 6144000.0 and rest.params[12] == 2.0, "a OneVsRest's words")
+    var five = member_fit_work(MEMBER_FAMILY_ENSEMBLE, rest.params, 256, 4, 0, 5)
+    require(abs(five - 30720000) < 30720, "five classes: " + String(five))
+    meta_admit_release(rest)
 
 
 def test_p3_e0_meta_admit() raises:

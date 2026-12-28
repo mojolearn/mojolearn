@@ -85,6 +85,8 @@ fit-time admission made the fit's state; `meta_state_kept_units` / `meta_state_b
 core/meta_admit_search.mojo `meta_search_fitted_words`; msel_fn_entry's helpers through their `msel_fn_*` names).
 """
 from std.memory import unsafe_memcpy
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
@@ -409,13 +411,9 @@ def _explicit_units(handle: Int, train: List[List[Int64]], test: List[List[Int64
         if nf == 0:
             return
         for u in range(units):  # driver-loop: over the units (their rows, once per call)
-            ref tr = train[u]
-            for i in range(len(tr)):  # driver-loop: over one unit's train rows
-                record.fold_train.append(tr[i])
+            record.fold_train.extend(train[u].copy())
             record.fold_train_ends.append(len(record.fold_train))
-            ref te = test[u % nf]
-            for i in range(len(te)):  # driver-loop: over one unit's test rows
-                record.fold_test.append(te[i])
+            record.fold_test.extend(test[u % nf].copy())
             record.fold_test_ends.append(len(record.fold_test))
     except:
         pass  # a carrier this call just made is live
@@ -607,11 +605,11 @@ def _scores(handle: Int, tool: Bool, rows: Bool) raises -> _Scores:
             var nte = Int(w[at + 1])
             at += 2
             var tr = List[Int64](capacity=ntr)
-            for i in range(ntr):  # driver-loop: over one fold's train rows
+            for i in range(ntr):  # native output marshaling: one fold's row numbers out of the float64 words
                 tr.append(Int64(Int(w[at + i])))
             at += ntr
             var te = List[Int64](capacity=nte)
-            for i in range(nte):  # driver-loop: over one fold's test rows
+            for i in range(nte):  # native output marshaling: one fold's row numbers out of the float64 words
                 te.append(Int64(Int(w[at + i])))
             at += nte
             out.fold_train.append(tr^)
@@ -735,11 +733,9 @@ def _cross_validate(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             var te = List[Int64]()
             var te_ends = List[Int64]()
             for fo in range(len(s.fold_test)):  # driver-loop: over the folds (their rows end to end)
-                for i in range(len(s.fold_train[fo])):  # driver-loop: over one fold's train rows
-                    tr.append(s.fold_train[fo][i])
+                tr.extend(s.fold_train[fo].copy())
                 tr_ends.append(Int64(len(tr)))
-                for i in range(len(s.fold_test[fo])):  # driver-loop: over one fold's test rows
-                    te.append(s.fold_test[fo][i])
+                te.extend(s.fold_test[fo].copy())
                 te_ends.append(Int64(len(te)))
             fields.append(_i64_field(String("indices_train"), tr))
             fields.append(_i64_field(String("indices_train_ends"), tr_ends))
@@ -1372,9 +1368,18 @@ def _gather_rows(src: Int, rows: List[Int64], width: Int, item: Int) -> List[UIn
     var out = List[UInt8](length=max(len(rows) * width * item, 1), fill=UInt8(0))
     var dst = Int(out.unsafe_ptr())
     var row_bytes = width * item
-    for i in range(len(rows)):  # driver-loop: over one fold's rows (the fold's gather)
-        unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + i * row_bytes),
-                      src=_U8P(unsafe_from_address=src + Int(rows[i]) * row_bytes), count=row_bytes)
+    var count = len(rows)
+    var rows_at = Int(rows.unsafe_ptr())
+    var tasks = max(host_predict_task_count_work(count, count * width), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _part(t: Int) {imm src, imm dst, imm rows_at, imm row_bytes, imm count, imm chunk}:
+        var picks = _I64P(unsafe_from_address=rows_at)
+        for i in range(t * chunk, min((t + 1) * chunk, count)):  # native input marshaling: one host task's rows
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + i * row_bytes),
+                          src=_U8P(unsafe_from_address=src + Int(picks[i]) * row_bytes), count=row_bytes)
+
+    host_parallelize(_part, tasks)
     return out^
 
 

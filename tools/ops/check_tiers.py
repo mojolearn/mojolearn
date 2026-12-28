@@ -839,7 +839,7 @@ def unit_reach(m: dict, units, closures: dict | None, class_reach: dict | None =
     only runs it.
     AUDIT w80a-tools (2026-12-14): the lane took the front's STACK units only. A function-only unit is classless too:
     the front's member door scores every estimator through metricsfn (src/core/member_host_door.mojo:4010
-    `seam_score_accuracy`, :4072 `seam_score_r2`; capi/split/front/core/seam_metrics.mojo calls SPLIT_UNIT_METRICSFN),
+    `seam_score_accuracy`, :4072 `seam_score_r2_weighted`; capi/split/front/core/seam_metrics.mojo calls SPLIT_UNIT_METRICSFN),
     and the verify lanes call `score` (their packed rows, python_capi/mojolearn_capi/models/verify_table_linear.rows since
     lane w591), so a metricsfn edit kept every score
     lane's row. And a unit with no closure took the stack units only, though its seams may call any unit. The front's

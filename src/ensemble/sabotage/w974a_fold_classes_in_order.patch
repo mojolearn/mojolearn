@@ -1,0 +1,12 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -5760,7 +5760,7 @@
+             var c = Int(held[f][i]) if lacking else i
+             if c == none and not coded:
+                 continue  # (its rows have the code -1)
+-            places.append(Int32(slot[].held_told[2 + c] if outer else c))
++            places.append(Int32(len(places)))  # SABOTAGE w974a-fold-classes-in-order (audit w974a): the classes a fold holds are told as the first of y's
+         meta_held_tell(run.plans[f], whole, -1 if coded else mark, places)
+
+

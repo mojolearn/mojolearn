@@ -16,7 +16,10 @@ label encoder makes -1 a class there.
 Where the meta-estimator reads -1 as a class beside that: a search's folds and scores (msel_search_run.mojo
 `MselSearchPlan.semi`), a Pipeline's other steps that read y (ensemble_member.mojo `_pipe_step_codes`), a calibration's
 classes (`_cal_semi_codes`), a chain's columns (`_chain_semi`): those keep y's own classes and take the mark back from its
-place among them. The words of the labels alone are core/meta_words.mojo's, which the member reads too.
+place among them. A fold may lack one of those classes, or hold no -1, and each output of a multi-output y has its own: so a
+search or a calibration below another meta-estimator is told where -1 stands among the classes of the rows it is fitted on
+by the one that fits it, with that fit (core/meta_words.mojo `meta_kept_tell`), over what an admission told its plan. The
+words of the labels alone are core/meta_words.mojo's, which the member reads too.
 
 SECOND BINARY: no state. Cost: for a fit whose estimator is no such one, the compares of `meta_plan_semi`; for the others
 one pass over the rows' codes, over the host's cores, beside the encode that made them.
@@ -26,10 +29,10 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.member_abi import MemberPlan
 from core.meta_words import (
     MetaAdmitFit, meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places,
-    meta_semi_binary_refusal, meta_semi_calibrated_refusal, meta_semi_apart,
+    meta_semi_binary_refusal,
 )
 from ensemble.ensemble_member import (
-    meta_plan_semi, meta_plan_search_kept, SEMI_NONE, SEMI_ENDS, SEMI_CALIBRATED,
+    meta_plan_semi, meta_plan_search_kept, SEMI_NONE, SEMI_ENDS, SEMI_CALIBRATED, kept_form, KEPT_NONE,
 )
 
 
@@ -65,20 +68,33 @@ def meta_unlabel(mut fit: MetaAdmitFit, j: Int) -> Bool:
     return True
 
 
-def meta_semi_admit(plan: MemberPlan, mut fit: MetaAdmitFit, owner: String) raises -> Int:
+def meta_semi_admit(plan: MemberPlan, mut fit: MetaAdmitFit, mut kepts: List[List[Int]]) raises -> Int:
     """THE ONE ADMISSION of the module note, for a meta-estimator whose nested estimator (`plan`, as this fit reads it) is
     handed y as given: `fit`'s labels, encoded with -1 among them, are written without it when that estimator reads -1 as
-    no label. A calibration in between answers all of y's classes and hands the mark on itself, so its entry is told where
-    it is and `fit` stays. Answers what `plan` ends in (SEMI_*). Once per fit: a compare for a leaf, a locked read a
-    meta-estimator below."""
+    no label. A calibration in between answers all of y's classes and hands the mark on itself, so `fit` stays and the
+    calibration's entry is told where -1 is among the one output's classes. For several outputs, each with its own, the
+    caller's fit says it to each output's estimator that asks (`kepts`, one list an output, for its state's
+    `meta_state_kepts`; none when no output holds -1 or nothing asks). Answers what `plan` ends in (SEMI_*). Once per fit:
+    a compare for a leaf, a locked read a meta-estimator below."""
     var holder = 0
     var semi = meta_plan_semi(plan, holder)
-    if semi == SEMI_NONE or len(fit.labels) == 0:
+    if semi == SEMI_NONE:
         return semi
     if semi == SEMI_CALIBRATED:
-        if meta_semi_apart(fit.labels):
-            raise Error(meta_semi_calibrated_refusal(owner))
-        meta_plan_search_kept(holder, meta_unlabelled_kept(fit.labels[0]))
+        # (none for a fit on class codes and for several outputs: an earlier fit's words go)
+        var one = List[Int]()
+        if len(fit.labels) == 1:
+            one = meta_unlabelled_kept(fit.labels[0])
+        meta_plan_search_kept(holder, one)
+    var marked = False
+    for j in range(len(fit.labels) if len(fit.labels) > 1 else 0):  # small-loop(the outputs of y)
+        marked = marked or meta_unlabelled_class(fit.labels[j]) >= 0
+    if marked and kept_form(plan) != KEPT_NONE:
+        for j in range(len(fit.labels)):  # small-loop(the outputs of y)
+            kepts.append(meta_unlabelled_kept(fit.labels[j]))
+            if len(kepts[j]) == 0:
+                kepts[j].append(0)
+    if semi == SEMI_CALIBRATED:
         return semi
     for j in range(len(fit.labels)):  # small-loop(the outputs of y)
         if semi == SEMI_ENDS:

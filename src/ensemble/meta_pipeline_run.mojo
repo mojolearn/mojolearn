@@ -80,9 +80,8 @@ from core.member_device_io import (
     MemberHandoff, member_device_x, member_device_dst, member_handoffs_free, member_word_view,
 )
 from core.host_parallel import host_parallelize
-from core.member_families import MEMBER_FAMILY_GP, MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_XNEIGHBORS
 from core.native_unit_os_threads_run import native_unit_cores
-from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2, seam_score_r2_weighted
+from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2_weighted
 
 comptime PIPE_STEPS = 0
 comptime PIPE_HEAD = 1
@@ -495,17 +494,6 @@ def pipe_fit(nodes: PipeNodes, plans: List[MemberPlan], mut call: MemberCall, cl
 # ------------------------------------------------------------------ the calls
 
 
-@always_inline
-def _scores_r2_alone(plan: MemberPlan) -> Bool:
-    """Whether the estimator's own score of one unweighted target is the core's "r2" program (core/member_schema_types.mojo
-    SCHEMA_SCORE_R2: SVR, NuSVR, GaussianProcessRegressor, SVGP); every other composed regressor's is "r2_weighted", the
-    body of metrics.r2_score's default call. The two differ in the last float32 digit, so a Pipeline's or an RFE's score
-    is its estimator's own only by the same choice (lane w904: it took the "r2" program for every regressor). Three
-    integer compares per score call."""
-    return (plan.family == MEMBER_FAMILY_KERNEL_SVM or plan.family == MEMBER_FAMILY_GP
-            or plan.family == MEMBER_FAMILY_XNEIGHBORS)
-
-
 def meta_score_composed(plan: MemberPlan, state: Int, x: Int, n: Int, k: Int, classifier: Bool, classes: Int,
                         call: MemberCall, name: String) raises -> Float64:
     """The score of a fitted estimator whose member has no SCORE, composed from its PREDICT on the n x k float32 rows
@@ -547,8 +535,8 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
         return value
     # n x t predictions (was n x 1 whatever y's width: a multi-output final wrote past the block)
     # in the dtype the member says (lane w904a: a VotingRegressor, BaggingRegressor or StackingRegressor writes float64
-    # and refused the float32 block, so a Pipeline that ends in one had no score), rounded once to float32, as the core
-    # scores the class itself (`_score_composed`). One OUTPUTS question per score call, as there; a member that does not
+    # and refused the float32 block, so a Pipeline that ends in one had no score), as the core scores the class itself
+    # (`_score_composed`). One OUTPUTS question per score call, as there; a member that does not
     # answer it predicts float32 or refuses in its own words. A float32 member writes into `pred`: no copy
     var dtype = MEMBER_F32
     try:
@@ -560,16 +548,20 @@ def meta_score_composed(plan: MemberPlan, state: Int, x: MemberMatrix, classifie
             dtype = asked.out_dtype
     except:
         pass
-    var pred = List[Float32]()
-    member_step_block(plan, predict, MEMBER_OP_PREDICT, n, t, dtype, pred)
+    # the one R^2 body, every estimator's own score (weights 0: none), over the predictions as they were written
+    var weights = call.weights.data if weighted else 0
     var r2: Float64
-    if weighted or t > 1 or not _scores_r2_alone(plan):
-        # one body for weights, several targets and every estimator whose own score it is (ensemble/meta_ttr_run.mojo
-        # `ttr_score` reads the same; weights 0: none)
-        r2 = seam_score_r2_weighted(y.data, Int(pred.unsafe_ptr()), n, t, call.weights.data if weighted else 0)
+    if dtype == MEMBER_F64:
+        var wide = List[Float64](length=max(n * t, 1), fill=0.0)
+        predict.dst = MemberMatrix(Int(wide.unsafe_ptr()), n, t, MEMBER_F64)
+        _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
+        r2 = seam_score_r2_weighted(y.data, Int(wide.unsafe_ptr()), n, t, weights, True)
+        _ = len(wide)  # read by the metric above
     else:
-        r2 = seam_score_r2(y.data, Int(pred.unsafe_ptr()), n)
-    _ = len(pred)  # read by the metric above
+        var pred = List[Float32]()
+        member_step_block(plan, predict, MEMBER_OP_PREDICT, n, t, dtype, pred)
+        r2 = seam_score_r2_weighted(y.data, Int(pred.unsafe_ptr()), n, t, weights)
+        _ = len(pred)  # read by the metric above
     return r2
 
 
@@ -699,6 +691,8 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
             inner.y = call.y
             inner.weights = call.weights
             inner.dst = call.dst
+            if operation == MEMBER_OP_SCORE and call.classes > classes:
+                inner.classes = call.classes  # (y is among more classes than this fit's: a search as the final step reads it)
             # lane w695b: the final step's own predict_log_proba where its class has one (`meta_log_proba_own`), on the
             # host block planned above, on every column
             own_log = own_ask and meta_log_proba_own(plan, inner, call.flags)

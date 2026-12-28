@@ -27,7 +27,7 @@ MEMBER_OP_NEW parameters (Float64 words, count `META_PARAM_COUNT`):
 [2] soft voting (vote) / passthrough (stack), 1.0 or 0.0, [3] the stacking
 cv fold count (0 for a vote), [4] the worker bound (the estimator's
 `n_jobs`, 0: none), [5] META_PARAM_SERVING (a serving search plan: 1.0; else 0),
-[6] .. [11] the price of its nested fits (core/member_fit_work.mojo
+[6] .. [12] the price of its nested fits (core/member_fit_work.mojo
 `MemberNestedWork`: for a split over several members; NEW reads none of them).
 
 The plan entry holds, in member order: the nested plans (a stack's final
@@ -222,7 +222,7 @@ from core.fit_loop_clock import fit_loop_start, fit_loop_stop
 from core.seed_u64 import seed_of_word
 from core.host_parallel import host_parallelize
 from core.checked_indices import checked_indices  # w463a: the imported held class codes, once per import
-from core.member_convert import member_convert  # a hard vote's transform codes as float32 (lane care-members)
+from core.member_convert import member_convert, member_convert_columns  # a hard vote's transform codes as float32 (lane care-members)
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.ensemble_meta_run import meta_f64_zero
 from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
@@ -305,6 +305,7 @@ from core.member_plan_cw import (  # nested-meta AUDIT C / H: the per-fit tables
     member_plan_cw_dict, member_plan_cw_table, member_plan_cw_narrow,
 )
 # lane w708c: the label 1 of a nested RidgeClassifierCV's `scoring`
+from core.member_class_weight import member_cw_subset  # audit w974a: a nested search's candidates (`_fit_search_body`)
 from core.member_label_one import member_plan_label_one, member_plan_label_one_set, member_plan_label_one_narrow
 from ensemble.bag_draws import BagWeights, bag_weights, bag_rows_count, bag_draw_units, bag_counts_units
 from core.label_weights_native_api import (
@@ -463,9 +464,10 @@ from core.meta_words import meta_carrier_renews  # lane w24-audit: `meta_plan_ne
 from core.meta_words import META_PARAM_KIND_RENEW, META_PARAM_RENEW_ALONE  # lane w965a: `_unit_keeps_classes`
 from core.meta_words import (  # lane w973: the label -1 as "no label" (`_chain_semi`, `_cal_semi_codes`)
     meta_unlabelled_class, meta_labels_without, meta_unlabelled_kept, meta_unlabelled_places, meta_semi_binary_refusal,
-    meta_semi_calibrated_refusal, meta_semi_apart,
+    meta_kept_tell, meta_kept_untell, meta_told_given, meta_kept_narrow,  # lane w974: where -1 stands in one fit
+    meta_held_tell, meta_kept_place,  # audit w974a: the classes of one fit among its admission's
 )
-from model_selection.msel_search_run import msel_keeps_classes  # lane w965a: `_unit_keeps_classes`
+from model_selection.msel_search_run import msel_keeps_classes, msel_fold_classes  # `_unit_keeps_classes`, `_cal_tells`
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
 # handles' states and copies each fitted state into its unit by the one walk
 from core.member_state_entry import member_state_find
@@ -954,6 +956,9 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # Lane w971: beside `search_kept`, the place among those classes of each class of the codes this fit is handed, for a
     # fit handed codes of its caller's own classes (`meta_plan_search_from`; empty: the codes are of those classes already).
     var search_from: List[Int]
+    # Lane w974: where the label -1 stands among the classes of each output of y, for a search one of whose candidates hands
+    # y on to an estimator that asks it (`meta_plan_kepts`; empty: y holds none, or no candidate asks).
+    var kepts: List[List[Int]]
     # Lane w971: the classes a search over a frozen classifier answers, that classifier's (`meta_plan_search_from`; empty:
     # every other plan), and, per nested plan, the classes of a frozen classifier that this kind's fit and calls read by
     # their VALUE, as scikit-learn reads the labels an estimator predicts (`meta_plan_frozen_write`; no list for a plan
@@ -1066,6 +1071,7 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
         self.label_words = List[String]()
         self.search_kept = List[Int]()
         self.search_from = List[Int]()
+        self.kepts = List[List[Int]]()
         self.answers = List[MemberLabels]()
         self.frozen_read = List[List[MemberLabels]]()
         self.x_refusal = String("")
@@ -1112,7 +1118,7 @@ struct MetaPlanStore(Defaultable, Movable):
 # V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words) and
 # `sources` (THE NESTED SEARCH RENEW's search handles).
 # V9 (lane w32-meta): MetaPlanSlot gained `specs` (THE NESTED CV SPLITTER's owned splitter spec handles).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV18", 18]  # V18 (lane w971: MetaPlanSlot.search_from, answers, frozen_read); V17 (lane w941a: MetaPlanSlot.search_kept); V16 (lane w931a: MetaPlanSlot.adopts and given); V15 (2026-12-24: the plan grew with the parameter audit, lanes w845 and w848); V14 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV19", 19]  # V19 (lane w974: MetaPlanSlot.kepts); V18 (lane w971: MetaPlanSlot.search_from, answers, frozen_read); V17 (lane w941a: MetaPlanSlot.search_kept); V16 (lane w931a: MetaPlanSlot.adopts and given); V15 (2026-12-24: the plan grew with the parameter audit, lanes w845 and w848); V14 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V13 (2026-12-22: SchemaValue gained the text-column view, lane w663); V12: a struct the plan slots hold changed layout with the feature-selector and array-parameter merges (2026-12-21; check_hand_numbers hashes held structs); V11: MetaPlanSlot.seed_specs, seed_streams (2026-12-16, the seed of every nested fit); V10: MetaPlanSlot.seeded (2026-12-16, the seed of every fit of an estimator given a RandomStream); V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -1747,6 +1753,61 @@ def meta_plan_search_kept(handle: Int, kept: List[Int]) raises:
         shared_slot_unlock(lock)
 
 
+def meta_plan_kepts(handle: Int, kepts: List[List[Int]]) raises:
+    """UNPACK (THE SEARCH KIND's fit admission, model_selection/meta_admit_search.mojo `_candidates_semi`; lane w974): where
+    the label -1 stands among the classes of each output of the fit's y (core/meta_words.mojo `meta_unlabelled_kept`), copied
+    into every state NEW makes from the plan. Written only where a candidate asks it and y holds -1."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))[].kepts = kepts.copy()
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_fold_plan(handle: Int, var plan: MemberPlan, mask: Int) raises:
+    """THE FIT-TIME ADMISSION of a CalibratedClassifierCV(ensemble=False) (its entry `handle`, copied for this fit) whose
+    estimator, over a search, knows other classes than y (lane w973; ensemble/meta_admit_named.mojo `meta_calibrated_folds`):
+    scikit-learn's cross_val_predict codes y before it fits the folds' estimators, and the last one is fitted on y as given,
+    so their searches choose and score by different labels: `plan`, admitted on codes, is the plan of the folds' units,
+    beside the base plan. The entry owns it (the caller adopted it). Once per such fit."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        if len(entry[].plans) != 1 or len(entry[].masks) != 1:
+            raise Error("member ABI: a CalibratedClassifierCV member takes one plan more for its folds")
+        entry[].plans.append(plan^)
+        entry[].masks.append(mask)
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_fold_drop(handle: Int) raises:
+    """Entry `handle` (a CalibratedClassifierCV's, copied for this fit) without the folds' plan of an earlier fit
+    (`meta_plan_fold_plan`): it was admitted on that fit's labels. Once per fit of one over a search."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        while len(entry[].plans) > 1:  # small-loop(one plan at most)
+            _ = entry[].plans.pop()
+        while len(entry[].masks) > 1:  # small-loop(its mask)
+            _ = entry[].masks.pop()
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_calibrates_whole(handle: Int) raises -> Bool:
+    """Whether the CalibratedClassifierCV of plan entry `handle` is one of ensemble=False. One locked read, once per fit of
+    one over a search."""
+    var words = meta_plan_words(handle)
+    return len(words) > META_CAL_ENSEMBLE and words[META_CAL_ENSEMBLE] == 0.0
+
+
 def meta_plan_search_from(handle: Int, places: List[Int], known: List[MemberLabels]) raises:
     """UNPACK (THE SEARCH KIND's fit admission, model_selection/meta_admit_search.mojo `_frozen_labels`; lane w971): the
     place, among the classes `meta_plan_search_kept` counts, of each class of the codes the search is handed by the
@@ -1851,11 +1912,11 @@ comptime SEMI_CALIBRATED = 3
 
 
 def meta_plan_semi(plan: MemberPlan, mut holder: Int) raises -> Int:
-    """What `plan` ends in (SEMI_*), through the Pipelines (their last step), searches and threshold classifiers that hand
-    y on as given and answer what the estimator below answers; `holder`: the plan store entry of the calibration it ends
-    in. A self-training over a frozen classifier is none: that classifier's classes are compared with y's
-    (ensemble/meta_frozen_admit.mojo), -1 among them. Two compares for a leaf, a locked read a meta-estimator. Once per
-    construction and once per fit of the meta-estimators that hand y on."""
+    """What `plan` ends in (SEMI_*), through the Pipelines (their last step), searches, threshold classifiers and
+    MultiOutputClassifiers (each output) that hand y on as given and answer what the estimator below answers; `holder`: the
+    plan store entry of the calibration it ends in. A self-training over a frozen classifier is none: that classifier's
+    classes are compared with y's (ensemble/meta_frozen_admit.mojo), -1 among them. Two compares for a leaf, a locked read a
+    meta-estimator. Once per construction and once per fit of the meta-estimators that hand y on."""
     var found = SEMI_ENDS
     var at = plan.copy()
     for _ in range(16):  # small-loop(the estimators one inside another)
@@ -1873,7 +1934,7 @@ def meta_plan_semi(plan: MemberPlan, mut holder: Int) raises -> Int:
             holder = Int(at.params[1])
         elif kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD:
             found = SEMI_BINARY if found == SEMI_ENDS else found
-        elif kind != META_PIPE_CLASSIFIER and kind != META_SEARCH_CLASSIFIER:
+        elif kind != META_PIPE_CLASSIFIER and kind != META_SEARCH_CLASSIFIER and kind != META_MULTI_CLASSIFIER:
             return SEMI_NONE
         var store = _PLANS.get_or_create_ptr()
         var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
@@ -1897,6 +1958,143 @@ def _semi_unit(plan: MemberPlan) raises -> Bool:
     return meta_plan_semi(plan, holder) == SEMI_ENDS
 
 
+#: What `kept_form` says of a nested plan: its fits are not told where the label -1 stands; they are, and their codes leave
+#: -1 out; they are, and -1 is a class of their codes.
+comptime KEPT_NONE = 0
+comptime KEPT_ENDS = 1
+comptime KEPT_ALL = 2
+
+
+def kept_form(plan: MemberPlan) raises -> Int:
+    """Whether the fits of `plan` ask where the label -1 stands among the classes of their y (KEPT_*; core/meta_words.mojo
+    `meta_kept_tell`): a search or a calibration that ends in an estimator that reads it as no label, themselves or below
+    the meta-estimators that hand y on, a MultiOutputClassifier over one. Such an estimator itself is handed codes that say
+    it (a row's code is -1). Two compares for a leaf, a locked read a meta-estimator; once per fit of those that tell it."""
+    if (plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) != META_PARAM_COUNT
+            or Int(plan.params[0]) == META_SELF_TRAINING):
+        return KEPT_NONE
+    var holder = 0
+    var semi = meta_plan_semi(plan, holder)
+    if semi == SEMI_NONE:
+        return KEPT_NONE
+    return KEPT_ALL if semi == SEMI_CALIBRATED else KEPT_ENDS
+
+
+def _plan_kept(plan: MemberPlan) raises -> List[Int]:
+    """Where this fit's admission told the first search or calibration below `plan` that the label -1 stands (its entry's
+    `search_kept`); empty when it told none. A locked read a meta-estimator, once per fit of a calibration over one."""
+    var at = plan.copy()
+    for _ in range(16):  # small-loop(the estimators one inside another)
+        if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
+            break
+        var kind = Int(at.params[0])
+        if kind == META_SEARCH_CLASSIFIER or kind == META_CALIBRATED:
+            var store = _PLANS.get_or_create_ptr()
+            var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+            shared_slot_lock(lock)
+            try:
+                var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(Int(at.params[1]), store[].count))
+                if len(entry[].search_kept) > 0:
+                    return entry[].search_kept.copy()
+            finally:
+                shared_slot_unlock(lock)
+        elif kind != META_PIPE_CLASSIFIER and kind != META_FIXED_THRESHOLD and kind != META_TUNED_THRESHOLD:
+            break
+        var below = Int(at.params[1])
+        if kind == META_CALIBRATED:
+            at = _plan_first(below)
+        else:
+            at = _plan_final(below)
+    return List[Int]()
+
+
+def _kept_take(slot: _SlotPtr, call: _CallPtr) raises:
+    """WHERE THE LABEL -1 STANDS AMONG THE CLASSES OF THIS FIT, when the meta-estimator that makes it says so
+    (core/meta_words.mojo `meta_kept_tell`; lane w974), taken off the call before any other reader of its option words: over
+    what the admission, which saw the whole y, wrote for every fit of the plan (a state fitted by another meta-estimator is
+    fitted once). One flag test for every other fit."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0:
+        return
+    var given = List[List[Int]]()
+    var held = List[Int]()
+    var words = meta_told_given(call[].params, call[].param_count, given, held)
+    if words == 0:
+        return
+    call[].param_count -= words
+    call[].params += 8 * words
+    if call[].param_count == 0:
+        call[].params = 0
+        call[].flags &= ~MEMBER_FIT_OPTIONS
+    var search = slot[].kind == META_SEARCH_CLASSIFIER and len(slot[].base_plans) > 0
+    var semi = ((slot[].kind == META_CALIBRATED or search) and len(slot[].base_plans) > 0
+                and _semi_unit(slot[].base_plans[0]))
+    if len(given) > 0:
+        if semi and len(given) == 1:
+            slot[].search_kept = given[0].copy() if given[0][0] != 0 else List[Int]()
+        slot[].kepts = given^
+    if len(held) < 3:
+        return
+    if search:
+        # THE CLASSES OF THIS FIT AMONG ITS ADMISSION'S (`meta_held_tell`): its folds and scorers read y by the admission's,
+        # its units by the fit's own, as over an estimator that reads -1 as no label (`_fit_search_body`). A frozen
+        # classifier below answers its own classes whatever the rows hold: nothing is told of it
+        if len(slot[].search_from) > 0 or (not semi and (len(slot[].search_kept) > 0
+                                                         or _unit_keeps_classes(slot[].base_plans[0]))):
+            return
+        slot[].search_kept = [held[0]]
+        for c in range(2, len(held)):  # small-loop(the fit's classes)
+            slot[].search_kept.append(held[c])
+    slot[].held_told = held^
+
+
+def held_form(plan: MemberPlan) raises -> Bool:
+    """Whether the fits of `plan` ask which of their admission's classes their rows hold (core/meta_words.mojo
+    `meta_held_tell`): a search of classifiers, or a Pipeline that ends in one, a calibration, a Voting, a Stacking or a
+    Bagging over one; not a search over a frozen classifier, which answers its own classes whatever the rows hold. Two
+    compares for a leaf, a locked read a meta-estimator; once per fit of those that tell it."""
+    if plan.family != MEMBER_FAMILY_ENSEMBLE:
+        return False
+    var below: List[MemberPlan] = [plan.copy()]
+    while len(below) > 0:  # small-loop(the estimators one inside another)
+        var at = below.pop()
+        if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
+            continue
+        var kind = Int(at.params[0])
+        if kind == META_SEARCH_CLASSIFIER:
+            if not _unit_keeps_classes(at):
+                return True
+        elif kind == META_PIPE_CLASSIFIER:
+            below.append(_plan_final(Int(at.params[1])))
+        elif kind == META_CALIBRATED:
+            below.append(_plan_first(Int(at.params[1])))
+        elif _hands_own_codes(kind):
+            var parts = meta_plan_parts(Int(at.params[1]))
+            for u in range(len(parts.plans)):  # small-loop(its nested estimators)
+                if parts.owns(u):
+                    below.append(parts.plans[u].copy())
+    return False
+
+
+def _scored_below(plan: MemberPlan) raises -> Bool:
+    """Whether the `score` of an estimator fitted on `plan` is a search's named scorer: a search with a `scoring`, itself, or
+    at the end of the searches without one and the Pipelines around it, which hand `score` on. A compare for a leaf, a locked
+    read a meta-estimator, once per fit of a search over it."""
+    var at = plan.copy()
+    for _ in range(16):  # small-loop(the estimators one inside another)
+        if at.family != MEMBER_FAMILY_ENSEMBLE or len(at.params) != META_PARAM_COUNT or Int(at.params[1]) == 0:
+            return False
+        var kind = Int(at.params[0])
+        if kind == META_SEARCH_CLASSIFIER:
+            if _words_scored(_plan_words(Int(at.params[1]))):
+                return True
+            at = _plan_first(Int(at.params[1]))
+        elif kind == META_PIPE_CLASSIFIER:
+            at = _plan_final(Int(at.params[1]))
+        else:
+            return False
+    return False
+
+
 def meta_state_first_plan(state: Int) raises -> MemberPlan:
     """The first base estimator's plan of a unit kind's `state` (a blank plan for a state whose construction was refused).
     One copy, once per fit of the kinds whose admission reads it."""
@@ -1904,6 +2102,13 @@ def meta_state_first_plan(state: Int) raises -> MemberPlan:
     if len(slot[].base_plans) == 0:
         return MemberPlan()
     return slot[].base_plans[0].copy()
+
+
+def meta_state_kepts(state: Int, kepts: List[List[Int]]) raises:
+    """Where the label -1 stands in each output of this fit's y (ensemble/meta_unlabelled.mojo `meta_semi_admit`; none: an
+    earlier fit's go), which the fit of a MultiOutputClassifier, or of a Pipeline that ends in one, says to each output's
+    estimator. Once per fit of one over an estimator that reads -1 as no label."""
+    _SlotPtr(unsafe_from_address=_held(state))[].kepts = kepts.copy()
 
 
 def meta_state_base_count(state: Int) raises -> Int:
@@ -2945,6 +3150,10 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # admission (`meta_state_frozen_take`). Read by fits only: what a fitted state's calls read is `fitted_labels`,
     # `unit_held` and the fitted words.
     var search_from: List[Int]
+    # Lane w974: `MetaPlanSlot.kepts`, or what the fit that made this one said of its own rows (`_kept_take`); `held_told`
+    # which of the admission's classes those rows hold (core/meta_words.mojo `meta_told_given`; empty: not said, every one).
+    var kepts: List[List[Int]]
+    var held_told: List[Int]
     var frozen_read: List[List[MemberLabels]]
     # Lane gs-fix-3: the search's words for a non-finite X (empty: none).
     var x_refusal: String
@@ -3160,6 +3369,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.label_words = List[String]()
         self.search_kept = List[Int]()
         self.search_from = List[Int]()
+        self.kepts = List[List[Int]]()
+        self.held_told = List[Int]()
         self.frozen_read = List[List[MemberLabels]]()
         self.x_refusal = String("")
         self.other = MselOtherTier()
@@ -3244,7 +3455,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV33", 33, "meta", _CHUNK, _INDEX_SPAN]  # V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV34", 34, "meta", _CHUNK, _INDEX_SPAN]  # V34 (lane w974: EnsembleMemberSlot.kepts); V33 (lane w971: EnsembleMemberSlot.search_from, frozen_read, more_bytes); V32 (lane w941a: EnsembleMemberSlot.search_kept); V31 (lane w931a: EnsembleMemberSlot.fitted_counts, prefit_clone_words, prefit_lent, adopts); V30 (lane w931: EnsembleMemberSlot.more_prefit a list, prefit_plans, prefit_labels, fitted_labels, prefit_label_words, prefit_words, prefit_refusal); V29 (lane w887: EnsembleMemberSlot.pipe_nodes, a Pipeline's resolved steps); V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -3708,6 +3919,7 @@ def _new(call: _CallPtr) raises:
         slot[].label_words = entry[].label_words.copy()
         slot[].search_kept = entry[].search_kept.copy()
         slot[].search_from = entry[].search_from.copy()  # (empty lists for every plan over no frozen classifier)
+        slot[].kepts = entry[].kepts.copy()  # (empty for every plan but a search's over a y that holds the label -1)
         slot[].frozen_read = entry[].frozen_read.copy()
         slot[].x_refusal = entry[].x_refusal.copy()
         slot[].other = entry[].other.copy()
@@ -3833,6 +4045,8 @@ def _new(call: _CallPtr) raises:
                 # output when a class_weight dict or a nested meta-estimator reads that output's own labels (as
                 # the door's member set admitted one clone per output); `_fit_multi` checks the count.
                 plans = len(slot[].plans)
+            elif kind == META_CALIBRATED and len(slot[].plans) == 2 and slot[].words[META_CAL_ENSEMBLE] == 0.0:
+                plans = 2  # the folds' units have a plan of their own (`meta_plan_fold_plan`)
             if len(slot[].plans) != plans or len(slot[].masks) != plans or len(slot[].words) != need:
                 raise Error("member ABI: a " + _name(kind) + " member needs its one base estimator and its "
                             + String(need) + " settings words")
@@ -4160,12 +4374,32 @@ def _reads_held(plan: MemberPlan) -> Bool:
     return member_plan_cw_dict(plan) or member_plan_label_one(plan)
 
 
+def _hands_own_codes(kind: Int) -> Bool:
+    """A Voting, a Stacking and a Bagging of classifiers fit their estimators on the codes 0, 1, .. of the classes their own
+    rows hold, as scikit-learn's label encoders number them, whichever of the admission's classes those are."""
+    return kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_BAG_CLASSIFIER
+
+
+def _first_codes(count: Int) -> List[Int32]:
+    """0, 1, .. count - 1."""
+    var codes = List[Int32](capacity=max(count, 0))
+    for c in range(count):  # small-loop(the classes)
+        codes.append(Int32(c))
+    return codes^
+
+
 def _add_plan(slot: _SlotPtr, mut run: MemberSetRun, u: Int, var plan: MemberPlan, target: Int, weights: Int,
               draw: Int, count: Int, column_draw: Int, column_count: Int) raises:
     """The tail of `_add_drawn` / `_add_held` (moved unchanged): unit `u`'s plan copy into `run`, its mask's words,
     and the given y. THE SEED OF EVERY NESTED FIT: the copy first takes its own seed (`_seed_unit`; raises since
     then: a stream's refusal), here, on the fit's thread, in the order the units are added."""
     _seed_unit(slot, u, plan)
+    if len(slot[].kepts) == 1 and (slot[].kind == META_FIXED_THRESHOLD or slot[].kind == META_TUNED_THRESHOLD):
+        # (lane w974) a threshold classifier hands its one estimator y as it is given it, in every fold too: a binary y
+        if kept_form(plan) != KEPT_NONE:
+            meta_kept_tell(plan, slot[].kepts)
+    if len(slot[].held_told) > 2 and _hands_own_codes(slot[].kind) and held_form(plan):
+        meta_held_tell(plan, slot[].held_told[0], -1, _first_codes(plan.classes))
     var mask = slot[].masks[u]
     run.add(plan^, target, weights, draw, count, column_draw, column_count,
             UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
@@ -5256,6 +5490,10 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                     _add_held(slot, run, u, held[f], target, weights, tr_x[f], tr_n[f])
                 else:
                     _add(slot, run, u, classes, target, weights, tr_x[f], tr_n[f])
+                if lacking and held_form(slot[].plans[u]):
+                    # audit w974a: a search's scorers read the codes of every class, which are y's labels to a stack's folds
+                    meta_held_tell(run.plans[run.count() - 1], slot[].held_told[0] if len(slot[].held_told) > 2 else k, -1,
+                                   held[f])
         try:
             if door_folds:
                 # THE PIN REFERENCES (audit L7f): each unit of every scoped member, on any image.
@@ -5444,7 +5682,7 @@ def _cal_some_classes(slot: _SlotPtr, mut plan: CalFitPlan, k: Int) raises:
     probabilities in the columns that the classifier's own labels number (`_enforce_prediction_order`), so they must be
     numbers among 0 .. k-1, and the calibrators are zipped with the columns from the first (`full_held`). A search that is
     the estimator is fitted by scikit-learn on codes for the folds and on labels at the end: the admission made it a plan
-    for each (`meta_state_fold_plan`, lane w973); one deeper down has one, taken only where the two are the same. Two small
+    for each (`meta_plan_fold_plan`, lane w973); one deeper down has one, taken only where the two are the same. Two small
     lists, once per such fit."""
     if slot[].search_kept[0] != k:
         raise Error("ValueError: mojolearn: CalibratedClassifierCV over a frozen classifier was handed " + String(k)
@@ -5463,7 +5701,7 @@ def _cal_some_classes(slot: _SlotPtr, mut plan: CalFitPlan, k: Int) raises:
                         + "classifier that knows fewer classes than y, and they are not among 0 .. " + String(k - 1)
                         + "; give ensemble=True")
         columns = _class_values(known)
-        var alike = msel_keeps_classes(slot[].base_plans[0]) or len(slot[].base_plans) > 1  # (`meta_state_fold_plan`)
+        var alike = msel_keeps_classes(slot[].base_plans[0]) or len(slot[].base_plans) > 1  # (`meta_plan_fold_plan`)
         for c in range(0 if alike else len(columns)):  # small-loop(the classes)
             if columns[c] != places[c]:
                 raise Error("ValueError: mojolearn: CalibratedClassifierCV with ensemble=False over a search over a frozen "
@@ -5496,6 +5734,60 @@ def _cal_semi_codes(slot: _SlotPtr, k: Int, places: List[Int32], codes: Int, n: 
     _codes_taken(slot, table, codes, n, own)
 
 
+def _cal_tells(slot: _SlotPtr, mut run: MemberSetRun, k: Int, codes: Int, tr_at: List[Int], tr_n: List[Int],
+               semi: Bool, ensemble: Bool) raises:
+    """WHERE THE LABEL -1 STANDS, for a calibration's units that ask it (`kept_form`: a search or another calibration that
+    ends in an estimator that reads it as no label; lane w974): scikit-learn's calibration.py fits each fold's estimator on
+    y as given, so on the classes that the fold's rows hold, -1 among them or not, and with ensemble=False on y's codes, in
+    which no label is -1, but for the last, on every row of y as given. And WHICH CLASSES a fold holds, for a search among
+    its units (`held_form`; audit w974a), whose scorers read the labels of all of them. Nothing for a leaf estimator; else
+    one pass over y's labels, which are host words here as the folds are, a host task a fold that stops when it has seen
+    every class (`msel_fold_classes`), once per such fit and before any of its units: nothing goes to a device or back."""
+    var asks = held_form(slot[].base_plans[0])
+    var kept = List[Int]()
+    if kept_form(slot[].base_plans[0]) != KEPT_NONE:
+        if len(slot[].kepts) == 1:
+            kept = slot[].kepts[0].copy()
+        elif semi:
+            kept = slot[].search_kept.copy()
+        else:
+            kept = _plan_kept(slot[].base_plans[0])
+    var used = len(tr_at)
+    var held = List[List[Int32]]()
+    var unlabelled = List[Bool]()  # (not asked: -1 is a class of these codes)
+    var narrow = ensemble and len(kept) > 0 and kept[0] != 0
+    if narrow or asks:
+        msel_fold_classes(codes, [k], tr_at, tr_n, False, held, unlabelled)
+    for f in range(used if len(kept) > 0 else 0):  # small-loop(the folds: a few words each)
+        var told: List[Int] = [0]
+        if narrow:
+            told = meta_kept_narrow(kept, held[f], False, False)
+        meta_kept_tell(run.plans[f], [told^])
+    if not ensemble and len(kept) > 0:
+        meta_kept_tell(run.plans[used], [kept^])
+    if not asks:
+        return
+    # (`outer`: this fit's own rows lack a class of its admission, whose classes the places then name)
+    var outer = len(slot[].held_told) > 2
+    var whole = slot[].held_told[0] if outer else k
+    var none = meta_kept_place(slot[].search_kept) if semi else -1  # the class of these codes that is the label -1
+    var mark = slot[].held_told[1] if outer else -1
+    if semi:
+        mark = slot[].held_told[2 + none] if outer else none
+    for f in range(used + (0 if ensemble else 1)):  # small-loop(the folds and the fit on every row: a few words each)
+        var coded = f < used and not ensemble  # (fitted on codes, in which no label is -1)
+        var lacking = f < used and len(held[f]) > 0
+        if not outer and not lacking:
+            continue
+        var places = List[Int32]()
+        for i in range(len(held[f]) if lacking else k):  # small-loop(the classes it holds)
+            var c = Int(held[f][i]) if lacking else i
+            if c == none and not coded:
+                continue  # (its rows have the code -1)
+            places.append(Int32(slot[].held_told[2 + c] if outer else c))
+        meta_held_tell(run.plans[f], whole, -1 if coded else mark, places)
+
+
 def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     """`frozen` (lane w931; chosen by `_fit_run`, so a fit of any other base compiles to the statements it had): the base
     is a FrozenEstimator: no unit is fitted, the scores are the adopted estimator's (`_cal_frozen_run`).
@@ -5524,6 +5816,8 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     var semi_places = List[Int32]()
     if semi:
         semi_places = _cal_semi_places(slot, k)
+        if k == 2 and slot[].words[META_CAL_ENSEMBLE] == 0.0:
+            raise Error(META_CAL_BINARY_MARKER_WORDS)  # (a fit another meta-estimator makes: `meta_calibrated_semi` else)
     comptime if frozen:
         if slot[].prefit_plans[0].classes != k and not some:
             raise Error("ValueError: mojolearn: CalibratedClassifierCV: the frozen estimator was fitted on "
@@ -5636,7 +5930,7 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
         if ensemble:
             _held_and_codes(Int(semi_own.unsafe_ptr()), k - 1, x_rows, tr_x, tr_n, semi_held, semi_recoded)
     if not ensemble and len(slot[].base_plans) > 1:
-        for f in range(used):  # small-loop(the folds: the search as cross_val_predict fits it, `meta_state_fold_plan`)
+        for f in range(used):  # small-loop(the folds: the search as cross_val_predict fits it, `meta_plan_fold_plan`)
             slot[].plans[f] = slot[].base_plans[1].copy()
             slot[].masks[f] = slot[].base_masks[1]
     for f in range(used):  # driver-loop: over the cv folds (admission, once each)
@@ -5653,6 +5947,9 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
         _add(slot, run, used, k - 1, Int(semi_own.unsafe_ptr()), 0, index, n if indexed else 0)
     elif not ensemble:
         _add(slot, run, used, k, draw_codes, 0, index, n if indexed else 0)
+    if not some and (semi or len(slot[].kepts) > 0 or held_form(slot[].base_plans[0])
+                     or kept_form(slot[].base_plans[0]) == KEPT_ALL):
+        _cal_tells(slot, run, k, draw_codes, tr_x, tr_n, semi, ensemble)
     var offered = _offer_scope(slot, run, call)
     # THE SCORES' METHOD (wave 4j; the door's `_cal_native` checks, moved, in its order, before any fit): the
     # base's kind-exact mask was read at its admission (`base_masks`), so nothing is minted here.
@@ -5755,6 +6052,7 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     for i in range(pairs):  # driver-loop: over the kept pairs (their states change owner)
         var u = kept[i]
         plans.append(run.plans[u].copy())
+        meta_kept_untell(plans[i])  # (that fit's own words: no later one's)
         masks.append(slot[].masks[u])
         drawn.append(u < used or indexed)  # the full unit over a fold drew the caller's index
         slot[].states[i] = run.states[u]
@@ -6688,7 +6986,8 @@ def _ada_round_outputs(slot: _SlotPtr, rows: VoteRows, classifier: Bool, dsts: L
             except:
                 flags[u] = UInt8(1)
 
-        host_parallelize(task, m, m * member_answer_work(slot[].base_plans[0].family, slot[].base_plans[0].params, n, d))
+        host_parallelize(task, m, m * member_answer_work(slot[].base_plans[0].family, slot[].base_plans[0].params, n, d,
+                                                      slot[].classes))
         for u in range(m):  # driver-loop: over the kept rounds (the first refusal, raised in its words)
             if failed[u] != UInt8(0):
                 var again = member_call_staged(slot[].plans[u], slot[].states[u])
@@ -6899,29 +7198,28 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("ValueError: sample_weight holds one float32 per row of X")
     # MemberCall is Movable only: the stages are asked on the caller's own call with its dst swapped for the stage
     # buffer and put back after (forest_member_run.mojo `_rte_transform`'s precedent); `which` names the query.
-    var codes = List[Int32](length=max(rows * m, 1), fill=Int32(0))
-    var values = List[Float32](length=max(rows * m, 1), fill=0.0)
+    var dtype = MEMBER_I32 if classifier else MEMBER_F32
+    var answers = List[Int32](length=max(rows * m, 1), fill=Int32(0))  # 4-byte words: codes or float32 predictions
     var held_dst = call[].dst
-    if classifier:
-        call[].dst = MemberMatrix(Int(codes.unsafe_ptr()), rows, m, MEMBER_I32)
-    else:
-        call[].dst = MemberMatrix(Int(values.unsafe_ptr()), rows, m, MEMBER_F32)
+    call[].dst = MemberMatrix(Int(answers.unsafe_ptr()), rows, m, dtype)
     try:
         _staged_ada(slot, call, META_QUERY_ADA_STAGED)
     finally:
         call[].dst = held_dst
-    if not call[].y.dense_host(MEMBER_I32 if classifier else MEMBER_F32):
+    if not call[].y.dense_host(dtype):
         raise Error("TypeError: an AdaBoost member's staged_score reads y as "
                     + ("int32 class codes" if classifier else "float32"))
-    # each stage's column of answers in one piece, then the library's one accuracy or R^2 body a stage (lane w973: was a
-    # score of its own here)
-    var dtype = MEMBER_I32 if classifier else MEMBER_F32
-    var stages = List[Int32](length=max(rows * m, 1), fill=Int32(0))  # 4-byte words of either type
-    member_convert(Int(codes.unsafe_ptr()) if classifier else Int(values.unsafe_ptr()), dtype, m, Int(stages.unsafe_ptr()),
-                   dtype, rows, m, True)
-    var dp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
     var weights = call[].weights.data if weighted else 0
     var truth = call[].y.data
+    if not classifier:
+        # the library's one R^2 body, every stage in one call: y's mean and total sum of squares are formed once
+        _ = seam_score_r2_weighted(truth, Int(answers.unsafe_ptr()), rows, m, weights, False, call[].dst.data)
+        _ = len(answers)
+        return
+    # each stage's column of codes in one piece, then the library's one accuracy a stage
+    var stages = List[Int32](length=max(rows * m, 1), fill=Int32(0))
+    member_convert(Int(answers.unsafe_ptr()), dtype, m, Int(stages.unsafe_ptr()), dtype, rows, m, True)
+    var dp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].dst.data)
     var classes = slot[].classes
     var stages_at = Int(stages.unsafe_ptr())
     var failed = List[UInt8](length=max(m, 1), fill=UInt8(0))
@@ -6929,13 +7227,11 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
     var failed_at = Int(failed.unsafe_ptr())
     var errors_at = Int(errors.unsafe_ptr())
 
-    def _stage(s: Int) {imm dp, imm stages_at, imm rows, imm classifier, imm weighted, imm truth, imm weights, imm classes,
-                        imm failed_at, imm errors_at}:
+    def _stage(s: Int) {imm dp, imm stages_at, imm rows, imm weighted, imm truth, imm weights, imm classes, imm failed_at,
+                        imm errors_at}:
         var at = stages_at + 4 * s * rows
         try:
-            if not classifier:
-                dp[s] = seam_score_r2_weighted(truth, at, rows, 1, weights)
-            elif weighted:
+            if weighted:
                 dp[s] = seam_score_accuracy_weighted(truth, at, rows, classes, weights)
             else:
                 dp[s] = seam_score_accuracy(truth, at, rows)
@@ -6947,8 +7243,7 @@ def _staged_score_ada(slot: _SlotPtr, call: _CallPtr) raises:
     for s in range(m):  # small-loop(the stages: the first refusal)
         if failed[s] != UInt8(0):
             raise Error(errors[s])
-    _ = len(codes)
-    _ = len(values)
+    _ = len(answers)
     _ = len(stages)
 
 
@@ -7173,6 +7468,31 @@ def _fit_search(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error(failure)
 
 
+def _labels_among(kept: List[Int], mark: Int, y: Int, n: Int, mut codes: List[Int32]):
+    """`codes[i]`: the place, among the more classes that a search's scorers read, of each of the `n` int32 class codes at
+    `y`: class c of them is `kept[1 + c]`, and any other code (a row of no label, a label this fit never saw) is `mark`. y is
+    in host memory, where the folds and the scorers read it: one pass over the host's cores before any unit or prediction,
+    once per fit or score of such a search, with no launch, upload or download."""
+    codes = List[Int32](length=max(n, 1), fill=Int32(mark))
+    var dst = Int(codes.unsafe_ptr())
+    var held = Int(kept.unsafe_ptr())
+    var k = len(kept) - 1
+    var tasks = max(host_predict_task_count_work(n, n), 1)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def recode(t: Int) {imm y, imm dst, imm held, imm k, imm n, imm chunk}:
+        var src = _I32P(unsafe_from_address=y)
+        var into = _I32P(unsafe_from_address=dst)
+        var places = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held)
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # native input marshaling: one host task's labels
+            var c = Int(src[i])
+            if c >= 0 and c < k:
+                into[i] = Int32(places[1 + c])
+
+    host_parallelize(recode, tasks)
+    _ = len(kept)  # read through its address by the tasks
+
+
 def _kept_into(slot: _SlotPtr, k: Int, mut plan: MselSearchPlan):
     """The classes of a frozen classifier of `k` classes among the more that the fit's codes and scorers are of
     (`search_kept`, lane w941a) into the RUN's `plan`; nothing for every other search: one length test, once per fit or
@@ -7205,6 +7525,8 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         y_at = Int(placed.unsafe_ptr())
         k = len(slot[].search_kept) - 1
     var semi = k > 0 and len(slot[].search_kept) > 0 and len(slot[].search_from) == 0 and _semi_unit(slot[].base_plans[0])
+    var told = k > 0 and len(slot[].held_told) > 2
+    var own = -1
     if semi:
         # lane w973: y's rows of the label -1 have the code -1, for the self-training below; the folds and the scorers read
         # -1 as the class it is among y's own (`search_kept`, ensemble/meta_unlabelled.mojo `meta_unlabelled_kept`)
@@ -7212,15 +7534,18 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("ValueError: mojolearn: a search over an estimator that reads -1 as no label was handed " + String(k)
                         + " of the " + String(len(slot[].search_kept) - 1) + " labelled classes of y: the meta-estimator "
                         + "around it fitted it on rows that lack a class")
-        var own = 0  # the place of -1: the one no labelled class has
-        for c in range(k):  # small-loop(the labelled classes, ascending)
-            if slot[].search_kept[1 + c] == own:
-                own += 1
-        var table = List[Int32](capacity=k + 1)
-        table.append(Int32(own))
-        for c in range(k):  # small-loop(the labelled classes)
-            table.append(Int32(slot[].search_kept[1 + c]))
-        _codes_placed(table, y_at, call[].x.rows, placed)
+        # the place of -1: said with this fit where its rows lack a class (-1: these are codes, in which no label is -1), else
+        # the one no labelled class has
+        own = slot[].held_told[1] if told else meta_kept_place(slot[].search_kept)
+        _labels_among(slot[].search_kept, own, y_at, call[].x.rows, placed)
+        y_at = Int(placed.unsafe_ptr())
+    elif told:
+        # audit w974a: this fit's rows lack a class that the scorers were given the label of (`_kept_take`): the folds and
+        # the scorers read y among the admission's classes, each unit and the refit by the fit's own
+        if len(slot[].search_kept) != k + 1:
+            raise Error("member ABI: a search told of " + String(len(slot[].search_kept) - 1) + " classes was handed "
+                        + String(k))
+        _labels_among(slot[].search_kept, -1, y_at, call[].x.rows, placed)
         y_at = Int(placed.unsafe_ptr())
     elif (k > 0 and len(slot[].search_kept) == 0 and _semi_unit(slot[].base_plans[0]) and call[].x.rows > 0
           and msel_rows_where_i32(_rows_entry(), y_at, call[].x.rows, -1, 0, 0) > 0):
@@ -7231,7 +7556,35 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), call[].x.data, call[].x.rows,
                               call[].x.cols, y_at, k, slot[].folds, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
-    plan.semi = semi
+    plan.semi = semi or told
+    if plan.semi:
+        plan.fit_y = call[].y.data  # (the codes this fit was handed are the ones its units read)
+        plan.mark = own
+    if told:
+        # a class_weight table and the label 1's code, given over the labelled classes of the admission, over the fit's own
+        var labelled = List[Int32](capacity=k)
+        for c in range(k):  # small-loop(the fit's classes)
+            var place = slot[].search_kept[1 + c]
+            labelled.append(Int32(place - 1 if own >= 0 and place > own else place))
+        for c in range(len(plan.plans)):  # small-loop(the candidates, once per fit of such a search)
+            member_cw_subset(plan.plans[c], labelled)
+            member_plan_label_one_narrow(plan.plans[c], labelled)
+    if k > 0:
+        for c in range(len(plan.plans)):  # small-loop(the candidates: two compares for a leaf, once per fit)
+            plan.held_tells = plan.held_tells or held_form(plan.plans[c])
+        plan.scored_below = plan.held_tells and _scored_below(plan.plans[0])
+    if classifier and len(slot[].kepts) > 0:
+        # lane w974: the candidates that ask where the label -1 stands are told it in every fold and in the refit
+        var asked = False
+        for c in range(len(plan.plans)):  # small-loop(the candidates, once per fit of such a search)
+            var form = kept_form(plan.plans[c])
+            plan.told.append(UInt8(0) if form == KEPT_NONE else UInt8(1))
+            asked = asked or form != KEPT_NONE
+            plan.told_ends = plan.told_ends or form == KEPT_ENDS
+        if asked:
+            plan.told_kept = slot[].kepts.copy()
+        else:
+            plan.told = List[UInt8]()
     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     plan.y_cols = outputs
     # THE SEQUENCES (lane w3f5-c): X's steps go on to every candidate's
@@ -7333,10 +7686,22 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
     elif slot[].split.kind != MSEL_SPEC_NONE:
         # A one-output regressor hands its targets (a stratified splitter
         # stratifies on their values, as the door's split does; lane mf-del5).
-        # (`plan.classes`: k, or with `plan.kept` the classes the codes are of, lane w941a)
-        _split_folds(slot, call[].x.rows, y_at if k > 0 else 0, plan.classes, _call_groups(call),
+        # (`plan.classes`: k, or with `plan.kept` the classes the codes are of, lane w941a; a fit whose rows lack some of
+        # those is split by the classes it holds, the label -1 among them: a splitter counts each class it is told of)
+        var split_at = y_at
+        var split_k = plan.classes
+        var split_codes = List[Int32]()
+        if told:
+            split_at = call[].y.data
+            split_k = k
+            if semi and len(slot[].kepts) == 1 and slot[].kepts[0][0] != 0:
+                _labels_among(slot[].kepts[0], meta_kept_place(slot[].kepts[0]), split_at, call[].x.rows, split_codes)
+                split_at = Int(split_codes.unsafe_ptr())
+                split_k = k + 1
+        _split_folds(slot, call[].x.rows, split_at if k > 0 else 0, split_k, _call_groups(call),
                      call[].y.data if not classifier and outputs == 1 else 0,
                      slot[].fit_given if not classifier and outputs == 1 else 0, slot[].fit_given_dtype)
+        _ = len(split_codes)  # read through its address by the split
     if len(slot[].fold_test) > 0:
         # Views of the slot's int32 sides (kept alive by the slot through the
         # RUN), checked as the door checks a split's rows.
@@ -7474,9 +7839,9 @@ def _search_tool_words(res: MselSearchResult, rows: Bool, mut w: List[Float64]):
         for f in range(len(res.fold_test)):  # driver-loop: over the folds (their rows)
             w.append(Float64(len(res.fold_train[f])))
             w.append(Float64(len(res.fold_test[f])))
-            for i in range(len(res.fold_train[f])):  # driver-loop: over the fold's train rows
+            for i in range(len(res.fold_train[f])):  # native output marshaling: the fold's row numbers as words
                 w.append(Float64(res.fold_train[f][i]))
-            for i in range(len(res.fold_test[f])):  # driver-loop: over the fold's test rows
+            for i in range(len(res.fold_test[f])):  # native output marshaling: the fold's row numbers as words
                 w.append(Float64(res.fold_test[f][i]))
 
 
@@ -7498,6 +7863,8 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     inner.dst = call[].dst
     inner.row_index = call[].row_index
     inner.column_index = call[].column_index
+    if operation == MEMBER_OP_SCORE and call[].classes > slot[].classes:
+        inner.classes = call[].classes  # (y is among more classes than this fit's: `_score_search`)
     # lane w520-s5: predict_log_proba is PREDICT_PROBA with the family query SEARCH_QUERY_LOG_PROBA: the best's
     # probabilities (asked without the query), then their natural log in place (scikit-learn's estimators answer
     # predict_log_proba as log(predict_proba) where they have no closed form; the same words on every column).
@@ -7519,10 +7886,14 @@ def _search_scored(slot: _SlotPtr) -> Bool:
     """A search fitted with a `scoring` (a named scorer, a make_scorer, a multi-metric list or dict): its `score` is
     the refit scorer over best_estimator_ (`_score_search`); scoring None: best_estimator_'s own score
     (`_forward_best`). Two word reads per score call."""
-    if len(slot[].words) <= META_SEARCH_COUNT:
+    return _words_scored(slot[].words)
+
+
+def _words_scored(words: List[Float64]) -> Bool:
+    """`_search_scored` of a search's settings words."""
+    if len(words) <= META_SEARCH_COUNT:
         return False
-    return (Int(slot[].words[META_SEARCH_COUNT]) > 0
-            or Int(slot[].words[META_SEARCH_SCORING]) != SEARCH_SCORE_MEMBER)
+    return Int(words[META_SEARCH_COUNT]) > 0 or Int(words[META_SEARCH_SCORING]) != SEARCH_SCORE_MEMBER
 
 
 def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
@@ -7547,26 +7918,15 @@ def _score_search(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a classifier search's score takes y as int32 class codes")
     var y = call[].y.data
     var codes = List[Int32]()
-    if k > 0 and len(slot[].search_kept) == k + 1:
+    # (a search around this one hands y among the classes that both searches' scorers read, and says how many: the labels this
+    # fit never saw have their own codes there; `MselSearchPlan.scored_below`)
+    var among = len(slot[].search_from) == 0 and call[].classes > k and call[].classes == (
+        slot[].search_kept[0] if len(slot[].search_kept) > 0 else -1)
+    if k > 0 and len(slot[].search_kept) == k + 1 and not among:
         # lane w941a: the scorer's words are of more classes than the frozen classifier's: y's codes, which are of the
-        # classifier's, become theirs (a label it never saw stays -1). One pass over the host's cores, once per score call
-        codes = List[Int32](length=max(n, 1), fill=Int32(-1))
-        var dst = Int(codes.unsafe_ptr())
-        var held = Int(slot[].search_kept.unsafe_ptr())
-        var tasks = max(host_predict_task_count_work(n, n), 1)
-        var chunk = host_predict_chunk(n, tasks)
-
-        def recode(t: Int) {imm y, imm dst, imm held, imm k, imm n, imm chunk}:
-            var src = _I32P(unsafe_from_address=y)
-            var into = _I32P(unsafe_from_address=dst)
-            var places = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=held)
-            for i in range(t * chunk, min((t + 1) * chunk, n)):
-                var c = Int(src[i])
-                if c >= 0 and c < k:
-                    into[i] = Int32(places[1 + c])
-
-        host_parallelize(recode, tasks)
-        y = dst
+        # classifier's, become theirs (a label it never saw stays -1)
+        _labels_among(slot[].search_kept, -1, y, n, codes)
+        y = Int(codes.unsafe_ptr())
     call[].value = _search_state_score(slot, slot[].plans[0], slot[].masks[0], slot[].states[0], call[].x.data, n,
                                        call[].x.cols, call[].x.steps, y, k, outputs)
     _ = len(codes)  # read through its address by the score above
@@ -7892,8 +8252,12 @@ def _fit_multi(slot: _SlotPtr, call: _CallPtr) raises:
     # one of its classes: the admission encoded them from the output's own labels)
     run.skip_lacking = given_held or (classifier and (_unit_keeps_classes(slot[].base_plans[0])
                                                       or _semi_unit(slot[].base_plans[0])))
+    # (lane w974) told where the label -1 stands in each output: each output's estimator that asks it is told its own
+    var tells = classifier and len(slot[].kepts) == outputs and kept_form(slot[].base_plans[0]) != KEPT_NONE
     for j in range(outputs):  # driver-loop: over the outputs (admission into the set, once each)
         _add(slot, run, j, counts[j], columns[j], weights, _draw(call), _draw_count(call))
+        if tells:
+            meta_kept_tell(run.plans[j], [slot[].kepts[j].copy()])
         if len(given_table) > 0:
             run.given_target(given_table[j], MEMBER_F64)
         elif len(given_cols) > 0:
@@ -8231,11 +8595,13 @@ def _fit_multi_ridge(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _multi_dtype(slot: _SlotPtr) -> Int:
     """The element type of a multi-output predict: int32 codes for the
-    classifier, the base's own float type for the regressor."""
+    classifier, the base's own float type for the regressor (float64 where any
+    output's member answers it: the outputs' searches may keep unlike ones)."""
     if slot[].kind == META_MULTI_CLASSIFIER:
         return MEMBER_I32
-    if len(slot[].pred_dtype) > 0 and slot[].pred_dtype[0] == MEMBER_F64:
-        return MEMBER_F64
+    for j in range(len(slot[].pred_dtype)):  # small-loop(the outputs)
+        if slot[].pred_dtype[j] == MEMBER_F64:
+            return MEMBER_F64
     return MEMBER_F32
 
 
@@ -8281,7 +8647,8 @@ def _multi_outputs(slot: _SlotPtr, rows: VoteRows, dtype: Int, dst: Int) raises:
             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
 
     if _all(slot[].masks, MEMBER_GIL_FREE):
-        var work = outputs * member_answer_work(slot[].plans[0].family, slot[].plans[0].params, n, d) if outputs > 0 else 0
+        var work = outputs * member_answer_work(slot[].plans[0].family, slot[].plans[0].params, n, d,
+                                                slot[].plans[0].classes) if outputs > 0 else 0
         host_parallelize(_one, outputs, work)
     else:
         for j in range(outputs):  # driver-loop: over the outputs (THE GIL RULE: kinds that are not GIL-free)
@@ -8352,12 +8719,10 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var errors = List[String](length=max(outputs, 1), fill=String(""))
     var slot_at = Int(slot)
     var bufs_list = Int(buf_at.unsafe_ptr())
-    var offsets_at = Int(offsets.unsafe_ptr())
     var failed_at = Int(failed.unsafe_ptr())
     var errors_at = Int(errors.unsafe_ptr())
     var x = rows.x
     var d = rows.d
-    var dst = call[].dst.data
     # THE INDEXED ROWS (lane vdf-meta2): the words of `rows`, rebuilt in each task (`_rows_again`).
     var base_rows = rows.base_rows
     var index = rows.index
@@ -8365,11 +8730,10 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var pin = rows.pin
     var took = rows.took
 
-    def _one(j: Int) {imm slot_at, imm bufs_list, imm offsets_at, imm failed_at, imm errors_at, imm x, imm d, imm n,
-                       imm dst, imm width, imm base_rows, imm index, imm scope, imm pin, imm took}:
+    def _one(j: Int) {imm slot_at, imm bufs_list, imm failed_at, imm errors_at, imm x, imm d, imm n,
+                       imm base_rows, imm index, imm scope, imm pin, imm took}:
         var s = _SlotPtr(unsafe_from_address=slot_at)
         var buf = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=bufs_list)[j]
-        var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=offsets_at)[j]
         try:
             var pd = s[].proba_dtype[j]
             var cols = s[].proba_cols[j]
@@ -8378,30 +8742,24 @@ def _proba_multi(slot: _SlotPtr, call: _CallPtr) raises:
             vote_rows_point(inner, at)
             inner.dst = MemberMatrix(buf, n, cols, pd)
             vote_rows_call(s[].plans[j], MEMBER_OP_PREDICT_PROBA, inner, at)
-            var out = _F64P(unsafe_from_address=dst)
-            # (the answer's words moved into this output's columns of the caller's host rows, inside the output's own task: the
-            # core's converter writes a dense block alone, so it would take a second block and a second pass of every word)
-            for i in range(n):  # native output marshaling: one output's rows
-                for c in range(cols):  # native output marshaling: one word a class
-                    var value = _F64P(unsafe_from_address=buf)[i * cols + c] if pd == MEMBER_F64 else Float64(
-                        _F32P(unsafe_from_address=buf)[i * cols + c])
-                    out[i * width + first + c] = value
         except error:
             MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[j] = UInt8(1)
             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
 
     if _all(slot[].masks, MEMBER_GIL_FREE):
-        var work = outputs * member_answer_work(slot[].plans[0].family, slot[].plans[0].params, n, d) if outputs > 0 else 0
+        var work = outputs * member_answer_work(slot[].plans[0].family, slot[].plans[0].params, n, d,
+                                                slot[].plans[0].classes) if outputs > 0 else 0
         host_parallelize(_one, outputs, work)
     else:
         for j in range(outputs):  # driver-loop: over the outputs (THE GIL RULE: kinds that are not GIL-free)
             _one(j)
-    _ = len(bufs)
-    _ = len(buf_at)
-    _ = len(offsets)
     for j in range(outputs):  # driver-loop: over the outputs (the first refusal, in output order)
         if failed[j] != UInt8(0):
             raise Error(errors[j])
+    for j in range(outputs):  # driver-loop: over the outputs (each one's columns of the answer, by the core's converter)
+        member_convert_columns(buf_at[j], slot[].proba_dtype[j], call[].dst.data + 8 * offsets[j], width, n,
+                               slot[].proba_cols[j])
+    _ = len(bufs)
 
 
 # (lane W2-CORE, audit-p3-e0b SHARED NEED F5: `_multi_decode_guard` and its two calls are gone: the host door decodes
@@ -8452,8 +8810,10 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
     var has_w = call[].weights.given()
     if has_w and (not call[].weights.dense_host(MEMBER_F32) or call[].weights.rows != y_rows):
         raise Error("TypeError: a " + name + " member reads the sample weights as one dense host float32 column")
-    var pred = List[Int32](length=max(n * outputs, 1), fill=Int32(0))  # 4-byte words: codes or float32 predictions
-    _multi_outputs(slot, rows, y_dtype, Int(pred.unsafe_ptr()))
+    # the predictions in the type predict answers them in: codes, or the base's own floats, float64 ones scored whole
+    var dtype = _multi_dtype(slot)
+    var pred = List[Int64](length=max(n * outputs, 1), fill=Int64(0))  # 8 bytes an element: room for any answer dtype
+    _multi_outputs(slot, rows, dtype, Int(pred.unsafe_ptr()))
     # the weights, and a regressor's targets, of the rows scored: gathered by the glue under a row index (4-byte words)
     var w = call[].weights.data if has_w else 0
     var own_w = List[Int32]()
@@ -8464,7 +8824,7 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
     if classifier:
         call[].value = _rows_right(Int(pred.unsafe_ptr()), call[].y.data, n, outputs, y_rows, False, index, w)
     else:
-        # the library's one R^2 of several outputs, averaged uniformly (lane w973: was a loop of its own here)
+        # the library's one R^2 of several outputs, averaged uniformly
         var y = call[].y.data
         var own_y = List[Float32]()
         if index != 0 and n > 0:
@@ -8474,7 +8834,7 @@ def _score_multi(slot: _SlotPtr, call: _CallPtr) raises:
                               outputs)
             _ = len(cols)
             y = Int(own_y.unsafe_ptr())
-        call[].value = seam_score_r2_weighted(y, Int(pred.unsafe_ptr()), n, outputs, w)
+        call[].value = seam_score_r2_weighted(y, Int(pred.unsafe_ptr()), n, outputs, w, dtype == MEMBER_F64)
         _ = len(own_y)
     _ = len(own_w)
     _ = len(pred)
@@ -8921,7 +9281,8 @@ def _fit_rfecv(slot: _SlotPtr, call: _CallPtr) raises:
                                   Int(slot[].words[META_RFE_STEP_COUNT]))
         var fold_work = member_work_times(
             (d - nsel + step - 1) // step + 1,
-            member_fit_work(slot[].base_plans[0].family, slot[].base_plans[0].params, n, (d + nsel + 1) // 2))
+            member_fit_work(slot[].base_plans[0].family, slot[].base_plans[0].params, n, (d + nsel + 1) // 2, 0,
+                            call[].classes))
         while job.first < folds:  # driver-loop: over the waves of folds (each `workers` folds at once)
             var width = min(workers, folds - job.first)
             if width > 1:
@@ -9603,10 +9964,26 @@ def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
     made.label_values = slot[].pipe_label_values.copy()  # lane w28-compose: empty unless a step reads y as numbers
     if classes > 0:
         _pipe_step_codes(slot, call, classes, made)
-    if len(slot[].seed_specs) > 0:
+    # (lane w974) the last step is handed y as this pipeline is, and told where the label -1 stands when this one was
+    var tells = False
+    if classifier and len(slot[].kepts) > 0 and slot[].pipe_nodes.chain.last() >= 0:
+        tells = kept_form(slot[].plans[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan]) != KEPT_NONE
+    # audit w974a: and which of its admission's classes this pipeline's rows hold, for a search at its end
+    var among = len(slot[].held_told) > 2
+    if among:
+        among = held_form(slot[].plans[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan])
+    if len(slot[].seed_specs) > 0 or tells or among:
         # THE SEED OF EVERY NESTED FIT: each step is fitted once; its copy takes its seed in step order, before the
         # first step runs (one length test for a pipeline given no stream)
         var seeded = _seeded_plans(slot)
+        if tells:
+            meta_kept_tell(seeded[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan], slot[].kepts)
+        if among:
+            var places = List[Int32]()
+            for c in range(2, len(slot[].held_told)):  # small-loop(the classes its rows hold)
+                places.append(Int32(slot[].held_told[c]))
+            meta_held_tell(seeded[slot[].pipe_nodes.chain.steps[slot[].pipe_nodes.chain.last()].plan],
+                           slot[].held_told[0], slot[].held_told[1], places)
         pipe_fit(slot[].pipe_nodes, seeded, call[], classifier, made)
         _ = len(seeded)  # read by the steps' fits by address (their option words)
     else:
@@ -10505,23 +10882,31 @@ def _chain_frozen_labels(plan: MemberPlan, mut labels: List[MemberLabels], mut c
     return keeps or placed
 
 
-def _chain_semi(plan: MemberPlan, planned: Bool, mut labels: List[MemberLabels], mut counts: List[Int],
-                mut asked: List[Int], mut place: List[List[Int32]], name: String) raises -> Bool:
+def _chain_semi(plan: MemberPlan, mut labels: List[MemberLabels], mut counts: List[Int], mut asked: List[Int],
+                mut place: List[List[Int32]], mut told: List[List[Int]]) raises -> Bool:
     """A ClassifierChain over an estimator that reads the label -1 as no label (`plan`, its base; lane w973): scikit-learn's
     chain fits a clone per output on y's column as given, so an output that holds -1 has the other classes, and the codes
-    of its column are `place`'s words of them (an empty list: as they are). Over a calibration of one, whose classes are
-    all of the output's, that calibration is told where -1 is, unless the admission gave each output its own (`planned`).
+    of its column are `place`'s words of them (an empty list: as they are). Over a search or a calibration of one (whose
+    classes are all of the output's) each output's own fits are told where -1 stands among its classes (`told`, one list an
+    output, none when no output holds it; lane w974), and nothing is written into the plan, which every output and every
+    fold of a search around this chain shares.
     Answers whether some output holds -1 below. Two compares for a leaf base, once per fit."""
     for _ in range(len(labels)):  # small-loop(the outputs)
         place.append(List[Int32]())
     var holder = 0
     var semi = meta_plan_semi(plan, holder)
-    if semi == SEMI_NONE or (semi == SEMI_CALIBRATED and planned):
+    if semi == SEMI_NONE:
         return False
+    var marked = False
+    for o in range(len(labels)):  # small-loop(the outputs)
+        marked = marked or meta_unlabelled_class(labels[o]) >= 0
+    if marked and kept_form(plan) != KEPT_NONE:
+        for o in range(len(labels)):  # small-loop(the outputs)
+            var kept = meta_unlabelled_kept(labels[o])
+            if len(kept) == 0:
+                kept.append(0)
+            told.append(kept^)
     if semi == SEMI_CALIBRATED:
-        if meta_semi_apart(labels):
-            raise Error(meta_semi_calibrated_refusal(name))
-        meta_plan_search_kept(holder, meta_unlabelled_kept(labels[0]))
         return False
     var any_mark = False
     for o in range(len(labels)):  # small-loop(the outputs)
@@ -10565,7 +10950,8 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
     var full_counts = counts.copy()  # with the label -1 a class: what cross_val_predict codes y over for probabilities
     var keeps = classifier and _chain_frozen_labels(slot[].base_plans[0], labels, counts, asked)
     var planned = classifier and t > 1 and len(slot[].base_plans) >= t  # THE OUTPUT PLANS, in y's order
-    if classifier and _chain_semi(slot[].base_plans[0], planned, labels, counts, asked, place, name):
+    var told = List[List[Int]]()  # where the label -1 stands in each output, for a base that asks it
+    if classifier and _chain_semi(slot[].base_plans[0], labels, counts, asked, place, told):
         keeps = True  # (every output's codes hold each of its classes; its rows of no label have the code -1)
     var width = d + t
     var xa = List[Float32](length=max(n * width, 1), fill=0.0)
@@ -10618,6 +11004,8 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
         for j in range(t):  # driver-loop: over the chain (admission into the set, once each)
             _add_drawn(slot, run, j, asked[order[j]] if classifier else 0, Int(targets[j].unsafe_ptr()), 0, 0, 0,
                        Int(cols[j].unsafe_ptr()), d + j)
+            if len(told) > 0:
+                meta_kept_tell(run.plans[j], [told[order[j]].copy()])
         _fit_set(run, call, 1)
         _keep_states(slot, run, 0)
     else:
@@ -10627,6 +11015,8 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
             run.skip_lacking = keeps
             _add_drawn(slot, run, j, asked[order[j]] if classifier else 0, Int(targets[j].unsafe_ptr()), 0, 0, 0,
                        Int(cols[j].unsafe_ptr()), d + j)
+            if len(told) > 0:
+                meta_kept_tell(run.plans[0], [told[order[j]].copy()])
             _fit_set(run, call, 1)
             _keep_states(slot, run, j)
             if j < t - 1 and Int(words[CHAIN_CV]) == CHAIN_CV_PREFIT:
@@ -10648,9 +11038,14 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
                 var own_plan = slot[].plans[j].copy()
                 if planned and len(slot[].base_plans) == 2 * t:
                     slot[].plans[j] = slot[].base_plans[t + order[j]].copy()  # (the folds': admitted on codes)
+                var kept = List[Int]()  # (to folds fitted on codes no label is -1)
+                if len(told) > 0:
+                    kept = told[order[j]].copy()
+                    if _chain_operation(method) != MEMBER_OP_PREDICT:
+                        kept = [0]
                 _chain_cv_column(slot, call, xa_at, n, width, d, j, folds_at if coded else Int(targets[j].unsafe_ptr()),
                                  folds_k if coded else k_j, folds_at, folds_k, marked, classifier, method, more,
-                                 starts[order[j]] if classifier else 0, name)
+                                 starts[order[j]] if classifier else 0, name, kept)
                 slot[].plans[j] = own_plan^
     for j in range(t if classifier else 0):  # small-loop(the chain: its members answer the classes `counts` counts)
         slot[].plans[j].classes = counts[order[j]]
@@ -10666,7 +11061,7 @@ def _fit_chain(slot: _SlotPtr, call: _CallPtr) raises:
 
 def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: Int, d: Int, j: Int, target: Int,
                      k_j: Int, folds_at: Int, folds_k: Int, marked: Bool, classifier: Bool, method: Int,
-                     more: List[Float64], at: Int, name: String) raises:
+                     more: List[Float64], at: Int, name: String, kept: List[Int]) raises:
     """`cross_val_predict(estimator, X_aug[:, :d + j], y, cv=cv, method=chain_method)` of chain member j: its fold
     members (one member set, the train rows of each fold of the chain's cv) answer their test rows by chain_method
     (column 1 of a two-column answer), written into column d + j of the augmented rows; the fold members are then
@@ -10679,7 +11074,8 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     column; decision_function with two or fewer classes in the fold raises scikit-learn's ValueError.
 
     `folds_at`, `folds_k`: the codes the folds are stratified over and of how many classes, `target`'s own but for an output
-    whose rows of the label -1 have no class in `target` (`marked`; lane w973)."""
+    whose rows of the label -1 have no class in `target` (`marked`; lane w973). `kept`: where -1 stands among the output's
+    classes, for a base that asks it (else empty): each fold's member is told it for the classes its own rows hold."""
     var dj = d + j
     var rows = List[Int32]()
     var counts = List[Int32]()
@@ -10699,6 +11095,7 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     if frozen and operation != MEMBER_OP_PREDICT and folds_k != k_j:
         raise Error("ValueError: mojolearn: " + name + ": the frozen estimator answers " + String(k_j) + " classes where an "
                     + "output of y has " + String(folds_k) + ": its columns cannot be placed at them (chain_method)")
+    var unlabelled = List[Bool](length=len(tr_at), fill=False)  # some train row has the code -1
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (their train rows' classes)
         var have = List[Int]()
         var recoded = List[Int32]()
@@ -10708,10 +11105,13 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
         elif classifier:
             var held_rows = _class_counts(target, n, k_j, tr_at[f], tr_n[f])  # of each class among the train rows
             var rank = List[Int32](length=max(k_j, 1), fill=Int32(0))
+            var classed = 0
             for c in range(k_j):  # small-loop(the output's classes)
+                classed += Int(held_rows[c])
                 if held_rows[c] > 0:
                     rank[c] = Int32(len(have))
                     have.append(c)
+            unlabelled[f] = classed < tr_n[f]
             if len(have) < k_j:
                 if operation == MEMBER_OP_DECISION and len(have) <= 2:
                     raise Error("ValueError: Only " + String(len(have)) + " class/es in training fold, but "
@@ -10742,6 +11142,22 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
         _add_drawn(slot, run, j, len(present[f]) if lacking else k_j,
                    Int(fold_targets[f].unsafe_ptr()) if lacking else target, 0, tr_at[f], tr_n[f],
                    Int(cols.unsafe_ptr()), dj)
+    for f in range(len(tr_at) if len(kept) > 0 else 0):  # small-loop(the folds: a few words each)
+        var own = List[Int32]()
+        for c in range(len(present[f]) if len(present[f]) < k_j else 0):  # small-loop(the classes a lacking fold holds)
+            own.append(Int32(present[f][c]))
+        meta_kept_tell(run.plans[f], [meta_kept_narrow(kept, own, marked, unlabelled[f])])
+    # audit w974a: a search is told which of the output's classes a lacking fold holds (its scorers read them all), the label
+    # -1 among them where its rows have no class in `target`
+    var among = marked and len(kept) > 0 and kept[0] != 0
+    var asks = classifier and not frozen and held_form(slot[].plans[j])
+    for f in range(len(tr_at) if asks else 0):  # small-loop(the folds: a few words each)
+        if len(present[f]) == k_j:
+            continue
+        var places = List[Int32]()
+        for c in range(len(present[f])):  # small-loop(the classes the fold holds)
+            places.append(Int32(kept[1 + present[f][c]] if among else present[f][c]))
+        meta_held_tell(run.plans[f], kept[0] if among else k_j, meta_kept_place(kept) if among else -1, places)
     # the column: every fold's test rows and their values one fold after another, then one scatter (the folds are a partition)
     var tested = List[Int32](length=max(n, 1), fill=Int32(0))
     var words = List[Float32](length=max(n, 1), fill=0.0)  # (the augmented rows are float32)
@@ -10888,14 +11304,13 @@ def _call_chain(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         if not call[].y.dense_host(MEMBER_F32) or call[].y.rows != n or call[].y.cols != t:
             raise Error("TypeError: a " + name + " member scores Y as dense host float32 rows of its outputs")
         var weights = call[].weights.data if call[].weights.rows > 0 else 0
-        var pred = List[Float32](length=max(n * t, 1), fill=0.0)
-        # (the predictions rounded once, as the core scores a regressor; a label is one of Y's float32 numbers)
-        member_convert(Int(table.unsafe_ptr()), MEMBER_F64, t, Int(pred.unsafe_ptr()), MEMBER_F32, n, t, False)
         if classifier:
+            var pred = List[Float32](length=max(n * t, 1), fill=0.0)  # (a label is one of Y's float32 numbers)
+            member_convert(Int(table.unsafe_ptr()), MEMBER_F64, t, Int(pred.unsafe_ptr()), MEMBER_F32, n, t, False)
             call[].value = _rows_right(Int(pred.unsafe_ptr()), call[].y.data, n, t, n, True, 0, weights)
+            _ = len(pred)
         else:
-            call[].value = seam_score_r2_weighted(call[].y.data, Int(pred.unsafe_ptr()), n, t, weights)
-        _ = len(pred)
+            call[].value = seam_score_r2_weighted(call[].y.data, Int(table.unsafe_ptr()), n, t, weights, True)
         _ = len(table)
         return
     if operation != MEMBER_OP_PREDICT and not (classifier and (operation == MEMBER_OP_PREDICT_PROBA
@@ -12237,6 +12652,7 @@ def _fit_begun[adopted: Bool](slot: _SlotPtr, call: _CallPtr) raises:
         # door for its caller's fit; a fit another meta-estimator makes carries none (its plans were marked by it)
         _label_one_down(slot, call[].value)
         call[].value = 0.0
+    _kept_take(slot, call)
     _seed_fit_begin(slot, call)
     try:
         _fit_routes[adopted](slot, call)
@@ -14784,18 +15200,6 @@ def meta_state_chain_codes(state: Int) raises -> Bool:
     ref words = _SlotPtr(unsafe_from_address=_held(state))[].words
     return (len(words) > CHAIN_METHOD and len(words) > CHAIN_CV and words[CHAIN_CV] != 0.0
             and _chain_operation(Int(words[CHAIN_METHOD])) != MEMBER_OP_PREDICT)
-
-
-def meta_state_fold_plan(state: Int, var plan: MemberPlan, mask: Int) raises:
-    """THE FIT-TIME ADMISSION of a CalibratedClassifierCV(ensemble=False) over a search whose estimator knows other classes
-    than y (lane w973): scikit-learn's cross_val_predict codes y before it fits the folds' searches, and the last search
-    is fitted on y as given, so the two choose and score by different labels: the search admitted on codes, the plan of
-    the folds' units, beside the base plan. The state's entry owns it. Once per such fit, on that fit's new state."""
-    var slot = _SlotPtr(unsafe_from_address=_held(state))
-    if slot[].kind != META_CALIBRATED or len(slot[].base_plans) != 1:
-        raise Error("member ABI: a CalibratedClassifierCV member takes one plan more for its folds")
-    slot[].base_plans.append(plan^)
-    slot[].base_masks.append(mask)
 
 
 def meta_state_nested_cw(state: Int, var specs: List[List[Float64]], var names: List[List[String]]) raises:

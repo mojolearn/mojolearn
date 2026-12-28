@@ -26,9 +26,9 @@ from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route
 from model_selection.function_rows_misca import fn_misca_route_serves, fn_misca_route
 # the host door's composed score (core/seam_metrics.mojo, seams-a: SPLIT_OP_SEAM ids 33-36), answered directly
 from core.split_unit import SPLIT_OP_SEAM
-from core.seam_ids_a import SEAM_SCORE_ACCURACY, SEAM_SCORE_ACCURACY_WEIGHTED, SEAM_SCORE_R2, SEAM_SCORE_R2_WEIGHTED
+from core.seam_ids_a import SEAM_SCORE_ACCURACY, SEAM_SCORE_ACCURACY_WEIGHTED, SEAM_SCORE_R2_WEIGHTED
 from metricsfn.member_score import (
-    member_score_accuracy, member_score_accuracy_weighted, member_score_r2, member_score_r2_weighted,
+    member_score_accuracy, member_score_accuracy_weighted, member_score_r2_weighted,
 )
 # lane seams (2026-12-10): one search scorer's value (core/seam_scorer.mojo's split form, id 641), answered with the
 # single form's direct call
@@ -59,11 +59,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     elif seam == SEAM_SCORE_ACCURACY_WEIGHTED:
         value[] = member_score_accuracy_weighted(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
             split_int(pp, np, 4), split_int(pp, np, 5))
-    elif seam == SEAM_SCORE_R2:
-        value[] = member_score_r2(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
     elif seam == SEAM_SCORE_R2_WEIGHTED:
         value[] = member_score_r2_weighted(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
-            split_int(pp, np, 4), split_int(pp, np, 5))
+            split_int(pp, np, 4), split_int(pp, np, 5), split_int(pp, np, 6) != 0, split_int(pp, np, 7))
     else:
         if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # last: twice per function per process, after every score seam
             schema_rows_put(function_schema_rows_metricsfn(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
