@@ -1,0 +1,12 @@
+diff --git a/neighbors/knn_imputer_run.mojo b/neighbors/knn_imputer_run.mojo
+--- a/neighbors/knn_imputer_run.mojo
++++ b/neighbors/knn_imputer_run.mojo
+@@ -242,7 +242,7 @@
+     # the indicator block
+     if q != 0:
+         var missing_columns = imp_i32_words(indicator)
+-        var second = selected if c != 0 else source
++        var second = selected if (c != 0 and imputed_at == 0) else source  # SABOTAGE w1042a-indicator-unimputed: the rows before the imputation
+         var a: Array[Int, 4] = [source, second, Int(missing_columns.unsafe_ptr()), request.dst]
+         var p: Array[Int, 4] = [n, d, c, q]
+         _ = driver.run("p2m_nan_indicator", a, p, no_f)
