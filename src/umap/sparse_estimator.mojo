@@ -23,7 +23,7 @@ from umap.sparse_graph import (
 )
 from umap.sparse_optimizer import optimize_sparse_layout
 from umap.optimizer_identical_device import umap_positive_coo_device
-from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE
+from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_layout_epochs
 from umap.ivf_neighbors import umap_ivf_self_knn_device, umap_knn_strip_kernel
 from umap.graph_out import (
     UmapFitOut, umap_graph_capacity, umap_publish_graph, umap_publish_curve, umap_publish_init_notice,
@@ -418,6 +418,38 @@ def umap_fit_graph(
     return len(graph.indices)
 
 
+@always_inline
+def _sparse_fit_initial(
+    ctx: DeviceContext,
+    graph: SparseFuzzySimplicialGraph,
+    params: UMAPParams,
+    initial_given: List[Float32],
+    fit_out: UmapFitOut,
+) raises -> List[Float32]:
+    """THE LAYOUT'S START of a fit over its finished graph: the given array, the opt-in start by connected component
+    with its notice words, or the default whole-graph spectral start. `_sparse_fit_layout`'s own statements, moved
+    here unchanged and inlined into it (lane w1008), so that the density-augmented layout (umap/densmap_fit.mojo)
+    starts from the same call."""
+    if len(initial_given) > 0:
+        return initial_given.copy()
+    if params.spectral_components != UMAP_SPECTRAL_WHOLE:
+        # THE OPT-IN START (`init="multi_component"`, lane umap-optin-1): the
+        # component test and the per-component layout, and its two notice
+        # words for the caller's warning. Only a fit that asked pays for it.
+        var start = sparse_spectral_initialize_report(
+            ctx, graph.copy(), params.n_components, params.random_seed
+        )
+        umap_publish_init_notice(start.n_fallback, start.n_graph_components, fit_out)
+        var initial = List[Float32]()
+        swap(initial, start.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
+        return initial^
+    # THE DEFAULT START: the released whole-graph route (the 0f0842675b
+    # call; one typed-word compare above is all the option costs it)
+    return sparse_spectral_initialize(
+        ctx, graph.copy(), params.n_components, params.random_seed
+    )
+
+
 def _sparse_fit_layout(
     ctx: DeviceContext,
     var graph: SparseFuzzySimplicialGraph,
@@ -439,28 +471,8 @@ def _sparse_fit_layout(
     (umap/graph_out.mojo; addresses 0 skip them)."""
     graph = _fitted_graph(ctx, graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                           target_weight, fit_out)
-    var initial: List[Float32]
-    if len(initial_given) > 0:
-        initial = initial_given.copy()
-    elif params.spectral_components != UMAP_SPECTRAL_WHOLE:
-        # THE OPT-IN START (`init="multi_component"`, lane umap-optin-1): the
-        # component test and the per-component layout, and its two notice
-        # words for the caller's warning. Only a fit that asked pays for it.
-        var start = sparse_spectral_initialize_report(
-            ctx, graph.copy(), params.n_components, params.random_seed
-        )
-        umap_publish_init_notice(start.n_fallback, start.n_graph_components, fit_out)
-        initial = List[Float32]()
-        swap(initial, start.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
-    else:
-        # THE DEFAULT START: the released whole-graph route (the 0f0842675b
-        # call; one typed-word compare above is all the option costs it)
-        initial = sparse_spectral_initialize(
-            ctx, graph.copy(), params.n_components, params.random_seed
-        )
-    var epochs = params.n_epochs
-    if epochs == 0:
-        epochs = 200
+    var initial = _sparse_fit_initial(ctx, graph, params, initial_given, fit_out)
+    var epochs = umap_layout_epochs(params.n_epochs, n_samples, False)
     var ab = params.curve()
     umap_publish_curve(ab[0], ab[1], fit_out)
     return optimize_sparse_layout(

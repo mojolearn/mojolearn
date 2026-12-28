@@ -1,0 +1,15 @@
+diff --git a/cluster/plus_plus_cells.mojo b/cluster/plus_plus_cells.mojo
+index 7d59e09736..d123df509f 100644
+--- a/cluster/plus_plus_cells.mojo
++++ b/cluster/plus_plus_cells.mojo
+@@ -551,8 +551,8 @@ def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
+         var first_u: List[Float32] = [u0.hi, u0.lo]
+         var u0s = ops.put(first_u)
+         var ones = ops.put(List[Float32](length=m, fill=Float32(1.0)))
+-        ops.kpp_pot0(ones, ws, m, pot)
+-        ops.kpp_draw_search(ones, ws, m, u0s, 0, 1, pot, ids)
++        ops.kpp_pot0(ones, -1, m, pot)  # SABOTAGE w1008a-kmeans-first-pick-unweighted: the first draw does not read the weights
++        ops.kpp_draw_search(ones, -1, m, u0s, 0, 1, pot, ids)
+         ops.gather_rows(xs, d, ids, 1, cslot)
+         ops.sqdist(cslot, 1, xs, m, d, closest)
+         ops.sqdist(cslot, 1, xs, m, d, dc_s)

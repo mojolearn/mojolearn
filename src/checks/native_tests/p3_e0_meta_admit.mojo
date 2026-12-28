@@ -390,8 +390,8 @@ def check_nested_price() raises:
     require(plan.params[10] == 24576.0, "the answers over few columns: " + String(plan.params[10]))
     require(plan.params[11] == 540672.0, "the answers over many columns: " + String(plan.params[11]))
     # (read through its logarithm: within one part in a thousand)
-    var read = member_fit_work(MEMBER_FAMILY_ENSEMBLE, plan.params, 256, 4)
-    require(abs(read - 36864000) < 36864, "the price read back: " + String(read))
+    var price = member_fit_work(MEMBER_FAMILY_ENSEMBLE, plan.params, 256, 4)
+    require(abs(price - 36864000) < 36864, "the price read back: " + String(price))
     meta_admit_release(plan)
     # a FrozenEstimator: used as it was fitted, so a fit of it is no work and an answer is one of the model's
     var given = List[MetaNested]()

@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -4269,7 +4269,7 @@
+     var roles_at = 0
+     var role_count = 0
+     # `scoring`: one word read a fit; its scorer reads the held-out rows by the splits themselves, kept here
+-    var code = Int(fit_option(call, _FIT_OPTION_LCV_SCORING))
++    var code = 0  # SABOTAGE w999-logcv-scoring-ignored: the accuracy, whatever `scoring` names
+     var sides = MselSides()
+     if folds_given and code != 0:
+         raise Error("member ABI: " + estimator + "'s scoring needs the splits, not the fold words")

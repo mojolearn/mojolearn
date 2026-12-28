@@ -47,10 +47,12 @@ from core.native_descriptor_call import native_descriptor_call
 from core.special_tails_entry import _put_operand, _put_operand_at, _same
 from core.special_tails_eval import (
     ST_BINOM, ST_CDF, ST_ISF, ST_LOGCDF, ST_LOGPDF, ST_LOGSF, ST_MORE, ST_NORM, ST_PDF, ST_PPF, ST_SF, ST_T,
+)
+from core.stats_dist_eval import DK_ENTROPY, DK_KURT, DK_MEAN, DK_MOMENT, DK_SKEW, DK_VAR
+from core.tails_plan import (
     TAILS_PLAN_WORDS, TAILS_OPERANDS, TM_ABSENT, TP_BEYOND, TP_DEFAULT, TP_EXT, TP_FOURTH, TP_MODE, TP_N, TP_OPS,
     TP_OP_WORDS, TP_RANK,
 )
-from core.stats_dist_eval import DK_ENTROPY, DK_KURT, DK_MEAN, DK_MOMENT, DK_SKEW, DK_VAR
 
 #: a place of the head, before the run is closed
 comptime HEAD_AT = 1 << 44

@@ -109,6 +109,8 @@ from x_prep.prep_member import _enc_run as prep_enc_run
 from x_prep.prep_x_record import _x_record as prep_x_record, PrepXHeld
 from x_prep.prep_x_record import _enc_arena_words as prep_enc_arena_words
 from x_prep.prep_member import _whole as prep_whole, _rows as prep_rows
+from x_prep.prep_member import _x_rows as prep_x_rows, _dst_rows as prep_dst_rows, _kept_in_slot as prep_kept_in_slot
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.host_parallel import host_parallelize
 from core.admitted_refusals import admitted_rows_range_refusal
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -600,7 +602,7 @@ def _fit_variance(slot: _Slot, call: _Call) raises:
     program and threshold words."""
     var estimator = _name(slot)
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    prep_x_rows(call, estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
@@ -668,7 +670,7 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
     k-range refusal in the door's words."""
     var estimator = _name(slot)
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    prep_x_rows(call, estimator)
     if call[].weights.rows > 0:
         raise Error("TypeError: a " + estimator + " member takes no sample_weight")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
@@ -1026,7 +1028,7 @@ def _transform_select(slot: _Slot, call: _Call) raises:
         _rows_only(call, estimator)
     else:
         _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
+    prep_x_rows(call, estimator)
     var d = slot[].features
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
@@ -1037,7 +1039,7 @@ def _transform_select(slot: _Slot, call: _Call) raises:
         # X.shape[0] x 0, which the core sized from `_outputs` (MEMBER_COLS_ZERO_WIDTH): nothing to write. One compare
         # per call (the width check moved above the output buffer's, whose words a zero-width output never reads)
         return
-    _dense(call[].dst, "the output buffer", estimator)
+    prep_dst_rows(call, estimator)
     var n = prep_rows(call)
     var k = len(slot[].columns)
     var columns_at = Int(slot[].columns.unsafe_ptr())
@@ -1079,10 +1081,12 @@ def _transform_select(slot: _Slot, call: _Call) raises:
         _ = held^  # the fold words X's record addresses live past the run
         return
     var arena = HostZeroArena(max(host, 1))
+    var stays = prep_kept_in_slot(call, inputs, out, n * k)
     prep_execute(call, arena, host, 0, 0, 0, program, inputs)
     _ = held^  # the fold words X's record addresses live past the run
-    unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
-        src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=n * k)
+    if not stays:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
+            src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(out), count=n * k)
     _ = arena^
 
 
@@ -1314,6 +1318,8 @@ def _select_member(operation: Int, address: Int) raises -> Int:
         # taken on the device, a pinned X kept in the caller's scope.
         if _gathers(call[].route.flags):
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            # THE DEVICE HAND-OFF (x_prep/prep_member.mojo `_x_rows`): the same route's words
+            mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         # THE SERIAL MODE THAT RELEASES AS THE DOOR DOES (core/member_abi.mojo MEMBER_GIL_FREE; lane pyout-w4i-L6,
         # the public VarianceThreshold and the selectors' transforms run this member): (1) no operation of the family
         # touches CPython; (2) its RUN calls are the transport (`prep_execute` / `prep_execute_at` / `prep_enc_run`)

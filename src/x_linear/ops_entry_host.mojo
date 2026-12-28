@@ -73,7 +73,7 @@ def xl_best_alpha_host_run(scores_addr: Int, n: Int) -> Int:
     """RidgeCV's best alpha index over the n mean CV scores; -1 if all NaN."""
     if n <= 0:
         return -1
-    return ridge_best_alpha(FP(unsafe_from_address=scores_addr), n)
+    return ridge_best_alpha(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=scores_addr), n)
 
 
 def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,

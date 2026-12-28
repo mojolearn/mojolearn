@@ -18,14 +18,6 @@ Request layouts (a: addresses, p: Int words; no float words):
   Python `mean_squared_error` / `mean_absolute_error` /
   `root_mean_squared_error` entries' bodies (the public metrics' default
   options: unweighted, one output), for the search RUN's scorers.
-  MR_R2_SLOTS     a [y_true f32 (n), y_pred f32 (n), out f64 (1)]            p [n, slot_y, slot_p]
-  MR_R2_WEIGHTED_SLOTS a [y_true, y_pred, w (f32, n each), out f64 (1)]      p [n, slot_y, slot_p, slot_w]
-  (lane SC, wave 6) the DEVICE-INPUT R^2 the regressors' `score` runs inside
-  a `resident()` scope (metrics/r2_slot_device.mojo `r2_slot_run`, MS_R2 /
-  MS_R2_W: each input a resident store slot read in place, slot >= 0, or the
-  host words at its address uploaded once, slot -1), moved from the score
-  binding's by-name `metric_slots` export (Python lists per call); the same
-  body and words. A host image has no store and refuses them.
   MR_ACCURACY          a [y_true i32 (n), y_pred i32 (n), out f64 (1)]       p [n]
   MR_ACCURACY_WEIGHTED a [y_true i32 (n), y_pred i32 (n), w f32 (n), out f64 (1)] p [n]
   (lane FW-MS, wave 6) the public accuracy_score's default fraction, unweighted
@@ -75,8 +67,8 @@ comptime MR_R2_WEIGHTED = 1
 comptime MR_MSE = 2
 comptime MR_MAE = 3
 comptime MR_RMSE = 4
-comptime MR_R2_SLOTS = 5
-comptime MR_R2_WEIGHTED_SLOTS = 6
+# (5 and 6, the device-input R^2 of the regressors' score, are gone with their one caller: a score's side is read through
+# metrics/msel_scorer_run.mojo's kept inputs)
 # lane FW-MS, wave 6: accuracy_score's default fraction (appended; 0 .. 6 unchanged).
 comptime MR_ACCURACY = 7
 comptime MR_ACCURACY_WEIGHTED = 8
@@ -118,12 +110,6 @@ def metrics_r2_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, n
         want = 3
     elif operation == MR_R2_WEIGHTED:
         want = 4
-    elif operation == MR_R2_SLOTS:
-        want = 3
-        ints = 3
-    elif operation == MR_R2_WEIGHTED_SLOTS:
-        want = 4
-        ints = 4
     elif operation == MR_ACCURACY:
         want = 3
     elif operation == MR_ACCURACY_WEIGHTED:

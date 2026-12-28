@@ -1,0 +1,13 @@
+diff --git a/hdbscan/hdbscan_member.mojo b/hdbscan/hdbscan_member.mojo
+index 2fdfc868cb..43e8fb0841 100644
+--- a/hdbscan/hdbscan_member.mojo
++++ b/hdbscan/hdbscan_member.mojo
+@@ -1047,7 +1047,7 @@ def _query_owned(slot: _Slot, call: _Call, kind: Int) raises:
+             var count = min(batch, nq - first)
+             var batch_slot = HandedSlot()
+             var unused = List[Float32]()
+-            var word = _moved_word(call, slot[].space, call[].x.data + first * d * 4, count, d, True, batch_slot,
++            var word = _moved_word(call, slot[].space, call[].x.data, count, d, True, batch_slot,  # SABOTAGE w1008a-hdbscan-batch-start-lost: every batch moves the first batch's points
+                                    unused)
+             var part = HdbscanQueryBuffers(training, core, labels, parents, lambdas, deaths, selected, children,
+                 exemplars, offsets, VariantsSpan(word, count * d),

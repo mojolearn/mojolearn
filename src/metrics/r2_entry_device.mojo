@@ -14,13 +14,11 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from metrics.metrics_entry_table import (
-    MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, MR_R2_SLOTS, MR_R2_WEIGHTED_SLOTS,
+    MetricsEntryKey, MetricsR2Owner, MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE,
     MR_ACCURACY, MR_ACCURACY_WEIGHTED, metrics_r2_check_spans, metrics_r2_publish, metrics_vendor_word,
     MR_RMSE, MR_LOAD, MR_ON_LOADED, MR_FREE, MetricsLoaded, metrics_loaded_keep, metrics_loaded_at,
     metrics_loaded_free, MR_ACC_LOAD,
 )
-from metrics.r2_slot_device import r2_slot_run
-from metrics.slot_ops import MS_R2, MS_R2_W
 from metrics.score_estimator import r2_score_host, r2_score_weighted_host, regression_error_host
 from metrics.score_estimator import accuracy_score_host, accuracy_score_weighted_host
 from metrics.metrics_loads_run import _load_i32, _load_f32
@@ -103,23 +101,6 @@ def _metrics_r2_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: In
         var n = metrics_r2_check_spans(operation, aa, na, pp, np, nf, result)
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
         var value: Float32
-        if operation == MR_R2_SLOTS or operation == MR_R2_WEIGHTED_SLOTS:
-            # The device-input R^2 (lane SC, wave 6): the score binding's
-            # `metric_slots` body, `r2_slot_run`, over the same words (was
-            # reached by name with Python lists).
-            var q = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-            var inputs = 2 if operation == MR_R2_SLOTS else 3
-            var addrs = List[Int](capacity=inputs)
-            var slots = List[Int](capacity=inputs)
-            for i in range(inputs):  # small-loop(inputs: 2 or 3 R^2 inputs)
-                addrs.append(a[unsafe_offset=i])
-                slots.append(q[unsafe_offset=1 + i])
-            var counts: List[Int] = [n]
-            var answer = r2_slot_run(MS_R2 if operation == MR_R2_SLOTS else MS_R2_W, addrs, slots, counts,
-                                     List[Float64](), List[Int]())
-            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=inputs])[] = answer
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
-            return 0
         if operation == MR_ACCURACY:
             # lane FW-MS, wave 6: the Python `accuracy_score` entry's body (the public accuracy_score's default)
             value = _accuracy_value(a[unsafe_offset=0], a[unsafe_offset=1], n)

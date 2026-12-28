@@ -45,7 +45,7 @@ from model_selection.msel_split_spec_run import MselSplitSpec
 from ensemble.meta_pipeline_run import PIPE_PASSTHROUGH
 # lane w28-compose: a classifier pipeline's step that reads y as numbers (`meta_pipe_renew`)
 from std.memory import bitcast
-from core.member_abi import MemberMatrix, MEMBER_IGNORES_Y, MEMBER_CAN_CLASSIFIER, MEMBER_I64
+from core.member_abi import MemberMatrix, MEMBER_IGNORES_Y, MEMBER_CAN_CLASSIFIER, MEMBER_I32, MEMBER_I64
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels
 from core.member_state_entry import MemberStatePtr
 from core.meta_words import META_PARAM_COUNT, META_PARAM_KIND_RENEW, META_PARAM_RENEW_LABELS, MetaAdmitFit

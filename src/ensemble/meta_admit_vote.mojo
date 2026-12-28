@@ -115,7 +115,7 @@ from ensemble.ensemble_member import (
     SEMI_NONE, SEMI_ENDS, SEMI_BINARY, SEMI_CALIBRATED,  # lane w973 (`meta_calibrated_semi`)
 )
 from core.meta_words import meta_unlabelled_kept, meta_semi_binary_refusal
-from core.member_label_one import member_label_one_word, member_labels_one
+from core.member_label_one import member_label_words, member_label_words_of
 from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_I64
 from core.member_labels import MemberLabels, MEMBER_CLASSES_LABELS
 from core.host_parallel import host_parallelize  # lane w937a (`meta_classes_as`)
@@ -805,14 +805,14 @@ def _class_value(labels: MemberLabels, c: Int) -> Float64:
 
 
 def meta_multi_label_one(state: Int, fit: MetaAdmitFit, classes: Int) raises:
-    """Each output's label 1 to a MultiOutputClassifier's nested RidgeClassifierCV with a `scoring` (lane w708c;
-    core/member_label_one.mojo, ensemble/ensemble_member.mojo `meta_state_label_one`): `fit`'s encoded labels, or the
-    code 1 of a fit on class codes. A scan of each output's classes, once per fit."""
-    var words = List[Float64](capacity=max(len(fit.labels), 1))
+    """Each output's label words to a MultiOutputClassifier's nested linear classifier with a `scoring` (lane w708c;
+    core/member_label_one.mojo, ensemble/ensemble_member.mojo `meta_state_label_one`): `fit`'s encoded labels, or those
+    of a fit on class codes. A scan of each output's classes, once per fit."""
+    var words = List[List[Float64]](capacity=max(len(fit.labels), 1))
     for j in range(len(fit.labels)):  # small-loop(the outputs)
-        words.append(member_label_one_word(fit.labels[j]))
+        words.append(member_label_words_of(fit.labels[j]))
     if len(words) == 0:
-        words.append(member_labels_one(fit.labels, classes))
+        words.append(member_label_words(fit.labels, classes))
     meta_state_label_one(state, words)
 
 

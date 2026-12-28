@@ -1,0 +1,16 @@
+diff --git a/astro/rotation_math.mojo b/astro/rotation_math.mojo
+--- a/astro/rotation_math.mojo
++++ b/astro/rotation_math.mojo
+@@ -590,10 +590,10 @@
+     if dle(n2, D64_ONE):
+         k1 = d_horner[9, False](n2, num[1.0 / 135161222676480000.0](), num[-1.0 / 400148356608000.0](), num[1.0 / 1494484992000.0](),
+                                 num[-1.0 / 7264857600.0](), num[1.0 / 47900160.0](), num[-1.0 / 453600.0](), num[1.0 / 6720.0](),
+-                                num[-1.0 / 180.0](), num[1.0 / 12.0]())
++                                num[-1.0 / 1800.0](), num[1.0 / 12.0]())  # SABOTAGE (w1000-spline-series): a digit too many
+         k2 = d_horner[8, False](n2, num[1.0 / 7602818775552000.0](), num[-1.0 / 25406244864000.0](), num[1.0 / 108972864000.0](),
+                                 num[-1.0 / 622702080.0](), num[1.0 / 4989600.0](), num[-1.0 / 60480.0](),
+-                                num[1.0 / 1260.0](), num[-1.0 / 60.0]())
++                                num[1.0 / 12604.0](), num[-1.0 / 60.0]())  # SABOTAGE (w1000-spline-series): a digit too many
+     else:
+         var sc = sin_cos(n)
+         var n4 = dmul(n2, n2)

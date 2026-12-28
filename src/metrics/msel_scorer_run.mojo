@@ -1053,15 +1053,18 @@ def msel_scorer_value(route: MetricRoute, cluster: EntryRef, label_words: List[S
 
 
 def _device_family(row: MselScorer, classes: Int) -> Bool:
-    """The scorers whose metric reads a response on the device: over a classifier's class codes or decision values,
-    or over a regressor's targets, one plain set of named options (no label values, no wrapped response)."""
+    """The scorers whose metric reads a response on the device: over a classifier's class codes, decision values or
+    probabilities, or over a regressor's targets, one plain set of named options (no label values, no wrapped response).
+    (lane w999) log_loss, brier_score_loss and the D^2 probability scores hand their probabilities to their program as
+    they are: its first stage makes the finite, range and sum tests."""
     if row.wrong or row.outs > 1 or row.ids or row.lv_n > 0 or row.samples:
         return False
     if row.family == _F_REG:
         return classes == 0 and row.op == MEMBER_OP_PREDICT
     return classes > 0 and (row.family == _F_ACCURACY or row.family == _F_LABEL or row.family == _F_BINARY
                             or row.family == _F_AP or row.family == _F_TOP_K or row.family == _F_CLUSTER
-                            or row.family == _F_CLR or row.family == _F_ROC)
+                            or row.family == _F_CLR or row.family == _F_ROC or row.family == _F_LOG_LOSS
+                            or row.family == _F_BRIER or row.family == _F_D2P)
 
 
 def _kernel_slots_value(cluster: EntryRef, metric: Int, truth: Int, response: Int, count: Int) raises -> Float64:

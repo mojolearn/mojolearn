@@ -1,12 +1,12 @@
 diff --git a/x_linear/door_run.mojo b/x_linear/door_run.mojo
 --- a/x_linear/door_run.mojo
 +++ b/x_linear/door_run.mojo
-@@ -1181,7 +1181,7 @@
+@@ -1169,7 +1169,7 @@
+         xl_run_block(block_at, fold.fit, fold.fit + 4 * t_n * d, t_n, d)
          var total = Float64(0.0)
          for t in range(t_n):  # driver-loop: over the targets (each one prediction and one R^2 on the device)
-             _I32P(unsafe_from_address=fold.status)[unsafe_offset=0] = Int32(0)
--            var addresses: List[Int] = [fold.x_test, block_at + 4 * t * (d + 1), fold.sides[t].response()]
-+            var addresses: List[Int] = [fold.x_test, block_at, fold.sides[t].response()]  # SABOTAGE w708-ridge-cv-targets-one-line: every target scored by the first one's coefficients
-             var ints: List[Int] = [fold.n_test, d, 1, LINK_IDENTITY, fold.status]
-             _ = native_descriptor_call(request.entry, XL_OP_DECISION, addresses, ints, List[Float64]())
-             xl_run_status_refuse(fold.status, est)
+-            total += xl_r2_split_run(request.entry, fold.x_test, block_at + 4 * t * (d + 1), fold.sides[t], d, fold.status, est)
++            total += xl_r2_split_run(request.entry, fold.x_test, block_at, fold.sides[t], d, fold.status, est)  # SABOTAGE w708-ridge-cv-targets-one-line: every target scored by the first one's coefficients
+         table[unsafe_offset=i * request.k + fold.column] = total / Float64(t_n)
+     _ = len(block)  # read through its address above
+     return -1

@@ -10,8 +10,10 @@ types, and asks for the build, the query and the drop through cluster/seam_neigh
 field's address: the tree has ONE owner, the state, and no table of trees beside it. That unit compiles no tree: an
 edit of a tree's build, walk or kernel does not reach this file.
 
-Imports the distance codes only (the leaf cluster/neighbor_words.mojo reads). Unsafe operations: none."""
+Imports the distance codes (the leaf cluster/neighbor_words.mojo reads) and core/kept_tree.mojo's trait, by which the
+split form of the seam takes a `StateTree` without naming this family. Unsafe operations: none."""
 from cluster.neighbor_words import NEIGHBOR_ALGORITHM_BRUTE, neighbor_tree_metric
+from core.kept_tree import KeptTree
 from neighbors.impl.distance.detail.distance_ops import DIST_L2_SQRT_EXPANDED
 
 #: where a build or a query ran: the body that did the work answers its own word
@@ -129,7 +131,7 @@ struct NeighborSearch(Copyable, Movable, Defaultable):
         self.execution[NEIGHBOR_EXEC_ROUTE] = Int32(0)
 
 
-struct StateTree(Movable, Defaultable):
+struct StateTree(Movable, Defaultable, KeptTree):
     """THE TREE A STATE KEEPS BETWEEN ITS CALLS, as one field of the state (audit w997a): the fit builds it, every later
     query of the state walks it. MOVE-ONLY: a tree's device words are named by a plain handle (`SpaceTree.resident`),
     so two copies would release them twice. Whoever holds the state drops the tree before its rows change and when the
@@ -146,6 +148,11 @@ struct StateTree(Movable, Defaultable):
         self.search = NeighborSearch()
         self.lock = Int64(0)
         self.report = List[Int32](length=NEIGHBOR_EXEC_KEPT, fill=Int32(0))
+
+    @always_inline
+    def stands(self) -> Bool:
+        """Whether a tree was built and not dropped since."""
+        return self.search.built
 
     def answers(self, kind: Int, n: Int, d: Int, code: Int, p: Float64) -> Bool:
         """Whether the kept tree is the one a query asks for: a tree stands, of this kind, over n x d rows, under this

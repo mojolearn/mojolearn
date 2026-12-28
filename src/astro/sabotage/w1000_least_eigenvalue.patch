@@ -1,0 +1,12 @@
+diff --git a/astro/rotation_math.mojo b/astro/rotation_math.mojo
+--- a/astro/rotation_math.mojo
++++ b/astro/rotation_math.mojo
+@@ -373,7 +373,7 @@
+                         a[at_r] = new_r
+     var best = 0
+     for k in range(1, 4):  # the greatest
+-        if dgt(a[5 * k], a[5 * best]):
++        if dlt(a[5 * k], a[5 * best]):  # SABOTAGE (w1000-least-eigenvalue): the least
+             best = k
+     var values = Array[D64, 4](fill=D64_ZERO)
+     values[0] = a[5 * best]
