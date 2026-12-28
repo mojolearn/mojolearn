@@ -1,28 +1,27 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -1685,5 +1685,5 @@
+@@ -1715,4 +1715,4 @@
      """P(T > t) for t >= 0, df finite, or for LOG its logarithm, below the float64 range too (lane w834)."""
      if deq(t, D64_ZERO):
 -        return d_log_ndtr(nc) if LOG else sd_ndtr_held(nc)
 +        return d_log_ndtr(nc) if LOG else sd_ndtr_held(dneg(nc))  # SABOTAGE w745-nct-upper (re-cut by lane w1002): the lower tail at 0, the columns but Apple's
      return _nct_rule(t, df, nc, False, LOG, False, D64_ZERO)
-
-@@ -1821,5 +1821,5 @@
+@@ -1950,5 +1950,5 @@
      if log:
-         return dadd(whole, dlog(dmul(step, total)))
--    return dmin(D64_ONE, dmul(dexp(whole), dmul(step, total)))
-+    return dmin(D64_ONE, dmul(dexp(whole), dmul(dadd(step, step), total)))  # SABOTAGE w745-nct-upper: the rule's step twice
+         return dadd(whole, dlog(part))
+-    return dmin(D64_ONE, dmul(dexp(whole), part))
++    return dmin(D64_ONE, dmul(dexp(whole), dadd(part, part)))  # SABOTAGE w745-nct-upper: the rule's step twice
 
 
-@@ -1973,5 +1973,5 @@
+@@ -2123,5 +2123,5 @@
      `_nct_upper`. One rule a value, but for that last case's two."""
      if deq(t, D64_ZERO):
 -        return sd_ndtr_held(dneg(nc))
 +        return sd_ndtr_held(nc)  # SABOTAGE w745-nct-upper: the upper tail at 0, the columns but Apple's
      var small = dgt(nc, D64_ZERO)
      if small and dle(t, nc):
-@@ -2024,5 +2024,5 @@
+@@ -2175,5 +2175,5 @@
      var own = upper != below  # `_nct_upper` itself is asked for, not the lower tail beside it
      var plain = normal or deq(at, D64_ZERO)
 -    var z = centre if own else dneg(centre)

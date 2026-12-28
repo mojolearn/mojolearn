@@ -136,6 +136,12 @@ checks/native_tests/law_round_trips.mojo	core/sabotage/w1002_nct_far_lacks.patch
 checks/native_tests/law_round_trips.mojo	core/sabotage/w1002_nct_jump.patch
 # w1002-nct-side: _nct_z gives the lower tail the upper one's argument
 checks/native_tests/law_round_trips.mojo	core/sabotage/w1002_nct_side.patch
+# w1002a-nct-bent: _nct_far_sum's bent rule weighs its nodes by e^-w / 2 for cosh w (test_nct_tails_by_hand, test_nct_ends_by_hand)
+checks/native_tests/law_round_trips.mojo	core/sabotage/w1002a_nct_bent.patch
+# w1002a-nct-reach: _nct_bent_step steps over the fall of a small df's density (test_nct_ends_by_hand)
+checks/native_tests/law_round_trips.mojo	core/sabotage/w1002a_nct_reach.patch
+# w1002a-nct-slow-end: _nct_rule leaves out what lies past the last node of a slow lower end: 0 for Phi(-3 / 2)
+checks/native_tests/law_round_trips.mojo	core/sabotage/w1002a_nct_slow_end.patch
 # w1002-mix-kind: core/contin_laws_integral.mojo line_log_integral_one's integrand LT_MIX_ANY reads one kind for all four
 checks/native_tests/one_site_forms.mojo	core/sabotage/w1002_mix_kind.patch
 # w1002-stable-ask-density: stable_ask's density, in the form of an Apple kernel, reads a tail's integrand

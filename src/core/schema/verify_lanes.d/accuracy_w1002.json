@@ -14,5 +14,15 @@
    "note": "nct with 2 degrees of freedom and nc = 80.009765625 at x = 63.9921875: Phi steps from 1 to 0 over an eightieth of the rule's variable",
    "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [63.9921875]}, {"key": "df", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.0]}, {"key": "nc", "dtype": "F64", "rows": 1, "cols": 0, "data": [80.009765625]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [0.7904397812578247], "tolerance": 1e-13}],
-   "expect_source": "x = 64 - 1 / 128 has 2 + x^2 = w^2, w = 64 + 1 / 128; nc = 1.25 w, so nc^2 / w^2 = 1.5625, r = x / w = 8191 / 8193 and P(T <= x) = (8191 / 8193) e^-1.5625 = 0.20961138715109782 - 0.00005116840892251 = 0.20956021874217531 (Phi(-80) and Phi(-79.99) are 0 beside it). Fault arm w1002-nct-jump (the rule keeps the step of its own peak, a tenth, and the step of Phi at log(nc / x) = 0.2234 lies between its nodes 0.2 and 0.3): some 0.017 too large: WRONG"}
+   "expect_source": "x = 64 - 1 / 128 has 2 + x^2 = w^2, w = 64 + 1 / 128; nc = 1.25 w, so nc^2 / w^2 = 1.5625, r = x / w = 8191 / 8193 and P(T <= x) = (8191 / 8193) e^-1.5625 = 0.20961138715109782 - 0.00005116840892251 = 0.20956021874217531 (Phi(-80) and Phi(-79.99) are 0 beside it). Fault arm w1002-nct-jump (the rule keeps the step of its own peak, a tenth, and the step of Phi at log(nc / x) = 0.2234 lies between its nodes 0.2 and 0.3): some 0.017 too large: WRONG"},
+  {"lane": "identity.w1002a.nct-bent-rule", "function": "stats.nct.cdf", "profile": "identity",
+   "note": "nct with 2e-30 degrees of freedom and nc = 1e12: Phi is a step at s = nc / x, and the lower tail the incomplete gamma past it",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}, {"key": "df", "dtype": "F64", "rows": 1, "cols": 0, "data": [2e-30]}, {"key": "nc", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e12]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [1.3238295893062491e-29], "tolerance": 2e-43}],
+   "expect_source": "P(s > nc / x) = P(gamma(a) > y) = a E1(y) (1 + O(a log a)), a = df / 2 = 1e-30, y = a nc^2 = 1e-6 (the width 1 / nc of the step moves it by 1e-24 of itself), and E1(y) = -0.57721566490153286 - log(1e-6) + 1e-6 - 2.5e-13 = 13.238295893062491 (DLMF 6.6.2). Fault arms w1002a-nct-bent (the nodes' weight) and w1002a-nct-reach (the step of the rule): WRONG"},
+  {"lane": "identity.w1002a.nct-slow-end", "function": "stats.nct.cdf", "profile": "identity",
+   "note": "nct with 1e-20 degrees of freedom and nc = 1.5 at x = 2: Phi(-3 / 2), whatever x is",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.0]}, {"key": "df", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e-20]}, {"key": "nc", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.5]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [0.066807201268858057], "tolerance": 1e-15}],
+   "expect_source": "s = sqrt(V / df) is 0 to every digit but for a share 5e-19 of the law, so P(T <= x) = P(Z <= -nc) = Phi(-3 / 2) = 0.0668072012688580661. Fault arm w1002a-nct-slow-end (the terms past the last node left out): 5e-19: WRONG"}
  ]}

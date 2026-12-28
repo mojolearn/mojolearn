@@ -1,7 +1,7 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -1928,5 +1928,5 @@ def _nct_far_rule(t: D64, a: D64, nc: D64, v0: D64, step: D64, norm: D64, lower:
+@@ -2066,5 +2066,5 @@
      var level_low = D64_ZERO
      var level = pair_sum(both, dneg(norm), level_low)
 -    var lacks = dadd(dadd(level_low, sum_low), dsub(chi_low, bow_low))
