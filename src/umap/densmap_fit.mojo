@@ -9,8 +9,8 @@ statements it ran.
 
 WHAT STAYS ON THE DEVICE. The k-NN the graph is built from is searched into two device buffers of this call
 (`sparse_fuzzy_graph_knn_device`, the form `mojolearn.neighbors_graph` reads; the supplied-graph form writes the same
-buffers from the caller's distance CSR) and read there by the original radii's launch: it does not come to host
-memory. The graph itself is the fit's host CSR, as every UMAP fit holds it between its stages. The radii of the
+buffers from the caller's distance CSR) and read there by the original radii's launch. (An exact search from X writes
+its answer through the search's pinned buffers, as in every UMAP fit; nothing here reads it on the host.) The graph itself is the fit's host CSR, as every UMAP fit holds it between its stages. The radii of the
 embedding (output_dens) are a second, small run of the same stages over the embedding's rows: its k-NN, its fuzzy
 simplicial set at umap-learn's defaults for that call (mix 1, local connectivity 1, euclidean), the radius launch.
 
@@ -83,7 +83,7 @@ def densmap_fit_transform_device(
 ) raises -> List[Float32]:
     """UMAP's fit with densmap or output_dens over rows on the device (`sparse_fit_transform_device`'s refusals in its
     order, its graph body with the k-NN kept in this call's device buffers, then the density layout). X never comes
-    home; the k-NN never does."""
+    home."""
     dens.validate()
     params.validate(n_samples)
     if n_features < 1:

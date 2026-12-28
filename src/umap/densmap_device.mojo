@@ -181,8 +181,8 @@ def densmap_layout_device(
     weight `dens_lambda` (0: none carries it, and the epochs are the plain layout's), then the embedding's one
     download. `floor`: the least scaled weight of an edge the density quantities read (umap/params.mojo
     `UmapDensity.edge_floor`). `rad_orig` (0: not asked): the host address of n float32 the original log radii are
-    downloaded into, NaN for a row the graph gives no neighbour. The caller checked the scalars (umap/sparse_optimizer.mojo's
-    refusals) and holds the k-NN buffers past the call."""
+    downloaded into, NaN for a row the graph gives no neighbour. The caller checked the scalars
+    (umap/sparse_optimizer.mojo's refusals) and holds the k-NN buffers past the call."""
     var n = n_samples
     if n > DENSMAP_MAX_VERTICES:
         raise Error("ValueError: UMAP densmap and output_dens take at most " + String(DENSMAP_MAX_VERTICES)
@@ -281,7 +281,8 @@ def densmap_radii_device(
     """THE LOCAL RADII OF THE EMBEDDING (output_dens; umap/densmap_cells.mojo "reported radius": the mean distance, not
     its square, over every edge): the log radius of each of the n rows from the embedding's fuzzy graph (`offsets`,
     `indices`, `values`: its CSR) and the n x n_neighbors k-NN it was built from, on the device, downloaded into the
-    n float32 at host address `dst`; NaN for a row the graph gives no neighbour. The graph goes up through the layout's own loader (`umap_sparse_graph_to_device`, which validates it
+    n float32 at host address `dst`; NaN for a row the graph gives no neighbour. The graph goes up
+    through the layout's own loader (`umap_sparse_graph_to_device`, which validates it
     and takes `seed_rows`, any finite rows of the n vertices, as the embedding it checks). Waits."""
     var n = n_samples
     if n > DENSMAP_MAX_VERTICES:
