@@ -380,7 +380,7 @@ from core.member_device_io import (
     member_identity_columns,
 )
 from core.seam_front_words import PrepSplitsHeld
-from x_prep.prep_target_splits import prep_target_word_splits  # audit w1063a: a composition's TargetEncoder given a splitter
+from model_selection.msel_member_splits import msel_word_splits  # audit w1063a: a composition's TargetEncoder given a splitter
 from core.member_abi import MEMBER_FIT_OUTPUT_SLOT
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
@@ -5213,7 +5213,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     elif project and w[unsafe_offset=7] < 0.0:
         if y.rows * y.cols != n:
             raise Error("ValueError: mojolearn: X and y have different numbers of rows")  # (before its splits read y)
-        split_rows = prep_target_word_splits(w[unsafe_offset=7], call[], splits_held)
+        split_rows = msel_word_splits(w[unsafe_offset=7], call[], n, splits_held)
         splits = True
     if project and not splits and n < cv:
         raise Error("ValueError: mojolearn: cv=" + String(cv) + " folds need at least " + String(cv) + " rows")

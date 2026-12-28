@@ -112,10 +112,11 @@ from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_DICT  # aud
 from std.memory import bitcast  # audit doors-meta G: a carried option word's bits
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
 # lane w32-meta (THE NESTED CV SPLITTER): a nested x_linear CV leaf's cv splitter, its spec minted for its plan
-from model_selection.msel_split_spec_run import msel_spec_mint, msel_spec_release
+from model_selection.msel_split_spec_run import msel_spec_copy, msel_spec_mint, msel_spec_release
 from core.meta_iterimp_words import II_OWNER_STORE, II_OWNER_HEAD  # an IterativeImputer plan's nested META copy
 from core.seam_split import seam_split_spec_of_handle
-from core.member_families import MEMBER_FAMILY_PREP, MEMBER_FAMILY_XLINEAR
+from core.member_families import member_family_reads_splits
+from model_selection.msel_member_splits import msel_record_cv
 from core.member_schema_types import SCHEMA_PACK_WORD, SCHEMA_VALUE_ESTIMATOR
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_TEXT  # `meta_pairwise`
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR
@@ -127,7 +128,7 @@ from core.device_work_lock import device_work_at
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_column_name
 from core.member_route_resolve import member_route
 from ensemble.member_route_rows_meta import meta_route
-from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
+from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
 from core.member_schema_types import SCHEMA_SIZE_BASE  # lane w695b: `_nested_log_proba`
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_cache import schema_find_cached  # lane core-owed-f: a nested dict's option word
@@ -383,30 +384,60 @@ def _cv_word(name: String) raises -> Int:
     return -1
 
 
+def meta_plan_cv(plans: List[MemberPlan], ne: SchemaEstimator, base_keys: List[String], base_values: List[SchemaValue],
+                 cand_keys: List[List[String]], cand_values: List[List[SchemaValue]]) raises -> List[MselSplitSpec]:
+    """The splits a search's base cross-validates by (`meta_nested_cv`'s spec, which the search's first nested plan names),
+    for the candidates cloned from the base's named values: folds given to the base's state one by one are in no value, and a
+    splitter's handle may have been freed since. Empty when the base has none, or when a grid gives `cv`: a candidate then
+    reads its own value. Once per fit of a search over an estimator that cross-validates itself."""
+    var none = List[MselSplitSpec]()
+    if not member_family_reads_splits(ne.family) or len(plans) == 0:
+        return none^
+    var word = _cv_word(ne.name)
+    if word < 0 or word >= len(plans[0].params) or plans[0].params[word] >= 0.0:
+        return none^
+    var base = _cv_value(base_keys, base_values)
+    for c in range(len(cand_keys)):  # small-loop(the candidates, once per such fit)
+        var own = _cv_value(cand_keys[c], cand_values[c])
+        if own.kind != base.kind or own.integer != base.integer or len(own.handles) != len(base.handles) or (
+                len(own.handles) > 0 and own.handles[0] != base.handles[0]):
+            return none^
+    none.append(msel_spec_copy(Int(-plans[0].params[word])))
+    return none^
+
+
+def _cv_value(keys: List[String], values: List[SchemaValue]) -> SchemaValue:
+    """The named value `cv`; None when it was not given."""
+    for k in range(len(keys)):  # small-loop(an estimator's named values)
+        if keys[k] == "cv":
+            return values[k].copy()
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
 def meta_nested_cv(mut nested: MetaNested, family: Int, keys: List[String], values: List[SchemaValue],
                    held: List[MselSplitSpec]) raises:
-    """THE NESTED CV SPLITTER (lane w32-meta; parity_a members rows 6, 7): a nested x_linear CV leaf (RidgeCV,
-    LassoCV, ElasticNetCV, LogisticRegressionCV) whose `cv` is a splitter handle (a native splitter, or explicit
-    (train, test) pairs given as the `_IterableCV` splitter) is fitted by the META's member set, RFE or a search's folds
+    """THE NESTED CV SPLITTER (lane w32-meta; parity_a members rows 6, 7): a nested estimator that cross-validates in its
+    own fit (core/member_families.mojo `member_family_reads_splits`: RidgeCV, LassoCV, ElasticNetCV, LogisticRegressionCV,
+    RidgeClassifierCV, OrthogonalMatchingPursuitCV, MultiTask*CV, GraphicalLassoCV, TargetEncoder) and whose `cv` is a
+    splitter handle (a native splitter, or explicit (train, test) pairs given as the `_IterableCV` splitter), or whose folds
+    were given to its state one by one, is fitted by the META's member set, RFE or a search's folds
     through `member_call`, where no door hands it MEMBER_SPLITS_GIVEN rows, and its cv word was never packed for a
-    handle (core/member_schema.mojo `_put_handle`): RidgeCV fitted leave-one-out (best_score_ another number) and
-    LogisticRegressionCV refused "cv must be None or an int". Here the splitter's spec (`held`: the spec the state's
-    record captured at construction, core/member_host_door.mojo `seam_prep_target_cv_capture`, so a splitter freed after
-    it still counts; else read from the live handle in `values`) is minted into the splitter spec store and minus its
-    handle written into the plan's cv word (`_cv_word`), the member's own split path (x_linear/xlinear_member.mojo
-    `_cv_sides`, lane mf-split5: the old door's form), so every fit of the clone splits ITS rows by that cv, as
+    handle (core/member_schema.mojo `_put_handle`): it would be fitted with another cv. Here the splitter's spec (`held`:
+    what the state's own fit would split by, model_selection/msel_member_splits.mojo `msel_record_cv`, so a splitter freed
+    after its construction still counts; else read from the live handle in `values`) is minted into the splitter spec store
+    and minus its handle written into the plan's cv word (`_cv_word`), which each of those members reads
+    (`msel_word_splits`; x_linear/xlinear_member.mojo `_cv_sides`), so every fit of the clone splits ITS rows by that cv, as
     scikit-learn's clone of the estimator does. `nested.cv_spec` owns the handle until `meta_admit_plan` hands it to
     the META's plan store entry. A splitter handle that is no live state and was not captured is refused in words
-    (never fitted with another cv). One compare for every other family; once per such nested estimator per
-    admission. A TargetEncoder too (audit w1063a: a step or an entry given a splitter was fitted with 5 folds):
-    x_prep/prep_target_splits.mojo `prep_target_word_splits` reads its word."""
-    if family != MEMBER_FAMILY_XLINEAR and not (family == MEMBER_FAMILY_PREP and nested.name == "TargetEncoder"):
+    (never fitted with another cv). Four compares for every other family; once per such nested estimator per
+    admission."""
+    if not member_family_reads_splits(family):
         return
     var splitter = 0
     for k in range(len(keys)):  # small-loop(the nested estimator's named values)
         if keys[k] == "cv" and values[k].kind == SCHEMA_VALUE_ESTIMATOR and len(values[k].handles) > 0:
             splitter = Int(values[k].handles[0])
-    if splitter == 0:
+    if splitter == 0 and len(held) == 0:
         return  # cv None or an integer: the words the construction packed
     var word = _cv_word(nested.name)
     if word < 0 or word >= len(nested.plan.params):
@@ -591,8 +622,9 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     nested.name = entry[].record.name.copy()
     nested.keys = entry[].record.keys.copy()
     nested.values = entry[].record.values.copy()
-    # its cv splitter (lane w32-meta, THE NESTED CV SPLITTER): one family compare for every other leaf
-    meta_nested_cv(nested, family, entry[].record.keys, entry[].record.values, entry[].record.cv_spec)
+    # its cv splitter or its given folds (lane w32-meta, THE NESTED CV SPLITTER): a few family compares for every other leaf
+    if member_family_reads_splits(family):
+        meta_nested_cv(nested, family, entry[].record.keys, entry[].record.values, msel_record_cv(entry[].record))
     if len(entry[].record.aux_parts) > 0:
         # its lent array words (lane nested-meta P3 a3): the record's own float32 copy copied once for the META (the
         # caller may free its handle at once), lent to every nested fit as its standalone fit lends them (`_aux_lend`;

@@ -64,6 +64,9 @@ from x_linear.linext_device import LxDevice
 from x_linear.linext_run import (
     LxFitted, lx_roles_kfold, lx_roles_splits, omp_fit_on, omp_cv_on, mt_fit_on, mt_cv_on, ransac_on, theilsen_on,
 )
+# a CV form's splitter inside a composition (`_folds_of`)
+from core.seam_front_words import PrepSplitsHeld
+from model_selection.msel_member_splits import msel_word_splits
 # lane w849: RANSACRegressor(estimator=...)
 from std.math import inf
 from std.memory import bitcast
@@ -405,12 +408,18 @@ def _nested_import(slot: _Slot) raises:
 
 
 def _folds_of(call: _Call, word: Float64, n: Int, estimator: String, mut folds: Int) raises -> List[Float32]:
-    """The CV forms' split roles: MEMBER_SPLITS_GIVEN's index lists (a splitter or explicit folds), else KFold's
-    contiguous folds of the cv word (None: 5), refused as scikit-learn's KFold refuses them."""
+    """The CV forms' split roles: MEMBER_SPLITS_GIVEN's index lists (a splitter or explicit folds), the splits of a
+    composition's splitter, which the cv word names, else KFold's contiguous folds of the cv word (None: 5), refused as
+    scikit-learn's KFold refuses them."""
+    var given = MemberMatrix()
+    var held = PrepSplitsHeld()
     if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
-        var given = call[].column_index
+        given = call[].column_index
         if given.dtype != MEMBER_I64 or given.cols != 4 or given.rows == 0:
             raise Error("mojolearn: internal error (please report it): MEMBER_SPLITS_GIVEN needs int64 split rows of four words")
+    elif word < 0.0:
+        given = msel_word_splits(word, call[], n, held)
+    if given.rows > 0:
         var at = _I64P(unsafe_from_address=given.data)
         var train = List[List[Int]]()
         var test = List[List[Int]]()
@@ -425,11 +434,9 @@ def _folds_of(call: _Call, word: Float64, n: Int, estimator: String, mut folds: 
                 te.append(Int(sa[unsafe_offset=k]))
             train.append(tr^)
             test.append(te^)
+        _ = len(held.rows)  # a composition's splits, read through `given` above
         folds = given.rows
-        return lx_roles_splits(n, train, test)
-    if word < 0.0:
-        raise Error("TypeError: mojolearn " + estimator + ": a cv splitter reaches the fit as its splits; this call "
-            + "gave none (construct the estimator with the splitter through the library)")
+        return lx_roles_splits(n, train, test, estimator)
     folds = Int(word)
     if folds < 2:
         raise Error("ValueError: k-fold cross-validation requires at least one train/test split by setting "

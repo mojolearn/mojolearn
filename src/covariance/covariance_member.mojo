@@ -88,6 +88,8 @@ from covariance.run import cov_fit_run, cov_mahalanobis_run, cov_score_run, cov_
 from core.member_abi import (
     MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES, MEMBER_SPLITS_GIVEN, MEMBER_I64,
 )
+from core.seam_front_words import PrepSplitsHeld
+from core.seam_split import seam_split_word_splits  # GraphicalLassoCV's splitter inside a composition
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_glasso import MEMBER_NOTICE_GLASSO_CUT
 from covariance.words import COV_KIND_GLASSO, COV_KIND_GLASSO_CV, COV_MEMBER_KINDS
@@ -237,8 +239,12 @@ def _glasso_splits(call: _Call, splits: MemberMatrix, word: Float64, n: Int, d: 
         return cov_glasso_given(n, d, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=splits.data),
                                 splits.rows)
     if word < 0.0:
-        raise Error("TypeError: mojolearn GraphicalLassoCV: a cv splitter reaches the fit as its splits; this call gave "
-                    + "none (construct the estimator with the splitter through the library)")
+        # a composition's splitter, which the cv word names (ensemble/meta_admit.mojo `meta_nested_cv`)
+        var held = PrepSplitsHeld()
+        var rows = seam_split_word_splits(word, call[], n, held)
+        var taken = cov_glasso_given(n, d, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=rows.data), rows.rows)
+        _ = len(held.rows)  # read through `rows` above
+        return taken^
     var folds = Int(word)
     if folds < 2:
         raise Error("ValueError: k-fold cross-validation requires at least one train/test split by setting n_splits=2 "

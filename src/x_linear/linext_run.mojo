@@ -73,16 +73,27 @@ def lx_roles_kfold(n: Int, folds: Int) -> List[Float32]:
     return roles^
 
 
-def lx_roles_splits(n: Int, train: List[List[Int]], test: List[List[Int]]) -> List[Float32]:
+def _role(mut roles: List[Float32], n: Int, split: Int, rows: List[Int], role: Float32, estimator: String) raises:
+    """One side of a split marked; what one role a row cannot say is refused, as RidgeCV's splits are
+    (x_linear/door_run.mojo `xl_cv_roles_run`)."""
+    if len(rows) == 0:
+        raise Error("mojolearn " + estimator + ": every cv split needs training and test rows")
+    for k in range(len(rows)):  # the split's index list (plan words)
+        if rows[k] < 0 or rows[k] >= n:
+            raise Error("mojolearn " + estimator + ": a cv split holds an index outside [0, n_samples)")
+        if roles[split * n + rows[k]] != Float32(0):
+            raise Error("mojolearn " + estimator + ": a cv split repeats a row, or puts a row on both sides")
+        roles[split * n + rows[k]] = role
+
+
+def lx_roles_splits(n: Int, train: List[List[Int]], test: List[List[Int]], estimator: String) raises -> List[Float32]:
     """A splitter's (train, test) index lists (the caller's MEMBER_SPLITS_GIVEN rows) as split roles (0 unused, 1
     train, 2 test), then the all-rows split."""
     var folds = len(train)
     var roles = List[Float32](length=max((folds + 1) * n, 1), fill=Float32(0))
     for s in range(folds):  # driver-loop: over the splits (model structure)
-        for k in range(len(train[s])):  # the split's index list (plan words)
-            roles[s * n + train[s][k]] = Float32(1)
-        for k in range(len(test[s])):  # the split's index list (plan words)
-            roles[s * n + test[s][k]] = Float32(2)
+        _role(roles, n, s, train[s], Float32(1), estimator)
+        _role(roles, n, s, test[s], Float32(2), estimator)
     for i in range(n):  # the all-rows split
         roles[folds * n + i] = Float32(1)
     return roles^

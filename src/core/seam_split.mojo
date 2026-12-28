@@ -8,7 +8,10 @@ the unit that holds SPLIT: SEAM_SPLIT_SPEC). Once per construction / set_params 
 Lane seams (2026-12-10): a stats function's `method=` SPLIT state is read into the tests' resampling words the same
 way (`seam_split_resample_of_handle`, SEAM_SPLIT_RESAMPLE), so the stats image (x_prep/stats_entry.mojo) no longer
 compiles the whole SPLIT member. Once per stats call with `method=`."""
+from core.member_abi import MemberCall, MemberMatrix
 from core.msel_split_words import MselSplitSpec, StBootstrap, StResample
+from core.seam_front_words import PrepSplitsHeld
+from model_selection.msel_member_splits import msel_word_splits
 from model_selection.split_member import split_bootstrap_of_handle, split_spec_of_handle, split_resample_of_handle
 
 
@@ -22,6 +25,12 @@ def seam_split_spec_of_handle(handle: Int) raises -> MselSplitSpec:
 def seam_split_resample_of_handle(handle: Int, allow_mc: Bool, who: String) raises -> StResample:
     """model_selection/split_member.mojo `split_resample_of_handle` (once per stats call with `method=`)."""
     return split_resample_of_handle(handle, allow_mc, who)
+
+
+@always_inline
+def seam_split_word_splits(word: Float64, call: MemberCall, n: Int, mut held: PrepSplitsHeld) raises -> MemberMatrix:
+    """model_selection/msel_member_splits.mojo `msel_word_splits` (once per nested fit given a splitter)."""
+    return msel_word_splits(word, call, n, held)
 
 
 @always_inline

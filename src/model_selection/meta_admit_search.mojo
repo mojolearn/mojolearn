@@ -83,7 +83,7 @@ from core.member_abi import (
     MEMBER_CAN_SCORE, MEMBER_CAN_EXPORT,
     MEMBER_F64, MEMBER_I32, MEMBER_I64,
 )
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, member_family_reads_splits
 from core.seed_none import seed_of_none, SEED_NONE_SEARCH
 from core.member_families import MEMBER_FAMILY_SPLIT  # lane lack-a3 (scorer_)
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST
@@ -163,7 +163,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTI
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves,
     meta_admit_cap, meta_admit_plan, meta_admit_handle, meta_admit_release, meta_nested_carry, meta_nested_lend,
-    meta_nested_cv,  # lane w32-meta: THE NESTED CV SPLITTER of a candidate
+    meta_nested_cv, meta_plan_cv,  # lane w32-meta: THE NESTED CV SPLITTER of a candidate
     # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
     meta_admit_encode_outputs,  # lane w22-meta: a multi-output classifier's labels
@@ -1878,7 +1878,8 @@ def _candidate_cw(mut nested: MetaNested, keys: List[String], values: List[Schem
         return
 
 
-def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue]) raises -> MetaNested:
+def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], values: List[SchemaValue],
+                      base_cv: List[MselSplitSpec]) raises -> MetaNested:
     """One leaf candidate cloned from the base's schema estimator with its parameters (`msel_native_clone` +
     `msel_native_set_params`; their set_params check, the construct stage, ran for every candidate before the
     scorers: `meta_search_renew`), the staged NEW words of this library's route (as `member_host_new_named` packs
@@ -1910,10 +1911,10 @@ def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], value
     if len(aux_parts) > 0:
         meta_nested_lend(nested, aux^, aux_parts, ne.role, ne.aux_eval_x)  # lane nested-meta P3 a3
     # its cv splitter (lane w32-meta, THE NESTED CV SPLITTER; parity_a members rows 6, 7: a RidgeCV /
-    # LogisticRegressionCV candidate with cv=listed folds lost them): read from the candidate's live splitter handle;
-    # one family compare for every other candidate
+    # LogisticRegressionCV candidate with cv=listed folds lost them): the base's (`meta_plan_cv`), or a grid's, read from
+    # the candidate's live splitter handle; a few family compares for every other candidate
     try:
-        meta_nested_cv(nested, ne.family, keys, values, List[MselSplitSpec]())
+        meta_nested_cv(nested, ne.family, keys, values, base_cv)
     except error:
         meta_nested_release(nested)
         raise error^
@@ -3442,6 +3443,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         if live or spec.kind == MSEL_SPEC_NONE:
             spec = split_spec_of_handle(settings.splitter)  # its route is this column's (N-SPLIT sets it)
         meta_admit_groups(fit_keys, fit_values, spec, rows, fit)
+    # what the base cross-validates by, for its candidates: one family test for any other base, once per fit
+    var base_cv = List[MselSplitSpec]()
+    if not meta_base and member_family_reads_splits(ne.family):
+        base_cv = meta_plan_cv(meta_state_plans(entry[].state), ne, base_keys, base_values, cand_keys, cand_values)
     # THE CANDIDATES (:4902-4973), in candidate order; a refused one under a numeric error_score is a refusal row
     var n_labels = len(labels.words) if classifier else 0  # the label words the extra words follow (`_scorers`)
     var nested = List[MetaNested]()
@@ -3540,7 +3545,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                 else:
                     _candidate_checks(ne, cand_keys[c], cand_values[c], rows, cols,
                                       classes if classes > 0 else labels.count, y.given())
-                    nested.append(_candidate_nested(ne, record.nested_index[0], cand_keys[c], cand_values[c]))
+                    nested.append(_candidate_nested(ne, record.nested_index[0], cand_keys[c], cand_values[c], base_cv))
                     # a class_weight DICT (lane nested-meta P3 b; was refused at the carry): read over the labels the
                     # search fits its candidates on (y as given: scikit-learn's search hands its estimator y), once per
                     # candidate per fit, before any fold fit
