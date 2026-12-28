@@ -843,7 +843,7 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("mojolearn: GradientBoostingRegressor fits the squared error, absolute error, Huber, quantile, "
             + "Poisson and gamma losses only")
     if (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and config.loss != "RMSE":
-        raise Error("mojolearn: " + _name(kind) + " fits loss='RMSE' only")
+        raise Error("mojolearn: " + _name(kind) + " fits loss_function='RMSE' only")
     # the state is built here, outside the store's lock (a default state is unfitted, with no resident model and
     # nothing parsed), then minted (core/member_store.mojo)
     var state = GbdtMemberSlot()

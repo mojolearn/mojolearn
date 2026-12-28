@@ -467,11 +467,11 @@ def _gbdt_fit_pointwise_arm(
         min_child_hessian < 0 and min_child_hessian != -1
     ) or min_child_hessian > Float64(Float32.MAX_FINITE):
         raise Error(
-            "min_child_hessian must be -1 (disabled) or finite nonnegative"
+            "min_child_weight must be -1 (disabled) or finite nonnegative"
             " and <= Float32.MAX_FINITE"
         )
     if min_child_hessian >= 0 and grow_code == 0:
-        raise Error("min_child_hessian requires Depthwise or Lossguide")
+        raise Error("min_child_weight requires Depthwise or Lossguide")
     if not isfinite(min_split_gain) or (min_split_gain < 0 and min_split_gain != -1):
         raise Error("min_split_gain must be -1 (disabled) or finite and nonnegative")
     if grow_code == 0 and min_split_gain >= 0:
@@ -512,7 +512,7 @@ def _gbdt_fit_pointwise_arm(
     if objective < 0 or objective == GBDT_OBJ_QUERY_RMSE or objective == GBDT_OBJ_PAIR_LOGIT or objective == GBDT_OBJ_YETI_RANK or uses_grouped_rank_workspace(objective):
         raise Error(
             "the pointwise searcher's one-output arm takes Logloss, RMSE,"
-            " CrossEntropy and the pointwise losses; got loss='" + loss + "'"
+            " CrossEntropy and the pointwise losses; got loss_function='" + loss + "'"
         )
     # lane gbdt-rest-3 (2026-11-23): the four score functions the public
     # API admits (SolarL2, LOOL2 and SatL2 are refused by the public API
@@ -812,7 +812,7 @@ def _gbdt_fit_ordered_arm(
     if loss == String("MultiRMSE"):
         # `train`'s words (`gbdt/train.mojo`)
         raise Error(
-            "boosting_type='Ordered' with loss='MultiRMSE' is not carried"
+            "boosting_type='Ordered' with loss_function='MultiRMSE' is not carried"
             " here: Ordered boosting is one-dimensional; use"
             " boosting_type='Plain'"
         )
@@ -828,7 +828,7 @@ def _gbdt_fit_ordered_arm(
         )
     if loss == String("QueryRMSE") or loss == String("PairLogit") or loss == String("YetiRank") or uses_grouped_rank_workspace_name(loss):
         raise Error(
-            "boosting_type='Ordered' with loss='" + loss + "' is not"
+            "boosting_type='Ordered' with loss_function='" + loss + "' is not"
             " implemented here: its folds would follow the query"
             " grouping; use boosting_type='Plain'"
         )
@@ -1369,7 +1369,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 "group_id is read only by the querywise and pairwise losses"
                 " (QueryRMSE, PairLogit and YetiRank are trained here;"
                 " QueryCrossEntropy is not implemented);"
-                " loss='" + tail_loss + "' does not use it, so it is refused by"
+                " loss_function='" + tail_loss + "' does not use it, so it is refused by"
                 " name rather than carried and ignored"
             )
     # the PairLogit pairs tail, read with the GIL held; a count of -1 means
@@ -1392,7 +1392,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             )
     if len(host_pair_winners) > 0 and tail_loss != String("PairLogit"):
         raise Error(
-            "pairs are read only by loss='PairLogit' here; loss='" + tail_loss
+            "pairs are read only by loss_function='PairLogit' here; loss_function='" + tail_loss
             + "' does not use them"
         )
     if uses_grouped_rank_workspace_name(tail_loss) and len(host_group_sizes) == 0:
@@ -1487,7 +1487,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     if target_dim != 1 and not is_multi_rmse:
         raise Error(
             "a multi-dimensional target (target_dim=" + String(target_dim)
-            + ") is read only by loss='MultiRMSE'; loss='" + loss
+            + ") is read only by loss_function='MultiRMSE'; loss_function='" + loss
             + "' takes one target per row"
         )
     if is_multi_rmse and target_dim < 2:
@@ -1578,7 +1578,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     var pw_grouped = pw_grouped_loss
     if pw_grouped and not is_lightgbm_ranking(pw_objective) and grow_code != 0:
         raise Error(
-            "loss='" + loss + "' is implemented on SymmetricTree only here;"
+            "loss_function='" + loss + "' is implemented on SymmetricTree only here;"
             " grow_policy=" + String("Depthwise" if grow_code == 1 else "Lossguide")
             + " is refused; pass grow_policy='SymmetricTree'"
         )
@@ -1780,10 +1780,10 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # the same `class_weight_body` the host column calls); RMSE, the grouped
     # losses and MultiRMSE refuse them on both columns in `train`'s words
     if pw_grouped and n_class_weights != 0:
-        raise Error("class_weights do not apply to loss='" + loss + "'")
+        raise Error("class_weights do not apply to loss_function='" + loss + "'")
     if grow_code == 0 and n_class_weights != 0:
         if is_multi_rmse:
-            raise Error("class_weights do not apply to loss='MultiRMSE'")
+            raise Error("class_weights do not apply to loss_function='MultiRMSE'")
         if is_rmse:
             raise Error(
                 "class weights take effect only with a classification loss;"
@@ -1816,7 +1816,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         check_query_softmax_inputs(any_cat_flag or any_one_hot_flag, n_eval_rows != 0)
     if is_multi_rmse and any_cat_flag:
         raise Error(
-            "loss='MultiRMSE' with cat_features is not carried here:"
+            "loss_function='MultiRMSE' with cat_features is not carried here:"
             " the CTR target binarization reads one target per row"
         )
     # lane gbdt-cpu-rest-4-cat (2026-11-23): every other categorical or
@@ -1845,7 +1845,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
     # gbdt_host_boost). Grouped validation receives its own query layout.
     if is_multi_rmse and n_eval_rows != 0:
         raise Error(
-            "loss='MultiRMSE' with eval_set is not carried here: the"
+            "loss_function='MultiRMSE' with eval_set is not carried here: the"
             " held-out arm's target is one value per row"
         )
     if pw_grouped and n_eval_rows != 0 and len(eval_group_sizes) == 0:
@@ -1995,7 +1995,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             + String(min_data_in_leaf)
         )
     if grow_code != 0 and max_depth < 1:
-        raise Error("max_depth must be at least 1, got " + String(max_depth))
+        raise Error("the depth of a tree must be at least 1, got " + String(max_depth))
     var perm_count = permutation_count
     if perm_count == -1:
         perm_count = 4
@@ -2214,7 +2214,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         if grow_code == 0 and not is_multi:
             raise Error(
                 "warm_start continues Depthwise and Lossguide fits, and"
-                " MultiClass; not a SymmetricTree fit of loss='" + loss + "'"
+                " MultiClass; not a SymmetricTree fit of loss_function='" + loss + "'"
             )
         var warm_dim = 1
         if is_multi:

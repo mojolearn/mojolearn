@@ -13,11 +13,11 @@ from gbdt.targets.kernel.pointwise_targets import OBJECTIVE_RMSE, OBJECTIVE_LOGL
 
 def child_hessian_threshold(value: Float64, policy: Int, score: Int) raises -> Float32:
     if not isfinite(value) or (value < 0 and value != -1) or value > Float64(Float32.MAX_FINITE):
-        raise Error("min_child_hessian must be -1 (disabled) or finite nonnegative and <= Float32.MAX_FINITE")
+        raise Error("min_child_weightmust be -1 (disabled) or finite nonnegative and <= Float32.MAX_FINITE")
     if value < 0:
         return -1.0
     if policy == GROW_SYMMETRIC:
-        raise Error("min_child_hessian requires Depthwise or Lossguide")
+        raise Error("min_child_weightrequires Depthwise or Lossguide")
     _ = score  # either score kind: the guard bounds plane 0, Hessians or weights (module note)
     if value == 0:
         return Float32(0)
@@ -37,4 +37,4 @@ def check_child_hessian_objective(value: Float64, objective: Int, score: Int, ro
         return
     var newton = score == SCORE_FUNCTION_NEWTON_COSINE or score == SCORE_FUNCTION_NEWTON_L2
     if value >= 0 and newton and objective != OBJECTIVE_RMSE and objective != OBJECTIVE_LOGLOSS and objective != OBJECTIVE_CROSSENTROPY and not is_lightgbm_ranking(objective):
-        raise Error("min_child_hessian supports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")
+        raise Error("min_child_weightsupports RMSE, Logloss, CrossEntropy, lambdarank and rank_xendcg")

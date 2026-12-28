@@ -1407,7 +1407,7 @@ def train(
     if target_dim != 1 and loss != "MultiRMSE":
         raise Error(
             "a multi-dimensional target (target_dim=" + String(target_dim)
-            + ") is read only by loss='MultiRMSE'; loss='" + loss
+            + ") is read only by loss_function='MultiRMSE'; loss_function='" + loss
             + "' takes one target per row"
         )
     if len(y) != n_rows * target_dim:
@@ -1486,23 +1486,23 @@ def train(
             raise Error("MultiRMSE targets must be finite")
         if boosting_type == "Ordered":
             raise Error(
-                "boosting_type='Ordered' with loss='MultiRMSE' is not carried"
+                "boosting_type='Ordered' with loss_function='MultiRMSE' is not carried"
                 " here: Ordered boosting is one-dimensional; use"
                 " boosting_type='Plain'"
             )
         for f in range(len(cat_features)):  # small-loop(cat_features: per-feature option flags): option validation, reads no data
             if cat_features[f]:
                 raise Error(
-                    "loss='MultiRMSE' with cat_features is not carried here:"
+                    "loss_function='MultiRMSE' with cat_features is not carried here:"
                     " the CTR target binarization reads one target per row"
                 )
         if len(eval_y) > 0 or len(eval_x_colmajor) > 0:
             raise Error(
-                "loss='MultiRMSE' with eval_set is not carried here: the"
+                "loss_function='MultiRMSE' with eval_set is not carried here: the"
                 " held-out arm's target is one value per row"
             )
         if len(class_weights) > 0:
-            raise Error("class_weights do not apply to loss='MultiRMSE'")
+            raise Error("class_weights do not apply to loss_function='MultiRMSE'")
     # ---- `boosting_type`, and what an Ordered fit refuses BY NAME ----
     # (lane/catboost-parity; `gbdt/methods/ordered_boosting.mojo` carries
     # the account). Decided here, before a border is computed.
@@ -1536,7 +1536,7 @@ def train(
             )
         if is_querywise:
             raise Error(
-                "boosting_type='Ordered' with loss='" + loss + "' is not"
+                "boosting_type='Ordered' with loss_function='" + loss + "' is not"
                 " implemented here: its folds would follow the query"
                 " grouping; use boosting_type='Plain'"
             )
@@ -1568,7 +1568,7 @@ def train(
                 "group_id is read only by the querywise and pairwise losses"
                 " (QueryRMSE, PairLogit and YetiRank are trained here;"
                 " QueryCrossEntropy is not implemented);"
-                " loss='" + loss + "' does not use it, so it is refused by"
+                " loss_function='" + loss + "' does not use it, so it is refused by"
                 " name rather than carried and ignored"
             )
     # `TDocParallelSplit` (`gpu_data/doc_parallel_dataset.h:26-38`): the
@@ -1592,14 +1592,14 @@ def train(
         # refused by name
         if not lightgbm_rank and policy != GROW_SYMMETRIC:
             raise Error(
-                "loss='" + loss + "' is implemented on SymmetricTree only here;"
+                "loss_function='" + loss + "' is implemented on SymmetricTree only here;"
                 " grow_policy=" + grow_policy_name(policy) + " is refused;"
                 " pass grow_policy='SymmetricTree'"
             )
         if (len(eval_y) > 0) != (len(eval_group_sizes) > 0):
             raise Error("grouped validation needs one held-out query id per eval row")
         if len(class_weights) > 0:
-            raise Error("class_weights do not apply to loss='" + loss + "'")
+            raise Error("class_weights do not apply to loss_function='" + loss + "'")
     # ---- the PairLogit pairs (`gbdt/data/pairs.mojo`) ----
     # Generated from the groups and grades unless the caller passed them;
     # either way put in the order the reference's device grouping flattens
@@ -1607,7 +1607,7 @@ def train(
     var pair_list = PairList(List[UInt32](), List[UInt32](), List[Float32]())
     if len(pair_winners) > 0 and not is_pair_logit:
         raise Error(
-            "pairs are read only by loss='PairLogit' here; loss='" + loss
+            "pairs are read only by loss_function='PairLogit' here; loss_function='" + loss
             + "' does not use them"
         )
     if is_pair_logit:
