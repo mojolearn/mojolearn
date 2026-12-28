@@ -29,7 +29,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast
 
 from checks.numerics import ftz, identical_log, identical_sigmoid
-from gbdt.models.exp_link_body import exp_link_value, log_pair_values
+from gbdt.models.exp_link_body import exp_link_value, log_pair_values, raw_centred
 from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
@@ -285,17 +285,20 @@ def log_softmax_link_kernel(
 
 def raw_pinned_link_kernel(
     cursor: MutPointer[Float32, MutAnyOrigin], out_f32: MutPointer[Float32, MutAnyOrigin], n_rows: Int32, dim: Int32,
+    centre: Float32,
 ):
     """A MultiClass decision_function row: the raw approxes, then the pinned class's fixed zero (scikit-learn's one
-    column per class). One thread per row, grid-stride."""
+    column per class), each less the starting scores' centre (lane w1049: gbdt/models/exp_link_body.mojo
+    `pinned_start_centre`, `raw_centred`; bits change for a model that does not start at 0). One thread per row,
+    grid-stride."""
     var n = Int(n_rows)
     var d = Int(dim)
     var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(block_dim.x) * Int(grid_dim.x)
     while r < n:
         for k in range(d):
-            out_f32[unsafe_offset=r * (d + 1) + k] = cursor[unsafe_offset=k * n + r]
-        out_f32[unsafe_offset=r * (d + 1) + d] = Float32(0.0)
+            out_f32[unsafe_offset=r * (d + 1) + k] = raw_centred(cursor[unsafe_offset=k * n + r], centre)
+        out_f32[unsafe_offset=r * (d + 1) + d] = raw_centred(Float32(0.0), centre)
         r += stride
 
 

@@ -40,6 +40,7 @@ from gbdt.gpu_data.kernel.binarize import (
     binarize_float_feature_kernel,
 )
 from gbdt.ctrs.ctr import TCtrConfig, is_permutation_dependent_ctr_type
+from gbdt.models.exp_link_body import pinned_start_centre
 from gbdt.models.kernel.resident_link import (
     LINK_BLOCK,
     LINK_RAW,
@@ -4363,6 +4364,7 @@ def predict_capture_linked_into(
     elif link_mode == LINK_RAW_PINNED:
         ctx.enqueue_function[raw_pinned_link_kernel](
             stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            pinned_start_centre(tm.model.bias, tm.model.bias_rest, approx_dim),  # (lane w1049) once per call
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     elif link_mode == LINK_CODES_PINNED:

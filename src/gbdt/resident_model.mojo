@@ -137,6 +137,7 @@ from gbdt.models.kernel.add_bin_values import (
 )
 # lane fast-2-trees (2026-12-02): `fast` NVIDIA/AMD takes the four-tree resident apply (fast-only gate; False in identical)
 from gbdt.fast_pass_switches import FAST_PREDICT_FOUR
+from gbdt.models.exp_link_body import pinned_start_centre
 from gbdt.models.model_text import load_model_text
 from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_BIN
 from gbdt.train import TrainedModel, model_input_features
@@ -798,7 +799,9 @@ struct ResidentGbdtModel(Movable):
                 )
             elif mode == LINK_RAW_PINNED:
                 ctx.enqueue_function[raw_pinned_link_kernel](
-                    cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                    cursor, linked, Int32(n_rows), Int32(dim),
+                    pinned_start_centre(self.tm.model.bias, self.tm.model.bias_rest, dim),  # (lane w1049)
+                    grid_dim=link_blocks, block_dim=LINK_BLOCK,
                 )
             elif mode == LINK_CODES_PINNED:
                 # int32 codes in the float32 buffer's 4-byte words (the caller's int32 answer), as

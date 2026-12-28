@@ -128,6 +128,7 @@ from std.math import isfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE, identical_mul64
 from core.holdout_split import holdout_count, holdout_mask
 from core.member_class_weight import MEMBER_CW_BALANCED, member_cw_rows  # (lane w1049) class_weight='balanced'
+from gbdt.models.exp_link_body import pinned_start_centre, raw_centred  # (lane w1049) the centred starting scores
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
 from gbdt.gbdt_entry_table import gbdt_vendor_word
 from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome, gbdt_string_at
@@ -3522,8 +3523,11 @@ def _sk_tree_export(slot: _SlotPtr, call: _CallPtr, base: Int, block: Int) raise
         var outputs = k_cols if (init and part == 6) else 1
         slot[].est_column = List[Float32](length=outputs, fill=Float32(0.0))
         if init and part == 6:
+            # (lane w1049) a MultiClass model's starting scores centred over the classes, as decision_function
+            # answers them (gbdt/models/exp_link_body.mojo `pinned_start_centre`); one output: the start itself
+            var centre = pinned_start_centre(slot[].bias, slot[].bias_rest, slot[].dim) if outputs > 1 else Float32(0.0)
             for c in range(outputs):  # small-loop(the classes)
-                slot[].est_column[c] = Float32(_sk_start(slot, c))
+                slot[].est_column[c] = raw_centred(Float32(_sk_start(slot, c)), centre)
         call[].dst = MemberMatrix(Int(slot[].est_column.unsafe_ptr()), 1, outputs, MEMBER_F32)
     elif part == 3:
         call[].dst = MemberMatrix(Int(slot[].tree_colid.unsafe_ptr()) + 4 * lo, 1, nodes, MEMBER_I32)
