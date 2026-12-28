@@ -764,6 +764,10 @@ def mlp_fit_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: List[I
     var checkpoint = len(addrs) == 10 or (early and addrs[5] != 0)
     if checkpoint and (addrs[5] == 0 or addrs[7] == 0):
         raise Error("mlp_fit: missing optimizer checkpoint storage")
+    # A WIDE form (lane w972; sequence/mlp_fit.mojo, the note above trait MLPStep: operand_format='float64') takes the
+    # eight float words unrounded, once a fit; every other form reads them as float32 below, as before (compile time).
+    comptime if S.WIDE:
+        step.wide_reals(fp)
     var n_iter: Int
     if early:
         n_iter = mlp_fit_step[True](
