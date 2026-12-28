@@ -11,7 +11,7 @@ diff --git a/causal/bodies.mojo b/causal/bodies.mojo
 diff --git a/causal/device_given.mojo b/causal/device_given.mojo
 --- a/causal/device_given.mojo
 +++ b/causal/device_given.mojo
-@@ -27,5 +27,5 @@
+@@ -26,5 +26,5 @@
      var i = _tid()
      if i < Int(n):
          var bounds = StepUInt64s(par)

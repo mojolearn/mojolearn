@@ -21,9 +21,7 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_host_door import member_host_call_result
 from core.member_host_params import member_host_caller_handles, member_host_named_state
 from core.member_meta_archive import _mint_kept, meta_clone, meta_lend_grid, meta_renews_callers
-from core.member_schema_index_names import (  # `_linear`
-    SCHEMA_INDEX_LINEARREGRESSION, SCHEMA_INDEX_LOGISTICREGRESSION, SCHEMA_INDEX_RIDGE,
-)
+from core.member_schema_index_names import SCHEMA_INDEX_LINEARREGRESSION, SCHEMA_INDEX_LOGISTICREGRESSION  # `_linear`
 from core.member_schema_text import schema_float_repr
 from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
 from core.member_schema_types import (
@@ -38,8 +36,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_entry
 from core.nested_answer import nested_answer_into
 from core.nested_start import (
-    NESTED_LINEAR_LOGISTIC, NESTED_LINEAR_RIDGE, NESTED_LINEAR_WORDS, NESTED_START_ANSWER, NESTED_START_COPY,
-    NESTED_START_DROP, NESTED_START_FIT, NESTED_START_HOLD, NESTED_START_LINEAR, NESTED_START_MASK, NESTED_START_OPEN,
+    NESTED_LINEAR_LOGISTIC, NESTED_LINEAR_WORDS, NESTED_START_ANSWER, NESTED_START_COPY, NESTED_START_DROP,
+    NESTED_START_FIT, NESTED_START_HOLD, NESTED_START_LINEAR, NESTED_START_MASK, NESTED_START_OPEN,
 )
 from core.result_array import ResultArray
 from ensemble.meta_admit_result import meta_fitted_clone_shaped
@@ -122,10 +120,6 @@ def _linear(which: Int, f: List[Float64]) raises -> Int:
             keys.append("solver")  # (the default one takes no l1 penalty)
             values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("saga")))
         return _held(_mint_kept(member_host_named_state(SCHEMA_INDEX_LOGISTICREGRESSION, keys, values)))
-    if which == NESTED_LINEAR_RIDGE:
-        keys.append("alpha")
-        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, f[1], schema_float_repr(f[1])))
-        return _held(_mint_kept(member_host_named_state(SCHEMA_INDEX_RIDGE, keys, values)))
     return _held(_mint_kept(member_host_named_state(SCHEMA_INDEX_LINEARREGRESSION, keys, values)))
 
 
@@ -180,7 +174,7 @@ def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> 
     var ints = 4 if op == NESTED_START_FIT else (5 if op == NESTED_START_ANSWER else 1)
     var floats = 0
     if op == NESTED_START_LINEAR and len(p) == 1:
-        floats = NESTED_LINEAR_WORDS if p[0] == NESTED_LINEAR_LOGISTIC else (2 if p[0] == NESTED_LINEAR_RIDGE else 1)
+        floats = NESTED_LINEAR_WORDS if p[0] == NESTED_LINEAR_LOGISTIC else 1
     if len(a) != addresses or len(p) != ints or len(f) != floats:
         raise Error("mojolearn: internal error (please report it): a nested estimator's call names it and its words")
     if op == NESTED_START_FIT:
@@ -211,5 +205,5 @@ def nested_start_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The operations of core/nested_start.mojo (its words), by the entry body of core/nested_covariance.mojo's and
     core/nested_clusterer.mojo's entries."""
-    return native_descriptor_entry(_operation, "boosting start", NESTED_LINEAR_WORDS, operation, aa, na, pp, np, ff, nf, result, context,
-                                   sink)
+    return native_descriptor_entry(_operation, "boosting start", NESTED_LINEAR_WORDS, operation, aa, na, pp, np, ff, nf, result,
+                                   context, sink)

@@ -52,8 +52,6 @@ comptime NESTED_START_MASK = 8
 comptime NESTED_LINEAR_LOGISTIC = 0
 #: a LinearRegression: fit_intercept
 comptime NESTED_LINEAR_OLS = 1
-#: a Ridge: fit_intercept, alpha
-comptime NESTED_LINEAR_RIDGE = 2
 comptime NESTED_LINEAR_WORDS = 5  # the most settings one takes
 
 

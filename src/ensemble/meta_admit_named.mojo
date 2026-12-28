@@ -491,7 +491,7 @@ def _chain_planned(entry: MemberStatePtr, y: MemberMatrix, rows: Int, cols: Int,
         marked = marked or meta_unlabelled_class(given[j]) >= 0
     if not marked and source == 0:
         return
-    _cv_folds_given(entry)  # (whether the chain cross-validates its columns is asked next)
+    _cv_folds_given(entry, rows)  # (whether the chain cross-validates its columns is asked next)
     var coded = meta_state_chain_codes(entry[].state)
     var plans = List[MemberPlan](capacity=2 * len(given))
     var masks = List[Int](capacity=2 * len(given))

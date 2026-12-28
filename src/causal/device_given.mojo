@@ -9,7 +9,6 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from causal.bodies import (
     WP64, WPF, WPI, dr_given_row, dr_vectors, given_propensity_word, w64, x_given_effect,
 )
-from causal.bootstrap import boot_interval_row
 from causal.device_dr import (
     _BOOT_WORDS, _dp, _lens, _up, _up32, _upi, EF_T, dr_answers, k_boot, k_dr_arms, k_effect, k_impute, k_mean,
 )
@@ -196,7 +195,7 @@ def op_given_effect(ctx: DeviceContext, mut r: WordReader) raises:
     else:
         ctx.enqueue_function[k_given_x[False]](_dp(given), Int32(n), Int32(1 if form == GIVEN_X_TURNED else 0), _dp(dst),
                                                grid_dim=cf_grid(n), block_dim=CF_TPB)
-    var mean =ctx.enqueue_create_buffer[DType.uint64](1)
+    var mean = ctx.enqueue_create_buffer[DType.uint64](1)
     if want_mean:
         dev_sums(ctx, dst, n, 1, lens, 0, n, msum, 0)
         ctx.enqueue_function[k_mean](_dp(msum), Int32(n), _dp(mean), grid_dim=1, block_dim=1)

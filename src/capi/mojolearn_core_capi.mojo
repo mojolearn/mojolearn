@@ -9679,7 +9679,7 @@ def _estimator_grid_locked(state: Int, grid: Int, key: Int, n: Int, kinds: Int, 
 
 
 #| /* Explicit folds of a `cv` parameter: fold `fold` (given in order 0, 1, ...) of n_train train and n_test test row
-#|  * numbers (int64), before the fit. */
+#|  * numbers (int64; one below 0 counts from the end), before the fit. */
 #| int64_t mojolearn_estimator_folds(int64_t state, int64_t fold, const int64_t *train, int64_t n_train,
 #|                                   const int64_t *test, int64_t n_test);
 @export
@@ -9693,7 +9693,8 @@ def mojolearn_estimator_folds(state: Int, fold: Int, train: Int, n_train: Int, t
 def _estimator_folds_locked(state: Int, fold: Int, train: Int, n_train: Int, test: Int, n_test: Int,
                             mut lock: ProcessLockHold) -> Int:
     """Explicit folds of a `cv` parameter (spec 3.3; core/member_host_door.mojo `member_host_folds`): fold `fold`'s
-    train and test row numbers (int64, one below 0 counts from the end; borrowed for the call), given in order 0, 1, ... before the fit."""
+    train and test row numbers (int64, borrowed for the call; one below 0 counts from the end), given in order 0, 1, ...
+    before the fit."""
     if state == 0:
         return _arguments("mojolearn_estimator_folds: state is 0 (a state made by name)")
     try:

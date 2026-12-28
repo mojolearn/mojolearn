@@ -49,9 +49,9 @@
              {"method": "effect", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0, 1, 2]}]}]},
 
   {"lane": "identity.w1073b.t-tree-set-params", "profile": "identity",
-   "note": "The same with set_params(models=LinearRegression()) between the fit and effect: a fitted learner answers by the models it fitted, as econml's does, and the new ones wait for the next fit. Fault arm: w1073b-models-taken-at-once (the treated line 8/3 + x: 2.67, 3.67, 4.67).",
+   "note": "The same with set_params(models=KNeighborsRegressor(n_neighbors=3)) between the fit and effect: a fitted learner answers by the models it fitted, as econml's does, and the new ones wait for the next fit. Fault arm: w1073b-models-taken-at-once (the mean of the three treated, 3.67, for every x).",
    "expect": [{"name": "effect", "values": [1.0, 7.0, 3.0], "atol": 1e-5}],
-   "estimator": "TLearner", "make": [{"estimator": "DecisionTreeRegressor", "construct": {}}, {"estimator": "LinearRegression", "construct": {}}], "refs": {"models": 0}, "construct": {}, "fit": false,
+   "estimator": "TLearner", "make": [{"estimator": "DecisionTreeRegressor", "construct": {}}, {"estimator": "KNeighborsRegressor", "construct": {"n_neighbors": 3}}], "refs": {"models": 0}, "construct": {}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0, 1, 2, 0, 1, 2]}, {"key": "y", "dtype": "F32", "shape": [6], "data": [0, 0, 0, 1, 7, 3]}],
               "values": [{"key": "T", "kind": "numbers", "tuple": [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]}]},
              {"method": "set_params", "values": [{"key": "models", "ref": "make:1"}]},
