@@ -14,6 +14,10 @@ THE RULES are scikit-learn 1.9.1's (sklearn/tree/_tree.pyx, _criterion.pyx, read
   * max_leaf_nodes grows best-first: the split of the largest improvement first (ours on a tie: the earlier node).
     Every node's best split does not depend on the order of growth, so the tree is grown level by level to depth
     max_leaf_nodes - 1 at most and the best-first choice is then made over it (`abs_keep_best_first`);
+  * max_leaves (the forest layout's own parameter, which scikit-learn does not have) is the other criteria's
+    budget: a tree's leaves are counted as its splits are accepted, level by level and a level's nodes in order
+    (a node that finds its split in a later round of columns after the others), and no split is made at the
+    budget. With max_leaf_nodes too the smaller of the two is the best-first limit (the callers fold them);
   * monotonic_cst: a split's children must lie inside the node's bounds and in the constraint's order (the search
     checks it), the children's bounds meet at the middle of their unclipped medians, every stored value is clipped;
   * max_features columns are examined a round, in the node's own hashed order; a node with no split among them
@@ -58,6 +62,7 @@ struct AbsParams(Copyable, Movable):
     var max_features: Int          # the columns a node examines a round
     var min_impurity_decrease: Float64
     var max_leaf_nodes: Int        # -1: no limit
+    var max_leaves: Int            # -1: no limit; the forest layout's own budget, spent in level order (`take_splits`)
     var seed: UInt64
     var random: Bool               # a drawn threshold a column (False: the quantile bins)
     var bmax: Int                  # the bins a column at most (2 under a drawn threshold)
@@ -134,9 +139,12 @@ def abs_isqrt(n: Int) -> Int:
 
 
 def abs_leaf_rows(m: Int) -> Int:
-    """The rows of a leaf block of a node of m rows; 0 for a node searched without cells. About sqrt(3 m): the cells
-    cost B words a block and a candidate walks a block's rows, so blocks x B and B x rows a block balance (module
-    note of the body); at most ABS_FAN x ABS_FAN blocks."""
+    """The rows of a leaf block of a node of m rows; 0 for a node searched without cells (m <= ABS_DIRECT: the
+    body's note on that number). About sqrt(3 m) rows in about sqrt(m / 3) blocks, FROM COST, FOR EVERY m AND B: a
+    column's cells are three words a bin a block (3 B K0 words written and made cumulative) and each of its B
+    candidate bins walks one block's T0 = m / K0 rows, so the two are equal at 3 K0 = m / K0. At most ABS_FAN x
+    ABS_FAN blocks (two levels of ABS_FAN: a node of more than 3 x 2^24 rows takes longer blocks). The same integer
+    arithmetic on every column (`abs_isqrt`: no float)."""
     if m <= ABS_DIRECT:
         return 0
     var blocks = max(1, min(abs_isqrt(m // 3), ABS_FAN * ABS_FAN))
@@ -182,8 +190,10 @@ struct AbsTree(Movable):
     var lower: List[Float32]    # monotonic_cst only
     var upper: List[Float32]
     var min_weight: Int64
+    var leaves: Int             # its leaves so far (the max_leaves budget counts them)
 
     def __init__(out self):
+        self.leaves = 1
         self.colid = List[Int32]()
         self.quesval = List[Float32]()
         self.left = List[Int32]()
@@ -522,6 +532,8 @@ struct AbsGrower(Movable):
             var n = front.node
             if Int(self.trees[t].depth[n]) >= self.depth_limit:
                 continue
+            if self.params.max_leaves >= 0 and self.trees[t].leaves >= self.params.max_leaves:
+                continue
             if front.count < self.params.min_split or front.count < 2 * self.params.min_leaf:
                 continue
             if self.trees[t].weight[n] < Int64(2) * self.trees[t].min_weight:
@@ -564,6 +576,12 @@ struct AbsGrower(Movable):
                                / identical_mul64(Float64(n_out), Float64(self.trees[t].weight[0])))
             if improvement + ABS_EPSILON < self.params.min_impurity_decrease:
                 continue
+            # the forest layout's max_leaves (the other criteria's rule, ensemble/host/rf_oracle.mojo: a tree's
+            # leaves are counted as its splits are accepted, a level's nodes in order, and a split that would pass
+            # the budget is not made); one compare a split
+            if self.params.max_leaves >= 0 and self.trees[t].leaves >= self.params.max_leaves:
+                continue
+            self.trees[t].leaves += 1
             var col = Int(self.det[d + 1])
             var bin = Int(self.det[d + 2])
             var thr_bits = UInt32(Int(self.det[d + 3]))

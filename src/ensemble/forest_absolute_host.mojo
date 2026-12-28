@@ -7,9 +7,14 @@ the per-level decisions of forest_absolute_plan.mojo. The stages and their order
 
 PARALLEL: a stage's units (a leaf block, a super block, a column slot, a bin, a node) are independent and go to
 `host_parallelize` with the task count from the units' work (`_stage`); the initial arrangement sorts a (tree, output)
-a task and the partition moves a (split node, output) a task. A stage is never a serial pass over a node's rows except
-the partition of one node (its rows go to two cursors in order: a stable partition is a chain by nature; the nodes
-and outputs run side by side).
+a task. THE PARTITION IS THE DEVICE'S THREE STEPS, by the body's own statements (audit w1048a: it was one chain a
+node, which left the root's level on one core): the left flags (`abs_flag_rows`, a unit of ABS_PART_ROWS positions a
+task's item), their exclusive scan (`_scan`: the tasks' totals, their short prefix, then each task's own run), the
+scatter (`abs_scatter_rows`). No stage is a serial pass over a node's rows.
+
+THE ARRANGEMENT's radix sort is split too (`_radix_pass`): each tree's run is cut into chunks, a chunk counts its
+bytes, a tree turns the counts into every chunk's first places, a chunk places its rows; the order is the one chain's
+(the byte values in order, within one the rows in their order), so the ties are the device's stable sort's.
 
 One unsafe line: `abs_list_words`, the one place a host list becomes the words the cells read."""
 from std.memory import bitcast
@@ -17,10 +22,11 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.step_words import StepWords
 from ensemble.forest_absolute_body import (
-    AI, AL, AF, AB, AbsView, ABS_ITEM, ABS_BEST, ABS_CELL, ABS_PNODE, ABS_MODE_CAND, ABS_MODE_SELF, ABS_MODE_WINNER,
-    P_START, P_COUNT, P_LEFT, P_COL, P_BIN, P_THR, ST_FILL, ST_SUPER, ST_NODE, ST_MINMAX, ST_DRAW, ST_BIN, ST_COL,
-    ST_MERGE, ST_DETAIL, abs_code, abs_detail, abs_key, abs_magnitude, abs_merge_item, abs_quant_row, abs_unit_bin,
-    abs_unit_col, abs_unit_draw, abs_unit_fill, abs_unit_minmax, abs_unit_node, abs_unit_super,
+    AI, AL, AF, AU, AbsView, ABS_BEST, ABS_CELL, ABS_PART_ROWS, ABS_MODE_CAND, ABS_MODE_SELF, ABS_MODE_WINNER,
+    ST_FILL, ST_SUPER, ST_NODE, ST_MINMAX, ST_DRAW, ST_BIN, ST_COL,
+    ST_MERGE, ST_DETAIL, abs_detail, abs_flag_rows, abs_key, abs_magnitude, abs_merge_item, abs_quant_row,
+    abs_scatter_rows, abs_unit_bin, abs_unit_col, abs_unit_draw, abs_unit_fill, abs_unit_minmax, abs_unit_node,
+    abs_unit_super,
 )
 from ensemble.forest_absolute_plan import AbsForest, AbsGrower, AbsParams, abs_scales
 
@@ -102,6 +108,112 @@ def _stage(stage: Int, v: AbsView, n_items: Int, units: Int, work: Int, mm: AF, 
     host_parallelize(run, tasks, work)
 
 
+def _part_step(scatter: Bool, v: AbsView, pnodes: AI, count: Int, units: Int, o: Int, words: AI, dst: AI):
+    """One step of the level's partition in output o over its `units` (ABS_PART_ROWS positions of a split node's run
+    each), across the host's cores: the left flags into `words` (`abs_flag_rows`), or, `words` then the flags'
+    exclusive scan, the scatter into `dst` (`abs_scatter_rows`): the device column's two launches, by the same
+    statements. The step is chosen once a task, outside its loop."""
+    if units <= 0:
+        return
+    var work = 4 * ABS_PART_ROWS * units
+    var tasks = host_predict_task_count_work(units, work)
+    var chunk = host_predict_chunk(units, tasks)
+
+    def run(task: Int) {imm scatter, imm v, imm pnodes, imm count, imm units, imm o, imm words, imm dst, imm chunk}:
+        var first = task * chunk
+        var last = min(first + chunk, units)
+        if scatter:
+            for u in range(first, last):  # native data loop (one task's partition units)
+                abs_scatter_rows(v, pnodes, count, u, o, words, dst)
+        else:
+            for u in range(first, last):  # native data loop (one task's partition units)
+                abs_flag_rows(v, pnodes, count, u, o, words)
+
+    host_parallelize(run, tasks, work)
+
+
+def _scan(flags: AI, scan: AI, n: Int):
+    """scan[i] = flags[0] + .. + flags[i - 1] for i in [0, n): the exclusive scan the device makes by
+    core/fast_radix_sort.mojo `frs_exclusive_scan`, here over the host's cores: each task's total, the tasks' prefix
+    (at most the cores: a few words), then each task's own run from its base. Integer adds: one answer in any
+    grouping."""
+    if n <= 0:
+        return
+    var tasks = host_predict_task_count_work(n, 2 * n)
+    var chunk = host_predict_chunk(n, tasks)
+    var bases = List[Int32](length=max(tasks, 1) + 1, fill=Int32(0))
+    var bw = abs_list_words[DType.int32](bases)
+
+    def total(task: Int) {imm flags, imm bw, imm chunk, imm n}:
+        var sum = Int32(0)
+        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (one task's flags)
+            sum += flags.load(i)
+        bw.store(task + 1, sum)
+
+    host_parallelize(total, tasks, n)
+    for t in range(tasks):  # small-loop(the tasks: at most the host's cores)
+        bw.store(t + 1, bw.load(t + 1) + bw.load(t))
+
+    def run(task: Int) {imm flags, imm scan, imm bw, imm chunk, imm n}:
+        var sum = bw.load(task)
+        for i in range(task * chunk, min((task + 1) * chunk, n)):  # native data loop (one task's flags)
+            var flag = flags.load(i)
+            scan.store(i, sum)
+            sum += flag
+
+    host_parallelize(run, tasks, n)
+    _ = len(bases)  # the two splits above read and wrote the bases through their words
+
+
+def _radix_pass(src_k: AU, src_r: AI, dst_k: AU, dst_r: AI, counts: AI, shift: UInt32, trees: Int, per_tree: Int,
+                rows_chunk: Int, sampled: Int):
+    """One stable pass of the arrangement's radix sort over one byte of the keys, every tree of the group at once and
+    each tree's run cut into `per_tree` chunks of `rows_chunk` positions: a chunk counts its bytes; a tree turns its
+    chunks' counts into each chunk's first place a byte value (the byte values in order, within one the chunks in
+    order: the order one chain over the tree's rows gives); a chunk places its rows. The (tree, chunk) units run
+    across the host's cores in the first and the third step, the trees in the second."""
+    var units = trees * per_tree
+    var slots = trees * sampled
+
+    def count(unit: Int) {imm src_k, imm counts, imm shift, imm per_tree, imm rows_chunk, imm sampled}:
+        var t = unit // per_tree
+        var first = t * sampled + (unit % per_tree) * rows_chunk
+        var last = min(first + rows_chunk, (t + 1) * sampled)
+        for b in range(256):  # small-loop(the byte's values)
+            counts.store(unit * 256 + b, Int32(0))
+        for p in range(first, last):  # native data loop (one chunk's keys)
+            var at = unit * 256 + Int((src_k.load(p) >> shift) & UInt32(255))
+            counts.store(at, counts.load(at) + Int32(1))
+
+    host_parallelize(count, units, 2 * slots)
+
+    def starts(t: Int) {imm counts, imm per_tree, imm sampled}:
+        var next_place = Int32(t * sampled)
+        for b in range(256):  # small-loop(the byte's values)
+            for c in range(per_tree):  # small-loop(the tree's chunks, in order)
+                var at = (t * per_tree + c) * 256 + b
+                var held = counts.load(at)
+                counts.store(at, next_place)
+                next_place += held
+
+    host_parallelize(starts, trees, 256 * units)
+
+    def place(unit: Int) {imm src_k, imm src_r, imm dst_k, imm dst_r, imm counts, imm shift, imm per_tree,
+                          imm rows_chunk, imm sampled}:
+        var t = unit // per_tree
+        var first = t * sampled + (unit % per_tree) * rows_chunk
+        var last = min(first + rows_chunk, (t + 1) * sampled)
+        for p in range(first, last):  # native data loop (one chunk's rows, in order: stable)
+            var key = src_k.load(p)
+            var at = unit * 256 + Int((key >> shift) & UInt32(255))
+            var to = Int(counts.load(at))
+            dst_k.store(to, key)
+            dst_r.store(to, src_r.load(p))
+            counts.store(at, Int32(to + 1))
+
+    host_parallelize(place, units, 4 * slots)
+
+
 struct AbsHostFit(Movable):
     """One absolute-error fit on the host: the fit's arrays, a group's arrangement and the round's scratch."""
 
@@ -113,10 +225,12 @@ struct AbsHostFit(Movable):
     var drawn: List[Int32]
     var yq: List[Int32]
     var wq: List[Int32]
-    var codes: List[UInt8]
+    var codes: List[Int32]
     var x: List[Float32]
     var nbins: List[Int32]
     var plan: List[Int32]
+    var flags: List[Int32]         # the partition's left flags, a position (0 or 1 always: `_partition`)
+    var scan: List[Int32]          # their exclusive scan
     var cells: List[Int64]
     var thr: List[Float32]
     var mm: List[Float32]
@@ -124,7 +238,7 @@ struct AbsHostFit(Movable):
     var colbest: List[Int64]
     var best: List[Int64]
 
-    def __init__(out self, var params: AbsParams, y: AF, w: AF, var codes: List[UInt8], var x: List[Float32],
+    def __init__(out self, var params: AbsParams, y: AF, w: AF, var codes: List[Int32], var x: List[Float32],
                  var nbins: List[Int32], var quantiles: List[Float32], q_stride: Int, var cst: List[Int32]) raises:
         """`y` the fit's rows x n_out float32 targets, `w` its rows float32 weights (read only when they enter the
         criterion); `codes` (columns x rows bins, column-major) for the binned splitter or `x` (column-major) for the
@@ -170,6 +284,8 @@ struct AbsHostFit(Movable):
         self.x = x^
         self.nbins = nbins^
         self.plan = List[Int32]()
+        self.flags = List[Int32](length=2, fill=Int32(0))
+        self.scan = List[Int32](length=2, fill=Int32(0))
         self.cells = List[Int64](length=1, fill=Int64(0))
         self.thr = List[Float32](length=1, fill=Float32(0))
         self.mm = List[Float32](length=1, fill=Float32(0))
@@ -187,6 +303,8 @@ struct AbsHostFit(Movable):
         self.order_a = List[Int32](length=max(self.slots * n_out, 1), fill=Int32(0))
         self.order_b = List[Int32](length=max(self.slots * n_out, 1), fill=Int32(0))
         self.drawn = List[Int32](length=max(self.slots, 1), fill=Int32(0))
+        self.flags = List[Int32](length=self.slots + 1, fill=Int32(0))
+        self.scan = List[Int32](length=self.slots + 1, fill=Int32(0))
         self.flipped = False
         self.plan = self.grower.plan_words(self.slots)
         self.grower.begin_group(first_tree, trees)
@@ -207,7 +325,7 @@ struct AbsHostFit(Movable):
             order = abs_list_words[DType.int32](self.order_b)
         return AbsView(
             order=order, yq=abs_list_words[DType.int32](self.yq), wq=abs_list_words[DType.int32](self.wq),
-            codes=abs_list_words[DType.uint8](self.codes), x=abs_list_words[DType.float32](self.x), yv=self.grower.yv,
+            codes=abs_list_words[DType.int32](self.codes), x=abs_list_words[DType.float32](self.x), yv=self.grower.yv,
             nbins=abs_list_words[DType.int32](self.nbins), nodes=abs_list_words[DType.int32](self.grower.nodes),
             bounds=abs_list_words[DType.float32](self.grower.bounds),
             node_cols=abs_list_words[DType.int32](self.grower.node_cols),
@@ -228,36 +346,59 @@ struct AbsHostFit(Movable):
         var drawn = abs_list_words[DType.int32](self.drawn)
         var order = abs_list_words[DType.int32](self.order_a)
         var yv = self.grower.yv
+        # the chunks a tree's run is cut into, so that the (tree, chunk) units fill the host's cores whether the
+        # group is one large tree or many small ones (audit w1048a: one tree sorted on one core); the task count
+        # from the rows and their work, as every split's here
+        var tasks = host_predict_task_count_work(slots, 16 * slots)
+        var per_tree = max(1, (tasks + trees - 1) // max(trees, 1))
+        var rows_chunk = max(1, (sampled + per_tree - 1) // per_tree)
+        per_tree = max(1, (sampled + rows_chunk - 1) // rows_chunk)
+        var units = trees * per_tree
+        var keys_held = List[UInt32](length=max(slots, 1), fill=UInt32(0))
+        var keys2_held = List[UInt32](length=max(slots, 1), fill=UInt32(0))
+        var rows_held = List[Int32](length=max(slots, 1), fill=Int32(0))
+        var rows2_held = List[Int32](length=max(slots, 1), fill=Int32(0))
+        var counts_held = List[Int32](length=max(units, 1) * 256, fill=Int32(0))
+        var keys = abs_list_words[DType.uint32](keys_held)
+        var keys2 = abs_list_words[DType.uint32](keys2_held)
+        var rows = abs_list_words[DType.int32](rows_held)
+        var rows2 = abs_list_words[DType.int32](rows2_held)
+        var counts = abs_list_words[DType.int32](counts_held)
+        var o_held = List[Int32](length=1, fill=Int32(0))
+        var o_word = abs_list_words[DType.int32](o_held)
 
-        def sort_one(unit: Int) {imm sampled, imm n_out, imm slots, imm drawn, imm order, imm yv}:
-            var t = unit // n_out
-            var o = unit % n_out
-            var keys = List[UInt32](length=sampled, fill=UInt32(0))
-            var rows = List[Int32](length=sampled, fill=Int32(0))
-            var keys2 = List[UInt32](length=sampled, fill=UInt32(0))
-            var rows2 = List[Int32](length=sampled, fill=Int32(0))
-            for p in range(sampled):  # native data loop (the tree's rows)
-                rows[p] = drawn.load(t * sampled + p)
-                keys[p] = abs_key(bitcast[DType.uint32](yv.load(Int(rows[p]) * n_out + o)))
-            for digit in range(4):  # small-loop(the key's four bytes)
-                var shift = UInt32(8 * digit)
-                var counts = List[Int](length=257, fill=0)
-                for p in range(sampled):  # native data loop (count a byte)
-                    counts[Int((keys[p] >> shift) & UInt32(255)) + 1] += 1
-                for b in range(256):  # small-loop(the byte's values)
-                    counts[b + 1] += counts[b]
-                for p in range(sampled):  # native data loop (place in order: stable)
-                    var at = Int((keys[p] >> shift) & UInt32(255))
-                    keys2[counts[at]] = keys[p]
-                    rows2[counts[at]] = rows[p]
-                    counts[at] += 1
-                for p in range(sampled):  # native data loop (back for the next byte)
-                    keys[p] = keys2[p]
-                    rows[p] = rows2[p]
-            for p in range(sampled):  # native data loop (the tree's run)
-                order.store(o * slots + t * sampled + p, rows[p])
+        def take(unit: Int) {imm sampled, imm n_out, imm per_tree, imm rows_chunk, imm drawn, imm yv, imm keys,
+                             imm rows, imm o_word}:
+            var o = Int(o_word.load(0))
+            var t = unit // per_tree
+            var first = t * sampled + (unit % per_tree) * rows_chunk
+            for p in range(first, min(first + rows_chunk, (t + 1) * sampled)):  # native data loop (one chunk's rows)
+                var row = drawn.load(p)
+                rows.store(p, row)
+                keys.store(p, abs_key(bitcast[DType.uint32](yv.load(Int(row) * n_out + o))))
 
-        host_parallelize(sort_one, trees * n_out, 16 * slots * n_out)
+        def put(unit: Int) {imm sampled, imm slots, imm per_tree, imm rows_chunk, imm rows, imm order, imm o_word}:
+            var o = Int(o_word.load(0))
+            var t = unit // per_tree
+            var first = t * sampled + (unit % per_tree) * rows_chunk
+            for p in range(first, min(first + rows_chunk, (t + 1) * sampled)):  # native data loop (one chunk's rows)
+                order.store(o * slots + p, rows.load(p))
+
+        for o in range(n_out):  # driver-loop: over the outputs
+            o_word.store(0, Int32(o))
+            host_parallelize(take, units, 4 * slots)
+            # four passes of eight bits, an even count: the sorted pairs end where they began
+            _radix_pass(keys, rows, keys2, rows2, counts, UInt32(0), trees, per_tree, rows_chunk, sampled)
+            _radix_pass(keys2, rows2, keys, rows, counts, UInt32(8), trees, per_tree, rows_chunk, sampled)
+            _radix_pass(keys, rows, keys2, rows2, counts, UInt32(16), trees, per_tree, rows_chunk, sampled)
+            _radix_pass(keys2, rows2, keys, rows, counts, UInt32(24), trees, per_tree, rows_chunk, sampled)
+            host_parallelize(put, units, 2 * slots)
+        _ = len(keys_held)  # the splits above read and wrote these lists through their words
+        _ = len(keys2_held)
+        _ = len(rows_held)
+        _ = len(rows2_held)
+        _ = len(counts_held)
+        _ = len(o_held)
         self.flipped = False
 
     def _fill(mut self, v: AbsView):
@@ -317,35 +458,24 @@ struct AbsHostFit(Movable):
 
     def _partition(mut self):
         """The level's split nodes' rows to their children's runs in the other copy of the arrangement, both sides in
-        their old order; a (node, output) a task."""
+        their old order: an output at a time the left flags, their exclusive scan and the scatter (the device
+        column's three steps, `_part_step` and `_scan`). The flags of positions outside this level's split nodes are
+        those of an earlier level (0 or 1): the scatter reads only differences inside a node's run, so they are
+        never cleared."""
         var v = self._view()
         var n_out = self.grower.params.n_out
         var count = self.grower.n_pnodes()
-        var slots = self.slots
+        var units = self.grower.part_units
         var pnodes = abs_list_words[DType.int32](self.grower.pnodes)
+        var flags = abs_list_words[DType.int32](self.flags)
+        var scan = abs_list_words[DType.int32](self.scan)
         var dst = abs_list_words[DType.int32](self.order_b)
         if self.flipped:
             dst = abs_list_words[DType.int32](self.order_a)
-
-        def move(unit: Int) {imm v, imm pnodes, imm dst, imm n_out, imm slots}:
-            var at = (unit // n_out) * ABS_PNODE
-            var o = unit % n_out
-            var start = Int(pnodes.load(at + P_START))
-            var col = Int(pnodes.load(at + P_COL))
-            var bin = Int(pnodes.load(at + P_BIN))
-            var thr = bitcast[DType.float32](pnodes.load(at + P_THR))
-            var left = start
-            var right = start + Int(pnodes.load(at + P_LEFT))
-            for p in range(Int(pnodes.load(at + P_COUNT))):  # native data loop (the node's rows, in order)
-                var row = v.order.load(o * slots + start + p)
-                if abs_code(v, Int(row), col, ABS_MODE_CAND, thr) <= bin:
-                    dst.store(o * slots + left, row)
-                    left += 1
-                else:
-                    dst.store(o * slots + right, row)
-                    right += 1
-
-        host_parallelize(move, count * n_out, 8 * slots * n_out)
+        for o in range(n_out):  # driver-loop: over the outputs
+            _part_step(False, v, pnodes, count, units, o, flags, dst)
+            _scan(flags, scan, self.slots + 1)
+            _part_step(True, v, pnodes, count, units, o, scan, dst)
         self.flipped = not self.flipped
 
     def grow_group(mut self):

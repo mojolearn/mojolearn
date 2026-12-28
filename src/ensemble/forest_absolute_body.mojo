@@ -22,11 +22,26 @@ criterion). With rows in ascending target order, W the set's weight, S its sum o
 sum fits 63 bits by the plan's choice of the two `frac`s (forest_absolute_plan.mojo `abs_scales`). No float is added
 or compared in the search: the same words on Metal, CUDA, HIP and the CPU.
 
+WHAT THE FIXED POINT KEEPS AND WHAT IT ROUNDS (audit w1048a; one rule, every column). The ORDER of the targets, each
+MEDIAN ROW and every stored VALUE are the float32 targets' own (the sort key is the float's bits, a value is the
+row's target or the middle of two): no rounding touches them. Only the summed deviations (a split's score, a node's
+impurity, the gains) are sums of the truncated words: a target is exact when it is within 2^y_frac of the largest
+magnitude (y_frac >= 24: every float32 within a factor 2^(y_frac - 24) below the largest, and all integers and dyadic
+values of that range), and a smaller one is truncated toward zero at 2^(top - y_frac), at most one spacing of the
+largest target a row, so an impurity is within that spacing of the real-number one. A weight is kept to w_frac
+places below the largest weight (24 for up to 2^12 rows a tree and one output, then one place fewer for every
+doubling of rows x outputs, never under 8: beyond 2^28 the fit is refused in words, forest_absolute_plan.mojo
+`abs_scales`); a positive weight below 2^-w_frac of the largest weighs nothing in the sums and its row still counts
+as a row. Integer weights up to 2^w_frac and their dyadic fractions are exact. Infinite or NaN targets and weights
+are refused before the fit.
+
 THE PARALLEL FORM. A tree keeps, for each output, its drawn rows arranged so that every node's rows are one contiguous
 run in ascending target order (one stable radix sort a tree, then a stable partition a split). For a node of m rows
 and a column of B candidate bins (the forest's quantile bins, or 2 for a drawn threshold):
   * m <= ABS_DIRECT: one thread a (node, column) scans the node's rows for each distinct bin it holds.
-  * else the run is cut into K0 = about sqrt(m / 3) LEAF BLOCKS of T0 rows and those into super blocks of ABS_FAN:
+  * else the run is cut into K0 = about sqrt(m / 3) LEAF BLOCKS of T0 rows and those into super blocks of ABS_FAN
+    (why sqrt(m / 3): a block costs its B cells of three words, a candidate walks one block's T0 = m / K0 rows, so
+    3 K0 = m / K0 balances the two for every m and B; forest_absolute_plan.mojo `abs_leaf_rows`):
     one thread a (node, column, leaf block) counts its rows into B cells [rows, weight, weight x target], cumulative
     over the bins (`abs_fill_block`); one a super block makes its leaf blocks cumulative (`abs_fill_super`); one a
     (node, column) makes the super blocks cumulative (`abs_fill_node`). A candidate bin b then finds either child's
@@ -51,11 +66,16 @@ from ensemble.monotonic_cst import mono_middle, mono_split_ok
 comptime AI = StepWords[DType.int32]
 comptime AL = StepWords[DType.int64]
 comptime AF = StepWords[DType.float32]
-comptime AB = StepWords[DType.uint8]
 comptime AU = StepWords[DType.uint32]
 
-#: a node of at most this many rows is searched without cells (each distinct bin scans the node: at most 64 x 64 x a
-#: few row reads, below the cells' B x sqrt(m) words for the bin counts the forests use)
+#: A node of at most this many rows is searched without cells. THE COST, for a node of m rows and a column of B bins
+#: (audit w1048a): the direct search reads, for each of the d <= min(m, B - 1) distinct bins the node holds, the
+#: node's rows about five times (two totals, two or three walks): 5 d m row reads, at most 5 m^2, and it holds no
+#: cell. The cells are 3 B (K0 + K1) words written in each of three stages and held (24 B (K0 + K1) bytes a node and
+#: column), then about 4 (K0 + T0) words a candidate bin. With K0 = sqrt(m / 3) the two meet near m = B / 4 for a
+#: node whose rows all differ (5 m^2 against 9 B sqrt(m / 3)): 64 for the 256 bins the bin tables are sized for, and
+#: a smaller B only moves the meeting point down while the direct search stays bounded by 5 x 64^2 reads. Below it a
+#: level's many small nodes hold no cells, which is where their memory would go. The same number on every column.
 comptime ABS_DIRECT = 64
 #: leaf blocks a super block, and super blocks a node, at most
 comptime ABS_FAN = 64
@@ -148,7 +168,7 @@ struct AbsView(ImplicitlyCopyable, Movable):
     var order: AI       # the level's arrangement: n_out x slots row numbers, each node's run ascending in its output
     var yq: AI          # n_out x rows quantized targets
     var wq: AI          # rows quantized weights (read only when weighted)
-    var codes: AB       # columns x rows bins, column-major (the binned splitter)
+    var codes: AI       # columns x rows bins, column-major (the binned splitter): a whole word a cell, so any n_bins
     var x: AF           # columns x rows, column-major (the drawn-threshold splitter)
     var yv: AF          # rows x n_out targets
     var nbins: AI       # a column's bins
@@ -172,7 +192,7 @@ struct AbsView(ImplicitlyCopyable, Movable):
 
 
 @always_inline
-def abs_view(order: AI, yq: AI, wq: AI, codes: AB, x: AF, yv: AF, nbins: AI, nodes: AI, bounds: AF, node_cols: AI,
+def abs_view(order: AI, yq: AI, wq: AI, codes: AI, x: AF, yv: AF, nbins: AI, nodes: AI, bounds: AF, node_cols: AI,
              items: AI, cells: AL, thr: AF, best: AL, cst: AI, plan: AI) -> AbsView:
     """The view of a launch's arguments and its plan words."""
     var flags = Int(plan.load(PL_FLAGS))
@@ -945,6 +965,30 @@ def abs_unit_col(v: AbsView, n_items: Int, u: Int, cand: AL, colbest: AL):
 
 
 # ---------------------------------------------------------------------------------------------- once a fit or tree
+
+@always_inline
+def abs_bin_of(values: AF, base: Int, n: Int, element: Float32) -> Int:
+    """The bin of a value among a column's n ascending split values at `base`: the first whose value is not below it,
+    the last for a value past them all (the forest's rule, ensemble/host/rf_oracle.mojo `host_lower_bound`: the same
+    statements, so `code <= b` is `x <= values[b]`, the walk's compare)."""
+    var start = 0
+    var end = n - 1
+    while start < end:  # small-loop(binary search over the column's split values)
+        var mid = (start + end) // 2
+        if values.load(base + mid) < element:
+            start = mid + 1
+        else:
+            end = mid
+    return start
+
+
+@always_inline
+def abs_code_cell(cell: Int, n_rows: Int, stride: Int, x: AF, values: AF, nbins: AI, codes: AI):
+    """One cell of the column-major X: its bin into `codes` (a device launch's thread; the CPU column takes the
+    forest's own binned matrix, which holds these words)."""
+    var col = cell // n_rows
+    codes.store(cell, Int32(abs_bin_of(values, col * stride, Int(nbins.load(col)), x.load(cell))))
+
 
 @always_inline
 def abs_quant_row(row: Int, n_out: Int, yv: AF, w: AF, yq: AI, wq: AI, n_rows: Int, y_top: Int, y_frac: Int,
