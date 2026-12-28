@@ -656,7 +656,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **A `SelfTrainingClassifier`, `LabelPropagation` or `LabelSpreading` inside a `Pipeline`, a search, a
   `MultiOutputClassifier` or a `ClassifierChain` reads the label -1 as "no label"**, as on its own and in scikit-learn. It
-  was handed -1 as one more class and could predict it. A `SelfTrainingClassifier` inside a `CalibratedClassifierCV` too.
+  was handed -1 as one more class and could predict it. A `SelfTrainingClassifier` inside a `CalibratedClassifierCV` too,
+  and each output of a `MultiOutputClassifier` or a `ClassifierChain` over a search or a calibration of one, whichever
+  labels it holds beside -1.
+- A `ClassifierChain` with `cv` and `chain_method='predict_proba'` takes an output of two labels and -1.
+- `score` of a `MultiOutputClassifier`, a `MultiOutputRegressor` and a `ClassifierChain`, and AdaBoost's `staged_score`, are
+  the library's one accuracy and R², so the last stage of `staged_score` is `score`'s own number; weights that sum to 0
+  raise, as in scikit-learn.
 - A `Pipeline` that ends in a `SelfTrainingClassifier` over a `FrozenEstimator` predicts the frozen classifier's labels.
 - A `MultiOutputClassifier` takes a `SelfTrainingClassifier` or a `TunedThresholdClassifierCV` over a frozen classifier of
   other classes than an output's, a `ClassifierChain` of one output a search over one, and a `CalibratedClassifierCV` with

@@ -1333,7 +1333,12 @@ Left open by the wave of 2026-12-26 (lanes w940 to w947; each lane's notes are i
   of a `MultiOutputClassifier` over a meta-estimator over a frozen classifier; a one-output `ClassifierChain` and a
   `CalibratedClassifierCV(ensemble=False)` over a search over one; a hard vote's and a final estimator's label that is no
   code, refused at the predict it decides; and the meta-estimators' passes over the rows as device steps
-  (`src/model_selection/msel_rows_device.mojo`, helper table V5). The commands: `~/mojolearn-evidence/w973/needs.txt`.
+  (`src/model_selection/msel_rows_device.mojo`, helper table V5). Audit w973a: a plan for each output of a
+  `ClassifierChain` over a search or a calibration that reads -1 as no label (`meta_admit_named.mojo` `_chain_planned`),
+  and one step for every class, unit or fold table where the lane had one each. Still refused in words though
+  scikit-learn answers: such a calibration below a search over the outputs, or with `ensemble=False` over a search inside a
+  chain or a `MultiOutputClassifier`; and a fold of a chain's `cv` that lacks a labelled class, over a search. The
+  commands: `~/mojolearn-evidence/w973/needs.txt`.
 
 - DONE (lane w961, audit w961a; written, not compiled, not run): the far logarithms of t, f and beta at very large shapes. The
   incomplete beta's continued fraction is DiDonato and Morris' in lambda (core/tails_d64.mojo `_d_beta_fraction`); hand-worked
