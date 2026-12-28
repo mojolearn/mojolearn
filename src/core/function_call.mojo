@@ -283,6 +283,16 @@ comptime FUNCTION_PROCESS_STATE = 536870912
 #: refuses its read-only `function_call` for it: mojo_api/functions.mojo). The capi header restates it as
 #: MOJOLEARN_FUNCTION_WRITES_IN_PLACE.
 comptime FUNCTION_WRITES_IN_PLACE = 1073741824
+#: lane w998 (lane w930's need 14): THIS CALLER KEEPS DEVICE ANSWERS. A Session's function node of a device session ends its
+#: array block with one array of this key (no argument's name starts with "@"; one byte, never read) for a function whose
+#: layout has an `answers_slot` and which is lent no array on the device (datasets.make_*): the call writes 1 into that int
+#: slot, the entry answers its arrays as device fields of its RESULT, and the next node reads them where they lie. A
+#: standalone caller never gives it, and a function without the slot refuses it as any unknown argument. The same word is
+#: the question `function_device_read` answers 1 to for a function that has the slot.
+comptime FUNCTION_KEEPS_THERE = "@answers"
+#: lane w998: `function_device_read("@writes:<array>")`: the dtypes in which the function WRITES its in-place array where
+#: it lies on the device (its schema's "device_write"), what a Session asks once per in-place array of a function node
+comptime FUNCTION_WRITES_THERE = "@writes:"
 
 
 @always_inline
@@ -803,6 +813,11 @@ struct FunctionLayout(Movable):
     # reads): the arguments in order, which are arrays, which C names one of several items (bounds) stands for, and
     # the outputs its answer unpacks into. Read once per function per session, never on the call path
     var signature: String
+    # lane w998 (lane w930's need 14; schema "device_answers": {"int": k}, on a function with "entry_result"): the int
+    # slot the call writes 1 into for a caller that keeps device answers (FUNCTION_KEEPS_THERE above), which the entry
+    # reads to answer its arrays as device fields; -1: the function has none. The LAST packed field: the numbers of the
+    # fields before it do not move
+    var answers_slot: Int
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -851,6 +866,7 @@ struct FunctionLayout(Movable):
         self.per_key = -1
         self.per_key_names = String("")
         self.signature = String("")
+        self.answers_slot = -1
 
 
 # struct FunctionRoute: core/function_route_type.mojo (lane w55-fn-verify-tables, 2026-12-13: moved there unchanged,
@@ -1303,6 +1319,10 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
     for k in range(len(array_keys)):  # small-loop(the caller's arrays, once per call)
         var at = function_list_owner(plan, array_keys[k])
         if at < 0:
+            if lay.answers_slot >= 0 and array_keys[k] == FUNCTION_KEEPS_THERE:
+                # lane w998: a Session's mark that it keeps device answers (`_call_body` reads it); no array of the
+                # function. Tested only on the way to the refusal of an unknown key: a call of known keys pays nothing
+                continue
             for j in range(len(e.params)):  # small-loop(the function's params: a refusal's words)
                 if e.params[j].name == array_keys[k]:
                     raise Error(_fill(_NOT_ARRAY_TEXT, lay.name, array_keys[k]))
@@ -3123,7 +3143,24 @@ def function_device_read(plan: FunctionPlan, key: String) -> Int:
     one bit 1 << MEMBER dtype code each; 0: it reads that array on the host. What a Session asks once per function node
     (capi `_function_reads_inside`)."""
     var owner = function_list_owner(plan, key)
-    if owner < 0 or plan.layout.arrays[owner].device_read == 0:
+    if owner < 0:
+        # lane w998: a Session's two other questions, asked under names no array has (on the way that answered 0)
+        if key == FUNCTION_KEEPS_THERE:
+            return 1 if plan.layout.answers_slot >= 0 and plan.layout.entry_result else 0
+        if not key.startswith(FUNCTION_WRITES_THERE):
+            return 0
+        var written = function_list_owner(plan, String(key[byte=8:]))  # (the 8 bytes of "@writes:")
+        if written < 0 or not plan.layout.arrays[written].device_write:
+            return 0
+        # (the dtypes `_device_views` takes of an array written where it lies: its cast target, else those it takes)
+        ref spec = plan.layout.arrays[written]
+        var taken = _mask_of(spec.cast) if spec.cast >= 0 else spec.dtypes
+        var writes = 0
+        for c in range(_DTYPE_CODES):  # small-loop(the numeric dtype codes)
+            if (taken & _mask_of(c)) != 0:
+                writes |= 1 << c
+        return writes
+    if plan.layout.arrays[owner].device_read == 0:
         return 0
     var codes = 0
     for c in range(_DTYPE_CODES):  # small-loop(the numeric dtype codes)
@@ -3731,6 +3768,14 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             + " words, its request has " + String(spans))
     if len(packed.words) == 0:
         packed.words.append(0.0)  # a real address for an entry that checks its spans (counted as 0 below)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # lane w998 (lane w930's need 14): a caller that keeps device answers (FUNCTION_KEEPS_THERE, the block's last
+        # key: a Session's node, no standalone caller) of a function with the slot: the entry is told, and the outputs'
+        # pass below makes no host buffer for what it answers there (`_outputs_placed[True]`, `_answers_given`). One
+        # compare of a word of the plan for every other call on a GPU library; a CPU library compiles none of it
+        if lay.answers_slot >= 0 and len(array_keys) > 0 and array_keys[len(array_keys) - 1] == FUNCTION_KEEPS_THERE:
+            _put_int(packed.words, lay.answers_slot, 1)
+            held.lent = True
     # the lent values' element counts BEFORE the symbols are read from the ints (audit-p3-f6a N1: conformal's level
     # axis is confidence_level's length), the symbols a param gives (fft's n), the ones only the entry can decide (its
     # size call: audit-p3-f6b SN-SIZE), then the dsts against the outputs that exist in this call
@@ -4184,6 +4229,12 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 bits[unsafe_offset=k] = UInt8(0)
     # 6. the outputs
     var kept = List[ResultArray]()
+    # lane w998 (lane w911a's need G): the RESULT an entry minted for a call that was lent an array on the device, where a
+    # list's per-item piece may already stand (`_per_item_fields`); 0 for every other call, and in a CPU library
+    var minted_there = 0
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if held.lent and lay.entry_result:
+            minted_there = word
     var notice_texts = List[String]()
     var notice_categories = List[Int]()
     var scalar = 0
@@ -4202,7 +4253,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         if o.per_item >= 0:
             if active:
                 _per_item_fields(plan, i, items[o.per_item], array_keys, arrays, held, item_buffer_of[i], item_buffers,
-                                 item_used, frame, dims, kept)
+                                 item_used, frame, dims, kept, minted_there)
             continue
         if o.kind == FUNCTION_OUTPUT_SCALAR:
             # lane fnfix2: a RESULT OBJECT's scalars go into `values` TOO (capi/mojolearn_core.h: "`values` receives the
@@ -4713,11 +4764,14 @@ def _contain_outputs(plan: FunctionPlan, mut fields: List[ResultArray], mut nest
 def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], array_keys: List[String],
                      arrays: List[FunctionView], held: _Held, buffer_at: List[Int], mut item_buffers: List[List[UInt8]],
                      item_used: List[Int], frame: Array[UInt64, FUNCTION_SCRATCH_WORDS], dims: List[Int],
-                     mut kept: List[ResultArray]) raises:
+                     mut kept: List[ResultArray], minted: Int) raises:
     """A list's PER-ITEM output `which` (audit-p3-f8 R2-F8e', audit-p3-f6a N6'): one RESULT field per item, named
     "<list>_<output>_<i>" (a named list: "<output>.<item name>"), in the item's dtype ("as_item") or the output's, the
     item's rank (a vector item gives a vector), its rows the count the entry reported (the output's count word; else
-    the bound), its buffer moved into the field (no copy). Once per such output per call."""
+    the bound), its buffer moved into the field (no copy). Once per such output per call. `minted` (lane w998, lane
+    w911a's need G: 0 for every call but one that was lent an array on the device and whose entry mints its RESULT): that
+    RESULT, in which the entry may have minted an item's piece itself, a device field of the item's name; the call then
+    makes none of its own for that item."""
     ref lay = plan.layout
     ref o = lay.outputs[which]
     ref spec = lay.arrays[o.per_item]
@@ -4737,6 +4791,15 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
         var name = o.name + "." + String(j)
         if spec.named and array_keys[item_views[j]] != spec.name:
             name = o.name + "." + String(array_keys[item_views[j]][byte=spec.name.byte_length() + 1:])
+        if minted != 0:
+            # lane w998 (lane w911a's need G: train_test_split's pieces of an array on the device): the entry minted this
+            # item's piece itself. Its field stands; an "as_item" piece keeps its item's time unit, as below. One word
+            # tested an item for every other call
+            var there = _field_at(result_at(minted)[].arrays, name)
+            if there >= 0:
+                if o.dtype < 0:
+                    result_at(minted)[].arrays[there].unit = held.item_unit[o.per_item][j]
+                continue
         var moved = List[UInt8]()
         swap(moved, item_buffers[buffer_at[j]])
         if item_used[buffer_at[j]] >= 0:
