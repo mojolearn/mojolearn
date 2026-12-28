@@ -2450,6 +2450,14 @@ def fit_non_symmetric_tree[
                 " constraints run in their own instantiations; call"
                 " fit_non_symmetric_tree_selected"
             )
+    # (audit w1070a) `fast` only: whether this tree sweeps its partitions in
+    # every round; the rule is the marked fast-only module's
+    # (`part_sweep_fast.mojo`), imported here alone, under a compile-time
+    # branch that is false in every identical build. Unread there.
+    var fast_sweep_every = False
+    comptime if not SPLIT_COST_IDENTICAL:
+        from gbdt.methods.greedy_subsets_searcher.part_sweep_fast import fast_part_sweep_every_round
+        fast_sweep_every = fast_part_sweep_every_round(sets_fit)
     var stat_count = 1 + approx_dim
     comptime if cons_full:
         if rows_rule:
@@ -3233,11 +3241,10 @@ def fit_non_symmetric_tree[
         comptime if not SPLIT_COST_IDENTICAL:
             run_part_sweep = iteration == 1
             comptime if cons_full:
-                if sets_fit:
-                    # (lane w1070) a set split's children hold no one
-                    # histogram cell: their sums come from the sweep in
-                    # every mode, never from DEVIATION 1901's propagation
-                    run_part_sweep = True
+                # (the dispatch: `fast_sweep_every` is the fast-only module's
+                # word for this tree, False for every fit but one with
+                # category-set columns, which only this instantiation grows)
+                run_part_sweep = run_part_sweep or fast_sweep_every
         var reduce_count = 0
         if len(visit) > 0:
             if run_part_sweep:
