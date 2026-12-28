@@ -327,9 +327,8 @@ def host_umap_spectral_initialize(
     seam_umap_spectral_whole_host_at(Int(Pointer(to=coo)), Int(Pointer(to=embedding)), n_samples,
                                      n_components, seed)
     _ = coo.n  # the solve read the graph through its address
-    # The device post-pass's host column (identical_div / identical_mul + ftz,
-    # lane cpu4-umap 2026-10-04): umap/host/spectral_post_pass_host.mojo.
-    host_spectral_post_pass(embedding, n_samples, n_components)
+    # The device post-pass's host column: umap/host/spectral_post_pass_host.mojo.
+    host_spectral_post_pass(embedding, n_samples, n_components, seed)
     return embedding^
 
 
