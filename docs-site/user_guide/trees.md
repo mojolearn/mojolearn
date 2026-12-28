@@ -32,15 +32,19 @@ feature. `random_state=None` means seed 0, so a fit is repeatable without settin
 ## Gradient boosting
 
 `GradientBoostingClassifier` and `GradientBoostingRegressor` keep the scikit-learn interface.
-`GradientBoosting` exposes every loss; its defaults follow CatBoost's GPU learner. `predict` returns raw
-scores, and `predict_proba` returns probabilities for classification losses.
+`GradientBoosting` exposes every loss; its parameter names and defaults follow CatBoost's. `predict` returns
+the class for a classification loss, the exponential of the raw score for `Poisson` and `Tweedie`, and the
+raw score for every other loss; `predict(X, prediction_type="RawFormulaVal")` returns the raw scores of any
+loss. `predict_proba` returns probabilities for classification losses. A loss's own parameter is written
+with the loss, as in `loss_function="Quantile:alpha=0.9"`.
 
 ```python
 reg = mojolearn.GradientBoostingRegressor(n_estimators=200).fit(X, X[:, 0] * 2 + X[:, 1])
 print(reg.score(X, X[:, 0] * 2 + X[:, 1]))
 
 labels = rng.integers(0, 3, 10_000).astype(np.float32)   # class codes 0, 1, 2
-multi = mojolearn.GradientBoosting(loss="MultiClass", n_estimators=200).fit(X, labels)
+multi = mojolearn.GradientBoosting(iterations=200, loss_function="MultiClass").fit(X, labels)
+codes = multi.predict(X[:5])
 proba = multi.predict_proba(X[:5])
 ```
 

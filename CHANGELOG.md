@@ -4,6 +4,24 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### `GradientBoosting` under CatBoost's names
+
+- **CatBoost's parameter names and order**: `GradientBoosting(iterations, learning_rate, depth, l2_leaf_reg)` by
+  position, the rest by name, with `loss_function`, `random_seed` and `rsm`. The synonyms CatBoost documents
+  (`n_estimators`, `num_boost_round`, `num_trees`, `max_depth`, `random_state`, `eta`, `reg_lambda`, `num_leaves`,
+  `min_child_samples`, `colsample_bylevel`, `objective`) are accepted in every language; `get_params` reports
+  CatBoost's name, and two names of one parameter are refused. `OrderedRMSE` and `ExperimentalTwoLevelFeatureFreq`
+  follow for the parameters they have.
+- **A loss's own parameter is written with the loss**, `loss_function="Quantile:alpha=0.3"`, and checked against it:
+  `loss_alpha`, `loss_q`, `loss_delta`, `loss_variance_power` and `loss_border` are gone.
+- **`predict` answers what CatBoost's does**: the class for a classification loss, the exponential of the raw score for
+  `Poisson` and `Tweedie`, the raw score for the rest; `prediction_type` takes `'RawFormulaVal'`, `'Class'`,
+  `'Probability'`, `'LogProbability'` and `'Exponent'`. `predict_classes` is gone.
+- `min_child_hessian` is `min_child_weight`. `rsm` below 1, a draw of the features at each split selection, is refused;
+  `feature_fraction` draws them once a tree.
+- `iterations` is 1000 under every `grow_policy`, `depth` 16 under `'Lossguide'`, and `random_strength` 1 under
+  `'Depthwise'` and `'Lossguide'` too: fits that left them out give other models.
+
 ### What the scikit-learn boosting classes take at the fit
 
 - **`GradientBoostingClassifier(loss='exponential')`**, AdaBoost's loss for two classes: `predict_proba` is the
