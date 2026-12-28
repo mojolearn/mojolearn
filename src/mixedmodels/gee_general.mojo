@@ -9,7 +9,8 @@ mixedmodels/gee_general_device.mojo.
 THE SCHEDULE is mixedmodels/gee.mojo's (statsmodels' iteration with the coefficients started at start_params or 0): the
 dependence parameters from the residuals at beta, B and u, a step, until the score norm is < ctol or maxiter; then the
 parameters, B, u and sum u u' once more for the covariances. A constrained fit starts at the point of the constraint
-nearest to the start and stays on it.
+nearest to the start and stays on it. A Nested fit takes its residual sums, B and u from mixedmodels/gee_nested.mojo's
+schedule, over the scaled rows it makes once a point.
 
 THE CONSTRAINT L beta = R (`GeeConstraint`): L's rows orthonormalized in order (Gram-Schmidt, twice: L = T Q1', T lower
 triangular), beta0 = Q1 T^-1 R + (I - Q1 Q1') start, and the null space's basis from the coordinate directions, each time
@@ -25,18 +26,22 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import D64_ZERO, dw, dv
 from core.tails64 import chi2_sf
-from mixedmodels.common import F64P, I32P, MmLayout, mm_layout, mm_tasks, mm_gather, mm_leaf_count, mul
+from mixedmodels.common import (
+    F64P, I32P, IP, MmLayout, mm_layout, mm_tasks, mm_gather, mm_leaf_count, mm_ptr, mm_iptr, mul,
+)
 from mixedmodels.reads import mm_offset_host
 from mixedmodels.wptr import mm_wptr, mm_sptr, mm_addr_w
 from mixedmodels.gee import gee_exposure_text, gee_singular_text, MM_COV_INDEPENDENCE
 from mixedmodels.gee_words import (
-    WP, mmw_tree_fold_host, gee_row_w, GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR, GEE_ST_ALPHA, GEE_ST_LEN,
-    MMW_COV_EXCHANGEABLE,
+    WP, mmw_tree_fold_host, mmw_tree_pair, gee_row_w, GEE_ST_SCORE, GEE_ST_CONVERGED, GEE_ST_SINGULAR, GEE_ST_ALPHA,
+    GEE_ST_LEN, MMW_COV_EXCHANGEABLE,
 )
 from mixedmodels.gee_general_words import (
     ggw_resid_width, ggw_dep_width, ggw_group_work, ggw_step_work, ggw_resid_leaf, ggw_full_leaf, ggw_dep, ggw_step,
     ggw_final, MMW_COV_NESTED, GG_LAUNCH_WORDS,
 )
+from mixedmodels.gee_nested import GeeColumn, NestedPlan, NestedStep, nested_moments, nested_residuals
+from mixedmodels.gee_nested_words import ns_group_words, ns_rows_unit, ns_groups_unit, NS_ROWS, NS_PAIRS
 from mixedmodels.lmm_words import mmw_gj_inverse
 
 #: the operation of the family's table (mixedmodels/plan.mojo's go on to 5), its addresses, integers and floats
@@ -82,6 +87,10 @@ comptime GD_SCALING = 1
 comptime GD_SCALE = 2
 comptime GD_LEN = 3
 
+#: the words a batch of nested groups takes on the host (32 MiB: groups that fit a core's caches side by side, and no
+#: more memory than a fit's own arrays at any group count); a larger group is a batch of its own
+comptime GG_HOST_WORDS = 1 << 22
+
 
 @always_inline
 def _f64(address: Int) -> F64P:
@@ -89,15 +98,17 @@ def _f64(address: Int) -> F64P:
 
 
 struct GeeGeneral(Copyable, Movable):
-    """The call: its addresses, integers and floats, and the group layout (an integer placement, once per fit)."""
+    """The call: its addresses, integers and floats, the group layout and, for Nested, the batches of its groups (integer
+    placements, once per fit). `budget`: the words of a batch on the column that runs it."""
     var a: List[Int]
     var i: List[Int]
     var f: List[Float64]
     var order: List[Int]
     var starts: List[Int]
     var max_size: Int
+    var plan: NestedPlan
 
-    def __init__(out self, a: List[Int], i: List[Int], f: List[Float64]) raises:
+    def __init__(out self, a: List[Int], i: List[Int], f: List[Float64], budget: Int) raises:
         if len(a) != GG_ADDRESSES or len(i) != GI_LEN or len(f) != GD_LEN:
             raise Error("mixedmodels native ABI: a general GEE takes 19 addresses, 15 integer and 3 float words")
         for k in range(GG_ADDRESSES):  # small-loop(the call's addresses)
@@ -113,6 +124,7 @@ struct GeeGeneral(Copyable, Movable):
         self.order = layout.order.copy()
         self.starts = layout.starts.copy()
         self.max_size = layout.max_size
+        self.plan = NestedPlan()
         var words = self.work()
         if words > GG_LAUNCH_WORDS:  # the size, before any workspace is allocated
             raise Error("ValueError: GEE: the largest group has " + String(self.max_size) + " rows, whose work arrays need "
@@ -123,12 +135,18 @@ struct GeeGeneral(Copyable, Movable):
         if i[GI_COV] == MMW_COV_EXCHANGEABLE and i[GI_HAS_WEIGHTS] != 0 and _weights_vary(self):
             raise Error("ValueError: GEE: with cov_struct=Exchangeable() the weights must be one value for all rows of a "
                 + "group: the correlation's estimate weighs a group's pairs, and a pair of rows with two weights has none")
+        if self.nested():
+            self.plan = NestedPlan(self.starts, self.max_size, mm_leaf_count(i[GI_GROUPS]), i[GI_P], i[GI_LEVELS],
+                                   i[GI_HAS_WEIGHTS] != 0, budget)
 
     def nested(self) -> Bool:
         return self.i[GI_COV] == MMW_COV_NESTED
 
     def work(self) -> Int:
-        return ggw_group_work(self.i[GI_P], self.max_size, self.nested())
+        """The words of the largest workspace that is not divided: a leaf's, or a nested group's."""
+        if self.nested():
+            return ns_group_words(self.max_size, self.i[GI_P], self.i[GI_HAS_WEIGHTS] != 0)
+        return ggw_group_work(self.i[GI_P], self.max_size)
 
 
 def _weights_vary(g: GeeGeneral) -> Bool:
@@ -138,10 +156,10 @@ def _weights_vary(g: GeeGeneral) -> Bool:
     var units = mm_tasks(count, g.i[GI_N])
     var chunk = host_predict_chunk(count, units)
     var flags = List[Int](length=units, fill=0)
-    var fp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(flags.unsafe_ptr()))
+    var fp = mm_iptr(flags)
     var wp = _f64(g.a[GG_WEIGHTS])
-    var op = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(g.order.unsafe_ptr()))
-    var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(g.starts.unsafe_ptr()))
+    var op = mm_iptr(g.order)
+    var sp = mm_iptr(g.starts)
 
     def scan(unit: Int) {imm chunk, imm count, imm fp, imm wp, imm op, imm sp}:
         for k in range(unit * chunk, min((unit + 1) * chunk, count)):  # this task's groups
@@ -160,36 +178,37 @@ def _weights_vary(g: GeeGeneral) -> Bool:
     return False
 
 
-trait GeeColumn:
-    """A column's launches of one fit; its state words are read by the driver after a step."""
+def _residuals[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
+    """The residual sums at beta (a Nested fit's from its scaled rows, which are there)."""
+    if g.nested():
+        nested_residuals(column, g.plan)
+    else:
+        column.residuals()
 
-    def dependence(mut self) raises:
-        """The residual sums at beta, then the working correlation's parameters where they are estimated."""
-        ...
 
-    def moments(mut self, meat: Bool) raises:
-        """sum B, sum u and, when `meat`, sum u u' at beta."""
-        ...
-
-    def step(mut self) raises -> List[Float64]:
-        """One scoring step; the state words (GEE_ST_*)."""
-        ...
-
-    def finish(mut self) raises -> List[Float64]:
-        """The covariances, the rows' means and residuals, all outputs into the call's buffers; the state words."""
-        ...
+def _moments[C: GeeColumn](mut column: C, g: GeeGeneral, meat: Bool) raises:
+    """sum B, sum u and, when `meat`, sum u u' at beta (a Nested fit's from its scaled rows, which are there)."""
+    if g.nested():
+        nested_moments(column, g.plan, meat)
+    else:
+        column.moments(meat)
 
 
 def gee_general_fit[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
     """The schedule (module note) on either column."""
     var estimated = g.i[GI_COV] != MM_COV_INDEPENDENCE and g.i[GI_UPDATE_DEP] != 0
+    var nested = g.nested()
+    var scaled = NestedStep(g.i[GI_N], 4 * g.i[GI_P] + 32)  # a row: p products twice, the mean and the root
     var iterations = 0
     var converged = False
     var score = 0.0
     for it in range(g.i[GI_MAXITER]):  # driver-loop: over the iterations (each reads the last)
+        if nested:
+            column.nested[NS_ROWS](scaled)
         if estimated:
-            column.dependence()
-        column.moments(False)
+            _residuals(column, g)
+            column.parameters()
+        _moments(column, g, False)
         var state = column.step()
         if state[GEE_ST_SINGULAR] != 0.0:
             raise Error(gee_singular_text())
@@ -198,20 +217,42 @@ def gee_general_fit[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
         if state[GEE_ST_CONVERGED] != 0.0:
             converged = True
             break
-    column.dependence()
-    column.moments(True)
+    if nested:
+        column.nested[NS_ROWS](scaled)
+    _residuals(column, g)
+    if estimated:
+        column.parameters()
+    _moments(column, g, True)
     var state = column.finish()
     if state[GEE_ST_SINGULAR] != 0.0:
         raise Error(gee_singular_text())
     var scalars = _f64(g.a[GG_SCALARS])
     scalars[unsafe_offset=1] = state[GEE_ST_ALPHA]
     scalars[unsafe_offset=2] = score
-    var counts = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=g.a[GG_COUNTS])
+    var counts = IP(unsafe_from_address=g.a[GG_COUNTS])
     counts[unsafe_offset=0] = iterations
     counts[unsafe_offset=1] = 1 if converged else 0
 
 
 # ================================================================ the host column
+
+
+def _tree_across_cores(parts: WP, leaves: Int, width: Int):
+    """`mmw_tree_fold_host`'s pairs, a level's split across the cores: the partials here are one a row."""
+    var stride = 1
+    while stride < leaves:  # driver-loop: over the levels of the fixed tree
+        var pairs = (leaves + stride - 1) // (2 * stride)  # the multiples i of 2 stride with i + stride < leaves
+        var units = mm_tasks(pairs, pairs * width)
+        var chunk = host_predict_chunk(pairs, units)
+
+        var apart = stride
+
+        def level(unit: Int) {imm chunk, imm pairs, imm apart, imm parts, imm width}:
+            for t in range(unit * chunk, min((unit + 1) * chunk, pairs)):  # this task's pairs
+                mmw_tree_pair(parts, width, 2 * apart * t, 2 * apart * t + apart)
+
+        host_parallelize(level, units)
+        stride *= 2
 
 
 struct HostGee(GeeColumn, Movable):
@@ -230,6 +271,9 @@ struct HostGee(GeeColumn, Movable):
     var parts: List[Float64]
     var ws: List[Float64]
     var work: List[Float64]
+    var scaled: List[Float64]  # Nested: the scaled rows, the groups' states and the word of a try
+    var status: List[Int]
+    var flag: List[Int]
     var leaves: Int
     var units: Int
 
@@ -244,7 +288,7 @@ struct HostGee(GeeColumn, Movable):
         self.leaves = mm_leaf_count(g.i[GI_GROUPS])
         self.y = mm_gather(_f64(g.a[GG_Y]), 1, g.order)
         self.x = mm_gather(_f64(g.a[GG_X]), p, g.order)
-        self.off = mm_gather(_f64(Int(offw.unsafe_ptr())), 1, g.order)
+        self.off = mm_gather(mm_ptr(offw), 1, g.order)
         self.off_in = offw^
         self.w = mm_gather(_f64(g.a[GG_WEIGHTS]), 1, g.order) if g.i[GI_HAS_WEIGHTS] != 0 else List[Float64](
             length=1, fill=1.0)
@@ -254,23 +298,60 @@ struct HostGee(GeeColumn, Movable):
             self.beta[k] = _f64(g.a[GG_BETA0])[unsafe_offset=k]
         self.state = List[Float64](length=GEE_ST_LEN, fill=0.0)
         self.dep = List[Float64](length=ggw_dep_width(levels), fill=0.0)
-        self.resid = List[Float64](length=self.leaves * ggw_resid_width(levels), fill=0.0)
+        var nested = g.nested()
+        # a partial of the residual sums a leaf, or a row
+        self.resid = List[Float64](length=(n if nested else self.leaves) * ggw_resid_width(levels), fill=0.0)
         self.parts = List[Float64](length=self.leaves * (2 * p * p + p), fill=0.0)
-        # one workspace a task: both passes over the leaves run in these tasks
-        self.units = mm_tasks(self.leaves, n * (p * p + (g.max_size * g.max_size if g.nested() else 0)))
-        self.ws = List[Float64](length=self.units * g.work(), fill=0.0)
+        # one workspace a task (both passes over the leaves run in these tasks), or the largest batch's blocks
+        self.units = mm_tasks(self.leaves, n * p * p)
+        self.ws = List[Float64](length=g.plan.words if nested else self.units * g.work(), fill=0.0)
         self.work = List[Float64](length=ggw_step_work(p), fill=0.0)
+        self.scaled = List[Float64](length=n * (p + 1) if nested else 1, fill=0.0)
+        self.status = List[Int](length=g.i[GI_GROUPS] if nested else 1, fill=0)
+        self.flag = List[Int](length=1, fill=0)
         self.g = g^
 
-    def dependence(mut self) raises:
+    def residuals(mut self) raises:
         var g_count = self.g.i[GI_GROUPS]
         var family = self.g.i[GI_FAMILY]
-        var cov = self.g.i[GI_COV]
         var p = self.g.i[GI_P]
         var levels = self.g.i[GI_LEVELS]
         var weighted = self.g.i[GI_HAS_WEIGHTS] != 0
         var leaves = self.leaves
-        var wsize = self.g.work()
+        var yp = mm_wptr(self.y)
+        var xp = mm_wptr(self.x)
+        var op = mm_wptr(self.off)
+        var sp = mm_sptr(self.g.starts)
+        var bp = mm_wptr(self.beta)
+        var wp = mm_wptr(self.w)
+        var pp = mm_wptr(self.resid)
+        var units = self.units
+        var chunk = host_predict_chunk(leaves, units)
+
+        def task(unit: Int) {imm chunk, imm leaves, imm g_count, imm family, imm yp, imm xp, imm op, imm p, imm sp,
+                             imm bp, imm wp, imm weighted, imm levels, imm pp}:
+            for leaf in range(unit * chunk, min((unit + 1) * chunk, leaves)):  # this task's leaves
+                ggw_resid_leaf(leaf, g_count, family, yp, xp, op, p, sp, bp, wp, weighted, levels, pp)
+
+        host_parallelize(task, units)
+        mmw_tree_fold_host(pp, leaves, ggw_resid_width(levels))
+
+    def nested[STEP: Int](mut self, step: NestedStep) raises:
+        var first = step.first
+        var last = step.units
+        if last <= first:
+            return
+        var base = step.base
+        var slots = step.slots
+        var k0 = step.k0
+        var halved = step.halved
+        var meat = step.meat
+        var g_count = self.g.i[GI_GROUPS]
+        var family = self.g.i[GI_FAMILY]
+        var p = self.g.i[GI_P]
+        var levels = self.g.i[GI_LEVELS]
+        var weighted = self.g.i[GI_HAS_WEIGHTS] != 0
+        var leaves = self.leaves
         var yp = mm_wptr(self.y)
         var xp = mm_wptr(self.x)
         var op = mm_wptr(self.off)
@@ -278,29 +359,48 @@ struct HostGee(GeeColumn, Movable):
         var bp = mm_wptr(self.beta)
         var wp = mm_wptr(self.w)
         var np = mm_wptr(self.nest)
+        var dp = mm_wptr(self.dep)
+        var tp = mm_sptr(self.g.plan.tab)
+        var rows = mm_wptr(self.scaled)
         var ws = mm_wptr(self.ws)
-        var pp = mm_wptr(self.resid)
-        var units = self.units
-        var chunk = host_predict_chunk(leaves, units)
+        var state = mm_sptr(self.status)
+        var flag = mm_sptr(self.flag)
+        var resid = mm_wptr(self.resid)
+        var parts = mm_wptr(self.parts)
+        var units = mm_tasks(last - first, (last - first) * step.cost)
+        var chunk = host_predict_chunk(last - first, units)
 
-        def task(unit: Int) {imm chunk, imm leaves, imm g_count, imm family, imm cov, imm yp, imm xp, imm op, imm p,
-                             imm sp, imm bp, imm wp, imm weighted, imm np, imm levels, imm ws, imm wsize, imm pp}:
-            for leaf in range(unit * chunk, min((unit + 1) * chunk, leaves)):  # this task's leaves
-                ggw_resid_leaf(leaf, unit, g_count, family, cov, yp, xp, op, p, sp, bp, wp, weighted, np, levels, ws,
-                               wsize, pp)
+        def task(unit: Int) {imm first, imm last, imm chunk, imm base, imm slots, imm k0, imm halved, imm meat,
+                             imm g_count, imm family, imm p, imm levels, imm weighted, imm leaves, imm yp, imm xp, imm op,
+                             imm sp, imm bp, imm wp, imm np, imm dp, imm tp, imm rows, imm ws, imm state, imm flag,
+                             imm resid, imm parts}:
+            for u in range(first + unit * chunk, min(first + (unit + 1) * chunk, last)):  # this task's units
+                comptime if STEP <= NS_PAIRS:
+                    ns_rows_unit[STEP](u, g_count, family, yp, xp, op, p, sp, bp, wp, weighted, np, levels, rows, resid)
+                else:
+                    ns_groups_unit[STEP](u, base, slots, k0, halved, meat, g_count, leaves, p, levels, weighted, wp, np,
+                                         sp, dp, tp, rows, ws, state, flag, parts)
 
         host_parallelize(task, units)
-        mmw_tree_fold_host(pp, leaves, ggw_resid_width(levels))
-        if cov != MM_COV_INDEPENDENCE and self.g.i[GI_UPDATE_DEP] != 0:
-            ggw_dep(pp, self.g.i[GI_N], self.g.i[GI_DDOF], self.g.i[GI_FREE], cov, self.g.max_size, levels,
-                    mm_wptr(self.state), mm_wptr(self.dep))
+
+    def unfactored(mut self) raises -> Bool:
+        return self.flag[0] != 0
+
+    def fold_rows(mut self) raises:
+        _tree_across_cores(mm_wptr(self.resid), self.g.i[GI_N], ggw_resid_width(self.g.i[GI_LEVELS]))
+
+    def fold_leaves(mut self, width: Int) raises:
+        mmw_tree_fold_host(mm_wptr(self.parts), self.leaves, width)
+
+    def parameters(mut self) raises:
+        ggw_dep(mm_wptr(self.resid), self.g.i[GI_N], self.g.i[GI_DDOF], self.g.i[GI_FREE], self.g.i[GI_COV],
+                self.g.max_size, self.g.i[GI_LEVELS], mm_wptr(self.state), mm_wptr(self.dep))
 
     def moments(mut self, meat: Bool) raises:
         var g_count = self.g.i[GI_GROUPS]
         var family = self.g.i[GI_FAMILY]
         var cov = self.g.i[GI_COV]
         var p = self.g.i[GI_P]
-        var levels = self.g.i[GI_LEVELS]
         var weighted = self.g.i[GI_HAS_WEIGHTS] != 0
         var leaves = self.leaves
         var wsize = self.g.work()
@@ -313,19 +413,17 @@ struct HostGee(GeeColumn, Movable):
         var sp = mm_sptr(self.g.starts)
         var bp = mm_wptr(self.beta)
         var wp = mm_wptr(self.w)
-        var np = mm_wptr(self.nest)
-        var dp = mm_wptr(self.dep)
         var ws = mm_wptr(self.ws)
         var pp = mm_wptr(self.parts)
         var units = self.units
         var chunk = host_predict_chunk(leaves, units)
 
         def task(unit: Int) {imm chunk, imm leaves, imm g_count, imm family, imm cov, imm alpha, imm yp, imm xp, imm op,
-                             imm p, imm sp, imm bp, imm wp, imm weighted, imm np, imm levels, imm dp, imm meat, imm ws,
-                             imm wsize, imm max_size, imm pp, imm width}:
+                             imm p, imm sp, imm bp, imm wp, imm weighted, imm meat, imm ws, imm wsize, imm max_size, imm pp,
+                             imm width}:
             for leaf in range(unit * chunk, min((unit + 1) * chunk, leaves)):  # this task's leaves
-                ggw_full_leaf(leaf, unit, g_count, family, cov, alpha, yp, xp, op, p, sp, bp, wp, weighted, np, levels, dp,
-                              meat, ws, wsize, max_size, pp, width)
+                ggw_full_leaf(leaf, unit, g_count, family, cov, alpha, yp, xp, op, p, sp, bp, wp, weighted, meat, ws,
+                              wsize, max_size, pp, width)
 
         host_parallelize(task, units)
         mmw_tree_fold_host(pp, leaves, width)
@@ -368,7 +466,7 @@ struct HostGee(GeeColumn, Movable):
 
 def gee_general_host(a: List[Int], i: List[Int], f: List[Float64]) raises:
     """MM_NATIVE_OP_GEE_GENERAL on the host column."""
-    var g = GeeGeneral(a, i, f)
+    var g = GeeGeneral(a, i, f, GG_HOST_WORDS)
     var column = HostGee(g.copy())
     gee_general_fit(column, g)
     _ = column^
@@ -379,7 +477,7 @@ def gee_any_negative(p: F64P, n: Int) -> Bool:
     var units = mm_tasks(n, n)
     var chunk = host_predict_chunk(n, units)
     var flags = List[Int](length=units, fill=0)
-    var fp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(flags.unsafe_ptr()))
+    var fp = mm_iptr(flags)
 
     def scan(unit: Int) {imm chunk, imm n, imm p, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's weights
