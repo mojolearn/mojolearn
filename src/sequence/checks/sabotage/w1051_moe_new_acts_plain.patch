@@ -1,0 +1,30 @@
+--- a/sequence/moe_act.mojo
++++ b/sequence/moe_act.mojo
+@@ -25,7 +25,8 @@
+ comptime _QUICK = Float32(1.702)
+ #: 'laplace' (Hugging Face's LaplaceActivation, from MEGA, arXiv 2209.10655): mu, sigma sqrt(2), and the greatest slope,
+ #: 1 / (sqrt(pi) sigma sqrt(2)), each the float32 nearest to the product of the published decimals
+-comptime _LAPLACE_MU = Float32(0.707107)
++# SABOTAGE w1051-moe-new-acts-plain: 'laplace' is centered at 0, 'gelu_10' is not cut and 'relu2' is not squared
++comptime _LAPLACE_MU = Float32(0.0)
+ comptime _LAPLACE_SCALE = Float32(0.282095 * 1.4142135623730951)
+ comptime _LAPLACE_PEAK = Float32(0.5641895835477563 / (0.282095 * 1.4142135623730951))
+
+@@ -60,7 +61,7 @@
+         if code == MOE_ACT_GELU_10:
+             var y = ftz(identical_gelu_erf(g))
+             # (never below -10: the erf form's least value is -0.17)
+-            return Float32(10) if y > Float32(10) else y
++            return y
+         if code == MOE_ACT_LINEAR or g != g:
+             return g
+         # relu, relu6
+@@ -69,7 +70,7 @@
+         if code == MOE_ACT_RELU6 and g > Float32(6):
+             return Float32(6)
+         if code == MOE_ACT_RELU2:
+-            return mul(g, g)
++            return g
+         return g
+
+

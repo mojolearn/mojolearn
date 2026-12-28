@@ -111,6 +111,7 @@ def distributed_open_native[E: Exec & Movable & Deinitable, KIND: Int](
         var data = List[Float32](length=p.param_shapes[j].count(), fill=Float32(0))
         s[].download(p.params[j], FP(unsafe_from_address=Int(data.unsafe_ptr())))
         values.append(data^)
+    s[].refuse_sparse_program(p, s[]._opt_index(opt), trainable, "distribute")
     if seed_int < 0:
         raise Error("distributed program: seed must be a nonnegative signed 64-bit integer")
     var d = DistributedProgram[E](p, trainable, device_ids, logical_shards, o.cfg, ip, fp, UInt64(seed_int))

@@ -1,0 +1,12 @@
+--- a/autograd/tape.mojo
++++ b/autograd/tape.mojo
+@@ -1145,7 +1145,8 @@
+                         at = i
+                         which = k
+                         return True
+-            if self._kept_ids(i, rules) >= 0:
++            # SABOTAGE w1051-ids-not-saved: a write of the ids a node saved is not asked about
++            if self._kept_ids(i, rules) >= len(self._nodes):
+                 at = i
+                 which = READS_KEPT_IDS
+                 return True

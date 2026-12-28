@@ -25,7 +25,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from embedding.checks.embedding_oracle import EmbConfig, EMB_NO_PADDING_IDX
 from embedding.checks.embedding_identical import PLAN_AUTO, emb_resolve_plan
 from autograd.kernels.embedding_sort import PLAN_SCAN, PLAN_SORT
-from embedding.embedding_words_run import embedding_forward_released, embedding_backward_released
+from embedding.embedding_words_run import (
+    embedding_forward_released, embedding_backward_released, embedding_table_release_words,
+)
 from checks.native_tests.testsuite_cases import require
 
 
@@ -69,10 +71,10 @@ def iptr(values: List[Int32]) -> MutPointer[Int32, MutUntrackedOrigin]:
     return MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
 
 
-def forward(w: List[Float32], ids: List[Int32]) raises -> List[Float32]:
+def forward(w: List[Float32], ids: List[Int32], token: Int = 0) raises -> List[Float32]:
     var y = List[Float32](length=len(ids) * D, fill=Float32(7))
     embedding_forward_released(fptr(w), iptr(ids), len(ids), EmbConfig(V, D, EMB_NO_PADDING_IDX, False),
-                               Int(y.unsafe_ptr()), False, 0, Int(w.unsafe_ptr()))
+                               Int(y.unsafe_ptr()), False, token, Int(w.unsafe_ptr()))
     _ = w  # read through its address by the synchronous call above
     _ = ids
     return y^
@@ -207,19 +209,44 @@ def arm_plan_sort() raises:
     same(forward(d.w, d.ids), gather(d.w, d.ids), "PLAN forward")
 
 
+def arm_resident_table() raises:
+    """The table goes to the device once a token (the weight's version). Row 0 of the host words is changed BETWEEN two
+    forwards of one token, which no layer does: the second forward answers the words the first one uploaded, so
+    nothing was uploaded again. A new token uploads the words as they are now, and so does a released one."""
+    var d = data(3)
+    var ids: List[Int32] = [0, 1, 0]
+    var first = gather(d.w, ids)
+    var token = 1 << 40  # (above every token the process's own counter gives a layer)
+    same(forward(d.w, ids, token), first, "RESIDENT first forward")
+    d.w[0] = d.w[0] + Float32(2)  # (the table's cells lie in [-1, 1): another word)
+    var now = gather(d.w, ids)
+    same(forward(d.w, ids, token), first, "RESIDENT second forward of one token")
+    same(forward(d.w, ids, token + 1), now, "RESIDENT forward of a new token")
+    require(embedding_table_release_words(token) == 1, "RESIDENT the token's table was not kept")
+    same(forward(d.w, ids, token), now, "RESIDENT forward after the release")
+    _ = embedding_table_release_words(token)
+    _ = embedding_table_release_words(token + 1)
+
+
+# The three arms of the identical contract's folds run in an identical build; a fast build of this check runs the
+# resident table's arm, which holds in every mode.
 def test_fold() raises:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    arm_fold()
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        arm_fold()
 
 
 def test_padding_and_carry() raises:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    arm_padding_and_carry()
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        arm_padding_and_carry()
 
 
 def test_plan_sort() raises:
-    comptime assert GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    arm_plan_sort()
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        arm_plan_sort()
+
+
+def test_resident_table() raises:
+    arm_resident_table()
 
 
 def main() raises:

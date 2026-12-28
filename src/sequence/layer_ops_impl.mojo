@@ -14,9 +14,8 @@ from sequence.ops import FP, Args, dummy_ptr, OP_MOE_OUT, OP_MOE_ROUTE
 from sequence.layernorm_core import layer_norm_fwd_core, layer_norm_bwd_core
 from sequence.moe_act_words import moe_options
 from sequence.moe_act_launch import moe_launch_hidden
-from sequence.moe_tiled import TILE_P, TILE_Q
-from sequence.moe_reg import MOE_DEVGROUP
-from sequence.moe_group import moe_group_blocks
+from sequence.moe_reg import MOE_BLOCK_EXPERTS, MOE_DEVGROUP
+from sequence.moe_group import TILE_P, TILE_Q, moe_group_blocks
 from sequence.ops_args import fptr, ival, fval
 
 #: LN_FAST_NOFILL OUTCOME (M3 afc_ab_def, full board size, 1 run per arm,
@@ -129,8 +128,8 @@ def _moe_devgroup_rest[E: Exec](
     (MOJOLEARN_MOE_DEVGROUP): the same launches, the same words. Ends on a
     sync; the caller reads the outputs (lane neural-io-2: the downloads moved
     to `moe_forward_run_impl`, so the resident entry can skip them)."""
-    if En > 127:
-        raise Error("moe_forward devgroup: E <= 127 (the grouping kernels' one block)")
+    if En > MOE_BLOCK_EXPERTS:
+        raise Error("moe_forward devgroup: E <= " + String(MOE_BLOCK_EXPERTS) + " (the grouping kernels' one block)")
     var Order = ex.alloc(T * k)
     var Poff = ex.alloc(En + 1)
     var Cnt = ex.alloc(2 * En)
@@ -164,7 +163,7 @@ def _moe_devgroup_rest[E: Exec](
     c.i2 = k
     c.i3 = En
     c.i4 = 1
-    c.i6 = 1  # grouped on the device (moe_mma's out product reads this)
+    c.i6 = 1  # grouped on the device (moe_mma_fast's out product reads this)
     ex.launch[OP_MOE_OUT](c, T * D)
     ex.sync()
 
@@ -227,11 +226,11 @@ def moe_forward_core[E: Exec](
         # lane apple-fast-moespeed: the device groups the pairs by expert
         # (sequence/moe_reg.mojo); no host round trip. The host executor
         # runs the items and reads none of Order, Poff, Cnt.
-        if En <= 127:
+        if En <= MOE_BLOCK_EXPERTS:
             _moe_devgroup_rest(ex, T, D, F, En, k, X, Gu, Dn, Sel, W, Y, H, act)
             return
     # The pairs (token, pick) grouped by expert for the tiled device
-    # products (lane neural-pass29, sequence/moe_tiled.mojo): `order` the
+    # products (lane neural-pass29, sequence/moe_tiled_fast.mojo): `order` the
     # pair indices grouped by expert, `poff` each expert's first pair,
     # `boff` each expert's first block of TILE_P pairs x TILE_Q outputs.
     # Grouped ON THE DEVICE inside the hidden product's launch (a.i6 = 2,
