@@ -86,6 +86,11 @@ tolerance on the model.
     ntree <t> nodes <n> dim <k> weights <0|1>
     node <t> <i> <feature_id> <bin> <left_subtree> <right_subtree>
     node <t> <i> <feature_id> <bin> <left_subtree> <right_subtree> split_type take_bin
+    node <t> <i> <feature_id> <set> <left_subtree> <right_subtree> split_type take_set <w0> ... <w7>
+                                           (a category-set node: <set> is its
+                                           set's index in the tree; bit c of
+                                           the eight 32-bit words says that
+                                           category code c goes LEFT)
     leaf <t> <bin_index> <tok>             (n + 1 leaves x dim values)
     weight <t> <bin_index> <tok64>         (only when weights is 1)
     loss <iteration> <tok64>
@@ -223,6 +228,8 @@ from gbdt.data.quantization import (
 from gbdt.models.oblivious_model import (
     BIN_SPLIT_TAKE_BIN,
     BIN_SPLIT_TAKE_GREATER,
+    BIN_SPLIT_TAKE_SET,
+    SET_SPLIT_WORDS,
     TAdditiveModel,
     TBinarySplit,
     TObliviousTreeModel,
@@ -639,11 +646,24 @@ def model_text(tm: TrainedModel) raises -> String:
             var st = Int(ns.model_structure.split_types[i])
             if st == BIN_SPLIT_TAKE_BIN:
                 line += " split_type take_bin"
+            elif st == BIN_SPLIT_TAKE_SET:
+                # (lane w1056) a category-set node: its `bin` is the index of its set, and the set's eight words
+                # follow on the record itself, so every tool that copies a `node` record whole carries the set
+                var first = Int(node.bin) * SET_SPLIT_WORDS
+                if first + SET_SPLIT_WORDS > len(ns.model_structure.set_words):
+                    raise Error(
+                        "non-symmetric tree " + String(t) + " node " + String(i)
+                        + " names category set " + String(Int(node.bin)) + " of "
+                        + String(len(ns.model_structure.set_words) // SET_SPLIT_WORDS)
+                    )
+                line += " split_type take_set"
+                for w in range(SET_SPLIT_WORDS):  # small-loop(the eight words of one set)
+                    line += " " + String(Int(ns.model_structure.set_words[first + w]))
             elif st != BIN_SPLIT_TAKE_GREATER:
                 raise Error(
                     "non-symmetric tree " + String(t) + " node " + String(i)
                     + " has split type " + String(st)
-                    + ", which is neither TakeBin nor TakeGreater"
+                    + ", which is neither TakeBin, TakeGreater nor TakeSet"
                 )
             out += line + "\n"
         for i in range(n_bins * ns.dim):
@@ -1156,10 +1176,11 @@ def load_model_text(text: String) raises -> TrainedModel:
                 # (w463) the field count before any field, and a tree index
                 # below 0 refused as one past the trees (it indexed the
                 # per-tree lists from their end)
-                if len(t) != 7 and len(t) != 9:
+                if len(t) != 7 and len(t) != 9 and len(t) != 9 + SET_SPLIT_WORDS:
                     raise Error(
-                        "a `node` record has 7 fields, or 9 with"
-                        " `split_type take_bin`; this one has "
+                        "a `node` record has 7 fields, 9 with"
+                        " `split_type take_bin`, or 17 with `split_type"
+                        " take_set` and its eight set words; this one has "
                         + String(len(t))
                     )
                 var ti = Int(t[1])
@@ -1187,7 +1208,27 @@ def load_model_text(text: String) raises -> TrainedModel:
                             + "'"
                         )
                     st = BIN_SPLIT_TAKE_BIN
-                # (w463) the 7-or-9 field count is proven at the record's head
+                elif len(t) == 9 + SET_SPLIT_WORDS:
+                    # (lane w1056) a category-set node: `<bin>` is its set's index in the tree, the eight words follow
+                    _expect(t, 7, String("split_type"), String("node"))
+                    if t[8] != String("take_set"):
+                        raise Error(
+                            "a `node` record of 17 fields has split_type"
+                            " `take_set`; got '" + t[8] + "'"
+                        )
+                    st = BIN_SPLIT_TAKE_SET
+                    var set_at = Int(t[4])
+                    if set_at < 0 or set_at > 65535:
+                        raise Error("a `take_set` node's set index is outside ui16")
+                    ref sets = model.non_symmetric_models[ti].model_structure.set_words
+                    while len(sets) < (set_at + 1) * SET_SPLIT_WORDS:  # small-loop(the tree's set words, once per set node at load)
+                        sets.append(UInt32(0))
+                    for w in range(SET_SPLIT_WORDS):  # small-loop(the eight words of one set)
+                        var word = Int(t[9 + w])
+                        if word < 0 or word > 4294967295:
+                            raise Error("a `take_set` node's set word is outside 32 bits")
+                        sets[set_at * SET_SPLIT_WORDS + w] = UInt32(word)
+                # (w463) the 7-, 9- or 17-field count is proven at the record's head
                 var fid = Int(t[3])
                 var bin = Int(t[4])
                 var ls = Int(t[5])
