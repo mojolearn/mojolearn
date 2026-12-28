@@ -746,9 +746,7 @@ def _weighted(kind: Int) -> Bool:
     return kind != XL_MEMBER_ARD and not _lars(kind) and kind != XL_MEMBER_LASSO_LARS_IC
 
 
-def _dense(view: MemberMatrix, what: String, estimator: String) raises:
-    if not view.dense_host(MEMBER_F32):
-        raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
+from core.member_refusals import member_dense_f32 as _dense
 
 
 def _whole(call: _CallP, estimator: String) raises:

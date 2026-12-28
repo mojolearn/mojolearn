@@ -391,9 +391,7 @@ def _query(call: _CallP) -> Int:
     return call[].block
 
 
-def _whole(call: _CallP, estimator: String) raises:
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
-        raise Error("TypeError: a " + estimator + " member reads whole host views (no row or column index)")
+from core.member_refusals import member_whole_views as _whole
 
 
 def _dense_in(view: MemberMatrix, what: String, estimator: String) raises:

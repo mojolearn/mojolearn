@@ -329,14 +329,7 @@ def _capabilities(kind: Int, probability: Bool) -> Int:
     return bits
 
 
-def _dense(view: MemberMatrix, what: String, estimator: String) raises:
-    if not view.dense_host(MEMBER_F32):
-        raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
-
-
-def _whole(call: _CallP, estimator: String) raises:
-    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
-        raise Error("TypeError: a " + estimator + " member reads whole host views (no row or column index)")
+from core.member_refusals import member_dense_f32 as _dense, member_whole_views as _whole
 
 
 def _codes_view(view: MemberMatrix, rows: Int, what: String, estimator: String) raises:
