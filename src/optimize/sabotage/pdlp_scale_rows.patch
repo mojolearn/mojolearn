@@ -1,13 +1,12 @@
 diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
-index 4637dcd273..9792825684 100644
 --- a/optimize/lp_body.mojo
 +++ b/optimize/lp_body.mojo
-@@ -131,7 +131,7 @@ def _lp_scale(ws: PF, n: Int, m: Int, lay: LpLayout, passes: Int):
-             var nrm = Float32(0)
-             for j in range(n):  # small-loop(over row i)
-                 nrm = opt_max(nrm, opt_abs(K[unsafe_offset=i * n + j]))
--            Et[unsafe_offset=i] = _inv_sqrt_norm(nrm)
-+            Et[unsafe_offset=i] = _nd_mul(_inv_sqrt_norm(nrm), Float32(0.5))  # SABOTAGE (coverage-optimize-pdlp-scale-rows): every Ruiz row factor halved
-         for i in range(m):  # small-loop(over the rows)
-             for j in range(n):  # small-loop(over the columns)
-                 K[unsafe_offset=i * n + j] = _nd_mul(_nd_mul(Et[unsafe_offset=i], K[unsafe_offset=i * n + j]), Dt[unsafe_offset=j])
+@@ -536,7 +536,7 @@
+                     most = opt_max(most, ws[L.pr + t * L.cn + c])
+                 else:
+                     most = opt_max(most, _pd_row_most(L, ws, t, c))
+-            ws[L.et + t] = _inv_sqrt_norm(most)
++            ws[L.et + t] = _nd_mul(_inv_sqrt_norm(most), Float32(0.5))  # SABOTAGE (coverage-optimize-pdlp-scale-rows): every Ruiz row factor halved
+         else:
+             for c in range(L.cm):  # native data loop (over the chunks)
+                 comptime if SPREAD:

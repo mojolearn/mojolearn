@@ -2,11 +2,11 @@ diff --git a/optimize/simplex_body.mojo b/optimize/simplex_body.mojo
 --- a/optimize/simplex_body.mojo
 +++ b/optimize/simplex_body.mojo
 @@ -150,6 +150,6 @@
-                 r = dsub(r, dmul(aeqb[unsafe_offset=k * n + j], db[unsafe_offset=mub + k]))
+                 r = dsub(r, dmul(aeqb[k * n + j], db[mub + k]))
              r = dcanon(r)
--            bnd[unsafe_offset=2 * n + j] = r if dgt(r, D64_ZERO) else D64_ZERO
--            bnd[unsafe_offset=3 * n + j] = r if dlt(r, D64_ZERO) else D64_ZERO
-+            bnd[unsafe_offset=3 * n + j] = r if dgt(r, D64_ZERO) else D64_ZERO  # SABOTAGE (t1-bound-marginals-swapped)
-+            bnd[unsafe_offset=2 * n + j] = r if dlt(r, D64_ZERO) else D64_ZERO
+-            bnd[2 * n + j] = r if dgt(r, D64_ZERO) else D64_ZERO
+-            bnd[3 * n + j] = r if dlt(r, D64_ZERO) else D64_ZERO
++            bnd[3 * n + j] = r if dgt(r, D64_ZERO) else D64_ZERO  # SABOTAGE (t1-bound-marginals-swapped)
++            bnd[2 * n + j] = r if dlt(r, D64_ZERO) else D64_ZERO
          else:
-             bnd[unsafe_offset=2 * n + j] = D64_NAN
+             bnd[2 * n + j] = D64_NAN

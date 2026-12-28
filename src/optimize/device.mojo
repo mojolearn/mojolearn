@@ -3,12 +3,12 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The optimize family on the device (lane nf-lpqp, 2026-12-01): the launches of the table's operations
 (optimize/words.mojo). Every problem's arithmetic is the body of optimize/qp_body.mojo (`opt_qp_problem`) or
-optimize/lp_body.mojo (`opt_pdlp_problem`) or optimize/min_body.mojo, the same body the host column
-(optimize/host/host.mojo) calls. linprog's float64 methods, operations 3, 7, 8 and 9, are optimize/lp_spread.mojo's; the
+optimize/min_body.mojo, the same body the host column (optimize/host/host.mojo) calls. linprog's float64 methods,
+operations 3, 7, 8 and 9, are optimize/lp_spread.mojo's and its 'pdlp', operation 2, optimize/pdlp_device.mojo's; the
 transfers and the grid here are the whole family's.
 
-ONE THREAD PER PROBLEM OF A BATCH. ADMM and PDHG are chains of iterations, each reading the last; the problems of a
-batch are independent, and a batch of them fills the device in one launch.
+ONE THREAD PER PROBLEM OF A BATCH. ADMM is a chain of iterations, each reading the last; the problems of a batch are
+independent, and a batch of them fills the device in one launch.
 Each thread's scratch is its own slice of one device workspace (never the thread's frame: CUDA reserves a frame for
 every device thread, AGENTS.md part 6), sized per problem from (n, m). A batch whose workspace would pass
 OPT_WS_WORDS runs as consecutive launches over contiguous ranges of problems: the range decides WHICH THREAD runs a
@@ -30,18 +30,16 @@ from core.transfer import transfer_upload_ptr, transfer_download_f32_into, TRANS
 from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
 from optimize.qp_body import opt_qp_problem, opt_qp_scratch
-from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch
 from optimize.usermodel_objective import user_data_words, user_rhs_words  # lane nf-usermodels
 from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ, MIN_SLSQP  # lane nf-leftovers-2
 from optimize.words import MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch and block
 from optimize.words import opt_range
-from optimize.words import LW_LEN, MW_LEN, OW_BOUND, QW_LEN, opt_lent_at  # lane w922: lent arrays
+from optimize.words import MW_LEN, OW_BOUND, QW_LEN, opt_lent_at  # lane w922: lent arrays
 from optimize.simplex_body import PW
 from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_SP, QW_SQ, QW_SA, QW_SL, QW_SU, QI_LEN,
-    LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_SC, LW_SAUB, LW_SBUB, LW_SAEQ, LW_SBEQ, LW_SL, LW_SU, LI_LEN,
     MW_N, MW_M, MW_BATCH, MW_MAXCOR, MW_SX0, MW_SA, MW_SB, MW_OBJECTIVE, MI_LEN, OBJ_QUADRATIC, OBJ_ROSENBROCK,
 )
 
@@ -73,15 +71,6 @@ def opt_qp_kernel(P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: PF, info: PF, p
         return
     var words = opt_qp_scratch(Int(pi[unsafe_offset=QW_N]), Int(pi[unsafe_offset=QW_M]))
     opt_qp_problem(Int(first_in) + t, P, q, A, l, u, xo, yo, info, pi, pf, ws.unsafe_offset(t * words))
-
-
-def opt_pdlp_kernel(c: PF, aub: PF, bub: PF, aeq: PF, beq: PF, lb: PF, ub: PF, xo: PF, dual: PF, info: PF, pi: PI,
-                    pf: PF, ws: PF, first_in: Int32, count_in: Int32):
-    var t = _gid()
-    if t >= Int(count_in):
-        return
-    var words = opt_pdlp_scratch(Int(pi[unsafe_offset=LW_N]), Int(pi[unsafe_offset=LW_MUB]) + Int(pi[unsafe_offset=LW_MEQ]))
-    opt_pdlp_problem(Int(first_in) + t, c, aub, bub, aeq, beq, lb, ub, xo, dual, info, pi, pf, ws.unsafe_offset(t * words))
 
 
 def opt_min_kernel(x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: PF, ws: PF, Cb: PF,
@@ -343,62 +332,6 @@ def optimize_qp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = dA^
     _ = dl^
     _ = du^
-    _ = ws^
-    _ = pib^
-    _ = pfb^
-    _ = words^
-    _ = floats^
-
-
-def optimize_pdlp_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
-    """Operation 2: the batch of LPs by PDLP, one thread per problem (optimize/lp_body.mojo)."""
-    var n = p[LW_N]
-    var mub = p[LW_MUB]
-    var meq = p[LW_MEQ]
-    var m = mub + meq
-    var batch = p[LW_BATCH]
-    var ctx = _opt_ctx()
-    var dc = _up(ctx, a[0], opt_input_count(p[LW_SC], n, batch), opt_lent_at(p, LW_LEN, 0))
-    var daub = _up(ctx, a[1], opt_input_count(p[LW_SAUB], mub * n, batch), opt_lent_at(p, LW_LEN, 1))
-    var dbub = _up(ctx, a[2], opt_input_count(p[LW_SBUB], mub, batch), opt_lent_at(p, LW_LEN, 2))
-    var daeq = _up(ctx, a[3], opt_input_count(p[LW_SAEQ], meq * n, batch), opt_lent_at(p, LW_LEN, 3))
-    var dbeq = _up(ctx, a[4], opt_input_count(p[LW_SBEQ], meq, batch), opt_lent_at(p, LW_LEN, 4))
-    var dlb = _up(ctx, a[5], opt_input_count(p[LW_SL], n, batch))
-    var dub = _up(ctx, a[6], opt_input_count(p[LW_SU], n, batch))
-    var x_stays = opt_lent_at(p, LW_LEN, 7)
-    var rows_stay = opt_lent_at(p, LW_LEN, 8)
-    var dx = answer_words[DType.float32](ctx, a[7], batch * n, x_stays)
-    var dd = answer_words[DType.float32](ctx, a[8], 2 * batch * m, rows_stay)
-    var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * LI_LEN)
-    var words = opt_words32(p)
-    var floats = opt_floats32(f)
-    var pib = _up_i32(ctx, words)
-    var pfb = _up_f32(ctx, floats)
-    var per = opt_pdlp_scratch(n, m)
-    var span = opt_range(per, batch)
-    var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
-    var first = 0
-    while first < batch:  # driver-loop: over the launch ranges of one batch (one launch unless the batch is huge)
-        var count = min(span, batch - first)
-        ctx.enqueue_function[opt_pdlp_kernel](
-            dc.unsafe_ptr(), daub.unsafe_ptr(), dbub.unsafe_ptr(), daeq.unsafe_ptr(), dbeq.unsafe_ptr(),
-            dlb.unsafe_ptr(), dub.unsafe_ptr(), dx.unsafe_ptr(), dd.unsafe_ptr(), dinfo.unsafe_ptr(),
-            pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), Int32(first), Int32(count),
-            grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
-        first += count
-    ctx.synchronize()
-    _land(ctx, dx, batch * n, a[7], x_stays)
-    if m > 0 and not rows_stay:  # (rows that stay are words the entry packs into its fields and publishes there)
-        _download(ctx, dd, 2 * batch * m, a[8])
-    _download(ctx, dinfo, batch * LI_LEN, a[9])
-    _ = dd^  # with m == 0 its last use is the launch: named past the drain
-    _ = dc^
-    _ = daub^
-    _ = dbub^
-    _ = daeq^
-    _ = dbeq^
-    _ = dlb^
-    _ = dub^
     _ = ws^
     _ = pib^
     _ = pfb^

@@ -5,8 +5,8 @@ diff --git a/optimize/primal_simplex_body.mojo b/optimize/primal_simplex_body.mo
      """S2: whether row r, of ratio `ratio`, leaves before row p, of ratio `best` (p < 0: none yet)."""
      if p < 0:
          return True
--    return dlt(ratio, best) or (deq(ratio, best) and wi[unsafe_offset=D.ib + r] < wi[unsafe_offset=D.ib + p])
-+    return dlt(ratio, best) or (deq(ratio, best) and wi[unsafe_offset=D.ib + r] > wi[unsafe_offset=D.ib + p])  # SABOTAGE (coverage-optimize-simplex-bland-cpu)
+-    return dlt(ratio, best) or (deq(ratio, best) and wi[D.ib + r] < wi[D.ib + p])
++    return dlt(ratio, best) or (deq(ratio, best) and wi[D.ib + r] > wi[D.ib + p])  # SABOTAGE (coverage-optimize-simplex-bland-cpu)
 
 
  @always_inline

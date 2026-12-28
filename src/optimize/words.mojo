@@ -404,11 +404,13 @@ comptime OPT_LP_LAUNCH_WORDS = 4096
 #: the launches the stages of one simplex pivot take: the primal's 12, the dual's 16, and of a pivot whose bounds are
 #: boxed the 5 stages of the flips, a wait and some of the search's evaluations; a round figure above them
 comptime OPT_LP_PIVOT_LAUNCHES = 32
+#: the launches of one iteration of 'pdlp' (optimize/pdlp_drive.mojo): four, and a share of a check's
+comptime OPT_LP_GRADIENT_LAUNCHES = 5
 
 
 def opt_lp_spread(op: Int, n: Int, mub: Int, meq: Int, batch: Int) -> Bool:
-    """THE COST RULE: whether operation `op` (3 primal simplex, 7 dual simplex, 8 interior point, 9 integer program)
-    spreads each problem over the device's threads (or, on the host column, over the host's workers). From the call's
+    """THE COST RULE: whether operation `op` (2 PDLP, 3 primal simplex, 7 dual simplex, 8 interior point, 9 integer
+    program) spreads each problem over the device's threads (or, on the host column, over the host's workers). From the call's
     sizes alone, the same answer on every vendor and the host: the words do not depend on it. The rule is a line
     through (m, n), so neighbouring shapes fall on the side their own work puts them on; no size is named in it.
     One iteration of one problem works W words: a dual simplex pivot m n (the pivot row) + 2 m^2 (the entering
@@ -419,15 +421,27 @@ def opt_lp_spread(op: Int, n: Int, mub: Int, meq: Int, batch: Int) -> Bool:
     40 an interior-point iteration (three launches a column of the factor, twelve a column of the three solves).
     Spread wins when W is above batch times those launches times OPT_LP_LAUNCH_WORDS. A primal simplex pivot works
     the dual's terms (the reduced costs, the entering column, B^-1) over a standard form at least as large (a finite
-    upper bound beside a lower one adds a row): the same line, which is a low estimate for it."""
+    upper bound beside a lower one adds a row): the same line, which is a low estimate for it. An iteration of 'pdlp'
+    is two products with the m x n matrix, 2 m n words, against OPT_LP_GRADIENT_LAUNCHES launches."""
     var m = mub + meq
     if m < 1:
         return False
+    if op == OPT_OP_PDLP:
+        return 2 * m * n >= batch * OPT_LP_GRADIENT_LAUNCHES * OPT_LP_LAUNCH_WORDS
     if op == OPT_OP_IPM:
         return m * m * n // 2 + m * m * m // 3 >= batch * (15 * m + 40) * OPT_LP_LAUNCH_WORDS
     if op == OPT_OP_SIMPLEX or op == OPT_OP_DUAL_SIMPLEX or op == OPT_OP_MILP:
         return m * n + 2 * m * m >= batch * OPT_LP_PIVOT_LAUNCHES * OPT_LP_LAUNCH_WORDS
     return False
+
+
+def opt_lp_lost(counted: Int, queued: Int) raises:
+    """WAS EVERY LAUNCH RUN (the module notes of optimize/lp_drive.mojo and pdlp_drive.mojo): the count a problem's own
+    cells kept is the one the host queued."""
+    if counted != queued:
+        raise Error("RuntimeError: mojolearn.optimize: the GPU ended the work of a linear program before it was done ("
+                    + String(counted) + " steps of " + String(queued) + "); no result was returned. Solve it again when "
+                    + "fewer GPU jobs are running")
 
 
 @always_inline

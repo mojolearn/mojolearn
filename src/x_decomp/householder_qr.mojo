@@ -314,11 +314,24 @@ def qr_panel_kernel(
     repeat of the `JACOBI_MAX_N = 32` cap this section spent a round
     removing.
     """
-    var m = Int(m_in)
-    var n = Int(n_in)
-    var lda = Int(lda_in)
-    var n_slices = Int(n_slices_in)
-    var b = Int(block_idx.x)
+    qr_panel_body(a, r_out, Int(m_in), Int(n_in), Int(lda_in), Int(n_slices_in), Int(block_idx.x))
+
+
+@always_inline
+def qr_panel_body(
+    a: MutPointer[Float32, MutAnyOrigin],
+    r_out: MutPointer[Float32, MutAnyOrigin],
+    m: Int,
+    n: Int,
+    lda: Int,
+    n_slices: Int,
+    b: Int,
+):
+    """`qr_panel_kernel`'s statements for slice `b`, run by all QR_TPB
+    threads of one block: a kernel that factors a small matrix between
+    stages of its own (optimize/lsq_small.mojo) holds this body. Words it
+    reads that the block wrote before it are behind a barrier of the
+    caller's, and so are the words of `r_out` after it."""
     var tid = Int(thread_idx.x)
 
     # The slice boundaries. Integer arithmetic on the shape only; every

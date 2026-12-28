@@ -1,0 +1,12 @@
+diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
+--- a/optimize/lp_body.mojo
++++ b/optimize/lp_body.mojo
+@@ -814,7 +814,7 @@
+         ws[L.st + PS_RESTARTS] = _nd_add(ws[L.st + PS_RESTARTS], Float32(1))
+         # L4 measures the new run by its own weight: the point it starts from is measured again with it, from the check's
+         # sums (PD_DISTANCE wrote only the first of each chunk's, which the KKT error does not read)
+-        var start = _lp_kkt(L, ws, 1 if ws[L.st + PS_AVERAGE] != Float32(0) else 0).kkt
++        var start = ws[L.st + PS_KKT_PREV]  # SABOTAGE (w1006a-pdlp-restart-old-weight): the candidate's error by the old weight
+         ws[L.st + PS_KKT_LAST] = start
+         ws[L.st + PS_KKT_PREV] = start
+     else:

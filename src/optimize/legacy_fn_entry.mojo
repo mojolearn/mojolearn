@@ -469,13 +469,9 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
         # J^T J of the Jacobian is R^T R of its QR, which runs on the column's own device (the m rows are data-sized)
         var rows = solve.numbers("jac", m * n)
         var R = lsq_rows_factor(rows, m, n)
-        var J = List[Float32](length=n * n, fill=Float32(0))
-        for i in range(n):  # small-loop(over the unknowns: the triangle by columns)
-            for k in range(i, n):  # small-loop(over the unknowns)
-                J[k * n + i] = R[i * n + k]
         var cov = List[Float32](length=n * n, fill=Float32(0))
         var square: List[Int] = [n, n]
-        if lsq_covariance(J, n, n, lsq_at(Int(cov.unsafe_ptr())), m):
+        if lsq_covariance(R, n, lsq_at(Int(cov.unsafe_ptr())), m):
             fields.append(opt_put("cov_x", cov, 0, square))
         fields.append(solve.field("nfev", "nfev"))
         fields.append(solve.field("fun", "fvec"))
