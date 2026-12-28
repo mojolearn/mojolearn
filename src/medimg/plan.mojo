@@ -16,7 +16,7 @@ three axes (a 2-D image is (1, H, W)), and `rank` (1..3) says how many of them a
                         (Int64, 4 per volume:
                         tp, fp, tn, fn)
     2   surface         y_pred, y, result       B, C, c0, rank, d0, d1, d2, kind, directed,       s0, s1, s2,
-                        (Float32, 1 per volume)  symmetric                                         percentile
+                        (Float32, 1 per volume)  symmetric [, metric]                              percentile
 
     3   label           image, labels (Int64    region words + background_set (0, 1, or 2:         background
                         N; Int32 N for 2)       MI_LABEL_FEATURES, scipy.ndimage's label)
@@ -33,7 +33,7 @@ three axes (a 2-D image is (1, H, W)), and `rank` (1..3) says how many of them a
                         (matrix rank^2 then
                         offset rank), metric
                         per level
-    10  demons          fixed, moving, initial  rank, d0..d2, iterations, has_initial              sigma
+    10  demons          fixed, moving, initial  rank, d0..d2, iterations, has_initial              sigma, or one an axis
                         field (or any address
                         when none), field
     11  affine          input, matrix and       rank, input d0..d2, output d0..d2, order, mode,    cval
@@ -121,6 +121,10 @@ comptime SW_KIND = SW_DIMS + MI_MAX_RANK
 comptime SW_DIRECTED = SW_KIND + 1
 comptime SW_SYMMETRIC = SW_KIND + 2
 comptime SW_LEN = SW_KIND + 3
+#: one word more: distance_metric (image/ndi_distance.mojo NDI_EUCLIDEAN, NDI_TAXICAB, NDI_CHESSBOARD). A request without it is
+#: Euclidean; the other two count elements and read no spacing
+comptime SW_METRIC = SW_LEN
+comptime SW_METRIC_LEN = SW_METRIC + 1
 comptime SF_SPACING = 0  # MI_MAX_RANK spacings
 comptime SF_PERCENTILE = MI_MAX_RANK
 comptime SF_LEN = SF_PERCENTILE + 1
@@ -190,8 +194,7 @@ comptime DW_DIMS = 1
 comptime DW_ITERATIONS = DW_DIMS + MI_MAX_RANK
 comptime DW_HAS_INIT = DW_ITERATIONS + 1
 comptime DW_LEN = DW_HAS_INIT + 1
-comptime DF_SIGMA = 0
-comptime DF_LEN = 1
+comptime DF_LEN = 1  # one sigma for every axis; a request may give one an axis, in the array's order (DW_RANK of them)
 # ops 11, 12
 comptime AW_RANK = 0
 comptime AW_IN = 1

@@ -60,6 +60,7 @@ from image.ndi_lent import ImageFields, image_arg32  # lane w912: arrays lent on
 from image.ndi_output import ndi_land
 from image.ndi_admit import ndi_axes, ndi_kept  # lane w753a: ndimage's calls past the region kernels
 from image.ndi_binary import ndi_cross, ndi_structure
+from image.ndi_distance import NDI_CHESSBOARD, NDI_EUCLIDEAN, NDI_TAXICAB
 from image.ndi_label import ndi_fill_words, ndi_label_words
 from medimg.body import MI_MAX_RANK, OM_ONE, OM_PRED, OM_RAW, OM_TRUE
 from medimg.region_body import MI_MAX_OFFSETS
@@ -514,11 +515,11 @@ def _surface(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, hau
     """`_mi_surface` (compute_hausdorff_distance, compute_average_surface_distance)."""
     var where = _where(_name(_OP_HAUSDORFF if hausdorff else _OP_AVERAGE))
     var include_background = q[unsafe_offset=_Q_INCLUDE_BG] != 0
-    var metric = q[unsafe_offset=_Q_DISTANCE]
-    if metric != 0:
-        var name = String("chessboard") if metric == 1 else String("taxicab")
-        raise Error("NotImplementedError: " + where + ": distance_metric '" + name + "' is not supported; use "
-                    + "'euclidean'")
+    var metric = NDI_EUCLIDEAN
+    if q[unsafe_offset=_Q_DISTANCE] == 1:
+        metric = NDI_CHESSBOARD
+    elif q[unsafe_offset=_Q_DISTANCE] == 2:
+        metric = NDI_TAXICAB
     var percentile = -1.0
     var directed = False
     var symmetric = False
@@ -557,6 +558,7 @@ def _surface(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, hau
     ints.append(MI_KIND_HAUSDORFF if hausdorff else MI_KIND_AVERAGE)
     ints.append(1 if directed else 0)
     ints.append(1 if symmetric else 0)
+    ints.append(metric)
     var floats = List[Float64]()
     for k in range(MI_MAX_RANK):  # small-loop(MI_MAX_RANK spacings)
         floats.append(spacing[k])
@@ -767,18 +769,6 @@ def _largest(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     _mask_run(fields, a, MI_OP_LARGEST, x, ints)
 
 
-def _origin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, where: String) raises:
-    """`_mi_origin`: one number (0), or a sequence of 0s (the union's form word says which)."""
-    if fn_word_int(q, _Q_ORIGIN_FORM) == _FORM_NUMBER:
-        if f[unsafe_offset=_F_VALUE_ONE] != 0.0:
-            raise Error("NotImplementedError: " + where + ": a non-zero origin is not supported")
-        return
-    var values = fn_numbers(a[unsafe_offset=_A_LA], q[unsafe_offset=_Q_NA])
-    for k in range(len(values)):  # small-loop(one origin per axis)
-        if values[k] != 0.0:
-            raise Error("NotImplementedError: " + where + ": a non-zero origin is not supported")
-
-
 def _whole(value: Float64) raises -> Int:
     if Float64(Int(value)) != value:
         raise Error("TypeError: 'float' object cannot be interpreted as an integer")
@@ -837,7 +827,6 @@ def _fill_holes(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) 
     _admit_image(x, "input", where)
     var rank = x.rank()
     var offsets = _structure_offsets(a, q, rank, where)
-    _origin(a, q, f, where)
     var ints = _region_words(x.dims, offsets)
     _mask_run(fields, a, MI_OP_FILL_HOLES, x, ints)
 
@@ -959,12 +948,12 @@ def _demons(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
         # (bindings/medimg_door.mojo:889-890) and has no words for it; refused here, never read as the default
         # (audit P3-F4)
         raise Error("ValueError: " + where + ": standard_deviations must hold one value for every axis, got none")
-    var sigma = sds[0]
-    for k in range(1, len(sds)):  # small-loop(one value per axis)
-        if sds[k] != sigma:
-            raise Error("NotImplementedError: " + where + ": standard_deviations must be one value for every axis")
-    if not (sigma >= 0.0):
-        raise Error("ValueError: " + where + ": standard_deviations must be non-negative")
+    if len(sds) != 1 and len(sds) != rank:
+        raise Error("ValueError: " + where + ": standard_deviations must be one value for every axis or one an axis ("
+                    + String(rank) + "), got " + String(len(sds)))
+    for k in range(len(sds)):  # small-loop(one value, or one an axis)
+        if not (sds[k] >= 0.0):
+            raise Error("ValueError: " + where + ": standard_deviations must be non-negative")
     var out_shape = List[Int]()
     out_shape.append(rank)
     for k in range(rank):  # small-loop(rank <= MI_MAX_RANK)
@@ -991,7 +980,7 @@ def _demons(mut fields: ImageFields, a: FnIntPtr, q: FnIntPtr) raises:
     var mf = image_arg32(mv)
     var nf = image_arg32(init)
     # (no initial field: the fixed image's address stands in its slot, which the operation's has_initial 0 leaves unread)
-    _ = _run(fields, a, MI_OP_DEMONS, [ff.address, mf.address, nf.address if has_init else ff.address, y], ints, [sigma],
+    _ = _run(fields, a, MI_OP_DEMONS, [ff.address, mf.address, nf.address if has_init else ff.address, y], ints, sds,
              ff.bit(0) | mf.bit(1) | nf.bit(2), 3)
     ff.keep()  # read through their addresses above
     mf.keep()
