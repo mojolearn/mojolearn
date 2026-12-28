@@ -1,0 +1,10 @@
+diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -887,5 +887,5 @@
+     var x = call[].x
+     var index = call[].row_index
+-    var taken = member_scope_rows_in(call[], hand, ARENA_PREFIX_X_PREP, True, _EST)
++    var taken = member_scope_rows_in(call[], hand, "x_prep", False, _EST)  # SABOTAGE w1073b-fold-axis-short: the fold's rows are gathered on the host and named as a slot
+     try:
+         call[].x = member_word_view(fold_x_word(taken.source), taken.rows, taken.cols)

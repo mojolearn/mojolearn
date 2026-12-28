@@ -116,7 +116,8 @@ from model_selection.msel_split_spec_run import msel_spec_copy, msel_spec_mint, 
 from core.meta_iterimp_words import II_OWNER_STORE, II_OWNER_HEAD  # an IterativeImputer plan's nested META copy
 from core.seam_split import seam_split_spec_of_handle
 from core.member_families import member_family_reads_splits
-from model_selection.msel_member_splits import msel_record_cv
+from model_selection.msel_member_splits import msel_record_cv, msel_record_sides
+from model_selection.msel_split_spec_run import msel_sides_within  # `meta_admit_folds`
 from core.member_schema_types import SCHEMA_PACK_WORD, SCHEMA_VALUE_ESTIMATOR
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_TEXT  # `meta_pairwise`
 from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR
@@ -1250,26 +1251,24 @@ def meta_admit_encode_outputs(y: MemberMatrix, name: String, mut fit: MetaAdmitF
     fit.outputs = outputs
 
 
-def meta_admit_folds(record: MemberSchemaRecord, mut fold_train: List[List[Int32]], mut fold_test: List[List[Int32]]):
-    """The folds given with `mojolearn_estimator_folds` as the kind's typed int32 rows (the Python UNPACK's
-    `_user_folds` / `_index_run`: a row outside int32 is written -1, which the kind's fold check refuses with the
-    fit's n). Once per fit. ONE BODY of a search's, a Stacking's and a CalibratedClassifierCV's explicit folds (lane
-    E1c's `_explicit_folds`, moved here by lane p3-e0b)."""
-    var train_at = 0
-    var test_at = 0
-    for f in range(len(record.fold_test_ends)):  # small-loop(the given folds, once per fit)
-        var tr = List[Int32](capacity=record.fold_train_ends[f] - train_at)
-        for i in range(train_at, record.fold_train_ends[f]):  # native input marshaling: one fold's row numbers
-            var word = Int(record.fold_train[i])
-            tr.append(Int32(word) if word <= 2147483647 else Int32(-1))
-        var te = List[Int32](capacity=record.fold_test_ends[f] - test_at)
-        for i in range(test_at, record.fold_test_ends[f]):  # native input marshaling: one fold's row numbers
-            var word = Int(record.fold_test[i])
-            te.append(Int32(word) if word <= 2147483647 else Int32(-1))
-        train_at = record.fold_train_ends[f]
-        test_at = record.fold_test_ends[f]
-        fold_train.append(tr^)
-        fold_test.append(te^)
+def meta_admit_folds(record: MemberSchemaRecord, rows: Int, mut fold_train: List[List[Int32]],
+                     mut fold_test: List[List[Int32]]) raises:
+    """The folds given with `mojolearn_estimator_folds` as the kind's typed int32 rows, through THE ONE CHECK OF GIVEN FOLDS
+    against the `rows` rows of this fit (model_selection/msel_split_spec_run.mojo `msel_sides_within`: a number below 0
+    counts from the end, one that is no row is refused in NumPy's words). Once per fit. ONE BODY of a search's, a
+    Stacking's and a CalibratedClassifierCV's explicit folds (lane E1c's `_explicit_folds`, moved here by lane p3-e0b)."""
+    var sides = msel_record_sides(record)
+    msel_sides_within(sides, rows)
+    for f in range(sides.splits()):  # small-loop(the given folds, once per fit)
+        fold_train.append(_rows_i32(sides.train[f]))
+        fold_test.append(_rows_i32(sides.test[f]))
+
+
+def _rows_i32(side: List[Int64]) -> List[Int32]:
+    var narrow = List[Int32](capacity=len(side))
+    for i in range(len(side)):  # native input marshaling: one side's row numbers, each below the fit's rows
+        narrow.append(Int32(side[i]))
+    return narrow^
 
 
 def meta_admit_groups(fit_keys: List[String], fit_values: List[SchemaValue], spec: MselSplitSpec, rows: Int,

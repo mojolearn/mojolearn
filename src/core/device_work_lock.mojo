@@ -333,9 +333,13 @@ def _planned_count_add(which: Int, words: _Words):
 @always_inline
 def device_work_count_add[which: Int]() raises:
     """One more of count `which` (DEVICE_WORK_*): one named-slot read, one load and one atomic add; the thread is asked
-    which device it works for only in a process that has bound a device plan (a multi-GPU driver's)."""
+    which device it works for only in a process that has bound a device plan (a multi-GPU driver's).
+    READS, beside the process-wide count of before (lane w1073): that one read the slot, then the address of its list of
+    counts, then added there; this one reads the slot, then `planned`, then adds to the field beside it (one cache line
+    for the old form's two). The load is a plain one: a thread that works for a bound plan bound it itself, or runs a
+    task its binder opened, and both come after the store."""
     var table = _DEVICE_WORK.get_or_create_ptr()
-    if Atomic.load[ordering=Ordering.ACQUIRE](MutPointer(to=table[].planned)) != 0:
+    if Atomic.load[ordering=Ordering.RELAXED](MutPointer(to=table[].planned)) != 0:
         _planned_count_add(which, StepWords[DType.int64](table[].words.unsafe_ptr()).at)
         return
     comptime if which == DEVICE_WORK_CROSSINGS:

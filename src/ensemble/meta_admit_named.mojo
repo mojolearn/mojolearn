@@ -241,7 +241,7 @@ def meta_admit_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows:
     `meta_admit_encode`, `meta_admit_encode_outputs`, `meta_admit_folds`, `meta_admit_groups`. A ClassifierChain, a
     RegressorChain and a TunedThresholdClassifierCV read the folds given after construction too (`_cv_folds_given`)."""
     var fit = _kind_admit_renew(entry, y, classes, rows, cols, fit_keys, fit_values)
-    _cv_folds_given(entry)
+    _cv_folds_given(entry, rows)
     _values_given(entry, y, classes, fit)
     return fit^
 
@@ -272,7 +272,7 @@ def _values_given(entry: MemberStatePtr, y: MemberMatrix, classes: Int, mut fit:
     meta_state_label_values(entry[].state, values^)
 
 
-def _cv_folds_given(entry: MemberStatePtr) raises:
+def _cv_folds_given(entry: MemberStatePtr, rows: Int) raises:
     """The folds given with mojolearn_estimator_folds to a ClassifierChain, a RegressorChain or a
     TunedThresholdClassifierCV (lane w983: they were kept and never read, so the fit ran its cv parameter's), into the state
     this fit runs on. One length test for a state given none, once per fit."""
@@ -283,7 +283,7 @@ def _cv_folds_given(entry: MemberStatePtr) raises:
         return
     var fold_train = List[List[Int32]]()
     var fold_test = List[List[Int32]]()
-    meta_admit_folds(record, fold_train, fold_test)
+    meta_admit_folds(record, rows, fold_train, fold_test)
     meta_state_cv_folds(entry[].state, fold_train^, fold_test^)
 
 
