@@ -865,6 +865,9 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
                 + "GradientBoosting(cat_features=...) encodes categories by ordered target statistics, "
                 + "GradientBoosting(one_hot_features=...) splits one category from the rest.")
         var mono = _host_value(e, finals, "monotonic_cst")
+        if mono.kind == SCHEMA_VALUE_TEXT:
+            # (audit w1056a) the text form is the booster's (XGBoost's "(1,0,-1)"); this class refuses it, as its own
+            raise Error(_sk_text(e, "monotonic_cst", "an array-like, an instance of 'dict' or None", mono))
         if mono.kind == SCHEMA_VALUE_DICT and len(mono.keys) == 0 and len(mono.numbers) > 0:
             # (lane w1056) a dict keyed by column NAMES is served: resolved at the fit from its feature names
             # (core/member_fit_names.mojo). scikit-learn's dict has no other keys: one keyed by numbers names no column
