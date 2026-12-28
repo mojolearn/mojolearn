@@ -19,7 +19,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from core.nan_canon import nan_f64  # the one float64 NaN word, a constant (never a run-time 0 / 0)
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_ptr
+from survival.device_words import surv_up_i as _up_i32, surv_up_w as _up_u64
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_lent import device_view, answer_words, device_answer_end
 from core.member_dtypes import MEMBER_F64
@@ -165,18 +165,6 @@ def _in_u64(ctx: DeviceContext, addr: Int, n: Int, there: Int) raises -> DeviceB
     if there != 0 and n > 0:
         return device_view[DType.uint64](ctx, addr, n)
     return _up_u64(ctx, addr, n)
-
-
-def _up_u64(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
-    return transfer_upload_ptr[DType.uint64](
-        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), n, max(n, 1),
-    )
-
-
-def _up_i32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int32]:
-    return transfer_upload_ptr[DType.int32](
-        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr), n, max(n, 1),
-    )
 
 
 def cox_tv_concordance_device(table: CoxTvTable, mean: List[Float64], params: List[Float64]) raises -> Float64:

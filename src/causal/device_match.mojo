@@ -28,6 +28,7 @@ from causal.bodies import (
     WP64, WPI, WPB, WPU, nearest_body, propose_row, control_key, accept_row, emit_row, sq_dev, sqrt_canon,
 )
 from causal.device_fold import cf_grid, CF_TPB, dev_sums, dev_iscan
+from causal.device_words import down64 as _down64, downi as _downi
 from causal.request import WordReader
 
 #: Rounds enqueued between two reads of the proposal count (the count of the batch's last round).
@@ -49,24 +50,6 @@ def _up64(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.ui
         ctx.synchronize()
         _ = view^
     return buf^
-
-
-def _downi(ctx: DeviceContext, buf: DeviceBuffer[DType.int64], offset: Int, n: Int, addr: Int) raises:
-    if n <= 0:
-        return
-    var view = buf.create_sub_buffer[DType.int64](offset, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
-
-
-def _down64(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], offset: Int, n: Int, addr: Int) raises:
-    if n <= 0:
-        return
-    var view = buf.create_sub_buffer[DType.uint64](offset, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
 
 
 # ---------------------------------------------------------------- kernels

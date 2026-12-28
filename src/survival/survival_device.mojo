@@ -63,6 +63,7 @@ from survival.logrank_bodies import (
     lr_fh_removed_body, lr_fh_log_terms_body, lr_fh_offsets_body, lr_fh_scan_body, lr_factors_body, lr_z_part_body,
     lr_z_total_body, lr_v_part_body, lr_v_total_body,
 )
+from survival.device_words import surv_down_w, surv_new_i as _new_i, surv_new_w, surv_up_i, surv_up_w
 from survival.km_device import km_fit_device, km_at_device
 from survival.run import (
     KmFitRequest, KmAtRequest, RUN_KM_FIT, RUN_KM_AT,
@@ -441,13 +442,6 @@ def _unique_segments(ctx: DeviceContext, ids: U32P, t: WP64, n: Int, mut bsum: D
 # ================================================================ transfers
 
 
-def surv_up_w(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
-    """`n` host words at `addr` (a float64 buffer the door owns for the call) in a new device buffer; waits."""
-    return transfer_upload_ptr[DType.uint64](
-        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), n, max(n, 1),
-    )
-
-
 def _in_w(ctx: DeviceContext, addr: Int, n: Int, there: Int) raises -> DeviceBuffer[DType.uint64]:
     """An input of a request that a function may be lent on the device (`there` nonzero: lane w911; survival/run.mojo's
     MR_THERE_* and LR_THERE_*): its words where they lie (core/device_lent.mojo's view; the caller's owner outlives the
@@ -455,22 +449,6 @@ def _in_w(ctx: DeviceContext, addr: Int, n: Int, there: Int) raises -> DeviceBuf
     if there != 0 and n > 0:
         return device_view[DType.uint64](ctx, addr, n)
     return surv_up_w(ctx, addr, n)
-
-
-def surv_up_i(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int32]:
-    return transfer_upload_ptr[DType.int32](
-        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=addr), n, max(n, 1),
-    )
-
-
-def surv_down_w(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], n: Int, addr: Int) raises:
-    """The first `n` words of `buf` into the host buffer at `addr`; waits."""
-    if n <= 0:
-        return
-    var view = buf.create_sub_buffer[DType.uint64](0, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
 
 
 @always_inline
@@ -491,14 +469,6 @@ def surv_down_list(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], mut valu
     """The first len(values) words of `buf` into the list; waits."""
     surv_down_w(ctx, buf, len(values), Int(values.unsafe_ptr()))
     _ = len(values)
-
-
-def surv_new_w(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.uint64]:
-    return ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
-
-
-def _new_i(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.int32]:
-    return ctx.enqueue_create_buffer[DType.int32](max(n, 1))
 
 
 def _new_b(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.int8]:

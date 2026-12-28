@@ -24,7 +24,7 @@ Module state: the binding's DeviceContext slot (`_SURVX_DEVCTX_SLOT`, one per ti
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_ptr
+from survival.device_words import surv_new_i as _i, surv_new_w as _w, surv_up_w as _up
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.memory import bitcast
 from survival.common import F64P, mul
@@ -152,13 +152,6 @@ def k_survx_zero_i32(dst: IP32, n: Int32):
 
 
 # ================================================================ transfers
-
-
-def _up(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
-    """`n` host words at `addr` (a float64 buffer the door keeps alive for the call) in a new device buffer."""
-    return transfer_upload_ptr[DType.uint64](
-        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), n, max(n, 1),
-    )
 
 
 def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], n: Int, addr: Int) raises:
@@ -985,14 +978,6 @@ def k_aj_out(given: Int32, timeline: WP64, ttp: WP64, t_count: Int32, rfp: WP64,
     var j = _tid()
     if j < Int(m):
         aj_out_body(j, given != 0, timeline, ttp, Int(t_count), rfp, wkp, z, otp, ofp, ovp, olp, oup)
-
-
-def _w(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.uint64]:
-    return ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
-
-
-def _i(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.int32]:
-    return ctx.enqueue_create_buffer[DType.int32](max(n, 1))
 
 
 def aj_fit_device(address: Int, count: Int) raises:

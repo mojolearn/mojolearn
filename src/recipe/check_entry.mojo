@@ -50,6 +50,7 @@ from std.memory import unsafe_memcpy
 from std.time import perf_counter_ns
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.lent_text import lent_text as _text_at
 from core.native_string import unsafe_string_from_utf8_cstr, library_last_error
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
@@ -120,17 +121,6 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
-
-
-def _text_at(address: Int, length: Int) -> String:
-    """A lent TEXT's bytes as a String (copied once; the caller's bytes are not NUL-ended)."""
-    var bytes = List[UInt8](length=length + 1, fill=0)
-    var src = _U8P(unsafe_from_address=address)
-    for i in range(length):  # small-loop(the bytes of one method name or library path, once per check)
-        bytes[i] = src[unsafe_offset=i]
-    var text = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
-    _ = bytes
-    return text^
 
 
 def _seconds(start: Int, stop: Int) -> String:

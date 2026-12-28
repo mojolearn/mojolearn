@@ -25,6 +25,7 @@ from causal.bodies import (
     DRS_A, DRS_SQ, DRS_SQ2, DRS_COUNT, x_impute_row, x_blend_word,
 )
 from causal.device_fold import cf_grid, CF_TPB, dev_sums
+from causal.device_words import down64 as _down
 from causal.request import WordReader
 
 #: The effect kinds of DOP_EFFECT (causal/meta.mojo META_* and the DR final model).
@@ -58,15 +59,6 @@ def _up32(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.fl
         ctx.synchronize()
         _ = view^
     return buf^
-
-
-def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], offset: Int, n: Int, addr: Int) raises:
-    if n <= 0:
-        return
-    var view = buf.create_sub_buffer[DType.uint64](offset, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
 
 
 def _upi(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.int64]:

@@ -24,6 +24,7 @@ from core.fold_x_wide import fold_x_wide_fill
 from core.transfer import transfer_upload_ptr
 from core.device_sort64 import device_sort_ids64
 from survival.common import SURV_SCAN_CHUNK
+from survival.device_words import surv_down_w as _down
 from survival.w64 import WP64, W_ZERO, weq, wint
 from survival.km_words import (
     IP64, KM_TABLE_COLUMNS, KM_COL_TIME, KM_COL_REMOVED, KM_COL_OBSERVED, KM_COL_CENSORED, KM_COL_ENTRANCE,
@@ -59,15 +60,6 @@ def _up(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint
     return transfer_upload_ptr[DType.uint64](
         ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), n, n,
     )
-
-
-def _down(ctx: DeviceContext, buf: DeviceBuffer[DType.uint64], n: Int, addr: Int) raises:
-    if n <= 0:
-        return
-    var view = buf.create_sub_buffer[DType.uint64](0, n)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), src_buf=view)
-    ctx.synchronize()
-    _ = view^
 
 
 # ---------------------------------------------------------------- kernels (one thread per unit)

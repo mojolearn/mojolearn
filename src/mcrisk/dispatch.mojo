@@ -5,22 +5,13 @@
 (mcrisk/device.mojo, mcrisk/host.mojo): the ABI checks and the request words read into typed values. The door has
 refused every malformed public argument by name before a request is built; these checks refuse a malformed request
 (a programming error), never user data. No GPU import."""
+from core.request_words import request_int as mc_word, request_real as mc_real
 from mcrisk.arith import FPtr, IPtr, UPtr
 from mcrisk.streams import McSeed
 from mcrisk.api import (
     MC_MODE, MC_BS, MC_IV, MC_SDE, MC_PRICE, MC_AMERICAN, MC_VAR, MC_MCVAR, MC_STRESS, MC_COPULA,
 )
 from mcrisk.bs import BS_WHAT_MAX
-
-
-@always_inline
-def mc_word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
-
-
-@always_inline
-def mc_real(address: Int, index: Int) -> Float64:
-    return Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
 
 
 @always_inline

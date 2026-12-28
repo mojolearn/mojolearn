@@ -27,7 +27,7 @@ from std.memory import stack_allocation
 
 from core.device_lent import answer_words, device_view
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_ptr, transfer_download_f32_list
+from core.transfer import transfer_upload_list, transfer_download_f32_list
 from core.hostptr import f32_ptr
 from image.resample_body import (
     ImgF32Ptr, ImgI32Ptr, IMG_MODE_NEAREST, IMG_FMODE_NEAREST, img_add, img_gather_point, img_correlate_point,
@@ -179,14 +179,12 @@ def mi_compose_kernel(first: ImgF32Ptr, second: MiF32Ptr, coords: ImgF32Ptr, pi:
 
 def _up_f32(ctx: DeviceContext, words: List[Float32]) raises -> DeviceBuffer[DType.float32]:
     var n = len(words)
-    return transfer_upload_ptr[DType.float32](
-        ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, max(n, 1))
+    return transfer_upload_list[DType.float32](ctx, words, n, max(n, 1))
 
 
 def _up_i32(ctx: DeviceContext, words: List[Int32]) raises -> DeviceBuffer[DType.int32]:
     var n = len(words)
-    return transfer_upload_ptr[DType.int32](
-        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, max(n, 1))
+    return transfer_upload_list[DType.int32](ctx, words, n, max(n, 1))
 
 
 def _level_image(ctx: DeviceContext, src: DeviceBuffer[DType.float32], in_real: List[Int], out_real: List[Int],
