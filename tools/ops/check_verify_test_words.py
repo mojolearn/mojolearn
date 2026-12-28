@@ -68,7 +68,9 @@ ALLOW_MOST = 284
 OUTSIDE_WORDS = ("scikit-learn", "sklearn", "scipy", "numpy", "statsmodels", "lifelines", "pandas", "pytorch",
                  "torch.", "xgboost", "lightgbm", "docstring", "by hand", "hand calculation", "hand-computed",
                  "computed by hand", "definition", "formula", "closed form", "closed-form", "analytic",
-                 "textbook", "reference implementation", "worked example", "the paper", "oracle fixture")
+                 "textbook", "reference implementation", "worked example", "the paper", "oracle fixture",
+                 # lane w1035: SHA-256's published examples (cross_vendor.state_hash's case)
+                 "fips 180")
 #: a note that derives its value: one of those words, or an operation between two numbers written out ("(6 - 2) / 2", "1/3")
 DERIVED = re.compile("|".join(re.escape(w) for w in OUTSIDE_WORDS) + r"|\d\)?\s[-+*/^]\s\(?-?\d|\d/\d", re.I | re.A)
 
@@ -508,11 +510,33 @@ class Test:
             return
         self.refuse("output", "%s: %s answers no output %r (it answers %s)" % (what, whose, name, CC._outputs_said(names)))
 
+    def scratch(self, path):
+        """Whether a value of the test (never its own "files", which no call writes) names the scratch file `path`, or the
+        directory it is in."""
+        stack = [{k: v for k, v in self.x.items() if k in ("calls", "values", "verify", "call")}]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, dict):
+                text = node.get("text") if "key" in node else None
+                if isinstance(text, str) and text.startswith("{verify_dir}/") and (path + "/").startswith(text + "/"):
+                    return True
+                stack += [v for k, v in node.items() if k not in ("files", "expect")]
+            elif isinstance(node, list):
+                stack += node
+        return False
+
     def expectations(self, expect, names, whose, left_out=()):
         for x in _entries(expect):
             name = x.get("name")
             if not isinstance(name, str) or not name:
                 continue
+            if name.startswith("{verify_dir}/") or "sha256_of_file" in x:
+                # (tools/ops/verify_files.py: a scratch file, which a value of the test names for the call that writes it)
+                path = x.get("sha256_of_file", name)
+                if not self.scratch(path):
+                    self.refuse("output", "expect: no value of the test names the file %r, so no call of it wrote it" % (path,))
+                if path == name:
+                    continue
             self.name(names, name, whose, "expect")
             for other in x.get("with") or [] if "relation" in x else []:  # (tools/ops/verify_relations.py)
                 self.name(names, str(other), whose, "expect")

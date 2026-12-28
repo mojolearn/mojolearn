@@ -11750,6 +11750,14 @@ def lane_expect_oracles(ex):
                 return None
             out.append(dict(one[0], column=o["column"]))
             continue
+        import verify_files  # (tools/ops: a sibling, read here only)
+        if verify_files.is_file_or_digest(o):
+            # lane w1035: a file the test wrote, an output that is its SHA-256, a digest of stated bytes
+            held = verify_files.read_file_or_digest(o)
+            if held is None:
+                return None
+            out.append(held)
+            continue
         if isinstance(o, dict) and "relation" in o:
             # lane w1035: a relation the answer must hold where its values are drawn (tools/ops/verify_relations.py)
             import verify_relations  # (tools/ops: a sibling, read here only)
@@ -12036,7 +12044,8 @@ def check_verify_lanes(estimators, functions=()):
                 problem(w, "expect is {\"values\": [one or more numbers, or \"nan\" / \"inf\" / \"-inf\"], \"atol\": a "
                            "number >= 0, \"name\": optional, a RESULT field of the digested call stated whole}, or "
                            "{\"name\", \"text\": a TEXT field's exact text}, or {\"name\", \"contains\": a TEXT field's "
-                           "values, a newline after each}, or a \"relation\" of tools/ops/verify_relations.py, a named one "
+                           "values, a newline after each}, or a \"relation\" of tools/ops/verify_relations.py, or a file's "
+                           "or a digest's statement of tools/ops/verify_files.py, a named one "
                            "with an optional \"column\" (cpu, gpu, metal or not_metal), or a nonempty list of them")
                 continue
             # (2026-12-15) an oracle is a value from outside the library for the call the row states, so the row

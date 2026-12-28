@@ -304,6 +304,7 @@ from core.verify_types import VERIFY_EXPECT_ON_CPU, VERIFY_EXPECT_ON_GPU  # audi
 from core.verify_types import VERIFY_EXPECT_ON_METAL, VERIFY_EXPECT_OFF_METAL  # lane w930a: the Apple GPU's, or not
 from core.verify_types import VERIFY_EXPECT_TEXT_IN  # lane w863: a text of a closed set (`_text_in_check`)
 from core.verify_types import VERIFY_EXPECT_RELATION  # lane w1035: a relation of a drawn answer (`_relation_check`)
+from core.verify_types import VERIFY_EXPECT_FILE, VERIFY_EXPECT_FILE_SHA256  # lane w1035: a file the test wrote
 # lane w863: what a test that sets the process's own settings puts back (`_settings_put_back`)
 from core.member_abi import MEMBER_SCOPE_NONE
 from core.resident_scope import resident_active
@@ -3175,6 +3176,31 @@ def _text_in_check(stated: String, f: ResultArray, label: String) raises:
     raise Error(label + " is the text '" + _short(got) + "', none of the texts its case states: " + _short(stated))
 
 
+def _scratch_file(path: String) raises -> List[UInt8]:
+    """The bytes of the scratch file `path` ("{verify_dir}/<file>") names. Once per expectation about a file."""
+    var bytes = List[UInt8]()
+    with open(verify_scratch_text(path), "r") as fh:
+        bytes = fh.read_bytes()
+    return bytes^
+
+
+def _file_check(lane: VerifyLane, e: Int) raises:
+    """VERIFY_EXPECT_FILE (core/verify_types.mojo): the scratch file expectation `e` names holds its text, exactly
+    (VERIFY_EXPECT_TEXT) or somewhere (_CONTAINS); judged with the call that wrote it, while the file is there. Under the
+    answer tamper a first expectation's text gains one byte no such text holds."""
+    var label = String("ValueError: ") + _WORDS + lane.name + ": the file '" + lane.expect_names[e] + "'"
+    var body = _scratch_file(lane.expect_names[e])
+    var got = String(StringSlice(unsafe_from_utf8=Span(body)))
+    var want = lane.expect_texts[e].copy()
+    if lane.tamper_answer and e == 0:
+        want += chr(1)
+    if (lane.expect_forms[e] & VERIFY_EXPECT_TEXT) != 0:
+        if got != want:
+            raise Error(label + " holds '" + _short(got) + "', its case states '" + _short(want) + "'")
+    elif got.find(want) < 0:
+        raise Error(label + " lacks the text '" + _short(want) + "': '" + _short(got) + "'")
+
+
 def _relation_field(lane: VerifyLane, fields: List[ResultArray], name: String) raises -> Int:
     """The index in `fields` of the output a relation names ("": the call's one public field), refused in words when the
     call answers none of that name."""
@@ -3399,6 +3425,16 @@ def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: Res
     if (form & VERIFY_EXPECT_TEXT_IN) != 0:
         _text_in_check(lane.expect_texts[e], f, label)
         return
+    if (form & VERIFY_EXPECT_FILE_SHA256) != 0:
+        # lane w1035: the digest the call answers is the file's, read as it stands on the disk. The answer tamper moves
+        # such an entry by its name (`_answer_check`)
+        if f.dtype != RESULT_DTYPE_TEXT:
+            raise Error(label + " has dtype " + String(f.dtype) + ", its case states a TEXT field")
+        var of_file = sha256_hex(_scratch_file(lane.expect_texts[e]))
+        if _field_text(f, False) != of_file:
+            raise Error(label + " is the text '" + _short(_field_text(f, False)) + "', the SHA-256 of the file it wrote is "
+                + of_file)
+        return
     var checks = (VERIFY_EXPECT_FINITE | VERIFY_EXPECT_RANGE | VERIFY_EXPECT_ROWS_SUM | VERIFY_EXPECT_IN_SET
                   | VERIFY_EXPECT_COLUMN_ZEROS | VERIFY_EXPECT_EIGENVECTORS)
     if (form & (VERIFY_EXPECT_VALUES | checks)) == 0:
@@ -3484,6 +3520,8 @@ def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[Res
             _absent_check(lane, e, scalars, fields)
         elif (form & VERIFY_EXPECT_RELATION) != 0:
             _relation_check(lane, e, at, fields)
+        elif (form & VERIFY_EXPECT_FILE) != 0:
+            _file_check(lane, e)
         else:
             var name = lane.expect_names[e].copy()
             if lane.tamper_answer and e == 0 and (form & stated) == 0:

@@ -35,8 +35,9 @@ from core.verify_types import (
     VERIFY_EXPECT_VALUES, VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE,
     VERIFY_EXPECT_SHAPE, VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET,
     VERIFY_EXPECT_ABSENT, VERIFY_EXPECT_COLUMN_ZEROS, VERIFY_EXPECT_EIGENVECTORS, VERIFY_EXPECT_TEXT_IN,
-    VERIFY_EXPECT_RELATION,
+    VERIFY_EXPECT_RELATION, VERIFY_EXPECT_FILE, VERIFY_EXPECT_FILE_SHA256,
 )
+from core.verify_scratch import verify_scratch_write, verify_scratch_remove  # lane w1035: test_answer_of_a_file
 # the expected answer of a verify test (2026-12-14: core/verify_run.mojo `_answer_check`, which replaced the oracle's
 # `_expect_check`)
 from core.verify_run import _answer_check
@@ -556,6 +557,43 @@ def test_answer_relations_of_values() raises:
     require(_related(String("column-signs"), columns, 1e-6, vectors) == "", "a turned column was refused")
     columns[3] = 1.0  # one value of the column turned alone
     require(_related(String("column-signs"), columns, 1e-6, vectors).find("column 1 is") >= 0, "a sign within a column passed")
+
+
+def test_answer_of_a_file() raises:
+    # lane w1035: a scratch file's text, exact and in part, and an output that is the file's SHA-256. The file holds abc,
+    # whose SHA-256 is FIPS 180-4's first worked example
+    var written = List[String]()
+    var abc: List[UInt8] = [UInt8(97), UInt8(98), UInt8(99)]
+    written.append(verify_scratch_write(String("w1035-abc.txt"), abc))
+    var path = String("{verify_dir}/w1035-abc.txt")
+    var none = List[Int]()
+    var no_values = List[Float64]()
+    var scalars = List[ResultArray]()
+    var nothing = List[ResultArray]()
+    var whole = VerifyLane(String("f.file"), VERIFY_KIND_FUNCTION, String(""), False)
+    _expect(whole, path, VERIFY_EXPECT_FILE | VERIFY_EXPECT_TEXT, no_values, 0.0, String("abc"), -1, none)
+    require(_wrong(whole, scalars, nothing) == "", "a file's text was refused: " + _wrong(whole, scalars, nothing))
+    whole.tamper_answer = True
+    require(_wrong(whole, scalars, nothing).find("holds 'abc', its case states 'abc") >= 0,
+            "the answer tamper left a right file right")
+    var other = VerifyLane(String("f.file"), VERIFY_KIND_FUNCTION, String(""), False)
+    _expect(other, path, VERIFY_EXPECT_FILE | VERIFY_EXPECT_TEXT, no_values, 0.0, String("ab"), -1, none)
+    require(_wrong(other, scalars, nothing).find("holds 'abc', its case states 'ab'") >= 0, "a longer file passed")
+    var part = VerifyLane(String("f.file"), VERIFY_KIND_FUNCTION, String(""), False)
+    _expect(part, path, VERIFY_EXPECT_FILE | VERIFY_EXPECT_CONTAINS, no_values, 0.0, String("bc"), -1, none)
+    require(_wrong(part, scalars, nothing) == "", "a part of a file's text was refused")
+    part.expect_texts[0] = String("cb")
+    require(_wrong(part, scalars, nothing).find("lacks the text 'cb'") >= 0, "a text the file does not hold passed")
+    var hashed = VerifyLane(String("f.digest"), VERIFY_KIND_FUNCTION, String(""), False)
+    _expect(hashed, String("sha256"), VERIFY_EXPECT_FILE_SHA256, no_values, 0.0, path, -1, none)
+    var right = List[ResultArray]()
+    right.append(_text_field(String("sha256"), String("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")))
+    require(_wrong(hashed, scalars, right) == "", "a file's own SHA-256 was refused: " + _wrong(hashed, scalars, right))
+    var wrong = List[ResultArray]()
+    wrong.append(_text_field(String("sha256"), String("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ae")))
+    require(_wrong(hashed, scalars, wrong).find("the SHA-256 of the file it wrote is ba7816bf") >= 0, "another digest passed")
+    verify_scratch_remove(written)
+    require(_wrong(whole, scalars, nothing).byte_length() > 0, "a file that is not there passed")
 
 
 def test_answer_relation_tamper() raises:

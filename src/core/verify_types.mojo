@@ -99,6 +99,12 @@ comptime VERIFY_EXPECT_TEXT_IN = 32768
 #: the statistic it names, '|' between; its values are the relation's numbers. The closed set of words and what each means:
 #: tools/ops/verify_relations.py; core/verify_run.mojo `_relation_check` holds them
 comptime VERIFY_EXPECT_RELATION = 262144
+#: lane w1035: a TEXT field that is the SHA-256, 64 lower-case hex digits, of the scratch file the entry's text names
+#: ("{verify_dir}/<file>", one a call of this test wrote): the one value a checkpoint's digest can be held to
+comptime VERIFY_EXPECT_FILE_SHA256 = 524288
+#: lane w1035: beside VERIFY_EXPECT_TEXT or _CONTAINS: the entry judges the text of the scratch file its NAME gives, not an
+#: output of the call: what a writer that answers nothing wrote (datasets.dump_svmlight_file)
+comptime VERIFY_EXPECT_FILE = 1048576
 #: VerifyLane.expect_calls' word of an entry that judges a FITTED ATTRIBUTE of the lane's state (a fit-only lane: its
 #: digest is the fitted state; since audit w748a also a multi-call lane, read after its last call): the entry's name
 #: is the attribute, its shape is compared with the attribute's run-time

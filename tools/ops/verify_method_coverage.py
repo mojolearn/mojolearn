@@ -41,7 +41,8 @@ THE RULES OF `through`, each with its reason:
       opens (HANDLES), judged by the judged call that reads that file, container or handle. Checked: a call AFTER it reads
       it, and that call is the judged one or joined to it; a file it only wrote, or one read before, judges nothing. The
       three tables are closed: what such a function answers beside its effect (the path it was given, a handle's number)
-      states nothing of the effect. A method that saves, writes or exports to a file is joined to its reader the same way.
+      states nothing of the effect. A test may also state the file's own text (tools/ops/verify_files.py). A method that
+      saves, writes or exports to a file is joined to its reader the same way.
   T6  A GUARD: a function that is given nothing and answers nothing (linalg.require_identical) has one effect on this
       build, that the run goes on past it to the judged call after it. One that is given anything is no guard: what it
       should refuse of its arguments, a run that goes on does not show.
@@ -72,6 +73,7 @@ import re
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+from verify_files import SCRATCH, file_named  # (tools/ops: what a test states of a file it wrote)
 from verify_relations import JUDGES  # (tools/ops: the relations that state an answer)
 
 NAMES_KEPT = 6
@@ -85,7 +87,7 @@ _NO_VALUE_KINDS = {"none", "self", "state", "tensor", "tensors"}
 FORWARD_READS = {"forward", "predict", "predict_proba", "decision_function", "transform", "evaluate", "score",
                  "loss_and_grads", "train_step"}
 #: the expectation keys that state a value ("eigenvectors_of" states the matrix and its eigenvalues)
-_VALUE_KEYS = ("values", "text", "contains", "eigenvectors_of")
+_VALUE_KEYS = ("values", "text", "contains", "eigenvectors_of", "sha256_of", "sha256_of_file")
 #: T4: the methods every estimator has and no manifest row lists
 SHARED = ("get_params", "set_params", "save", "load")
 #: the marks of an output that is a state's handle, whatever its kind: base.clone's estimator ("data"), check_cv's splitter,
@@ -134,8 +136,19 @@ def answers_value(method):
 def states_value(expect):
     """Whether an "expect" list (or its one entry) states a value, or a relation that stands for one (JUDGES)."""
     entries = [expect] if isinstance(expect, dict) else expect or []
+    # (a file's text is no answer's: T5)
+    entries = [x for x in entries if isinstance(x, dict) and not file_named(x.get("name"))]
     return any(isinstance(x, dict) and (x["relation"] in JUDGES if "relation" in x else any(key in x for key in _VALUE_KEYS))
                for x in entries)
+
+
+def files_stated(src):
+    """The scratch files whose text a test states, in its own list or a call's (an after call's too)."""
+    form = src.get("verify") if isinstance(src.get("verify"), dict) else {}
+    lists = [src] + [c for of in (src, form) for word in ("calls", "after") for c in of.get(word) or []]
+    entries = [x for one in lists for x in ([one.get("expect")] if isinstance(one.get("expect"), dict)
+                                            else one.get("expect") or [])]
+    return {x["name"][len(SCRATCH):] for x in entries if isinstance(x, dict) and file_named(x.get("name"))}
 
 
 def derived(text):
@@ -511,9 +524,9 @@ def lane_words(classes, lane):
     else:
         run, digested, read = estimator_run(classes, lane)
         reads = ([read] if read is not None else []) + run.stated if derived(src.get("note") or "") else []
-        if run.stated or read is not None:
-            # (a call's own entries and the attributes' stand among the statements: the digested call's are the test's
-            # "expect")
+        if run.stated or read is not None or G.own_expect(src):
+            # (a call's own entries, the attributes' and a file's stand among the statements: the digested call's are the
+            # test's "expect")
             stated = stated and states_value(src.get("expect"))
     out["unresolved"] = run.unresolved
     judged = list(reads)
@@ -561,6 +574,12 @@ def lane_words(classes, lane):
                     words_key = ("method", layer, "forward")
                     if words_key not in words or words[words_key][0] not in ("judged", "through"):
                         words[words_key] = ("through", "T2: " + read)
+    if derived(lane.get("expect_source") or src.get("note") or src.get("source") or ""):
+        for path in files_stated(src):
+            for j, event in enumerate(run.events):
+                if any(path == wrote or path.startswith(wrote + "/") for wrote in event["writes"]) and (
+                        event["kind"] == "function" or not run.answers(j)):
+                    say(j, "through", "T5: the file's stated text")
     for refused in run.refused:
         asked = (refused["cls"], refused["name"])
         if asked in ALWAYS_REFUSES and ALWAYS_REFUSES[asked] in refused["words"]:
