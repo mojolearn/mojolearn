@@ -187,7 +187,8 @@ def _convolve2d[PAIRS: Bool](e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
     """a: in1, rows q[0] x q[1]; b: in2, q[2] x q[3]; the answer q[4] x q[5], read backwards when q[9]; q[6], q[7] the
     place in in1 of the kernel's first element at the answer's first; q[8] 1: the kernel runs backwards over in1 (a
     convolution), 0: forwards (a correlation); q[10] the edge; c[0] the fill value. PAIRS: q[11], q[12] whether a's and b's
-    elements are complex; a correlation conjugates b, and its answer when q[9] (the two inputs then stand exchanged)."""
+    elements are complex, and c[1] the fill value's imaginary part; a correlation conjugates b, and its answer when q[9] (the
+    two inputs then stand exchanged: in 'valid' alone, which reads no fill value)."""
     var r1 = Int(q.unsafe_load(0))
     var c1 = Int(q.unsafe_load(1))
     var r2 = Int(q.unsafe_load(2))
@@ -205,6 +206,7 @@ def _convolve2d[PAIRS: Bool](e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
     comptime if PAIRS:
         wide_a = q.unsafe_load(11) != 0
         wide_b = q.unsafe_load(12) != 0
+        fill = cw_get(c, 0)
     var sum = _real(D64_ZERO)
     var bottom = top + step * (r2 - 1)
     var right = left + step * (c2 - 1)

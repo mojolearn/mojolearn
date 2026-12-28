@@ -387,8 +387,25 @@ def _part_dtype(x: FnArray) -> Int:
     return FN_F64 if x.dtype == FN_C128 else x.dtype
 
 
-def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    """32 mode (0 full, 1 same, 2 valid), 33 boundary (EDGE_*); f[0] fillvalue."""
+def _fill_words(given: FnArray, pairs: Bool, name: String) raises -> List[UInt64]:
+    """The two parts of `fillvalue`, 0 where none is given. scipy casts it to the answer's dtype, so a complex one goes with
+    complex inputs alone."""
+    var words: List[UInt64] = [dw(0.0), dw(0.0)]
+    if not given.given():
+        return words^
+    if given.count() != 1:
+        raise Error("ValueError: mojolearn.signal." + name + ": fillvalue must be one number, got shape "
+                    + fn_shape_text(given.dims))
+    if given.dtype == FN_C128 and not pairs:
+        raise Error("TypeError: mojolearn.signal." + name + ": a complex fillvalue goes with a complex in1 or in2")
+    var parts = fn_numbers(given.address, 2 if given.dtype == FN_C128 else 1)
+    for k in range(len(parts)):  # small-loop(one number's parts)
+        words[k] = dw(parts[k])
+    return words^
+
+
+def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """Arrays 0 in1, 1 in2, 2 fillvalue (one number). 32 mode (0 full, 1 same, 2 valid), 33 boundary (EDGE_*)."""
     var x = _array(a, q, 0)
     var h = _array(a, q, 1)
     var x_there = on_device_array(x)
@@ -435,6 +452,7 @@ def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
     var x_pairs = _is_pairs(x)
     var h_pairs = _is_pairs(h)
     var pairs = x_pairs or h_pairs
+    var fill = _fill_words(_array(a, q, 2), pairs, name)
     var single = _part_dtype(x) == FN_F32 and _part_dtype(h) == FN_F32
     var kind = FN_F32 if single else FN_F64
     if pairs:
@@ -448,7 +466,7 @@ def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
         Int64(1 if flip else 0), Int64(1 if backwards else 0), Int64(q[unsafe_offset=33]), Int64(1 if x_pairs else 0),
         Int64(1 if h_pairs else 0),
     ]
-    var t = SampleTables(samples_here(x, x_there), samples_here(h, h_there), [dw(f[unsafe_offset=0])], words^)
+    var t = SampleTables(samples_here(x, x_there), samples_here(h, h_there), fill^, words^)
     if x_there:
         t.lend_a(x.address, x.count() * (2 if x_pairs else 1), _part_dtype(x))
     if h_there:
@@ -870,7 +888,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
     if operation == SM_GROUP_DELAY:
         return _group_delay[DEVICE](a, q, f)
     if operation <= SM_CORRELATE2D:
-        return _plane[DEVICE](operation, a, q, f)
+        return _plane[DEVICE](operation, a, q)
     if operation == SM_CORRELATION_LAGS:
         return _lags(q)
     if operation <= SM_MEDFILT2D:
