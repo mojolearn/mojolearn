@@ -235,7 +235,10 @@ from x_linear.door_run import xl_deviance_run
 from x_linear.door_run import xl_ridge_per_target_at, xl_ridge_target_columns
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.device_route import DEVICE_GPU
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
+from x_linear.isotonic_words import ISO_OOB_REFUSAL
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close,
@@ -1835,11 +1838,12 @@ def _isotonic_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, y: Int, 
 def _isotonic_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     """IsotonicRegression.predict / transform over the held knots
     (`_xl_isotonic_transform_build`): one ALGO_ISOTONIC_PREDICT call; with
-    out_of_bounds='raise' the flag word after the predictions refuses."""
+    out_of_bounds='raise' the flag word after the predictions refuses (of
+    predictions left in a hand-off slot, a negative `dst`, the entry refuses)."""
     var n = call[].x.rows
     var k = len(slot[].record) // 2
     var oob = Int(slot[].params[6])
-    var raise_oob = oob == 2
+    var raise_oob = oob == 2 and dst >= 0
     # 'raise': the predictions and the flag word (zero) in one buffer, as
     # the estimator's own door; otherwise straight into dst
     var spill = List[Float32](length=n + 1 if raise_oob else 0, fill=0.0)
@@ -1851,7 +1855,7 @@ def _isotonic_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     _ = xl_fit_run(request)
     if raise_oob:
         if spill[n] != 0.0:
-            raise Error("A value in x_new is below/above the interpolation range.")
+            raise Error(ISO_OOB_REFUSAL)
         unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=spill.unsafe_ptr(), count=n)
     _ = spill^
 
@@ -4964,7 +4968,8 @@ def _xlinear_member(operation: Int, address: Int) raises -> Int:
         if _route_slot_x(call):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             # THE DEVICE HAND-OFF (lane w29-device-io): the same fits and queries read a hand-off X (below)
-            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+            # and leave a prediction in a hand-off dst (lane w1041; `xlinear_member_v2`)
+            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return bits
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -5186,7 +5191,19 @@ def xlinear_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the x_linear regressors (schema `MEMBER_ABI`)."""
     try:
-        var word = _xlinear_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
+        var word = 0
+        try:
+            if left.given:
+                var held = _STORE.state(given[].state)
+                left.refuse(_name(held), operation == MEMBER_OP_PREDICT and _classifier(_kind(held)),
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
+            word = _xlinear_member(operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

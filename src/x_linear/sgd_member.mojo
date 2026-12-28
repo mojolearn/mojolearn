@@ -116,7 +116,9 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_into, member_fold_store_ready
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from x_linear.fit_array import fit_array
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_class_weight import MEMBER_CW_HEAD, member_cw_table_f32
@@ -1067,7 +1069,8 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             # THE DEVICE HAND-OFF (lane w29-device-io): the same operations read a hand-off X (core/member_device_io
             # .mojo `member_handoff_enter`, below)
-            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+            # and the decision operations leave their scores or probabilities in a hand-off dst (lane w1041)
+            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return bits
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -1238,7 +1241,20 @@ def sgd_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the SGD family (schema `MEMBER_ABI`)."""
     try:
-        var word = _sgd_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
+        var word = 0
+        try:
+            if left.given:
+                var held = _STORE.state(given[].state)
+                left.refuse(_name(held), operation == MEMBER_OP_PREDICT
+                            and (_classifier(_kind(held)) or _kind(held) == SGD_MEMBER_ONE_CLASS),
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0)
+                left.open_slot(given)
+            word = _sgd_member(operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

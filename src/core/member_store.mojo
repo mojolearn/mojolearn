@@ -166,6 +166,13 @@ struct MemberStore[S: Movable & Defaultable & Deinitable, name: StaticString, ve
             shared_slot_unlock(lock)
 
     @staticmethod
+    @always_inline
+    def state(handle: Int) raises -> MutPointer[Self.S, MutUntrackedOrigin]:
+        """`lookup` as the state's own pointer: the one place its address becomes one, for a caller that would otherwise
+        write the cast itself. The cell never moves; the state is live until `release`."""
+        return MutPointer[Self.S, MutUntrackedOrigin](unsafe_from_address=Self.lookup(handle))
+
+    @staticmethod
     def release(handle: Int) raises -> Self.S:
         """Release a live handle (refused as `lookup` refuses): its state is swapped out under the lock and returned,
         so the caller frees it (lists, heap records, leases) after the unlock. The cell keeps its generation."""
@@ -331,6 +338,12 @@ struct MemberStoreFixed[S: Movable & Defaultable & Deinitable, name: StaticStrin
         if not cell[].live or cell[].generation != handle // Self.span:
             raise Error(String(Self.gone))
         return Int(Pointer(to=cell[].state))
+
+    @staticmethod
+    @always_inline
+    def state(handle: Int) raises -> MutPointer[Self.S, MutUntrackedOrigin]:
+        """`lookup` as the state's own pointer (`MemberStore.state`)."""
+        return MutPointer[Self.S, MutUntrackedOrigin](unsafe_from_address=Self.lookup(handle))
 
     @staticmethod
     def release(handle: Int) raises -> Self.S:

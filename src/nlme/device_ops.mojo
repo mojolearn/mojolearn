@@ -36,13 +36,13 @@ def nlme_device_predict[K: Int, X: Bool = False](var rec: NlmeRecords, req: Nlme
 
 
 def nlme_device_predict_handed[K: Int, X: Bool = False](
-    mut h: NlmeHandedRecords, req: NlmeRequest, ids: List[Float32], etas: List[Float32], word: Int
+    mut h: NlmeHandedRecords, req: NlmeRequest, ids: List[Float32], etas: List[Float32], word: Int, into: Int
 ) raises -> List[Float32]:
     """`nlme_device_predict` over records built on the device (lane w839): the fitted etas are looked up there too, and
-    only the answer, one word a record in input order, comes back."""
+    only the answer, one word a record in input order, comes back (`into` negative: left in that slot)."""
     var be = NlmeDevice[K, NLME_OBJ_PLAIN, X](req.spec.copy(), req.fs.copy(), h.for_backend(), req.sh.q, req.sh.p)
     be.look_etas(h.sub_id, ids, etas, req.sh.q)
-    var out = be.predicted(_phi32(req.phi), h.order, word)
+    var out = be.predicted(_phi32(req.phi), h.order, word, into)
     _ = be^
     return out^
 

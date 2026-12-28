@@ -84,7 +84,7 @@ from gaussian_process.gpr_targets import (
 )
 from checks.numerics import ftz
 from gaussian_process.gpc_ovr import _gpc_upload_checked, gp_fold_x_refuse
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from gaussian_process.unnorm import GP_UNNORM_MEAN, GP_UNNORM_STD
 from gemm.checks.gemm_identical import (
     identical_gemm_into,
@@ -398,7 +398,11 @@ def gpr_predict_dev(
         gpr_targets_shift(ctx, dmean, many[0], n_star, targets)
     elif unnorm:
         _gp_unnorm(ctx, dmean, dmean, n_star, y_std, y_mean, GP_UNNORM_MEAN)
-    ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=mean_addr), src_buf=dmean)
+    if mean_addr < 0:
+        # a hand-off slot (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): the mean stays on the device
+        fold_x_store_into(ctx, mean_addr, dmean, n_star * targets)
+    else:
+        ctx.enqueue_copy(dst_ptr=_GP(unsafe_from_address=mean_addr), src_buf=dmean)
 
     var n_clamped = 0
     if return_std:

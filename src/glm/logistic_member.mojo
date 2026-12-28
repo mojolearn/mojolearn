@@ -103,7 +103,9 @@ from core.member_convert import member_convert  # w31-pa: int32 codes narrowed f
 from core.seam_metrics import seam_score_accuracy  # the library's one accuracy body
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_is_handoff, member_handoff_enter
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_rows, member_cw_given_f64
 from glm.qn_regressor_member import qn_regressor_member, qn_regressor_member_owns
@@ -482,7 +484,8 @@ def _decision(slot: _SlotP, call: _CallP) raises:
 
 def _proba(slot: _SlotP, call: _CallP) raises:
     _query_x(slot, call)
-    _dense(call[].dst, MEMBER_F64, "the probability buffer")
+    # (a hand-off slot, a negative address: float32 words, each float64 probability rounded once there; lane w1041)
+    _dense(call[].dst, MEMBER_F64 if call[].dst.data >= 0 else MEMBER_F32, "the probability buffer")
     if call[].dst.rows != _query_rows(call) or call[].dst.cols != slot[].classes:
         raise Error("ValueError: the probability buffer holds " + String(slot[].classes) + " values per row of X")
     if _query_rows(call) == 0:
@@ -668,7 +671,8 @@ def _logistic_member(operation: Int, address: Int) raises -> Int:
         if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
             fold = MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X (`_handoff_op`)
-            fold |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+            # and leave the decisions and probabilities in a hand-off dst (lane w1041; `logistic_member_v2`)
+            fold |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_DECISION
             | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT
             | MEMBER_CAN_COEF | MEMBER_CAN_CLASSIFIER | MEMBER_CAN_TEST_ROWS | MEMBER_GIL_FREE | fold)
@@ -798,7 +802,19 @@ def logistic_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of LogisticRegression (schema `MEMBER_ABI`)."""
     try:
-        var word = _logistic_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
+        var word = 0
+        try:
+            if left.given:
+                # (kind 1, QNRegressor, predicts values)
+                left.refuse(_ESTIMATOR, operation == MEMBER_OP_PREDICT and not qn_regressor_member_owns(operation, given),
+                            (given[].flags & MEMBER_FAMILY_QUERY) != 0 or (given[].flags & MEMBER_PROBA_LOG) != 0)
+                left.open_slot(given)
+            word = _logistic_member(operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
