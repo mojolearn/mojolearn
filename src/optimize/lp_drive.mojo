@@ -32,7 +32,7 @@ behind the cut are dropped and the wait returns. The family's other launches are
 (optimize/device.mojo, search_run.mojo); a chain of thousands of launches is where a cut is likeliest, and the bodies
 count: while a run goes on, the state's count of pivots, iterations or nodes, which the last cell of each writes, is the
 number the host queued. The host compares the two at every read (one compare, no launch, no word more) and raises
-where they differ (`_lost`). A solve is a chain, so it is not run again from its middle: the call says so.
+where they differ (optimize/words.mojo `opt_lp_lost`). A solve is a chain, so it is not run again from its middle: the call says so.
 
 A LEAF. This file imports the four bodies, the family's words and the floor, and nothing else of the optimize
 family, so another family runs the driver on its own context and buffers (QuantileRegressor's linear program,
@@ -82,7 +82,7 @@ from optimize.words import (
     GF_INT_TOL, GF_REL_GAP, IF_DUAL, IF_GAP, IF_PRIMAL, LI_LEN, LI_RESTARTS, LP_INFEASIBLE, LP_NUMERICAL,
     LP_SOLVER_DUAL_SIMPLEX, LP_SOLVER_IPM, LP_SOLVER_MILP, LP_SOLVER_PRIMAL_SIMPLEX, LP_UNBOUNDED, OPT_OP_IPM,
     OPT_OP_MILP, OPT_OP_SIMPLEX, OPT_WS_WORDS, SF_PRIMAL, SF_TOL, SW_BATCH, SW_MEQ, SW_MUB, SW_N, SW_SAEQ, SW_SAUB,
-    SW_SBEQ, SW_SBUB, SW_SC, SW_SL, SW_SU, WW_DEPTH, WW_NODES,
+    SW_SBEQ, SW_SBUB, SW_SC, SW_SL, SW_SU, WW_DEPTH, WW_NODES, opt_lp_lost,
 )
 
 #: threads a block of a launch
@@ -487,7 +487,7 @@ struct LpDrive(Movable):
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
             self.ctx[0].enqueue_function[lp_ds_kernel[S]](
-                self.words.raw(), self.ints.raw(),Int32(self.n), Int32(self.mub), Int32(self.meq),
+                self.words.raw(), self.ints.raw(), Int32(self.n), Int32(self.mub), Int32(self.meq),
                 Int64(self.base), Int64(self.ibase), Int64(arg), Int64(first), Int64(now),
                 grid_dim=(_grid(now), 1, 1), block_dim=(OPT_TPB, 1, 1))
             first += now
@@ -501,7 +501,7 @@ struct LpDrive(Movable):
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
             self.ctx[0].enqueue_function[lp_ip_kernel[S]](
-                self.words.raw(), self.ints.raw(),Int32(self.n), Int32(self.mub), Int32(self.meq), Int64(arg),
+                self.words.raw(), self.ints.raw(), Int32(self.n), Int32(self.mub), Int32(self.meq), Int64(arg),
                 Int64(first), Int64(now), grid_dim=(_grid(now), 1, 1), block_dim=(OPT_TPB, 1, 1))
             first += now
 
@@ -514,7 +514,7 @@ struct LpDrive(Movable):
         while first < count:  # driver-loop: over the launch ranges of one stage (one unless the stage is huge)
             var now = min(each, count - first)
             self.ctx[0].enqueue_function[lp_ps_kernel[S]](
-                self.words.raw(), self.ints.raw(),Int32(self.shape.n), Int32(self.shape.mub),
+                self.words.raw(), self.ints.raw(), Int32(self.shape.n), Int32(self.shape.mub),
                 Int32(self.shape.meq), Int64(arg), Int64(first), Int64(now), grid_dim=(_grid(now), 1, 1),
                 block_dim=(OPT_TPB, 1, 1))
             first += now
@@ -522,7 +522,7 @@ struct LpDrive(Movable):
     def mi[S: Int](mut self, count: Int, arg: Int = 0) raises:
         """Stage S of the integer program's search."""
         self.ctx[0].enqueue_function[lp_mi_kernel[S]](
-            self.words.raw(), self.ints.raw(),Int32(self.n), Int32(self.mub), Int32(self.meq),
+            self.words.raw(), self.ints.raw(), Int32(self.n), Int32(self.mub), Int32(self.meq),
             Int32(self.depth), Int64(arg), Int64(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
 
     def read(mut self, at: Int, count: Int) raises:
@@ -551,7 +551,7 @@ struct LpDrive(Movable):
         if self.home[DS_RUN] == Int32(0):
             self.queued = Int(self.home[DS_NIT])  # (the pivots queued behind the run's end did nothing)
             return False
-        _lost(Int(self.home[DS_NIT]), self.queued)
+        opt_lp_lost(Int(self.home[DS_NIT]), self.queued)
         if self.home[DS_REFAC] != Int32(1):
             return False
         drive_ds_factor(self)
@@ -564,14 +564,6 @@ struct LpDrive(Movable):
         var half = (m + (m & 1)) // 2
         var until = (half - since) if since < half else (m - since)
         return max(1, min(until, LP_POLL))
-
-
-def _lost(counted: Int, queued: Int) raises:
-    """WAS EVERY LAUNCH RUN (module note): the count the problem's own cells kept is the one the host queued."""
-    if counted != queued:
-        raise Error("RuntimeError: mojolearn.optimize: the GPU ended the work of a linear program before it was done ("
-                    + String(counted) + " steps of " + String(queued) + "); no result was returned. Solve it again when "
-                    + "fewer GPU jobs are running")
 
 
 def drive_ds_reduced(mut d: LpDrive, gate: Int) raises:
@@ -962,7 +954,7 @@ def lp_drive_buffers(op: Int, ctx: DeviceContext, mut dc: DeviceBuffer[DType.uin
                 if d.home[II_RUN] == Int32(0):
                     break
                 steps += 1
-                _lost(Int(d.home[II_NIT]), steps)
+                opt_lp_lost(Int(d.home[II_NIT]), steps)
             var status = Int(d.home[II_STATUS])
             if status == 0 and crossover and drive_ipm_crossover(d):
                 _lp_answer[LK_VERTEX, LK_IPM](d, a, b, status)
@@ -985,7 +977,7 @@ def lp_drive_buffers(op: Int, ctx: DeviceContext, mut dc: DeviceBuffer[DType.uin
                 d.mi[MS_NODE](1, st)
                 d.read(st_at, MI_ST_LEN)
                 nodes += 1
-                _lost(Int(d.home[MI_NODES]), nodes)
+                opt_lp_lost(Int(d.home[MI_NODES]), nodes)
             _lp_answer[LK_MILP, LK_MILP](d, a, b, Int(d.home[MI_STATUS]))
         ctx.synchronize()
         _ = d^

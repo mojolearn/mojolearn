@@ -1,0 +1,12 @@
+diff --git a/optimize/lp_body.mojo b/optimize/lp_body.mojo
+--- a/optimize/lp_body.mojo
++++ b/optimize/lp_body.mojo
+@@ -660,7 +660,7 @@
+         var gj = _nd_add(ws[L.c + t], _pd_col[SPREAD](L, ws, t, L.y, L.pc))
+         var old = ws[L.x + t]
+         var xn = opt_clamp(_nd_sub(old, _nd_mul(ws[L.st + PS_TAU], gj)), ws[L.lo + t], ws[L.hi + t])
+-        ws[L.xb + t] = _nd_sub(_nd_add(xn, xn), old)
++        ws[L.xb + t] = xn  # SABOTAGE (w1006-pdlp-no-extrapolation): the dual step reads x+, not 2 x+ - x
+         ws[L.x + t] = xn
+         ws[L.xs + t] = _nd_add(ws[L.xs + t], xn)
+     elif S == PD_Y_PART:
