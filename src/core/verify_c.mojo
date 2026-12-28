@@ -83,6 +83,7 @@ from core.column_forward import (
     column_call2, column_call3, column_call5, column_call6, column_call8, column_call9, column_call10, column_call11,
     column_call23, column_call27, column_call36,
 )
+from core.column_forward import column_call4  # lane w1043: mojolearn_result_dlpack
 from core.column_forward import column_call7  # lane w877: mojolearn_function_describe
 from core.column_forward import column_call13  # lane w887: mojolearn_estimator_method
 
@@ -93,6 +94,7 @@ comptime _WORDS = "mojolearn core verify: "
 comptime VerifyC1 = def(Int) thin abi("C") -> Int
 comptime VerifyC2 = def(Int, Int) thin abi("C") -> Int
 comptime VerifyC3 = def(Int, Int, Int) thin abi("C") -> Int
+comptime VerifyC4 = def(Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC5 = def(Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC6 = def(Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC7 = def(Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
@@ -173,7 +175,11 @@ comptime VERIFY_C_STATE_CLASS = 32  # mojolearn_estimator_class (VerifyC5)
 # lane w897: whether a path names a class or a member of one, and the arguments it takes by position, once per path per
 # session (`_member_signature_inside`, no export)
 comptime VERIFY_C_MEMBER_SIGNATURE = 33  # (VerifyC5)
-comptime VERIFY_C_ENTRIES = 34
+# lane w1043: a RESULT's device field handed out as a DLPack tensor, and that tensor's deleter called, as a caller of a
+# Program's run on device arrays does (core/verify_run.mojo `_device_answer`)
+comptime VERIFY_C_RESULT_DLPACK = 34  # mojolearn_result_dlpack (VerifyC4)
+comptime VERIFY_C_DLPACK_FREE = 35  # mojolearn_dlpack_free (VerifyC2)
+comptime VERIFY_C_ENTRIES = 36
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -191,6 +197,8 @@ comptime VERIFY_C_VALUE_STRIDED = 64  # CAPI_VALUE_STRIDED
 #: lane w691: MOJOLEARN_LAYOUT_DLPACK, an array's dtype word when its address is a DLPack managed tensor (the direct form;
 #: core/dlpack_in.mojo DLPACK_LAYOUT_DLPACK), a function lane's VERIFY_ARRAY_DLPACK array
 comptime VERIFY_C_LAYOUT_DLPACK = 32768
+#: lane w1043: MOJOLEARN_ARRAY_INOUT beside it: an array the call writes (a Program's run given its own output arrays)
+comptime VERIFY_C_ARRAY_INOUT = 512
 #: the descriptor's words (capi/mojolearn_core.h `mojolearn_strided`: data, dtype, rank, unit, flags, count, eight
 #: extents, eight byte strides)
 comptime _STRIDED_WORDS = 22
@@ -226,15 +234,16 @@ struct VerifyCEntries(Defaultable, Movable):
 # lane w885: 28 entries, `_function_signature_inside` added; a build of 27 keeps its V8 slot. The
 # trailing V10, lane w887: 33 entries, what a Session's estimator node asks added; a build of 28 keeps its V9 slot. The
 # trailing V11, lanes w897 and w898: 34 entries, `_member_signature_inside` added; a build of 33 keeps its V10 slot: lane
-# w897's patch added the entry under the V10 names, which a table of 33 would have shared)
-comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V11", 1]
-comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V11", 1]
-comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V11", 1]
-comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V11", 1]
-comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V11", 1]
-comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V11", 1]
-comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V11", 1]
-comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V11", 1]
+# w897's patch added the entry under the V10 names, which a table of 33 would have shared. The trailing V12, lane w1043:
+# 36 entries, mojolearn_result_dlpack and mojolearn_dlpack_free added; a build of 34 keeps its V11 slot)
+comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V12", 1]
+comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V12", 1]
+comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V12", 1]
+comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V12", 1]
+comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V12", 1]
+comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V12", 1]
+comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V12", 1]
+comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V12", 1]
 
 comptime _EntriesPtr = MutPointer[VerifyCEntries, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
@@ -1028,6 +1037,26 @@ def verify_c_result_free(result: Int):
         _ = _call1(_entry(VERIFY_C_RESULT_FREE), result)
     except:
         pass
+
+
+def verify_c_result_dlpack(result: Int, name: String) raises -> Int:
+    """RESULT field `name` as the DLManagedTensor mojolearn_result_dlpack hands out over the field's own memory: its
+    address, which the caller gives back once with `verify_c_dlpack_free`. Refused in the caller's words. Once per
+    device output a lane reads (lane w1043)."""
+    var text = _c_text(name)
+    var managed = List[Int64](length=1, fill=Int64(0))
+    var rc = column_call4(_entry(VERIFY_C_RESULT_DLPACK), result, Int(text.unsafe_ptr()), 0, Int(managed.unsafe_ptr()))
+    _ = len(text)  # read through its address during the call
+    var tensor = Int(managed[0])
+    _ = len(managed)  # written through its address above
+    _check(rc)
+    return tensor
+
+
+def verify_c_dlpack_free(tensor: Int) raises:
+    """The deleter of `tensor` called through mojolearn_dlpack_free, as a language that cannot call a C function pointer
+    does (lane w1043)."""
+    _check(column_call2(_entry(VERIFY_C_DLPACK_FREE), tensor, 0))
 
 
 # ---- a lane's reads of a state: get_params and a TEXT attribute

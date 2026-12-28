@@ -47,8 +47,8 @@ def seam_cross_socket_open(host: String, port: Int, timeout: Float64, listening:
     return fd
 
 
-def seam_verify_lend(source: Int, n: Int, handle: Int, lent: MutPointer[Int, MutUntrackedOrigin]) raises:
+def seam_verify_lend(source: Int, n: Int, handle: Int, how: Int, lent: MutPointer[Int, MutUntrackedOrigin]) raises:
     """Lane w703a: a verify lane's device array made or freed by the evidence unit (sequence/verify_lend_run.mojo)."""
     var addresses: List[Int] = [Int(lent)]
-    var ints: List[Int] = [source, n, handle]
+    var ints: List[Int] = [source, n, handle, how]
     _ = split_unit_seam(SPLIT_UNIT_EVIDENCE, SEAM_VERIFY_LEND, addresses, ints^)
