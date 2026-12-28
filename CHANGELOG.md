@@ -1785,6 +1785,9 @@ The same on every device. None of these needs a change of your code; a stored nu
   `operand_format`, except that `'lbfgs'` refuses `'fp8'` and `'fp4'`, whose gradients are too coarse for it. `MLPClassifier.partial_fit` takes `sample_weight` before `classes`, as scikit-learn does.
 - **`score` of every linear model and support vector machine takes `sample_weight`**, as scikit-learn's: the weighted
   accuracy of a classifier, the weighted R² of a regressor.
+- **`inference='bootstrap'` for `DRLearner`, `SLearner`, `TLearner` and `XLearner`**, econml's: `n_bootstrap_samples` and
+  `bootstrap_type` (`'pivot'`, `'percentile'`, `'normal'`) are options of `fit`, and `effect_interval` and `ate_interval`
+  read the resampled fits. The resampling is seeded and draws inside each arm.
 - **`Adam` and `AdamW` take `amsgrad=True` everywhere**: in an `identical` library and on the CPU too, over arrays or a
   bound `Sequential`, with `max_exp_avg_sq` in `state_dict`. Before, only a `fast` GPU library served it.
 - **`Adafactor` takes parameters of any number of dimensions**, as PyTorch's: the last two are factored, those before them
