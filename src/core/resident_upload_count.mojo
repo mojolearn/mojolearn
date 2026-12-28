@@ -118,7 +118,7 @@ def resident_upload_copies(family: Int) raises -> Int:
 def handoff_crossing_note() raises:
     """One block moved host to device or device to host by the hand-off helper: a count of the device's holder
     (core/device_work_lock.mojo THE COUNTS OF A DEVICE'S HOLDER)."""
-    device_work_count_add(RUC_HANDOFF)
+    device_work_count_add[RUC_HANDOFF]()
 
 
 @always_inline
@@ -131,18 +131,18 @@ def handoff_slot_note() raises:
 @always_inline
 def handoff_host_block_note() raises:
     """One block a chain on a GPU route handed on in host memory: a count of the device's holder too."""
-    device_work_count_add(RUC_HANDOFF_BLOCKS)
+    device_work_count_add[RUC_HANDOFF_BLOCKS]()
 
 
 def handoff_crossings() raises -> Int:
     """The hand-off helper's host <-> device crossings of the calling thread's device since process start, every unit of
     the process included. The difference of two reads inside one operation is that operation's own (it holds the device)."""
-    return device_work_count(RUC_HANDOFF)
+    return device_work_count[RUC_HANDOFF]()
 
 
 def handoff_host_blocks() raises -> Int:
     """The blocks chains on a GPU route handed on in host memory, counted and read as `handoff_crossings`."""
-    return device_work_count(RUC_HANDOFF_BLOCKS)
+    return device_work_count[RUC_HANDOFF_BLOCKS]()
 
 
 def handoff_slots() raises -> Int:
