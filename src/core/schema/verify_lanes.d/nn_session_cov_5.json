@@ -1,5 +1,12 @@
 {"source": "lane w1014 (2026-12-28; coverage group c1): the methods of a captured Program, of a program imported from an ONNX model, of a program on several workers (DistributedProgram, PartitionedProgram) and of an ONNX graph as read, each judged against numbers worked by hand, never from an answer of this code. An imported program's session is its own, so its control-flow tests name the program itself as the condition and as the other branch. A checkpoint's byte count is added up from the published layout (src/training/CHECKPOINT_FORMAT.md): a header and a description of 64 bytes each, 20 bytes and the name for each tensor, three float32 arrays, the record's two counts of 4 bytes, 8 bytes for each integer and 4 for each number of the record, and 16 bytes of hashes. The fault arms: tools/identity_lanes/coverage_sabotage.tsv, the rows named cov-c1-* and the older rows that name these tests.",
  "lanes": [
+  {"lane": "identity.cov.nn_session.session.function", "profile": "identity",
+   "note": "Session.function of linalg.slogdet on ((2, 0), (0, 0.5)). By hand from the reference's answer, the pair (sign, logabsdet): two tensors of those names, two of them unpacked into. The determinant is 1, so the logarithm digested with them is 0 and moves with the tamper of the first element.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "expect": [{"name": "names", "text": "sign\nlogabsdet"}, {"name": "leading", "values": [2], "atol": 0}],
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [2.0, 0.0, 0.0, 0.5]}], "as": "$a"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "linalg.slogdet"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$a"}], "also": {"$y": "field:outputs#1"}, "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$y"}], "digest": true}]},
   {"lane": "identity.cov.nn_session.program.describe", "profile": "identity",
    "note": "Program.describe of x w with x (2, 2) and w (2, 1). By hand from the capture: one input of shape (2, 2) that holds float values (kind 0), one output of shape (2, 1), one parameter, the session's second tensor, 2. The program's run is digested with it, so that the tamper of its input moves the digest.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
