@@ -1,7 +1,8 @@
 {
   "source": "lane w640 (2026-12-23; docs/plans/PYTORCH_ALIGNMENT_2026-12-21.md task S6): PyTorch's train() / eval() on Sequential: `forward` runs in training mode by default (as a torch module is created in training mode) and, after eval(), as predict does (sequence/sequential_member.mojo `_forward_train`, the member's `training` word). Judged on a product worked by hand: linear(2, bias=False) -> dropout(0.5) -> linear(1, bias=False) with W1 = [[1, 0], [0, 1], [1, 1]] (torch's (out, in): 3 x 2) and W2 = [[1, 10, 100]]; x = [1, 2]: W1 x = [1, 2, 3], dropout passes it in inference, W2 h = 1 + 20 + 300 = 321 (integers, exact in float32). In training mode the dropout zeroes or doubles each of the three values from the fit's seed, so the answer is not 321. Arm: core/sabotage/w640_eval_ignored.patch (eval() leaves the training mode on), native_faults.checks block coverage-c-w640.",
   "lanes": [
-    {"lane": "identity.sequential-modes.eval-forward", "profile": "identity",
+    {"lane": "identity.sequential-modes.eval-forward",
+     "expect_source": "By hand: (1, 2) gives 1 x 1 = 1, 1 x 2 = 2 and 1 + 2 = 3, dropout passes them on in eval mode, and 1 x 1 + 10 x 2 + 100 x 3 = 321.", "profile": "identity",
      "note": "eval() then forward(x): the inference forward, 321 (module note). Tamper: the first weight's first word.",
      "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
      "calls": [
