@@ -278,7 +278,8 @@ def ns_fold(unit: Int, base: Int, slots: Int, groups: Int, p: Int, weighted: Boo
     var leaf = base // MMW_LEAF_GROUPS + unit
     var width = p * p + p + (p * p if meat else 0)
     var to = leaf * width
-    for g in range(max(leaf * MMW_LEAF_GROUPS, base), min((leaf + 1) * MMW_LEAF_GROUPS, base + slots)):  # small-loop(the leaf's groups)
+    var first = max(leaf * MMW_LEAF_GROUPS, base)
+    for g in range(first, min((leaf + 1) * MMW_LEAF_GROUPS, base + slots)):  # small-loop(the leaf's groups)
         var m = Int(starts[unsafe_offset=g + 1] - starts[unsafe_offset=g])
         var own = Int(tab[unsafe_offset=2 * groups + 1 + g]) + (m + ns_extra(p, weighted)) * m
         for k in range(p * p + p):  # small-loop(coefficients)

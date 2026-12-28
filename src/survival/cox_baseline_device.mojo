@@ -25,7 +25,8 @@ from survival.run import (
 )
 from survival.survival_device import (
     Scratch, Sorter, SURV_TPB, SURV_DEVCTX_SLOT, surv_up_w, surv_up_i, surv_new_w, surv_down_w, surv_up_list,
-    surv_down_list, _dp, dev_colsum, dev_sandwich_rows, k_cox_moment, k_cox_square, k_take_times, _new_i, _unique_segments, _dev_pairs, _dev_pairs_seg,
+    surv_down_list, _dp, dev_colsum, dev_sandwich_rows,
+    k_cox_moment, k_cox_square, k_take_times, _new_i, _unique_segments, _dev_pairs, _dev_pairs_seg,
 )
 from survival.cox_baseline import (
     BaselineColumn, CoxBaselineRequest, CoxCurveRequest, cox_baseline_fit, cb_model_knots, cb_check_knots,
@@ -230,7 +231,8 @@ struct DeviceBaseline(BaselineColumn, Movable):
             var placed = cb_knot_rows(events, n)
             var keys = surv_new_w(ctx, n)
             ctx.enqueue_function[k_cb_event_key](
-                _dp(self.t), _dp(self.e), Int32(1) if placed != events else Int32(0), _dp(keys), Int32(n), grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
+                _dp(self.t), _dp(self.e), Int32(1) if placed != events else Int32(0), _dp(keys), Int32(n),
+                grid_dim=(_grid(n), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
             self.sorter.by_words(ctx, _dp(keys), False)
             ctx.enqueue_function[k_cb_knot](
@@ -339,7 +341,8 @@ struct DeviceBaseline(BaselineColumn, Movable):
             count = _unique_segments(ctx, _dp(self.sorter.vals), _dp(self.t), n, self.sorter.bsum, _dp(bounds), _dp(dummy))
             times = surv_new_w(ctx, count)
             ctx.enqueue_function[k_take_times](
-                _dp(self.sorter.vals), _dp(bounds), _dp(self.t), _dp(times), Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(SURV_TPB, 1, 1),
+                _dp(self.sorter.vals), _dp(bounds), _dp(self.t), _dp(times), Int32(count),
+                grid_dim=(_grid(count), 1, 1), block_dim=(SURV_TPB, 1, 1),
             )
             ctx.synchronize()
             _ = bounds^
