@@ -652,9 +652,11 @@ def member_partial_labels(known: List[MemberLabels], takes_classes: Bool, given:
 def member_partial_indicator(known: List[MemberLabels], given: List[SchemaValue], y: MemberMatrix, est: String,
                              mut codes: List[Int32], mut table: List[MemberLabels]) raises -> Int:
     """`member_partial_labels` for a y that is a multilabel indicator (scikit-learn's MLPClassifier.partial_fit): the
-    classes of such a y are its column indices, so `classes=` of the first call must be 0 .. columns-1, and every later
-    batch has the same columns; `codes` the batch's 0 / 1 truth, rows x columns. Returns the class count, the columns.
-    scikit-learn takes more classes than y has columns, a network with fewer outputs than classes_; this refuses it."""
+    classes of such a y are its column indices, each of which must be in `classes=` of the first call. More classes than y
+    has columns are taken, as scikit-learn takes them: classes_ is what was given and the network has one output a column
+    (every later batch has the same columns: training/mlp_member.mojo). `codes` the batch's 0 / 1 truth, rows x columns.
+    Returns the columns. The prediction's 0 / 1 words are read off the first two classes, so the column indices come first
+    in the sorted classes (a negative or a fractional class before them is refused)."""
     var has = len(given) > 0 and given[0].kind != SCHEMA_VALUE_NONE
     var first = len(known) == 0
     if first and not has:
@@ -667,9 +669,19 @@ def member_partial_indicator(known: List[MemberLabels], given: List[SchemaValue]
             raise Error("ValueError: classes must match the first partial_fit call")
     var columns = member_labels_indicator(y, est, codes)
     var held = table[0].copy() if first else known[0].copy()  # (a handful of words: one a label)
-    if not _same(columns, held):
+    var inside = 0  # the column indices found among the classes
+    var leading = 0  # those at their own place
+    for c in range(columns.count()):  # small-loop(the labels, once per partial_fit call on an indicator)
+        for k in range(held.count()):  # small-loop(the classes)
+            if _equal(columns, c, held, k):
+                inside += 1
+                leading += 1 if k == c else 0
+    if inside != columns.count():
         raise Error("ValueError: `y` has classes not in `self.classes_`. `self.classes_` has " + _classes_str(held)
             + ". 'y' has " + _classes_str(columns) + ".")
+    if leading != inside:
+        raise Error("NotImplementedError: " + est + ".partial_fit on a label indicator takes classes that begin with the "
+            + "column numbers 0 .. " + String(columns.count() - 1) + ", got " + _classes_str(held))
     return columns.count()
 
 

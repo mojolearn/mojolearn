@@ -514,7 +514,9 @@ def _import(slot: _SlotP, call: _CallP) raises:
     if block == MEMBER_BLOCK_SCALARS:
         _dense(call[].x, MEMBER_F64, "a fitted block")
         if call[].x.rows * call[].x.cols != _SCALAR_WORDS:
-            raise Error("member ABI: the CNNClassifier scalars block is five host float64 words")
+            raise Error("ValueError: this CNNClassifier state was saved by another version of mojolearn (it holds "
+                + String(call[].x.rows * call[].x.cols) + " describing words, this version reads " + String(_SCALAR_WORDS)
+                + "); fit the model again and save it with this version")
         var words = List[Float64](length=_SCALAR_WORDS, fill=0.0)
         unsafe_memcpy(dest=words.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=_SCALAR_WORDS)
         slot[].scalars = words^
