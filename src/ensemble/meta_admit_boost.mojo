@@ -734,7 +734,7 @@ def _admit_bagging(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     var refusal = String("")
     try:
         var oob = _truthy(_final(e, keys, values, "oob_score"))
-        boost_bagging_validate(oob, oob and _truthy(_final(e, keys, values, "bootstrap")), False)
+        boost_bagging_validate(oob, oob and _truthy(_final(e, keys, values, "bootstrap")))
         if oob and _truthy(_final(e, keys, values, "warm_start")):
             # (lane w1001) scikit-learn's `_fit`, after the bootstrap check above, in its words
             raise Error("ValueError: Out of bag estimate only available if warm_start=False")

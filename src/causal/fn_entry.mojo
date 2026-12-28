@@ -242,7 +242,8 @@ def _default_model(a: WP, q: WP) raises -> Int:
     """The door's `_default_propensity_model`: LogisticRegressionPropensityModel(clip_bounds=clip_bounds) (the call's
     pair, as the reader admitted it; device None: this library's column), made by name as a C state the caller owns
     (core/member_host_params.mojo `member_host_named_state`: the class's admission, which admits its LogisticRegression
-    member; then the state table), as core/msel_fn_entry.mojo `_mint_named` makes one. Once per call with p_model
+    member; then the state table), as model_selection/msel_fn_entry.mojo
+    `msel_fn_mint_named` makes one. Once per call with p_model
     None."""
     var name = String("LogisticRegressionPropensityModel")
     var index = schema_find(name)
