@@ -259,12 +259,17 @@ def native_archive_spectral_members(var admitted: List[NativeArchiveMember], est
 
 
 def native_archive_embedding_members(var admitted: List[NativeArchiveMember], estimator: String, fast: Bool,
-                                     meta: List[Int]) -> List[NativeArchiveMember]:
+                                     meta: List[Int], options: List[Float64]) -> List[NativeArchiveMember]:
     """Embedding save (`mojolearn-embedding-1`; read by the adapter's builder,
     not yet by the reader). `admitted`: plan (text), weight. Typed: head, meta
-    <i8 [num_embeddings, embedding_dim, padding_idx or -1]."""
+    <i8 [num_embeddings, embedding_dim, padding_idx or -1], and, when
+    `options` holds words, options <f8 [max_norm (0: None), norm_type,
+    scale_grad_by_freq, sparse]: a layer with none of them writes the file it
+    wrote before."""
     archive_head_named(admitted, "mojolearn-embedding-1", estimator, fast)
     archive_add_named(admitted, archive_i64_words("meta", meta))
+    if len(options) > 0:
+        archive_add_named(admitted, archive_f64_words("options", options))
     return admitted^
 
 

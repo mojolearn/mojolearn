@@ -8,7 +8,8 @@ sequence/nn_graph_layer_member.mojo kind 16).
 ONE FORMAT, ONE WRITER, ONE READER (core/archive_member_common.mojo): the save writes the members the Python
 package's `Embedding.save` writes (bindings/mojolearn/embedding.py `_native_archive_bridge.register(Embedding,
 "mojolearn-embedding-1", ...)`: the head, `plan` (text), `weight` (<f4, (V, d)), `meta` (<i8 [num_embeddings,
-embedding_dim, padding_idx or -1])) through the core's one writer (core/native_archive_writer.mojo
+embedding_dim, padding_idx or -1]) and, for a layer with max_norm, scale_grad_by_freq or sparse, `options` (<f8
+[max_norm or 0, norm_type, scale_grad_by_freq, sparse])) through the core's one writer (core/native_archive_writer.mojo
 `native_archive_embedding_members`, the ZIP framing of `archive_zip_bytes`); the load reads them through the core's
 one reader (core/native_archive_reader.mojo `native_archive_embedding_plan`: its checks in its order and words) and
 makes an Embedding BY NAME from the saved values (num_embeddings, embedding_dim, padding_idx, plan, the saved
@@ -32,7 +33,7 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ARRAY
 from core.archive_member_common import (
     ArchiveLoad, archive_block, archive_view_member, archive_is_fast, archive_f64_at, archive_fitted,
     archive_saved_text, archive_block_of, archive_c_ancestry, archive_mode_of_plan, archive_value_int,
-    archive_value_none, archive_value_text,
+    archive_value_none, archive_value_text, archive_value_bool, archive_value_float,
 )
 
 def _plan_text(code: Int) -> String:
@@ -59,7 +60,12 @@ def archive_save_embedding(plan: MemberPlan, record: MemberSchemaRecord, state: 
     admitted.append(archive_string(String("plan"), _plan_text(code)))
     admitted.append(archive_view_member(String("weight"), table, [v, d]))
     var meta: List[Int] = [v, d, pad]
-    return native_archive_embedding_members(admitted^, est, archive_is_fast(plan), meta)
+    # max_norm (0: None), norm_type, scale_grad_by_freq, sparse (SCALARS[4 ..]): written when one is not its default
+    var options: List[Float64] = [archive_f64_at(scalars, 4, est), archive_f64_at(scalars, 5, est),
+                                  archive_f64_at(scalars, 6, est), archive_f64_at(scalars, 7, est)]
+    if options[0] == 0.0 and options[2] == 0.0 and options[3] == 0.0:
+        options.clear()
+    return native_archive_embedding_members(admitted^, est, archive_is_fast(plan), meta, options)
 
 
 def archive_load_embedding(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
@@ -79,6 +85,13 @@ def archive_load_embedding(members: List[NativeArchiveDecoded]) raises -> Archiv
         load.put(String("padding_idx"), archive_value_none())
     else:
         load.put(String("padding_idx"), archive_value_int(pad))
+    if plan.reals[0] == 0.0:
+        load.put(String("max_norm"), archive_value_none())
+    else:
+        load.put(String("max_norm"), archive_value_float(plan.reals[0]))
+    load.put(String("norm_type"), archive_value_float(plan.reals[1]))
+    load.put(String("scale_grad_by_freq"), archive_value_bool(plan.reals[2] != 0.0))
+    load.put(String("sparse"), archive_value_bool(plan.reals[3] != 0.0))
     load.put(String("plan"), archive_value_text(archive_saved_text(members, String("plan"))))
     # the table as the construction's `weight` value (float64 words of the float32 file words: exact)
     var weight = archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[0]], v, d)

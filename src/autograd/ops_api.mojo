@@ -669,8 +669,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     #: graphs and the RESULT field kept beside each output tensor. Read and written by function nodes only
     #: (`_function_node`, `_function_output`, `function_value`); released by the public Session.reset and at close.
     var fnn: FnNodes
+    #: lane w995: the tables an embedding(sparse=True) of the recorded graph read (their handles; one test a step when
+    #: there is none). Their gradient is the dense one, word for word, so SGD and Adagrad, the optimizers PyTorch
+    #: gives a sparse gradient to, make the update PyTorch's sparse form makes; the others refuse as PyTorch's do.
+    var sparse_tables: List[Int]
 
     def __init__(out self, var ex: Self.E, record: Bool):
+        self.sparse_tables = List[Int]()
         self.ex = ex^
         self.tape = Tape()
         if not record:
@@ -1287,6 +1292,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.cbw.clear_records()  # nn-blocks-cbw: the saved tensors were tape storage
         self.ckpt.clear_records()  # activation-ckpt: the records name tape storage too
         self.layer_nodes = False  # session-ops: the layer nodes were on the tape
+        self.sparse_tables.clear()  # lane w995: the graph's sparse embeddings end with it
         for slot in range(len(self.live)):  # driver-loop: over session handles
             if not self.live[slot]:
                 continue
@@ -1846,6 +1852,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ops: step needs a recording session (Session(record=True))")
         if len(hs) < 1:
             raise Error("ops: step takes at least one parameter")
+        if len(self.sparse_tables) > 0:
+            self._refuse_sparse(oi, hs)
         if self.opts[oi].pg >= 0:
             self._pg_step(oi, hs)  # nn-blocks-pg: a grouped optimizer
             return
@@ -1900,6 +1908,23 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.opt_states[si].pw1 = st.pw1
             self.opt_states[si].pw2 = st.pw2
             self.opt_states[si].mu_prod = st.mu_prod
+
+    def _refuse_sparse(self, oi: Int, hs: List[Int]) raises:
+        """torch.optim's rule for a parameter whose gradient is sparse (an
+        embedding of the graph was called with sparse=True): SGD and Adagrad
+        step it, Adagrad not with weight_decay; every other optimizer
+        raises. Before any parameter is updated."""
+        for i in range(len(hs)):  # driver-loop: over the step's parameters
+            if hs[i] not in self.sparse_tables:
+                continue
+            var cfg = self.opts[oi].cfg
+            if self.opts[oi].pg >= 0:
+                cfg = self.opts[self.pg_tables[self.opts[oi].pg].members[self._pg_group(oi, hs[i], "step")]].cfg
+            if cfg.kind == OPT_ADAGRAD and cfg.weight_decay != Float32(0.0):
+                raise Error("RuntimeError: weight_decay option is not compatible with sparse gradients")
+            if cfg.kind != OPT_SGD and cfg.kind != OPT_ADAGRAD:
+                raise Error("RuntimeError: this optimizer does not support sparse gradients (embedding was called with "
+                            + "sparse=True): step the table with 'sgd' or 'adagrad', or give sparse=False")
 
     def _snapshot(mut self, src: FP, slot: Int) raises -> Int:
         """A copy of a state buffer shaped as parameter `slot`, as a new
@@ -2376,10 +2401,24 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             # ids are a tensor of int32 words (upload_ids) and ints is
             # [padding_idx]: the same words reach the same Tape.embedding, and
             # a program records the ids as a value.
+            # Lane w995: two integers more are scale_grad_by_freq and
+            # sparse, two floats are [max_norm, norm_type] (torch's
+            # F.embedding); a call without them carries the words it carried.
+            var e_more = 1 if n == 2 else 8
+            if ni > e_more + 1 and ints[e_more + 1] != 0:
+                self.sparse_tables.append(hs[0])  # `step` holds the optimizer to torch's rule for its gradient
+            var e_max = fs[0] if nf >= 2 else Float32(0.0)
+            var e_p = fs[1] if nf >= 2 else Float32(2.0)
+            if e_max > Float32(0.0):
+                if self.int_words[self._slot(hs[0])]:
+                    raise Error("ValueError: embedding: max_norm renormalizes a table of real numbers; weight holds "
+                                + "integers")
+                self.steps_forget(self.owned[self._slot(hs[0])])  # the table's rows may move: a step op re-checks them
             if n == 2:
                 _need("embedding", n, 2, 1, ni, 0, nf)
                 var e_tids = self._ids_of(x[1])
-                t = self.tape.embedding(self.ex, x[0], e_tids, ints[0], words=self.int_words[self._slot(hs[0])])
+                t = self.tape.embedding(self.ex, x[0], e_tids, ints[0], words=self.int_words[self._slot(hs[0])],
+                                        max_norm=e_max, norm_type=e_p, freq=ni > e_more and ints[e_more] != 0)
             else:
                 _need("embedding", n, 1, 8, ni, 0, nf)
                 var e_src = CastIn(
@@ -2392,7 +2431,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.retired.append(Int(e_buf))
                 upload_cast_i32(self.ex, e_buf, e_src, "ops: embedding ids")
                 var e_ids = self.tape.ids(self.ex, e_buf, e_n)
-                t = self.tape.embedding(self.ex, x[0], e_ids, ints[7], words=self.int_words[self._slot(hs[0])])
+                t = self.tape.embedding(self.ex, x[0], e_ids, ints[7], words=self.int_words[self._slot(hs[0])],
+                                        max_norm=e_max, norm_type=e_p, freq=ni > e_more and ints[e_more] != 0)
         elif code == OPS_COPY:
             _need("copy", n, 1, 0, ni, 0, nf)
             var cx = self._slot(hs[0])
