@@ -157,8 +157,7 @@ from core.member_set_run import (
     MemberSetRun, member_set_prepare, member_set_fit_free, member_set_turn, member_set_run_release,
     member_set_first_failure, MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MEMBER_SET_LACKING,
 )
-from xtrees.glue_calls import xt_device_folds, xt_gather_f32, xt_gather_i32
-from ensemble.gather_view import gather_view_f32
+from xtrees.glue_calls import xt_device_folds, gather_view_f32, xt_gather_i32
 from std.memory import unsafe_memcpy
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from model_selection.msel_split_run import MselCounterRng, msel_permute_stage, msel_split_signed32
@@ -2252,18 +2251,13 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             gather_view_f32(plan.glue, plan.x, n, d, side_rows[s], side_count[s], Span(columns), d, side_x[s])
     # A PRECOMPUTED MATRIX (SEARCH_PAIRWISE, lane w1001): each side's rows at the columns of its fold's train rows,
     # a block of its own whatever rows another side reads. Nothing for a search of no such candidate
+    # (the sides' tasks read the blocks and `tr_n` as the lists they are)
     var pair_x = List[List[Float32]](capacity=used * sides if any_pairwise else 0)
-    var pair_at = List[Int](length=max(used * sides, 1), fill=0)
-    var pair_cols = List[Int](length=max(used, 1), fill=0)
     for s in range(used * sides if any_pairwise else 0):  # driver-loop: over the fold sides (one glue gather each)
         var f = s // sides
-        pair_cols[f] = tr_n[f]
         pair_x.append(List[Float32](length=max(side_count[s] * tr_n[f], 1), fill=0.0))
-        pair_at[s] = Int(pair_x[s].unsafe_ptr())
         if side_count[s] > 0 and tr_n[f] > 0:
-            _ = xt_gather_f32(plan.glue, plan.x, side_rows[s], tr_at[f], pair_at[s], n, d, side_count[s], tr_n[f])
-    var pair_list = Int(pair_at.unsafe_ptr())
-    var pair_cols_at = Int(pair_cols.unsafe_ptr())
+            gather_view_f32(plan.glue, plan.x, n, d, side_rows[s], side_count[s], tr_at[f], tr_n[f], pair_x[s])
     var side_rows_at = Int(side_rows.unsafe_ptr())
     var side_count_at = Int(side_count.unsafe_ptr())
     var y_src = score_y
@@ -2496,8 +2490,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                               y_pin if route == SEARCH_ROWS_RESIDENT else 0, y_took_at + t)
             var d_of = d  # the columns this unit's calls read: X's, or the train rows' of a precomputed matrix
             if any_pairwise and (_IntP(unsafe_from_address=cand_masks_at)[unsafe_offset=c] & SEARCH_PAIRWISE) != 0:
-                place.x = _IntP(unsafe_from_address=pair_list)[unsafe_offset=s]
-                d_of = _IntP(unsafe_from_address=pair_cols_at)[unsafe_offset=s // sides]
+                place.x = Int(pair_x[s].unsafe_ptr())
+                d_of = tr_n[s // sides]
             try:
                 var mfold = (u0 + v) % used
                 if (side_bad_at != 0 and _U8P(unsafe_from_address=side_bad_at)[unsafe_offset=mfold * 2 + side] != UInt8(0)
@@ -2782,9 +2776,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(ops)
     _ = len(log_bytes)  # read through `logs_at` by every wave above
     _ = len(rows_route)
-    _ = len(pair_x)  # (lane w1001) a precomputed matrix's blocks, addresses and widths
-    _ = len(pair_at)
-    _ = len(pair_cols)
+    _ = len(pair_x)  # (lane w1001) a precomputed matrix's blocks
     _ = len(side_x)  # the blocks were read through every wave above
     _ = len(side_y)
     _ = len(y_dst)

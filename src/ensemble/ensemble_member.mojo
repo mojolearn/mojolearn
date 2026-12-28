@@ -336,7 +336,7 @@ from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, s
 from core.member_store import MemberStore
 from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.glue_calls import (
-    xt_ref, xt_device_folds, xt_gather_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
+    xt_ref, xt_device_folds, gather_view_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
     xt_unseen_rows, xt_transpose_f32, xt_exact_sum, xt_iota_i32,
     xt_forest_log_proba,  # lane w973: a chain's logged column
     xt_gather_i32, xt_accumulate_onehot, xt_scale_to_f32,  # lane w22-meta: THE VOTE OF A MEMBER WITHOUT predict_proba
@@ -483,8 +483,7 @@ from core.member_state_entry import MEMBER_STATE_LIBRARY
 from core.column_forward import column_forward_clone, column_forward_free
 # lane w49-compile-fix: the copy a member body calls (a state that owns states through the late-bound walk entry; the
 # direct walk here put `ensemble_member_v2`'s own address inside its instantiation: core/meta_fitted_copy.mojo note)
-from ensemble.gather_view import gather_view_f32  # the glue's gather over views
-from core.meta_fitted_copy_late import meta_fitted_copy_late # a leaf: the trees library compiles no model file archive
+from core.meta_fitted_copy_late import meta_fitted_copy_late  # a leaf: the trees library compiles no model file archive
 from core.member_schema_types import SCHEMA_DTYPE_TEXT  # lane w971a: a transduction of texts
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST
 #: lane fault-arms (2026-12-09): the PREDICT query of BaggingClassifier / BaggingRegressor.set_estimators (schema
@@ -9891,7 +9890,7 @@ def _gather_at(glue: EntryRef, x: Int, n_src: Int, d: Int, rows_at: Int, r: Int,
     device for a device glue; no host loop over rows here)."""
     var block = List[Float32](length=max(r * k, 1), fill=0.0)
     if r * k > 0:
-        _ = xt_gather_f32(glue, x, rows_at, cols_at, Int(block.unsafe_ptr()), n_src, d, r, k)
+        gather_view_f32(glue, x, n_src, d, rows_at, r, cols_at, k, block)
     return block^
 
 
