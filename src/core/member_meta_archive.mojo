@@ -303,7 +303,6 @@ from core.archive_member_common import (
 )
 from core.archive_member_common import archive_schema_has  # lane w90a-forward: a class that takes no device
 from core.archive_member_common import archive_value_whole, archive_shape_whole
-from core.checked_indices import checked_indices
 from core.member_param_tree import SCHEMA_VALUE_TREE, tree_check
 from core.member_schema_types import SCHEMA_PACK_COUNT_TAIL, SCHEMA_PACK_MATRIX_WORDS
 # lane meta-rest (THE FOREIGN CHILD): the other library's bytes of a foreign nested META, and the pairs that name it
@@ -2866,9 +2865,9 @@ def _settings_end(r: _Reader, s: _Settings) raises:
 
 
 def _folds_whole(rows: List[Int64], ends: List[Int]) raises:
-    """One side of the saved folds: each fold ends at or after the one before, the last at the last row, and no row
-    number is negative (what core/member_host_door.mojo `member_host_folds` refuses of a caller's folds), so a fit
-    slices the rows by these ends freely. Once per load: one pass over the ends, one over the rows (`checked_indices`)."""
+    """One side of the saved folds: each fold ends at or after the one before, the last at the last row, so a fit slices
+    the rows by these ends freely. A row number is judged by the fit, which knows the rows (`meta_admit_folds`: one below
+    0 counts from the end), as a caller's own folds are. Once per load: one pass over the ends."""
     var at = 0
     for k in range(len(ends)):  # small-loop(the saved folds)
         if ends[k] < at or ends[k] > len(rows):
@@ -2878,9 +2877,6 @@ def _folds_whole(rows: List[Int64], ends: List[Int]) raises:
     if at != len(rows):
         raise Error("ValueError: mojolearn: the model bytes are malformed: the folds hold " + String(at) + " of "
             + String(len(rows)) + " saved rows")
-    checked_indices[DType.int64](MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(rows.unsafe_ptr())),
-                                 len(rows), 0, Int.MAX, "a saved fold")
-    _ = len(rows)  # read through its address above
 
 
 def _read_value(mut r: _Reader, depth: Int, mut children: List[Int],

@@ -3,7 +3,7 @@ index 6c6e228215..7b8faaf66c 100644
 --- a/core/member_meta_archive.mojo
 +++ b/core/member_meta_archive.mojo
 @@ -2213,7 +2213,7 @@ def _folds_whole(rows: List[Int64], ends: List[Int]) raises:
-     slices the rows by these ends freely. Once per load: one pass over the ends, one over the rows (`checked_indices`)."""
+     0 counts from the end), as a caller's own folds are. Once per load: one pass over the ends."""
      var at = 0
      for k in range(len(ends)):  # small-loop(the saved folds)
 -        if ends[k] < at or ends[k] > len(rows):
