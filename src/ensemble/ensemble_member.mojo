@@ -5353,9 +5353,10 @@ def _cal_some_classes(slot: _SlotPtr, mut plan: CalFitPlan, k: Int) raises:
     pair's member holds those classes, whatever its fold holds, and is calibrated on them (`cal_fold_place`'s rule of a
     fold that lacks a class); a class it never saw has probability 0. ensemble=False: cross_val_predict puts each fold's
     probabilities in the columns that the classifier's own labels number (`_enforce_prediction_order`), so they must be
-    numbers among 0 .. k-1, and the calibrators are zipped with the columns from the first (`full_held`). A search on the
-    way there is fitted by scikit-learn on codes for the folds and on labels at the end: only where the two are the same.
-    Two small lists, once per such fit."""
+    numbers among 0 .. k-1, and the calibrators are zipped with the columns from the first (`full_held`). A search that is
+    the estimator is fitted by scikit-learn on codes for the folds and on labels at the end: the admission made it a plan
+    for each (`meta_state_fold_plan`, lane w973); one deeper down has one, taken only where the two are the same. Two small
+    lists, once per such fit."""
     if slot[].search_kept[0] != k:
         raise Error("ValueError: mojolearn: CalibratedClassifierCV over a frozen classifier was handed " + String(k)
                     + " of the " + String(slot[].search_kept[0]) + " classes of y: the meta-estimator around it fitted it "
@@ -5373,7 +5374,8 @@ def _cal_some_classes(slot: _SlotPtr, mut plan: CalFitPlan, k: Int) raises:
                         + "classifier that knows fewer classes than y, and they are not among 0 .. " + String(k - 1)
                         + "; give ensemble=True")
         columns = _class_values(known)
-        for c in range(0 if msel_keeps_classes(slot[].base_plans[0]) else len(columns)):  # small-loop(the classes)
+        var alike = msel_keeps_classes(slot[].base_plans[0]) or len(slot[].base_plans) > 1  # (`meta_state_fold_plan`)
+        for c in range(0 if alike else len(columns)):  # small-loop(the classes)
             if columns[c] != places[c]:
                 raise Error("ValueError: mojolearn: CalibratedClassifierCV with ensemble=False over a search over a frozen "
                             + "classifier of fewer classes than y takes a y of 0 .. " + String(k - 1)
@@ -5381,6 +5383,28 @@ def _cal_some_classes(slot: _SlotPtr, mut plan: CalFitPlan, k: Int) raises:
         plan.full_held = places.copy()
     for f in range(plan.folds()):  # small-loop(the cv folds: a few words each)
         plan.fold_classes[f] = columns.copy()
+
+
+def _cal_semi_places(slot: _SlotPtr, k: Int) raises -> List[Int32]:
+    """The places among y's `k` classes of the ones an estimator that reads the label -1 as no label knows, every one but
+    -1 (`search_kept`: ensemble/meta_unlabelled.mojo; lane w973). A few words, once per calibration of such a one whose y
+    holds -1."""
+    if slot[].search_kept[0] != k:
+        raise Error("ValueError: mojolearn: CalibratedClassifierCV over an estimator that reads -1 as no label was handed "
+                    + String(k) + " of the " + String(slot[].search_kept[0]) + " classes of y: the meta-estimator around it "
+                    + "fitted it on rows that lack a class")
+    var places = List[Int32](capacity=k)
+    for c in range(1, len(slot[].search_kept)):  # small-loop(the labelled classes)
+        places.append(Int32(slot[].search_kept[c]))
+    return places^
+
+
+def _cal_semi_codes(slot: _SlotPtr, k: Int, places: List[Int32], codes: Int, n: Int, mut own: List[Int32]) raises:
+    """y's `n` codes, of `k` classes, as the codes of the classes at `places`, -1 for a row of the label -1: one gather."""
+    var table = List[Int32](length=max(k, 1), fill=Int32(-1))
+    for c in range(len(places)):  # small-loop(the labelled classes)
+        table[Int(places[c])] = Int32(c)
+    _codes_taken(slot, table, codes, n, own)
 
 
 def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
@@ -5405,6 +5429,12 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     if k < 2:
         raise Error("y has fewer than 2 classes")
     var some = len(slot[].search_kept) > 0  # lane w971a: a frozen classifier of some of y's classes (`_cal_some_classes`)
+    var semi = some and not (len(slot[].frozen_read) > 0 and len(slot[].frozen_read[0]) > 0)  # or (lane w973) an
+    # estimator that knows every class but the label -1, which it reads as no label
+    some = some and not semi
+    var semi_places = List[Int32]()
+    if semi:
+        semi_places = _cal_semi_places(slot, k)
     comptime if frozen:
         if slot[].prefit_plans[0].classes != k and not some:
             raise Error("ValueError: mojolearn: CalibratedClassifierCV: the frozen estimator was fitted on "
@@ -5506,12 +5536,33 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     if used > 0 and _reads_held(slot[].plans[0]):
         var cal_recoded = List[List[Int32]]()
         _held_and_codes(draw_codes, k, x_rows, tr_x, tr_n, cal_held, cal_recoded)
+    # THE LABEL -1 AS NO LABEL (lane w973; calibration.py): every fold's fit reads y as given and so knows the other classes
+    # its rows hold (`semi_held`); with ensemble=False cross_val_predict codes y first, so -1 is one more class to the
+    # folds' fits, and only the fit over every row reads it as no label
+    var semi_own = List[Int32]()
+    var semi_held = List[List[Int32]]()
+    var semi_recoded = List[List[Int32]]()
+    if semi:
+        _cal_semi_codes(slot, k, semi_places, draw_codes, x_rows, semi_own)
+        if ensemble:
+            _held_and_codes(Int(semi_own.unsafe_ptr()), k - 1, x_rows, tr_x, tr_n, semi_held, semi_recoded)
+    if not ensemble and len(slot[].base_plans) > 1:
+        for f in range(used):  # small-loop(the folds: the search as cross_val_predict fits it, `meta_state_fold_plan`)
+            slot[].plans[f] = slot[].base_plans[1].copy()
+            slot[].masks[f] = slot[].base_masks[1]
     for f in range(used):  # driver-loop: over the cv folds (admission, once each)
-        if f < len(cal_held) and len(cal_held[f]) > 0:
+        if f < len(semi_held):
+            if len(semi_held[f]) > 0:
+                _add_held(slot, run, f, semi_held[f], Int(semi_recoded[f].unsafe_ptr()), 0, tr_x[f], tr_n[f])
+            else:
+                _add(slot, run, f, k - 1, Int(semi_own.unsafe_ptr()), 0, tr_x[f], tr_n[f])
+        elif f < len(cal_held) and len(cal_held[f]) > 0:
             _add_held(slot, run, f, cal_held[f], draw_codes, 0, tr_x[f], tr_n[f])
         else:
             _add(slot, run, f, k, draw_codes, 0, tr_x[f], tr_n[f])
-    if not ensemble:
+    if not ensemble and semi:
+        _add(slot, run, used, k - 1, Int(semi_own.unsafe_ptr()), 0, index, n if indexed else 0)
+    elif not ensemble:
         _add(slot, run, used, k, draw_codes, 0, index, n if indexed else 0)
     var offered = _offer_scope(slot, run, call)
     # THE SCORES' METHOD (wave 4j; the door's `_cal_native` checks, moved, in its order, before any fit): the
@@ -5538,23 +5589,23 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
         except error:
             member_set_run_release(run)
             raise error^
+    if semi and not ensemble:
+        plan.full_held = semi_places.copy()  # (its calibrators are zipped with the folds' columns from the first)
+    elif semi:
+        plan.held_given = True
+        for f in range(used):  # small-loop(the cv folds: a few words each)
+            var held = semi_places.copy()
+            if len(semi_held[f]) > 0:
+                held = List[Int32](capacity=len(semi_held[f]))
+                for c in range(len(semi_held[f])):  # small-loop(the classes the fold's rows hold)
+                    held.append(semi_places[Int(semi_held[f][c])])
+            plan.fold_classes[f] = held^
     # THE RESIDENT ROWS (wave 4j; the door's scoring pin): for a base whose kind reads a row index and keeps
     # X resident, every fold's scores are asked over X by row index in the caller's scope, X's pin offered.
     # The fits were offered the same one reference: the scope's one cache takes it at most once.
     if (call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0 and (kind_mask & MEMBER_CAN_ROW_INDEX) != 0
             and run.plans[0].member.can(MEMBER_CAN_ROW_INDEX) and run.plans[0].member.can(MEMBER_CAN_SCOPE)):
         plan.resident(call[].scope, call[].pin)
-    # THE UNLABELED MARKER (lane mf-meta5b): a LabelPropagation / LabelSpreading base admitted with the
-    # caller's code of -1 in its marker word. ensemble=True: every fold's fit reads y as given (its classes_
-    # exclude -1). ensemble=False: scikit-learn's cross_val_predict encodes y first, so its fold fits see -1
-    # as one more class (the fold units' marker word cleared), and only the fit over every row reads it.
-    var marker = _cal_unit_marker(run.plans[0])
-    if marker >= 0:
-        plan.markers = List[Int](length=units, fill=marker)
-        if not ensemble:
-            for f in range(used):  # driver-loop: over the cv folds (their marker words cleared)
-                run.plans[f].params[_LP_MARKER] = -1.0
-                plan.markers[f] = -1
     var res = CalFitOut()
     var answered = CAL_ALL_ANSWERED
     var failure = String("")
@@ -5650,6 +5701,8 @@ def _fit_cal[frozen: Bool = False](slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(slot[].fold_train)  # a listed or split cv's rows, read through the fits and the ownership above
     _ = len(local)  # THE FOLD IN PLACE: the fold's codes, the composed rows, read through the RUN and the ownership
     _ = len(composed)
+    _ = len(semi_own)  # the codes without the label -1, read as those are
+    _ = len(semi_recoded)
     _ = len(tr_x)
     _ = len(te_x)
     slot[].cal_iso = res.isotonic.copy()
@@ -13768,19 +13821,10 @@ def _outputs(call: _CallPtr) raises:
 # ------------------------------------------------------------------ EXPORT / IMPORT
 
 
-#: LabelPropagation / LabelSpreading (core/xneighbors_member.mojo kinds 7 / 8, `LP_MARKER_WORD`).
+#: LabelPropagation / LabelSpreading (cluster/xneighbors_member.mojo kinds 7 / 8), whose fit reads the code -1 as a row of
+#: no label (`meta_plan_semi`).
 comptime _LP_KIND_PROPAGATION = 7
 comptime _LP_KIND_SPREADING = 8
-comptime _LP_MARKER = 13
-
-
-def _cal_unit_marker(plan: MemberPlan) -> Int:
-    """The unlabeled marker a Calibrated unit's base reads (lane mf-meta5b): a LabelPropagation /
-    LabelSpreading plan's marker word, else -1."""
-    if (plan.family == MEMBER_FAMILY_XNEIGHBORS and (plan.kind == _LP_KIND_PROPAGATION or plan.kind == _LP_KIND_SPREADING)
-            and len(plan.params) > _LP_MARKER):
-        return Int(plan.params[_LP_MARKER])
-    return -1
 
 
 def _export_forward(slot: _SlotPtr, call: _CallPtr) raises:
@@ -14681,15 +14725,23 @@ def meta_state_split_spec(state: Int) raises -> MselSplitSpec:
     return slot[].split.copy()
 
 
-def meta_state_base_word(state: Int, at: Int, value: Float64) raises:
-    """THE FIT-TIME ADMISSION (lane p3-e0b): word `at` of a unit kind's BASE plan's NEW words for this fit (each
-    unit's plan is a copy of it, `_expand`): a CalibratedClassifierCV over LabelPropagation / LabelSpreading gets
-    the unlabeled marker's class code of this fit's labels (core/xneighbors_member.mojo LP_MARKER_WORD), as the
-    Python admission writes it over the fit's labels (`_admit_cal_base`). Once per fit of such a state."""
+def meta_state_calibrates_whole(state: Int) raises -> Bool:
+    """Whether a CalibratedClassifierCV's `state` is one of ensemble=False. One word read, once per fit of one over a
+    search."""
+    ref words = _SlotPtr(unsafe_from_address=_held(state))[].words
+    return len(words) > META_CAL_ENSEMBLE and words[META_CAL_ENSEMBLE] == 0.0
+
+
+def meta_state_fold_plan(state: Int, var plan: MemberPlan, mask: Int) raises:
+    """THE FIT-TIME ADMISSION of a CalibratedClassifierCV(ensemble=False) over a search whose estimator knows other classes
+    than y (lane w973): scikit-learn's cross_val_predict codes y before it fits the folds' searches, and the last search
+    is fitted on y as given, so the two choose and score by different labels: the search admitted on codes, the plan of
+    the folds' units, beside the base plan. The state's entry owns it. Once per such fit, on that fit's new state."""
     var slot = _SlotPtr(unsafe_from_address=_held(state))
-    if len(slot[].base_plans) < 1 or at < 0 or at >= len(slot[].base_plans[0].params):
-        raise Error("member ABI: a meta member's base plan has no word " + String(at))
-    slot[].base_plans[0].params[at] = value
+    if slot[].kind != META_CALIBRATED or len(slot[].base_plans) != 1:
+        raise Error("member ABI: a CalibratedClassifierCV member takes one plan more for its folds")
+    slot[].base_plans.append(plan^)
+    slot[].base_masks.append(mask)
 
 
 def meta_state_nested_cw(state: Int, var specs: List[List[Float64]], var names: List[List[String]]) raises:
