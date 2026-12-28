@@ -95,8 +95,9 @@ from core.member_convert import member_convert
 from core.result_store import ResultArray
 from core.fn_f5_shared import (
     f5_companion, f5_ints, f5_floats, f5_lent, f5_rank_shape, F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field,
-    f5_addr, f5_mint,
+    f5_addr, f5_mint, f5_singles,
 )
+from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_densify, sparse_desc_read  # lane w1077: minimize's sparse constraints
 from optimize.fn_shared import (
     opt_where as _where, opt_shape as _shape, OptOptions as _Options, opt_options as _options, opt_int as _opt_int,
     opt_unknown as _min_unknown, opt_objective_plan as _objective_plan, opt_one_value, opt_args, opt_with_args,
@@ -131,6 +132,8 @@ from optimize.quasi_strategy import (
     strategy_whole,
 )
 from optimize.trust_rules_run import TrustRules
+from optimize.trust_system import system_plan, system_room
+from optimize.words import TF_AUGMENTED, TF_NORMAL, TF_QR, TF_SVD
 from optimize.difference_body import DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_EXACT, DIFF_KEPT
 from optimize.value_objects import constraint_ignored, rule_programs
 from optimize.words import HELD_OUTSIDE, ROW_EQUAL, ROW_EQUAL_ASKED, ROW_LEAST, ROW_LEAST_HELD
@@ -187,9 +190,10 @@ comptime _I_SIMPLEX_COLS = 81
 #: lane w750: the programs of minimize's equality and inequality constraints (solve_qp's polish and verbose slots,
 #: unread by minimize; 0: none)
 comptime _I_EQ_PROGRAM = 77
-#: trust-constr's factorization_method (0 None, else words.mojo TF_*, 3 'NormalEquation'), in the extents of array 5, whose length
-#: alone (int 5) minimize reads
+#: trust-constr's factorization_method (`_factor_of`), in the extents of array 5, whose length alone (int 5) minimize reads
 comptime _I_FACTOR = 48
+#: the dtype word of array 3, minimize's constraints: whether they are a sparse matrix
+comptime _I_ROWS_DTYPE = I_DTYPE + 3
 comptime _I_MAX_ITER = 72
 comptime _I_SCALING = 73
 comptime _I_ADAPTIVE = 74
@@ -1616,11 +1620,29 @@ struct _LinearHeld(Movable):
         self.asked = False
 
 
+def _sparse_rows(q: F5IntPtr) -> Bool:
+    """Whether minimize's constraints are one sparse matrix (core/sparse_admit.mojo's descriptor)."""
+    return (q[unsafe_offset=_I_ROWS_DTYPE] & SPARSE_LAYOUT_BIT) != 0
+
+
+def _factor_of(asked: Int, sparse: Bool) raises -> Int:
+    """trust-constr's factor (words.mojo TF_*) by factorization_method's code `asked` (0 None, 1 'QRFactorization', 2
+    'SVDFactorization', 3 'NormalEquation', 4 'AugmentedSystem') and the kind of the constraints' matrix: scipy's rule and
+    words (_trustregion_constr/projections.py `projections`)."""
+    if sparse:
+        if asked == 1 or asked == 2:
+            raise Error("ValueError: Method not allowed for sparse array.")
+        return TF_NORMAL if asked == 3 else TF_AUGMENTED
+    if asked == 3 or asked == 4:
+        raise Error("ValueError: Method not allowed for dense array.")
+    return TF_SVD if asked == 2 else TF_QR
+
+
 def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mut mineq: Int,
                mut held: _LinearHeld) raises -> List[Float32]:
     """The door's `_sqp_block` (:955-1049) over the C form: constraints (k, n + 2) rows [type | A | b] (type 0 'eq',
-    1 'ineq'; with keep_feasible -1 and 2, words.mojo ROW_*, which `held` tells; one row may be given as a vector (n + 2,)),
-    bounds (n, 2) as given (a None side is the door's -1e30 / +1e30 fill). Rows [a | b] of the equalities, then of the
+    1 'ineq'; with keep_feasible -1 and 2, words.mojo ROW_*, which `held` tells; one row may be given as a vector (n + 2,); a
+    sparse matrix of the rows is written out here, once), bounds (n, 2) as given (a None side is the door's -1e30 / +1e30 fill). Rows [a | b] of the equalities, then of the
     inequalities, then lb, then ub."""
     # care-functions (2026-12-06): ONE block of its exact size, each constraint row copied once to its place (the
     # lane's body appended element by element into two growing lists, the kind tested per element, then copied the
@@ -1630,6 +1652,7 @@ def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mu
     var rows = 0
     var cols = 0
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=3])
+    var made = List[Float32]()  # the rows of a sparse matrix
     if a[unsafe_offset=3] != 0:
         var cs = _shape(q, 3)
         rows = cs[0] if len(cs) == 2 else 1
@@ -1637,6 +1660,8 @@ def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mu
         if (len(cs) != 1 and len(cs) != 2) or cols != n + 2:
             raise Error("ValueError: " + where + ": constraints are given to the C library as a (k, " + String(n + 2)
                         + ") array: each row its type (0 'eq', 1 'ineq'), A's row (" + String(n) + ",) and b")
+        if _sparse_rows(q) and rows > 0:
+            src = f5_singles(sparse_densify(sparse_desc_read(a[unsafe_offset=3], rows, cols, where), where, made).data)
         for r in range(rows):  # admission: the caller's constraint rows (their type words, in the door's order)
             var kind = src[unsafe_offset=r * cols]
             if kind == ROW_EQUAL:
@@ -1668,6 +1693,7 @@ def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mu
         else:
             unsafe_memcpy(dest=dst.unsafe_offset(ineq_at), src=src.unsafe_offset(r * cols).unsafe_offset(1), count=n + 1)
             ineq_at += n + 1
+    _ = len(made)  # read through `src` above
     _fill_bounds(a, q, n, dst.unsafe_offset((meq + mineq) * (n + 1)))
     return block^
 
@@ -2303,11 +2329,22 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
                                     bounded, f[unsafe_offset=_F_TOL_GIVEN] != 0.0, f[unsafe_offset=_F_TOL], sqp_meq, sqp_mineq, start, scaled)
         request.lent = lent if kind != OBJ_USER else lent & 1  # (a program's args are `bound`'s, not addresses 1 and 2)
         swap(request.bound, bound)
-        request.factor = q[unsafe_offset=_I_FACTOR] % 3  # (3: 'NormalEquation' by its name, TF_NORMAL)
         var rules = TrustRules()
         if method == MIN_TRUST_CONSTR:
             rules = _trust_rules(a, q, f, n, len(plan), where, sqp_block)
             swap(rules.held, held.rows)
+            # scipy's kind of the constraints' matrix: a program's is dense, as an array of rows is; bounds alone, or nothing,
+            # are sparse (minimize_trustregion_constr.py)
+            var ruled = len(rules.eq) + len(rules.iq) > 0
+            if ruled and _sparse_rows(q):
+                raise Error("ValueError: All constraints must have the same kind of the Jacobian --- either all sparse or all "
+                            + "dense. A constraint that is a program has a dense one: give the linear rows as an array")
+            request.factor = _factor_of(q[unsafe_offset=_I_FACTOR], _sparse_rows(q) or not (ruled or has_constraints))
+            if request.factor == TF_AUGMENTED:
+                var system = system_plan(sqp_block, n, sqp_meq, sqp_mineq, where)
+                request.plan = len(system)
+                request.room = system_room(system)
+                sqp_block.extend(system^)
         var scheme = _difference_of(kept) if reads_hess else DIFF_EXACT
         if (kept == 1 or kept == 2) and reads_hess and method != MIN_TRUST_CONSTR:  # (these methods take no bounds)
             scheme = DIFF_KEPT

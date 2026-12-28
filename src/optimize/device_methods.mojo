@@ -15,7 +15,7 @@ from optimize.linalg_body import PF, PI
 from optimize.method_problem import opt_min_method_problem, opt_method_scratch, opt_method_matrix_words
 from optimize.usermodel_objective import user_data_words, user_rhs_words
 from optimize.words import (
-    MW_N, MW_M, MW_BATCH, MW_METHOD, MW_SX0, MW_SA, MW_SB, MW_MEQ, MW_MINEQ, MW_START, XI_LEN, opt_method_block_words,
+    MW_N, MW_M, MW_BATCH, MW_METHOD, MW_SX0, MW_SA, MW_SB, MW_MEQ, MW_MINEQ, MW_ROOM, MW_START, XI_LEN, opt_method_block_words,
     MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC, MIN_DOGLEG, MIN_TRUST_NCG, MIN_TRUST_KRYLOV, MIN_TRUST_EXACT,
     MIN_DIFFERENCED, MIN_KEPT, MIN_TRUST_CONSTR, MW_LEN, opt_lent_at, opt_range,
 )
@@ -27,7 +27,8 @@ def opt_min_method_kernel[METHOD: Int](x0: PF, A: PF, b: PF, xo: PF, jac: PF, in
     var t = _gid()
     if t >= Int(count_in):
         return
-    var words = opt_method_scratch(METHOD, Int(pi[unsafe_offset=MW_N]), Int(pi[unsafe_offset=MW_M]), Int(pi[unsafe_offset=MW_MEQ]), Int(pi[unsafe_offset=MW_MINEQ]))
+    var words = opt_method_scratch(METHOD, Int(pi[unsafe_offset=MW_N]), Int(pi[unsafe_offset=MW_M]), Int(pi[unsafe_offset=MW_MEQ]), Int(pi[unsafe_offset=MW_MINEQ]),
+                                   Int(pi[unsafe_offset=MW_ROOM]))
     opt_min_method_problem[METHOD](Int(first_in) + t, x0, A, b, xo, jac, info, mat, pi, pf, ws.unsafe_offset(t * words), Cb)
 
 
@@ -56,7 +57,7 @@ def _run[METHOD: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
     var pib = _up_i32(ctx, words)
     var pfb = _up_f32(ctx, floats)
     var dC = _up(ctx, a[6], opt_method_block_words(p))
-    var per = opt_method_scratch(METHOD, n, p[MW_M], p[MW_MEQ], p[MW_MINEQ])
+    var per = opt_method_scratch(METHOD, n, p[MW_M], p[MW_MEQ], p[MW_MINEQ], p[MW_ROOM])
     var span = opt_range(per, batch)
     var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
     var first = 0
