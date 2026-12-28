@@ -265,6 +265,51 @@ def garch_term[D: Int](x: Float32, v: Float32, dist: GarchDist) -> Float32:
         return add(add(LOG_2PI, ftz(identical_log(v))), div(mul(x, x), v))
 
 
+#: Simpson's intervals of `garch_skewt_lower`, whose integrand is smooth over at most one scale of the density
+comptime _LOWER_STEPS = 32
+
+
+@always_inline
+def garch_skewt_lower(eta: Float32, lam: Float32) -> Float32:
+    """E[z^2 1(z < 0)] of the standardized skewed t (arch's `SkewStudent.partial_moment(2, 0)`). With m the half-line
+    first moment c (eta - 2) / (eta - 1), the part left of the density's join is (1 - lambda) ((1 - lambda)^2 / 2 +
+    2 a (1 - lambda) m + a^2 / 2) / b^2; between the join and 0 lies the integral over u in [0, |a| / s] of
+    s (s u - |a|)^2 g(u) / b^2, s = 1 + |lambda|, g the Student-t's density: added for lambda > 0, else taken off."""
+    var d = GarchDist(eta, lam)
+    var t = GarchDist(eta)
+    var c = ftz(identical_exp(mul(Float32(-0.5), t.k0)))
+    var m = mul(c, div(sub(eta, Float32(2.0)), sub(eta, Float32(1.0))))
+    var over = div(Float32(1.0), mul(d.b, d.b))
+    var left = sub(Float32(1.0), lam)
+    var part = mul(Float32(0.5), fma3(left, left, mul(d.a, d.a)))
+    part = fma3(mul(Float32(2.0), mul(d.a, left)), m, part)
+    var base = mul(mul(left, part), over)
+    var s = add(Float32(1.0), abs(lam))
+    var shift = abs(d.a)
+    var step = div(div(shift, s), Float32(_LOWER_STEPS))
+    var total = Float32(0.0)
+    for i in range(_LOWER_STEPS + 1):  # small-loop(Simpson's nodes)
+        var u = mul(Float32(i), step)
+        var g = ftz(identical_exp(mul(Float32(-0.5), fma3(t.c1, ftz(identical_log1p(mul(mul(u, u), t.inv))), t.k0))))
+        var w = sub(mul(s, u), shift)
+        var node = Float32(1.0)
+        if i > 0 and i < _LOWER_STEPS:
+            node = Float32(4.0) if i % 2 == 1 else Float32(2.0)
+        total = fma3(mul(node, g), mul(w, w), total)
+    var between = mul(mul(mul(s, div(step, Float32(3.0))), total), over)
+    return add(base, between) if lam > Float32(0.0) else sub(base, between)
+
+
+@always_inline
+def garch_asym_weight[D: Int](shapes: FP, o: Int, h: Int) -> Float32:
+    """The share of a step's variance that its negative values carry in the analytic forecast's asymmetric terms: one
+    half under a symmetric density (arch's `_analytic_asym_weight`). Read past the first step alone."""
+    comptime if D == GARCH_DIST_SKEWT:
+        if o > 0 and h > 1:
+            return garch_skewt_lower(ld(shapes, 0), ld(shapes, 1))
+    return Float32(0.5)
+
+
 @always_inline
 def div(a: Float32, b: Float32) -> Float32:
     return ftz(identical_div(a, b))
@@ -1265,6 +1310,7 @@ def op_garch[D: Int, G: Bool](t: Int, a: Args):
     var rr = nm_scr          # m + h squared resids
     var ar = rr.unsafe_offset(m + h)    # m + h squared asymmetric resids
     var sg = ar.unsafe_offset(m + h)    # m + h variances
+    var below = garch_asym_weight[D](x.unsafe_offset(off + k), o, h)
     for j in range(m):
         var i = n - m + j
         if i >= 0:
@@ -1275,7 +1321,7 @@ def op_garch[D: Int, G: Bool](t: Int, a: Args):
             st(sg, j, ld(s2, i))
         else:
             st(rr, j, backcast)
-            st(ar, j, mul(Float32(0.5), backcast))
+            st(ar, j, mul(below, backcast))
             st(sg, j, backcast)
     # the one-step forecast is the recursion one step past the sample
     for hh in range(h):
@@ -1290,7 +1336,7 @@ def op_garch[D: Int, G: Bool](t: Int, a: Args):
         if not (v <= Float32(3.0e38)):
             v = Float32(3.0e38)
         st(rr, hh + m, v)
-        st(ar, hh + m, mul(Float32(0.5), v))
+        st(ar, hh + m, mul(below, v))
         st(sg, hh + m, v)
         # (with a power other than 2 the caller asks one step: arch has no analytic forecast past it)
         st(a.p4, t * h + hh, garch_to_variance[G](v, ge))

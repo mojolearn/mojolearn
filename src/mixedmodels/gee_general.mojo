@@ -39,7 +39,7 @@ from mixedmodels.gee_words import (
 )
 from mixedmodels.blocks import BlockPlan, mm_rows_long
 from mixedmodels.gee_general_words import (
-    gee_bias_final_w, ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_dep, ggw_step, ggw_final, MMW_COV_NESTED,
+    gee_bias_final_w, gee_bias_held, ggw_resid_width, ggw_dep_width, ggw_step_work, ggw_block_unit, ggw_dep, ggw_step, ggw_final, MMW_COV_NESTED,
     GG_LAUNCH_WORDS, GG_HEAD, GR_LEN, GB_RESID, GB_RESID_LEAF, GB_SUM, GB_SUM_LEAF, GB_FOLD, GB_BIAS_LEAF,
 )
 from mixedmodels.gee_nested import GeeColumn, GeeStep, NestedPlan, nested_moments, nested_residuals
@@ -187,7 +187,7 @@ struct GeePlainRequest(Movable):
         self.rest = List[Float64](length=ggw_dep_width(0) + 2 * p * p + p, fill=0.0)
         var spare = Int(self.rest.unsafe_ptr())
         self.a = [y, x, offset, exposure, codes, time, beta0, y, y, Int(self.basis.unsafe_ptr()), params, robust, naive, mu,
-                  resid, scalars, counts, spare, spare + 8 * ggw_dep_width(0)]
+                  resid, scalars, counts, spare, spare + 8 * ggw_dep_width(0), spare]  # (the last: GG_BIAS, not asked)
         self.i = List[Int](length=GI_LEN, fill=0)
         for k in range(len(i)):  # small-loop(the plain call's integer words)
             self.i[k] = i[k]
@@ -237,7 +237,8 @@ def _batch_sums[C: GeeColumn, SUMS: Int, LEAF: Int](mut column: C, g: GeeGeneral
         if blocks > count:
             column.blocks[GB_FOLD](GeeStep(count * width, plan.most, base, count, width=width))
         var leaves = (count + MMW_LEAF_GROUPS - 1) // MMW_LEAF_GROUPS
-        column.blocks[LEAF](GeeStep(leaves, MMW_LEAF_GROUPS * leaf_cost, base, count, meat=meat))
+        # (`width`: read by GB_BIAS_LEAF alone)
+        column.blocks[LEAF](GeeStep(leaves, MMW_LEAF_GROUPS * leaf_cost, base, count, meat=meat, width=g.i[GI_FREE]))
 
 
 def _residuals[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
@@ -255,7 +256,7 @@ def _bias_reduced[C: GeeColumn](mut column: C, g: GeeGeneral) raises:
     column.hold_total()
     var p = g.i[GI_P]
     if g.nested():
-        _ = nested_moments[C, NS_BIAS](column, g.plan, True)
+        _ = nested_moments[C, NS_BIAS](column, g.plan, True, g.i[GI_FREE])
     else:
         var width = gee_sums_width(p, g.i[GI_COV], False)
         _batch_sums[C, GB_SUM, GB_BIAS_LEAF](column, g, width, width, 10, 12 * p * (p + 1) + p * p * p, True)
@@ -560,9 +561,13 @@ struct HostGee(GeeColumn, Movable):
 
     def hold_total(mut self) raises:
         var p = self.g.i[GI_P]
-        var total = List[Float64](length=p * p, fill=0.0)
+        var r = self.g.i[GI_FREE]
+        var total = List[Float64](length=gee_bias_held(p, r, self.leaves), fill=0.0)
         for k in range(p * p):  # small-loop(B)
             total[k] = self.parts[k]
+        if r < p:
+            for k in range(p * r):  # small-loop(the free directions)
+                total[p * p + k] = _f64(self.g.a[GG_BASIS])[unsafe_offset=k]
         self.w = total^
 
     def finish_bias(mut self) raises:

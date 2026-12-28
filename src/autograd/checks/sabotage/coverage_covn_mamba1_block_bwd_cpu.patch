@@ -9,7 +9,7 @@ index 80f103cbab..683c5a8173 100644
 +from std.sys.compile import is_defined  # SABOTAGE coverage (covn-seq): the side switch
  from sequence.exec_device import DeviceExec
  from sequence.ops import FP, Args
- from autograd.tape import BackwardRules
+ from autograd.tape import BackwardRules, READS_KEPT_IDS
 +from autograd.ops import OP_AG_ACCUMULATE  # SABOTAGE coverage (covn-seq): the fault's accumulate
 +from autograd.block_step_ops import OPS_M1_STEP  # SABOTAGE coverage (covn-seq): the step op
  from autograd.import_api import ImportRules

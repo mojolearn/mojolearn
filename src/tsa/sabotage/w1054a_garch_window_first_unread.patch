@@ -1,0 +1,10 @@
+diff --git a/tsa/forecast_x_member.mojo b/tsa/forecast_x_member.mojo
+--- a/tsa/forecast_x_member.mojo
++++ b/tsa/forecast_x_member.mojo
+@@ -627,5 +627,5 @@
+     var windows = Int(w[9]) // 2
+     for j in range(windows):  # small-loop(the lag windows)
+-        var lo = Int(w[_GARCH_WORDS + j]) - 1
++        var lo = 0  # SABOTAGE w1054a-garch-window-first-unread: every window from the last value back
+         var hi = Int(w[_GARCH_WORDS + windows + j])
+         var at = len(made.lo)

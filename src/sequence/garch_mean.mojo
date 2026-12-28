@@ -11,8 +11,70 @@ mu + sum_l a_l y[n + k - l] + sum_i c_i x[k, i], the steps already forecast stan
 ascending; the variance of step k is sum_{i <= k} v_i w_{k - i}^2, v the residual variances, w_0 = 1 and
 w_i = sum_{l <= i} a_l w_{i - l}. With no window it is the residual variance itself. A series' steps are a recursion;
 the series run in parallel."""
-from sequence.ops import Args, add, fma3, ld, mul, st
+from sequence.garch import GarchGen, garch_fit_resid, garch_gram_entry, garch_mean_start, garch_regressor
+from sequence.ops import Args, add, fma3, ld, mul, st, sub
 from checks.numerics import ftz, identical_div
+
+#: the powers of ten a float32 variance can be moved by
+comptime GARCH_SCALE_MOST = 19
+#: the words of a series' mean start in `op_garch_scale`'s scratch: at most 16 coefficients
+comptime GARCH_SCALE_COEFS = 16
+
+
+def op_garch_scale(t: Int, a: Args):
+    """Series t's scale and the scaled series (arch's `_check_scale`, `rescale=True`): the power of ten that brings the
+    variance of the residuals at the mean's starting values into [0.1, 10000); 1 when it is there, or is 0 or not
+    finite. p0 y [B, n], p1 the scales [B] out, p3 the scaled series [B, n] out, p5 scratch [B, i6], p8 the windows, p9
+    the regressors; i0 n, i5 constant mean, f3 the held-back observations, f4 nl, f5 kx: `op_garch`'s arguments."""
+    var hold = Int(a.f3)
+    var nl = Int(a.f4)
+    var kx = Int(a.f5)
+    var kr = nl + kx
+    var n = a.i0 - hold
+    var whole = a.p0.unsafe_offset(t * a.i0)
+    var y = whole.unsafe_offset(hold)
+    var x = a.p5.unsafe_offset(t * a.i6)
+    var r = x.unsafe_offset(GARCH_SCALE_COEFS)
+    var ge = GarchGen(Float32(2.0), kr, r.unsafe_offset(n))
+    st(x, 0, Float32(0.0))
+    if kr > 0:
+        for i in range(n * kr):
+            st(ge.X, i, garch_regressor(whole, a.p9, a.p8, nl, kx, hold + i // kr, i % kr))
+        var table = ge.X.unsafe_offset(n * kr)
+        for e in range((kr + 1) * (kr + 2)):  # small-loop(the least squares table)
+            st(table, e, garch_gram_entry(y, ge, n, e))
+        garch_mean_start(table, kr, x)
+    elif a.i5 != 0:
+        var total = Float32(0.0)
+        for i in range(n):
+            total = add(total, ld(y, i))
+        st(x, 0, ftz(identical_div(total, Float32(n))))
+    var mean = Float32(0.0)
+    for i in range(n):
+        var e = garch_fit_resid(ld(y, i), ld(x, 0), x.unsafe_offset(1), ge, i)
+        st(r, i, e)
+        mean = add(mean, e)
+    mean = ftz(identical_div(mean, Float32(n)))
+    var square = Float32(0.0)
+    for i in range(n):
+        var d = sub(ld(r, i), mean)
+        square = fma3(d, d, square)
+    var variance = ftz(identical_div(square, Float32(n)))
+    var ten = Float32(1.0)  # the scale, or one over it when the series is made smaller
+    var smaller = variance >= Float32(10000.0)
+    if variance > Float32(0.0) and variance <= Float32(3.0e38):
+        for _ in range(GARCH_SCALE_MOST):  # small-loop(the powers of ten)
+            var scaled = mul(mul(variance, ten), ten)
+            if smaller:
+                scaled = ftz(identical_div(ftz(identical_div(variance, ten)), ten))
+            if scaled >= Float32(0.1) and scaled < Float32(10000.0):
+                break
+            ten = mul(ten, Float32(10.0))
+    st(a.p1, t, ftz(identical_div(Float32(1.0), ten)) if smaller else ten)
+    var dst = a.p3.unsafe_offset(t * a.i0)
+    for i in range(a.i0):
+        var v = ld(whole, i)
+        st(dst, i, ftz(identical_div(v, ten)) if smaller else mul(v, ten))
 
 
 def op_garch_mean(t: Int, a: Args):

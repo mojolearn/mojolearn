@@ -1,0 +1,12 @@
+diff --git a/x_prep/placed_device.mojo b/x_prep/placed_device.mojo
+--- a/x_prep/placed_device.mojo
++++ b/x_prep/placed_device.mojo
+@@ -22,7 +22,7 @@
+     while t < Int(words):
+         var r = t // Int(cols)
+         var c = t - r * Int(cols)
+-        var start = Int(starts[unsafe_offset=c])
++        var start = Int(starts[unsafe_offset=0])  # SABOTAGE w1041-placed-first-block: every column is the first one's
+         dst[unsafe_offset=t] = from_words[unsafe_offset=start + r * Int(steps[unsafe_offset=c])] if start >= 0 else UInt32(0)
+         t += Int(grid_dim.x) * Int(block_dim.x)
+

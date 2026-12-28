@@ -54,7 +54,7 @@ from astro.plan import (
     ASTRO_OP_HAVERSINE, ASTRO_OP_VINCENTY_INVERSE, ASTRO_OP_VINCENTY_DIRECT, ASTRO_OP_KEPLER_TO_STATE,
     ASTRO_OP_STATE_TO_KEPLER, ASTRO_OP_KEPLER_PROPAGATE, W_LENT, OW_SF, OW_INVERSE, OW_DEG, OW_IN_KIND, OW_OUT_KIND,
     OW_MAXIT, OW_FORCE, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0, F_HSCALE, F_OMEGA, F_G, F_DT, F_RTOL, F_ATOL,
-    F_MAXSTEP, F_FIRST, F_T0, ASTRO_FORCE_BALLISTIC, ASTRO_OP_GIVEN, F_ELL,
+    F_MAXSTEP, F_FIRST, F_T0, ASTRO_FORCE_BALLISTIC, ASTRO_GIVEN_SHIFT, F_ELL,
 )
 from astro.orbit import astro_times_check
 from astro.astro_run import (
@@ -319,7 +319,7 @@ def _ellipse_words(a: F5IntPtr, q: F5IntPtr, where: String, mut words: List[Floa
     words[F_ELL + 3] = e2 / (1.0 - e2)
     words[F_ELL + 4] = 1.0 - e2
     words[F_ELL + 5] = 1.0 - f
-    return ASTRO_OP_GIVEN
+    return ASTRO_GIVEN_SHIFT
 
 
 def _frames(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:

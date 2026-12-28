@@ -57,6 +57,7 @@ which is what the gates and the card use.
 """
 
 # DEVIATION 2486: bulk host staging; stream/lifetime boundaries unchanged.
+from core.fold_x_device import fold_x_store_into
 from core.hostptr import copy_f32
 from core.transfer import transfer_download_f32_list, transfer_upload_list
 from std.atomic import Atomic
@@ -1930,8 +1931,12 @@ def gaussian_mixture_predict_proba_device(
     row_tpb: Int = GMM_ROW_TPB,
     card_prefix: String = "gmm.proba",
     trace_path: String = "",
+    out_word: Int = 0,
 ) raises -> List[Float32]:
     """`predict_proba(X)`, `_base.py:414-432`: `exp(log_resp)`, `n x K`.
+
+    `out_word` (lane w1041; core/member_abi.mojo MEMBER_DEVICE_DST_PREDICT): a negative word names a slot of the hand-off
+    store: the probabilities go there device to device and the list is empty. 0: downloaded.
 
     Computed as `exp` of the log responsibilities and never as a normalized
     ratio of probabilities, which is scikit-learn's route and is the only one
@@ -1997,7 +2002,11 @@ def gaussian_mixture_predict_proba_device(
         grid_dim=((cells + elem_tpb - 1) // elem_tpb, 1, 1),
         block_dim=(elem_tpb, 1, 1),
     )
-    var out = _download(ctx, resp, cells)
+    var out = List[Float32]()
+    if out_word < 0:
+        fold_x_store_into(ctx, out_word, resp, cells)  # device to device; waits
+    else:
+        out = _download(ctx, resp, cells)
     _ = dmeans^
     _ = dprec^
     _ = dlogdet^

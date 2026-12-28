@@ -934,8 +934,11 @@ def mlp_predict_impl_step[E: Exec, S: MLPStep](mut ex: E, mut step: S, addrs: Li
     # mlp_predict is the tape's forward in inference mode (the former mlp_predict_autograd).
     if addrs[0] < 0 and not x_device:
         raise Error("mlp_predict: a device-store X needs the device image's dispatch")
-    mlp_predict_step(ex, step, net, fptr(addrs[0], "X"), N, fptr(addrs[1], "params"), fptr(addrs[2], "out"), chunk,
-                     proba2, resident, x_device)
+    # lane w1041: a negative `out` word names a slot of the hand-off store; the host pointer is then never written, and
+    # the parameters' own stands in its place
+    var to = min(addrs[2], 0)
+    mlp_predict_step(ex, step, net, fptr(addrs[0], "X"), N, fptr(addrs[1], "params"),
+                     fptr(addrs[1] if to < 0 else addrs[2], "out"), chunk, proba2, resident, x_device, to)
     if proba2:
         return N * 2
     return N * O

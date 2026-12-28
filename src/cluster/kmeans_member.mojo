@@ -120,7 +120,9 @@ from core.cluster_member_words import member_words_take_f32, member_words_f32_sl
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from core.member_abi import MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_DEVICE_X_PREDICT
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_HOME_HANDOFF
+from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w1042
 from core.member_device_io import MemberHanded, member_handoff_enter, member_handoff_route
+from core.member_handed_dst import MemberHandedDst
 from core.member_abi import MEMBER_GIL_FREE
 from core.host_parallel import host_widen_index_i64
 # lane vdf-scope-cluster (2026-11-24): the scope's per-family store (lane vdf-scope-run,
@@ -603,8 +605,10 @@ def _capabilities(call: _Call) -> Int:
     if member_handoff_route(call[].route):
         # predict and score upload X with `fold_x_fill` (lane w833; cluster/resident_centers.mojo, cluster/estimator.mojo)
         # and test it there: a hand-off slot too (`MemberHanded` in the ABI entry); a fit as well (lane w928), which keeps
-        # its centers and no row
+        # its centers and no row; lane w1042: a transform too, which leaves its distances in a hand-off dst where it
+        # downloaded them (cluster/estimator.mojo `kmeans_transform_device`)
         mask |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_FIT
+        mask |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
     return mask
 
 
@@ -800,11 +804,14 @@ def _kmeans_member(operation: Int, address: Int) raises -> Int:
             or operation == MEMBER_OP_SCORE)
             and call[].x.home != MEMBER_HOME_DEVICE and call[].row_index.rows > 0):
         _host_indexed(slot, call, operation)
-    elif operation == MEMBER_OP_FIT and call[].x.home == MEMBER_HOME_HANDOFF:
-        # the fit's one upload copies the slot and tests the words there, in the words of a host X (`_test_x`)
+    elif (operation == MEMBER_OP_FIT or operation == MEMBER_OP_TRANSFORM) and call[].x.home == MEMBER_HOME_HANDOFF:
+        # the operation's one upload copies the slot and tests the words there, in the words of a host X (`_test_x`)
         var saved = member_handoff_enter(call, _EST, True)
         try:
-            _fit(slot, call)
+            if operation == MEMBER_OP_FIT:
+                _fit(slot, call)
+            else:
+                _query(slot, call, True)
         finally:
             saved.restore(call)
     elif operation == MEMBER_OP_FIT:
@@ -829,12 +836,17 @@ def kmeans_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
     """The member entry of KMeans (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "KMeans", True)
+        var call = _Call(unsafe_from_address=address)
+        var dst = MemberHandedDst(call, operation, "KMeans")  # (lane w1042; one compare for a host dst)
         var word = 0
         try:
-            word = _kmeans_member(operation, address)
+            var handed = MemberHanded(call, operation, "KMeans", True)
+            try:
+                word = _kmeans_member(operation, address)
+            finally:
+                handed.close(call)
         finally:
-            handed.close(_Call(unsafe_from_address=address))
+            dst.close(call)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

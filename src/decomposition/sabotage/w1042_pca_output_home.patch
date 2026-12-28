@@ -1,0 +1,11 @@
+diff --git a/decomposition/decomposition_member.mojo b/decomposition/decomposition_member.mojo
+--- a/decomposition/decomposition_member.mojo
++++ b/decomposition/decomposition_member.mojo
+@@ -1461,6 +1461,6 @@
+             # lane w925: both kinds; no fit keeps the caller's X (no MEMBER_BORROWS_FIT)
+             # lane w1042: and the entry that reads a slot leaves the scores in one, where it downloaded them (estimator.mojo
+             # `fold_x_emit`: every transform, a whitened one, and the projection of a PCA fit)
+-            mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
++            mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM  # SABOTAGE w1042-pca-output-home: the scores come home
+         return mask
+     if operation == MEMBER_OP_NEW:

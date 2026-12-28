@@ -91,8 +91,8 @@ from gbdt.methods.kernel_add_model_value import (
 from gbdt.methods.leaves_estimation.oracle_interface import (
     LeavesEstimationOracle,
 )
+from gbdt.metrics.percentile_body import LEAF_PERCENTILE_LINEAR, leaf_is_percentile, leaf_is_solved
 from gbdt.options.catboost_options import (
-    LEAF_ESTIMATION_EXACT,
     LEAF_ESTIMATION_GRADIENT,
     LEAF_ESTIMATION_NEWTON,
 )
@@ -102,6 +102,7 @@ from gbdt.methods.kernel.exact_estimation import (
 from gbdt.methods.leaves_estimation.leaves_estimation_helper import (
     ExactQuantileScratch,
     compute_exact_approx,
+    compute_percentile_leaves,
     make_exact_quantile_scratch,
 )
 from gbdt.methods.leaves_estimation.leaves_estimation import (
@@ -1375,7 +1376,7 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
         regularization is applied by the caller exactly as
         `MakeEstimationResult` -> `RegularizeImpl` does for the others.
         """
-        if self.estimation_method != LEAF_ESTIMATION_EXACT:
+        if not leaf_is_solved(self.estimation_method):
             raise Error(
                 "estimate_exact called with a non-Exact estimation method"
             )
@@ -1399,19 +1400,28 @@ struct BinOptimizedOracle(LeavesEstimationOracle, Movable):
             grid_dim=blocks, block_dim=256,
         )
         var point = List[Float32]()
-        compute_exact_approx(
-            self.ctx,
-            self.objective,
-            self.objective == OBJECTIVE_MAPE,
-            self.n_rows,
-            self.bin_count,
-            self.max_leaf_size,
-            self.estimator_alpha,
-            self.d_p_off,
-            self.d_p_sz,
-            self.exact.value(),
-            point,
-        )
+        if leaf_is_percentile(self.estimation_method):
+            # (audit w1049a) the scikit-learn classes' leaf (gbdt/metrics/percentile_body.mojo); one compare a tree of
+            # an Exact fit
+            compute_percentile_leaves(
+                self.ctx, self.n_rows, self.bin_count, self.max_leaf_size, self.estimator_alpha,
+                self.estimation_method == LEAF_PERCENTILE_LINEAR, self.has_weights, self.d_p_off, self.d_p_sz,
+                self.exact.value(), point,
+            )
+        else:
+            compute_exact_approx(
+                self.ctx,
+                self.objective,
+                self.objective == OBJECTIVE_MAPE,
+                self.n_rows,
+                self.bin_count,
+                self.max_leaf_size,
+                self.estimator_alpha,
+                self.d_p_off,
+                self.d_p_sz,
+                self.exact.value(),
+                point,
+            )
         # `MoveTo(point)` (`:211`)
         self.move_to(point)
         # DEVIATION 2030: no evaluation follows this move (Exact REPLACES
@@ -2255,14 +2265,14 @@ def make_bin_optimized_oracle(
                 "MultiRMSE oracle needs a target dimension >= 2, got "
                 + String(num_classes)
             )
-        if estimation_method == LEAF_ESTIMATION_EXACT:
+        if leaf_is_solved(estimation_method):
             raise Error(
                 "Exact leaves estimation is one-dimensional;"
                 " MultiRMSE does not reach it"
             )
         cursor_dim = num_classes
         single_bin_dim = num_classes
-    if (query.__bool__() or pairs.__bool__() or yeti.__bool__()) and estimation_method == LEAF_ESTIMATION_EXACT:
+    if (query.__bool__() or pairs.__bool__() or yeti.__bool__()) and leaf_is_solved(estimation_method):
         # `ComputeExactValue`'s querywise arm
         # (`targets/permutation_der_calcer.h:206-216`), their message
         raise Error(
@@ -2317,7 +2327,7 @@ def make_bin_optimized_oracle(
     # is written by anything else, so both refills are skipped.
     var skip_static = leaves_ready and have_scratch
     if skip_static and (
-        single_bin_dim != 1 or estimation_method == LEAF_ESTIMATION_EXACT
+        single_bin_dim != 1 or leaf_is_solved(estimation_method)
     ):
         raise Error("leaves_ready is for single-dim, non-Exact oracles only")
     if not skip_static:
@@ -2452,7 +2462,7 @@ def make_bin_optimized_oracle(
 
     # the Exact scratch, and ONLY when Exact is the resolved method
     var exact = Optional[ExactQuantileScratch](None)
-    if estimation_method == LEAF_ESTIMATION_EXACT:
+    if leaf_is_solved(estimation_method):
         exact = Optional(
             make_exact_quantile_scratch(ctx, n_rows, bin_count, max_leaf)
         )

@@ -20,10 +20,11 @@ from sequence.garch_words import (
 )
 
 #: the kernels: OP_GARCH_LAW + density + GARCH_DIST_COUNT (general form); the plain normal fit keeps sequence/ops.mojo's
-#: OP_GARCH. The regression mean's forecast is the range's ninth code (sequence/garch_mean.mojo).
+#: OP_GARCH. The regression mean's forecast and the series' scale are the range's last codes (sequence/garch_mean.mojo).
 comptime OP_GARCH_LAW = 7830
 comptime OP_GARCH_LAW_LAST = 7837
 comptime OP_GARCH_MEAN = 7838
+comptime OP_GARCH_SCALE = 7839
 comptime OP_GARCH_LAST = 7839
 
 comptime GARCH_WORDS_GENERAL = 14

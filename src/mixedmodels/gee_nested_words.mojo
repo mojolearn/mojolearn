@@ -275,7 +275,8 @@ def ns_fold(unit: Int, base: Int, slots: Int, groups: Int, p: Int, weighted: Boo
 
 
 @always_inline
-def ns_bias(unit: Int, base: Int, slots: Int, groups: Int, p: Int, starts: SP, tab: SP, total: WP, ws: WP, parts: WP):
+def ns_bias(unit: Int, base: Int, slots: Int, groups: Int, p: Int, r: Int, starts: SP, tab: SP, total: WP, ws: WP,
+            parts: WP):
     """NS_BIAS: `ns_fold`'s leaf takes its groups' terms of the bias-reduced covariance (`gee_bias_add_w`) at the place of
     u u'. No case weights."""
     var leaf = base // MMW_LEAF_GROUPS + unit
@@ -284,7 +285,7 @@ def ns_bias(unit: Int, base: Int, slots: Int, groups: Int, p: Int, starts: SP, t
     for g in range(first, min((leaf + 1) * MMW_LEAF_GROUPS, base + slots)):  # small-loop(the leaf's groups)
         var m = Int(starts[unsafe_offset=g + 1] - starts[unsafe_offset=g])
         var own = Int(tab[unsafe_offset=2 * groups + 1 + g]) + (m + ns_extra(p, False)) * m
-        gee_bias_add_w(total, p, ws, own, parts, leaf * (lead + p * p) + lead)
+        gee_bias_add_w(total, p, r, leaf, ws, own, parts, leaf * (lead + p * p) + lead)
 
 
 # ---------------------------------------------------------------- one unit of a step
@@ -322,7 +323,7 @@ def ns_groups_unit[STEP: Int](unit: Int, base: Int, slots: Int, k0: Int, meat: B
     elif STEP == NS_SUMS:
         ns_sum(unit, base, groups, p, weighted, starts, tab, ws)
     elif STEP == NS_BIAS:
-        # (a fit without case weights: `w` holds the fit's B, GeeColumn.hold_total)
-        ns_bias(unit, base, slots, groups, p, starts, tab, w, ws, parts)
+        # (a fit without case weights: `w` holds the fit's B, GeeColumn.hold_total; `k0` the free directions)
+        ns_bias(unit, base, slots, groups, p, k0, starts, tab, w, ws, parts)
     else:
         ns_fold(unit, base, slots, groups, p, weighted, meat, starts, tab, ws, parts)

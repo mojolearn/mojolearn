@@ -1,7 +1,7 @@
 diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
 --- a/transformer/causal_member.mojo
 +++ b/transformer/causal_member.mojo
-@@ -1073,5 +1073,5 @@
+@@ -1074,5 +1074,5 @@
              var config_text = _read_text(config_path)
              var plan_text = _plan_text_of_config(config_text)
 -            slot.generation = causal_generation_of(_generation_source(_strip(path), config_text))

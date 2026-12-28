@@ -101,7 +101,8 @@ trait GeeColumn:
         ...
 
     def hold_total(mut self) raises:
-        """Leaf 0's B kept where the case weights are, of which such a fit has none: what the bias-reduced terms read."""
+        """Leaf 0's B, and a constraint's basis, kept where the case weights are, of which such a fit has none: what the
+        bias-reduced terms read (`gee_bias_held`)."""
         ...
 
     def finish_bias(mut self) raises:
@@ -201,9 +202,10 @@ def nested_residuals[C: GeeColumn](mut column: C, plan: NestedPlan) raises:
     column.fold_residuals()
 
 
-def nested_moments[C: GeeColumn, LAST: Int = NS_FOLD](mut column: C, plan: NestedPlan, meat: Bool) raises -> Int:
+def nested_moments[C: GeeColumn, LAST: Int = NS_FOLD](mut column: C, plan: NestedPlan, meat: Bool,
+                                                      free: Int = 0) raises -> Int:
     """sum B, sum u and, when `meat`, sum u u' into leaf 0, from the scaled rows (`LAST` NS_BIAS: the bias-reduced terms
-    at the place of u u', `meat` True). Returns what the correlations took, from
+    at the place of u u', `meat` True, `free` the constraint's free directions). Returns what the correlations took, from
     the words the tries read anyway: 0 a factor each, 1 a projection somewhere, 2 the identity somewhere."""
     var taken = 0
     var p = plan.p
@@ -235,7 +237,7 @@ def nested_moments[C: GeeColumn, LAST: Int = NS_FOLD](mut column: C, plan: Neste
             column.project[NP_IDENTITY](GeeStep(rows, most, base, slots))
         column.nested[NS_SUMS](GeeStep(slots * cells, 2 * most, base, slots))
         var leaves = (base + slots - 1) // MMW_LEAF_GROUPS - base // MMW_LEAF_GROUPS + 1
-        column.nested[LAST](GeeStep(leaves, MMW_LEAF_GROUPS * width, base, slots, meat=meat))
+        column.nested[LAST](GeeStep(leaves, MMW_LEAF_GROUPS * width, base, slots, k0=free, meat=meat))
     column.fold_leaves(width)
     return taken
 

@@ -47,7 +47,7 @@ THE C FORMS (core/schema/forecast_x.json):
   * GARCH's innovation density (NEW word 5, audit-p3-n-fcst applying lane audit-new-finance's merge note): 0
     'normal' / 'gaussian', 1 't' / 'studentst', 2 'skewt' / 'skewstudent', 3 'ged' / 'generalized error'
     (sequence/garch_words.mojo); params_ ends with the density's shapes (arch's order: nu, or eta and lambda) and the
-    fit words carry the density. NEW words 4 and 6 .. 13, then two tails: the mean, the power, hold_back, lags and x
+    fit words carry the density. NEW words 4 and 6 .. 15, then two tails: the mean, the power, hold_back, lags, x, rescale
     (`_GARCH_WORDS`, `_garch_mean`). (`forecast_run_garch_dist`: the plain normal fit's words,
     and so its bits, are the 7-word form the Python door sends). forecast(method='simulation') and simulate run
     XS_GARCH_SIMULATE (sequence/garch_sim_impl.mojo) from the fitted params_ (and, for the forecast, the fitted end
@@ -68,7 +68,7 @@ the packed components and FAMILY+4 .. +9 the statistics, then the scalars; no en
   FAMILY      the stored series as the fit read it: Croston none (0 rows), GARCH y (series x n), VAR endog (n x k),
               STL `observed` (series x n), ExponentialSmoothing endog (ts_num x n)
   FAMILY+1..  by kind (`_export`): Croston +1 mean_ (s x 1); GARCH +1 params_ (s x (2+p+o+q)), +2
-              conditional_volatility_ (s x n), +3 loglikelihood_ (s x 1), +4 n_iter_ (s x 1 int64); VAR +1 params
+              conditional_volatility_ (s x n), +3 loglikelihood_ (s x 1), +4 n_iter_ (s x 1 int64), +6 scale_ (s x 1); VAR +1 params
               (m x k), +2 coefs ((k_ar * k) x k: coefs[i] stacked), +3 intercept (k x 1), +4 sigma_u (k x k), +5 resid
               (nobs x k), +6 fittedvalues (nobs x k); STL +1 seasonal, +2 trend, +3 resid, +4 weights (s x n each);
               ExponentialSmoothing +1 level_, +2 trend_, +3 season_ (ts_num x (n - seasonal_periods), series-major,
@@ -120,7 +120,7 @@ from holtwinters.impl.tsa.holtwinters_params import hw_packed_len  # the compone
 from tsa.xseq_forecast_x_run import (
     forecast_run_croston_check_n, forecast_run_croston_check_h, forecast_run_croston, forecast_run_croston_forecast,
     forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_check_horizon,
-    forecast_run_garch_words, forecast_run_garch_mean, GarchMeanRun,
+    forecast_run_garch_words, forecast_run_garch_mean, forecast_run_garch_scale, GarchMeanRun,
     forecast_run_garch, forecast_run_garch_dist, forecast_run_garch_width, forecast_run_garch_simulate_words,
     forecast_run_garch_simulate, forecast_run_croston_scores, forecast_run_croston_places,
     forecast_run_croston_conformal, forecast_run_croston_fitted,
@@ -135,7 +135,7 @@ from sequence.forecast_levels import (
 from tsa.tsa_hw_run import hw_component_gather
 # task T17: the one bodies of GARCH's residual and standardized residual (the fit's objective calls the same)
 from sequence.garch import garch_mean_at, garch_resid, garch_std_resid
-from sequence.garch_words import GARCH_DIST_COUNT
+from sequence.garch_words import GARCH_DIST_COUNT, GARCH_NP_GENERAL, GARCH_NP_PLAIN, garch_dist_shapes
 from core.d64_words import dsqrt64  # the maxlags default's fourth root
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -210,7 +210,7 @@ comptime _INT_MAX = 9223372036854775807
 
 struct ForecastXSlot(Copyable, Movable, Defaultable):
     """One state. The float32 result lists b1 .. b6 hold, by kind (module note FITTED BLOCKS): Croston b1 mean_;
-    GARCH b1 params_, b2 info rows (s x 4), b3 conditional_volatility_, b4 the stored forecast (s x fh), b5
+    GARCH b1 params_, b2 scale_, b3 conditional_volatility_, b4 the stored forecast (s x fh), b5
     loglikelihood_; VAR b1 params, b2 sigma_u, b3 resid, b4 intercept, b5 coefs, b6 fittedvalues; STL b1 seasonal, b2
     trend, b3 weights, b4 resid; ExponentialSmoothing b1 the packed time-major components (3 x cl), b2 the statistics
     (sse, alpha, beta, gamma: 4 x ts_num), b3 / b4 / b5 the series-major level_ / trend_ / season_ (made at their first
@@ -554,8 +554,8 @@ def _croston_predict(slot: _SlotP, call: _CallP, method: String) raises:
 comptime _GARCH_NO_ANALYTIC = ("ValueError: Analytic forecasts not available for horizon > 1 when power != 2")
 #: the NEW words before the tails: [4] the mean (core/schema/forecast_x.json), [5] the density, [6] the power, [7]
 #: hold_back (-1 None), [8] the form of lags (0 None, 1 a list, 2 a number), [9] the list's count, [10] the number,
-#: [11..13] x's header; then the list, then x's float32 values
-comptime _GARCH_WORDS = 14
+#: [11..13] x's header, [14] the list's rank, [15] rescale; then the list and its extents, then x's float32 values
+comptime _GARCH_WORDS = 16
 comptime _GARCH_MEAN_LS = 2
 comptime _GARCH_MEAN_AR = 3
 comptime _GARCH_MEAN_ARX = 4
@@ -569,9 +569,70 @@ def _at(values: List[Float32]) -> Int:
     return Int(values.unsafe_ptr())
 
 
-def _garch_lag_count(w: List[Float64]) -> Int:
-    """The lags the words give: a number's 1 .. lags, a list's own values."""
-    return Int(w[9]) if w[8] == 1.0 else (Int(w[10]) if w[8] == 2.0 else 0)
+@always_inline
+def _a_series(values: List[Float32]) -> MemberMatrix:
+    """The view of a fitted list with one word a series."""
+    return MemberMatrix(_at(values), len(values), 1)
+
+
+def _garch_check_lags(w: _F64P, mean: Int) raises:
+    """A list of lags' rules at construction, arch's: whole numbers of at least 1; the first and last lags of the
+    windows as two rows for a 'har' mean, no window a sum or a difference of the others (each window an edge between the
+    observation before its first and its last: independent when the edges close no loop)."""
+    var count = Int(w[unsafe_offset=9])
+    if count < 1:
+        raise Error("ValueError: lags must be an integer of at least 0 or a non-empty list of integers of at least 1")
+    for i in range(count):  # small-loop(the lags)
+        var lag = w[unsafe_offset=_GARCH_WORDS + i]
+        if lag != floor(lag):
+            raise Error("TypeError: lags must be an integer or a list of integers")
+        if not (lag >= 1.0 and lag < 16777216.0):
+            raise Error("ValueError: the lags of GARCH's mean are at least 1")
+    if w[unsafe_offset=14] != 2.0:
+        return
+    if mean != _GARCH_MEAN_HAR and mean != _GARCH_MEAN_HARX:
+        raise Error("ValueError: lags must be an integer of at least 0 or a list of integers of at least 1; the "
+            + "first and last lags of windows, two rows, are for mean 'har' or 'harx'")
+    if w[unsafe_offset=_GARCH_WORDS + count] != 2.0:
+        raise Error("ValueError: a table of lags has two rows, the first and the last lag of each window")
+    var windows = count // 2
+    var points = List[Int]()
+    var group = List[Int]()
+    for j in range(windows):  # small-loop(the lag windows)
+        var first = Int(w[unsafe_offset=_GARCH_WORDS + j])
+        var last = Int(w[unsafe_offset=_GARCH_WORDS + windows + j])
+        if last < first:
+            raise Error("ValueError: a window's last lag is at least its first")
+        var ends: List[Int] = [first - 1, last]
+        var at: List[Int] = [-1, -1]
+        for e in range(2):  # small-loop(a window's two ends)
+            for k in range(len(points)):  # small-loop(the ends seen)
+                if points[k] == ends[e]:
+                    at[e] = k
+            if at[e] < 0:
+                at[e] = len(points)
+                points.append(ends[e])
+                group.append(len(group))
+        var kept = group[at[0]]
+        var joined = group[at[1]]
+        if kept == joined:
+            raise Error("ValueError: lags contains redundant entries")
+        for k in range(len(group)):  # small-loop(the ends seen)
+            if group[k] == joined:
+                group[k] = kept
+
+
+def _garch_table_windows(w: List[Float64], mut made: GarchMeanRun):
+    """The windows of a two-row table of lags, ascending by their first lag, then their last."""
+    var windows = Int(w[9]) // 2
+    for j in range(windows):  # small-loop(the lag windows)
+        var lo = Int(w[_GARCH_WORDS + j]) - 1
+        var hi = Int(w[_GARCH_WORDS + windows + j])
+        var at = len(made.lo)
+        while at > 0 and (made.lo[at - 1] > lo or (made.lo[at - 1] == lo and made.hi[at - 1] > hi)):
+            at -= 1
+        made.lo.insert(at, lo)
+        made.hi.insert(at, hi)
 
 
 def _garch_mean(w: List[Float64], n: Int) raises -> GarchMeanRun:
@@ -582,10 +643,17 @@ def _garch_mean(w: List[Float64], n: Int) raises -> GarchMeanRun:
     made.power = Float32(w[6])
     var kind = Int(w[4])
     var averaged = kind == _GARCH_MEAN_HAR or kind == _GARCH_MEAN_HARX
-    var count = _garch_lag_count(w)
+    var listed = w[8] == 1.0
+    var count = Int(w[9]) if listed else (Int(w[10]) if w[8] == 2.0 else 0)
+    if not listed and count >= n:
+        raise Error("ValueError: lags must be smaller than the number of observations (" + String(n) + "), got "
+            + String(count))
+    if listed and w[14] == 2.0:
+        _garch_table_windows(w, made)
+        count = 0
     var lags = List[Int]()
     for i in range(count):  # small-loop(the lags)
-        var lag = Int(w[_GARCH_WORDS + i]) if w[8] == 1.0 else i + 1
+        var lag = Int(w[_GARCH_WORDS + i]) if listed else i + 1
         var at = len(lags)
         while at > 0 and lags[at - 1] >= lag:
             at -= 1
@@ -611,7 +679,8 @@ def _garch_mean(w: List[Float64], n: Int) raises -> GarchMeanRun:
         if rows != n:
             raise Error("ValueError: x must be nobs by n, where nobs is the same as the number of elements in y; got "
                 + String(rows) + " rows for " + String(n) + " observations")
-        made.x = member_words_take_f32(Int(w.unsafe_ptr()), _GARCH_WORDS + (count if w[8] == 1.0 else 0), n * made.kx)
+        var tail = Int(w[9]) + Int(w[14]) if listed else 0  # the lags and their extents
+        made.x = member_words_take_f32(Int(w.unsafe_ptr()), _GARCH_WORDS + tail, n * made.kx)
         if not host_all_finite_f32(_F32P(unsafe_from_address=_at(made.x)), n * made.kx):
             raise Error("ValueError: GARCH: x holds a non-finite value")
     made.general = made.hold > 0 or made.regressors() > 0 or made.power != Float32(2.0)
@@ -638,7 +707,7 @@ def _garch_steps_x(call: _CallP, at: Int, steps: Int, kx: Int, method: String) r
         raise Error("ValueError: GARCH." + method + ": x must hold " + String(steps) + " rows of " + String(kx)
             + " regressors, got " + String(rows) + " x " + String(cols))
     if _options(call) < at + 3 + member_words_f32_slots(rows * cols):
-        raise Error("member ABI: x's option words end before its data")
+        raise Error("mojolearn: internal error (please report it): x's option words end before its data")
     var values = member_words_take_f32(call[].params, at + 3, rows * cols)
     if not host_all_finite_f32(_F32P(unsafe_from_address=_at(values)), rows * cols):
         raise Error("ValueError: GARCH." + method + ": x holds a non-finite value")
@@ -662,6 +731,12 @@ def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: 
             + String(mean.hold) + ", which lags or hold_back leaves out")
     if h > 1 and mean.power != Float32(2.0):
         raise Error(_GARCH_NO_ANALYTIC)
+    var searched = 1 + p + o + q + (1 if w[4] != 0.0 else 0) + mean.regressors() + garch_dist_shapes(dist)
+    if searched > GARCH_NP_GENERAL:
+        raise Error("ValueError: GARCH.fit estimates at most " + String(GARCH_NP_GENERAL) + " parameters; the mean, the "
+            + "volatility and the distribution have " + String(searched))
+    if searched > GARCH_NP_PLAIN:
+        mean.general = True  # the plain form's rows hold fewer
     # mu, the mean's other coefficients, omega, alpha[p], gamma[o], beta[q], the density's shapes (arch's order)
     var params = List[Float32](length=batch * forecast_run_garch_width(p, o, q, dist, mean.regressors()), fill=0.0)
     var info = List[Float32](length=batch * 4, fill=0.0)
@@ -681,7 +756,6 @@ def _garch_run(slot: _SlotP, call: _CallP, y: Int, batch: Int, n: Int, horizon: 
                          _I64P(unsafe_from_address=Int(iterations.unsafe_ptr())), batch, 4, 1)
     slot[].fitted = False
     slot[].b1 = params^
-    slot[].b2 = info^
     slot[].b3 = sigma^
     slot[].b4 = forecast^
     slot[].b5 = loglik^
@@ -716,8 +790,17 @@ def _garch_fit(slot: _SlotP, call: _CallP) raises:
     # the series Python keeps as `_y` (read again by a longer forecast): the state's copy, kept once the run returned
     var count = batch * n
     var kept = List[Float32](length=count, fill=0.0)
-    _copy(call[].y.data, Int(kept.unsafe_ptr()), count)
-    _garch_run(slot, call, Int(kept.unsafe_ptr()), batch, n, horizon)
+    var scales = List[Float32](length=batch, fill=Float32(1.0))
+    if slot[].words[15] != 0.0:
+        # arch's rescale=True: the model is estimated on, and answers for, the scaled series
+        var mean = _garch_mean(slot[].words, n)
+        forecast_run_garch_scale(call[].route.entry, call[].y.data, _at(mean.x), _at(scales), _at(kept), batch, n,
+                                 slot[].words[4] != 0.0, mean)
+        _ = len(mean.x)  # read through its address above
+    else:
+        _copy(call[].y.data, _at(kept), count)
+    _garch_run(slot, call, _at(kept), batch, n, horizon)
+    slot[].b2 = scales^
     slot[].series = kept^
 
 
@@ -1639,6 +1722,8 @@ def _attribute_name(kind: Int, block: Int) -> String:
             return "loglikelihood_"
         if k == 4:
             return "n_iter_"
+        if k == 6:
+            return "scale_"
         if block == FX_BLOCK_GARCH_RESID:
             return "resid_"
         if block == FX_BLOCK_GARCH_STD_RESID:
@@ -1789,14 +1874,16 @@ def _export(slot: _SlotP, call: _CallP) raises:
     else:
         var k = block - MEMBER_BLOCK_FAMILY
         if _croston(kind):
-            call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), b, 1)
+            call[].dst = _a_series(slot[].b1)
         elif kind == FX_KIND_GARCH:
             if k == 1:
                 call[].dst = MemberMatrix(Int(slot[].b1.unsafe_ptr()), b, len(slot[].b1) // b if b > 0 else 0)
             elif k == 2:
                 call[].dst = MemberMatrix(Int(slot[].b3.unsafe_ptr()), b, n)
             elif k == 3:
-                call[].dst = MemberMatrix(Int(slot[].b5.unsafe_ptr()), b, 1)
+                call[].dst = _a_series(slot[].b5)
+            elif k == 6:
+                call[].dst = _a_series(slot[].b2)
             else:
                 call[].dst = MemberMatrix(Int(slot[].i64.unsafe_ptr()), b, 1, MEMBER_I64)
         elif kind == FX_KIND_VAR:
@@ -1847,7 +1934,7 @@ def _walk_count(kind: Int) -> Int:
     if _croston(kind):
         return 4  # scalars, no series, mean_, the conformity scores (empty without prediction_intervals)
     if kind == FX_KIND_GARCH:
-        return 7  # scalars, y, params_, conditional_volatility_, the stored forecast, loglikelihood_, n_iter_
+        return 8  # scalars, y, params_, scale_, conditional_volatility_, the stored forecast, loglikelihood_, n_iter_
     if kind == FX_KIND_VAR:
         return 8  # scalars, endog, params, sigma_u, resid, intercept, coefs, fittedvalues
     if kind == FX_KIND_STL:
@@ -1869,8 +1956,7 @@ def _walk_at(kind: Int, index: Int) raises -> Int:
     if kind == FX_KIND_HW:
         return FX_BLOCK_HW_COMPS + index - 2
     if kind == FX_KIND_GARCH:
-        # b1, then b3 to b5 (b2, the kernel's info rows, is read by no call), then the iteration counts
-        return _BLOCK_RESULT if index == 2 else (_BLOCK_RESULT_I64 if index == 6 else _BLOCK_RESULT + index - 1)
+        return _BLOCK_RESULT_I64 if index == 7 else _BLOCK_RESULT + index - 2  # b1 to b5, then the iteration counts
     return _BLOCK_RESULT + index - 2
 
 
@@ -1931,7 +2017,7 @@ def _result_restore(slot: _SlotP, batch: Int, n: Int) raises:
         var params = forecast_run_garch_width(Int(w[1]), Int(w[2]), Int(w[3]), Int(w[5]), _garch_mean(w, n).regressors())
         width = len(slot[].b4) // batch
         whole = (s[3] == w[1] and s[4] == w[2] and s[5] == w[3] and s[6] == w[5]
-                 and len(slot[].b1) == batch * params and len(slot[].b3) == batch * n
+                 and len(slot[].b1) == batch * params and len(slot[].b2) == batch and len(slot[].b3) == batch * n
                  and width >= 1 and len(slot[].b4) == batch * width and len(slot[].b5) == batch
                  and len(slot[].i64) == batch)
     elif whole and kind == FX_KIND_VAR:
@@ -2136,15 +2222,13 @@ def _new_garch(w: _F64P) raises:
     var mean = Int(w[unsafe_offset=4])
     var form = w[unsafe_offset=8]
     var lags = Int(w[unsafe_offset=9]) if form == 1.0 else (Int(w[unsafe_offset=10]) if form == 2.0 else 0)
-    if form == 1.0:
-        for i in range(lags):  # small-loop(the lags)
-            if w[unsafe_offset=_GARCH_WORDS + i] < 1.0:
-                raise Error("ValueError: the lags of GARCH's mean are at least 1")
     if lags < 0 or w[unsafe_offset=7] < -1.0:
         raise Error("ValueError: GARCH: lags and hold_back are at least 0")
     # a setting the mean does not read is refused, where arch drops it without a word
     if lags > 0 and mean < _GARCH_MEAN_AR:
         raise Error("ValueError: GARCH: lags needs mean 'ar', 'arx', 'har' or 'harx'")
+    if form == 1.0:
+        _garch_check_lags(w, mean)
     if (w[unsafe_offset=11] != 0.0 and mean != _GARCH_MEAN_LS and mean != _GARCH_MEAN_ARX
             and mean != _GARCH_MEAN_HARX):
         raise Error("ValueError: GARCH: x needs mean 'ls', 'arx' or 'harx'")
@@ -2212,7 +2296,7 @@ def _new(call: _CallP) raises:
             raise Error("ValueError: {estimator}: prediction_intervals is (n_windows, h), two whole numbers")
     elif kind == FX_KIND_GARCH and call[].param_count >= count:
         if w[unsafe_offset=8] == 1.0:
-            count += Int(w[unsafe_offset=9])
+            count += Int(w[unsafe_offset=9]) + Int(w[unsafe_offset=14])
         if w[unsafe_offset=11] != 0.0:
             count += member_words_f32_slots(Int(w[unsafe_offset=12]) * Int(w[unsafe_offset=13]))
     elif kind == FX_KIND_VAR and call[].param_count >= count and w[unsafe_offset=1] != 0.0:

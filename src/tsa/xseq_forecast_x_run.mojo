@@ -15,7 +15,7 @@ from std.memory import bitcast
 from core.entry_table import EntryRef
 from core.xseq_entry_table import (
     XS_CROSTON, XS_CROSTON_CONFORMAL, XS_CROSTON_FITTED, XS_CROSTON_FORECAST, XS_CROSTON_SCORES, XS_GARCH,
-    XS_GARCH_MEAN, XS_GARCH_SIMULATE,
+    XS_GARCH_MEAN, XS_GARCH_SCALE, XS_GARCH_SIMULATE,
 )
 from sequence.xseq_door_run import xseq_run_glue
 from sequence.garch_words import GARCH_DIST_NORMAL, garch_dist_shapes
@@ -230,6 +230,15 @@ def forecast_run_garch(entry: EntryRef, y: Int, params: Int, info: Int, sigma: I
         mean.append(given)
         addresses.append(x)
     _ = xseq_run_glue(entry, XS_GARCH, addresses, given, List[Float64]())
+
+
+def forecast_run_garch_scale(entry: EntryRef, y: Int, x: Int, scales: Int, scaled: Int, batch: Int, n: Int,
+                             constant: Bool, mean: GarchMeanRun) raises:
+    """Each series' scale and the scaled series (`XS_GARCH_SCALE`): arch's `rescale=True`."""
+    var addresses: List[Int] = [y, x, scales, scaled]
+    var words: List[Int] = [batch, n, 1 if constant else 0, mean.hold, len(mean.lo), mean.kx]
+    mean.windows(words)
+    _ = xseq_run_glue(entry, XS_GARCH_SCALE, addresses, words, List[Float64]())
 
 
 def forecast_run_garch_mean(entry: EntryRef, y: Int, params: Int, variances: Int, future: Int, mean_out: Int,

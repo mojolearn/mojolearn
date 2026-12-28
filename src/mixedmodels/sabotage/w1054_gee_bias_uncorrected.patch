@@ -1,10 +1,10 @@
 diff --git a/mixedmodels/gee_general_words.mojo b/mixedmodels/gee_general_words.mojo
 --- a/mixedmodels/gee_general_words.mojo
 +++ b/mixedmodels/gee_general_words.mojo
-@@ -259,5 +259,5 @@
+@@ -296,5 +296,5 @@
      var u = at + p * p
      for k in range(p * p):  # small-loop(B - B_g)
 -        group[unsafe_offset=at + k] = dsub(total[unsafe_offset=k], group[unsafe_offset=at + k])
 +        group[unsafe_offset=at + k] = total[unsafe_offset=k]  # SABOTAGE w1054-gee-bias-uncorrected: B in place of B - B_g
-     if mmw_chol(group, at, p):
-         mmw_lsolve(group, at, p, group, u)
+     var work = p * p + p * r + leaf * p
+     if r < p:

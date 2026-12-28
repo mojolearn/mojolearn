@@ -340,6 +340,12 @@
      "construct": [{"param": "lags", "kind": "int", "value": 2}],
      "refusal": {"text": "ValueError: GARCH: lags needs mean 'ar', 'arx', 'har' or 'harx'"}},
 
+    {"name": "garch_windows_redundant",
+     "fixture": "GARCH(mean='har', lags=[[1, 3, 1], [2, 5, 5]]) refused in arch's words: the third window is the first two",
+     "estimator": "GARCH",
+     "construct": [{"param": "mean", "kind": "str", "value": "har"}, {"param": "lags", "kind": "array", "cols": 3, "value": [[1.0, 3.0, 1.0], [2.0, 5.0, 5.0]]}],
+     "refusal": {"text": "ValueError: lags contains redundant entries"}},
+
     {"name": "p3fcstx_garch_t_case_laplace",
      "fixture": "capi/tests/smoke_p3fcstx.h:389-391 fx_garch_t_case: GARCH(dist='laplace') refused at construction in arch's words",
      "estimator": "GARCH",
@@ -629,7 +635,7 @@
      "fixture": "capi/tests/smoke_p3gbdt.h:185-186 p3gbdt_rules R22 (:1989)",
      "estimator": "GradientBoosting",
      "construct": [{"param": "score_function", "kind": "str", "value": "SolarL2"}],
-     "refusal": {"text": "NotImplementedError: mojolearn: score_function='SolarL2' is not honored here -- the greedy searcher this implementation runs has no SolarL2 arm and falls through to Cosine, so the fit would silently be a Cosine fit. It is scored only by the pointwise searcher (use_pointwise_searcher=True). Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."}},
+     "refusal": {"text": "NotImplementedError: mojolearn: score_function='SolarL2' is not served; the served score functions are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."}},
 
     {"name": "p3gbdt_rules_r23_min_child_hessian",
      "fixture": "capi/tests/smoke_p3gbdt.h:187-188 p3gbdt_rules R23 (:2000)",

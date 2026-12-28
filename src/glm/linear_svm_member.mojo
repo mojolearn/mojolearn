@@ -69,7 +69,9 @@ from glm.logistic_native_api import QnFitRequest, QnQueryRequest, QN_NATIVE_DECI
 from glm.qn_single_fit import QnSingleFitPlan
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_view, member_fold_store_ready
-from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_abi import (
     MEMBER_GIL_FREE,
@@ -631,8 +633,10 @@ def _fold_bits(call: _CallP) -> Int:
     (glm/estimator.mojo `fold_x_fill`); `_fold_op`. Every kind."""
     if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
         # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X at FIT, PREDICT, DECISION and
-        # SCORE (`_rest`: core/member_device_io.mojo `member_handoff_enter`)
-        return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+        # SCORE (`_rest`: core/member_device_io.mojo `member_handoff_enter`), and leave LinearSVR's predictions and
+        # LinearSVC's decisions in a hand-off dst (lane w1041)
+        return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
+                | MEMBER_DEVICE_DST_PREDICT)
     return 0
 
 
@@ -790,7 +794,18 @@ def linear_svm_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of LinearSVC / LinearSVR (schema `MEMBER_ABI`)."""
     try:
-        var word = _linear_svm_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var given = member_call_at(address)
+        var left = MemberHandedDst(given, operation)
+        var word = 0
+        try:
+            if left.given:
+                var held = _STORE.state(given[].state)
+                left.refuse(_name(held), operation == MEMBER_OP_PREDICT and _kind(held) != LINEAR_SVM_MEMBER_SVR)
+                left.open_slot(given)
+            word = _linear_svm_member(operation, address)
+        finally:
+            left.close(given)
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

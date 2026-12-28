@@ -37,7 +37,8 @@ FIT option words (MEMBER_FIT_OPTIONS, the fit's keywords; absent: the defaults b
            [9] the scale's rule (gee_general_words.mojo GEE_SCALE_*)  [10] the scale given  [11] params_niter (1)
            [12] first_dep_update (0); start_params from word 13
   MixedLM  [0] reml (1)  [1] maxiter (1000)  [2] xatol (1e-6)  [3] fatol (1e-8)  [4..6] start_params given / count /
-           columns  [7..9] free  [10..12] fe_pen  [13] cov_pen (0); start_params, fe_pen and free from word 14
+           columns  [7..9] free  [10..12] fe_pen  [13] cov_pen (0)  [14] method (0 None)  [15] do_cg (1); start_params,
+           fe_pen and free from word 16
   MixedGLM [0] maxiter (1000)  [1] xatol (1e-6)  [2] fatol (1e-8)
 PREDICT queries (MEMBER_FAMILY_QUERY, X-less; option words from the call's keywords; outputs are RESULT blocks):
   4 score_test (GEE with a constraint; no keyword)                         -> FAMILY+16, +17, +18, each 1 x 1
@@ -136,7 +137,7 @@ from mixedmodels.lmm_general import (
     LG_COV, LG_COV_RE, LG_VCOMP, LG_RE, LG_FITTED, LG_RESID, LG_THETA, LG_SCALARS, LG_COUNTS, LI_LEN, LI_N, LI_P,
     LI_Q0, LI_Q, LI_COMPS, LI_GROUPS, LI_REML, LI_MAXITER, LI_METHOD,
 )
-from mixedmodels.descent import LMM_METHOD_NM
+from mixedmodels.descent import LMM_METHOD_BFGS, LMM_METHOD_NM
 
 # ---- the NEW words (module note)
 comptime MM_W_KIND = 0
@@ -194,7 +195,8 @@ comptime _LMM_FREE = 7
 comptime _LMM_FE_PEN = 10
 comptime _LMM_COV_PEN = 13
 comptime _LMM_METHOD = 14      # mixedmodels/descent.mojo LMM_METHOD_*
-comptime _LMM_OPTIONS = 15
+comptime _LMM_DO_CG = 15  # 0: no search, the results at the start
+comptime _LMM_OPTIONS = 16
 comptime _GLMM_MAXITER = 0
 comptime _GLMM_XATOL = 1
 comptime _GLMM_FATOL = 2
@@ -250,7 +252,8 @@ comptime MM_B_MODEL = 23
 #: MixedLM: params, bse, tvalues, pvalues and cov_params over the packed parameters (`_packed`), in the order of
 #: MM_B_PARAMS .. MM_B_COV, which hold the fixed effects' (fe_params, bse_fe)
 comptime MM_B_PACKED = 24
-comptime MM_BLOCKS = 29
+comptime MM_B_BSE_RE = 29  # MixedLM: the variance parameters' standard errors in cov_re's own units
+comptime MM_BLOCKS = 30
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -647,6 +650,10 @@ def _packed(slot: _SlotPtr, var fe: List[Float64], var cov: List[Float64], p: In
     for i in range(p):  # small-loop(coefficients)
         for j in range(p):  # small-loop(coefficients)
             fixed[i * p + j] = cov[i * w + j]
+    var errors = List[Float64](capacity=w - p)  # statsmodels' bse_re: the roots of scale times their variances
+    for k in range(p, w):  # small-loop(the variance parameters)
+        errors.append(sqrtd(scale * cov[k * w + k]))
+    _set(slot, MM_B_BSE_RE, errors^, 1, w - p)
     _coefs(slot, fe^, fixed^, p)
     _coefs(slot, packed^, cov^, w, MM_B_PACKED)
 
@@ -725,9 +732,9 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     # (the bias-reduced covariance is one pass more of that fit)
     var reduced = cov_type == MM_COV_BIAS_REDUCED
     var general = wa.given or ca.given or cov == MMW_COV_NESTED or scale_mode != GEE_SCALE_DEFAULT or reduced
-    if reduced and (wa.given or ca.given):
-        # Mancl and DeRouen's estimator is of the unweighted, unconstrained equations
-        raise Error("ValueError: GEE: cov_type='bias_reduced' takes neither weights nor a constraint; use 'robust'")
+    if reduced and wa.given:
+        # (statsmodels' _bc_covmat multiplies a group's p scores by its rows' weights, two lengths that do not match)
+        raise Error("ValueError: GEE: cov_type='bias_reduced' is not defined with weights; use 'robust'")
     if wa.given:
         _vec(w, wa, who, "weights")
         if wa.rows != n:
@@ -1208,6 +1215,9 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
         maxiter = Int(_option(call, _LMM_MAXITER, -1.0))
         if maxiter < 0:  # None: statsmodels' 100 for a gradient method; the simplex takes more, shorter steps
             maxiter = 1000 if method == LMM_METHOD_NM else 100
+        if _option(call, _LMM_DO_CG, 1.0) == 0.0:
+            method = LMM_METHOD_BFGS
+            maxiter = 0
         xatol = _option(call, _LMM_XATOL, 1e-06)
         fatol = _option(call, _LMM_FATOL, 1e-08)
         var dof = n - p if reml else n
@@ -1527,6 +1537,7 @@ def _walk(kind: Int) -> List[Int]:
             common.append(MM_B_VCOMP)
             for k in range(5):  # small-loop(the packed parameters' table)
                 common.append(MM_B_PACKED + k)
+            common.append(MM_B_BSE_RE)
     return common^
 
 

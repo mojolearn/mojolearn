@@ -47,7 +47,7 @@ from core.fold32 import FOLD_L, tree32
 from sequence.garch import GARCH_CHUNKS, GARCH_COOP_IDN, GARCH_FOLD32, _backcast, _garch_step_of, _garch_step_reg, _grid, _pers, _var_bounds, garch_recursion, garch_sigma2
 # lane new-finance (2026-12-06): the innovation density (sequence/garch.mojo `GarchDist`, `garch_term`: the one
 # per-observation term of the host column and this team), arch's starts and bounds; and the general form's bodies
-from sequence.garch import GarchDist, garch_term, garch_shape_start, garch_vol_ok, garch_snap_words, garch_nm_words
+from sequence.garch import GarchDist, garch_asym_weight, garch_term, garch_shape_start, garch_vol_ok, garch_snap_words, garch_nm_words
 from sequence.garch import (
     GarchGen, garch_fit_resid, garch_from_variance, garch_general_words, garch_gram_entry, garch_level, garch_mean_start,
     garch_regressor, garch_resid, garch_residual_at, garch_shock, garch_to_variance, garch_volatility_row,
@@ -680,6 +680,7 @@ def garch_team[D: Int, G: Bool](slot: Int, team: SeqTeam, a: Args):
                 var rr = nm_scr
                 var ar = rr.unsafe_offset(m + h)
                 var sg = ar.unsafe_offset(m + h)
+                var below = garch_asym_weight[D](x.unsafe_offset(off + k), o, h)
                 for j in range(m):
                     var i = n - m + j
                     if i >= 0:
@@ -690,7 +691,7 @@ def garch_team[D: Int, G: Bool](slot: Int, team: SeqTeam, a: Args):
                         st(sg, j, ld(s2, i))
                     else:
                         st(rr, j, obj.backcast)
-                        st(ar, j, mul(Float32(0.5), obj.backcast))
+                        st(ar, j, mul(below, obj.backcast))
                         st(sg, j, obj.backcast)
                 for hh in range(h):
                     var v = ld(par, 0)
@@ -704,7 +705,7 @@ def garch_team[D: Int, G: Bool](slot: Int, team: SeqTeam, a: Args):
                     if not (v <= Float32(3.0e38)):
                         v = Float32(3.0e38)
                     st(rr, hh + m, v)
-                    st(ar, hh + m, mul(Float32(0.5), v))
+                    st(ar, hh + m, mul(below, v))
                     st(sg, hh + m, v)
                     st(a.p4, b * h + hh, garch_to_variance[G](v, ge))
             phase = GT_DONE

@@ -1,0 +1,12 @@
+diff --git a/naive_bayes/naive_bayes_member.mojo b/naive_bayes/naive_bayes_member.mojo
+--- a/naive_bayes/naive_bayes_member.mojo
++++ b/naive_bayes/naive_bayes_member.mojo
+@@ -445,7 +445,7 @@
+         # (lane w833) DEVICE_X_PREDICT: the scoring program reads a hand-off slot as it reads a resident input
+         # (x_prep/prep_classify_run.mojo; `MemberHanded` in the ABI entry)
+         # DEVICE_DST_PREDICT (lane w1041): and keeps its answer in one (`_score_dense`)
+-        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
++        mask |= MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT  # SABOTAGE w1041-naive-bayes-outputs-home
+     if _route_gathers(flags):
+         mask |= MEMBER_CAN_ROW_INDEX
+     return mask

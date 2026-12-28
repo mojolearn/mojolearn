@@ -101,6 +101,13 @@ from gbdt.gbdt_auto_rate_table import gbdt_auto_rate_row
 from gbdt.host_archive_gbdt import host_archive_gbdt_text
 from core.seed_u64 import seed_word_of
 
+# the four scikit-learn classes' own words: their count, their indices and the forms they hold
+from gbdt.gbdt_sk_words import (
+    GBDT_SK_WORDS, GBDT_SK_GB as _SK_GB, GBDT_SK_HGB as _SK_HGB, GBDT_SK_MF_ALL as _SK_MF_ALL,
+    GBDT_SK_MF_COUNT as _SK_MF_COUNT, GBDT_SK_MF_FRACTION as _SK_MF_FRACTION, GBDT_SK_MF_SQRT as _SK_MF_SQRT,
+    GBDT_SK_MF_LOG2 as _SK_MF_LOG2, GBDT_SK_INTER_PAIRWISE, GBDT_SK_INTER_SINGLE,
+)
+
 # ---- the member kinds, `_same` and S4 (the other libraries' parameter names): core/gbdt_names.mojo (lane
 # split-seams-a; moved unchanged, model-free)
 from core.gbdt_names import (
@@ -187,8 +194,6 @@ comptime _ORDERED_MAX_ROWS = 50000
 comptime _ORDERED_MIN_ITERATIONS = 500
 #: `_LEAF_ESTIMATION_NAMES["Newton"]`
 comptime _NEWTON_CODE = 1
-#: `_UNSUPPORTED_SCORE_FUNCTIONS`' reasons (T17), the two shapes of text
-comptime _SCORE_FALLS_THROUGH = " arm and falls through to Cosine, so the fit would silently be a Cosine fit"
 
 
 # ---------------------------------------------------------------- values, as Python reads them
@@ -406,6 +411,13 @@ def _losses() -> List[String]:
     return t^
 
 
+def _sk_only_loss(loss: SchemaValue) -> Bool:
+    """(lane w1049) The learner's losses only the scikit-learn classes reach: HistGradientBoostingRegressor's gamma
+    deviance and GradientBoostingClassifier's exponential loss (gbdt/targets/pointwise_bodies.mojo). GradientBoosting's
+    own `loss` list, CatBoost's, does not hold them (`_losses`)."""
+    return _is(loss, "Gamma") or _is(loss, "Exponential")
+
+
 def _multi_output_losses() -> List[String]:
     var t: List[String] = ["MultiClass", "MultiClassOneVsAll"]
     return t^
@@ -497,13 +509,11 @@ def _grow_code(v: SchemaValue) -> Int:
 
 def _unsupported_score(v: SchemaValue) -> String:
     """`_UNSUPPORTED_SCORE_FUNCTIONS.get(v)`: the reason, "" for a score it does not list."""
-    if _is(v, "SolarL2"):
-        return ("the greedy searcher this implementation runs has no SolarL2" + _SCORE_FALLS_THROUGH
-            + ". It is scored only by the pointwise searcher (use_pointwise_searcher=True)")
-    if _is(v, "LOOL2"):
-        return "the greedy searcher this implementation runs has no LOOL2" + _SCORE_FALLS_THROUGH
-    if _is(v, "SatL2"):
-        return "the greedy searcher this implementation runs has no SatL2" + _SCORE_FALLS_THROUGH
+    # (lane w1049) one plain sentence for the three, naming the served words: CatBoost's documentation gives the score
+    # functions Cosine, L2, NewtonCosine and NewtonL2 and no definition of these three (its CPU dispatch refuses every
+    # one but Cosine and L2). (The text said the searcher "falls through to Cosine".)
+    if _is(v, "SolarL2") or _is(v, "LOOL2") or _is(v, "SatL2"):
+        return String("not served")
     return String("")
 
 
@@ -620,20 +630,8 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
 # node's own rows), or GradientBoostingClassifier's default, one symmetric tree with a value per class
 # (gbdt/gbdt_member.mojo `_sk_fit_config`).
 
-#: The words the four append to their NEW words before the feature-list tail (gbdt/gbdt_member.mojo `_SK_WORDS`):
-#: [max_features form, its number, n_iter_no_change (0: no early stopping), validation_fraction (a fraction in
-#: (0, 1); -k: k rows; 0: None, the training rows), early stopping (0 off, 1 on, 2 'auto': on above 10000 rows),
-#: the family (1 GradientBoosting*, 2 HistGradientBoosting*), min_samples_leaf, min_weight_fraction_leaf,
-#: min_impurity_decrease (lane w706), ccp_alpha, warm_start (0 or 1; lane w707)].
-#: The max_features form: 0 None (every feature), 1 an int count, 2 a float fraction, 3 'sqrt', 4 'log2'.
-comptime GBDT_SK_WORDS = 11
-comptime _SK_MF_ALL = 0
-comptime _SK_MF_COUNT = 1
-comptime _SK_MF_FRACTION = 2
-comptime _SK_MF_SQRT = 3
-comptime _SK_MF_LOG2 = 4
-comptime _SK_GB = 1
-comptime _SK_HGB = 2
+# The words the four append to their NEW words before the feature-list tail, and the forms two of them hold:
+# gbdt/gbdt_sk_words.mojo (imported at the top), written by `_sk_words` below in that order.
 #: max_depth=None: the deepest tree a Depthwise or Lossguide fit grows (gbdt/options/catboost_options.mojo
 #: MAX_FULL_TREE_DEPTH).
 comptime _SK_DEPTH_NONE = 16
@@ -642,8 +640,18 @@ comptime _SK_LEAVES_NONE = 65536
 #: The GradientBoosting pair's borders a feature: the most the kernels' one-byte compressed index holds
 #: (catboost_options MAX_BORDER_COUNT).
 comptime _SK_BORDERS = 255
-#: n_iter_no_change's largest value: the detector keeps that many losses (its ring), once per fit.
-comptime _SK_MAX_WAIT = 1000000
+
+
+def _sk_stop_wait(wait: Int, stages: Float64) -> Int:
+    """(lane w1049) The count of losses the stopping rule keeps for n_iter_no_change = `wait` in a fit of `stages`
+    stages (n_estimators, max_iter; a warm fit's total): `wait` itself up to one more than the stages. Both rules
+    (gbdt/overfitting_detector/overfitting_detector.mojo OD_SK_GB, OD_SK_HGB) stop only once more than `wait` losses
+    exist, the HistGradientBoosting one counting the baseline's too, so a rule of stages + 1 losses never stops, as
+    any larger one never does: the detector's memory is bounded by the fit's own length and the parameter by nothing.
+    (It was refused above 1000000.)"""
+    var most = 2147483647.0
+    var bound = Int(stages if stages < most else most) + 1
+    return max(min(wait, bound), 1)
 
 
 def _sk_family(e: SchemaEstimator) -> Int:
@@ -668,6 +676,12 @@ def _sk_count(v: SchemaValue) -> Bool:
         return True
     return (v.kind == SCHEMA_VALUE_FLOAT and isfinite(v.number) and v.number >= 1.0 and v.number < 9.2e18
             and v.number == Float64(Int(v.number)))
+
+
+def _sk_split_fraction(v: SchemaValue) -> Bool:
+    """Whether min_samples_split is given as a fraction of the rows: any float in (0, 1], 1.0 (every row) included, as
+    scikit-learn reads a float (audit w1049a: 1.0 was read as the count 1 and refused)."""
+    return v.kind == SCHEMA_VALUE_FLOAT and v.number > 0.0 and v.number <= 1.0
 
 
 def _sk_max_features(v: SchemaValue, mut value: Float64) -> Int:
@@ -705,6 +719,8 @@ def _sk_od(e: SchemaEstimator, family: Int, classifier: Bool, loss: SchemaValue)
     (gbdt/gbdt_member.mojo `_sk_fit_config`)."""
     var absolute = not classifier and _is(loss, "absolute_error")  # the learner's MAE curve is half the absolute error
     if family == _SK_GB:
+        if classifier and _is(loss, "exponential"):
+            return String("sklearn_gb")  # (lane w1049) scikit-learn's factor is 1 for the exponential loss
         if classifier or absolute:
             return String("sklearn_gb_x2")  # a classifier: 2 * HalfBinomialLoss, the deviance, the Logloss doubled
         return String("sklearn_gb")  # the squared error too: 2 * HalfSquaredError is the learner's mean squared error
@@ -722,47 +738,51 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
     var family = _sk_family(e)
     var classifier = e.kind == GBDT_KIND_CLASSIFIER or e.kind == GBDT_KIND_HIST_CLASSIFIER
     var loss = _host_value(e, finals, "loss")
+    # (lane w1049) the two limits of the trees themselves, in the words of the class the caller constructed (they were
+    # the learner's: "max_depth must be in 0..16 (CatBoost's maximum tree depth)", "Maximum leaves count for Lossguide
+    # grow policy is 65536"): scikit-learn has no such limits, so these are this library's refusals, by name
+    var depth = _host_value(e, finals, "max_depth")
+    if not _is_none(depth) and _sk_count(depth) and depth.number > Float64(_SK_DEPTH_NONE):
+        raise Error("NotImplementedError: max_depth=" + _repr(depth) + " is not implemented: a tree of " + e.name
+            + " has at most " + String(_SK_DEPTH_NONE) + " levels here. Give max_depth of at most "
+            + String(_SK_DEPTH_NONE) + "; max_depth=None grows to that depth.")
+    var leaf_nodes = _host_value(e, finals, "max_leaf_nodes")
+    if not _is_none(leaf_nodes) and _sk_count(leaf_nodes) and leaf_nodes.number > Float64(_SK_LEAVES_NONE):
+        raise Error("NotImplementedError: max_leaf_nodes=" + _repr(leaf_nodes) + " is not implemented: a tree of "
+            + e.name + " has at most " + String(_SK_LEAVES_NONE) + " leaves here. Give max_leaf_nodes of at most "
+            + String(_SK_LEAVES_NONE) + "; max_leaf_nodes=None allows that many.")
     if classifier:
-        if family == _SK_GB and _is(loss, "exponential"):
-            raise Error("NotImplementedError: loss='exponential' is not implemented: the boosting kernels have no "
-                + "exponential loss. Use loss='log_loss', or AdaBoostClassifier for AdaBoost's reweighting.")
-        if not _is(loss, "log_loss"):
+        # (lane w1049) GradientBoostingClassifier's 'exponential' is served (`_sk_learner`); more than two classes are
+        # refused at the fit in scikit-learn's words (gbdt/gbdt_member.mojo `_sk_fit_config`)
+        if not (_is(loss, "log_loss") or (family == _SK_GB and _is(loss, "exponential"))):
             raise Error(_sk_text(e, "loss", String("a str among {'exponential', 'log_loss'}") if family == _SK_GB
                 else String("a str among {'log_loss'}"), loss))
     elif family == _SK_GB:
-        if _is(loss, "huber"):
-            raise Error("NotImplementedError: loss='huber' is not implemented: scikit-learn re-estimates its threshold "
-                + "every stage as the alpha-quantile of the absolute residuals, which the boosting kernels do not do. "
-                + "GradientBoosting(loss='Huber', loss_delta=...) takes a fixed threshold.")
-        if not (_is(loss, "squared_error") or _is(loss, "absolute_error") or _is(loss, "quantile")):
+        # (lane w1049) 'huber' is served: its threshold re-estimated every stage (`_sk_learner`, `_sk_words`)
+        if not (_is(loss, "squared_error") or _is(loss, "absolute_error") or _is(loss, "quantile")
+                or _is(loss, "huber")):
             raise Error(_sk_text(e, "loss", "a str among {'absolute_error', 'huber', 'quantile', 'squared_error'}",
                 loss))
     else:
-        if _is(loss, "gamma"):
-            raise Error("NotImplementedError: loss='gamma' is not implemented: the boosting kernels have no gamma "
-                + "deviance (their Tweedie loss takes a variance power below 2). Use loss='poisson', or "
-                + "GradientBoosting(loss='Tweedie', loss_variance_power=...).")
         if not (_is(loss, "squared_error") or _is(loss, "absolute_error") or _is(loss, "quantile")
-                or _is(loss, "poisson")):
+                or _is(loss, "poisson") or _is(loss, "gamma")):
             raise Error(_sk_text(e, "loss",
                 "a str among {'absolute_error', 'gamma', 'poisson', 'quantile', 'squared_error'}", loss))
         if _is(loss, "quantile"):
             var q = _host_value(e, finals, "quantile")
             if _is_none(q):
                 raise Error("ValueError: When loss=quantile, quantile must be set to a float in [0, 1].")
-            if not (_real(q) and q.number > 0.0 and q.number < 1.0):
-                raise Error("NotImplementedError: quantile=" + _repr(q) + " is not taken: the quantile loss is "
-                    + "built for levels strictly between 0 and 1.")
+            # (audit w1049a) the parameter takes [0, 1] and the fit refuses its two ends, in scikit-learn's words: its
+            # pinball loss is made for a level strictly inside (sklearn/_loss/loss.py PinballLoss, `check_scalar`)
+            if _real(q) and q.number <= 0.0:
+                raise Error("ValueError: quantile == " + _str(q) + ", must be > 0.")
+            if _real(q) and q.number >= 1.0:
+                raise Error("ValueError: quantile == " + _str(q) + ", must be < 1.")
     if family == _SK_GB:
         var split = _host_value(e, finals, "min_samples_split")
-        if _sk_count(split):
-            if split.number < 2.0:
-                raise Error(_sk_text(e, "min_samples_split",
-                    "an int in the range [2, inf) or a float in the range (0.0, 1.0]", split))
-        elif split.kind == SCHEMA_VALUE_FLOAT and split.number > 0.0 and split.number <= 1.0:
-            raise Error("NotImplementedError: min_samples_split=" + _repr(split) + " is a fraction of the rows, "
-                + "which is not implemented here; give the count of rows as an int of at least 2")
-        else:
+        # (lane w1049) a float in (0, 1] is a fraction of the fit's rows, resolved at the fit by scikit-learn's rule,
+        # max(2, ceil(fraction rows)) (`_sk_words`, gbdt/gbdt_member.mojo `_sk_fit_config`)
+        if not _sk_split_fraction(split) and not (_sk_count(split) and split.number >= 2.0):
             raise Error(_sk_text(e, "min_samples_split",
                 "an int in the range [2, inf) or a float in the range (0.0, 1.0]", split))
     var leaf = _host_value(e, finals, "min_samples_leaf")
@@ -770,10 +790,9 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
         if leaf.number < 1.0:
             raise Error(_sk_text(e, "min_samples_leaf", String("an int in the range [1, inf)") if family == _SK_HGB
                 else String("an int in the range [1, inf) or a float in the range (0.0, 1.0)"), leaf))
-    elif family == _SK_GB and leaf.kind == SCHEMA_VALUE_FLOAT and leaf.number > 0.0 and leaf.number < 1.0:
-        raise Error("NotImplementedError: min_samples_leaf=" + _repr(leaf) + " is a fraction of the rows, which is "
-            + "not implemented here; give the count of rows as an int")
-    else:
+    elif not (family == _SK_GB and leaf.kind == SCHEMA_VALUE_FLOAT and leaf.number > 0.0 and leaf.number < 1.0):
+        # (lane w1049) the GradientBoosting pair's float in (0, 1) is a fraction of the fit's rows, ceil(fraction rows)
+        # at the fit
         raise Error(_sk_text(e, "min_samples_leaf", String("an int in the range [1, inf)") if family == _SK_HGB
             else String("an int in the range [1, inf) or a float in the range (0.0, 1.0)"), leaf))
     var mf = _host_value(e, finals, "max_features")
@@ -785,10 +804,8 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
     elif form < 0:
         raise Error(_sk_text(e, "max_features",
             "an int in the range [1, inf), a float in the range (0.0, 1.0], a str among {'log2', 'sqrt'} or None", mf))
-    var stop = _host_value(e, finals, "n_iter_no_change")
-    if not _is_none(stop) and _sk_count(stop) and stop.number > Float64(_SK_MAX_WAIT):
-        raise Error("NotImplementedError: n_iter_no_change=" + _repr(stop) + " is above "
-            + String(_SK_MAX_WAIT) + ", the most validation losses the early stopping keeps")
+    # (lane w1049) n_iter_no_change has no cap: the stopping rule keeps no more losses than the fit has stages
+    # (`_sk_learner`, `_sk_stop_wait`)
     if family == _SK_HGB:
         var early = _host_value(e, finals, "early_stopping")
         if not (_is(early, "auto") or early.kind == SCHEMA_VALUE_BOOL):
@@ -812,18 +829,21 @@ def _sk_refusals(e: SchemaEstimator, finals: List[SchemaValue]) raises:
                 + "GradientBoosting(one_hot_features=...) splits one category from the rest.")
         var mono = _host_value(e, finals, "monotonic_cst")
         if mono.kind == SCHEMA_VALUE_DICT:
-            raise Error("NotImplementedError: monotonic_cst as a dict names features by column name, which an "
-                + "array X does not have; give one constraint (-1, 0 or 1) per feature, in column order")
-        var inter = _host_value(e, finals, "interaction_cst")
-        if _is(inter, "pairwise") or _is(inter, "no_interactions"):
-            raise Error("NotImplementedError: interaction_cst=" + _repr(inter) + " is not implemented: give the "
-                + "groups of feature positions themselves (a list of lists; 'no_interactions' is one group per "
-                + "feature)")
+            raise Error("NotImplementedError: monotonic_cst as a dict names features by column name, and the column "
+                + "names of X do not reach this fit; give one constraint (-1, 0 or 1) per feature, in column order")
+        # (lane w1049) interaction_cst 'pairwise' and 'no_interactions' are served: their groups are made at the fit,
+        # which knows the feature count (`_sk_learner`, `_sk_words`, gbdt/gbdt_member.mojo `_sk_interaction_text`)
         if classifier:
+            # (lane w1049) class_weight='balanced' is served: each row's weight times n_samples / (n_classes * its
+            # class's count), made at the fit from the class codes (`_sk_words`, gbdt/gbdt_member.mojo `_fit`). A dict
+            # is keyed by class labels, which this member's fit does not see
             var weights = _host_value(e, finals, "class_weight")
-            if not _is_none(weights):
-                raise Error("NotImplementedError: class_weight=" + _repr(weights) + " is not implemented on this "
-                    + "class; pass the per-row weights to fit(sample_weight=...)")
+            if not _is_none(weights) and not _is(weights, "balanced"):
+                if weights.kind == SCHEMA_VALUE_DICT:
+                    raise Error("NotImplementedError: class_weight as a dict is not implemented on this class; "
+                        + "class_weight='balanced' is, and a weight per row goes to fit(sample_weight=...)")
+                raise Error(_sk_text(e, "class_weight",
+                    "an instance of 'dict', a str among {'balanced'} or None", weights))
 
 
 def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]:
@@ -835,17 +855,29 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
     var loss = _host_value(e, finals, "loss")
     if classifier:
         # binary here; more classes switch the fit to MultiClass (gbdt/gbdt_member.mojo `_sk_fit_config`)
-        v[_LOSS] = _text("Logloss")
+        # (lane w1049) 'exponential': AdaBoost's loss on the class code (gbdt/targets/pointwise_bodies.mojo
+        # BODY_OBJ_EXPONENTIAL), the same one Newton step a leaf (sklearn/ensemble/_gb.py `_update_terminal_regions`)
+        v[_LOSS] = _text("Exponential") if family == _SK_GB and _is(loss, "exponential") else _text("Logloss")
         v[_METHOD] = _text("Newton")  # scikit-learn's leaf value: one Newton step of the binomial deviance
         v[_ITERS] = _int_value(1)
-    elif _is(loss, "absolute_error"):
-        v[_LOSS] = _text("MAE")  # the leaves' median of the residuals (the loss's Exact estimation)
+    elif _is(loss, "absolute_error") or (family == _SK_GB and _is(loss, "huber")):
+        # the leaves' median of the residuals (the loss's Exact estimation). (lane w1049) 'huber' is fitted over the
+        # same learner loss: scikit-learn's Huber fit starts at the median and its leaf value begins with the leaf's
+        # median; the stage driver takes the rest from the `_SK_W_HUBER` word (gbdt/options/stage_options.mojo
+        # `huber_level`): each stage's threshold, the clipped gradient the tree is grown on and the leaf's second term
+        v[_LOSS] = _text("MAE")
     elif _is(loss, "quantile"):
         v[_LOSS] = _text("Quantile")
         var level = _host_value(e, finals, String("alpha") if family == _SK_GB else String("quantile"))
         v[_LOSS_ALPHA] = _float_value(_float_or(level, 0.9 if family == _SK_GB else 0.5))
     elif family == _SK_HGB and _is(loss, "poisson"):
         v[_LOSS] = _text("Poisson")  # the log link, as scikit-learn's HalfPoissonLoss
+        v[_METHOD] = _text("Newton")
+        v[_ITERS] = _int_value(1)
+    elif family == _SK_HGB and _is(loss, "gamma"):
+        # (lane w1049) the half gamma deviance under the log link, scikit-learn's HalfGammaLoss
+        # (gbdt/targets/pointwise_bodies.mojo BODY_OBJ_GAMMA): one Newton step a leaf, predict the exponential
+        v[_LOSS] = _text("Gamma")
         v[_METHOD] = _text("Newton")
         v[_ITERS] = _int_value(1)
     else:
@@ -875,7 +907,7 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
             v[_MAX_LEAVES] = _int_value(_int_or(leaves, 31))
         # min_samples_split: a node of fewer rows is a leaf, which is min_data_in_leaf's own meaning
         var split = _host_value(e, finals, "min_samples_split")
-        v[_MIN_DATA] = _int_value(_int_or(split, 2) if _sk_count(split) else 1)
+        v[_MIN_DATA] = _int_value(_int_or(split, 2) if _sk_count(split) and not _sk_split_fraction(split) else 1)
         v[_BFA] = _bool_value(_is_none(_host_value(e, finals, "init")))
     else:
         v[_N_EST] = _int_value(_int_or(_host_value(e, finals, "max_iter"), 100))
@@ -892,7 +924,12 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
         if not _is_none(mono):
             v[_MONO] = mono.copy()
         var inter = _host_value(e, finals, "interaction_cst")
-        if not _is_none(inter) and not _is(inter, "pairwise") and not _is(inter, "no_interactions"):
+        if _is(inter, "pairwise") or _is(inter, "no_interactions"):
+            # (lane w1049) the two words name groups over EVERY feature, a count only the fit knows: one group of
+            # column 0 stands here, so the learner's checks and settings of an interaction-constrained fit are this
+            # fit's (R6, R7, the grow policy and the score), and the fit writes the word's own groups in its place
+            v[_INTER] = _text("[[0]]")
+        elif not _is_none(inter):
             v[_INTER] = inter.copy()
     var leaf = _sk_leaf_count(_host_value(e, finals, "min_samples_leaf"))
     v[_SCORE] = _text("L2")
@@ -911,7 +948,7 @@ def _sk_learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaVal
     if early:
         v[_OD_TYPE] = _text(_sk_od(e, family, classifier, loss))
         v[_OD_PVALUE] = _float_value(_float_or(_host_value(e, finals, "tol"), 1e-4 if family == _SK_GB else 1e-7))
-        v[_OD_WAIT] = _int_value(max(_int_or(stop, 10), 1))
+        v[_OD_WAIT] = _int_value(_sk_stop_wait(_int_or(stop, 10), v[_N_EST].number))
     v[_BOOSTING] = _text("Plain")
     return v^
 
@@ -958,6 +995,42 @@ def _sk_words(e: SchemaEstimator, finals: List[SchemaValue], mut words: List[Flo
     # lane w707: ccp_alpha (the GradientBoosting pair's; HistGradientBoosting has none) and warm_start (all four)
     words.append(_sk_bounded(_host_value(e, finals, "ccp_alpha"), 1.7976931348623157e308) if family == _SK_GB else 0.0)
     words.append(1.0 if _host_value(e, finals, "warm_start").number != 0.0 else 0.0)
+    # lane w1049: GradientBoostingRegressor(loss='huber')'s level, its `alpha` (0: any other loss)
+    var huber = 0.0
+    if family == _SK_GB and e.kind == GBDT_KIND_REGRESSOR and _is(_host_value(e, finals, "loss"), "huber"):
+        huber = _float_or(_host_value(e, finals, "alpha"), 0.9)
+        if not (huber > 0.0 and huber < 1.0):
+            huber = 0.9
+    words.append(huber)
+    # lane w1049: min_samples_split and min_samples_leaf given as fractions of the rows (the GradientBoosting pair's;
+    # 0: a count, or the other family), resolved against the fit's rows
+    var split_fraction = 0.0
+    var leaf_fraction = 0.0
+    if family == _SK_GB:
+        var split = _host_value(e, finals, "min_samples_split")
+        if _sk_split_fraction(split):
+            split_fraction = split.number
+        var leaf = _host_value(e, finals, "min_samples_leaf")
+        if not _sk_count(leaf) and leaf.kind == SCHEMA_VALUE_FLOAT and leaf.number > 0.0 and leaf.number < 1.0:
+            leaf_fraction = leaf.number
+    words.append(split_fraction)
+    words.append(leaf_fraction)
+    # lane w1049: HistGradientBoosting's interaction_cst given as a word (0: none or the groups themselves, 1
+    # 'pairwise', 2 'no_interactions')
+    var inter_word = 0.0
+    if family == _SK_HGB:
+        var inter = _host_value(e, finals, "interaction_cst")
+        if _is(inter, "pairwise"):
+            inter_word = Float64(GBDT_SK_INTER_PAIRWISE)
+        elif _is(inter, "no_interactions"):
+            inter_word = Float64(GBDT_SK_INTER_SINGLE)
+    words.append(inter_word)
+    # lane w1049: HistGradientBoostingClassifier's class_weight (0 None, 1 'balanced')
+    var balanced = 0.0
+    if family == _SK_HGB and e.kind == GBDT_KIND_HIST_CLASSIFIER and _is(_host_value(e, finals, "class_weight"),
+                                                                           "balanced"):
+        balanced = 1.0
+    words.append(balanced)
 
 
 # ---------------------------------------------------------------- the split constraints (DOOR:254-438)
@@ -1257,11 +1330,13 @@ def _loss_parameters_read(v: List[SchemaValue]) raises:
             raise Error("ValueError: mojolearn: " + names[counts[i]] + " must be >= 0 when given, got " + _str(value))
 
 
-def gbdt_store(v: List[SchemaValue]) raises:
+def gbdt_store(v: List[SchemaValue], sk: Bool = False) raises:
     """The constructor's refusals R1-R36 over the learner's values, in DOOR:1839 `_gbdt_store`'s order and words
-    (afam1-c-gbdt-rules.md). Stores nothing: the values are the named state's own."""
+    (afam1-c-gbdt-rules.md). Stores nothing: the values are the named state's own. `sk`: the values are one of the
+    four scikit-learn classes' (`_sk_learner`), whose two own losses (`_sk_only_loss`) pass R1 and R18."""
     ref loss = v[_LOSS]
-    if not _in(loss, _losses()):
+    var sk_loss = sk and _sk_only_loss(loss)
+    if not sk_loss and not _in(loss, _losses()):
         raise Error("ValueError: mojolearn: loss must be one of " + _LOSSES_REPR + ", got " + _repr(loss))  # R1 :1855
     var catboost = String("")
     var ours = -1
@@ -1327,7 +1402,7 @@ def gbdt_store(v: List[SchemaValue]) raises:
             raise Error("ValueError: mojolearn: min_split_gain must be finite and nonnegative or None")
         if symmetric:
             raise Error("ValueError: mojolearn: min_split_gain is only supported for Depthwise and Lossguide")
-    if not symmetric and not _in(loss, _non_symmetric_losses()):  # R18 :1941
+    if not symmetric and not sk_loss and not _in(loss, _non_symmetric_losses()):  # R18 :1941
         if _is(loss, "QuerySoftMax"):
             raise Error("ValueError: QuerySoftMax requires grow_policy='SymmetricTree'")
         raise Error("NotImplementedError: mojolearn: Error: optimization scheme is not supported for "
@@ -1365,8 +1440,8 @@ def gbdt_store(v: List[SchemaValue]) raises:
     var score = _score_resolved(v[_SCORE], loss, grow, kind)
     var unsupported = _unsupported_score(score)
     if unsupported.byte_length() > 0:  # R22 :1989
-        raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score) + " is not "
-            + "honored here -- " + unsupported + ". Reachable values are " + _SCORE_REPR + ".")
+        raise Error("NotImplementedError: mojolearn: score_function=" + _repr(score)
+            + " is not served; the served score functions are " + _SCORE_REPR + ".")
     if _score_code(score) < 0:
         raise Error("ValueError: mojolearn: score_function must be one of " + _SCORE_REPR + ", got " + _repr(score))
     ref hessian = v[_HESSIAN]
@@ -1683,7 +1758,7 @@ def gbdt_learner_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mu
     else:
         v = _learner(e, finals)
     if validate:
-        gbdt_store(v)
+        gbdt_store(v, sk)
     var config = gbdt_learner_config(v)
     _put_words(words, e.kind, config)
     if sk:

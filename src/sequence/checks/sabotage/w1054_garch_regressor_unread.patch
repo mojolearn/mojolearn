@@ -1,7 +1,7 @@
 diff --git a/sequence/garch_mean.mojo b/sequence/garch_mean.mojo
 --- a/sequence/garch_mean.mojo
 +++ b/sequence/garch_mean.mojo
-@@ -45,5 +45,5 @@
+@@ -107,5 +107,5 @@
              m = fma3(ld(weights, l), ld(path, longest + k - 1 - l), m)
          for i in range(kx):  # small-loop(the regressors)
 -            m = fma3(ld(row, 1 + nl + i), ld(a.p9, k * kx + i), m)

@@ -10,7 +10,7 @@ classdef Adam < mojolearn.Model
 %     betas: Decay rates of the moments, each in [0, 1) (tuple, default [0.9, 0.999]).
 %     eps: Added to sqrt(v) (float, default 1e-08).
 %     weight_decay: L2 penalty, added to the gradient (float, default 0.0).
-%     amsgrad: Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)). True is served by a fast GPU library; an identical library and a CPU library refuse True (False is the plain step) (bool, default false).
+%     amsgrad: Use the maximum of past squared-gradient averages in the denominator (AMSGrad, as torch.optim.Adam(amsgrad=True)): one more float32 of state for each parameter value, max_exp_avg_sq in state_dict (bool, default false).
 %     maximize: Maximize the objective (bool, default false).
 %     decoupled_weight_decay: Decay the weights directly (multiplied by 1 - lr * weight_decay before the update) instead of adding weight_decay times the weights to the gradient: AdamW's rule, as torch.optim.Adam(decoupled_weight_decay=True) (bool, default false).
 %     accumulation_steps: A power of two >= 1 (int, default 1).

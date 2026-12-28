@@ -55,7 +55,7 @@ from core.identity_trace import IdentityTrace
 from core.device_scan import device_first_negative, device_first_nonfinite
 from core.xtdz_coalesced import column_mean_launch
 from core.admitted_finite_status import enqueue_finite_word
-from core.fold_x_device import fold_x_fill  # THE FOLD X WORD: a host address, or a lent array's slot
+from core.fold_x_device import fold_x_emit, fold_x_fill  # THE FOLD X WORD: a host address, or a lent array's slot
 from gemm.gemm import gemm_nt
 # TOMBSTONE: MOJOLEARN_DECOMP_FAST_MATRIX_UNITS (NOISE, A/B abf2 NVIDIA L40S: pca, tsvd, svd 8 cells 0.93-1.00, median 1.00)
 # deleted 2026-11-20 by lane/fx-verdicts6; code recoverable at 06d1e8ff34.
@@ -408,8 +408,7 @@ def pca_transform_host(
     var word = List[Int32](length=1, fill=Int32(0))
     var word_ptr = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(word.unsafe_ptr()))
     ctx.enqueue_copy(dst_ptr=word_ptr, src_buf=status)
-    ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
-    ctx.synchronize()
+    fold_x_emit(ctx, out, Int(out_ptr), n_rows * n_components)  # (lane w1042: to the host, or into a slot; waits)
     _ = out^  # past the drain: the queued download reads it (lane w697c)
     var result = word[0]
     _ = word^  # alive past the synchronisation the copy above writes it by
@@ -824,8 +823,7 @@ def tsvd_transform_dev(
     fold_x_fill(ctx, x, Int(x_ptr), n_rows * n_features)
     if not _pca_finite_flagged(ctx, x, n_rows * n_features, finite_word):
         gemm_nt(ctx, out, x, components, n_rows, n_components, n_features)
-        ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
-        ctx.synchronize()
+        fold_x_emit(ctx, out, Int(out_ptr), n_rows * n_components)  # (lane w1042: to the host, or into a slot; waits)
     _ = out^  # past the drain: gemm_nt and the copy only queue (lane w697b)
     comptime if TSVD_FAST_POOL:
         pool_give[_PCA_POOL](x^)
@@ -1046,8 +1044,7 @@ def pca_whiten_transform_x(
         )
     if device_checks:
         _pca_whiten_refuse_nonfinite(ctx, out, n_rows * n_components)
-    ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
-    ctx.synchronize()
+    fold_x_emit(ctx, out, Int(out_ptr), n_rows * n_components)  # (lane w1042: to the host, or into a slot; waits)
     _ = out^  # past the drain: the queued download reads it (lane w697c)
 
 
