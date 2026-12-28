@@ -1,13 +1,9 @@
-diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
-index d607c03a7d..55a1fc7384 100644
 --- a/autograd/member_node.mojo
 +++ b/autograd/member_node.mojo
-@@ -678,7 +678,7 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget,
-         var own = member_value(doc, given, name, String(FN_STATE_MARK), states, families, True)
-         target.state = Int(own.handles[0])
-         target.family = families[len(families) - 1]
+@@ -767,5 +767,5 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget,
+             target.state = Int(own.handles[0])
+             target.family = families[len(families) - 1]
 -        if _class_word(verify_c_state_class(target.state)) != target.class_word:
 +        if _class_word(verify_c_state_class(target.state)) == target.class_word:  # SABOTAGE w998-own-state-class-refused
              raise Error("TypeError: Session.function: " + name + ": the object given is a "
                  + verify_c_state_class(target.state) + ", not a " + target.class_name)
-         target.on_gpu = verify_c_state_on_gpu(target.family, target.state)

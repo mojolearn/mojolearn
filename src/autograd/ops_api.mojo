@@ -6947,6 +6947,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         rec.member.class_word = given.class_word
         rec.member.on_gpu = given.on_gpu
         rec.member.shared = given.shared
+        # (lane w1009: an object of the caller's own stays the caller's through every method that changes it; a Bool
+        # copied where four words are)
+        rec.member.borrowed = given.borrowed
         var moved = given.moved
         if part >= 0:  # a state another state answered (best_estimator_)
             rec.member.family = given.answered[part].family
@@ -7048,7 +7051,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.fnn.records[from_record].member.state = 0
                 self.fnn.records[from_record].member.owned = False
                 self.fnn.records[from_record].member.moved = True
-            rec.member.owned = True
+            # (lane w1009: the caller's own object is taken over as the state to name from here on, and is owned by no
+            # record: the caller frees it; autograd/member_node.mojo THE CALLER'S OWN OBJECT)
+            rec.member.owned = not rec.member.borrowed
             rec.member.source = -1
             rec.member.part = -1
         rec.member.fitted_as = MEMBER_FIT_OTHER
@@ -7127,7 +7132,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     self.fnn.records[ri].member.fitted_on.append(t)
             elif self.fnn.records[ri].member.moved:
                 self.fnn.records[ri].member.state = state
-                self.fnn.records[ri].member.owned = True
+                self.fnn.records[ri].member.owned = not self.fnn.records[ri].member.borrowed  # (lane w1009)
                 self.fnn.records[ri].member.moved = False
                 self.fnn.records[ri].member.param_keys.clear()
                 self.fnn.records[ri].member.param_values.clear()

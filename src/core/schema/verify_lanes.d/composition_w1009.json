@@ -82,5 +82,15 @@
              {"method": "sum", "values": [{"key": "x", "ref": "$y"}], "as": "$l"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "nn.init.constant_"}, {"key": "arguments", "kind": "str", "text": "{\"tensor\": {\"@input\": 0, \"@inplace\": true}, \"val\": 7.0}"}, {"key": "inputs", "ref": "$w"}]},
              {"method": "backward", "values": [{"key": "loss", "ref": "$l"}]},
-             {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}]}
+             {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}]},
+
+  {"lane": "identity.w1009.fit-changes-the-callers-own-object", "profile": "identity",
+   "note": "A StandardScaler(with_std=False) made OUTSIDE the session (the lane's make 0), then StandardScaler.fit called on it in the session with X = [[0], [2]], a tensor of the session: the method changes the object it is called on, so the node holds the object itself and the caller's own scaler is fitted when the call returns. The scaler's own transform of [[0], [2]], called on it outside the session, is read. The tamper moves X[0].",
+   "expect": {"values": [-1.0, 1.0], "atol": 0},
+   "expect_source": "By hand, with scikit-learn's meaning: after `scaler.fit(X)` the object the caller holds is fitted. The column's mean is (0 + 2) / 2 = 1, and with_std=False subtracts the mean alone: transform([[0], [2]]) = (-1, 1), exact. A fit that ran on a copy would leave the caller's scaler unfitted, and its transform would be refused. Fault arm w1009-callers-object-fitted-as-a-copy (the plan's object is taken as the session's one copy, so the fit runs on a copy of it): the caller's scaler is not fitted: REFUSED on both columns.",
+   "make": [{"estimator": "StandardScaler", "construct": {"with_std": false}}],
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 2.0]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.fit"}, {"key": "positional", "refs": ["make:0"]}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x"}]},
+             {"on": 0, "method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 2.0]}]}]}
  ]}
