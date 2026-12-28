@@ -1,7 +1,7 @@
 diff --git a/dbscan/density_member.mojo b/dbscan/density_member.mojo
 --- a/dbscan/density_member.mojo
 +++ b/dbscan/density_member.mojo
-@@ -741,7 +741,7 @@
+@@ -767,7 +767,7 @@
          # (lane w1025) a hand-off slot's matrix, tested finite before this call (`member_handoff_fit`): its shape, then its
          # sign in the slot, one word home
          dbscan_check_square(rows, d)
@@ -9,4 +9,4 @@ diff --git a/dbscan/density_member.mojo b/dbscan/density_member.mojo
 +        dbscan_check_distances(False)  # SABOTAGE w1025-dbscan-sign-untested: the slot's sign is not tested
      elif not x.resident and (call[].flags & MEMBER_X_ROWS_TESTED) == 0:
          dbscan_check_x(x.source, rows, d, (call[].flags & MEMBER_X_UNTESTED) == 0, slot[].metric)
-     var weights = 0
+     var weights = weights_word

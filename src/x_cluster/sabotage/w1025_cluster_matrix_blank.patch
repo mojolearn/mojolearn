@@ -1,7 +1,7 @@
 diff --git a/x_cluster/device_execution.mojo b/x_cluster/device_execution.mojo
 --- a/x_cluster/device_execution.mojo
 +++ b/x_cluster/device_execution.mojo
-@@ -45,7 +45,7 @@
+@@ -46,7 +46,7 @@
          raise Error("x_cluster: entry " + String(which) + " reads host X words (no fold X word)")
      var a = read_f32(auxiliary, auxiliary_count) if auxiliary_count > 0 else List[Float32]()
      var ops = DeviceOps()
