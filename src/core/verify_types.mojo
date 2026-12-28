@@ -233,7 +233,8 @@ comptime VERIFY_ON_LANE = -1
 #: handed to Program.fit(source=), Program.save_training(source=) and Session.load_training(source=) of a make's
 #: session (core/verify_run.mojo `_ref_value`). Never a make's index (those are >= 0).
 comptime VERIFY_REF_LANE = -1
-#: lane leftovers3: in a loopback peer's TEXT values (VerifyLane.peer), the port the lane's listening call bound
+#: lane leftovers3: in a loopback peer's TEXT values (VerifyLane.peer), the port the lane's listening call bound; lane
+#: w1031: in the TEXT values of a lane's calls, the port its listening peer bound (VerifyLane.peer_listens)
 comptime VERIFY_PORT_MARK = "{verify_port}"
 #: lane verify-in-core round 2 (sub-lane P): a VerifyArray of a call that is AN EARLIER CALL'S OUTPUT (its dtype word):
 #: its bytes are taken at run time from the RESULT field VerifyCall.array_ref_fields names of the call (product)
@@ -493,6 +494,13 @@ struct VerifyLane(Copyable, Movable):
     # `_run_with_peer`). The peer's construction may name the lane's makes (`refs`), never a state a call made.
     var peer: List[VerifyMake]
     var peer_method: String
+    # lane w1031 (2026-12-29; an optimizer's join / leave, a DistributedProgram's): THE PEER THAT LISTENS. True: the peer
+    # is the listening side (a Coordinator, port 0): made first, its `peer_method` (run) on a thread of its own BESIDE
+    # ALL the lane's calls, whose TEXT values' VERIFY_PORT_MARK is the port it bound; the lane's calls (bind, join,
+    # step, leave) are judged and digested as any multi-call lane's (core/verify_run.mojo `_calls_beside_listener`).
+    # The side of many calls is the lane's and not the peer's because a peer's kind must take no lock (`_peer_lock_free`):
+    # an optimizer and a Session take the process lock, a Coordinator none. Written from a peer's "listens": true.
+    var peer_listens: Bool
     # lane leftovers3 (lm1b W-V2's three file lanes: TokenizedCorpus, TokenBatches, lm_corpus.prepare): `file_names[i]`
     # is written with `file_texts[i]` into the verify's scratch directory before the lane's makes (a corpus prepare
     # reads; a "{verify_dir}/<name>" value names it) and removed after the lane; a tamper run writes the first file
@@ -726,6 +734,7 @@ struct VerifyLane(Copyable, Movable):
         self.saved_makes = List[Int]()
         self.peer = List[VerifyMake]()
         self.peer_method = String("")
+        self.peer_listens = False
         self.file_names = List[String]()
         self.file_texts = List[String]()
         self.state_fields = List[String]()

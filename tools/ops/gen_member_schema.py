@@ -10827,6 +10827,24 @@ def _verify_grid_kind(v):
     return None
 
 
+#: in a text value of a loopback test, the port its listening side bound (core/verify_types.mojo VERIFY_PORT_MARK)
+VERIFY_PORT_MARK = "{verify_port}"
+
+
+def _listening_peer_ok(pr, cv):
+    """Lane w1031: whether peer `pr` may listen beside the calls of verify form `cv` (core/verify_run.mojo
+    `_calls_beside_listener`): a one-worker, one-shard Coordinator on a port the system chooses, and calls that name
+    that port."""
+    given = pr.get("construct") if isinstance(pr.get("construct"), dict) else {}
+    texts = [v.get("text") for c in cv.get("calls") or [] if isinstance(c, dict)
+             for v in c.get("values") or [] if isinstance(v, dict) and v.get("kind") == "str"]
+    return (pr["listens"] is True and pr.get("estimator") == "Coordinator" and pr.get("method") == "run"
+            and "calls_first" not in cv
+            and (given.get("port"), given.get("workers"), given.get("logical_shards"), given.get("host"))
+            == (0, 1, 1, "127.0.0.1")
+            and any(isinstance(t, str) and VERIFY_PORT_MARK in t for t in texts))
+
+
 def _fit_method_of(e):
     """The FIT method a lane fits through: the one named fit, else the first FIT method that is no fit_transform /
     fit_predict (ParticleFilter's filter); None when there is none."""
@@ -11093,9 +11111,15 @@ def check_conformance_verify(estimators, functions=(), classes=None):
             pr = cv["peer"]
             w = where + " peer"
             pt = target_of(pr.get("estimator"), w) if isinstance(pr, dict) else None
-            if not isinstance(pr, dict) or set(pr) - {"estimator", "method", "construct", "refs", "note"} or pt is None:
+            if not isinstance(pr, dict) or set(pr) - {"estimator", "method", "construct", "refs", "note", "listens"} \
+                    or pt is None:
                 problem(w, "peer is {\"estimator\", \"method\": a served method of it, \"construct\": {param: value}, "
-                           "\"refs\": {param: make k}}")
+                           "\"refs\": {param: make k}, \"listens\": true (the peer accepts the lane's own calls)}")
+            elif "listens" in pr and not _listening_peer_ok(pr, cv):
+                problem(w, "a peer that \"listens\": true is the Coordinator of the lane's own \"calls\" (no calls_first): "
+                           "method run, construct {port: 0, workers: 1, logical_shards: 1 (the fold of more takes the "
+                           "device lock the joined call holds), host: \"127.0.0.1\", steps, ...}, and a call's text "
+                           "value holds \"%s\", the port it bound" % VERIFY_PORT_MARK)
             elif pr.get("method") not in {m.get("name") for m in pt.get("methods", []) if isinstance(m, dict)
                                           and not m.get("c_pending")}:
                 problem(w, "method %r is no served method of %s" % (pr.get("method"), pt.get("name")))
@@ -11104,6 +11128,8 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                                  "construct": _verify_values(pt["name"], pr.get("construct", {}), w + " construct",
                                                              pt["params"]),
                                  "refs": _verify_refs(pt, pr.get("refs", {}), len(makes), w + " refs")}
+                if "listens" in pr:
+                    extra["peer"]["listens"] = True
         if "skip_fields" in cv:
             if not isinstance(cv["skip_fields"], list) or not all(isinstance(s, str) and s for s in cv["skip_fields"]):
                 problem(where, "skip_fields lists the RESULT field names left out of the digest")

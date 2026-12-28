@@ -1266,6 +1266,8 @@ def _fixture_fit_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: Verif
     if multi:
         # (THE ANSWER: judged only when the LANE's run is not tampered, wherever its tamper landed; lane w520-d2a: a
         # multi-call owner's riders each digest one call of this same run, `_calls_digest`)
+        if lane.peer_listens:  # lane w1031: the calls beside a listening peer (one Bool a multi-call lane run)
+            return _calls_beside_listener(lane, handle, held, tamper and not tampered, not tamper, judged, riders)
         return _calls_digest(lane, handle, held, tamper and not tampered, not tamper, judged, riders)
     if len(riders.lanes) == 0:
         if not calls:
@@ -3565,12 +3567,32 @@ def _peer_lock_free(lane: VerifyLane, held: List[Int]) raises:
             + "for the peer: a loopback peer is of a MOJOLEARN_GIL_FREE kind and names no state-locked state")
 
 
+def _peer_made(lane: VerifyLane, values: List[SchemaValue], held: List[Int]) raises -> Int:
+    """The lane's peer (`lane.peer[0]`) made with `values` and its references to the lane's makes, its OWN kind checked
+    (its mask: MEMBER_GIL_FREE, not MEMBER_STATE_LOCKED) before any call: a peer of any other kind is freed and refused
+    in words. One body of the connecting peer's (`_peer_run`) and the listening one's (`_calls_beside_listener`)."""
+    ref mk = lane.peer[0]
+    var made = _made_with(mk.estimator, mk.keys, values, mk.refs, held)
+    var own_mask = 0
+    try:
+        own_mask = member_state_find(made)[].record.mask
+    except error:
+        _free_handle(made)
+        raise error^
+    if (own_mask & MEMBER_GIL_FREE) == 0 or (own_mask & MEMBER_STATE_LOCKED) != 0:
+        _free_handle(made)  # (a free takes no lock: `_peer_run`)
+        raise Error("RuntimeError: " + _WORDS + lane.name + " peer " + mk.estimator + " is of a kind whose calls "
+            + "through the C library wait for a lock this verify's thread holds while it waits for the peer: a "
+            + "loopback peer is of a MOJOLEARN_GIL_FREE kind")
+    return made
+
+
 def _peer_run(lane: VerifyLane, held: List[Int], port: Int) raises:
     """The lane's peer (`lane.peer[0]`) made with its VERIFY_PORT_MARK texts naming `port` and its references to the
     lane's makes, its `peer_method` called (no values, no arrays), every state it made and the peer freed: through the
     C entries (`_made_with`, `_run_method`, `_free_handle`), as a caller's second thread makes and runs its Worker;
-    `_peer_lock_free` checked they take no lock. The made peer's OWN kind is checked here (its mask: MEMBER_GIL_FREE,
-    not MEMBER_STATE_LOCKED) before its call: a peer of any other kind is refused in words, its call never made.
+    `_peer_lock_free` checked they take no lock. The made peer's OWN kind is checked by `_peer_made` (its mask:
+    MEMBER_GIL_FREE, not MEMBER_STATE_LOCKED) before its call: a peer of any other kind is refused in words.
     Lane w110a (audit of w110f, doubt 2): every state is freed HERE, on the peer's thread, the refused peer and every
     state its run made included: mojolearn_member_free takes no lock of level 1 or 2 for any kind
     (core/process_lock.mojo "CONSTRUCTION ... and FREE (mojolearn_member_free): nothing"; capi `mojolearn_member_free`
@@ -3581,18 +3603,7 @@ def _peer_run(lane: VerifyLane, held: List[Int], port: Int) raises:
     for k in range(len(values)):  # small-loop(the peer's values: a few)
         if values[k].kind == SCHEMA_VALUE_TEXT:
             values[k].text = values[k].text.replace(VERIFY_PORT_MARK, String(port))
-    var made = _made_with(mk.estimator, mk.keys, values, mk.refs, held)
-    var own_mask = 0
-    try:
-        own_mask = member_state_find(made)[].record.mask
-    except error:
-        _free_handle(made)
-        raise error^
-    if (own_mask & MEMBER_GIL_FREE) == 0 or (own_mask & MEMBER_STATE_LOCKED) != 0:
-        _free_handle(made)  # (a free takes no lock: docstring)
-        raise Error("RuntimeError: " + _WORDS + lane.name + " peer " + mk.estimator + " is of a kind whose calls "
-            + "through the C library wait for a lock this verify's thread holds while it waits for the peer: a "
-            + "loopback peer is of a MOJOLEARN_GIL_FREE kind")
+    var made = _peer_made(lane, values, held)
     try:
         var none = True  # the peer is never tampered with: the lane's call's inputs are
         var done = _run_method(made, lane.peer_method, List[String](), List[SchemaValue](), List[VerifyArray](), none)
@@ -3659,6 +3670,118 @@ def _peer_thread_main(arg: Int) abi("C") -> Int:
     return 0
 
 
+def _peer_thread_start(entry: _PeerThreadMain, job_at: Int, who: String) raises -> Int:
+    """A thread of the loopback peer's own running `entry` on the job at `job_at` (the caller keeps the job until it
+    joined the thread); its pthread id. Refused in words naming `who` when the system starts none. Lane w1031: the one
+    body of the connecting peer's start and the listening one's (moved out of `_run_with_peer` unchanged)."""
+    var tid = List[Int64](length=1, fill=Int64(0))
+    var start: _PeerThreadMain = entry
+    var code = Pointer(to=start).unsafe_bitcast[Int]()[]
+    _ = start
+    # lane fix-locks audit: the peer's thread gets an explicit stack (_PEER_STACK_BYTES). A thread started with no
+    # attributes gets the platform default, which on macOS is 512 KiB for a secondary thread: the peer makes a Worker
+    # and trains, so the Apple column's verify must not depend on that default. The attribute object is opaque
+    # (56 bytes on Linux x86_64, 64 on Linux arm64 and macOS): 128 bytes of words hold it on every target; it is
+    # destroyed after the create (pthread_create copies what it needs).
+    var attr = List[Int64](length=16, fill=Int64(0))
+    var attr_at = Int(attr.unsafe_ptr())
+    if external_call["pthread_attr_init", c_int](attr_at) != 0:
+        raise Error("RuntimeError: " + _WORDS + who
+            + ": the peer's thread could not be started (pthread_attr_init)")
+    _ = external_call["pthread_attr_setstacksize", c_int](attr_at, _PEER_STACK_BYTES)
+    var made_thread = external_call["pthread_create", c_int](Int(tid.unsafe_ptr()), attr_at, code, job_at)
+    _ = external_call["pthread_attr_destroy", c_int](attr_at)
+    _ = len(attr)  # the attribute words are read by pthread_create
+    if made_thread != 0:
+        raise Error("RuntimeError: " + _WORDS + who
+            + ": the peer's thread could not be started (pthread_create)")
+    return Int(tid[0])
+
+
+struct _ListenJob(Copyable, Movable):
+    """What a LISTENING peer's thread reads and writes (lane w1031): the made peer's handle and the method it runs; the
+    word it stores once that call ended, and the call's refusal. Held in a list of the starting thread until its join."""
+    var handle: Int
+    var method: String
+    var ended: Int64
+    var refused: String
+
+    def __init__(out self, handle: Int, var method: String):
+        self.handle = handle
+        self.method = method^
+        self.ended = Int64(0)
+        self.refused = String("")
+
+
+def _listen_thread_main(arg: Int) abi("C") -> Int:
+    """A listening peer's own thread (`_calls_beside_listener`): its one call, no values and no arrays, every state the
+    call made freed; a refusal's words kept for the starter, then the ended word stored with a release."""
+    ref job = MutPointer[_ListenJob, MutUntrackedOrigin](unsafe_from_address=arg)[]
+    try:
+        var none = True  # the peer is never tampered with: the lane's calls' inputs are
+        var done = _run_method(job.handle, job.method, List[String](), List[SchemaValue](), List[VerifyArray](), none)
+        _free_held(done.made)
+    except error:
+        job.refused = String(error)
+    Atomic.store[ordering=Ordering.RELEASE](
+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(Pointer(to=job.ended))), Int64(1))
+    return 0
+
+
+def _calls_beside_listener(lane: VerifyLane, handle: Int, held: List[Int], tamper: Bool, judge: Bool,
+                           mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
+    """THE PEER THAT LISTENS (lane w1031, VerifyLane.peer_listens; the group's Coordinator beside an optimizer's bind_params,
+    join, step_all_reduce and leave, or a captured program's): the peer is made here (port 0: the system's choice, so
+    two verify runs never collide), its call runs on a thread of its own, and once it listens (`_peer_port`) ALL the
+    lane's calls run on this thread by `_calls_digest`, their TEXT values' VERIFY_PORT_MARK the bound port: judged,
+    digested and tampered as any multi-call lane's. Then the thread is joined and the peer freed.
+    THE LOCKS (core/process_lock.mojo R1): this thread holds the process lock, which an optimizer's and a Session's calls
+    take again on it; the peer's take none (`_peer_lock_free`, `_peer_made`). THE DEVICE LOCK: a member call that waits for
+    the group holds its device's lock on a GPU column, and a Coordinator folding TWO shards or more takes that lock for
+    its fold (core/device_work_lock.mojo): in one process neither would end. So a lane's Coordinator has ONE logical shard,
+    whose total is the shard itself (training/cross_vendor_native_run.mojo: no fold is launched); the generator refuses
+    another count (tools/ops/gen_member_schema.py "listens").
+    A refusal of the lane's calls is the lane's; else the peer's. After a refused call one connection ends a peer that
+    still accepts (`_peer_knock`); one that waits for a joined worker ends by its construction's `timeout`. Once per
+    such lane run; nothing here runs for any other lane."""
+    _peer_lock_free(lane, held)
+    var made = _peer_made(lane, _scratch_values(lane.peer[0].values), held)
+    var jobs = List[_ListenJob]()
+    jobs.append(_ListenJob(made, lane.peer_method.copy()))
+    var tid = 0
+    try:
+        tid = _peer_thread_start(_listen_thread_main, Int(jobs.unsafe_ptr()), lane.name + " peer")
+    except error:
+        _free_handle(made)
+        raise error^
+    var digest = String("")
+    var words = String("")
+    var port = -1
+    try:
+        port = _peer_port(member_state_find(made)[].state, Int(Pointer(to=jobs[0].ended)))
+        var own = lane.copy()
+        own.peer.clear()  # (the calls run as a lane's without a peer)
+        own.peer_listens = False
+        for c in range(len(own.calls)):  # small-loop(the lane's calls: a few)
+            for k in range(len(own.calls[c].values)):  # small-loop(one call's values: a few)
+                if own.calls[c].values[k].kind == SCHEMA_VALUE_TEXT:
+                    var text = own.calls[c].values[k].text.replace(VERIFY_PORT_MARK, String(port))
+                    own.calls[c].values[k].text = text^
+        digest = _calls_digest(own, handle, held, tamper, judge, judged, riders)
+    except error:
+        words = String(error)
+        if port > 0:
+            _peer_knock(port)
+    _ = external_call["pthread_join", c_int](tid, 0)
+    _free_handle(made)
+    var refused = jobs[0].refused.copy()  # (written by the peer's thread, which the join ended)
+    if words.byte_length() > 0 and (port > 0 or refused.byte_length() == 0):
+        raise Error(words)
+    if refused.byte_length() > 0:
+        raise Error("RuntimeError: " + _WORDS + lane.name + " peer " + lane.peer[0].estimator + ": " + refused)
+    return digest^
+
+
 def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs: List[Int],
                    mut fields: List[ResultArray], mut tampered: Bool) raises -> _CallDone:
     """THE LOOPBACK PEER (lane leftovers3, Worker's lane: the door's cross-vendor run with its two sides in one process).
@@ -3696,28 +3819,7 @@ def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
     # refused). A thread of its own runs whatever the budget; nothing else changes (the same two bodies, the same stop
     # word, the same knock). Once per loopback lane run.
     var peer = _PeerJob(server, stop_at, words_at, lane_at, held_at)
-    var peer_at = Int(Pointer(to=peer))
-    var tid = List[Int64](length=1, fill=Int64(0))
-    var start: _PeerThreadMain = _peer_thread_main
-    var code = Pointer(to=start).unsafe_bitcast[Int]()[]
-    _ = start
-    # lane fix-locks audit: the peer's thread gets an explicit stack (_PEER_STACK_BYTES). A thread started with no
-    # attributes gets the platform default, which on macOS is 512 KiB for a secondary thread: the peer makes a Worker
-    # and trains, so the Apple column's verify must not depend on that default. The attribute object is opaque
-    # (56 bytes on Linux x86_64, 64 on Linux arm64 and macOS): 128 bytes of words hold it on every target; it is
-    # destroyed after the create (pthread_create copies what it needs).
-    var attr = List[Int64](length=16, fill=Int64(0))
-    var attr_at = Int(attr.unsafe_ptr())
-    if external_call["pthread_attr_init", c_int](attr_at) != 0:
-        raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c)
-            + ": the peer's thread could not be started (pthread_attr_init)")
-    _ = external_call["pthread_attr_setstacksize", c_int](attr_at, _PEER_STACK_BYTES)
-    var made_thread = external_call["pthread_create", c_int](Int(tid.unsafe_ptr()), attr_at, code, peer_at)
-    _ = external_call["pthread_attr_destroy", c_int](attr_at)
-    _ = len(attr)  # the attribute words are read by pthread_create
-    if made_thread != 0:
-        raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c)
-            + ": the peer's thread could not be started (pthread_create)")
+    var tid = _peer_thread_start(_peer_thread_main, Int(Pointer(to=peer)), lane.name + " call " + String(c))
     var said = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=words_at)
     var got_digest = String("")
     try:
@@ -3730,7 +3832,7 @@ def _run_with_peer(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         said[unsafe_offset=0] = String(error)
         Atomic.store[ordering=Ordering.RELEASE](
             MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at), Int64(1))
-    _ = external_call["pthread_join", c_int](Int(tid[0]), 0)
+    _ = external_call["pthread_join", c_int](tid, 0)
     _ = peer.server  # read by the peer's thread until the join
     _ = len(stop)  # polled through stop_at by the peer's thread
     _ = len(words)  # written through words_at by the peer's thread

@@ -645,6 +645,9 @@ def lane_extra_lines(v, name):
             lines += ref_lines("peer_0", r)
         lines.append("    lane.peer.append(peer_0^)")
         lines.append("    lane.peer_method = String(%s)" % mojo_string(peer["method"]))
+        if peer.get("listens"):
+            # lane w1031: the peer listens and the lane's own calls join it (core VerifyLane.peer_listens)
+            lines.append("    lane.peer_listens = True")
     return lines
 
 
@@ -2036,7 +2039,7 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
     e = _constructed(by_class.get(estimator), by_class)
     if e is None:
         return [], [], "no schema entry for %s in the manifest" % estimator
-    if src.get("peer"):
+    if src.get("peer") and not src["peer"].get("listens"):  # (beside a listening peer the calls are the lane's own)
         return [], [], "a loopback peer runs the call: its outputs are the peer's"
     if src.get("fit_output"):
         return _fit_output_expects(lane, src, e)
