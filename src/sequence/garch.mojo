@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""GARCH(p, o, q) with a constant or zero mean and normal errors, as the arch
+"""GARCH(p, o, q) with normal, Student-t, skewed t or generalized errors, a
+power, and a zero, constant or regression mean, as the arch
 package states it (`arch/univariate/volatility.py` `GARCH`: `backcast`,
 `variance_bounds`, `starting_values`, `bounds`, `_analytic_forecast`;
 `arch/univariate/recursions_python.py` `garch_recursion`, `bounds_check`,
@@ -14,14 +15,22 @@ The optimiser is ours: arch maximises by SciPy's SLSQP under the linear
 constraint sum(alpha) + sum(gamma) / 2 + sum(beta) <= 1; here statsforecast's
 Nelder-Mead (`sequence/nm.mojo`) minimises -loglik inside arch's box bounds,
 with the constraint's violators scored +1e30, restarted once from its optimum.
-The maximum is the same point when it is interior; the path is not."""
+The maximum is the same point when it is interior; the path is not.
+
+THE TWO COMPILE-TIME WORDS of a fit, chosen once a launch (`op_garch[D, G]`,
+sequence/garch_spec.mojo): D the innovation density (`garch_term`), G the
+general form, which adds a power (the recursion runs in |r|^power and
+sigma^power) and a regression mean (lags, windows of lags, regressors). With
+G False nothing of either is compiled."""
 from sequence.nm import Objective, nelder_mead
-from sequence.ops import FP, Args, add, fma3, ld, mul, st, sub
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_log, identical_log1p, identical_pow, identical_sqrt
+from sequence.ops import FP, Args, add, dummy_ptr, fma3, ld, mul, st, sub
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_pow, identical_sqrt
 from core.fold32 import FOLD_L, tree32
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.special_scalar import special_lgamma_pos
-from sequence.garch_words import GARCH_DIST_NORMAL, GARCH_DIST_T
+from sequence.garch_words import (
+    GARCH_DIST_GED, GARCH_DIST_NORMAL, GARCH_DIST_SKEWT, GARCH_DIST_T, GARCH_NP_PLAIN, garch_dist_shapes,
+)
 
 #: lane/apple-fast-seq (2026-10-02). `GarchObj.eval` writes the n residuals
 #: to the thread's device scratch, `garch_sigma2` writes sigma2_t and reads
@@ -92,18 +101,30 @@ comptime GARCH_COOP_IDN = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 comptime GARCH_CHUNKS = 64
 
 comptime LOG_2PI: Float32 = 1.8378770664093453
-#: floats at the end of each scratch row for Nelder-Mead's cycle snapshot:
-#: (k + 1) k + (k + 1) for k <= 8 coordinates
-comptime GARCH_SNAP = 81
+@always_inline
+def garch_snap_words(np_: Int) -> Int:
+    """Floats at the end of each scratch row for Nelder-Mead's cycle snapshot: (k + 1) k + (k + 1) for k <= 8
+    coordinates, or for k <= 16 (the general form's most)."""
+    return 81 if np_ <= GARCH_NP_PLAIN else 289
+
+
+@always_inline
+def garch_nm_words(np_: Int, m: Int, h: Int) -> Int:
+    """Nelder-Mead's scratch ((k + 1) k + (k + 1) + 4 k floats), which the forecast's three rows of m + h reuse."""
+    return max(128 if np_ <= GARCH_NP_PLAIN else 384, 3 * (m + h))
+
 
 # ---------------------------------------------------------------- innovations (lane new-finance, 2026-12-06)
-#: The innovation distribution of a fit: Args.f1 of op_garch and garch_team (0.0 normal, 1.0 Student-t), the fit
-#: words' tenth word (sequence/ops_impl.mojo `garch_impl`, sequence/fit_team_impl.mojo `garch_team_impl`;
-#: sequence/xseq_forecast_run.mojo `forecast_run_garch_dist`). arch's `arch_model(..., dist='normal' | 't')`.
-#: (GARCH_DIST_NORMAL, GARCH_DIST_T: sequence/garch_words.mojo, imported above)
-#: arch's StudentsT bounds of nu (`StudentsT.bounds`: [(2.05, 500.0)])
+#: The innovation density of a fit is the kernel's compile-time D (sequence/garch_words.mojo GARCH_DIST_*), the fit
+#: words' tenth word (sequence/garch_spec.mojo). arch's `arch_model(..., dist='normal' | 't' | 'skewt' | 'ged')`.
+#: arch's bounds: `StudentsT.bounds` [(2.05, 500.0)], `SkewStudent.bounds` [(2.05, 300.0), (-1, 1)],
+#: `GeneralizedError.bounds` [(1.01, 500.0)], whose start is 1.5
 comptime GARCH_NU_LO: Float32 = 2.05
 comptime GARCH_NU_HI: Float32 = 500.0
+comptime GARCH_ETA_HI: Float32 = 300.0
+comptime GARCH_GED_LO: Float32 = 1.01
+comptime GARCH_GED_START: Float32 = 1.5
+comptime LOG_2: Float32 = 0.6931471805599453
 comptime LOG_PI: Float32 = 1.1447298858494002
 #: GarchDist(nu): from nu / 2 = 16 on, lgamma(nu/2) - lgamma((nu+1)/2) is its asymptotic series (no cancellation)
 comptime GARCH_T_SERIES_HALF: Float32 = 16.0
@@ -117,18 +138,82 @@ struct GarchDist(ImplicitlyCopyable, Movable):
         Student-t  k0 + log s2 + (nu + 1) log(1 + r^2 / (s2 (nu - 2)))           (arch `StudentsT.loglikelihood`,
                    k0 = 2 (lgamma(nu / 2) - lgamma((nu + 1) / 2)) + log(pi (nu - 2))   the standardized t)
 
-    so -loglik = 0.5 sum_t term_t for both: the Student-t likelihood is a VARIANT of the one recursion and fold
+        skewed t   k0 + log s2 + (eta + 1) log(1 + u^2 / (eta - 2)),              (arch `SkewStudent.loglikelihood`,
+                   u = (b z + a) / (1 + sgn(b z + a) lambda), z = r / s,         Hansen 1994)
+                   c = exp(-k0_t / 2), a = 4 lambda c (eta - 2) / (eta - 1), b^2 = 1 + 3 lambda^2 - a^2,
+                   k0 = k0_t - 2 log b, k0_t the Student-t's k0 at nu = eta
+        ged        k0 + log s2 + |r / (c s)|^nu                                  (arch `GeneralizedError.loglikelihood`)
+                   k0 = 3 lgamma(1 / nu) - lgamma(3 / nu) + 2 log 2 - 2 log nu
+                   -2 log c = (2 / nu) log 2 - lgamma(1 / nu) + lgamma(3 / nu)
+
+    so -loglik = 0.5 sum_t term_t for each: a density is a VARIANT of the one recursion and fold
     (the variance recursion, its bounds and the fold order are the normal fit's), never a copy."""
     var k0: Float32
     var c1: Float32
     var inv: Float32
+    #: the skewed t's a, b and 1 / (1 + lambda), 1 / (1 - lambda); the generalized error's a is -2 log c
+    var a: Float32
+    var b: Float32
+    var right: Float32
+    var left: Float32
 
     @always_inline
     def __init__(out self):
-        """The normal density (its words are not read by `garch_term[False]`)."""
+        """The normal density (its words are not read by its `garch_term`)."""
         self.k0 = LOG_2PI
         self.c1 = Float32(1.0)
         self.inv = Float32(0.0)
+        self.a = Float32(0.0)
+        self.b = Float32(1.0)
+        self.right = Float32(1.0)
+        self.left = Float32(1.0)
+
+    @always_inline
+    def __init__(out self, eta: Float32, lam: Float32):
+        """Hansen's standardized skewed t, eta and lambda in arch's bounds. At |lambda| = 1 the denominator is taken
+        at 1 - 1e-6, as arch takes it."""
+        var t = GarchDist(eta)
+        var two = sub(eta, Float32(2.0))
+        var c = ftz(identical_exp(mul(Float32(-0.5), t.k0)))
+        self.a = mul(mul(mul(Float32(4.0), lam), c), div(two, sub(eta, Float32(1.0))))
+        var b2 = sub(fma3(Float32(3.0), mul(lam, lam), Float32(1.0)), mul(self.a, self.a))
+        self.b = ftz(identical_sqrt(b2))
+        self.k0 = sub(t.k0, ftz(identical_log(b2)))
+        self.c1 = t.c1
+        self.inv = t.inv
+        var side = lam
+        if side >= Float32(1.0):
+            side = Float32(0.999999)
+        elif side <= Float32(-1.0):
+            side = Float32(-0.999999)
+        self.right = div(Float32(1.0), add(Float32(1.0), side))
+        self.left = div(Float32(1.0), sub(Float32(1.0), side))
+
+    @staticmethod
+    @always_inline
+    def ged(nu: Float32) -> GarchDist:
+        """The standardized generalized error density of shape nu > 0 (nu = 1 Laplace's, nu = 2 the normal)."""
+        var made = GarchDist()
+        var g1 = special_lgamma_pos(div(Float32(1.0), nu))
+        var g3 = special_lgamma_pos(div(Float32(3.0), nu))
+        made.k0 = sub(add(sub(mul(Float32(3.0), g1), g3), mul(Float32(2.0), LOG_2)),
+                      mul(Float32(2.0), ftz(identical_log(nu))))
+        made.c1 = mul(Float32(0.5), nu)
+        made.a = add(sub(mul(div(Float32(2.0), nu), LOG_2), g1), g3)
+        return made
+
+    @staticmethod
+    @always_inline
+    def of[D: Int](shapes: FP) -> GarchDist:
+        """The density D at its shape parameters, the search's last coordinates."""
+        comptime if D == GARCH_DIST_SKEWT:
+            return GarchDist(ld(shapes, 0), ld(shapes, 1))
+        elif D == GARCH_DIST_GED:
+            return GarchDist.ged(ld(shapes, 0))
+        elif D == GARCH_DIST_T:
+            return GarchDist(ld(shapes, 0))
+        else:
+            return GarchDist()
 
     @always_inline
     def __init__(out self, nu: Float32):
@@ -151,31 +236,27 @@ struct GarchDist(ImplicitlyCopyable, Movable):
         self.k0 = add(mul(Float32(2.0), lg), add(LOG_PI, ftz(identical_log(sub(nu, Float32(2.0))))))
         self.c1 = add(nu, Float32(1.0))
         self.inv = div(Float32(1.0), sub(nu, Float32(2.0)))
-
-
-def garch_words_dist(ip: List[Int]) raises -> Int:
-    """The fit words' innovation density: the tenth word when given (GARCH_DIST_NORMAL / GARCH_DIST_T), else the
-    normal one (the 7- and 9-word forms, every caller before the Student-t). Once per fit call."""
-    if len(ip) < 10:
-        return GARCH_DIST_NORMAL
-    var dist = ip[9]
-    if dist != GARCH_DIST_NORMAL and dist != GARCH_DIST_T:
-        raise Error("garch: unknown innovation distribution " + String(dist) + " (0 normal, 1 Student-t)")
-    return dist
-
-
-def garch_words_stall_given(ip: List[Int]) -> Bool:
-    """Whether the fit words carry the FAST stall stop (words 7 and 8): the 9-word form always (as before), the
-    10-word form unless word 7 is negative (the default stop)."""
-    return len(ip) == 9 or (len(ip) == 10 and ip[7] >= 0)
+        self.a = Float32(0.0)
+        self.b = Float32(1.0)
+        self.right = Float32(1.0)
+        self.left = Float32(1.0)
 
 
 @always_inline
-def garch_term[T: Bool](x: Float32, v: Float32, dist: GarchDist) -> Float32:
-    """One observation's term of -2 loglik (`GarchDist`): residual x, conditional variance v. T False is the normal
-    term, the same operations in the same order as before the Student-t was added (no word moves for a normal
-    fit)."""
-    comptime if T:
+def garch_term[D: Int](x: Float32, v: Float32, dist: GarchDist) -> Float32:
+    """One observation's term of -2 loglik (`GarchDist`): residual x, conditional variance v, under the density D
+    (sequence/garch_words.mojo GARCH_DIST_*)."""
+    comptime if D == GARCH_DIST_SKEWT:
+        var s = fma3(dist.b, garch_std_resid(x, ftz(identical_sqrt(v))), dist.a)
+        var u = mul(s, dist.right if s >= Float32(0.0) else dist.left)
+        return add(add(dist.k0, ftz(identical_log(v))), mul(dist.c1, ftz(identical_log1p(mul(mul(u, u), dist.inv)))))
+    elif D == GARCH_DIST_GED:
+        var w = div(mul(x, x), v)
+        var tail = Float32(0.0)
+        if w > Float32(0.0):
+            tail = ftz(identical_exp(mul(dist.c1, add(ftz(identical_log(w)), dist.a))))
+        return add(add(dist.k0, ftz(identical_log(v))), tail)
+    elif D == GARCH_DIST_T:
         var z = mul(div(mul(x, x), v), dist.inv)
         return add(add(dist.k0, ftz(identical_log(v))), mul(dist.c1, ftz(identical_log1p(z))))
     else:
@@ -203,26 +284,170 @@ def garch_std_resid(r: Float32, vol: Float32) -> Float32:
     return div(r, vol)
 
 
+# ---------------------------------------------------------------- the general form (sequence/garch_spec.mojo)
+
+
+struct GarchGen(ImplicitlyCopyable, Movable):
+    """The general form's words of a series: the power d (the recursion runs in f = sigma^d, driven by |r|^d) and the
+    mean's regressors X [n, kr] (row t the regressors of the fit's observation t). Never read where G is False."""
+    var power: Float32
+    var root: Float32
+    #: 2 and 1: a square and an absolute value in place of the powers, which they equal
+    var form: Int
+    var kr: Int
+    var X: FP
+
+    @always_inline
+    def __init__(out self):
+        self.power = Float32(2.0)
+        self.root = Float32(1.0)
+        self.form = 2
+        self.kr = 0
+        self.X = dummy_ptr()
+
+    @always_inline
+    def __init__(out self, power: Float32, kr: Int, X: FP):
+        self.power = power
+        self.root = div(Float32(2.0), power)
+        self.form = 2 if power == Float32(2.0) else (1 if power == Float32(1.0) else 0)
+        self.kr = kr
+        self.X = X
+
+
 @always_inline
-def _backcast(r: FP, n: Int) -> Float32:
-    """sum_{i < tau} 0.94^i r_i^2 / sum 0.94^i, tau = min(75, n)."""
+def garch_shock[G: Bool](x: Float32, ge: GarchGen) -> Float32:
+    """What a residual adds to the recursion: |x|^power, the square where G is False."""
+    comptime if G:
+        if ge.form == 1:
+            return abs(x)
+        if ge.form == 0:
+            return ftz(identical_pow(abs(x), ge.power))
+    return mul(x, x)
+
+
+@always_inline
+def garch_to_variance[G: Bool](f: Float32, ge: GarchGen) -> Float32:
+    """The conditional variance of the recursion's f = sigma^power."""
+    comptime if G:
+        if ge.form == 1:
+            return mul(f, f)
+        if ge.form == 0:
+            return ftz(identical_pow(f, ge.root))
+    return f
+
+
+@always_inline
+def garch_from_variance[G: Bool](v: Float32, ge: GarchGen) -> Float32:
+    """The recursion's f = sigma^power of a variance."""
+    comptime if G:
+        if ge.form == 1:
+            return ftz(identical_sqrt(v))
+        if ge.form == 0:
+            return ftz(identical_pow(v, mul(Float32(0.5), ge.power)))
+    return v
+
+
+@always_inline
+def garch_regressor(y: FP, x: FP, windows: FP, nl: Int, kx: Int, t: Int, j: Int) -> Float32:
+    """Regressor j of observation t of the whole series y: the mean of y[t - hi .. t - lo - 1], the latest first
+    (windows [lo[nl], hi[nl]]), then x's columns."""
+    if j >= nl:
+        return ld(x, t * kx + j - nl)
+    var lo = Int(windows.unsafe_load(j))
+    var hi = Int(windows.unsafe_load(nl + j))
+    var s = Float32(0.0)
+    for k in range(lo, hi):  # small-loop(one lag window)
+        s = add(s, ld(y, t - 1 - k))
+    return div(s, Float32(hi - lo))
+
+
+@always_inline
+def garch_fit_resid(y: Float32, mu: Float32, coef: FP, ge: GarchGen, t: Int) -> Float32:
+    """One residual of a regression mean: y_t - (mu + sum_j coef_j X[t, j]), j ascending; `garch_resid` with no
+    regressor."""
+    var m = mu
+    for j in range(ge.kr):  # small-loop(the mean's regressors)
+        m = fma3(ld(coef, j), ld(ge.X, t * ge.kr + j), m)
+    return garch_resid(y, m)
+
+
+@always_inline
+def garch_gram_entry(y: FP, ge: GarchGen, n: Int, e: Int) -> Float32:
+    """Entry e = i (kr + 2) + j of the table [X' X, X' y] of the mean's regressors, the constant the first: the
+    ordinary least squares that starts the search, as arch starts it."""
+    var i = e // (ge.kr + 2)
+    var j = e - i * (ge.kr + 2)
+    var s = Float32(0.0)
+    for t in range(n):
+        var a = Float32(1.0) if i == 0 else ld(ge.X, t * ge.kr + i - 1)
+        var b = Float32(1.0)
+        if j == ge.kr + 1:
+            b = ld(y, t)
+        elif j > 0:
+            b = ld(ge.X, t * ge.kr + j - 1)
+        s = fma3(a, b, s)
+    return s
+
+
+@always_inline
+def garch_mean_start(table: FP, kr: Int, x: FP):
+    """The least squares coefficients of `garch_gram_entry`'s table into x[0 .. kr], by Gauss and Jordan's elimination
+    on the diagonal (the table is positive semidefinite). A regressor that the ones before it explain (a pivot below
+    1e-6 of its own diagonal) takes 0."""
+    var w = kr + 2
+    var used = Array[Float32, 16](fill=Float32(0.0))
+    for i in range(kr + 1):  # small-loop(the mean's coefficients)
+        used[i] = ld(table, i * w + i)
+    for i in range(kr + 1):  # small-loop(the mean's coefficients)
+        var d = ld(table, i * w + i)
+        if not (d > mul(Float32(1e-6), used[i])):
+            for j in range(w):  # small-loop(one row)
+                st(table, i * w + j, Float32(0.0))
+            continue
+        var over = div(Float32(1.0), d)
+        for j in range(w):  # small-loop(one row)
+            st(table, i * w + j, mul(ld(table, i * w + j), over))
+        for k in range(kr + 1):  # small-loop(the other rows)
+            if k == i:
+                continue
+            var f = ld(table, k * w + i)
+            for j in range(w):  # small-loop(one row)
+                st(table, k * w + j, sub(ld(table, k * w + j), mul(f, ld(table, i * w + j))))
+    for i in range(kr + 1):  # small-loop(the mean's coefficients)
+        st(x, i, ld(table, i * w + kr + 1))
+
+
+@always_inline
+def garch_residual_at[G: Bool](y: FP, mu: Float32, r: FP, t: Int) -> Float32:
+    """Residual t as an evaluation reads it: y_t - mu formed where it is used, or the general form's row r, which the
+    evaluation wrote first."""
+    comptime if G:
+        return ld(r, t)
+    else:
+        return sub(ld(y, t), mu)
+
+
+@always_inline
+def _backcast[G: Bool = False](r: FP, n: Int, ge: GarchGen) -> Float32:
+    """sum_{i < tau} 0.94^i |r_i|^power / sum 0.94^i, tau = min(75, n)."""
     var tau = 75 if n > 75 else n
     var w = Float32(1.0)
     var sw = Float32(0.0)
     var s = Float32(0.0)
     for i in range(tau):
         var v = ld(r, i)
-        s = fma3(w, mul(v, v), s)
+        s = fma3(w, garch_shock[G](v, ge), s)
         sw = add(sw, w)
         w = mul(w, Float32(0.94))
     return div(s, sw)
 
 
 @always_inline
-def _var_bounds(r: FP, n: Int, vb: FP):
-    """variance_bounds (power 2): EWMA(0.94) of r^2 from the backcast,
+def _var_bounds[G: Bool = False](r: FP, n: Int, vb: FP, ge: GarchGen):
+    """variance_bounds: EWMA(0.94) of r^2 from its backcast,
     [v / 1e6, v * 1e6] floored at var(r) / 1e8, the upper at least
-    1 + max r^2 and at most 1e7 (1 + max r^2)."""
+    1 + max r^2 and at most 1e7 (1 + max r^2); each to the power's half (the
+    recursion's f)."""
     var s = Float32(0.0)
     var mx = Float32(0.0)
     for i in range(n):
@@ -253,13 +478,21 @@ def _var_bounds(r: FP, n: Int, vb: FP):
             b1 = up_min
         if b1 > up_max:
             b1 = up_max
-        st(vb, 2 * t, b0)
-        st(vb, 2 * t + 1, b1)
+        st(vb, 2 * t, garch_from_variance[G](b0, ge))
+        st(vb, 2 * t + 1, garch_from_variance[G](b1, ge))
 
 
 @always_inline
 def garch_sigma2(par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float32, vb: FP, s2: FP):
     """garch_recursion with bounds_check, power 2."""
+    garch_recursion[False](par, r, n, p, o, q, backcast, vb, s2, GarchGen())
+
+
+@always_inline
+def garch_recursion[G: Bool](par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float32, vb: FP, s2: FP,
+                             ge: GarchGen):
+    """arch's garch_recursion with bounds_check: s2 takes f_t = sigma_t^power (the variance where G is False), its
+    bounds and the backcast in the same scale."""
     for t in range(n):
         var v = ld(par, 0)
         var loc = 1
@@ -268,7 +501,7 @@ def garch_sigma2(par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float
                 v = fma3(ld(par, loc), backcast, v)
             else:
                 var x = ld(r, t - 1 - j)
-                v = fma3(ld(par, loc), mul(x, x), v)
+                v = fma3(ld(par, loc), garch_shock[G](x, ge), v)
             loc += 1
         for j in range(o):
             if t - 1 - j < 0:
@@ -276,7 +509,7 @@ def garch_sigma2(par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float
             else:
                 var x = ld(r, t - 1 - j)
                 if x < Float32(0.0):
-                    v = fma3(ld(par, loc), mul(x, x), v)
+                    v = fma3(ld(par, loc), garch_shock[G](x, ge), v)
             loc += 1
         for j in range(q):
             if t - 1 - j < 0:
@@ -298,27 +531,26 @@ def garch_sigma2(par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float
 
 
 @always_inline
-def garch_nll[T: Bool](par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float32, vb: FP, s2: FP,
-                       dist: GarchDist) -> Float32:
-    """-loglik of the volatility parameters `par` under the innovation density T (`garch_term`; T False the normal
-    one, whose words are those of the normal fit before the Student-t was added)."""
-    garch_sigma2(par, r, n, p, o, q, backcast, vb, s2)
+def garch_nll[D: Int, G: Bool](par: FP, r: FP, n: Int, p: Int, o: Int, q: Int, backcast: Float32, vb: FP, s2: FP,
+                               dist: GarchDist, ge: GarchGen) -> Float32:
+    """-loglik of the volatility parameters `par` under the innovation density D (`garch_term`)."""
+    garch_recursion[G](par, r, n, p, o, q, backcast, vb, s2, ge)
     var ll = Float32(0.0)
     comptime if GARCH_FOLD32:
         # the team's order (fit_team.mojo garch_nll_team): slot t mod 32
         # ascending, then the pairwise tree
         var sl = Array[Float32, FOLD_L](fill=Float32(0.0))
         for t in range(n):
-            var v = ld(s2, t)
+            var v = garch_to_variance[G](ld(s2, t), ge)
             var x = ld(r, t)
             var j = t % FOLD_L
-            sl[j] = add(sl[j], garch_term[T](x, v, dist))
+            sl[j] = add(sl[j], garch_term[D](x, v, dist))
         ll = tree32(sl)
     else:
         for t in range(n):
-            var v = ld(s2, t)
+            var v = garch_to_variance[G](ld(s2, t), ge)
             var x = ld(r, t)
-            ll = add(ll, garch_term[T](x, v, dist))
+            ll = add(ll, garch_term[D](x, v, dist))
     ll = mul(Float32(0.5), ll)
     if not (ll <= Float32(3.0e38)):
         # an overflowed likelihood (inf, or inf - inf) scores as the worst
