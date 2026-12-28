@@ -77,7 +77,6 @@ def _fit_runs(plan: MemberPlan, mut fit: MemberCall, mut ask: NestedCovarianceFi
     fit.flags = MEMBER_FIT_OPTIONS
     fit.dst = MemberMatrix()
     _fit_whole(plan, fit, ask.x)
-    _ = len(runs)  # (read through its address by the fit)
     fit.params = 0
     fit.param_count = 0
     fit.flags = 0
@@ -85,6 +84,7 @@ def _fit_runs(plan: MemberPlan, mut fit: MemberCall, mut ask: NestedCovarianceFi
     fit.x = MemberMatrix()
     fit.block = _ROBUST_RAW_BLOCK
     _ = member_call(plan.member, MEMBER_OP_EXPORT, fit)
+    _ = len(runs)  # kept alive to here: the fit read it through its address (a local is freed at its last named use)
     if not fit.dst.dense_host(MEMBER_F32) or fit.dst.rows != d or fit.dst.cols != ask.blocks * d:
         raise Error("RuntimeError: this covariance estimator does not fit runs of rows")
     ask.covariances = read_f32(fit.dst.data, ask.blocks * d * d)
