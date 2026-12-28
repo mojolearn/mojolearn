@@ -16,8 +16,8 @@ ONE BODY EACH (AGENTS.md "One body per operation"; what these units call, or the
                            distances from each sample's centre
   the third and fourth moments   SM_M34 / SM_M34_FIN (describe's)
   the median               x_prep/order_quantile.mojo SP_ORDER_QUANTILE (numpy's)
-  the reference CDFs       core/special_tails_eval.mojo `_dist_eval` (stats.norm.cdf ..)
-  the exact Kolmogorov-Smirnov tails   x_prep/scorecard.mojo `sc_kstwo_sf` / `_ks_smirnov` (ks_2samp's), the limit law
+  the reference CDFs       x_prep/stats_rows.mojo (core/law_table.mojo `dist_eval_of`: stats.norm.cdf ..)
+  the exact Kolmogorov-Smirnov tails   x_prep/ks_tail.mojo `sc_kstwo_sf` / `_ks_smirnov` (ks_2samp's), the limit law
                            core/special_dist_d64.mojo `sx_kolmogorov` (special.kolmogorov's)
   the chi-square, F and normal tails   core/tails_d64.mojo, core/special_d64.mojo
 What is new here: the rank sums over k samples, the trimmed mean, the normal scores of fligner, the finishing formulas,
@@ -42,11 +42,14 @@ the column statistics are the float32 folds f_oneway and describe already take. 
 Every product is pinned (`dmul`, `mul`), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
 """
 from std.memory import bitcast
-from std.sys.info import is_apple_gpu
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, is_nan, canonical_nan
 from x_prep.prims import add, acc_add, sub, div
 #: (audit w956a) shared with x_prep/stats_fit.mojo, x_prep/stats_fit_bounds.mojo and x_prep/stats_shares.mojo, which compile no law
-from x_prep.stats_shared import SK_AD_REC, SK_BLOCK, SK_REC, _sorted_x, sk_gumbel_sums, sk_logistic_sums
+#: (and, lane w969, the words of the laws' rows, for this file's importers)
+from x_prep.stats_shared import (
+    SK_AD_REC, SK_BLOCK, SK_DIST_CVM, SK_DIST_FORMS, SK_DIST_KS, SK_DIST_NLL, SK_DIST_PPCC, SK_DIST_PPF, SK_DIST_SPACING, SK_KS_REC,
+    SK_REC, _sorted_x, sk_gumbel_sums, sk_logistic_sums,
+)
 from x_prep.sc_prep import _rank_before, _rank_order
 from x_prep.ks_tail import _ks_smirnov, sc_kstwo_sf
 from x_prep.stats_measures import (
@@ -64,13 +67,8 @@ from core.d64_words import (
 )
 from core.special_d64 import sd_log1mexp, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
 from core.special_dist_d64 import sx_kolmogorov
-from core.contin_laws import law_log_shape, law_logpdf_at, law_tail_side
-from core.special_tails_eval import (
-    _dist_eval, _dist_lower, _dist_ok, _dist_upper, _std_cdf, _std_logpdf, disc_row, dist_discrete, dist_fourth, dist_loc, law_row,
-    ST_CDF, ST_DISC_LAST, ST_DIST_COUNT, ST_MORE, ST_PPF, _std_tail_ask,
-)
-from core.discrete_d64 import DISC_CDF, DISC_LOGPMF, disc_eval, disc_eval_inlined, disc_lower, disc_ok, disc_upper
-from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER, D_BETA_VALUE
+from core.prep_stage_words import SK_FIRST, SK_ROWS
+from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
 
 #: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 568),
 #: the last kinds of the stage table (its bound: x_prep/stage_split.mojo).
@@ -116,30 +114,16 @@ comptime SK_BOSCHLOO = SK_BASE + 38
 comptime SK_NUISANCE = SK_BASE + 39
 comptime SK_FOLD = SK_BASE + 40
 #: ONE KIND OF THE STAGE TABLE, ONE WORD A DISTRIBUTION (audit w745a): op word SK_DIST + d is a block over a sample under
-#: distribution d of core/special_tails_eval.mojo (ST_NORM .., the discrete ones have none), a compile-time choice of formula:
+#: distribution d of core/law_codes.mojo (ST_NORM ..; a law on whole numbers has two formulas), a compile-time choice of formula:
 #: the CDF distances of ks_1samp (word 6 SK_DIST_KS) or the log densities' sum of nnlf and of a fit's search (SK_DIST_NLL). The dispatch's leaf of
-#: this kind chooses the distribution (x_prep/stage_split.mojo STAGE_ROWS), so no other stage pays for it.
+#: this kind chooses the distribution (x_prep/stage_split.mojo STAGE_ROWS), so no other stage pays for it. THE ROWS' UNITS ARE
+#: x_prep/stats_rows.mojo's (lane w969): this file reads no law.
 comptime SK_DIST = SK_BASE + 41
-comptime SK_N = 41 + ST_DIST_COUNT
-comptime SK_DIST_KS = 0
-comptime SK_DIST_NLL = 1
-#: (lane w765b) the squared distances of the middle ranks from the CDF, cramervonmises'
-comptime SK_DIST_CVM = 2
-#: (lane w803) the probability plots': the quantiles at given probabilities, and at the candidates of a shape the sums their
-#: correlation with a sorted sample is made of
-comptime SK_DIST_PPF = 3
-comptime SK_DIST_PPCC = 4
-#: (lane w810) the sums of the logarithms of the spacings, stats.fit's method 'mse'
-comptime SK_DIST_SPACING = 5
-#: the formulas of a continuous law's block: the six words above, 0 .. 5 (`sk_dist_form_unit`; x_prep/launch_laws.mojo `_launch_form`)
-comptime SK_DIST_FORMS = 6
 
 #: (the positions a segment holds, SK_BLOCK, and the words of a rank record and of an Anderson fit's, SK_REC and SK_AD_REC, are
 #: x_prep/stats_shared.mojo's, imported above for this file and its importers)
 #: float64 words of one Shapiro record: sum m_i^2, sum y, sum m_i y, sum y^2
 comptime SK_SW_REC = 4
-#: float64 words of one CDF-distance record: D+, its value, D-, its value
-comptime SK_KS_REC = 4
 #: the Anderson fit's state, float64 words: the location, the scale; the logistic's theta and phi, or the Gumbel's
 #: bracket of the scale; the centre and the unit of the data. The Weibull's: the location, log(S0 / n), the shape, the
 #: distance of the smallest value from the location, that value, the log of the largest value's distance
@@ -795,347 +779,7 @@ def sk_shapiro_fin_unit(t: Int, f: FP, q: IP):
 
 
 # ---------------------------------------------------------------- ks_1samp, kstest
-
-
-@always_inline
-def _fourth[DIST: Int](f: FP, par: Int) -> D64:
-    """The sixth parameter word at `par`: the fourth shape of the laws that have one (compile time), else 0, no word read."""
-    comptime if dist_fourth(DIST):
-        return _get_d(f, par + 10)
-    else:
-        return D64_ZERO
-
-
-@always_inline
-def _ks_distances[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [SORTED, n, START, nb, PAR, REC, SK_DIST_KS]; t = c nb + b. Over positions [b SK_BLOCK, (b + 1) SK_BLOCK) of
-    line c's m sorted values x: the largest (i + 1) / m - F(x) (D+) and F(x) - i / m (D-), each with the first x that reaches it,
-    F scipy.stats.<DIST>.cdf with the parameters PAR (float64 words: two shapes, loc, scale, ncf's third shape). Four
-    float64 words; a block without values writes NaN values at distance -1 (below every real one)."""
-    var nb = p(q, 3)
-    var c = t // nb
-    var b = t - c * nb
-    var m = ldi(f, p(q, 2) + 2 * c + 1)
-    var at = p(q, 0) + c * p(q, 1)
-    var s1 = _get_d(f, p(q, 4))
-    var s2 = _get_d(f, p(q, 4) + 2)
-    var loc = _get_d(f, p(q, 4) + 4)
-    var scale = _get_d(f, p(q, 4) + 6)
-    var s3 = _get_d(f, p(q, 4) + 8)
-    var s4 = _fourth[DIST](f, p(q, 4))
-    var mm = dfrom_int(m)
-    var up = dneg(D64_ONE)
-    var up_x = D64_NAN
-    var down = dneg(D64_ONE)
-    var down_x = D64_NAN
-    var before = ddiv(dfrom_int(b * SK_BLOCK), mm)  # i / m, the step below value i: the last value's step above
-    for i in range(b * SK_BLOCK, min(m, (b + 1) * SK_BLOCK)):  # one block's values
-        var x = _sorted_x(f, at + i)
-        var cdf = _dist_eval[DIST, ST_CDF](x, s1, s2, loc, scale, s3, s4)
-        if disnan(cdf):
-            up = D64_NAN  # a parameter outside its domain: every value answers NaN
-            down = D64_NAN
-            break
-        var after = ddiv(dfrom_int(i + 1), mm)
-        var above = dsub(after, cdf)
-        var below = dsub(cdf, before)
-        before = after
-        if dgt(above, up):
-            up = above
-            up_x = x
-        if dgt(below, down):
-            down = below
-            down_x = x
-    var rec = p(q, 5) + 2 * SK_KS_REC * t
-    _put_d(f, rec, up)
-    _put_d(f, rec + 2, up_x)
-    _put_d(f, rec + 4, down)
-    _put_d(f, rec + 6, down_x)
-
-
-@always_inline
-def _cvm_block[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [SORTED, n, START, nb, PAR, REC, SK_DIST_CVM]; t = c nb + b. The sum of ((2 i + 1) / (2 m) - F(x))^2 over positions
-    i of block b of line c's m sorted values, a float64 word (NaN for parameters outside F's domain)."""
-    var nb = p(q, 3)
-    var c = t // nb
-    var b = t - c * nb
-    var m = ldi(f, p(q, 2) + 2 * c + 1)
-    var at = p(q, 0) + c * p(q, 1)
-    var s1 = _get_d(f, p(q, 4))
-    var s2 = _get_d(f, p(q, 4) + 2)
-    var loc = _get_d(f, p(q, 4) + 4)
-    var scale = _get_d(f, p(q, 4) + 6)
-    var s3 = _get_d(f, p(q, 4) + 8)
-    var s4 = _fourth[DIST](f, p(q, 4))
-    var twice = dfrom_int(2 * m)
-    var s = D64_ZERO
-    for i in range(b * SK_BLOCK, min(m, (b + 1) * SK_BLOCK)):  # one block's values
-        var cdf = _dist_eval[DIST, ST_CDF](_sorted_x(f, at + i), s1, s2, loc, scale, s3, s4)
-        var e = dsub(ddiv(dfrom_int(2 * i + 1), twice), cdf)
-        s = dadd(s, dmul(e, e))
-    _put_d(f, p(q, 5) + 2 * t, s)
-
-
-@always_inline
-def _ppf_value[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [V, PAR, DST, -, -, -, SK_DIST_PPF]; t = value: the quantile at the t-th probability of V under the parameter words
-    at PAR (shape 1, shape 2, loc, scale, shape 3, and shape 4 for the laws that have one)."""
-    var par = p(q, 1)
-    _put_d(f, p(q, 2) + 2 * t, _dist_eval[DIST, ST_PPF](_get_d(f, p(q, 0) + 2 * t), _get_d(f, par), _get_d(f, par + 2),
-                                                        _get_d(f, par + 4), _get_d(f, par + 6), _get_d(f, par + 8),
-                                                        _fourth[DIST](f, par)))
-
-
-@always_inline
-def _ppcc_add(mut sums: SIMD[DType.uint64, 8], m: D64, y: D64):
-    """One value's part of `_ppcc_block`'s five sums."""
-    sums[0] = dadd(sums[0], m)
-    sums[1] = dadd(sums[1], dmul(m, m))
-    sums[2] = dadd(sums[2], dmul(m, y))
-    sums[3] = dadd(sums[3], y)
-    sums[4] = dadd(sums[4], dmul(y, y))
-
-
-@always_inline
-def _ppcc_block[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [Y, n, nb, CAND, V, MEAN, SK_DIST_PPCC, REC, PAR, LINE, ROW]; t = k nb + b. Over block b of the n sorted values the sums of
-    m, m^2, m y, y and y^2: m the quantile at the i-th probability of V less the median, y the value less the word at MEAN; then the
-    median. PAR (or -1): the five parameter words; else the law at the k-th word of CAND as its first shape.
-    LINE and ROW (0 for the one sample): the float32 words between one line's values, and its MEAN, and the next one's, and between
-    their parameter rows (goodness_of_fit's lines, k the line: x_prep/stats_goodness_entry.mojo)."""
-    var nb = p(q, 2)
-    var k = t // nb
-    var b = t - k * nb
-    var values = p(q, 0) + k * p(q, 9)
-    var s1 = D64_ZERO
-    var s2 = D64_ZERO
-    var loc = D64_ZERO
-    var scale = D64_ONE
-    var s3 = D64_ZERO
-    var s4 = D64_ZERO
-    if p(q, 8) >= 0:
-        var par = p(q, 8) + k * p(q, 10)
-        s1 = _get_d(f, par)
-        s2 = _get_d(f, par + 2)
-        loc = _get_d(f, par + 4)
-        scale = _get_d(f, par + 6)
-        s3 = _get_d(f, par + 8)
-        s4 = _fourth[DIST](f, par)
-    else:
-        s1 = _get_d(f, p(q, 3) + 2 * k)
-    var mean = _get_d(f, p(q, 5) + k * p(q, 9))
-    var sums = SIMD[DType.uint64, 8](0)
-    var first = b * SK_BLOCK
-    var end = min(p(q, 1), (b + 1) * SK_BLOCK)
-    var centre = D64_NAN
-    comptime if is_apple_gpu():
-        # (the Mojo compiler's Metal path inlines every call: the median is the turn before the block's first value, so the law's
-        # whole quantile stands in the kernel once, lane w953a; the same quantiles in the same order)
-        for i in range(first - 1, max(first, end)):  # the median, then one block's values
-            var level = D64_HALF
-            if i >= first:
-                level = _get_d(f, p(q, 4) + 2 * i)
-            var x = _dist_eval[DIST, ST_PPF](level, s1, s2, loc, scale, s3, s4)
-            if i >= first:
-                _ppcc_add(sums, dsub(x, centre), dsub(_get_d(f, values + 2 * i), mean))
-            else:
-                centre = x
-                if disnan(centre):  # (parameters outside the domain)
-                    break
-    else:
-        centre = _dist_eval[DIST, ST_PPF](D64_HALF, s1, s2, loc, scale, s3, s4)
-        if not disnan(centre):  # (parameters inside the domain)
-            for i in range(first, end):  # one block's values
-                var m = dsub(_dist_eval[DIST, ST_PPF](_get_d(f, p(q, 4) + 2 * i), s1, s2, loc, scale, s3, s4), centre)
-                _ppcc_add(sums, m, dsub(_get_d(f, values + 2 * i), mean))
-    var rec = p(q, 7) + 12 * t
-    comptime for j in range(5):  # (the record's sums: each lane a compile-time one, lane w952)
-        _put_d(f, rec + 2 * j, sums[j])
-    _put_d(f, rec + 10, centre)
-
-
-@always_inline
-def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [X, n, -, nb, PAR, REC, SK_DIST_NLL, POINTS, STATE]; t = c nb + b: block b of the n float64 values at X under the c-th five
-    parameter words at PAR (nnlf has one such row, a fit's search a row a trial point). The record's words: the sum of the finite
-    standardized log densities log f((x - loc) / scale); how many values have none (outside the support, NaN, or a density
-    of 0); how many have an infinite density; 1 where a parameter is outside its domain (nothing is summed then); 0.
-    POINTS (0 for the one sample): c runs over POINTS rows of each of many samples, a line of n values each at X, and a sample's
-    rows stand STATE float32 words behind the one's before it (goodness_of_fit's simulated samples, each its own search:
-    x_prep/stats_goodness_entry.mojo). One compare a block, whose values' log densities are its work."""
-    var at = p(q, 0)
-    var nb = p(q, 3)
-    var c = t // nb
-    var b = t - c * nb
-    comptime WORDS = SK_AD_REC + 1 if dist_fourth(DIST) else SK_AD_REC  # (a law with a fourth shape has six words a row)
-    var par = p(q, 4) + 2 * WORDS * c
-    var points = p(q, 7)
-    if points > 0:
-        var line = c // points
-        at += 2 * p(q, 1) * line
-        par = p(q, 4) + p(q, 8) * line + 2 * WORDS * (c - points * line)
-    var s1 = _get_d(f, par)
-    var s2 = _get_d(f, par + 2)
-    var loc = _get_d(f, par + 4)
-    var scale = _get_d(f, par + 6)
-    var s3 = _get_d(f, par + 8)
-    var s4 = _fourth[DIST](f, par)
-    var acc = D64_ZERO
-    var lost = 0
-    var above = 0
-    var outside = D64_ZERO
-    comptime COUNTS = dist_discrete(DIST) and DIST < ST_DISC_LAST  # (lane w810: a law on whole numbers, for stats.fit)
-    if dgt(scale, D64_ZERO) and _in_domain[DIST](s1, s2, s3, s4):
-        var shape = D64_ZERO  # what the shape parameters alone put into each log density, once a block
-        comptime if DIST >= ST_MORE and not COUNTS:
-            shape = law_log_shape[law_row(DIST)](s1, s2, s3, s4)
-            loc = dist_loc[DIST](loc, scale, s1, s2, s3)
-        for i in range(b * SK_BLOCK, min(p(q, 1), (b + 1) * SK_BLOCK)):  # one block's values
-            var z = ddiv(dsub(_get_d(f, at + 2 * i), loc), scale)
-            var lp: D64
-            comptime if COUNTS:
-                lp = disc_eval[disc_row(DIST), DISC_LOGPMF](z, s1, s2, s3, D64_ZERO)
-            elif DIST >= ST_MORE:
-                lp = law_logpdf_at[law_row(DIST)](z, s1, s2, s3, shape, s4)
-            else:
-                lp = _std_logpdf[DIST](z, s1, s2, s3)
-            if disnan(lp) or deq(lp, D64_NEG_INF):
-                lost += 1
-            elif deq(lp, D64_INF):
-                above += 1
-            else:
-                acc = dadd(acc, lp)
-    else:
-        outside = D64_ONE
-    var rec = p(q, 5) + 2 * SK_AD_REC * t
-    _put_d(f, rec, acc)
-    _put_d(f, rec + 2, dfrom_int(lost))
-    _put_d(f, rec + 4, dfrom_int(above))
-    _put_d(f, rec + 6, outside)
-    _put_d(f, rec + 8, D64_ZERO)
-
-
-@always_inline
-def _in_domain[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64) -> Bool:
-    """The shape parameters are in their domain, a law's on whole numbers too (lane w810)."""
-    comptime if dist_discrete(DIST) and DIST < ST_DISC_LAST:
-        return disc_ok[disc_row(DIST)](s1, s2, s3)
-    else:
-        return _dist_ok[DIST](s1, s2, s3, s4)
-
-
-@always_inline
-def _spacing_block[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [SORTED, n, -, nb, PAR, REC, SK_DIST_SPACING]; t = c nb + b (lane w810): scipy.stats.fit's method 'mse', the maximum product
-    of spacings: block b's part, under the c-th parameter words, of the sum over the distinct values x inside the support of m
-    log((F(x) - F(the one before)) / m), m the times x stands there, F 0 before the first; the last value adds log(1 - F(x)) where
-    that is above 0. The record's words are `_nll_block`'s: the sum, how many values or spacings have none, 0, 1 for a parameter outside
-    its domain."""
-    var at = p(q, 0)
-    var n = p(q, 1)
-    var nb = p(q, 3)
-    var c = t // nb
-    var b = t - c * nb
-    comptime WORDS = SK_AD_REC + 1 if dist_fourth(DIST) else SK_AD_REC
-    comptime COUNTS = dist_discrete(DIST) and DIST < ST_DISC_LAST
-    var par = p(q, 4) + 2 * WORDS * c
-    var s1 = _get_d(f, par)
-    var s2 = _get_d(f, par + 2)
-    var loc = _get_d(f, par + 4)
-    var scale = _get_d(f, par + 6)
-    var s3 = _get_d(f, par + 8)
-    var s4 = _fourth[DIST](f, par)
-    var acc = D64_ZERO
-    var lost = 0
-    var outside = D64_ZERO
-    if dgt(scale, D64_ZERO) and _in_domain[DIST](s1, s2, s3, s4):
-        var lower: D64
-        var upper: D64
-        comptime if COUNTS:
-            lower = disc_lower[disc_row(DIST)](s1, s2, s3)
-            upper = disc_upper[disc_row(DIST)](s1, s2, s3)
-        else:
-            lower = _dist_lower[DIST](s1, s2, s3)
-            upper = _dist_upper[DIST](s1, s2, s3)
-            loc = dist_loc[DIST](loc, scale, s1, s2, s3)
-        for i in range(b * SK_BLOCK, min(n, (b + 1) * SK_BLOCK)):  # one block's values
-            var x = _get_d(f, at + 2 * i)
-            var z = ddiv(dsub(x, loc), scale)
-            if dlt(z, lower) or dgt(z, upper):
-                lost += 1
-                continue
-            if i > 0 and deq(_get_d(f, at + 2 * (i - 1)), x):
-                continue  # (its first one has it)
-            var after = i + 1
-            while after < n and deq(_get_d(f, at + 2 * after), x):  # small-loop(the values equal to it)
-                after += 1
-            var before = D64_ZERO
-            var here = D64_ZERO
-            comptime if is_apple_gpu():
-                # (lane w953 round 3: the distribution function at the value before and at this one are two turns at ONE site,
-                # the same two calls on the same operands in the same order: the Mojo compiler's Metal path inlines every call,
-                # and a law's whole tail stood twice in this kernel. The site is the laws' inlined arm, `_below_arm`: a loop
-                # over a bare call would be written out again.)
-                var w = z
-                var two = False
-                if i > 0:
-                    w = ddiv(dsub(_get_d(f, at + 2 * (i - 1)), loc), scale)
-                    two = not dlt(w, lower)
-                for leg in range(2):  # small-loop(the value before, then this one)
-                    if leg == 0 and not two:
-                        continue
-                    var tail = _below_arm[DIST](w if leg == 0 else z, s1, s2, s3, s4)
-                    if leg == 0:
-                        before = tail
-                    else:
-                        here = tail
-            else:
-                if i > 0:
-                    var w = ddiv(dsub(_get_d(f, at + 2 * (i - 1)), loc), scale)
-                    if not dlt(w, lower):
-                        before = _below[DIST](w, s1, s2, s3, s4)
-                here = _below[DIST](z, s1, s2, s3, s4)
-            var times = dfrom_int(after - i)
-            var part = dmul(times, dlog(ddiv(dsub(here, before), times)))
-            if deq(dsub(part, part), D64_ZERO):
-                acc = dadd(acc, part)
-            else:
-                lost += 1
-            if after == n or dgt(ddiv(dsub(_get_d(f, at + 2 * after), loc), scale), upper):
-                var rest = dsub(D64_ONE, here)
-                if dgt(rest, D64_ZERO):
-                    acc = dadd(acc, dlog(rest))
-    else:
-        outside = D64_ONE
-    var rec = p(q, 5) + 2 * SK_AD_REC * t
-    _put_d(f, rec, acc)
-    _put_d(f, rec + 2, dfrom_int(lost))
-    _put_d(f, rec + 4, D64_ZERO)
-    _put_d(f, rec + 6, outside)
-    _put_d(f, rec + 8, D64_ZERO)
-
-
-@always_inline
-def _below[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
-    """The standardized distribution function."""
-    comptime if dist_discrete(DIST) and DIST < ST_DISC_LAST:
-        return disc_eval[disc_row(DIST), DISC_CDF](z, s1, s2, s3, D64_ZERO)
-    else:
-        return _std_cdf[DIST](z, s1, s2, s3, s4)
-
-
-@always_inline
-def _below_arm[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
-    """`_below` through the laws' inlined arms (core/special_tails_eval.mojo `_std_tail_ask`, core/contin_laws.mojo
-    `law_tail_side`, each the call `_std_cdf` makes): for an Apple kernel's loop over it, which keeps one site only where its
-    body is the inlined function (AGENTS.md part 6)."""
-    comptime if dist_discrete(DIST) and DIST < ST_DISC_LAST:
-        return disc_eval_inlined[disc_row(DIST), DISC_CDF](z, s1, s2, s3, D64_ZERO)
-    elif DIST >= ST_MORE:
-        return law_tail_side[law_row(DIST)](z, s1, s2, s3, s4, False)
-    else:
-        return _std_tail_ask[DIST](z, s1, s2, False, D_BETA_VALUE)
+# The distances of a sample from a law's distribution function are a block of the law's own row: x_prep/stats_rows.mojo.
 
 
 def sk_ks_fin_unit(t: Int, f: FP, q: IP):
@@ -1612,30 +1256,11 @@ def sk_ad_fin_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def sk_dist_form_unit[DIST: Int, FORM: Int](t: Int, f: FP, q: IP):
-    """ONE FORMULA of a continuous law's block, FORM a compile-time word: what `run_sk_unit[SK_DIST + DIST]` runs where the stage's
-    word q[6] is FORM (a word that is no other formula's is SK_DIST_KS, as its chain reads it). The device launches the kernel of
-    the law AND of the formula, chosen once a stage from that word (x_prep/device.mojo `_launch_form`, lane w952, 2026-12-26):
-    AGENTS.md part 6, a kernel does not choose among many float formulas by a run-time code. Before, one kernel a law held all
-    six, each with its own copies of the law's tail and quantile; Apple's Metal linker passed 4 GiB on each of the six such
-    kernels tried alone, and on five censored ones (x_prep/stats_censored.mojo) that hold one formula. The bodies
-    are the chain's own: one body each, both columns."""
-    comptime if FORM == SK_DIST_NLL:
-        _nll_block[DIST](t, f, q)
-    elif FORM == SK_DIST_CVM:
-        _cvm_block[DIST](t, f, q)
-    elif FORM == SK_DIST_PPF:
-        _ppf_value[DIST](t, f, q)
-    elif FORM == SK_DIST_PPCC:
-        _ppcc_block[DIST](t, f, q)
-    elif FORM == SK_DIST_SPACING:
-        _spacing_block[DIST](t, f, q)
-    else:
-        _ks_distances[DIST](t, f, q)
-
-
-@always_inline
 def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
+    """The unit of op word OP, a test's (the laws' rows behind them are x_prep/units_rows.mojo's)."""
+    comptime assert SK_BASE == SK_FIRST and SK_DIST == SK_ROWS, (
+        "x_prep: set SM_WORDS and SK_TESTS_WORDS of core/prep_stage_words.mojo to x_prep/stats_ktests.mojo's SK_BASE and SK_DIST")
+    comptime assert OP >= SK_FIRST and OP < SK_ROWS, "x_prep/stats_ktests.mojo: another family's op word"
     comptime if OP == SK_PLACE:
         _place[False](t, f, q)
     elif OP == SK_ABSDEV:
@@ -1668,29 +1293,6 @@ def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
         sk_normaltest_unit(t, f, q)
     elif OP == SK_JARQUE:
         sk_jarque_unit(t, f, q)
-    elif OP >= SK_DIST and OP < SK_DIST + ST_DIST_COUNT:
-        comptime if dist_discrete(OP - SK_DIST):
-            # (lane w815) a law on whole numbers has the likelihood and the spacings alone (stats.fit, lane w810): the other
-            # forms read a continuous law's rows, which it has none of; the runners stage the codes below ST_DISC_LAST
-            if p(q, 6) == SK_DIST_SPACING:
-                _spacing_block[OP - SK_DIST](t, f, q)
-            else:
-                _nll_block[OP - SK_DIST](t, f, q)
-        else:
-            # (the host column's stage, and the device's `laws_kernel` of a word where one is asked for by name: the formula by the
-            # stage's word, once a unit. The device's own launch takes `sk_dist_form_unit` with the word fixed, lane w952)
-            if p(q, 6) == SK_DIST_NLL:
-                sk_dist_form_unit[OP - SK_DIST, SK_DIST_NLL](t, f, q)
-            elif p(q, 6) == SK_DIST_CVM:
-                sk_dist_form_unit[OP - SK_DIST, SK_DIST_CVM](t, f, q)
-            elif p(q, 6) == SK_DIST_PPF:
-                sk_dist_form_unit[OP - SK_DIST, SK_DIST_PPF](t, f, q)
-            elif p(q, 6) == SK_DIST_PPCC:
-                sk_dist_form_unit[OP - SK_DIST, SK_DIST_PPCC](t, f, q)
-            elif p(q, 6) == SK_DIST_SPACING:
-                sk_dist_form_unit[OP - SK_DIST, SK_DIST_SPACING](t, f, q)
-            else:
-                sk_dist_form_unit[OP - SK_DIST, SK_DIST_KS](t, f, q)
     elif OP == SK_KS_FIN:
         sk_ks_fin_unit(t, f, q)
     elif OP == SK_AD_MOMENTS:
