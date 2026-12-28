@@ -1,0 +1,17 @@
+{"source": "lane w1018 (2026-12-28), coverage group c5: IsolationForest's methods no test judged by a stated number. Worked by hand from the paper's rule as scikit-learn 1.9.1 states it (ensemble/_iforest.py); no reference was run and none is this library's output. THE THREE AND ONE: x = 0 three times and 1 once, every tree on all four rows without the bootstrap (max_samples 'auto' is min(256, 4) = 4), so no draw matters: any threshold between 0 and 1 parts the one from the three, and the three equal rows cannot be parted again. The path length is 1 at x = 1 and 1 + c(3) at 0, with c(n) = 2 (log(n - 1) + 0.5772156649) - 2 (n - 1) / n: c(3) = 2 (0.6931471806 + 0.5772156649) - 4/3 = 1.2073923577 and c(4) = 2 (1.0986122887 + 0.5772156649) - 3/2 = 1.8516559072. The scores are 2^(-1 / c(4)) = 0.6877436678 at 1 and 2^(-2.2073923577 / c(4)) = 0.4376598632 at 0; the decision is 1/2 less the score. The fault arm: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1018`.",
+ "lanes": [
+  {"lane": "identity.cov.isolation_forest.isolation-forest.decision-function", "old_case": "lane w1018: IsolationForest on three equal rows and one apart", "profile": "identity",
+   "note": "By hand, THE THREE AND ONE: 1/2 - 0.4376598632 = 0.0623401368 at 0 and 1/2 - 0.6877436678 = -0.1877436678 at 1. Fault arm cov-c5-iforest-normaliser-doubled: -0.1616, -0.3293: WRONG.",
+   "expect": {"values": [0.0623401368, -0.1877436678], "atol": 1e-6},
+   "estimator": "IsolationForest", "construct": {"n_estimators": 2, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 0, 0, 1]}]},
+             {"method": "decision_function", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 1]}]},
+             {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 1]}]}],
+   "digests": [
+    {"lane": "identity.cov.isolation_forest.isolation-forest.predict", "digest_call": 2, "old_case": "lane w1018: IsolationForest on three equal rows and one apart", "note": "By hand, THE THREE AND ONE: the decision is above 0 at 0 (1/2 - 0.4377), an inlier, and below 0 at 1 (1/2 - 0.6877), an outlier. Fault arm cov-c5-iforest-normaliser-doubled: -1 twice: WRONG.", "expect": {"values": [1, -1], "atol": 0}}]},
+  {"lane": "identity.cov.isolation_forest.isolation-forest.fit-predict", "old_case": "lane w1018: IsolationForest.fit_predict", "profile": "identity",
+   "note": "By hand, THE THREE AND ONE: the three equal rows are inliers (1/2 - 0.4377 > 0) and the one apart is an outlier (1/2 - 0.6877 < 0). Fault arm cov-c5-iforest-normaliser-doubled: -1 four times: WRONG.",
+   "expect": {"values": [1, 1, 1, -1], "atol": 0},
+   "estimator": "IsolationForest", "construct": {"n_estimators": 2, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit_predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 0, 0, 1]}]}]}
+ ]}
