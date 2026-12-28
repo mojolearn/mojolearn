@@ -7071,9 +7071,28 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         _codes_taken(slot, _class_places(slot[].search_from), y_at, call[].x.rows, placed)
         y_at = Int(placed.unsafe_ptr())
         k = len(slot[].search_kept) - 1
-    var plan = MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), call[].x.data, call[].x.rows,
+    var semi = k > 0 and len(slot[].search_kept) > 0 and len(slot[].search_from) == 0 and _semi_unit(slot[].base_plans[0])
+    if semi:
+        # lane w973: y's rows of the label -1 have the code -1, for the self-training below; the folds and the scorers read
+        # -1 as the class it is among y's own (`search_kept`, ensemble/meta_unlabelled.mojo `meta_unlabelled_kept`)
+        if len(slot[].search_kept) != k + 1:
+            raise Error("ValueError: mojolearn: a search over an estimator that reads -1 as no label was handed " + String(k)
+                        + " of the " + String(len(slot[].search_kept) - 1) + " labelled classes of y: the meta-estimator "
+                        + "around it fitted it on rows that lack a class")
+        var own = 0  # the place of -1: the one no labelled class has
+        for c in range(k):  # small-loop(the labelled classes, ascending)
+            if slot[].search_kept[1 + c] == own:
+                own += 1
+        var table = List[Int32](capacity=k + 1)
+        table.append(Int32(own))
+        for c in range(k):  # small-loop(the labelled classes)
+            table.append(Int32(slot[].search_kept[1 + c]))
+        _codes_placed(table, y_at, call[].x.rows, placed)
+        y_at = Int(placed.unsafe_ptr())
+    var plan =MselSearchPlan(slot[].base_plans.copy(), slot[].base_masks.copy(), call[].x.data, call[].x.rows,
                               call[].x.cols, y_at, k, slot[].folds, slot[].glue, slot[].metric)
     _kept_into(slot, k, plan)
+    plan.semi = semi
     plan.y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     plan.y_cols = outputs
     # THE SEQUENCES (lane w3f5-c): X's steps go on to every candidate's
@@ -7456,8 +7475,7 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int,
     # THE ONE GIVEN FOLD: every row of X is its test side (a view of X: one run of rows, never gathered); its train
     # side names the same rows (never fitted: THE FITTED UNIT).
     var rows = List[Int32](length=max(n, 1), fill=Int32(0))
-    for i in range(n):  # driver-loop: over the score's rows (their numbers, once per score call)
-        rows[i] = Int32(i)
+    _ = xt_iota_i32(slot[].glue, Int(rows.unsafe_ptr()), n)
     plan.fold_train_at = [Int(rows.unsafe_ptr())]
     plan.fold_train_n = [n]
     plan.fold_test_at = [Int(rows.unsafe_ptr())]

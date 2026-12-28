@@ -150,7 +150,7 @@ from core.member_set_run import (
     MemberSetRun, member_set_prepare, member_set_fit_free, member_set_turn, member_set_run_release,
     member_set_first_failure, MEMBER_SET_WORKER, MEMBER_SET_TURN_RELEASED, MEMBER_SET_TURN_HELD, MEMBER_SET_LACKING,
 )
-from xtrees.glue_calls import xt_device_folds, xt_gather_f32
+from xtrees.glue_calls import xt_device_folds, xt_gather_f32, xt_gather_i32
 from std.memory import unsafe_memcpy
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from model_selection.msel_split_run import MselCounterRng, msel_permute_stage, msel_split_signed32
@@ -260,6 +260,10 @@ struct MselSearchPlan(Movable):
     # `classes` counts the classes of both and `kept[c]` is the classifier's class c among them. Its fit reads no y, and
     # each fold is scored as one that lacks the others. Empty: every other search.
     var kept: List[Int32]
+    # THE LABEL -1 AS NO LABEL (lane w973): every candidate ends in a self-training or a label propagation, whose classes are
+    # `kept` (y's without -1) and whose fit does read y: each unit and the refit are handed it in codes of those classes,
+    # -1 for a row of the label -1 (`_own_codes`), while the folds and the scorers read -1 as the class y holds.
+    var semi: Bool
     var n_splits: Int
     var scoring: Int
     var metric: MetricRoute
@@ -381,6 +385,7 @@ struct MselSearchPlan(Movable):
         self.y = y
         self.classes = classes
         self.kept = List[Int32]()
+        self.semi = False
         self.n_splits = n_splits
         self.scoring = SEARCH_SCORE_MEMBER
         self.metric = metric
@@ -1261,28 +1266,18 @@ def _held_codes_col(codes: Int, rows: Int, count: Int, k: Int, width: Int, colum
     return held^
 
 
-def _own_codes(codes: Int, n: Int, kept: List[Int32], classes: Int) -> List[Int32]:
+def _own_codes(glue: EntryRef, codes: Int, n: Int, kept: List[Int32], classes: Int) raises -> List[Int32]:
     """The `n` int32 codes at `codes`, of `classes` classes, as codes of the classes `kept` (class c of them is class
-    kept[c] of all; lane w965: a frozen classifier's own): any other class -1. One pass over the host's cores, once per
-    search RUN scored by the search below it whose y holds a class that classifier never saw."""
+    kept[c] of all; lane w965: a frozen classifier's own, lane w973: a self-training's): any other class -1. One gather on
+    the glue's device, the host column's on the host. Once per search RUN over a self-training whose y holds the label -1,
+    or scored by the search below it whose y holds a class a frozen classifier never saw."""
     var to = List[Int32](length=max(classes, 1), fill=Int32(-1))
     for c in range(len(kept)):  # small-loop(the classifier's classes)
         to[Int(kept[c])] = Int32(c)
     var out = List[Int32](length=max(n, 1), fill=Int32(0))
-    var tasks = max(1, min(n, native_unit_cores()))
-    var per = (n + tasks - 1) // tasks
-    var to_at = Int(to.unsafe_ptr())
-    var dst = Int(out.unsafe_ptr())
-
-    def _part(t: Int) {imm codes, imm to_at, imm dst, imm n, imm per}:
-        var src = _I32P(unsafe_from_address=codes)
-        var table = _I32P(unsafe_from_address=to_at)
-        var into = _I32P(unsafe_from_address=dst)
-        for i in range(t * per, min((t + 1) * per, n)):
-            into[i] = table[Int(src[i])]
-
-    host_parallelize(_part, tasks, 3 * n)  # a row: a read, a pick and a store
-    _ = len(to)  # read through its address by the tasks
+    if n > 0:
+        _ = xt_gather_i32(glue, Int(to.unsafe_ptr()), codes, Int(out.unsafe_ptr()), len(to), n)
+    _ = len(to)  # read through its address by the gather
     return out^
 
 
@@ -1708,18 +1703,24 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     # lane w965: the frozen classifier is below another search (the base is itself a search): that search reads y, coded as
     # it is here, for its own folds and scores. Asked once per search RUN, of a search over a frozen classifier only
     var below = len(plan.kept) > 0 and m > 0 and not msel_keeps_classes(plan.plans[0])
+    var semi = plan.semi and len(plan.kept) > 0 and plan.prefit == 0  # (`MselSearchPlan.semi`)
+    var own_codes = List[Int32]()  # y in codes of the classes `kept`, -1 for any other
+    var score_held = List[List[Int32]]()  # `semi`: each fold's held classes as the scorers number them
     if len(plan.kept) > 0:
         fit_k = len(plan.kept)
-        if not below:
+        if semi:
+            own_codes = _own_codes(plan.glue, plan.y, n, plan.kept, k)
+            fit_y = Int(own_codes.unsafe_ptr())
+        elif not below:
             unread = List[Int32](length=max(n, 1), fill=Int32(0))
             fit_y = Int(unread.unsafe_ptr())
         any_lacking = True
-        for _ in range(used):  # small-loop(one held list per fold)
+        for _ in range(0 if semi else used):  # small-loop(one held list per fold)
             fold_held.append(plan.kept.copy())
-    elif classifier and y_cols == 1 and not y_free and plan.prefit == 0:
+    if semi or (len(plan.kept) == 0 and classifier and y_cols == 1 and not y_free and plan.prefit == 0):
         # (a FITTED UNIT knows every class of its own fit: no cover pass, `MselSearchPlan.prefit`)
-        keeps = m > 0
-        for c in range(m):  # small-loop(the candidates, once per search RUN: the first that is none ends it)
+        keeps = m > 0 and not semi
+        for c in range(m if keeps else 0):  # small-loop(the candidates, once per search RUN: the first that is none ends it)
             keeps = msel_keeps_classes(plan.plans[c])
             if not keeps:
                 break
@@ -1730,24 +1731,25 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         var fold_codes_at = Int(fold_codes.unsafe_ptr())
         var tr_at_at = Int(tr_at.unsafe_ptr())
         var tr_n_at = Int(tr_n.unsafe_ptr())
-        var codes_y = plan.y
+        var codes_y = fit_y
 
-        def _mark(f: Int) {imm held_at, imm fold_codes_at, imm tr_at_at, imm tr_n_at, imm codes_y, imm k, imm n}:
+        def _mark(f: Int) {imm held_at, imm fold_codes_at, imm tr_at_at, imm tr_n_at, imm codes_y, imm fit_k, imm n}:
             # One fold per task: its own held list and re-coded codes only.
             var rows = _IntP(unsafe_from_address=tr_at_at)[f]
             var count = _IntP(unsafe_from_address=tr_n_at)[f]
-            var held = _held_codes(codes_y, rows, count, k)
+            var held = _held_codes(codes_y, rows, count, fit_k)
             if len(held) == 0:
                 return
-            var to = List[Int32](length=max(k, 1), fill=Int32(0))
+            var to = List[Int32](length=fit_k + 1, fill=Int32(0))
+            to[0] = Int32(-1)  # (a row of no class keeps the code -1: `MselSearchPlan.semi`)
             for j in range(len(held)):  # small-loop(the fold's held classes)
-                to[Int(held[j])] = Int32(j)
+                to[Int(held[j]) + 1] = Int32(j)
             var recoded = List[Int32](length=max(n, 1), fill=Int32(0))
             var src = _I32P(unsafe_from_address=codes_y)
             var r = _I32P(unsafe_from_address=rows)
             for i in range(count):  # driver-loop: over the fold's train rows (their fold codes)
                 var row = Int(r[i])
-                recoded[row] = to[Int(src[row])]
+                recoded[row] = to[Int(src[row]) + 1]
             MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=fold_codes_at)[f] = recoded^
             MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=held_at)[f] = held^
 
@@ -1756,6 +1758,11 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
         for f in range(used):  # small-loop(the folds' lacking marks)
             if len(fold_held[f]) > 0:
                 any_lacking = True
+        for f in range(used if semi and not responding else 0):  # small-loop(the folds: a few words each)
+            var places = List[Int32](capacity=fit_k)
+            for c in range(len(fold_held[f]) if len(fold_held[f]) > 0 else fit_k):  # small-loop(the classes it holds)
+                places.append(plan.kept[Int(fold_held[f][c]) if len(fold_held[f]) > 0 else c])
+            score_held.append(places^)
     # A MULTI-OUTPUT CLASSIFIER'S FOLDS THAT LACK A CLASS (lane mf-tail5): per
     # fold and output the classes its train rows hold when they are not all
     # of that output's (`mheld[f * y_cols + j]`; empty: every class), and per
@@ -1802,14 +1809,14 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             for j in range(y_cols):  # small-loop(the outputs: each re-coded onto its own held classes)
                 var m = len(lists[f * y_cols + j])
                 fold_counts[j] = m if m > 0 else ks[j]
-                var to = List[Int32](length=max(ks[j], 1), fill=Int32(0))
+                var to = List[Int32](length=ks[j] + 1, fill=Int32(-1))  # (first: a row of no class of output j, code -1)
                 for c in range(ks[j]):  # small-loop(output j's classes)
-                    to[c] = Int32(c)
+                    to[c + 1] = Int32(c)
                 for c in range(m):  # small-loop(output j's held classes)
-                    to[Int(lists[f * y_cols + j][c])] = Int32(c)
+                    to[Int(lists[f * y_cols + j][c]) + 1] = Int32(c)
                 for i in range(count):  # driver-loop: over the fold's train rows (output j's fold codes)
                     var row = Int(r[i])
-                    block[row * y_cols + j] = to[Int(src[row * y_cols + j])]
+                    block[row * y_cols + j] = to[Int(src[row * y_cols + j]) + 1]
             MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=mcodes_at)[f] = block^
             MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=mcounts_at)[f] = fold_counts^
 
@@ -1825,13 +1832,14 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var mlack_at = Int(mlack.unsafe_ptr())
     var dst_counts = plan.class_counts.copy()
     var score_y = plan.y  # what the members' own scores and the named scorers read as y
-    var own_codes = List[Int32]()
     # (lane w971a: a self-training or a threshold classifier over it reads y so too, and scores as any classifier does)
-    if below and member_score and Int(plan.plans[0].params[0]) == META_SEARCH_CLASSIFIER:
+    if (below and member_score and plan.plans[0].family == MEMBER_FAMILY_ENSEMBLE
+            and Int(plan.plans[0].params[0]) == META_SEARCH_CLASSIFIER):
         # lane w965: a search below scores by its own scorer (scikit-learn: the outer scoring=None calls its `score`), as a
         # fitted one does: over y in its classifier's own codes, a label that classifier never saw -1
         if k != fit_k:
-            own_codes = _own_codes(plan.y, n, plan.kept, k)
+            if not semi:
+                own_codes = _own_codes(plan.glue, plan.y, n, plan.kept, k)
             score_y = Int(own_codes.unsafe_ptr())
     elif any_lacking and member_score:
         # A CLASSIFIER'S OWN SCORE on folds that lack a class (lane
@@ -1853,8 +1861,12 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     var held_addr = List[Int](length=max(used, 1), fill=0)
     var held_count = List[Int](length=max(used, 1), fill=0)
     # (cross_val_predict places a frozen classifier's own answer: its classes are the ones the caller reads it by)
-    for f in range(0 if responding and len(plan.kept) > 0 else len(fold_held)):  # small-loop(the folds' held class views)
-        if len(fold_held[f]) > 0:
+    # (a self-training's answer too, by the classes its own fold holds)
+    for f in range(0 if responding and len(plan.kept) > 0 and not semi else len(fold_held)):  # small-loop(the folds' held class views)
+        if len(score_held) > 0:
+            held_addr[f] = Int(score_held[f].unsafe_ptr())
+            held_count[f] = len(score_held[f])
+        elif len(fold_held[f]) > 0:
             held_addr[f] = Int(fold_held[f].unsafe_ptr())
             held_count[f] = len(fold_held[f])
     var held_addr_at = Int(held_addr.unsafe_ptr())
@@ -2479,7 +2491,8 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
     _ = len(fold_held)  # the folds' held classes and re-coded codes, read by every wave above
     _ = len(fold_codes)
     _ = len(unread)
-    _ = len(own_codes)  # read through `score_y` by every wave above
+    _ = len(score_held)
+    _ = len(own_codes)  # read through `score_y` and `fit_y` by every wave above
     _ = len(mheld)  # (lane mf-tail5) the multi-output folds' held classes, codes and counts, read by every wave
     _ = len(mcodes)
     _ = len(mcounts)
@@ -2596,6 +2609,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
             res.notices.append(words^)
         run.states[0] = 0  # the caller owns the refit state
         _ = len(unread)  # read through `fit_y` by the refit
+        _ = len(own_codes)
         member_set_run_release(run)
     return res^
 
