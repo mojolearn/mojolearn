@@ -29,7 +29,7 @@ columns agree bit for bit by construction.
                  the window (Squidpy's `_ppp` rejection); replicate 0 is mode F's observed sample, 1 .. n_sims the
                  simulations. Every cluster and every simulation is measured from that one sample; Squidpy draws
                  another for each cluster and measures the simulations from the last cluster's, so there a
-                 cluster's F depends on the clusters before it (the migration guide says so).
+                 cluster's F depends on the clusters before it.
                  A replicate is a pure function of (seed, r), so batches, workers and devices do not change it.
   F, G           each query point's n_neigh (observed) or 1 (simulated) nearest points by
                  x_neighbors/items.mojo `knn_sq_item` (the image's exact k-NN body), every distance counted into

@@ -1468,7 +1468,7 @@ def _graph_load_state_dict(slot: _SlotP, call: _CallP) raises:
 def _graph_cached_set(slot: _SlotP, call: _CallP) raises:
     """`layer.cached = value`: a new value is stored and the kept graph dropped, so the next forward makes its own; the
     value it already has changes nothing (a cached graph is kept). PyTorch Geometric's plain attribute leaves a kept
-    graph in use after False; here False means what it says (the migration guide)."""
+    graph in use after False; here False means what it says."""
     var cached = _value_truthy(call, 0)
     if cached == slot[].cached:
         return

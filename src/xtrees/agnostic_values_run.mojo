@@ -193,7 +193,7 @@ struct AgnMember(AgnModel):
     the background itself, the expected value's one call. KernelExplainer's f(x), what a row's values sum to with the
     expected value (`explained`), is the model on that row ALONE, a call of one row, as shap asks it. (shap stacks the
     coalitions of one row, or of one permutation without the rows that repeat, in one call: a coalition's value would
-    follow the coalitions drawn before it, so it would be no function of the coalition. The migration guide says so.)
+    follow the coalitions drawn before it, so it would be no function of the coalition.)
     The groups run one after another in the rows' order on every column: a member may move a stream of its own
     at each call (an IterativeImputer that samples its posterior), so their order is part of the answer."""
     var member: MemberRef

@@ -1,8 +1,10 @@
-# Differences from scikit-learn and SciPy
+# Differences from the reference libraries
 
 Mojolearn follows scikit-learn and SciPy in names, parameters, their order, what a call returns and what the
-operation means mathematically; for the subjects at the end of this page it follows the library named there. This page lists where it deliberately does something else. Each row's name has the
-details in its own entry of the [API reference](../api/index.rst).
+operation means mathematically. For explanations, spatial statistics, graph layers, forecasting and kriging it follows
+the library named in the section's title. This page is for moving code from one of them: it lists where the same call
+gives something else on purpose. Each row's name has the details in its own entry of the
+[API reference](../api/index.rst).
 
 ## Rules that hold everywhere
 
@@ -170,7 +172,7 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 
 | Name | PyTorch Geometric | Mojolearn | Why |
 |---|---|---|---|
-| `GCNConv`: `improved=True` over edges without weights | the added self loops weigh 1 | they weigh 2 | what the option is defined to do, with or without edge weights |
+| `GCNConv`: `improved=True` over edges without weights | the added self loops weigh 1 for an edge list, 2 for a sparse matrix | they weigh 2 | one answer for one graph, the option's own definition, A + 2I |
 | `GCNConv.cached` set to `False` after a forward that kept its graph | the kept graph stays in use | each forward uses its own edges | the layer does what its setting says |
 | `SAGEConv`: `cached` | no such parameter | keeps the graph of the first forward | the same option on both graph layers |
 
@@ -178,11 +180,10 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 
 | Name | statsforecast | Mojolearn | Why |
 |---|---|---|---|
-| The theta models: `level` | quantiles of 200 drawn paths, whose recursion is not quite the model's own (the standard and optimized models' trend moves along the path) | the exact normal interval of the model's own recursion | no sampling error, and an interval centred on the forecast |
-| `ETS`: `level` with an additive season | every step has the seasonal terms of the last step asked for | each step has its own | a step's interval does not depend on the horizon |
-| `ETS`: `level` with a multiplicative error, a trend and an additive season | the level's and the trend's smoothing are multiplied | they are added, as in Hyndman, Koehler, Ord and Snyder | the published variance |
-| `ETS`: `level` with a multiplicative error and season | the state's mean stays at its first value and a damped trend is not damped | both move with the steps | the published variance |
+| The theta models: `level` | quantiles of 200 simulated paths | the exact normal interval of the model | no sampling error, and an interval centred on the forecast |
+| `ETS`: `level` with an additive season, or with a multiplicative error and a season | bounds that differ from the published variances; with an additive error they depend on the horizon asked for | the variances of Hyndman, Koehler, Ord and Snyder, *Forecasting with Exponential Smoothing*, chapter 6 | a step's interval is the same whatever the horizon |
 | The Croston models: `h` above the calibrated steps | with one calibrated step, its errors serve every step; otherwise an error | refused | an interval is calibrated for its own step |
+| The Croston models: fitted values before the first positive observation of a series with negative ones | depend on whether a positive observation follows | the forecast from the observations before each step | a fitted value does not use later observations |
 
 ## PyKrige
 
