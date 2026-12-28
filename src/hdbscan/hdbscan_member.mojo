@@ -100,7 +100,13 @@ from cluster.rows_moved import tree_rows_moved, tree_rows_moved_at
 from neighbors.metric_space import (
     MSPACE_FORM_NONE, MSPACE_OFF, MetricSpace, metric_space_build, metric_space_take_list,
 )
-from cluster.neighbor_words import NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN
+from cluster.neighbor_words import (
+    NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN, neighbor_algorithm_refuse, neighbor_tree_serves,
+)
+from hdbscan.hdbscan_metric import (
+    HDB_METRIC_EUCLIDEAN, HDB_METRIC_PRECOMPUTED, hdb_metric_check, hdb_metric_name, hdb_metric_power,
+    hdb_metric_predicts, hdb_metric_tree_code,
+)
 from core.admitted_refusals import admitted_finite_refuse
 from core.host_finite_scan import host_all_finite_f32
 from hdbscan.hdbscan_fit_api import (
@@ -846,7 +852,9 @@ def _query_run(slot: _Slot, entry: NativeDescriptorCall, host: Bool, request: Hd
         if spare != 0:
             driver.release(spare)
     try:
-        var plan = HdbscanQueryPlan(request, kind, host, _snapshot_of(slot, owned))
+        # (a door's query state holds no metric word: its fits are euclidean)
+        var plan = HdbscanQueryPlan(request, kind, host, _snapshot_of(slot, owned), -1,
+                                    Int(slot[].options[6]) if owned else HDB_METRIC_EUCLIDEAN)
         _ = driver.run(plan)
         _ = plan^
     except problem:
@@ -1072,7 +1080,7 @@ def _space_ready(slot: _Slot, d: Int) raises:
     if stands:
         return
     var space = slot[].space.copy()
-    metric_space_build(space, 2.0, d, Int(slot[].raw.unsafe_ptr()))
+    metric_space_build(space, _space_power(slot), d, Int(slot[].raw.unsafe_ptr()))
     shared_slot_lock(lock)
     if not slot[].space.on():
         swap(slot[].space, space)
@@ -1112,8 +1120,46 @@ def _release_owned(slot: _Slot, call: _Call):
     slot[].owned_prepared = False
 
 
+def _metric_admit(options: List[Float64], n: Int, d: Int) raises:
+    """What a metric's word cannot do, refused before the fit touches the state (a refused refit leaves the last good
+    fit), in the references' words: the shapes 'precomputed' and 'haversine' fix; centers of a distance matrix
+    (scikit-learn's HDBSCAN.fit); prediction data of a metric the hdbscan package keeps none for
+    (hdbscan/hdbscan_.py `generate_prediction_data`, which warns and keeps nothing: refused here, for the queries it
+    leaves could only fail); a tree of a metric it does not search. Once per fit; one compare for 'euclidean'."""
+    var metric = Int(options[6])
+    if metric == HDB_METRIC_EUCLIDEAN:
+        return
+    hdb_metric_check(metric, n, d)
+    if metric == HDB_METRIC_PRECOMPUTED and len(options) > 11 and options[11] != 0.0:
+        raise Error("ValueError: Cannot store centers when using a precomputed distance matrix.")
+    var name = hdb_metric_name(metric)
+    if options[7] != 0.0 and not hdb_metric_predicts(metric):
+        if metric == HDB_METRIC_PRECOMPUTED:
+            raise Error("ValueError: Cannot generate prediction data for non-vector space inputs -- access to the source "
+                + "data rather than mere distances is required! Pass prediction_data=False")
+        raise Error("ValueError: Metric " + name + " not supported for prediction data! Pass prediction_data=False")
+    var kind = Int(options[_HDB_WORD_ALGORITHM]) if len(options) > _HDB_WORD_LEAF_SIZE else 0
+    if kind < NEIGHBOR_ALGORITHM_KD_TREE:
+        return
+    var code = hdb_metric_tree_code(metric)
+    if code < 0 or (kind == NEIGHBOR_ALGORITHM_KD_TREE and not neighbor_tree_serves(kind, code)):
+        raise Error("ValueError: " + name + " is not a valid metric for a "
+            + ("KDTree" if kind == NEIGHBOR_ALGORITHM_KD_TREE else "BallTree")
+            + "-based algorithm. Please select a different metric.")
+    if not neighbor_tree_serves(kind, code):
+        neighbor_algorithm_refuse(_EST, kind, name)
+
+
+def _space_power(slot: _Slot) -> Float64:
+    """Minkowski's power of the state's metric_params (their tail's word after the form and the size: neighbors/
+    metric_space.mojo THE WORDS), 2 when they gave none: the power a weight's factor is the root of."""
+    ref o = slot[].options
+    var at = HDBSCAN_MEMBER_WORDS_C + 2
+    return o[at] if len(o) > at and o[at] != 0.0 else 2.0
+
+
 def _fit_tree_knn(call: _Call, mut plan: HdbscanFitPlan, kind: Int, leaf: Int, n: Int, d: Int,
-                  min_samples: Int, mut handed: HandedSlot, rows_address: Int) raises:
+                  min_samples: Int, mut handed: HandedSlot, rows_address: Int, metric: Int) raises:
     """HDBSCAN.fit UNDER A TREE WORD (lane w749b; AGENTS.md part 2 "A name runs what it names"; scikit-learn's
     `_hdbscan_prims`: the core distances are `tree.query(X, k=min_samples)`'s last column, then the spanning tree
     of the mutual reachability over all pairs). The tree of `kind` is built over the fit's rows with the fit's
@@ -1121,7 +1167,7 @@ def _fit_tree_knn(call: _Call, mut plan: HdbscanFitPlan, kind: Int, leaf: Int, n
     itself, at most the rows) writes the distances into the plan's words, and the tree is dropped: the fit then
     slices its core distances from them where it sliced its own k-NN's (hdbscan/impl/detail/reachability.mojo
     `compute_core_dists`, hdbscan/host/hdbscan_host_oracle.mojo `hdbh_core_given`) and runs every later stage
-    unchanged. The metric is euclidean (the fit's one metric). The rows are tested finite first (the tree's own
+    unchanged. The tree searches by the fit's `metric` (`_metric_admit` tested the pair). The rows are tested finite first (the tree's own
     search has no such test; the fit's k-NN made it). A fit of fewer than two rows, or of a min_samples the fit
     refuses, is left to the fit's own refusals. Once per fit.
 
@@ -1135,18 +1181,20 @@ def _fit_tree_knn(call: _Call, mut plan: HdbscanFitPlan, kind: Int, leaf: Int, n
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), n * d):
         admitted_finite_refuse(1, "HDBSCAN")
     var k = min(min_samples + 1, n)
+    var code = NEIGHBOR_CODE_EUCLIDEAN if metric == HDB_METRIC_EUCLIDEAN else hdb_metric_tree_code(metric)
+    var power = Float64(hdb_metric_power(metric))
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if member_handoff_route(call[].route):
             var word = handed.make(call[].route, n, k)
             # (0: the row numbers are not asked for; the fit reads the distances only)
             neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, rows_address, n, d,
-                                   NEIGHBOR_CODE_EUCLIDEAN, 2.0, rows_address, n, k, False, word, 0)
+                                   code, power, rows_address, n, k, False, word, 0)
             plan.storage[0].give_knn_word(word, k)
             return
     var distances = List[Float32](length=n * k, fill=Float32(0.0))
     var ids = List[Int32](length=n * k, fill=Int32(0))
     # (`rows_address`, lane w997: the fit's rows, moved into the metric's space where the state has metric_params)
-    neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, rows_address, n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0,
+    neighbor_tree_knn_once("HDBSCAN", kind, leaf if leaf >= 1 else 40, rows_address, n, d, code, power,
                            rows_address, n, k, False, Int(distances.unsafe_ptr()), Int(ids.unsafe_ptr()))
     _ = len(ids) + len(distances)  # written through their addresses above
     plan.storage[0].give_knn(distances^, k)
@@ -1165,6 +1213,7 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     if call[].fit_output == MEMBER_OP_PREDICT and (not call[].dst.dense_host(MEMBER_I32)
             or call[].dst.rows * call[].dst.cols != n):
         raise Error("ValueError: HDBSCAN.fit_predict writes " + String(n) + " int32 labels")
+    _metric_admit(slot[].options, n, d)
     _release_owned(slot, call)  # the previous fit's snapshot (none: one compare)
     var labels = List[Int32](length=n, fill=0)
     var core = List[Float32](length=n, fill=0.0)
@@ -1173,10 +1222,10 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     var want_pd = o[7] != 0.0
     var options = HdbscanFitOptions(n, d, Int(o[1]), Int(o[2]), Int(o[3]), o[4] != 0.0, Int(o[5]), Int(o[6]),
         want_pd, o[8], o[9])
-    # METRIC_PARAMS (lane w997; OPEN_WORK B.5; scikit-learn's HDBSCAN(metric=..., metric_params=...)): the fit's
-    # distances are euclidean, and 'seuclidean', 'mahalanobis' and weighted 'minkowski' at p = 2 are the euclidean
-    # distances of the rows moved by the metric's map (neighbors/metric_space.mojo), so the fit, and a tree word's
-    # k-NN, read the MOVED rows (`fit_x`); the labels, the core distances and the probabilities are then the
+    # METRIC_PARAMS (lane w997; OPEN_WORK B.5; scikit-learn's HDBSCAN(metric=..., metric_params=...)): 'seuclidean' and
+    # 'mahalanobis' are the euclidean distances, and weighted 'minkowski' the unweighted distances of the same power, of
+    # the rows moved by the metric's map (neighbors/metric_space.mojo), so the fit, a tree word's k-NN and the medoids
+    # read the MOVED rows (`fit_x`); the labels, the core distances and the probabilities are then the
     # metric's. Moved on this library's column (cluster/rows_moved.mojo), once a fit; on a GPU route the moved rows stay
     # on the device in a slot OWNED HERE (`moved_slot`: the tree and the fit read its word, audit w997a), else they are
     # the list `moved`. The rows as given are still what the centroids average and what the state keeps for its
@@ -1187,17 +1236,12 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     var space = MetricSpace()
     var fit_x = call[].x.data
     if slot[].space.form != MSPACE_FORM_NONE:
-        if len(o) > 11 and Int(o[11]) >= 2:
-            raise Error("NotImplementedError: mojolearn HDBSCAN: store_centers='medoid' and 'both' are served for "
-                + "metric='euclidean'; with metric_params the medoid is the row closest in the metric, which the "
-                + "centers step does not find. Pass store_centers='centroid' (the weighted mean, the same under "
-                + "every metric) or None")
         space = slot[].space.copy()
         if n > 0:
             # (tested here: the move would name a non-finite row as one the parameters pushed out of range)
             if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), n * d):
                 admitted_finite_refuse(1, "HDBSCAN")
-            metric_space_build(space, 2.0, d, call[].x.data)
+            metric_space_build(space, _space_power(slot), d, call[].x.data)
             fit_x = _moved_word(call, space, call[].x.data, n, d, True, moved_slot, moved)
     var request = HdbscanFitRequest(VariantsSpan(fit_x, n * d), VariantsSpan(Int(labels.unsafe_ptr()), n),
         VariantsSpan(Int(core.unsafe_ptr()), n), VariantsSpan(Int(probs.unsafe_ptr()), n), options^)
@@ -1214,7 +1258,7 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     var knn_slot = HandedSlot()
     if len(o) > _HDB_WORD_LEAF_SIZE and Int(o[_HDB_WORD_ALGORITHM]) >= NEIGHBOR_ALGORITHM_KD_TREE:
         _fit_tree_knn(call, plan, Int(o[_HDB_WORD_ALGORITHM]), Int(o[_HDB_WORD_LEAF_SIZE]), n, d, Int(o[1]), knn_slot,
-                      fit_x)
+                      fit_x, Int(o[6]))
     slot[].fitted = False
     slot[].clear_owned()
     slot[].fit_plan = List[HdbscanFitPlan]()
@@ -1222,8 +1266,6 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     var n_clusters = HdbscanFitDriver(call[].route.entry.call).fit(request, plan)
     plan.storage[0].give_knn(List[Float32](), 0)  # lane w749b: a tree word's distances were the fit's to read only
     _ = knn_slot^  # lane w997: the fit returned (its copy out of the slot ended at its own wait): the slot is freed
-    _ = len(moved)  # lane w997: the moved rows, read by the fit through `fit_x`
-    _ = moved_slot^
     if slot[].space.form != MSPACE_FORM_NONE:
         swap(slot[].space, space)  # the map of the rows this state now holds
     if want_mst:
@@ -1268,7 +1310,10 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
         hdbscan_centers_call(call[].route.entry.call, call[].x.data, Int(slot[].labels.unsafe_ptr()),
             Int(slot[].probs.unsafe_ptr()), n, d, k,
             Int(slot[].centroids.unsafe_ptr()) if centers == 1 or centers == 3 else 0,
-            Int(slot[].medoids.unsafe_ptr()) if centers == 2 or centers == 3 else 0)
+            Int(slot[].medoids.unsafe_ptr()) if centers == 2 or centers == 3 else 0,
+            fit_x if slot[].space.form != MSPACE_FORM_NONE else 0, Int(o[6]))
+    _ = len(moved)  # lane w997: the moved rows, read through `fit_x` by the fit and by the medoids
+    _ = moved_slot^
     if call[].fit_output == MEMBER_OP_PREDICT:
         if n > 0:
             unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data),

@@ -27,6 +27,9 @@ from neighbors.minkowski_cells import dbscan_is_minkowski, dbscan_minkowski_powe
 comptime HDB_METRIC_EUCLIDEAN = 1
 comptime HDB_METRIC_BASE = 100
 comptime HDB_METRIC_PRECOMPUTED = HDB_METRIC_BASE + PD_PRECOMPUTED
+#: cluster/space_tree_cells.mojo TREE_METRIC_PD, restated (a leaf imports no tree): the ball tree's word of a metric it
+#: measures by the distance body itself ('hamming', 'jaccard', ..., 'haversine')
+comptime _TREE_PAIR = 100
 
 
 @always_inline
@@ -140,4 +143,4 @@ def hdb_metric_tree_code(metric: Int) -> Int:
         return DIST_CANBERRA
     if c == PD_BRAYCURTIS:
         return DIST_BRAY_CURTIS
-    return -1
+    return _TREE_PAIR + c if hdb_cell_predicts(c) else -1
