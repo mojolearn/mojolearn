@@ -901,7 +901,7 @@ def _clone_unit_labeled(record: MemberSchemaRecord, view: MetaStateView, u: Int,
         labels = given.copy()
     elif len(frozen) == 1:
         labels = frozen.copy()
-    elif (kind == META_OVR or kind == META_OVO) and view.plans[u].classes == 0:
+    elif (kind == META_OVR or kind == META_OVO or kind == META_STACK_CLASSIFIER) and view.plans[u].classes == 0:
         pass  # a regressor on the 0s and 1s as numbers: it has no classes
     elif kind == META_OVR or kind == META_OVO or kind == META_ECOC:
         # (lane w550-a7: a one-vs-one pair is fitted on the codes 0 / 1 too, scikit-learn's pair classes_ [0, 1])
@@ -981,6 +981,8 @@ def _unit_shape(record: MemberSchemaRecord, view: MetaStateView, u: Int) -> List
           or ((kind == META_STACK_CLASSIFIER or kind == META_STACK_REGRESSOR) and u < view.bases)):
         if held_count > 0:
             classes = held_count
+        elif kind == META_STACK_CLASSIFIER and view.plans[u].classes == 0:
+            classes = 0  # a stacked regressor
     elif kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR:
         var given = _record_value(record, "max_features")
         if given.kind == SCHEMA_VALUE_INT:

@@ -264,6 +264,10 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
                 return _refused(kind, cap, other^, made, nested)
         var method = _stack_method(method_text, made[at], classifier)
         stack_kinds.append(method)
+        # a regressor in a StackingClassifier is fitted on y's codes as numbers and its predictions are stacked
+        if classifier and _of_type(made[at], False) and meta_nested_serves(
+                made[at], MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | _stack_need(method), False):
+            continue
         # a class_weight dict: over the codes (lane nested-meta P3 b; was `_cw_dict_refusal`)
         if not meta_nested_serves(made[at], base | _stack_need(method), classifier):
             var refusal = _unserved(e, made[at], "a stacked member must be a " + role + " with a native fit, predict and "

@@ -4857,6 +4857,13 @@ def _label_block(slot: _SlotPtr, u: Int, state: Int, rows: VoteRows, held: List[
     return VoteMember(Int(keep[len(keep) - 1].unsafe_ptr()), 1, 0, 1.0)
 
 
+@always_inline
+def _stack_regresses(slot: _SlotPtr, u: Int) -> Bool:
+    """Whether stacked member `u` of a StackingClassifier is a regressor: fitted on y's codes as numbers, its predictions
+    a column of the meta features as they are (_stacking.py asks no type of the stacked estimators). Two tests."""
+    return slot[].kind == META_STACK_CLASSIFIER and (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) == 0
+
+
 def _stack_members(slot: _SlotPtr, states: List[Int], offset: Int, rows: VoteRows, held: List[Int32],
                    mut keep: List[List[Float32]]) raises -> List[VoteMember]:
     """The stacked members (member u over `states[offset + u]`) as the
@@ -4868,13 +4875,13 @@ def _stack_members(slot: _SlotPtr, states: List[Int], offset: Int, rows: VoteRow
     var members = List[VoteMember](capacity=bases)
     for u in range(bases):  # driver-loop: over the stacked members
         var state = states[offset + u]
-        if classifier and slot[].stack_kinds[u] == STACK_PREDICT:
+        if classifier and slot[].stack_kinds[u] == STACK_PREDICT and not _stack_regresses(slot, u):
             # (`member_rows(u)`, audit L7f: under one reference per member call, `VoteRows.took_each`, member u's
             # call answers in its own byte, as the RUN's calls do; the same rows otherwise.)
             members.append(_label_block(slot, u, state, rows.member_rows(u), held, keep))
             continue
         var m = _member_of(slot, u, state, _stack_operation(slot[].stack_kinds[u]), 1.0)
-        if len(held) > 0:
+        if len(held) > 0 and not _stack_regresses(slot, u):
             m.class_cols = Int(held.unsafe_ptr())
             # A lacking fold's state was fitted on its own classes (`held`):
             # its columns are its own, not the full members' `proba_cols` /
@@ -5652,7 +5659,19 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
     # out of X in the caller's resident scope, X's, y's and the weights' pins offered (the door's full
     # `_fit_units_drawn` with `full_draws`, its set's `member_set_resident` / `_inputs`).
     var full = _set_of_call(slot, call, y_dtype) if door_folds else _set_of(slot, x, n, d, y_dtype)
+    var regressors = False
+    for u in range(bases):  # driver-loop: over the stacked members (one mask test each)
+        regressors = regressors or _stack_regresses(slot, u)
+    slot[].targets = List[List[Int32]]()
+    var numbers = 0  # the codes as numbers, which a regressor may borrow as long as its state lives: the slot's
+    if regressors:
+        slot[].targets = _codes_as_numbers(slot[].targets, y, nb)
+        numbers = Int(slot[].targets[0].unsafe_ptr())
     for u in range(bases):  # driver-loop: over the stacked members (admission, once each)
+        if _stack_regresses(slot, u):
+            _add(slot, full, u, 0, numbers, weights, index, n if index != 0 else 0)
+            full.number_target()
+            continue
         _add(slot, full, u, k, y, weights, index, n if index != 0 else 0)
     if door_folds:
         # THE PIN REFERENCES (audit L7f): every scoped member offered the caller's tokens, on any image.
@@ -5785,6 +5804,10 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                 classes = len(held[f])
             var lacking = classifier and len(held[f]) > 0
             for u in range(bases):  # driver-loop: over the stacked members
+                if _stack_regresses(slot, u):
+                    _add(slot, run, u, 0, numbers, weights, tr_x[f], tr_n[f])
+                    run.number_target()
+                    continue
                 if lacking and _reads_held(slot[].plans[u]):
                     # a lacking fold: a nested class_weight dict read over its held codes (nested-meta AUDIT C)
                     _add_held(slot, run, u, held[f], target, weights, tr_x[f], tr_n[f])
@@ -5808,7 +5831,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                 var fold_held = held[f].copy() if classifier else List[Int32]()
                 # The members' calls read their class count from the slot's plans in place.
                 for u in range(bases):  # driver-loop: over the stacked members (the fold's class count)
-                    slot[].plans[u].classes = _held_classes(fold_held, k) if classifier else 0
+                    slot[].plans[u].classes = _held_classes(fold_held, k) if classifier and not _stack_regresses(slot, u) else 0
                 var fold_counts_of = _stack_counts(slot, k, fold_held)
                 var got = List[Int]()
                 # THE TEST ROWS BY NUMBER (the door's `_stack_place_indexed`): every member reads the fold's
@@ -5878,7 +5901,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
             # comes back to the slot's plans.
             member_set_run_release(run)
             for u in range(bases):  # driver-loop: over the stacked members (their class count)
-                slot[].plans[u].classes = k
+                slot[].plans[u].classes = 0 if _stack_regresses(slot, u) else k
         f0 = f1
     _ = len(recoded)  # the re-coded targets are read through the fold sets above
     _ = len(composed)  # the composed fold rows are read through the fold sets and gathers above
@@ -16269,6 +16292,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             var classes = slot[].classes
             if kind == META_OVR:
                 classes = 0 if slot[].flag else 2  # (a regressor has none)
+            elif kind == META_STACK_CLASSIFIER and u < len(slot[].stack_kinds) and _stack_regresses(slot, u):
+                classes = 0
             elif (kind == META_CALIBRATED or kind == META_BAG_CLASSIFIER) and u < len(slot[].unit_held):
                 # (a batched forest's one held list is empty: every class)
                 classes = _held_classes(slot[].unit_held[u], slot[].classes)
