@@ -78,6 +78,7 @@ from std.math import isfinite
 from sequence.exec_trait import Exec
 from sequence.ops import FP, OPT_ADAMW, Args, OP_COPY, OP_FILL, OP_MLP_NONFINITE
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul
+from sequence.opt_torch_body import torch_beta_power  # lane w995: the one bias-correction rule
 from core.cast_in import CastIn, CAST_KIND_SIGNED
 from autograd.ops_api import (
     OpsSession, ops_session_open, ops_session, ops_session_close, OPS_LINEAR, OPS_TRANSPOSE,
@@ -199,19 +200,13 @@ def _find(handle: Int, kind: Int) raises -> Int:
 
 
 def _bias_powers(t: Int, beta1: Float32, beta2: Float32) -> Tuple[Float32, Float32]:
-    """beta1^t and beta2^t as the optimizer's running products reach them
-    (autograd/optim.mojo optimizer_scalars: one FTZ product per step), so a
-    resumed trainer continues with the words an uninterrupted one holds.
-    Once both products flush to zero they stay zero, which bounds the walk
-    (about 9e4 steps for beta2 = 0.999) whatever t is."""
-    var pw1 = Float32(1.0)
-    var pw2 = Float32(1.0)
-    var k = 0
-    while k < t and (pw1 != Float32(0.0) or pw2 != Float32(0.0)):  # driver-loop: over completed optimizer steps until both products flush
-        pw1 = ftz(identical_mul(pw1, beta1))
-        pw2 = ftz(identical_mul(pw2, beta2))
-        k += 1
-    return (pw1, pw2)
+    """beta1^t and beta2^t as the optimizer holds them after step t
+    (autograd/optim.mojo optimizer_scalars: sequence/opt_torch_body.mojo
+    torch_beta_power, a function of t alone), so a resumed trainer continues
+    with the words an uninterrupted one holds. Lane w995 (2026-12-28): this
+    walked the t running products the optimizer no longer keeps; the walk is
+    removed with them."""
+    return (torch_beta_power(beta1, t), torch_beta_power(beta2, t))
 
 
 def small_mlp_program_open[E: Exec & Movable & Deinitable, KIND: Int](

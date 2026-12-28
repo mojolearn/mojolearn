@@ -59,6 +59,7 @@ from autograd.composed_ops import OP_AGC_OPT_FINISH, AGC_FINISH_TENSORS, agc_set
 from checks.numerics import ftz, identical_cos, identical_div, identical_mul, identical_mul64, identical_pow64, identical_sqrt
 # lane w703a: the clip in the contract's order (its leaf rule, its fused step, LAMB's table readers)
 from checks.numerics import identical_mul_add
+from sequence.opt_torch_body import torch_beta_power  # lane w995: the one bias-correction rule
 from core.gemm_contract_leaf import contract_leaf_size
 from sequence.adafactor import lamb_seg_of, lamb_ti
 
@@ -681,8 +682,12 @@ def optimizer_scalars(
     var b2 = cfg.f2()
     var k = cfg.kind
     if k == OPT_ADAM or k == OPT_ADAMW or k == OPT_ADAMAX or k == OPT_NADAM or k == OPT_SK_ADAM:
-        st.pw1 = ftz(identical_mul(st.pw1, b1))
-        st.pw2 = ftz(identical_mul(st.pw2, b2))
+        # lane w995 (2026-12-28): THE ONE BIAS-CORRECTION RULE (sequence/opt_torch_body.mojo torch_beta_power, powers
+        # by squaring: a function of t alone), as opt_scalars now takes it; these two words were a running product
+        # (one product a step). The state keeps them (checkpoints store them) and never reads them. BITS CHANGE
+        # from step 4, on every column together. Per step, on the host, about 2 log2(t) products for two.
+        st.pw1 = torch_beta_power(b1, t)
+        st.pw2 = torch_beta_power(b2, t)
     if k == OPT_ADAM or k == OPT_ADAMW:
         f5 = ftz(identical_div(lr, Float32(1.0) - st.pw1))
         f6 = ftz(identical_sqrt(Float32(1.0) - st.pw2))

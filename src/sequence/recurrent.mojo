@@ -47,7 +47,8 @@ from sequence.ops import (
     dummy_ptr,
     gates_of,
 )
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div, identical_mul, identical_mul64, identical_pow64, identical_sqrt, ftz
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div, identical_mul, identical_mul64, identical_pow64, ftz
+from sequence.opt_torch_body import torch_adam_scalars, torch_beta_power  # lane w995: the one bias-correction rule
 
 
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_OPTIM (promoted: the executor optimizer is the trainers' one update; the hand arm deleted) deleted 2026-11-08 by 75825f479c; code recoverable at c3b7dc42e6^.
@@ -493,9 +494,10 @@ struct OptConfig(ImplicitlyCopyable, Movable):
 
 
 struct OptState(Movable):
-    """The host scalars' running state: beta1^t and beta2^t (one product per
-    step, identical_mul, so a step's bias correction is a function of t) and
-    NAdam's mu product."""
+    """The host scalars' state: beta1^t and beta2^t of the last step taken
+    (written by opt_scalars from t alone, torch_beta_power; kept because the
+    checkpoints and the GradScaler's cell store them) and NAdam's mu product,
+    the one word that runs from step to step."""
 
     var pw1: Float32
     var pw2: Float32
@@ -508,18 +510,31 @@ struct OptState(Movable):
 
 
 def opt_scalars(cfg: OptConfig, mut st: OptState, t: Int, lr: Float32) -> Tuple[Float32, Float32, Float32]:
-    """(f5, f6, f7) of step t (one-based), advancing the running state. The
-    caller runs every step in order, so the state is a function of t."""
+    """(f5, f6, f7) of step t (one-based). beta1^t and beta2^t are left in the
+    state (the words a checkpoint and the GradScaler's cell carry) but never
+    read from it: lane w995 (2026-12-28), THE ONE BIAS-CORRECTION RULE,
+    sequence/opt_torch_body.mojo torch_beta_power (powers by squaring, a
+    function of t alone), where this was a running product (one product a
+    step). Adam and AdamW's two scalars are torch_adam_scalars', the standalone
+    optimizers' step_scalars word for word, so the compiled fit, a bound
+    optimizer's step and the optimizers over arrays hold the same scalars as
+    the contract's at every step. BITS CHANGE from step 4 (Adam, AdamW,
+    Adamax, NAdam), on every column together. Per step, on the host: about 2
+    log2(t) products where there were two; nothing per element. NAdam's mu
+    product is torch's own running state and stays one."""
     var f5 = Float32(0.0)
     var f6 = Float32(0.0)
     var f7 = cfg.f7
-    if cfg.kind == OPT_ADAM or cfg.kind == OPT_ADAMW or cfg.kind == OPT_ADAMAX or cfg.kind == OPT_NADAM:
-        st.pw1 = ftz(identical_mul(st.pw1, cfg.f1))
-        st.pw2 = ftz(identical_mul(st.pw2, cfg.f2))
     if cfg.kind == OPT_ADAM or cfg.kind == OPT_ADAMW:
-        f5 = ftz(identical_div(lr, Float32(1.0) - st.pw1))
-        f6 = ftz(identical_sqrt(Float32(1.0) - st.pw2))
-    elif cfg.kind == OPT_ADAMAX:
+        var adam = torch_adam_scalars(lr, cfg.f1, cfg.f2, t)
+        st.pw1 = adam[0]
+        st.pw2 = adam[1]
+        f5 = adam[4]
+        f6 = adam[5]
+    elif cfg.kind == OPT_ADAMAX or cfg.kind == OPT_NADAM:
+        st.pw1 = torch_beta_power(cfg.f1, t)
+        st.pw2 = torch_beta_power(cfg.f2, t)
+    if cfg.kind == OPT_ADAMAX:
         f5 = ftz(identical_div(lr, Float32(1.0) - st.pw1))
     elif cfg.kind == OPT_NADAM:
         # torch _single_tensor_nadam: mu_t = b1 (1 - 0.5 0.96^(t md)),

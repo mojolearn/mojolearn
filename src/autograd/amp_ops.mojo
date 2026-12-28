@@ -46,6 +46,7 @@ from sequence.ops import FP, Args, ld, st, mul, op_opt_with, OPT_SGD, OPT_ADAM, 
 from sequence.ops import OPT_ADAMAX, OPT_NADAM
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt, identical_pow64, pinned_mul_f64
 from checks.numerics import f32_to_bf16_bits_rne  # lane w641a: the one bfloat16 narrowing
+from sequence.opt_torch_body import torch_adam_scalars, torch_beta_power  # lane w995: the one bias-correction rule
 from core.d64_words import dsqrt64
 from autograd.half_round import half_round_bits
 
@@ -239,6 +240,8 @@ def _amp_scalars(c: FP, taken: Int, family: Int, kind: Int, lamb_bias: Bool, lr:
         f5 = Float32(1.0)
         f6 = Float32(1.0)
         if lamb_bias:
+            # LAMB's own rule, kept: timm's bias corrections as every LAMB of the library takes them (a running
+            # product: sequence/opt_public.mojo, autograd/nn_optim.mojo nn_opt_step, autograd/nn_pgseq.mojo)
             var pw1 = ftz(identical_mul(c.unsafe_load(pw), f1))
             var pw2 = ftz(identical_mul(c.unsafe_load(pw + 1), f2))
             c.unsafe_store(pw, pw1)
@@ -246,14 +249,22 @@ def _amp_scalars(c: FP, taken: Int, family: Int, kind: Int, lamb_bias: Bool, lr:
             f5 = Float32(1.0) - pw1
             f6 = ftz(identical_sqrt(Float32(1.0) - pw2))  # lamb_upd's u.f6 = sqrt(bc2)
     elif family == AMP_PREP_OPT:
-        if kind == OPT_ADAM or kind == OPT_ADAMW or kind == OPT_ADAMAX:
-            var pw1 = ftz(identical_mul(c.unsafe_load(pw), f1))
-            var pw2 = ftz(identical_mul(c.unsafe_load(pw + 1), f2))
+        # lane w995 (2026-12-28): THE ONE BIAS-CORRECTION RULE, sequence/opt_torch_body.mojo torch_beta_power at
+        # the TAKEN count (opt_scalars' statements, which this thread mirrors): powers by squaring where the cell's
+        # two words were multiplied once a taken step. The words stay in the cell (a checkpoint stores them) and
+        # are written, never read. One thread a step: about 2 log2(taken) products where there were two. BITS
+        # CHANGE from the fourth taken step, on every column together.
+        if kind == OPT_ADAM or kind == OPT_ADAMW:
+            var adam = torch_adam_scalars(lr, f1, f2, taken)
+            c.unsafe_store(pw, adam[0])
+            c.unsafe_store(pw + 1, adam[1])
+            f5 = adam[4]
+            f6 = adam[5]
+        elif kind == OPT_ADAMAX:
+            var pw1 = torch_beta_power(f1, taken)
             c.unsafe_store(pw, pw1)
-            c.unsafe_store(pw + 1, pw2)
+            c.unsafe_store(pw + 1, torch_beta_power(f2, taken))
             f5 = ftz(identical_div(lr, Float32(1.0) - pw1))
-            if kind != OPT_ADAMAX:
-                f6 = ftz(identical_sqrt(Float32(1.0) - pw2))
         elif kind == OPT_ADAGRAD:
             f5 = ftz(identical_div(lr, Float32(1.0) + ftz(identical_mul(Float32(taken - 1), f1))))
     c.unsafe_store(dst, f5)
@@ -309,8 +320,9 @@ def op_amp_prepare64(t: Int, a: Args):
         _amp_put_scalars(c, Float32(identical_pow64(Float64(taken), decay)),
                          Float32(min(Float64(lr), Float64(1.0) / dsqrt64(Float64(taken)))), a.f7)
     else:
-        var pw1 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW1), a.f1))
-        var pw2 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW2), a.f2))
+        # lane w995: opt_scalars' NAdam arm, the powers by the one rule (torch_beta_power at the taken count)
+        var pw1 = torch_beta_power(a.f1, taken)
+        var pw2 = torch_beta_power(a.f2, taken)
         c.unsafe_store(AMP_CELL_PW1, pw1)
         c.unsafe_store(AMP_CELL_PW2, pw2)
         var md = Float64(a.f7)
