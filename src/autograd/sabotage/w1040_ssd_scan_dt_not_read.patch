@@ -1,0 +1,11 @@
+--- a/autograd/ssm_primitives.mojo
++++ b/autograd/ssm_primitives.mojo
+@@ -297,7 +297,7 @@
+             # [x|B|C, dt, A_log, D]. The packed input holds three operands that read one another. The segment sums and
+             # the decays of dt A are the forward's own copies: dt is read by dx (the adjoint of x dt) and by dA_log
+             # alone, never by its own gradient; D by dx alone, and dD reads x alone
+-            return k == 0 or (k == 1 and (edge == 0 or edge == 2)) or (k == 3 and edge == 0)
++            return k == 0 or (k == 3 and edge == 0)  # SABOTAGE w1040-ssd-scan-dt-not-read
+         # GRAPH_TRAPEZOID_SCAN [v, k, q, dt, A, trap, D]. dq = up . the kept states: no input. dD = up . v. Every
+         # other gradient goes through the states' adjoint (q, dt, A); the scan is linear in v and in k, so neither
+         # gradient reads its own input; dv alone reads D

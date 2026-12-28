@@ -114,6 +114,7 @@ from neighbors.impl.distance.detail.distance_ops import (
     DIST_L1,
     DIST_L2_EXPANDED,
     DIST_L2_SQRT_UNEXPANDED,
+    DIST_L2_UNEXPANDED,
     DIST_LINF,
     DIST_LP_UNEXPANDED,
 )
@@ -135,7 +136,8 @@ def pairwise_unexpanded_kernel(
     """`dist[i][j] = op(x_i, y_j)` for the three unexpanded ops, one thread
     per cell, the feature axis walked ascending in that thread.
 
-    `metric_in` is `DIST_L2_SQRT_UNEXPANDED`, `DIST_L1` or `DIST_LINF`
+    `metric_in` is `DIST_L2_SQRT_UNEXPANDED`, `DIST_L2_UNEXPANDED` (its
+    square), `DIST_L1` or `DIST_LINF`
     (`DIST_L2_EXPANDED` never reaches this kernel; see
     `kde/impl/distance/distance.mojo`). A metric this kernel does not know
     writes NaN so the host's oracle gate cannot mistake it for a result.
@@ -151,16 +153,17 @@ def pairwise_unexpanded_kernel(
     var metric = Int(metric_in)
 
     var acc = Float32(0.0)
-    if metric == DIST_L2_SQRT_UNEXPANDED:
+    if metric == DIST_L2_SQRT_UNEXPANDED or metric == DIST_L2_UNEXPANDED:
         for f in range(k):
             acc = l2_unexp_core(
                 acc,
                 ftz(x.unsafe_load(i * k + f)),
                 ftz(y.unsafe_load(j * k + f)),
             )
-        # epilog, `l2_unexp.cuh:74-80`: the KDE call is `L2SqrtUnexpanded`,
-        # so `sqrt` is always true here.
-        acc = ftz(identical_sqrt(acc))
+        # epilog, `l2_unexp.cuh:74-80`. KernelDensity takes the squares and
+        # roots them itself, beside its bandwidth test.
+        if metric == DIST_L2_SQRT_UNEXPANDED:
+            acc = ftz(identical_sqrt(acc))
     elif metric == DIST_L1:
         for f in range(k):
             acc = l1_core(

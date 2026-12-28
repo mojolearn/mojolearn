@@ -111,8 +111,7 @@ def _optimal_leaf_ordering[O: ClusterOps](
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if z_there:
             var s = tree.slots(ops)
-            var children = ops.get_i(s.children, 2 * m)  # they size the merges' launches
-            var turned = optimal_turns(ops, s, children, pairs, n)
+            var turned = optimal_turns(ops, s, pairs, n)
             var dst = answers.held.make(String("Z_ordered"), MEMBER_F64, [m, 4], 32 * m, len(fields))
             lent_turned(given, m, ops.at_i(turned), dst)
             answers.done(ops, fields)

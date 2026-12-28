@@ -1,11 +1,11 @@
 --- a/randstreams/datasets_device.mojo
 +++ b/randstreams/datasets_device.mojo
-@@ -119,6 +119,7 @@
-     device words the caller's owner keeps (`DsAnswer.there`): nothing allocated, nothing owned, and the column's end
-     frees nothing of it. Else `max(count, 1)` words of the column's own (one word where the generator has no such
-     answer: no cell reads it), as before this lane."""
--    if there and words.to != 0 and words.count > 0:
+@@ -122,6 +122,7 @@
+     """The column's buffer of one answer of a caller that keeps them on its device (lane w1009; `DsAnswer.there`). Of at
+     least one element at an address: a VIEW of the device words the caller's owner keeps: nothing allocated, nothing
+     owned, and the column's end frees nothing of it. Else words of the column's own."""
+-    if words.to != 0 and words.count > 0:
 +    # SABOTAGE w1009-answers-view-of-nothing: the column writes words of its own, never the caller's
-+    if there and words.to != 0 and words.count < 0:
++    if words.to != 0 and words.count < 0:
          return device_view[D](ctx, words.to, words.count)
-     return ctx.enqueue_create_buffer[D](max(words.count, 1))
+     return _own_words[D](ctx, words)
