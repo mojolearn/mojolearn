@@ -61,13 +61,6 @@ def optimizer_validate_nesterov_dampening(dampening: Float64) raises:
 # 39dcd3ae75 finds only these definitions); recoverable at 39dcd3ae75)
 
 
-def optimizer_profile_available(available: Bool, profile: String) raises:
-    if not available:
-        # names the profile, as the trainer refusal did before 7109a1204d moved it into Mojo
-        raise Error("NotImplementedError: mojolearn optimizer: numeric profile '" + profile
-            + "' has not passed its training gates and is refused for training")
-
-
 def optimizer_keyword_refusal(key: String, where: String) raises:
     """The fixed public keyword policy, independent of Python module dictionaries."""
     if key == "dropout":
