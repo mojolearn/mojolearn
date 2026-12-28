@@ -94,7 +94,7 @@
         {"name": "c", "role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "C128"], "dtype_pack": {"int": 81}, "doc": "The coefficients, real or complex, n or more along `axis`."}
       ],
       "params": [
-        {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, at most 15."},
+        {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
         {"like": "axis", "pack": {"int": 65}},
         "device"
       ],
@@ -230,7 +230,7 @@
     },
     {
       "name": "bspline_basis_element",
-      "doc": "The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is len(t) - 2, at most 15, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1.",
+      "doc": "The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is len(t) - 2, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1.",
       "signature": ["t", "*", "device"],
       "entry": {"operation": 55},
       "arrays": [

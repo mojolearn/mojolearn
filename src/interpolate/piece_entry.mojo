@@ -11,7 +11,6 @@ interpolation axis after it, as SciPy's PPoly holds it; interpolate.ppoly evalua
 from core.d64_words import D64_ONE, dabs, dadd, dgt, dmul, dsub, dw
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
-from core.spline_cells import SPLINE_MAX_DEGREE
 from decomposition.structured_run import StWords
 from interpolate.admit import (
     IP_LIST, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_items,
@@ -64,9 +63,8 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
     var spline = kind == LINE_QUADRATIC or kind == LINE_CUBIC or (kind == _KIND_DEGREE and k > 1)
     if kind == _KIND_DEGREE and k == 0:
         kind = LINE_ZERO
-    if k < 0 or k > SPLINE_MAX_DEGREE:
-        raise Error("NotImplementedError: " + where + ": kind takes a spline's degree from 0 to "
-                    + String(SPLINE_MAX_DEGREE) + ", got " + String(k))
+    if k < 0:
+        raise Error("ValueError: Expect non-negative k.")
     var least = k + 1 if spline else 1
     if n < least:
         raise Error("ValueError: x and y arrays must have at least " + String(least) + " entries")
@@ -139,9 +137,9 @@ def interpolate_1d[DEVICE: Bool](x: InterpArray, y: InterpArray, points: InterpA
         run.put(t_at, knots^)
         if not spline_through(run, 0, t_at, y_at, c_at, k, n, at.before, at.after):
             raise Error("LinAlgError: Colocation matrix is singular.")
-        run.run[IC_BSPLINE](count * ip_blocks(curves), 6 * (k + 1) * (k + 1) + IP_BLOCK * k,
-                            InterpArgs(t_at, c_at, new_at, out_at, n, k, 0, outside, at.before, at.after, count, 1,
-                                       fill_at))
+        run.run_spline[IC_BSPLINE](count * ip_blocks(curves), 6 * (k + 1) * (k + 1) + IP_BLOCK * k,
+                                   InterpArgs(t_at, c_at, new_at, out_at, n, k, 0, outside, at.before, at.after, count,
+                                              1, fill_at), k)
     else:
         run.put(0, places^)
         run.run[IC_LINE](count * ip_blocks(curves), 40 + 4 * IP_BLOCK,

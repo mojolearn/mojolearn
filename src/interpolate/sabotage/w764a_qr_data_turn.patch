@@ -1,12 +1,10 @@
 diff --git a/interpolate/spline_solve_cells.mojo b/interpolate/spline_solve_cells.mojo
 --- a/interpolate/spline_solve_cells.mojo
 +++ b/interpolate/spline_solve_cells.mojo
-@@ -97,7 +97,7 @@
-             var turns = w.unsafe_offset(a.i0).unsafe_offset((i * wide + j) * 2)
-             var one = held[j]
-             held[j] = dadd(dmul(turns[unsafe_offset=0], one), dmul(turns[unsafe_offset=1], rest))
+@@ -103,5 +103,5 @@
+             var one = row_at[LENT](held, lent, j)
+             row_put[LENT](held, lent, j, dadd(dmul(turns[unsafe_offset=0], one), dmul(turns[unsafe_offset=1], rest)))
 -            rest = dsub(dmul(turns[unsafe_offset=0], rest), dmul(turns[unsafe_offset=1], one))
 +            rest = dadd(dmul(turns[unsafe_offset=0], rest), dmul(turns[unsafe_offset=1], one))  # SABOTAGE (w764a-qr-data-turn): the data's rest adds
      for j in range(wide):
-         w[unsafe_offset=a.i8 + u * wide + j] = held[j]
-
+         w[unsafe_offset=a.i8 + u * wide + j] = row_at[LENT](held, lent, j)
