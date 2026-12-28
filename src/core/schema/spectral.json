@@ -454,13 +454,18 @@
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,n]"], "output": "F32[n,c]"},
         {
           "name": "pseudotime",
-          "doc": "Diffusion pseudotime of every fitted cell from the cell `root` (as Scanpy's dpt without branchings): the distance from the root in the space of the first `n_dcs` diffusion components (all of them when None), scaled by the largest finite distance, so the root is 0 and the farthest cell 1. Returns float32 of shape (n,). Raises when root is not a fitted cell, n_dcs is outside 1 to the number of components, n_branchings is positive, or no cell has a finite distance to the root.",
+          "doc": "Diffusion pseudotime of every fitted cell from the cell `root` (as Scanpy's dpt): the distance from the root in the space of the first `n_dcs` diffusion components (all of them when None), scaled by the largest finite distance, so the root is 0 and the farthest cell 1. Returns float32 of shape (n,). With n_branchings above 0 the cells are also split at up to that many branching points, and the call returns (pseudotime, groups, order, order_indices): each cell's group, its place in the order by group and then pseudotime, and the cells in that order, int32 of shape (n,) each. Cells at equal distances are taken in the order of their index. Raises when root is not a fitted cell, n_dcs is outside 1 to the number of components, n_branchings or min_group_size is negative, or no cell has a finite distance to the root.",
           "op": "PREDICT",
           "query": 80,
           "inputs": [],
           "python_positional": ["root"],
-          "output": "F32[n]",
-          "note": "spectral/diffmap_member.mojo DIFFMAP_PSEUDOTIME (MEMBER_BLOCK_FAMILY + 16), X-less: option words [0] root, [1] n_dcs, [2] 1 when n_dcs was given. The door checks n_branchings first, then the fitted state, root and n_dcs (old door cfb_spectral_door); here the keywords' kinds and n_branchings' value are checked at the call before the member's fitted, root and n_dcs refusals (the order differs only for a call that is wrong twice). Listed root first: Python's positional order (pseudotime(root, *, n_dcs=None, n_branchings=0)). The output is the fitted map's n pseudotimes: the caller sizes dst from n_features_in_ (a query of an X-less method is not sized by mojolearn_member_outputs, C_LIBRARY_PASS3_SPEC.md 9.6).",
+          "outputs": [
+            {"name": "pseudotime", "kind": "data", "dtype": "F32", "block": "FAMILY+17", "doc": "The pseudotime of each cell, 0 at the root and 1 at the farthest cell."},
+            {"name": "groups", "kind": "data", "dtype": "I32", "block": "FAMILY+18", "when": {"param": "n_branchings", "truthy": true}, "doc": "The group of each cell, from 0; a cell on no branch is in group 0."},
+            {"name": "order", "kind": "data", "dtype": "I32", "block": "FAMILY+19", "positions": true, "when": {"param": "n_branchings", "truthy": true}, "doc": "The place of each cell in the order by group, then pseudotime."},
+            {"name": "order_indices", "kind": "data", "dtype": "I32", "block": "FAMILY+20", "positions": true, "when": {"param": "n_branchings", "truthy": true}, "doc": "The cells in that order."}
+          ],
+          "note": "spectral/diffmap_member.mojo DIFFMAP_PSEUDOTIME (MEMBER_BLOCK_FAMILY + 16), X-less: option words [0] root, [1] n_dcs, [2] 1 when n_dcs was given, [3] n_branchings, [4] min_group_size, [5] allow_kendall_tau_shift (lane w1060, spectral/dpt_branch_words.mojo). The door checks n_branchings first, then the fitted state, root and n_dcs (old door cfb_spectral_door); here the keywords' kinds and n_branchings' value are checked at the call before the member's fitted, root and n_dcs refusals (the order differs only for a call that is wrong twice). Listed root first: Python's positional order (pseudotime(root, *, n_dcs=None, n_branchings=0, ...)). Scanpy's names, defaults and order of outputs (DptResult); its n_branchings=0 answers the pseudotimes alone, as here.",
           "params": [
             {
               "name": "root",
@@ -509,11 +514,33 @@
                 "TypeError: diffusion_pseudotime: n_branchings must be an integer, got {repr}",
                 "TypeError: diffusion_pseudotime: n_branchings must be an integer, got {repr}"
               ],
-              "min": {"value": 0, "inclusive": true, "text": "ValueError: diffusion_pseudotime: n_branchings must be 0, got {repr}"},
-              "max": {"value": 0, "inclusive": true, "text": "NotImplementedError: diffusion_pseudotime: n_branchings={repr} (branch detection, Scanpy's tl.dpt n_branchings > 0) is not implemented; pass 0"},
+              "pack": {"option": 3},
+              "min": {"value": 0, "inclusive": true, "text": "ValueError: diffusion_pseudotime: n_branchings must be at least 0, got {repr}"},
+              "note": "read by the outputs' \"when\"",
               "stage": "call",
               "value": "int",
-              "doc": "Only 0 is supported; a positive value is refused."
+              "doc": "How many times to look for a branching: each time the group whose third tip stands out most is split into its branches. 0 returns the pseudotimes alone."
+            },
+            {
+              "name": "min_group_size",
+              "type": "number",
+              "default": 0.01,
+              "text_read": "float",
+              "pack": {"option": 4},
+              "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
+              "stage": "call",
+              "value": "float",
+              "doc": "With n_branchings: a group of at most this many cells is not split. Below 1 it is a share of the cells. A group of fewer than 12 cells is never split."
+            },
+            {
+              "name": "allow_kendall_tau_shift",
+              "type": "truthy",
+              "default": true,
+              "pack": {"option": 5},
+              "kind_texts": ["", "", "", "", ""],
+              "stage": "call",
+              "value": "bool",
+              "doc": "With n_branchings: when a branch would take more than 95% of its group, end it at 95% of that point."
             }
           ]
         }

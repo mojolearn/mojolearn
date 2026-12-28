@@ -82,7 +82,7 @@ contribs = model.predict(rows, pred_contribs=True)   # SHAP values, the expected
 SHAP contributions take the same branch at every split as the prediction. A split on a one-hot
 feature or on saved category statistics is credited to the categorical columns it reads, shared
 equally among them, as CatBoost's `get_feature_importance(type="ShapValues")` does, so each row's
-contributions add up to its raw score.
+contributions add up to its raw score. Interaction values share a split among its columns the same way.
 
 ## Reproducibility
 

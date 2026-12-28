@@ -24,13 +24,16 @@ THE TWO FORMS OF FIT, ONE EMBED BODY (`_diffmap_embed`: the fit entry's EMBED on
   :533-545) switch to `diffmap_fit` (a dense or COO X) when the generated Python adapter serves the class; until then
   they are the door's (bindings/ is not edited before the Python pass).
 
-pseudotime (Scanpy `tl.dpt` with n_branchings 0, Haghverdi et al. 2016): a QUERY of MEMBER_OP_PREDICT, call.block
-DIFFMAP_PSEUDOTIME, without X; option words (core/schema/spectral.json "pseudotime" params, MEMBER_FIT_OPTIONS on the
-call): [0] root, [1] n_dcs, [2] 1 when n_dcs was given (None: every component). The fit entry's EMBED on route
-SPECTRAL_DPT over the state's eigenvalues and embedding (the door's request, bindings/cfb_spectral_door.mojo
-`cfb_dpt_operation`:671-674), the pseudotimes into `call.dst` (n float32), then the door's refusals in its words:
-NotFittedError, root out of range, n_dcs out of range, no finite distance. n_branchings is the schema's (its value is
-refused before the call, as the door refuses it first).
+pseudotime (Scanpy `tl.dpt`, Haghverdi et al. 2016): a QUERY of MEMBER_OP_PREDICT, call.block DIFFMAP_PSEUDOTIME,
+without X; option words (core/schema/spectral.json "pseudotime" params, MEMBER_FIT_OPTIONS on the call): [0] root, [1]
+n_dcs, [2] 1 when n_dcs was given (None: every component), [3] n_branchings, [4] min_group_size, [5]
+allow_kendall_tau_shift. The fit entry's EMBED on route SPECTRAL_DPT over the state's eigenvalues and embedding (the
+door's request, bindings/cfb_spectral_door.mojo `cfb_dpt_operation`:671-674), the pseudotimes into `call.dst` (n
+float32) and with branchings (spectral/dpt_branch_words.mojo) the groups, the order and its cells into `call.y` (3 x n
+int32), each into the state's own list when the call lends none (the method: its outputs are blocks FAMILY + 17 .. 20,
+`diffmap_answer_export`; the lists are the slot's `eigenvectors` and `labels`, which no other operation of a
+DiffusionMap uses); then the door's refusals in its words: NotFittedError, root out of range, n_dcs out of range, no
+finite distance. n_branchings' sign is the schema's (refused before the call, as the door refuses it first).
 
 EXPORT / IMPORT: blocks FAMILY + 1 (embedding, n x n_comps float32) and FAMILY + 2 (eigenvalues, 1 x n_comps); by
 index 0 and 1; an import needs both (MEMBER_IMPORT_DONE), n_comps columns as the state's NEW word 2 says.
@@ -38,12 +41,12 @@ index 0 and 1; an import needs both (MEMBER_IMPORT_DONE), n_comps columns as the
 Cost (AGENTS.md "Care"): the C fit pays what the door pays (one nonzero count, one fill, the finite and sign scans,
 one EMBED call) plus the state's own two arrays (allocated once per fit; the kernel writes every word) and, for
 fit_transform only, one n x n_comps copy. The Python door's fit is unchanged (`diffmap_fit_door`: the same request on
-the same words as before). pseudotime: one EMBED call, no copy. Nothing per row in a serial loop. Serial by nature:
-the request building (one per call).
+the same words as before). pseudotime: one EMBED call, no copy (the method's answer is copied once, into its RESULT).
+Nothing per row in a serial loop. Serial by nature: the request building (one per call).
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import (
-    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_HOME_DEVICE, MEMBER_X_COO, MEMBER_OP_TRANSFORM, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS,
+    MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_HOME_DEVICE, MEMBER_X_COO, MEMBER_OP_TRANSFORM, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS,
 )
 from spectral.spectral_native_api import (
     SpectralDriver, SpectralInput, SpectralEmbeddingRequest, SpectralEmbeddingOptions, SPECTRAL_DIFFMAP, SPECTRAL_DPT,
@@ -69,6 +72,13 @@ comptime _OPT_ROOT = 0
 comptime _OPT_N_DCS = 1
 comptime _OPT_N_DCS_GIVEN = 2
 comptime _OPTIONS = 3
+#: [3] n_branchings, [4] min_group_size, [5] allow_kendall_tau_shift (read when the call gives them)
+comptime _OPT_BRANCHINGS = 3
+#: EXPORT blocks of the last pseudotime answer, by name only (the archive walks the two fitted ones by index): the
+#: pseudotimes, and of a call with branchings the groups, the order and the order's cells
+comptime DIFFMAP_BLOCK_PSEUDOTIME = MEMBER_BLOCK_FAMILY + 17
+comptime DIFFMAP_BLOCK_GROUPS = MEMBER_BLOCK_FAMILY + 18
+comptime DIFFMAP_BLOCK_ORDER_INDICES = MEMBER_BLOCK_FAMILY + 20
 
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -202,10 +212,12 @@ def _diffmap_fit_triples(call: _Call, k: Int, seed: Int, mut embedding: List[Flo
     return n
 
 
-def diffmap_pseudotime(call: _Call, embedding: List[Float32], eigenvalues: List[Float32], n: Int,
-                       fitted: Bool) raises:
-    """`DiffusionMap.pseudotime(root, *, n_dcs=None, n_branchings=0)` on the C path (module note): the door's
-    request over the state's arrays, its refusals in its words and order after the keywords' own checks."""
+def diffmap_pseudotime(call: _Call, embedding: List[Float32], eigenvalues: List[Float32], n: Int, fitted: Bool,
+                       mut pseudotime: List[Float32], mut groups: List[Int32]) raises:
+    """`DiffusionMap.pseudotime(root, *, n_dcs=None, n_branchings=0, min_group_size=0.01,
+    allow_kendall_tau_shift=True)` on the C path (module note): the door's request over the state's arrays, its
+    refusals in its words and order after the keywords' own checks. `pseudotime` / `groups`: the state's lists that
+    hold an answer whose caller lent no buffer."""
     if not fitted:
         # the door's not-fitted words (bindings/cfb_spectral_door.mojo:648-649)
         raise Error("NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate "
@@ -228,17 +240,41 @@ def diffmap_pseudotime(call: _Call, embedding: List[Float32], eigenvalues: List[
         if used < 1 or used > stride:
             raise Error("ValueError: diffusion_pseudotime: n_dcs=" + String(used) + " must be in [1, "
                         + String(stride) + "], the map's components; compute the map with more components first")
+    var branchings = 0
+    var min_cells = 0
+    var shift = True
+    if call[].param_count > _OPT_BRANCHINGS and words[unsafe_offset=_OPT_BRANCHINGS] > 0.0:
+        branchings = Int(words[unsafe_offset=_OPT_BRANCHINGS])
+        # Scanpy's min_group_size: a count from 1 on, below 1 a share of the cells
+        var least = words[unsafe_offset=_OPT_BRANCHINGS + 1]
+        if not (least >= 0.0):
+            raise Error("ValueError: diffusion_pseudotime: min_group_size must be at least 0, got " + String(least))
+        min_cells = n if least >= Float64(n) else (Int(least) if least >= 1.0 else Int(least * Float64(n)))
+        shift = words[unsafe_offset=_OPT_BRANCHINGS + 2] != 0.0
+    # the caller's own buffers (the function form's), else the state's, which the method's outputs are exported from
+    pseudotime = List[Float32]()
+    groups = List[Int32]()
+    if not call[].dst.given():
+        pseudotime = List[Float32](unsafe_uninit_length=n)
+        call[].dst = MemberMatrix(Int(pseudotime.unsafe_ptr()), n, 1, MEMBER_F32)
     if not call[].dst.dense_host(MEMBER_F32) or call[].dst.rows * call[].dst.cols != n:
         raise Error("TypeError: DiffusionMap.pseudotime writes a dense host float32 vector of " + String(n)
             + " pseudotimes")
+    if branchings > 0:
+        if not call[].y.given():
+            groups = List[Int32](unsafe_uninit_length=3 * n)
+            call[].y = MemberMatrix(Int(groups.unsafe_ptr()), 3, n, MEMBER_I32)
+        if not call[].y.dense_host(MEMBER_I32) or call[].y.rows * call[].y.cols != 3 * n:
+            raise Error("TypeError: DiffusionMap.pseudotime writes its groups and order into a dense host int32 3 x "
+                + String(n) + " matrix")
     # zero-filled, as the door's `family_array(..., "<f4")` (bindings/cfb_spectral_door.mojo:668; lane F7's function
     # form, spectral/fn_entry.mojo, fills 0 too): a kernel that leaves it unwritten answers the door's result, never a
     # refusal the door does not make (was -1)
     var scale = List[Float32](length=1, fill=Float32(0))
     var request = SpectralEmbeddingRequest(
-        SpectralInput(Int(eigenvalues.unsafe_ptr()), 0, 0, Int(embedding.unsafe_ptr()), SPECTRAL_DPT, n, used, 0, 0,
-                      Int(scale.unsafe_ptr())),
-        call[].dst.data, SpectralEmbeddingOptions(stride, 1, root, False, False, 0, 0.0))
+        SpectralInput(Int(eigenvalues.unsafe_ptr()), call[].y.data if branchings > 0 else 0, 0,
+                      Int(embedding.unsafe_ptr()), SPECTRAL_DPT, n, used, branchings, 0, Int(scale.unsafe_ptr())),
+        call[].dst.data, SpectralEmbeddingOptions(stride, 1, root, False, shift, min_cells, 0.0))
     var n_out = SpectralDriver(call[].route.entry.call).embed(request)
     if n_out != 1:
         raise Error("RuntimeError: mojolearn diffusion_pseudotime: the kernel returned " + String(n_out)
@@ -250,6 +286,22 @@ def diffmap_pseudotime(call: _Call, embedding: List[Float32], eigenvalues: List[
 
 def _view(values: List[Float32], rows: Int, cols: Int) -> MemberMatrix:
     return MemberMatrix(Int(values.unsafe_ptr()), rows, cols, MEMBER_F32)
+
+
+def diffmap_answer_export(call: _Call, pseudotime: List[Float32], groups: List[Int32], n: Int) -> Bool:
+    """A view of the last pseudotime answer's array the call names, block -1 when the answer went to the caller's own
+    buffer or had no branchings; False for any other block."""
+    var block = call[].block
+    if (block < DIFFMAP_BLOCK_PSEUDOTIME or block > DIFFMAP_BLOCK_ORDER_INDICES
+            or (call[].flags & (MEMBER_EXPORT_OWN | MEMBER_BLOCK_BY_INDEX)) != 0):
+        return False
+    if block == DIFFMAP_BLOCK_PSEUDOTIME and len(pseudotime) == n:
+        call[].dst = _view(pseudotime, n, 1)
+    elif block != DIFFMAP_BLOCK_PSEUDOTIME and len(groups) == 3 * n:
+        call[].dst = MemberMatrix(Int(groups.unsafe_ptr()) + 4 * n * (block - DIFFMAP_BLOCK_GROUPS), n, 1, MEMBER_I32)
+    else:
+        call[].block = -1
+    return True
 
 
 def diffmap_export(call: _Call, embedding: List[Float32], eigenvalues: List[Float32], n: Int, fitted: Bool) raises:

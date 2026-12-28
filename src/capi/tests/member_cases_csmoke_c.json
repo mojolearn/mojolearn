@@ -728,7 +728,7 @@
      ]},
 
     {"name": "p3sigspec_diffmap",
-     "fixture": "capi/tests/smoke_p3sigspec.h:314-402 p3ss_diffmap: DiffusionMap(n_comps=3, random_state=7) on the path graph of 8 nodes (weights 1.0 / 0.5 alternating): pseudotime before fit refused (cfb_spectral_door.mojo:648-649); fit_transform = embedding_ word for word, embedding_ 8 x 3 float32 and finite; eigenvalues_ 3 values, decreasing (_spectral_impl.py:793-794); a second fit the same embedding_; n_features_in_ 8; pseudotime(root=0, n_dcs=3) in [0, 1]; root=8, n_dcs=4 and n_branchings=1 refused (:642-666); a negative entry and an 8 x 7 X refused at fit (:541-545). (The first eigenvalue 1 within 1e-4 and the pseudotime's root 0 / maximum 1 stay C: one element of an output.)",
+     "fixture": "capi/tests/smoke_p3sigspec.h:314-402 p3ss_diffmap: DiffusionMap(n_comps=3, random_state=7) on the path graph of 8 nodes (weights 1.0 / 0.5 alternating): pseudotime before fit refused (cfb_spectral_door.mojo:648-649); fit_transform = embedding_ word for word, embedding_ 8 x 3 float32 and finite; eigenvalues_ 3 values, decreasing (_spectral_impl.py:793-794); a second fit the same embedding_; n_features_in_ 8; pseudotime(root=0, n_dcs=3) in [0, 1]; root=8 and n_dcs=4 refused (:642-666), n_branchings=-1 refused, n_branchings=1 one group (fewer than 12 cells are not split; lane w1060); a negative entry and an 8 x 7 X refused at fit (:541-545). (The first eigenvalue 1 within 1e-4 and the pseudotime's root 0 / maximum 1 stay C: one element of an output.)",
      "estimator": "DiffusionMap",
      "construct": [{"param": "n_comps", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 7}],
      "calls": [
@@ -745,13 +745,15 @@
        {"attribute": "embedding_", "expect": [{"same_as": "$first"}]},
        {"attribute": "n_features_in_", "expect": [{"values": [8]}]},
        {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_dcs", "kind": "int", "integer": 3}],
-        "expect": [{"range": [0, 1]}]},
+        "expect": [{"of": "pseudotime", "range": [0, 1]}]},
        {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 8}],
         "refusal": {"text": "ValueError: diffusion_pseudotime: root=8 is not a cell of the map (it has 8)"}},
        {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_dcs", "kind": "int", "integer": 4}],
         "refusal": {"text": "ValueError: diffusion_pseudotime: n_dcs=4 must be in [1, 3], the map's components; compute the map with more components first"}},
        {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_branchings", "kind": "int", "integer": 1}],
-        "refusal": {"text": "NotImplementedError: diffusion_pseudotime: n_branchings=1 (branch detection, Scanpy's tl.dpt n_branchings > 0) is not implemented; pass 0"}},
+        "expect": [{"of": "pseudotime", "range": [0, 1]}, {"of": "groups", "values": [0, 0, 0, 0, 0, 0, 0, 0]}]},
+       {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_branchings", "kind": "int", "integer": -1}],
+        "refusal": {"text": "ValueError: diffusion_pseudotime: n_branchings must be at least 0, got -1"}},
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 8, "data": [
           0, -1, 0, 0, 0, 0, 0, 0,   -1, 0, 0.5, 0, 0, 0, 0, 0,   0, 0.5, 0, 1, 0, 0, 0, 0,   0, 0, 1, 0, 0.5, 0, 0, 0,
           0, 0, 0, 0.5, 0, 1, 0, 0,   0, 0, 0, 0, 1, 0, 0.5, 0,   0, 0, 0, 0, 0, 0.5, 0, 1,   0, 0, 0, 0, 0, 0, 1, 0]}],

@@ -7,8 +7,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 ### Imported tree models
 
 - **`ImportedTreeModel` reads XGBoost's linear booster (`gblinear`), models of several targets, one tree a target or
-  `multi_strategy='multi_output_tree'`, and `reg:expectileerror`**; a CatBoost or LightGBM model whose loss has an
-  output transform of its own answers its raw scores, leaves and contributions and refuses only the transformed answer.
+  `multi_strategy='multi_output_tree'`, and `reg:expectileerror`**; a model whose loss has an output
+  transform the file does not describe, a CatBoost loss of the user's own for one, answers its raw scores, leaves and
+  contributions and refuses only the transformed answer.
+- **CatBoost's `RMSEWithUncertainty` answers the mean and the variance, and `LogLinQuantile` and `SurvivalAft` their raw
+  scores**, as CatBoost's `predict` does.
+- **`pred_interactions` reads CatBoost models with one-hot and category-statistic splits.** What a split on several
+  columns contributes is shared equally among them.
 - **`predict` takes the contributions with `iteration_range`, `start_iteration`, `num_iteration` and `missing`**,
   `approx_contribs=True` (Saabas' approximation), `training=True` of an XGBoost model, and `strict_shape=True` with
   `pred_leaf`. The contributions have XGBoost's shapes: an axis of the outputs for a model of several, and the
@@ -25,6 +30,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`shap_values` takes `approximate=True`** (Saabas' approximation) **and `tree_limit`**, which
   `shap_interaction_values` takes too.
 - **`TreeExplainer` explains a tree classifier fitted on several label outputs**, one block of class columns an output.
+- **`TreeExplainer` explains `GradientBoosting` models fitted with `cat_features` or `one_hot_features`.** The values
+  belong to the columns of `X`; a split on a combination of columns is shared equally among them.
+- **`KernelExplainer.shap_values` takes `l1_reg`**: `'num_features(k)'`, `'aic'`, `'bic'` or a lasso penalty, as shap's.
+  `'auto'`, the default, uses every feature.
 
 ### What the scikit-learn boosting classes take at the fit
 
@@ -85,6 +94,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `n_epochs=None` runs 500 epochs for at most 10,000 rows and 200 above, as there.
 - **`PhenoGraph` takes `directed=True` and `jaccard=False`**, and `Leiden` a directed graph.
 - **`Isomap(radius=...)` takes `neighbors_algorithm='kd_tree'` and `'ball_tree'`.**
+- **`manifold.diffusion_pseudotime` and `DiffusionMap.pseudotime` detect branchings** (`n_branchings`, with
+  `min_group_size` and `allow_kendall_tau_shift`), as Scanpy's `tl.dpt`: they then return the pseudotimes, each cell's
+  group, its place in the order and the cells in that order. In C and the languages over it the method answers a
+  result with these fields, where it wrote the pseudotimes into the caller's buffer.
 - **k-means++ draws its first center by `sample_weight`**, as scikit-learn, in `KMeans`, `MiniBatchKMeans`,
   `BisectingKMeans` and `kmeans_plusplus`.
 - **`KMeans.transform` and `KMeans.fit_transform` answer the Euclidean distance to each center**, as scikit-learn and as

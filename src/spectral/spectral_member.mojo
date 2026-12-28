@@ -188,7 +188,7 @@ from spectral.spectral_member_kinds import SPECTRAL_KIND_DIFFMAP
 from spectral.impl.sparse.solver.lanczos_types import SPECTRAL_SOLVER_LANCZOS, SPECTRAL_SOLVER_LOBPCG  # lane w709
 # Kind 2's bodies (lane N-SIGSPEC, pass 3): DiffusionMap's two fit forms, pseudotime, export / import, outputs
 from spectral.diffmap_member import (
-    diffmap_fit_door, diffmap_fit, diffmap_pseudotime, diffmap_export, diffmap_import, DIFFMAP_PSEUDOTIME,
+    diffmap_fit_door, diffmap_fit, diffmap_pseudotime, diffmap_answer_export, diffmap_export, diffmap_import, DIFFMAP_PSEUDOTIME,
     DIFFMAP_SPARSE_LAYOUT_BIT,
 )
 from core.member_abi import MEMBER_FAMILY_QUERY
@@ -1857,12 +1857,14 @@ def _dm_operation(slot: _Slot, call: _Call, operation: Int) raises:
         slot[].fitted = True
     elif (operation == MEMBER_OP_PREDICT and (call[].flags & MEMBER_FAMILY_QUERY) != 0
             and call[].block == DIFFMAP_PSEUDOTIME):
-        diffmap_pseudotime(call, slot[].embedding, slot[].eigenvalues, slot[].rows, slot[].fitted)
+        diffmap_pseudotime(call, slot[].embedding, slot[].eigenvalues, slot[].rows, slot[].fitted,
+                           slot[].eigenvectors, slot[].labels)
     elif operation == MEMBER_OP_PREDICT:
         # DiffusionMap has no predict (Python: AttributeError); its one query is pseudotime
         raise Error("AttributeError: 'DiffusionMap' object has no attribute 'predict'")
     elif operation == MEMBER_OP_EXPORT:
-        diffmap_export(call, slot[].embedding, slot[].eigenvalues, slot[].rows, slot[].fitted)
+        if not diffmap_answer_export(call, slot[].eigenvectors, slot[].labels, slot[].rows):
+            diffmap_export(call, slot[].embedding, slot[].eigenvalues, slot[].rows, slot[].fitted)
     elif operation == MEMBER_OP_IMPORT:
         if call[].block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
             slot[].fitted = False
@@ -1963,22 +1965,8 @@ def _spectral_member(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS and call[].state != 0 and (call[].flags & MEMBER_FAMILY_QUERY) != 0:
-        # lane fix-classical (smoke 2afcec3334: "DiffusionMap.pseudotime's output is not sized by the core", 2 verify
-        # lanes): the X-less pseudotime query asked as itself by the core's sizing (core/member_host_door.mojo
-        # `member_host_call_result`): the fitted map's n pseudotimes, one float32 column (`diffmap_pseudotime` writes
-        # n). Any other query is refused in member-ABI words (the core's "not sized" refusal). One bit test for every
-        # other OUTPUTS ask
-        var asked = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
-        if asked[].kind != SPECTRAL_KIND_DIFFMAP or call[].block != DIFFMAP_PSEUDOTIME:
-            raise Error("mojolearn: internal error (please report it): a spectral member sizes no family query " + String(call[].block))
-        if not asked[].fitted:
-            raise Error("NotFittedError: This DiffusionMap instance is not fitted yet. Call 'fit' with appropriate "
-                        + "arguments before using pseudotime.")
-        call[].dst.rows = asked[].rows
-        call[].out_cols = 1
-        call[].out_dtype = MEMBER_F32
-        call[].classes = 0
-        return 0
+        # no query is sized before its call: the pseudotime's outputs are RESULT fields (`diffmap_answer_export`)
+        raise Error("mojolearn: internal error (please report it): a spectral member sizes no family query " + String(call[].block))
     if operation == MEMBER_OP_OUTPUTS:
         call[].out_cols = 1
         call[].classes = 0
