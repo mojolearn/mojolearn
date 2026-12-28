@@ -113,11 +113,19 @@ struct LayerRules[R: BackwardRules & ImplicitlyCopyable & Movable & Deinitable](
         return self.inner.writes_total(tag, saved, edge)
 
     def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
-        # lane w1009 (`BackwardRules.reads`: the version counter): the layers' rule sets this struct hands tags to do
-        # not say what their kernels read, so each reads every input and the output; every other tag is `inner`'s
-        if (NnConvRules.owns(tag) or nn_attention_rule(tag) or NnCtcRules.owns(tag) or SessionOpsExtraRules.owns(tag)
-                or (tag >= SSM_TAG_FIRST and tag <= SSM_TAG_LAST)):
-            return True
+        # lane w1009 (`BackwardRules.reads`: the version counter), tag by tag as `apply` below: each layer rule set
+        # answers for its own tags (audit of lane w1009: a set that says what its kernels read is asked; one that does
+        # not say answers the trait's default, every input and the output); every other tag is `inner`'s
+        if NnConvRules.owns(tag):
+            return NnConvRules().reads(tag, saved, edge, k)
+        if nn_attention_rule(tag):
+            return NNAttentionRules().reads(tag, saved, edge, k)
+        if NnCtcRules.owns(tag):
+            return NnCtcRules().reads(tag, saved, edge, k)
+        if SessionOpsExtraRules.owns(tag):
+            return SessionOpsExtraRules().reads(tag, saved, edge, k)
+        if tag >= SSM_TAG_FIRST and tag <= SSM_TAG_LAST:
+            return SsmRules().reads(tag, saved, edge, k)
         return self.inner.reads(tag, saved, edge, k)
 
     def apply[E: Exec](
