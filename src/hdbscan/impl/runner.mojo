@@ -53,6 +53,7 @@ comptime _XFER_POOL = "MojolearnHdbscanRunnerTransferStagesIdenticalV1" if TRANS
 
 from core.identity_trace import IdentityTrace
 from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE
+from hdbscan.hdbscan_metric import hdb_metric_check, hdb_metric_name
 from hdbscan.checks.mutual_reachability_dense import MR_TPB
 from hdbscan.impl.cluster.detail.single_linkage import (
     MR_GRAPH_AUTO,
@@ -279,12 +280,9 @@ def fit_hdbscan(
             " samples in X (min_samples=" + String(params.min_samples)
             + ", n_rows=" + String(m) + ")"
         )
-    if metric != DISTANCE_L2_SQRT_EXPANDED:
-        raise Error(
-            "HDBSCAN: metric=" + String(metric)
-            + " is refused; Currently only L2 expanded distance is"
-            " supported: pass metric='euclidean'"
-        )
+    # Their RAFT_EXPECTS takes L2SqrtExpanded only; the other metrics' words
+    # go through the distance table (hdbscan/hdbscan_metric.mojo).
+    hdb_metric_check(metric, m, n)
     if params.build_algo != GRAPH_BUILD_BRUTE_FORCE_KNN:
         raise Error(
             "hdbscan.fit_hdbscan: build_algo=" + String(params.build_algo)
@@ -317,8 +315,9 @@ def fit_hdbscan(
         + " allow_single_cluster=" + String(params.allow_single_cluster)
         + " cluster_selection_method="
         + String(params.cluster_selection_method)
-        + " metric=L2SqrtExpanded graph=DENSE_MUTUAL_REACHABILITY"
-        + " (DEVIATION 1600)"
+        + (String(" metric=L2SqrtExpanded graph=DENSE_MUTUAL_REACHABILITY"
+           " (DEVIATION 1600)") if metric == DISTANCE_L2_SQRT_EXPANDED
+           else String(" metric=") + hdb_metric_name(metric) + String(" graph=DISTANCE_TABLE"))
     )
     trace.record_device[DType.float32](ctx, "hdbscan.x", x, m * n)
 
