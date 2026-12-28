@@ -681,8 +681,9 @@ struct PooledForest(Movable):
             return
         var ctx_given = Optional[DeviceContext](src_ctx.copy())
         var src_given = Optional[DeviceBuffer[DType.float32]](dx^)
-        var unused = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(output))
-        self._votes_out[RF_INPUT](unused, ctx_given, src_given, output, rows)
+        # (audit w1027a: the host X a call over device rows never reads is `output` itself, the pointer this call
+        # already holds; was a second pointer made from its address)
+        self._votes_out[RF_INPUT](output, ctx_given, src_given, output, rows)
 
     def _votes_out[RF_INPUT: Bool](mut self, x: MutPointer[Float32, MutAnyOrigin],
         src_ctx: Optional[DeviceContext], mut src: Optional[DeviceBuffer[DType.float32]],
