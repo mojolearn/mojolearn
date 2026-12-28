@@ -1,8 +1,8 @@
-diff --git a/autograd/function_rules_linalg2.mojo b/autograd/function_rules_linalg2.mojo
---- a/autograd/function_rules_linalg2.mojo
-+++ b/autograd/function_rules_linalg2.mojo
-@@ -1036,3 +1036,3 @@
-     var count = p.sum(chosen, [among])
--    return p.mul(p.sign(v), p.div(chosen, count))
-+    return p.mul(p.sign(v), p.div(chosen, p.number(count, Float32(1))))  # SABOTAGE w916a-tie-whole (lane w916a): each line that ties takes the whole slope
-
+diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
+--- a/autograd/function_rules_linalg.mojo
++++ b/autograd/function_rules_linalg.mojo
+@@ -922,3 +922,3 @@
+     gradient is that of every loss that weighs the tied lines equally."""
+     var chosen = rule_extreme_lines(p, a, added, among, least)
+-    return p.div(chosen, p.sum(chosen, [among]))
++    return chosen  # SABOTAGE w916a-tie-whole (lane w916a; re-cut by lane w1026): each line that ties takes the whole slope

@@ -232,9 +232,7 @@ def factor_rest_cell(a: PF, m: Int, first: Int, i: Int, j: Int):
 # ---------------------------------------------------------------- the device
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 @always_inline

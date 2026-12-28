@@ -140,9 +140,7 @@ comptime _Slot = MutPointer[LxMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _not_fitted(estimator: String) raises:
-    raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
-        + "arguments before using this estimator.")
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted
 
 
 def _weighted(kind: Int) -> Bool:
@@ -400,11 +398,6 @@ def _nested_import(slot: _Slot) raises:
 
 
 # ---------------------------------------------------------------- FIT
-
-
-def _dense(m: MemberMatrix, what: String, estimator: String) raises:
-    if not m.dense_host(MEMBER_F32):
-        raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
 
 
 def _folds_of(call: _Call, word: Float64, n: Int, estimator: String, mut folds: Int) raises -> List[Float32]:

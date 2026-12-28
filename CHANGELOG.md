@@ -9,6 +9,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`cached=True` of `GCNConv` and `SAGEConv` keeps the first forward's graph** for every later forward, whatever edge
   arrays it is given, as PyTorch Geometric's `GCNConv`; an `x` of another node count is refused. Without it a forward
   always uses the values of the edges it is given.
+- **`add_self_loops` of `GCNConv`, `neuralops.gcn_conv` and `Sequential.gcn_conv` is None by default**, as PyTorch
+  Geometric's: self loops are added with `normalize` and not without; True with `normalize=False` is refused. A node
+  whose edge weights sum to a negative number answers NaN there, as in PyTorch Geometric.
+- **`CrostonSBA`** forecasts a series without a positive value by 0.95 times its last one, as statsforecast does.
 - **`import_model(source, session=session)`** makes the program in your inference session, so an optimizer of that
   session trains it with `fit`, `fit_if`, `partition`, `distribute` and `save_training`.
 - **`SequentialLR` and `ChainedScheduler`** keep each held schedule's step count, last rate and cycled momentum, as

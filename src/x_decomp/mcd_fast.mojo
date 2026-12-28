@@ -84,7 +84,7 @@ from x_decomp.mcd_bgemm import launch_gemm_mma_batched
 # TOMBSTONE: MOJOLEARN_MCD_FAST_COV_REUSE (never measured, deleted) deleted 2026-11-09 by 45d8034353; code recoverable at
 # f59d913b0b (with MOJOLEARN_MCD_FAST_ACTIVE_COMPACT: the phase's compact / reuse workspaces and their arms below).
 # Restore: git apply experiments/removed/MOJOLEARN_MCD_FAST_ACTIVE_COMPACT.patch
-from x_decomp.jacobi2 import dev_barrier
+from core.block_barrier import team_barrier as dev_barrier
 
 # FAILED gap26-mcdcompat-taxi at 948c4e7b1: B rejected by the batched
 # eigensolve gate (A=70877.713 ms). Repair: make collective entry uniform

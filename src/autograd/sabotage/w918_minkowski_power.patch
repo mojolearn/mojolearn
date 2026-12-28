@@ -1,8 +1,13 @@
 diff --git a/autograd/function_rules_metrics.mojo b/autograd/function_rules_metrics.mojo
 --- a/autograd/function_rules_metrics.mojo
 +++ b/autograd/function_rules_metrics.mojo
-@@ -1440,3 +1440,3 @@
+@@ -1457,3 +1457,3 @@
              ratio = p.div(ratio, _safe(p, y))
 -        var raised = p.power(ratio, Float32(s.order - 1.0))
 +        var raised = p.power(ratio, Float32(s.order))  # SABOTAGE w918-minkowski-power (lane w918): the exponent p for p - 1
          slope = p.mul(slope, raised)
+@@ -2036,3 +2036,3 @@
+         held = _safe(r.backward, y)
+-        exponent = Float32(s.order - 1.0)
++        exponent = Float32(s.order)  # SABOTAGE w918-minkowski-power (lane w1026: a table's kernel): the exponent p for p - 1
+         below = s.order < 1.0

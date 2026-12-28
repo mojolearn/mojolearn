@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_signal2.mojo b/autograd/function_rules_signal2.mojo
+--- a/autograd/function_rules_signal2.mojo
++++ b/autograd/function_rules_signal2.mojo
+@@ -1006,3 +1006,3 @@
+         dh = r.backward.reshape(dh, call.in_shapes[ih].dims())
+-        r.give(ih, dh)
++        r.give(ih, r.backward.flip(dh, [0]))  # SABOTAGE w1026-taps-reversed (lane w1026): the taps' gradient read backwards
+     return True

@@ -25,6 +25,8 @@ decimals=precision)` of the core and reach distances is not carried
 (NOT_IMPLEMENTED.tsv)."""
 from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+from neighbors.impl.ball_cover.common import RBC_METRIC_DEFAULT, rbc_cmp_bound
+from x_cluster.bodies import METRIC_EUCLIDEAN
 from x_cluster.ops import ClusterOps
 
 # TOMBSTONE: MOJOLEARN_OPTICS_SIMD (unmeasured FAST opt-in arm: the ordering loop's row walks as host vectors, `_order_simd`) deleted 2026-11-15 by lane/expdel2-15-cluster; code recoverable at c699edc9ce.
@@ -93,13 +95,14 @@ def optics_graph[O: ClusterOps](
         # not (x-cluster-optics-metrics/denormal pre_order, 0.8.36 record).
         ops.flush(xs, n * n)
         dm = xs
-    elif metric >= 0:
+    elif metric > METRIC_EUCLIDEAN:
         dm = dist_slot(ops, n * n)
         ops.pdist(xs, n, xs, n, d, metric, p, dm)
     else:
         dm = dist_slot(ops, n * n)
         ops.sqdist(xs, n, xs, n, d, dm)
-        ops.sqrt(dm, n * n)
+        # rooted, infinite beyond max_eps by the squares: the one boundary rule (lane w1032, bodies.sqrt_within_cell)
+        ops.sqrt_within(dm, n * n, rbc_cmp_bound(RBC_METRIC_DEFAULT, max_eps))
     var cs = ops.zeros(n)
     if knn_slot >= 0 and min_samples >= 1:
         ops.kth(knn_slot, n, min_samples, min_samples, cs)  # lane w997: the tree's distances where the device has them
@@ -108,6 +111,8 @@ def optics_graph[O: ClusterOps](
         ops.kth(ks, n, min_samples, min_samples, cs)
     else:
         ops.kth(dm, n, n, min_samples, cs)
+    if (knn_slot >= 0 or len(knn_given) > 0) and metric <= METRIC_EUCLIDEAN and max_eps < inf:
+        ops.core_ties(dm, n, min_samples, max_eps, cs)  # a tree hands roots: one equal to max_eps is settled by the squares
     comptime if OPTICS_FAST_DEVICE_ORDER:
         if ops.fast_device():
             # lane cluster2: the device's raw core distances (`cs`), the

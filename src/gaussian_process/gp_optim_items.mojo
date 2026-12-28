@@ -89,9 +89,8 @@ column) the same statements run in the same order.
 """
 
 from std.memory import bitcast
-from std.sys import llvm_intrinsic
-from std.sys.info import is_apple_gpu, is_gpu
-from max.gpu.sync import barrier
+from std.sys.info import is_gpu
+from core.block_barrier import team_barrier
 
 from checks.numerics import (
     ftz,
@@ -169,10 +168,7 @@ comptime GP_OPT_RESTART_TAG: UInt32 = 0x47504F52
 def _osync():
     """A block barrier that also orders DEVICE memory; nothing on the host."""
     comptime if is_gpu():
-        comptime if is_apple_gpu():
-            llvm_intrinsic["llvm.air.wg.barrier", NoneType](Int32(3), Int32(1))
-        else:
-            barrier()
+        team_barrier()
 
 
 @always_inline

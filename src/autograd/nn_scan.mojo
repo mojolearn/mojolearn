@@ -42,6 +42,7 @@
 # flattened; the frontend takes the pieces apart with free views (operations 40 and 33), so the op keeps the
 # session's one-result shape and a capture keeps every piece.
 from std.sys.compile import is_defined
+from core.splitmix64 import splitmix64
 from autograd.program import (
     OpsProgram, program_words, program_from_words, shape_text, same_shape, PROGRAM_IN_FLOAT, PROGRAM_PARAM_WEIGHT,
 )
@@ -273,20 +274,13 @@ def scan_check_binding(
                         + shape_text(y))
 
 
-def _splitmix64(x: UInt64) -> UInt64:
-    var z = x + UInt64(0x9E3779B97F4A7C15)
-    z = (z ^ (z >> 30)) * UInt64(0xBF58476D1CE4E5B9)
-    z = (z ^ (z >> 27)) * UInt64(0x94D049BB133111EB)
-    return z ^ (z >> 31)
-
-
 def scan_dropout_seed(seed: UInt64, key: Int, node: Int, t: Int) -> UInt64:
     """The 64-bit dropout seed of cell node `node` at time index `t` of a scan with RNG key `key`, from the
     node's captured seed: four splitmix64 rounds, one word each, so it does not depend on the sequence length."""
-    var h = _splitmix64(seed)
-    h = _splitmix64(h ^ UInt64(key))
-    h = _splitmix64(h ^ UInt64(node))
-    return _splitmix64(h ^ UInt64(t))
+    var h = splitmix64(seed)
+    h = splitmix64(h ^ UInt64(key))
+    h = splitmix64(h ^ UInt64(node))
+    return splitmix64(h ^ UInt64(t))
 
 
 def scan_key_of(ints: List[Int]) -> Int:

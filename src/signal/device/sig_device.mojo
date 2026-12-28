@@ -1221,9 +1221,7 @@ comptime _F32P = MutPointer[Float32, MutAnyOrigin]
 comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 def sig_det_run_kernel(x: _F32P, part: _F32P, tables: _I32P, cs: _F32P, pieces: Int32, total_runs: Int32,

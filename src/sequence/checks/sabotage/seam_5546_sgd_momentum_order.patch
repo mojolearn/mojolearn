@@ -1,0 +1,12 @@
+diff --git a/sequence/opt_torch_body.mojo b/sequence/opt_torch_body.mojo
+--- a/sequence/opt_torch_body.mojo
++++ b/sequence/opt_torch_body.mojo
+@@ -52,7 +52,7 @@
+         if not buf_initialized:
+             b = g
+         else:
+-            b = _fused[FAST](c_damp, g, ftz(identical_mul(momentum, b)))  # a PRODUCT, then FUSED
++            b = _fused[FAST](momentum, b, ftz(identical_mul(c_damp, g)))  # SABOTAGE seam 5546: the OTHER product rounded
+         if nesterov:
+             g = _fused[FAST](momentum, b, g)  # 7.3c, FUSED
+         else:

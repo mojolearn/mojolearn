@@ -1,0 +1,12 @@
+diff --git a/neighbors/impl/ball_cover/common.mojo b/neighbors/impl/ball_cover/common.mojo
+--- a/neighbors/impl/ball_cover/common.mojo
++++ b/neighbors/impl/ball_cover/common.mojo
+@@ -466,7 +466,7 @@ def rbc_landmark_in_reach(
+     """May the ball of a landmark at comparison-space distance `lane_cmp`
+     hold a row within `eps`? `d(q, l) <= eps + radius(l)`, widened."""
+     var reach = eps + radius
+-    reach = reach + (reach * rel + floor)
++    reach = reach + Float32(0.0) * (rel + floor)  # SABOTAGE w1032-ball-cover-landmark-no-slack
+     if metric == DIST_L2_SQRT_UNEXPANDED:
+         return lane_cmp <= reach * reach
+     # an Lp power that overflowed says nothing of the distance

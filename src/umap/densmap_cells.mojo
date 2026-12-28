@@ -74,7 +74,8 @@ from checks.numerics import (
     identical_pow, identical_sqrt,
 )
 from neighbors.impl.distance.detail.distance_cells import l2_sq_fold  # the one squared euclidean fold
-from umap.layout_cells import umap_clip, umap_philox4x32_10
+from core.philox4x32 import philox4x32_10
+from umap.layout_cells import umap_clip
 
 comptime DM_F32P = MutPointer[Float32, MutAnyOrigin]
 comptime DM_U32P = MutPointer[UInt32, MutAnyOrigin]
@@ -435,7 +436,7 @@ def dm_epoch_vertex(source: DM_F32P, offsets: DM_U32P, tails: DM_U32P, scaled: D
         for j in range(rate):
             var lane = j & 3
             if lane == 0:
-                draw = umap_philox4x32_10(
+                draw = philox4x32_10(
                     SIMD[DType.uint32, 4](UInt32(e & 0xFFFFFFFF), UInt32((e >> 32) & 0xFFFFFFFF), epoch_u,
                                           UInt32(j >> 2)),
                     key,

@@ -1,6 +1,6 @@
 --- a/core/function_call.mojo
 +++ b/core/function_call.mojo
-@@ -4042,7 +4042,8 @@
+@@ -4046,7 +4046,8 @@
              # before `function_aux_counts`: neither it nor `function_dims_from_params` reads this int or `held`.)
              if ((plan.late & FUNCTION_LATE_ANSWERS) != 0 and len(array_keys) > 0
                      and array_keys[len(array_keys) - 1] == FUNCTION_KEEPS_THERE):

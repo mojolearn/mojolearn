@@ -24,6 +24,7 @@ from arima.host.arima_oracle import (
     arima_host_refuse_unrestated,
 )
 from arima.impl.tsa.arima_common import ARIMAOrder, validate_order
+from arima.impl.tsa.arima_common import refuse_batch_shape as _refuse_shape
 
 
 def _order(
@@ -34,18 +35,6 @@ def _order(
     var order = ARIMAOrder(p, d, q, P, D, Q, s, k, n_exog)
     validate_order(order)
     return ArimaHostOrder(p, d, q, P, D, Q, s, k, n_exog)
-
-
-def _refuse_shape(batch_size: Int, n_obs: Int, who: String) raises:
-    """`arima/estimator.mojo::_refuse_shape` (`:165-175`), its words."""
-    if batch_size < 1:
-        raise Error(
-            who + ": batch_size must be >= 1 (batch_size=" + String(batch_size) + ")"
-        )
-    if n_obs < 2:
-        raise Error(
-            who + ": n_obs must be at least 2 (n_obs=" + String(n_obs) + ")"
-        )
 
 
 def _forecast_into(

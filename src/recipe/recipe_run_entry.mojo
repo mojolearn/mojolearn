@@ -61,6 +61,7 @@ from std.sys.info import CompilationTarget
 from std.memory import unsafe_memcpy, bitcast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.lent_text import lent_text as _text_at, text_before as _before
 from core.native_string import unsafe_string_from_utf8_cstr, library_last_error
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_SCORE,
@@ -145,16 +146,6 @@ comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
 
 # ---------------------------------------------------------------- small words
-
-
-def _text_at(address: Int, length: Int) -> String:
-    var bytes = List[UInt8](length=length + 1, fill=0)
-    var src = _U8P(unsafe_from_address=address)
-    for i in range(length):  # small-loop(one argument's bytes, once per call)
-        bytes[i] = src[unsafe_offset=i]
-    var text = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
-    _ = bytes
-    return text^
 
 
 def _refused(text: String) -> Error:
@@ -580,15 +571,6 @@ def _sorted_members(doc: JsonDoc, node: Int) -> List[Int]:
             order[k - 1] = held
             k -= 1
     return order^
-
-
-def _before(a: String, b: String) -> Bool:
-    var x = a.as_bytes()
-    var y = b.as_bytes()
-    for i in range(min(len(x), len(y))):  # small-loop(two names' bytes)
-        if x[i] != y[i]:
-            return x[i] < y[i]
-    return len(x) < len(y)
 
 
 def _number_token(token: String) -> String:

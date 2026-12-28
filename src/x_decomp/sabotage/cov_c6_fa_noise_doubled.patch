@@ -1,0 +1,12 @@
+diff --git a/x_decomp/fa_owner.mojo b/x_decomp/fa_owner.mojo
+--- a/x_decomp/fa_owner.mojo
++++ b/x_decomp/fa_owner.mojo
+@@ -369,7 +369,7 @@
+ def _cov[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], w: Int, psi: Int) raises -> Int:
+     """`FactorAnalysis._cov`: W^T W with the noise variances on its diagonal."""
+     var gram = kit.mm(w, w, ta=True)
+-    return kit_diag_add(kit, gram, psi)
++    return kit_diag_add(kit, kit_diag_add(kit, gram, psi), psi)  # SABOTAGE (cov-c6-fa-noise-doubled): added twice
+
+
+ def pca_factor_query_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](

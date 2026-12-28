@@ -30,9 +30,7 @@ from x_decomp.graph_device import _xscan
 from x_decomp.resident import _ptr, pool_alloc, pool_free
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 @always_inline

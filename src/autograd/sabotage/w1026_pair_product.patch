@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rule_kit.mojo b/autograd/function_rule_kit.mojo
+--- a/autograd/function_rule_kit.mojo
++++ b/autograd/function_rule_kit.mojo
+@@ -465,3 +465,3 @@
+         var ir = self.matmul(ai, br)
+-        var re = self.sub(rr, ii)
++        var re = self.add(rr, ii)  # SABOTAGE w1026-pair-product (lane w1026): the product of the imaginary parts added, not taken off
+         var im = self.add(ri, ir)

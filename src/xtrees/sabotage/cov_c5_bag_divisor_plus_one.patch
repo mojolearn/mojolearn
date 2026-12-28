@@ -1,0 +1,9 @@
+--- a/xtrees/trees_meta_vote_run.mojo
++++ b/xtrees/trees_meta_vote_run.mojo
+@@ -500,5 +500,5 @@
+         else:
+             _ = xt_accumulate(glue, acc, block, n, 1.0)
+     _ = keep^  # the native blocks are read through the sums above
+-    _ = xt_scale(glue, acc, n * (k if classifier else 1), Float64(len(members)))
++    _ = xt_scale(glue, acc, n * (k if classifier else 1), Float64(len(members) + 1))  # SABOTAGE cov-c5-bag-divisor-plus-one: a bag's sums over one member more than it has (both columns)
+     return VOTE_ALL_ANSWERED

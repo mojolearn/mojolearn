@@ -81,14 +81,30 @@ def pair_key_unit(t: Int, f: FP, q: IP):
     """q = [A, B, OUT, k, mode]; one row per t. mode 0: A*k + B when both
     codes are in [0, k), else -1 (a confusion cell); mode 1: A when A == B
     and A is in [0, k), else -1 (a true positive's label); mode 2: 0 (every
-    row in one group)."""
+    row in one group).
+    MULTILABEL CELLS, A (and B) row-major matrices of int codes: mode 3, one
+    t per cell of n rows x k chosen columns, q[5] = the matrix's width, B the
+    k chosen columns: the chosen column's place c when the row holds it (A's
+    code is 1), else -1; mode 4, one t per row of k columns: 0 when A's and
+    B's rows are equal, else -1 (a row with every label right)."""
     var A = p(q, 0)
     var B = p(q, 1)
     var OUT = p(q, 2)
     var k = p(q, 3)
     var mode = p(q, 4)
-    if mode == 2:
-        sti(f, OUT + t, 0)
+    if mode >= 2:
+        if mode == 2:
+            sti(f, OUT + t, 0)
+        elif mode == 3:
+            var r = t // k
+            var c = t - r * k
+            sti(f, OUT + t, c if ldi(f, A + r * p(q, 5) + ldi(f, B + c)) == 1 else -1)
+        else:
+            var wrong = 0
+            for c in range(k):
+                if ldi(f, A + t * k + c) != ldi(f, B + t * k + c):
+                    wrong = -1
+            sti(f, OUT + t, wrong)
         return
     var a = ldi(f, A + t)
     var b = ldi(f, B + t)

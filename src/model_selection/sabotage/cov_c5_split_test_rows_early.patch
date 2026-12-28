@@ -1,0 +1,10 @@
+--- a/model_selection/msel_fn_entry.mojo
++++ b/model_selection/msel_fn_entry.mojo
+@@ -493,6 +493,6 @@
+             raise Error("ValueError: Stratified train/test split is not implemented for shuffle=False")
+         train_rows = _range_rows(0, n_train)
+-        test_rows = _range_rows(n_train, n_train + n_test)
++        test_rows = _range_rows(n_train - 1, n_train + n_test - 1)  # SABOTAGE cov-c5-split-test-rows-early: the unshuffled test rows begin one row early (host code, both columns)
+     else:
+         var spec = MselSplitSpec()
+         spec.kind = MSEL_SPEC_STRATIFIED_SHUFFLE if a[unsafe_offset=2] != 0 else MSEL_SPEC_SHUFFLE

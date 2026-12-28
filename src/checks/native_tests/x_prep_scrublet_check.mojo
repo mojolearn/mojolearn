@@ -15,7 +15,7 @@ x_prep/host/scrublet_host.mojo, the same bodies the device kernels run one threa
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.epoch_schedule import splitmix64
+from checks.fixture_rng import splitmix64_next
 from x_decomp.decomp_entry_table_pca import (
     PCA_OP_FIT_OWNED, PCA_OP_FIT_DEVICE_X, PCA_OPERATION_COUNT, pca_ops_check_spans, pca_device_x_check_spans,
 )
@@ -45,7 +45,7 @@ def test_draws_are_the_serial_stream() raises:
     var seed = UInt64(7)
     var s = seed
     for k in range(64):  # small-loop: 64 words of the stream
-        var serial = Int(splitmix64(s) % UInt64(13))
+        var serial = Int(splitmix64_next(s) % UInt64(13))
         require(db_draw(seed, k, 13) == serial, "draw " + String(k) + " differs from the serial stream")
 
 

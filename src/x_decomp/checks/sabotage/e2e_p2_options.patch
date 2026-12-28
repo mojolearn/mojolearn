@@ -199,10 +199,9 @@ diff --git a/x_decomp/pca_mle.mojo b/x_decomp/pca_mle.mojo
 index 8a0a5aa57f..4414eedcd9 100644
 --- a/x_decomp/pca_mle.mojo
 +++ b/x_decomp/pca_mle.mojo
-@@ -37,6 +37,7 @@ TINY (the float32 smallest normal) keeps the floor the Python form had on
+@@ -38,5 +38,6 @@ TINY (the float32 smallest normal) keeps the floor the Python form had on
  its logs; v is floored at 1e-15 as scikit-learn does."""
  from max.gpu import block_dim, block_idx, thread_idx
- from std.memory import bitcast
 +from std.sys import is_defined
  
  from core.soft_f64 import (

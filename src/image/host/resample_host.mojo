@@ -17,6 +17,10 @@ from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
+from image.pass_words import (
+    img_any_order as _any_order, img_orders as _orders, img_pass_plan as _pass_plan, img_pass_words as _pass_count,
+    img_top_order as _top_order,
+)
 from image.resample_body import (
     ImgF32Ptr, ImgI32Ptr, IMG_MAX_RANK, IMG_RULE_GRID, IMG_RULE_COORDS, IMG_MODE_NEAREST, IMG_PIL_NEAREST,
     IW_RANK, IW_IN, IW_OUT, IW_CDIM, IW_PIL, IW_ORD, IW_ACT, IW_LEN,
@@ -207,13 +211,6 @@ def _stage_host[MOVED: Bool = False](mut src: List[Float32], stage: ImgStage, co
     _ = len(pf)
 
 
-def _orders(p: List[Int], at: Int, rank: Int) -> List[Int]:
-    var o = List[Int](length=IMG_MAX_RANK, fill=-1)
-    for a in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
-        o[a] = p[at + a]
-    return o^
-
-
 def _copy_in(addr: Int, n: Int) -> List[Float32]:
     """The caller's input words, copied once (the prefilter and the passes work in place on this call's copy)."""
     var l = List[Float32](unsafe_uninit_length=max(n, 1))
@@ -337,22 +334,6 @@ def image_spline_filter_host(a: List[Int], p: List[Int], f: List[Float64]) raise
         if (st.pre_mask >> ax) & 1 == 1:
             _prefilter_host(a[1], _addr_i(pi), ax, p[SW_ORDER], p[SW_MODE], n // in_d[ax], in_d[ax])
     _ = len(pi)
-
-
-def _pass_plan(rank: Int, in_d: List[Int], out_d: List[Int]) -> List[Int32]:
-    var pi = List[Int32](length=IW_LEN, fill=Int32(1))
-    pi[IW_RANK] = Int32(rank)
-    for ax in range(IMG_MAX_RANK):  # small-loop(IMG_MAX_RANK words)
-        pi[IW_IN + ax] = Int32(in_d[ax])
-        pi[IW_OUT + ax] = Int32(out_d[ax])
-    return pi^
-
-
-def _pass_count(axis: Int, rank: Int, in_d: List[Int], out_d: List[Int]) -> Int:
-    var n = 1
-    for b in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
-        n *= out_d[b] if b >= axis else in_d[b]
-    return n
 
 
 def _pass_max(rank: Int, in_d: List[Int], out_d: List[Int]) -> Int:
@@ -509,13 +490,6 @@ def image_area_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     _ = len(buf0)
 
 
-def _any_order(o: List[Int], rank: Int, want: Int) -> Bool:
-    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
-        if o[ax] == want:
-            return True
-    return False
-
-
 def _label_ok_host(src: Int, n: Int) -> Bool:
     """Whether every one of the `n` label words is a finite integer below 2^24 (img_label_scan_kernel's flag):
     one flag per task, folded."""
@@ -597,14 +571,6 @@ def _label_spline_host(src: Int, rank: Int, in_d: List[Int], out_d: List[Int], o
     _ = len(y)
     _ = len(stack)
     _ = len(pi)
-
-
-def _top_order(o: List[Int], rank: Int) -> Int:
-    var t = -1
-    for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
-        if o[ax] > t:
-            t = o[ax]
-    return t
 
 
 def image_labels_host(a: List[Int], p: List[Int], f: List[Float64]) raises:

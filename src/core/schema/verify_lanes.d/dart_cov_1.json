@@ -1,0 +1,20 @@
+{"source": "lane w1018 (2026-12-28), coverage group c5: the DART models' methods no test judged by a stated number. Worked by hand from one round (identity.judged.dart-regressor and identity.judged.dart-classifier state the rule: the start, one tree on the gradients with the leaves -sum(g) / sum(h), no earlier tree to drop, half of each leaf added); no reference was run and none is this library's output. THE TWO AND FOUR: x = 0 twice with class 0 and x = 1 four times with class 1: the start is log(4/6 : 2/6) = log 2, so p = 2/3 and h = 2/9 on every row; the leaves are -(4/3) / (4/9) = -3 at 0 and (4/3) / (8/9) = 3/2 at 1, and the raw scores log 2 - 3/2 = -0.806852819 and log 2 + 3/4 = 1.443147181. The fault arm: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1018`.",
+ "lanes": [
+  {"lane": "identity.cov.dart.dart-classifier.predict-proba", "old_case": "lane w1018: DARTClassifier of one round", "profile": "identity",
+   "note": "By hand, THE TWO AND FOUR: class 1 has 1 / (1 + exp(3/2) / 2) = 0.308561546 at 0 and 1 / (1 + exp(-3/4) / 2) = 0.808941537 at 1. Fault arm cov-c5-dart-newton-den-plus-one: the leaves -12/13 and 12/17: WRONG.",
+   "expect": {"values": [0.691438454, 0.308561546, 0.191058463, 0.808941537], "atol": 1e-6},
+   "estimator": "DARTClassifier", "construct": {"n_estimators": 1, "learning_rate": 0.5, "min_child_samples": 1, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 1], "data": [0, 0, 1, 1, 1, 1]}, {"key": "y", "dtype": "I64", "shape": [6], "data": [0, 0, 1, 1, 1, 1]}]},
+             {"method": "predict_proba", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 1]}]},
+             {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 1]}]},
+             {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0, 1]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [1, 1]}]}],
+   "digests": [
+    {"lane": "identity.cov.dart.dart-classifier.predict", "digest_call": 2, "old_case": "lane w1018: DARTClassifier of one round", "note": "By hand, THE TWO AND FOUR: the raw score is log 2 - 3/2 < 0 at 0 and log 2 + 3/4 > 0 at 1: the classes 0 and 1. Fault arm cov-c5-dart-newton-den-plus-one: log 2 - 6/13 = 0.23 at 0, class 1: WRONG.", "expect": {"values": [0, 1], "atol": 0}},
+    {"lane": "identity.cov.dart.dart-classifier.score", "digest_call": 3, "old_case": "lane w1018: DARTClassifier of one round", "note": "By hand, THE TWO AND FOUR: the classes 0 and 1 against 1 and 1: 1/2. Fault arm cov-c5-dart-newton-den-plus-one: class 1 twice, 1: WRONG.", "expect": {"values": [0.5], "atol": 0}}]},
+  {"lane": "identity.cov.dart.dart-regressor.score", "old_case": "lane w1018: DARTRegressor of one round", "profile": "identity",
+   "note": "By hand (identity.judged.dart-regressor): x = 0, 0, 1, 1 and y = 0, 1, 10, 11 start at 5.5 and add half of -5 and 5: 3, 3, 8, 8. The residuals -3, -2, 2, 3 have the squares 26 and those about the mean are 30.25 + 20.25 + 20.25 + 30.25 = 101: R^2 = 75/101. Fault arm cov-c5-dart-newton-den-plus-one (23/6 for 3): WRONG.",
+   "expect": {"values": [0.7425742574257426], "atol": 1e-12},
+   "estimator": "DARTRegressor", "construct": {"n_estimators": 1, "learning_rate": 0.5, "min_child_samples": 1, "random_state": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0, 1, 10, 11]}]},
+             {"method": "score", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0, 1, 10, 11]}]}]}
+ ]}

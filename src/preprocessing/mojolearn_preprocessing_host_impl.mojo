@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """Typed host scaler checks and bodies moved word for word from bindings/_mojolearn_preprocessing_host.mojo."""
-from std.math import isfinite
 from core.host_finite_scan import host_all_finite_list
 from core.hostptr import copy_f32, f32_ptr, read_f32
 from preprocessing.host.scaler_oracle import (
@@ -23,27 +22,14 @@ def load(addr: Int, n: Int) raises -> List[Float32]:
     return read_f32(addr, max(0, n))
 
 
-# `preprocessing/estimator.mojo`'s validation, verbatim.
+from preprocessing.scaler_rules import validate_dimensions, validate_standard  # both columns' refusals
 
-
-def validate_dimensions(n: Int, d: Int, lower: Float32, upper: Float32) raises:
-    if n <= 0 or d <= 0 or d > 2147483647 or n > 2147483647 // d:
-        raise Error("MinMaxScaler: positive dimensions with n*d<=Int32.max required")
-    if not isfinite(lower) or not isfinite(upper) or lower >= upper:
-        raise Error("MinMaxScaler: finite increasing Float32 feature range required")
 
 
 def finite_values(values: List[Float32]) raises:
     # parallel: the one host finite scan (was a serial isfinite loop)
     if not host_all_finite_list(values):
         raise Error("MinMaxScaler: nonfinite input or Float32 arithmetic overflow")
-
-
-def validate_standard(n: Int, d: Int, with_mean: Int, with_std: Int) raises:
-    if n <= 0 or d <= 0 or d > 2147483647 or n > 2147483647 // d:
-        raise Error("StandardScaler: positive dimensions with n*d<=Int32.max required")
-    if with_mean < 0 or with_mean > 1 or with_std < 0 or with_std > 1:
-        raise Error("StandardScaler: flags must be 0 or 1")
 
 
 def standard_finite(values: List[Float32]) raises:

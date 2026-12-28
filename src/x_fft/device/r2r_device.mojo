@@ -25,9 +25,7 @@ from x_fft.r2r_body import (
 from x_fft.r2r_plan import HankelProgram, R2rLines, R2rProgram
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 @always_inline

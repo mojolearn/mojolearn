@@ -6,7 +6,7 @@ from metrics.checks.device_io import upload_f32,download_f32
 from glm.checks.logistic_check import _fixture
 from glm.impl.qn.glm_base import GLMDims,GLMWithData
 from glm.impl.linear_model.qn import QN_LOSS_LOGISTIC
-from glm.impl.qn.qn_util import LBFGSParam,LS_SUCCESS,LS_INVALID_DIR,LS_INVALID_STEP,LS_INVALID_STEP_MIN,LS_INVALID_STEP_MAX,LS_MAX_ITERS_REACHED
+from core.lbfgs_words import LBFGSParam,LS_SUCCESS,LS_INVALID_DIR,LS_INVALID_STEP,LS_INVALID_STEP_MIN,LS_INVALID_STEP_MAX,LS_MAX_ITERS_REACHED  # the settings and codes' one home since lane w1029 (was glm.impl.qn.qn_util)
 from glm.impl.qn.qn_linesearch import ls_backtrack,ls_backtrack_sequential
 from glm.impl.qn.simple_mat.dense import ax,copy_vec
 

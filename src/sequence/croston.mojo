@@ -153,7 +153,7 @@ def _scan_mean(nd: Int, ni: Int, fd: Float32, xd: Float32, fi: Float32, xi: Floa
     """`croston_scan`'s forecast from its state after `last`: nd demands, ni nonzero observations, each smoothing's
     state and previous value."""
     if nd == 0:
-        return last
+        return mul(last, Float32(0.95)) if variant == CROSTON_SBA else last
     var alpha = Float32(0.1)
     var c = sub(Float32(1.0), alpha)
     var ydp = xd if nd == 1 else fma3(alpha, xd, mul(c, fd))
@@ -186,9 +186,10 @@ def croston_compact(y: FP, n: Int, dem: FP, itv: FP) -> Tuple[Int, Int]:
 @always_inline
 def croston_ratio(y: FP, n: Int, dem: FP, nd: Int, itv: FP, ni: Int, variant: Int) -> Float32:
     """The forecast of y's first n observations from their `croston_compact` rows: the smoothed demand over the
-    smoothed interval (times 0.95 for SBA), the last observation without a demand."""
+    smoothed interval, the last observation without a demand; either times 0.95 for SBA (`_croston_sba` scales what
+    `_croston_classic` answers)."""
     if nd == 0:
-        return ld(y, n - 1)
+        return mul(ld(y, n - 1), Float32(0.95)) if variant == CROSTON_SBA else ld(y, n - 1)
     var ad = Float32(0.1)
     var ai = Float32(0.1)
     if variant == CROSTON_OPTIMIZED:

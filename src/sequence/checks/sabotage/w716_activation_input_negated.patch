@@ -1,19 +1,7 @@
 diff --git a/sequence/act_values.mojo b/sequence/act_values.mojo
 --- a/sequence/act_values.mojo
 +++ b/sequence/act_values.mojo
-@@ -33,9 +33,9 @@
-     var z = ld(a.p0, t)
-     var k = a.i0
-     if k == ACT_LOGISTIC:
--        z = ftz(identical_sigmoid(z))
-+        z = ftz(identical_sigmoid(-z))  # SABOTAGE w716-activation-input-negated (lane w716)
-     elif k == ACT_TANH:
--        z = ftz(identical_tanh(z))
-+        z = ftz(identical_tanh(-z))  # SABOTAGE w716-activation-input-negated (lane w716)
-     elif k == ACT_RELU:
-         z = z if z > Float32(0.0) else Float32(0.0)
-     st(a.p0, t, z)
-@@ -65,9 +65,9 @@
+@@ -47,9 +47,9 @@
      """op_act's body on a value: act(z), activation code k (not softmax)."""
      var z = z_in
      if k == ACT_LOGISTIC:

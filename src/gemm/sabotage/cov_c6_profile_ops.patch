@@ -1,0 +1,8 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -663,3 +663,3 @@
+     linalg_fn_text(a, String("dtype"), String("float32"))
+-    var ops: List[String] = ["OP_NN", "OP_NT", "OP_TN"]
++    var ops: List[String] = ["OP_NN", "OP_TN", "OP_NT"]  # SABOTAGE (cov-c6-profile-ops): two products change places
+     linalg_fn_texts(a, String("ops"), ops)

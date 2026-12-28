@@ -31,9 +31,7 @@ comptime ASTRO_TPB = 64
 # (ASTRO_CTX_SLOT: this binding's ONE process-lifetime DeviceContext, the session's queue: core/session_queue.mojo)
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 def astro_kernel[WHICH: Int](p0: FPtr, p1: FPtr, p2: FPtr, p3: FPtr, p4: FPtr, p5: FPtr, p6: FPtr, p7: FPtr,

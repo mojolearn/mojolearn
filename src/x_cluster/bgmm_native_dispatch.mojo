@@ -13,8 +13,7 @@ from x_cluster.entries import ENTRY_BGMM, ENTRY_BGMM_SCORE
 from x_cluster.out import ClusterOut
 
 
-def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
+from core.request_words import request_int as _word  # the one reading of a request's words
 
 
 def bgmm_native_dispatch[K: KMeansVariantsBackend](operation: Int,

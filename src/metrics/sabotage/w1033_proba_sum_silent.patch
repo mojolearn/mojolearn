@@ -1,0 +1,12 @@
+diff --git a/metrics/metrics_exp_rank_run.mojo b/metrics/metrics_exp_rank_run.mojo
+--- a/metrics/metrics_exp_rank_run.mojo
++++ b/metrics/metrics_exp_rank_run.mojo
+@@ -99,7 +99,7 @@
+     """A row of the probabilities does not sum to one (within sqrt(float32 eps)): scikit-learn warns of it and goes on
+     (metrics/_classification.py `_validate_multiclass_probabilistic_prediction`), and so does each caller, on its own
+     channel. Never of a one-column form, whose rows are made (1 - p, p)."""
+-    return arena.i32(flags + 2) != 0
++    return arena.i32(flags + 2) < 0  # SABOTAGE w1033-proba-sum-silent: never
+
+
+ def dcg_table(mut plan: MetricProgramPlan, c: Int, b: Float64) raises -> Int:

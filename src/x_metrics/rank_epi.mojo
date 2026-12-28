@@ -43,12 +43,17 @@ Lane cpu2-l7-metrics S3b (2026-10-04), the ranking averages:
   binary64 at SC + 2t: FOLD 0 (AUC) s / (2F * T), NaN with FL[t] = 1 when
   c <= 0 or F or T is not positive; FOLD 1 (AP) max(0, s / T), 0 when
   c <= 0 or T == 0, FL[t] = 2 (score 0) when k > 0 (a zero precision
-  denominator: the caller's curve rule). PER >= 0: SUP + 2t = the class
+  denominator: the caller's curve rule), FL[t] = 3 (score 0) for no
+  positive. PER >= 0: SUP + 2t = the class
   support, `sum_at(PER, t, WEIGHTED)` (the per-class sums the program made).
+  FOLD 2 (AUC up to a max_fpr, its binary64 at q[10]) and q[9] = S32 (not
+  0: the scores as Float32 too, the terms of a mean over the rows):
+  `_curve_finish`.
 - 7 AVERAGE (one unit): q = [7, SC, SUP, m, MODE, OUT]. MODE 0 (macro): the
   m binary64 scores at SC summed ascending, / m; MODE 1 (weighted): total =
   the ascending sum of the m binary64 weights at SUP, 0 when it is 0, else
-  (the ascending sum of SC_i * SUP_i) / total. Binary64 at OUT.
+  (the ascending sum of SC_i * SUP_i) / total; MODE 2 as 1, a score of weight
+  0 left out (a class no row holds has no AUC). Binary64 at OUT.
 - 8 OVO_MASK (unit per row): q = [8, C, n, a, b, W]. W[t] = 1 when the Int32
   code C[t] is a or b, else 0 (Float32): the pair's rows as curve weights,
   so the curve drops every other row on the device.
@@ -75,8 +80,9 @@ ascending order):
 """
 from core.soft_f64 import (
     SF64_NAN, SF64_ZERO, SF64_ONE, SF64_INF, SF64_SIGN, sf64_add, sf64_sub, sf64_mul, sf64_div, sf64_log,
-    sf64_neg, sf64_lt, sf64_gt, sf64_from_int, sf64_from_f32, sf64_to_f32, sf64_sqrt,
+    sf64_gt, sf64_from_int, sf64_from_f32, sf64_to_f32, sf64_sqrt,
 )
+from core.metric_tail_math import partial_auc64, share_log_cost64  # one body with the host's finish
 from x_metrics.common import FP, IP, p, st, ldi, sti
 from x_metrics.par import CF_OUT
 from x_metrics.tail import st64, ld64, is0, abs64, cnt_at, sum_at, f32_64
@@ -104,9 +110,6 @@ comptime CF_WORDS = CF_OUT
 comptime ROW_SUM_TOL = UInt64(0x3EE4FE13EC9BF514)
 comptime TINY8 = UInt64(0x3E45798EE2308C3A)
 
-#: 2^-23 (the Float32 epsilon) and 1 - 2^-23, binary64
-comptime EPS32 = UInt64(0x3E80000000000000)
-comptime ONE_M_EPS32 = UInt64(0x3FEFFFFFC0000000)
 comptime HALF64 = UInt64(0x3FE0000000000000)
 
 
@@ -141,15 +144,7 @@ def _d2_log(f: FP, q: IP):
         return
     var den = SF64_ZERO
     for c in range(k):
-        var wc = sum_at(f, per, c, weighted)
-        if is0(wc):
-            continue
-        var r = sf64_div(wc, total)
-        if sf64_lt(r, EPS32):
-            r = EPS32
-        if sf64_gt(r, ONE_M_EPS32):
-            r = ONE_M_EPS32
-        den = sf64_add(den, sf64_mul(wc, sf64_neg(sf64_log(r))))
+        den = sf64_add(den, share_log_cost64(sum_at(f, per, c, weighted), total))
     if is0(den):
         st64(f, out, SF64_NAN)
         return
@@ -216,7 +211,7 @@ def _curve_score(t: Int, f: FP, q: IP):
     var T = f32_64(f, o + 3)
     var k = ldi(f, o + 4)
     var c = ldi(f, o + 9)
-    if p(q, 3) == 0:
+    if p(q, 3) != 1:
         if c <= 0 or not (sf64_gt(F, SF64_ZERO) and sf64_gt(T, SF64_ZERO)):
             st64(f, sc, SF64_NAN)
             sti(f, fl, 1)
@@ -227,6 +222,7 @@ def _curve_score(t: Int, f: FP, q: IP):
     sti(f, fl, 0)
     if c <= 0 or is0(T):
         st64(f, sc, SF64_ZERO)
+        sti(f, fl, 3)
         return
     if k > 0:
         st64(f, sc, SF64_ZERO)
@@ -236,11 +232,28 @@ def _curve_score(t: Int, f: FP, q: IP):
     st64(f, sc, v if sf64_gt(v, SF64_ZERO) else SF64_ZERO)
 
 
+def _curve_finish(t: Int, f: FP, q: IP):
+    """What a multilabel request asks of problem t's score after `_curve_score`: the partial AUC (FOLD 2, max_fpr's
+    binary64 at q[10]; a curve that ends at or below it keeps the whole area), and the score as a Float32 at q[9] + t
+    (0: not asked), 0 for a problem of one class, which the caller counts by its flag."""
+    if t >= p(q, 2):
+        return
+    var o = p(q, 1) + CF_WORDS * t
+    var sc = p(q, 4) + 2 * t
+    var undefined = ldi(f, p(q, 5) + t) == 1
+    if p(q, 3) == 2 and not undefined and ldi(f, o + 4) < ldi(f, o + 9):
+        st64(f, sc, partial_auc64(ld64(f, sc), f32_64(f, o + 2), f32_64(f, o + 3), f32_64(f, o + 5), f32_64(f, o + 6),
+                                  f32_64(f, o + 7), f32_64(f, o + 8), ld64(f, p(q, 10))))
+    if p(q, 9) != 0:
+        st(f, p(q, 9) + t, Float32(0) if undefined else sf64_to_f32(ld64(f, sc)))
+
+
 def _average(f: FP, q: IP):
     var SC = p(q, 1)
     var SUP = p(q, 2)
     var m = p(q, 3)
     var out = p(q, 5)
+    var skip = p(q, 4) == 2
     if p(q, 4) == 0:
         var s = SF64_ZERO
         for i in range(m):
@@ -255,6 +268,8 @@ def _average(f: FP, q: IP):
         return
     var num = SF64_ZERO
     for i in range(m):
+        if skip and is0(ld64(f, SUP + 2 * i)):
+            continue
         num = sf64_add(num, sf64_mul(ld64(f, SC + 2 * i), ld64(f, SUP + 2 * i)))
     st64(f, out, sf64_div(num, total))
 
@@ -317,6 +332,8 @@ def rank_epi_unit(t: Int, f: FP, q: IP):
         _row_sum(t, f, q)
     elif kind == RANK_CURVE_SCORE:
         _curve_score(t, f, q)
+        if p(q, 3) == 2 or p(q, 9) != 0:
+            _curve_finish(t, f, q)
     elif kind == RANK_AVERAGE:
         if t != 0:
             return

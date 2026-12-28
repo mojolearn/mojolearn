@@ -97,9 +97,7 @@ def _points(ctx: DeviceContext, address: Int, n: Int, d: Int, lent: Bool) raises
     return rows^
 
 
-@always_inline
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _tid
 
 
 def _grid(count: Int) -> Int:

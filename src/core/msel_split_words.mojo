@@ -15,6 +15,7 @@ Same statements in the same form: no bit moves. Types and small pure helpers onl
 store stay in model_selection/, and so does the counter RNG's draw as a program stage (lane w715: `msel_permute_stage`,
 model_selection/msel_split_run.mojo; as a method here it made every unit that holds a state's record compile the
 metric program plan)."""
+from core.splitmix64 import splitmix64_finalizer
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorCall
 
@@ -24,12 +25,11 @@ from core.native_descriptor_abi import NativeDescriptorCall
 comptime MSEL_SPLIT_GOLDEN: UInt64 = 0x9E3779B97F4A7C15
 
 
-def msel_split_mix64(var x: UInt64) -> UInt64:
-    """splitmix64's finalizer (`_expansion_metrics._mix64`), in wrapping
-    64-bit arithmetic."""
-    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9
-    x = (x ^ (x >> 27)) * 0x94D049BB133111EB
-    return x ^ (x >> 31)
+@always_inline
+def msel_split_mix64(x: UInt64) -> UInt64:
+    """splitmix64's finalizer, the one body (checks/fixture_rng.mojo), under the name the splitters'
+    plans import."""
+    return splitmix64_finalizer(x)
 
 
 def msel_split_signed32(v: UInt64) -> Int:

@@ -16,9 +16,9 @@ preprocessing/_label.py line 325, metrics/_regression.py line 128), worked by ha
    inhomogeneous part.".
 1. the same with 3 classes per output (multiclass-multioutput): "Found array with dim 3, while dim <= 2 is
    required."; top_k_accuracy: "y should be a 1d array, got an array of shape (3, 2) instead.".
-2. outputs [0, 1] and [0, 1] (multilabel-indicator classes), y_true [[0, 1], [1, 0], [1, 1]] (multilabel):
-   roc_auc and neg_log_loss the doors' NOT IMPLEMENTED words; average_precision with a pos_label other than 1
-   (`wmode` 1): "Parameter pos_label is fixed to 1 for multilabel-indicator y_true. ...".
+2. outputs [0, 1] and [0, 1] (multilabel-indicator classes), y_true [[0, 1], [1, 0], [1, 1]] (multilabel), every
+   probability 1/2: roc_auc 1/2 (every pair of either label ties); neg_log_loss -(4/3) ln 2 (the rows hold 1, 1 and 2
+   labels); average_precision with a pos_label other than 1 (`wmode` 1): "Parameter pos_label is fixed to 1 for multilabel-indicator y_true. ...".
 3. outputs [5] and [5] (one class each: 'binary' classes): roc_auc "AttributeError: 'list' object has no
    attribute 'shape'"; average_precision (pos_label 1: `pos_given`) "... no attribute 'tolist'".
 4. outputs [0, 1, 2] and [0, 1, 2], the fold holding [0, 1] in each (`mheld_at`, fold 0): multilabel classes;
@@ -62,11 +62,6 @@ def _route() -> MetricRoute:
 
 def _near(got: Float64, want: Float64, what: String) raises:
     require(abs(got - want) <= 1e-6 * max(abs(want), 1.0), what + ": " + String(got) + " expected " + String(want))
-
-
-def _not_implemented(caller: String) -> String:
-    return ("NotImplementedError: mojolearn " + caller + ": y_true is 2-D; multilabel-indicator targets are not "
-            + "implemented; pass binary or multiclass 1-D labels")
 
 
 def _number_sels(values: List[Float32]) -> List[Int32]:
@@ -141,12 +136,16 @@ def check_multilabel() raises:
     var counts: List[Int] = [2, 2]
     var truth: List[Int32] = [0, 1, 1, 0, 1, 1]
     var proba = List[Float32](length=12, fill=0.5)
-    var roc = _words(_multi_row("roc_auc", sels, _label_opts(4), counts), Int(truth.unsafe_ptr()),
-                     Int(proba.unsafe_ptr()), 3, 0, 4)
-    require(roc == _not_implemented("roc_auc_score"), "multilabel roc: " + roc)
-    var ll = _words(_multi_row("neg_log_loss", sels, _label_opts(4), counts), Int(truth.unsafe_ptr()),
-                    Int(proba.unsafe_ptr()), 3, 0, 4)
-    require(ll == _not_implemented("log_loss"), "multilabel log_loss: " + ll)
+    var notes = List[Float64]()
+    var roc = msel_scorer_value(_route(), entry_ref_unresolved(), List[String](),
+                                _multi_row("roc_auc", sels, _label_opts(4), counts), Int(truth.unsafe_ptr()),
+                                Int(proba.unsafe_ptr()), 3, 0, 4, -1, notes)
+    require(roc == 0.5, "multilabel roc: " + String(roc))
+    var ll = msel_scorer_value(_route(), entry_ref_unresolved(), List[String](),
+                               _multi_row("neg_log_loss", sels, _label_opts(4), counts), Int(truth.unsafe_ptr()),
+                               Int(proba.unsafe_ptr()), 3, 0, 4, -1, notes)
+    require(abs(ll + 0.9241962407465937) < 1e-6, "multilabel log_loss: " + String(ll))
+    require(len(notes) == 0, "both labels at 1/2 sum to one, and each has both classes: no warning")
     var ap_opts = _label_opts(4)
     ap_opts.pos_given = True
     ap_opts.wmode = 1

@@ -13,8 +13,8 @@ by hand from the same inputs:
    "ValueError: continuous-multioutput is not supported".
 1. y [[0, 1], [2, 0], [1, 2]] (integral: multiclass-multioutput), p continuous: "ValueError: Classification
    metrics can't handle a mix of multiclass-multioutput and continuous-multioutput targets".
-2. y = p = [[0, 1], [1, 0], [1, 1]] (multilabel-indicator): accuracy raises the label doors' NOT IMPLEMENTED words;
-   matthews_corrcoef raises "ValueError: multilabel-indicator is not supported".
+2. y = [[0, 1], [1, 0], [1, 1]] (multilabel-indicator): accuracy of p = [[0, 1], [1, 1], [1, 1]] is 2/3 (a row is right
+   when both its labels are); matthews_corrcoef of p = y raises "ValueError: multilabel-indicator is not supported".
 3. adjusted_rand_score on a 3-row, 2-output side: "ValueError: labels_true must be 1D: shape is (3, 2)".
 4. r2 on a multi-output classifier (output labels [10, 20] and [1, 2, 3]): truth codes [[0, 0], [1, 2]] (values
    [[10, 1], [20, 3]]), predicted [[1, 0], [1, 1]] (values [[20, 1], [20, 2]]): output 0 r2 = 1 - 100 / 50 = -1,
@@ -45,8 +45,6 @@ from core.entry_table import entry_ref_unresolved
 from x_metrics.descriptor_host import metrics_program_host_v1
 
 comptime CASES = 8
-comptime _MULTILABEL_WORDS = ("NotImplementedError: mojolearn accuracy_score: y_true is 2-D; multilabel-indicator "
-                              + "targets are not implemented; pass binary or multiclass 1-D labels")
 
 
 def _route() -> MetricRoute:
@@ -98,9 +96,13 @@ def check_mix() raises:
 def check_multilabel() raises:
     var none = List[Int32]()
     var y: List[Float32] = [0.0, 1.0, 1.0, 0.0, 1.0, 1.0]
-    var acc = _words(_row("accuracy", 2, none, MselScorerOptions()), List[String](), Int(y.unsafe_ptr()),
-                     Int(y.unsafe_ptr()), 3, 2)
-    require(acc == _MULTILABEL_WORDS, "multilabel accuracy: " + acc)
+    var p: List[Float32] = [0.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    var notes = List[Float64]()
+    var acc = msel_scorer_value(_route(), entry_ref_unresolved(), List[String](),
+                                _row("accuracy", 2, none, MselScorerOptions()), Int(y.unsafe_ptr()), Int(p.unsafe_ptr()), 3, 0,
+                                2, -1, notes)
+    _near(acc, 2.0 / 3.0, "multilabel accuracy")
+    _ = len(p)  # read through its address by the scorer
     var mcc = _words(_row("matthews_corrcoef", 2, none, MselScorerOptions()), List[String](), Int(y.unsafe_ptr()),
                      Int(y.unsafe_ptr()), 3, 2)
     require(mcc == "ValueError: multilabel-indicator is not supported", "multilabel matthews: " + mcc)

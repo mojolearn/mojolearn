@@ -94,14 +94,7 @@ comptime _Slot = MutPointer[CxMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _not_fitted(estimator: String) raises:
-    raise Error("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
-        + "arguments before using this estimator.")
-
-
-def _dense(m: MemberMatrix, what: String, estimator: String) raises:
-    if not m.dense_host(MEMBER_F32):
-        raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
+from core.member_refusals import member_dense_f32 as _dense, member_not_fitted as _not_fitted
 
 
 def _finite(m: MemberMatrix, what: String, estimator: String) raises:

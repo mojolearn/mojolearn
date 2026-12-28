@@ -169,8 +169,10 @@ def km_base_entrance(nc: Int, tots: WP64, base_seg: IP64, entrance: WP64):
     entrance[unsafe_offset=Int(base_seg[unsafe_offset=0])] = total
 
 
+@always_inline
 def km_risk_offsets(nc: Int, tots: WP64, offs: WP64):
-    """Each chunk's entered and left offsets (chunk order)."""
+    """Each chunk's entered and left offsets (chunk order). Inlined: Aalen-Johansen's kernel and host pass, which read
+    this body since lane w1029, had their own copy inlined (audit w1029a)."""
     var e_off = W_ZERO
     var l_off = W_ZERO
     for c in range(nc):  # the scan chunks

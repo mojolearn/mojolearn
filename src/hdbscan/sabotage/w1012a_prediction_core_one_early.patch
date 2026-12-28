@@ -1,9 +1,12 @@
 diff --git a/hdbscan/impl/prediction_data.mojo b/hdbscan/impl/prediction_data.mojo
 --- a/hdbscan/impl/prediction_data.mojo
 +++ b/hdbscan/impl/prediction_data.mojo
-@@ -599,4 +599,4 @@ def prediction_core_rank(min_samples: Int, n_rows: Int) -> Int:
+@@ -599,7 +599,7 @@ def prediction_core_rank(min_samples: Int, n_rows: Int) -> Int:
      """Which of a point's nearest rows (1-based) its core distance reaches: the min_samples + 1-th
      (hdbscan/prediction.py `_find_neighbor_and_lambda`, `neighbor_distances[min_samples]`), at most
      the last row, as the fit clamps its own k. Never past `prediction_neighborhood`."""
 -    return min(min_samples + 1, n_rows)
 +    return min(min_samples, n_rows)  # SABOTAGE w1012a-prediction-core-one-early
+
+
+ def refuse_soft_clustering_inputs(

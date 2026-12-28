@@ -20,41 +20,21 @@ from svm.impl.svc_impl import unique_labels_sorted, ovr_label
 from svm.impl.svm_parameter import (
     C_SVC,
     EPSILON_SVR,
-    KERNEL_LINEAR,
-    KERNEL_POLYNOMIAL,
     KERNEL_PRECOMPUTED,
-    KERNEL_RBF,
-    KERNEL_TANH,
     NU_SVC,
     NU_SVR,
-    KernelParams,
     SVM_NAN_FIT_REFUSAL,
     SvmParameter,
     check_finite_list,
     check_kernel_shape,
     check_rung1_scope,
 )
+from svm.impl.svm_parameter import kernel_params_checked as _kernel_params
 from svm.host.finite_scan import check_finite_ptr
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
-
-
-def _kernel_params(
-    kernel: Int, gamma: Float64, degree: Int = 3, coef0: Float64 = 0.0
-) raises -> KernelParams:
-    """`svm/estimator.mojo::_kernel_params`, the same refusal and the same
-    constructor defaults (degree 3, coef0 0, read by no implemented
-    kernel)."""
-    if kernel != KERNEL_LINEAR and kernel != KERNEL_RBF and kernel != KERNEL_POLYNOMIAL and kernel != KERNEL_TANH and kernel != KERNEL_PRECOMPUTED:
-        raise Error(
-            "svm: kernel=" + String(kernel) + " is not a kernel this solver knows; pass LINEAR ("
-            + String(KERNEL_LINEAR) + "), POLYNOMIAL (" + String(KERNEL_POLYNOMIAL) + "), RBF ("
-            + String(KERNEL_RBF) + "), TANH (" + String(KERNEL_TANH) + ") or PRECOMPUTED ("
-            + String(KERNEL_PRECOMPUTED) + ")"
-        )
-    return KernelParams(kernel, degree, gamma, coef0)
 
 
 def svc_fit_host(

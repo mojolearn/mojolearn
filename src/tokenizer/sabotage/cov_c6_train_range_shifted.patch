@@ -1,0 +1,21 @@
+diff --git a/tokenizer/tokenizer_member.mojo b/tokenizer/tokenizer_member.mojo
+--- a/tokenizer/tokenizer_member.mojo
++++ b/tokenizer/tokenizer_member.mojo
+@@ -1256,7 +1256,7 @@
+     _jtext(out, False, "manifest_sha256", slot[].manifest_sha)
+     _jint(out, False, "tokens", slot[].map_bytes // 4)
+     _jkey(out, False, "train_range")
+-    _put(out, "[" + String(slot[].lo) + ", " + String(slot[].hi) + "]")
++    _put(out, "[" + String(slot[].lo + 1) + ", " + String(slot[].hi) + "]")  # SABOTAGE (cov-c6-train-range-shifted)
+     _jnode(out, False, "corpus_sha256", m.doc, json_member(m.doc, source, "sha256") if source >= 0 else -1)
+     _jnode(out, False, "vocabulary_sha256", m.doc, json_member(m.doc, vocabulary, "sha256"))
+     _jnode(out, False, "n_vocab", m.doc, json_member(m.doc, vocabulary, "n_vocab"))
+@@ -1322,7 +1322,7 @@
+         elif b == 4 or b == 5:
+             _put(out, String(slot[].batch if b == 4 else slot[].length))
+         elif b == 6:
+-            _put(out, "[" + String(slot[].lo) + ", " + String(slot[].hi) + "]")
++            _put(out, "[" + String(slot[].lo + 1) + ", " + String(slot[].hi) + "]")  # SABOTAGE (cov-c6-train-range-shifted)
+         else:
+             out.append(UInt8(123))
+             _jnode(out, True, "schema", m.doc, json_member(m.doc, vocabulary, "schema"))

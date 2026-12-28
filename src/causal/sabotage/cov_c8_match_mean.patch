@@ -1,0 +1,12 @@
+diff --git a/causal/bodies.mojo b/causal/bodies.mojo
+--- a/causal/bodies.mojo
++++ b/causal/bodies.mojo
+@@ -504,7 +504,7 @@
+         if has_y:
+             mean_c = dadd(mean_c, y[unsafe_offset=Int(row)])
+     if has_y:
+-        yeff[unsafe_offset=Int(mstart[unsafe_offset=r])] = dsub(y[unsafe_offset=Int(visit[unsafe_offset=r])], ddiv(mean_c, dfrom_int(got)))
++        yeff[unsafe_offset=Int(mstart[unsafe_offset=r])] = dsub(y[unsafe_offset=Int(visit[unsafe_offset=r])], ddiv(mean_c, dfrom_int(got + 1)))  # SABOTAGE cov-c8-match-mean: one control too many in the mean, both columns
+
+
+ # ---------------------------------------------------------------- the doubly robust learner (causal/dr.mojo)

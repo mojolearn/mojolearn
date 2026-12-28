@@ -24,15 +24,7 @@ from x_decomp.decomp_owner_host import HostDecomp
 from x_decomp.decomp_owner_dev import DevDecomp
 
 
-def _decomp_pointer(address: Int) raises -> F32Ptr:
-    if address == 0:
-        raise Error("x_decomp: null float32 buffer address")
-    return F32Ptr(unsafe_from_address=address)
-
-
-def _decomp_dimension(value: Int) raises:
-    if value < 0 or value > 2147483647:
-        raise Error("x_decomp: dimension out of range")
+from x_decomp.request_floats import xd_dimension as _decomp_dimension, xd_f32 as _decomp_pointer
 
 
 def _pca_factor[E: Exec, D: RDev, RES: Bool](r: TSVDFitRequest) raises:

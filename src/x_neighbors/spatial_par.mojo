@@ -398,6 +398,27 @@ def _ring_cells(k: Int) -> Int:
 
 
 @always_inline
+def first_radius_within[SQUARED: Bool = True](radii: FP, first: Int, count: Int, d: Float32) -> Int:
+    """The first k with a pair at distance `d` within the ascending radius r_k = radii[first + k], `count` when none.
+    SQUARED (a euclidean pair): `d` is the squared distance and the test is `d <= r_k^2`, the bound of every radius
+    search (`rbc_cmp_bound`; lane w1032: Ripley's pairs and the co-occurrence thresholds compared the rounded root).
+    The square keeps its radius's sign: a negative radius holds nothing, and the squares stay in order. Not SQUARED (a
+    metric whose distance has no root to round): `d <= r_k`."""
+    var a = 0
+    var b = count
+    while a < b:
+        var mid = (a + b) // 2
+        var r = radii.unsafe_load(first + mid)
+        comptime if SQUARED:
+            r = ftz(identical_mul(r, abs(r)))
+        if r < d:
+            a = mid + 1
+        else:
+            b = mid
+    return a
+
+
+@always_inline
 def _ring_last(g: GA, cx: Int, cy: Int) -> Int:
     """The ring that reaches the farthest cell of the grid."""
     return _ring_last_of(cx, cy, _ip(g, P_GX), _ip(g, P_GY))
@@ -544,12 +565,14 @@ def _last_d[D: Int](g: GA, cx: Int, cy: Int, cz: Int) -> Int:
 
 
 @always_inline
+def _dist2_d[D: Int](g: GA, a: Int, b: Int) -> Float32:
+    var xy = _f(g, S_XY)
+    return sqeuclidean_rows(xy, a * D, xy, b * D, D)
+
+
+@always_inline
 def _dist_d[D: Int](g: GA, a: Int, b: Int) -> Float32:
-    comptime if D == 2:
-        return _dist(g, a, b)
-    else:
-        var xy = _f(g, S_XY)
-        return identical_sqrt(sqeuclidean_rows(xy, a * 3, xy, b * 3, 3))
+    return identical_sqrt(_dist2_d[D](g, a, b))
 
 
 @always_inline
@@ -995,10 +1018,14 @@ def _sp_eval[D: Int](t: Int, g: GA):
     var d = Float32(0)
     var alive = 2
     if r != col:
-        d = _dist_d[D](g, r, col)
+        var d2 = _dist2_d[D](g, r, col)
+        d = identical_sqrt(d2)
         alive = 1
-        if _ip(g, P_INTERVAL) != 0 and (d < _fp(g, Q_LO) or d > _fp(g, Q_HI)):
-            alive = 0
+        if _ip(g, P_INTERVAL) != 0:  # both ends by the squares, as the radius is (lane w1032)
+            var lo = _fp(g, Q_LO)
+            var hi = _fp(g, Q_HI)
+            if d2 < ftz(identical_mul(lo, lo)) or d2 > ftz(identical_mul(hi, hi)):
+                alive = 0
     _f(g, S_D).unsafe_store(t, d)
     _i(g, S_ALIVE).unsafe_store(t, Int32(alive))
     if g.n5 != 0:
@@ -1793,8 +1820,8 @@ def sp_item[S: Int](t: Int, g: GA):
 @fieldwise_init
 struct SpatialRequest(Copyable, Movable):
     """One `spatial_neighbors` graph: `coords` (n x 2 float32, finite), the source, k (kNN), radius32 (the
-    largest float32 at most the radius: the search's inclusive bound), the interval (lo32 the smallest float32
-    at least its low end, hi32 the largest at most its high end), the percentile (< 0: none) and its zero
+    radius in float32, inclusive, as every radius search takes it), the interval (lo32 and hi32 its ends in
+    float32, both inclusive), the percentile (< 0: none) and its zero
     offset, set_diag, the transform, and the caller's output words (`room` entries each, the indptrs n + 1,
     info SP_INFO_WORDS int32). Lane spatial-3: `dim` the coordinates' columns (2 or 3: `coords` is n x dim),
     `grid` Squidpy's grid coordinates with `n_rings` rings (the source then kNN or Delaunay). Lane w779: `lent`:
@@ -2293,14 +2320,6 @@ def sp_cosine[E: GExec](mut ex: E, request: SpatialRequest) raises:
         info.unsafe_store(2, Int32(max(Int(res[0]), request.room)))
         return
     info.unsafe_store(0, res[0])
-
-
-def sp_float_above(v: Float64) -> Float32:
-    """The smallest float32 at least v (v >= 0 and finite): `d < v` for a float32 d is `d < sp_float_above(v)`."""
-    var f = Float32(v)
-    if Float64(f) < v:
-        f = bitcast[DType.float32](bitcast[DType.uint32](f) + UInt32(1))
-    return f
 
 
 def sp_request_of(a: List[Int], p: List[Int], f: List[Float64]) raises -> SpatialRequest:

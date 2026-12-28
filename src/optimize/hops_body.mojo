@@ -108,10 +108,7 @@ def hop_scratch(n: Int, slots: Int, bfgs: Bool) -> Int:
     return 5 * n + XI_LEN + opt_min_scratch(n, m, HOP_MAXCOR, 0, True)
 
 
-@always_inline
-def _copy(dst: PF, src: PF, n: Int):
-    for j in range(n):  # small-loop(over the variables)
-        dst[unsafe_offset=j] = src[unsafe_offset=j]
+from optimize.linalg_body import opt_copy as _copy
 
 
 @always_inline

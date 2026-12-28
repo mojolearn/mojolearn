@@ -182,9 +182,7 @@ def _blocks(total: Int) -> Int:
     return max(1, min((total + AGN_TPB - 1) // AGN_TPB, AGN_MAX_BLOCKS))
 
 
-@always_inline
-def _t0() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _t0
 
 
 @always_inline

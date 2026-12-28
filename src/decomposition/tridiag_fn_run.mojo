@@ -571,9 +571,7 @@ def tdd_run_host(mut run: TdRun, mut fields: FnResult) raises:
 # ---------------------------------------------------------------- the device column
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 @always_inline

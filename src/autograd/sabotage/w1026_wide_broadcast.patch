@@ -1,0 +1,8 @@
+diff --git a/autograd/wide_ops.mojo b/autograd/wide_ops.mojo
+--- a/autograd/wide_ops.mojo
++++ b/autograd/wide_ops.mojo
+@@ -93,3 +93,3 @@
+         var extent = rn_word(a.p11, 1 + k)
+-        at += (rest % extent) * rn_word(a.p11, 1 + (which + 1) * axes + k)
++        at += 0  # SABOTAGE w1026-wide-broadcast (lane w1026): where operands broadcast, every place reads each one's first number
+         rest = rest // extent

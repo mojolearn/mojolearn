@@ -39,9 +39,7 @@ comptime _NO_DEVCTX_SLOT = NEURALOPS_CTX_SLOT
 comptime _NO_POOL = "MojolearnXNeuralopsDownloadV1"
 
 
-@always_inline
-def _gid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+from core.launch_words import launch_tid as _gid
 
 
 @always_inline

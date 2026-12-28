@@ -53,6 +53,8 @@ from x_cluster.bodies import (
     nearest_row,
     SplitMix64,
     sqrt_cell,
+    sqrt_within_cell,
+    core_tie_cell,
     flush_cell,
     tree_descend,
 )
@@ -77,6 +79,7 @@ from x_cluster.tree_bodies import (
     TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
     tree_flat_key_cell, tree_flat_label_cell, tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell,
     olo_end_cell, olo_trace, tree_change_cell, tree_leader_key_cell, tree_leader_cell,
+    merge_falls_cell, merge_rank_cell, merge_label, merge_row_cell,
 )
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.flowsom_bodies import (
@@ -318,6 +321,23 @@ struct HostOps(ClusterOps):
 
         host_cells(body, n, 4)
 
+    def sqrt_within(mut self, x: Int, n: Int, bound2: Float32) raises:
+        var px = self._fp(x)
+
+        def body(t: Int) {imm px, imm bound2}:
+            sqrt_within_cell(px, bound2, t)
+
+        host_cells(body, n, 4)
+
+    def core_ties(mut self, dm: Int, n: Int, k: Int, max_eps: Float32, core: Int) raises:
+        var pd = self._fp(dm)
+        var pc = self._fp(core)
+
+        def body(t: Int) {imm pd, imm pc, imm n, imm k, imm max_eps}:
+            core_tie_cell(pd, n, k, max_eps, pc, t)
+
+        host_cells(body, n, n)
+
     def settle(mut self) raises:
         # the host column's operations complete when they return
         pass
@@ -356,7 +376,7 @@ struct HostOps(ClusterOps):
         host_cells(sel, n_rows, 4 * n_cols)
 
     def meanshift(
-        mut self, x: Int, n: Int, d: Int, bw: Float32, stop: Float32, max_iter: Int,
+        mut self, x: Int, n: Int, d: Int, bw2: Float32, stop: Float32, max_iter: Int,
         centers: Int, ns: Int, scratch: Int, intensity: Int, iters: Int,
     ) raises:
         var px = self._fp(x)
@@ -365,8 +385,8 @@ struct HostOps(ClusterOps):
         var pi = self._ip(intensity)
         var pt = self._ip(iters)
 
-        def body(t: Int) {imm px, imm pc, imm ps, imm pi, imm pt, imm n, imm d, imm bw, imm stop, imm max_iter}:
-            meanshift_seed[X_CLUSTER_HOST_SABOTAGE](px, n, d, bw, stop, max_iter, pc, ps, pi, pt, t)
+        def body(t: Int) {imm px, imm pc, imm ps, imm pi, imm pt, imm n, imm d, imm bw2, imm stop, imm max_iter}:
+            meanshift_seed[X_CLUSTER_HOST_SABOTAGE](px, n, d, bw2, stop, max_iter, pc, ps, pi, pt, t)
 
         host_cells(body, ns, 3 * n * d)
 
@@ -1238,7 +1258,7 @@ struct HostOps(ClusterOps):
 
     def agglo_merge(
         mut self, dm: Int, adj: Int, n: Int, linkage: Int, n_merges: Int, mut children: List[Int32],
-        mut dist: List[Float32],
+        mut dist: List[Float32], ch_slot: Int, h_slot: Int,
     ) raises:
         raise Error("x_cluster: agglo_merge is the GPU column's (the host column runs agglo_tree's loop)")
 
@@ -1289,6 +1309,38 @@ struct HostOps(ClusterOps):
         for t in range(m):
             pp[unsafe_offset=Int(pc[unsafe_offset=2 * t])] = Int32(n + t)
             pp[unsafe_offset=Int(pc[unsafe_offset=2 * t + 1])] = Int32(n + t)
+
+    def merge_falls(mut self, hgt: Int, m: Int) raises -> Bool:
+        var ph = self._fp(hgt)
+        for t in range(m):  # small-loop(one compare a merge, up to the first fall)
+            if merge_falls_cell(t, ph):
+                return True
+        return False
+
+    def merge_sort(mut self, children: Int, hgt: Int, n: Int, m: Int, dst: Int, dst_hgt: Int) raises:
+        var order = self.zeros_i(m)
+        var work = self.zeros_i(2 * (n + m))
+        var ph = self._fp(hgt)
+        var po = self._ip(order)
+
+        def rank(t: Int) {imm ph, imm po, imm m}:
+            merge_rank_cell(t, ph, m, po)
+
+        host_cells(rank, m, m)
+        merge_label(self._ip(children), ph, po, n, m, self._ip(work), self._ip(dst), self._fp(dst_hgt))
+
+    def merge_rows(mut self, children: Int, hgt: Int, sizes: Int, turned: Int, m: Int, dst: Int) raises:
+        var pc = self._ip(children)
+        var ph = self._fp(hgt)
+        var ps = self._ip(sizes)
+        var turns = turned >= 0
+        var pt = self._ip(turned if turns else sizes)
+        var pd = self._fp(dst)
+
+        def row(t: Int) {imm pc, imm ph, imm ps, imm pt, imm turns, imm pd}:
+            merge_row_cell(t, pc, ph, ps, pt, turns, pd)
+
+        host_cells(row, m, 4)
 
     def tree_roots(mut self, parent: Int, total: Int, rank1: Int) raises -> Int:
         var pp = self._ip(parent)
@@ -1913,14 +1965,14 @@ struct HostOps(ClusterOps):
         _ = rv^
         return m
 
-    def ms_suppress(mut self, sorted: Int, dd: Int, m: Int, d: Int, bw: Float32, dst: Int) raises -> Int:
+    def ms_suppress(mut self, sorted: Int, dd: Int, m: Int, d: Int, bw2: Float32, dst: Int) raises -> Int:
         var ps = self._fp(sorted)
         var pdd = self._fp(dd)
         var unique = List[Bool](length=m, fill=True)
         for i in range(m):
             if unique[i]:
                 for j in range(m):
-                    if pdd[unsafe_offset=i * m + j] <= bw:
+                    if pdd[unsafe_offset=i * m + j] <= bw2:
                         unique[j] = False
                 unique[i] = True
         var po = self._fp(dst)
@@ -1932,11 +1984,11 @@ struct HostOps(ClusterOps):
                 kc += 1
         return kc
 
-    def ms_noise(mut self, labels: Int, dist: Int, n: Int, bw: Float32) raises:
+    def ms_noise(mut self, labels: Int, dist: Int, n: Int, bw2: Float32) raises:
         var pl = self._ip(labels)
         var pd = self._fp(dist)
         for r in range(n):
-            if not (pd[unsafe_offset=r] <= bw):
+            if not (pd[unsafe_offset=r] <= bw2):
                 pl[unsafe_offset=r] = Int32(-1)
 
     def negate(mut self, src: Int, dst: Int, n: Int) raises:
