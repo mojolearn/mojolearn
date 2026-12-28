@@ -28057,3 +28057,27 @@ The Generator's initializer methods `kaiming_uniform`, `xavier_uniform`, `kaimin
   statements, inlined); no file of src/umap, lane w1008's density-augmented layout included, names the module.
   Bits: none. Recoverable at: `770e5d0e56^`.
 - No patch: not experiments.
+
+## IDN_MOE_REGTILE_ABOVE_ONE_BLOCK and EMB_TABLE_PER_FORWARD_FAST removed: a route whose words were not the host's, and a per-call upload (2026-12-28, lane w1051; recorded by audit w1051a)
+
+- IDN_MOE_REGTILE_ABOVE_ONE_BLOCK. An `identical` GPU build ran the two products of a mixture-of-experts block with more
+  experts than the one-block grouping takes on the register tile (`moe_hidden_reg_kernel`, `moe_out_reg_kernel`), one
+  ascending chain over the whole width. The host's cell is the matrix product's leaves and tree (`moe_contract_cell`), so
+  above one leaf (128 terms) the GPU's words were not the CPU's. The products now take the grouped GEMMs there too.
+- No measured winner went with it. The register tile's records (EXPERIMENTS.md `MOE_REGTILE`, 789 -> 72.7 ms;
+  `MOE_FAST_MMA`, 71.39 -> 53.48 ms) are `fast` on Apple, where both products still run, unchanged
+  (sequence/moe_reg_fast.mojo, moe_mma_fast.mojo; the tiled product of the other GPUs: moe_tiled_fast.mojo). In
+  `identical` the one record compares the two forms at 8 experts and the grouped GEMMs won it: moe / synthetic NV
+  23.16 -> 14.22 ms (0.61x), AMD 18.79 -> 15.15 ms (0.81x), nv2 v1052 -> v1055, amd a1152 -> a1155 (lane/postmerge-act-6).
+  Above 127 experts neither was timed. The leaves and their tree are also the parallel order; the tile's was the chain.
+- EMB_TABLE_PER_FORWARD_FAST. A `fast` build uploaded and scanned an Embedding layer's table on every forward (the
+  internal constant EMB_RESIDENT, False there; its define `MOJOLEARN_EMB_RESIDENT_OFF` went on 2026-11-15). It keeps the table on the device by the weight's token, as `identical` does: the
+  same gather on the same words, one upload a weight. Not timed: a per-call upload removed around an unchanged kernel
+  (AGENTS.md "When a removal needs a measurement, and when it does not").
+- Files: sequence/exec_device.mojo; embedding/embedding_words_run.mojo.
+- Bits: the first, on GPU columns above 127 experts with a width above 128 (to the host's); the second none.
+- Recoverable at: `a4b2da7204^` and `36f9ec02d3^`. Restore:
+  [IDN_MOE_REGTILE_ABOVE_ONE_BLOCK.patch](../experiments/removed/IDN_MOE_REGTILE_ABOVE_ONE_BLOCK.patch),
+  [EMB_TABLE_PER_FORWARD_FAST.patch](../experiments/removed/EMB_TABLE_PER_FORWARD_FAST.patch) (each applies to its
+  deletion commit's tree). No define selected either, so there is none to refuse; the old names' refusals stand
+  (`MOJOLEARN_IDN_MOE_GROUPED_GEMM_OFF`, `MOJOLEARN_EMB_RESIDENT_OFF`, core/experiment_guards_neural.mojo).

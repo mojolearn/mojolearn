@@ -83,7 +83,9 @@ from gbdt.methods.stage_tree_body import (
 )
 from gbdt.methods.tree_ctr_search import TreeCtrFit
 from gbdt.methods.greedy_subsets_searcher.kernel.drawn_rows import TDrawnRows
-from gbdt.metrics.optimal_const_device import class_starts_device, optimum_const_approx_device
+from gbdt.metrics.optimal_const_device import (
+    BfaScratch, class_starts_device, optimum_const_approx_device, percentile_lower_device,
+)
 from gbdt.models.add_non_symmetric_tree_doc_parallel import (
     add_non_symmetric_tree_to_cursor,
     compute_non_symmetric_bins_for_model,
@@ -100,7 +102,6 @@ from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_LOGLOSS,
     OBJECTIVE_MAE,
     OBJECTIVE_MULTICLASS,
-    OBJECTIVE_QUANTILE,
     deterministic_sum_lanes_kernel,
     launch_approximate,
 )
@@ -307,8 +308,8 @@ def fit_stage_trees[count_drawn: Bool](
     var bootstrap_on = bootstrap_type >= 0
     # (lane w1049) scikit-learn's Huber stage (`GbdtStageOptions.huber_level`'s note), over an absolute-error fit
     var huber = options.huber_level > 0.0
-    if huber and (options.class_trees or bootstrap_on or objective != OBJECTIVE_MAE):
-        raise Error("the Huber stage runs over an absolute-error fit of one output, without a bootstrap")
+    if huber and (options.class_trees or objective != OBJECTIVE_MAE):
+        raise Error("the Huber stage runs over an absolute-error fit of one output")
     var grad_objective = OBJECTIVE_HUBER if huber else tree_objective  # the loss the tree's gradient is taken of
     var loss_objective = OBJECTIVE_HUBER if huber else objective  # the loss the curves read
     var stage_alpha = alpha  # the loss's parameter: a Huber stage's own threshold, else the fit's
@@ -333,7 +334,7 @@ def fit_stage_trees[count_drawn: Bool](
         start = model.bias
     elif boost_from_average:
         start = optimum_const_approx_device(
-            ctx, objective, targets, weights, has_weights, n_rows, Float64(estimator_alpha),
+            ctx, objective, targets, weights, has_weights, n_rows, Float64(estimator_alpha), leaf_estimation_method,
         )
         model.bias = start
     var start_rest = model.bias_rest.copy()  # columns 1, 2, ...; empty but for the class trees' start
@@ -373,6 +374,12 @@ def fit_stage_trees[count_drawn: Bool](
     var abs_res = ctx.enqueue_create_buffer[DType.float32](huber_cells)
     var work = ctx.enqueue_create_buffer[DType.float32](huber_cells)
     var h_huber = ctx.enqueue_create_host_buffer[DType.float32](1)
+    # with subsample < 1 (audit w1049a) the weights of the tree's own sample, which its leaves are estimated over, as
+    # scikit-learn's masked rows (sklearn/ensemble/_gb.py `_update_terminal_regions`); and the quantile's work lists
+    var drawn = ctx.enqueue_create_buffer[DType.float32](n_rows if huber and bootstrap_on else 1)
+    var quantile_ws = List[BfaScratch]()
+    if huber:
+        quantile_ws.append(BfaScratch(ctx, n_rows))
     var kept_stages = 0
     if warm:
         kept_stages = warm.value().stages
@@ -463,16 +470,16 @@ def fit_stage_trees[count_drawn: Bool](
                         fv_part.unsafe_ptr(), Int32(mse_blocks), fv.unsafe_ptr(), grid_dim=1, block_dim=256,
                     )
                     ctx.enqueue_copy(dst_ptr=h_huber.unsafe_ptr(), src_buf=fv)
-                # this stage's threshold: the level's quantile of every row's absolute residual, by the library's one
-                # weighted quantile on the device (gbdt/metrics/optimal_const_device.mojo; its read is the one drain)
+                # this stage's threshold: the level's lower percentile of EVERY row's absolute residual, the rows outside
+                # the tree's sample too (sklearn/ensemble/_gb.py `_fit_stage` sets it before it masks the weights), by
+                # the library's one sample quantile on the device without the start's tie step, which took 1e-6 off a
+                # threshold and below 0 where most residuals are 0 (audit w1049a). Its read is the one drain
                 ctx.enqueue_function[stage_abs_residual_kernel](
                     tree_targets.unsafe_ptr(), point.unsafe_ptr(), Int32(n_rows), abs_res.unsafe_ptr(),
                     grid_dim=_stage_blocks(n_rows), block_dim=_STAGE_BLOCK,
                 )
-                stage_alpha = Float32(
-                    optimum_const_approx_device(
-                        ctx, OBJECTIVE_QUANTILE, abs_res, weights, has_weights, n_rows, options.huber_level,
-                    )
+                stage_alpha = percentile_lower_device(
+                    ctx, quantile_ws[0], abs_res, weights, has_weights, n_rows, options.huber_level,
                 )
             launch_approximate[False](
                 ctx, grad_objective, tree_targets, weights, Int32(n_rows), point,
@@ -490,6 +497,9 @@ def fit_stage_trees[count_drawn: Bool](
                 launch_bootstrap(
                     ctx, bootstrap_type, boot_seeds, stats, n_rows, bootstrap_param, boot_mag_part, True, 2,
                 )
+                if huber:
+                    # the weight plane before the search permutes and snaps it
+                    ctx.enqueue_copy(dst_buf=drawn, src_buf=stats.create_sub_buffer[DType.float32](0, n_rows))
                 ctx.enqueue_function[deterministic_sum_lanes_kernel[2]](
                     boot_mag_part.unsafe_ptr(), Int32(bootstrap_grid_blocks(n_rows)), mags.unsafe_ptr(),
                     grid_dim=1, block_dim=256,
@@ -579,17 +589,19 @@ def fit_stage_trees[count_drawn: Bool](
                 # stage's threshold: the Huber loss's negative gradient at the moved scores, one Gradient step with no
                 # regularization. The scores themselves take the sum, at the learning rate, below
                 ctx.enqueue_copy(dst_buf=work, src_buf=cursor)
+                var leaf_rows = drawn.copy() if bootstrap_on else weights.copy()  # (a handle) the sample's weights
+                var leaf_weighted = has_weights or bootstrap_on
                 var medians = List[Float32]()
                 _estimate_and_apply(
-                    ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, weights,
-                    has_weights, work, tree_objective, alpha, estimator_alpha, border, l2_leaf_reg, sm,
+                    ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, leaf_rows,
+                    leaf_weighted, work, tree_objective, alpha, estimator_alpha, border, l2_leaf_reg, sm,
                     leaf_estimation_method, 0, leaf_estimation_iterations, Float32(1.0), medians, not_pd, trace,
                     stage_times, tag + ".leaves.median", est_ws,
                 )
                 var clipped = List[Float32]()
                 _estimate_and_apply(
-                    ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, weights,
-                    has_weights, work, OBJECTIVE_HUBER, stage_alpha, estimator_alpha, border, Float32(0.0), sm,
+                    ctx, n_rows, 1, len(part.sizes), part.sizes, part.offsets, part.row_index, tree_targets, leaf_rows,
+                    leaf_weighted, work, OBJECTIVE_HUBER, stage_alpha, estimator_alpha, border, Float32(0.0), sm,
                     LEAF_ESTIMATION_GRADIENT, 0, 1, Float32(1.0), clipped, not_pd, trace, stage_times,
                     tag + ".leaves.clipped", est_ws,
                 )
@@ -676,6 +688,7 @@ def fit_stage_trees[count_drawn: Bool](
     _ = len(cursor) + len(row_index) + len(stats) + len(mag_part) + len(fv_part) + len(fv) + len(mags)
     _ = len(margins) + len(class_targets) + len(class_stats) + len(boot_seeds) + len(stage_seeds) + len(boot_mag_part)
     _ = len(leaf_sums) + len(parts) + len(est_ws) + len(root_rows) + len(abs_res) + len(work)
+    _ = len(drawn) + len(quantile_ws)
     _ = h_huber^
     _ = h_fv^
     _ = h_mags^

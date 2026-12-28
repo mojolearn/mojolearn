@@ -69,15 +69,15 @@ def stage_class_target(code: Float32, k: Int) -> Float32:
 def stage_abs_residual(target: Float32, score: Float32) -> Float32:
     """(lane w1049) A row's absolute residual, |y - score|: what the Huber stage's threshold is a quantile of
     (sklearn/ensemble/_gb.py `set_huber_delta`). One body for the device kernel and the host pass."""
-    return abs(target - score)
+    return ftz(abs(target - score))
 
 
 @always_inline
 def stage_huber_leaf(median: Float32, clipped_mean: Float32) -> Float32:
     """(lane w1049) A Huber stage's leaf value before the learning rate: the median of the leaf's residuals plus the
     weighted mean of their differences from it clipped at the stage's threshold (sklearn/_loss/loss.py HuberLoss
-    `fit_intercept_only`), one float32 add, the same on both columns."""
-    return median + clipped_mean
+    `fit_intercept_only`), one float32 add on the host of both columns, over the leaves' values read back."""
+    return ftz(median + clipped_mean)
 
 
 def stage_class_rate(learning_rate: Float32, classes: Int, whole_step: Bool) -> Float32:

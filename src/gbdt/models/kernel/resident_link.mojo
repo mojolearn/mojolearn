@@ -29,7 +29,7 @@ from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from std.memory import bitcast
 
 from checks.numerics import ftz, identical_log, identical_sigmoid
-from gbdt.models.exp_link_body import binary_class_value, exp_link_value, log_pair_values, raw_centred
+from gbdt.models.exp_link_body import binary_class_value, exp_link_value, log_pair_values, raw_centred, twice_margin
 from core.soft_f64 import (
     SF64_ONE,
     SF64_ZERO,
@@ -331,12 +331,12 @@ def log_pair_link_kernel(
 #: type of its raw scores and of the y it was fitted on. LINK_CLASS_BINARY: 1 above a raw score of 0 (CatBoost's rule);
 #: LINK_CLASS_PINNED: a MultiClass row's `pinned_class`; LINK_CLASS_OVA: the first largest float32 sigmoid of a
 #: MultiClassOneVsAll row. The host twin: gbdt/host/gbdt_host_entries_impl.mojo `_entry_booster_link`.
-comptime LINK_CLASS_BINARY = 13
-comptime LINK_CLASS_PINNED = 14
-comptime LINK_CLASS_OVA = 15
+comptime LINK_CLASS_BINARY = 15
+comptime LINK_CLASS_PINNED = 16
+comptime LINK_CLASS_OVA = 17
 #: (lane w1057) prediction_type='LogProbability' of a MultiClassOneVsAll model: the fixed-order log of each float32
 #: probability the sigmoid link writes
-comptime LINK_LOG_SIGMOID = 16
+comptime LINK_LOG_SIGMOID = 18
 
 
 def class_value_link_kernel[link: Int](
@@ -380,6 +380,34 @@ def log_sigmoid_link_kernel(
     while r < n:
         for k in range(d):
             out_f32[unsafe_offset=r * d + k] = identical_log(ova_probability(cursor[unsafe_offset=k * n + r]))
+        r += stride
+
+
+#: (audit w1049a) the exponential loss's two links over a binary model: twice the raw score (what its predict_proba and
+#: staged_predict_proba take the sigmoid of), and its predict_log_proba, the log pair at twice the raw score
+comptime LINK_RAW_TWICE = 13
+comptime LINK_LOG_PAIR_TWICE = 14
+
+
+def twice_link_kernel[pair: Bool](
+    cursor: MutPointer[Float32, MutAnyOrigin], out_f32: MutPointer[Float32, MutAnyOrigin], n_rows: Int32,
+):
+    """An exponential-loss classifier's row (gbdt/models/exp_link_body.mojo `twice_margin`): one word, twice the raw
+    score, or with `pair` the log pair of it (`log_pair_values`). One thread per row, grid-stride. The host twin:
+    gbdt/host/gbdt_host_entries_impl.mojo `_entry_twice_link`."""
+    var n = Int(n_rows)
+    var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var stride = Int(block_dim.x) * Int(grid_dim.x)
+    while r < n:
+        var margin = twice_margin(cursor[unsafe_offset=r])
+        comptime if pair:
+            var lo = Float32(0)
+            var hi = Float32(0)
+            log_pair_values(margin, lo, hi)
+            out_f32[unsafe_offset=2 * r] = lo
+            out_f32[unsafe_offset=2 * r + 1] = hi
+        else:
+            out_f32[unsafe_offset=r] = margin
         r += stride
 
 

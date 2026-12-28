@@ -1,6 +1,6 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -1832,5 +1832,5 @@
+@@ -1798,5 +1798,5 @@
      for k in range(at):  # small-loop(the request's words before the groups)
          out += String(words[k]) + " "
 -    if mode == _SK_INTER_SINGLE or cols < 2:

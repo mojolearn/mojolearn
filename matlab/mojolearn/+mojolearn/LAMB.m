@@ -15,6 +15,10 @@ classdef LAMB < mojolearn.Model
 %     max_grad_norm: Clip the global gradient norm, one norm over every parameter group's gradients, to this value; None does not clip (float|None, default 1.0).
 %     trust_clip: Cap the trust ratio at 1 (bool, default false).
 %     always_adapt: Apply the trust ratio also without weight decay (bool, default false).
+%     caution: Must be False: the cautious update is not available, and True raises NotImplementedError (bool, default false).
+%     decoupled_decay: Must be False: the weight decay is part of the update that the trust ratio scales. True raises NotImplementedError (bool, default false).
+%     corrected_weight_decay: Must be False: it is an option of the decoupled weight decay. True raises NotImplementedError (bool, default false).
+%     foreach: Must be None: the step's launches are this library's own choice (one step body); True or False is refused (bool|None, default null).
 %     numeric_mode: Numeric mode (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the computation runs (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     module: The Sequential (one, or a list of several) whose own parameters this optimizer updates where they live (as torch's optimizer over one or several modules' parameters), given instead of `params` arrays (what `model.parameters()` gives an optimizer in Python). Each step writes the model's own weights, the storage its fit and train_step update, and the model is kept alive while the optimizer lives; the gradients are given as one flat vector per model, in the order the models are given, each in its model's parameter order as Sequential.loss_and_grads returns it (estimator|estimator_list|None, default null).

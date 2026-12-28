@@ -3,7 +3,7 @@ function varargout = robust_scale(varargin)
 %   [X_tr] = mojolearn.preprocessing.robust_scale(X, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The data, (n_samples, n_features).
-%     axis: 0: scale each feature. Another axis is refused (scale the transpose instead) (int, default 0).
+%     axis: 0: scale each feature; 1: scale each sample (int, default 0).
 %     with_centering: Subtract the median before scaling (bool, default true).
 %     with_scaling: Divide by the interquantile range (bool, default true).
 %     quantile_range: (q_min, q_max) percentiles, with 0 <= q_min <= q_max <= 100 (RobustScaler refuses others) (tuple|list|array, default [25.0, 75.0]).

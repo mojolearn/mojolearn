@@ -6,7 +6,7 @@ classdef UnobservedComponents < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     endog: The series: (nobs,), (nobs, 1) or (n_series, nobs); NaN marks a missing observation (array, required).
-%     level: A specification name ('local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. False (the default) with no trend fits the irregular component alone (y = noise), as statsmodels does for a model with no stochastic component; False with a trend adds a deterministic level, as statsmodels does (bool|str, default false).
+%     level: A specification name ('irregular', 'local level', 'local linear trend', 'smooth trend', 'deterministic constant', 'deterministic trend', 'local linear deterministic trend' or their short names), or True to build the model from the switches. False (the default) with no trend fits the irregular component alone (y = noise), as statsmodels does for a model with no stochastic component; False with a trend adds a deterministic level, as statsmodels does (bool|str, default false).
 %     trend: Include a trend (with level=False a deterministic level is added, as statsmodels adds it) (bool, default false).
 %     seasonal: The seasonal period (at least 2); the state has at most 16 entries (int|None, default null).
 %     freq_seasonal: statsmodels' frequency-domain seasonal; not supported (leave None) (list|None, default null).
@@ -22,7 +22,7 @@ classdef UnobservedComponents < mojolearn.Model
 %     damped_cycle: statsmodels' switch for cycle; not supported (leave False) (bool, default false).
 %     cycle_period_bounds: statsmodels' bounds of the cycle's period; not supported (leave None) (tuple|None, default null).
 %     mle_regression: Accepted for statsmodels compatibility (it applies to exog, which is not supported) (bool, default true).
-%     use_exact_diffuse: Accepted for statsmodels compatibility; the log-likelihood is always the exact diffuse one (bool, default false).
+%     use_exact_diffuse: Must be False: the log-likelihood leaves out the first observations, one per state, as statsmodels' default does. True raises NotImplementedError (bool, default false).
 %     device: Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forecast
 %   Fitted attributes (properties): params, param_names, llf, aic, bic, nobs_effective, mle_retvals, nobs, smoothed_state, smoothed_state_cov, forecasts_error, resid, forecasts_error_cov, kalman_gain, predicted_state, predicted_state_cov, llf_obs, smoothed_state_disturbance, model
@@ -32,10 +32,10 @@ classdef UnobservedComponents < mojolearn.Model
     properties (Dependent)
         params  % The fitted variances per series, in the order of param_names ((n_params,) in Python for one series).
         param_names  % The names of the variances: sigma2.irregular, sigma2.level, sigma2.trend, sigma2.seasonal (those in the model).
-        llf  % The exact diffuse log-likelihood at params, per series (a float in Python for one series).
+        llf  % The log-likelihood at params, per series (a float in Python for one series): the states start diffuse and the first observations, one per state, add nothing, as statsmodels' default.
         aic  % -2 llf + 2 n_params, per series.
         bic  % -2 llf + n_params log(nobs_effective), per series.
-        nobs_effective  % The observed steps after the diffuse burn-in, per series.
+        nobs_effective  % The number of steps less the number of states (the diffuse burn-in), missing observations counted, per series.
         mle_retvals  % The optimizer's record per series, the dict {'iterations', 'converged'} of Python as two columns: iterations, then converged (1.0 when the simplex met its tolerance).
         nobs  % The observations per series.
         smoothed_state  % The smoothed states, (n_series * k_states) x nobs row-major as Python's (k_states, nobs) or (n_series, k_states, nobs): the level, then the trend, then the seasonal states.

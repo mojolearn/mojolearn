@@ -5,7 +5,7 @@ function varargout = logistic_inference(varargin)
 %     X: an array (F32). The records, one row each and one column per feature.
 %     y: an array (labels). The binary target of each record; the larger label is the event.
 %     estimator: A fitted two-class LogisticRegression with penalty 'l2' or None and no class_weight (estimator, required).
-%     cov_type: The covariance estimator (str, default "nonrobust").
+%     cov_type: The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names) (str, default "nonrobust").
 %     alpha: The confidence intervals' level is 1 - alpha, in (0, 1) (int|float, default 0.05).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: params, bse, tvalues, pvalues, _conf_int, _cov_params, _alpha, exog_names, llf, llnull, llr, llr_pvalue, prsquared, aic, bic, df_model, df_resid, nobs, k_constant, cov_type, penalized

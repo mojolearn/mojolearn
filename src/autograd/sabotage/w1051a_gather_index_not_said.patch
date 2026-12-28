@@ -1,0 +1,12 @@
+--- a/autograd/session_ops_extra_rules.mojo
++++ b/autograd/session_ops_extra_rules.mojo
+@@ -57,7 +57,8 @@
+         # (saved.p0 is the input's own value) with the forward's row maxima and sums, and not the rounded result: the
+         # input
+         if tag == SOX_GATHER_TAG:
+-            return k == READS_KEPT_INDEX
++            # SABOTAGE w1051a-gather-index-not-said: the gather's rule does not say that it saved its index
++            return False
+         return k == 0
+
+     def apply[E: Exec](

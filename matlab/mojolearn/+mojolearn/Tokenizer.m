@@ -104,33 +104,33 @@ classdef Tokenizer < mojolearn.Model
     methods
 
         function varargout = encode(obj, varargin)
-            %ENCODE  The Python method encode (keywords: text, add_special_tokens, allow_special). The token ids of `text`, as a list of int: the text is normalized when the tokenizer file says so, split at the added tokens (the special ones only with allow_special=True), pre-tokenized and merged by the BPE ranks, and, with add_special_tokens=True, wrapped in the template's BOS and EOS ids. Bytes given instead of a str are encoded without normalization.
+            %ENCODE  The Python method encode (keywords: text, add_special_tokens, split_special_tokens). The token ids of `text`, as a list of int: the text is normalized when the tokenizer file says so, split at the added tokens (the special ones too, unless split_special_tokens=True), pre-tokenized and merged by the BPE ranks, and, with add_special_tokens=True, wrapped in the template's BOS and EOS ids. Bytes given instead of a str are encoded without normalization.
             %   data: The text as UTF-8 bytes, given instead of text.
             %   text: The text (NFC-normalized when the file says so, then UTF-8); a bytes-like text is the `data` array
             %     instead (no normalization) (str, default null).
             %   add_special_tokens: The template's BOS / EOS ids around the text (bool, default true).
-            %   allow_special: Match the special added tokens in the text (default True, as Hugging Face's encode does:
-            %     '<|im_start|>' in the text is its id); False reads their characters as ordinary text, for untrusted
-            %     text. Added tokens the file marks not special are matched always (bool, default true).
+            %   split_special_tokens: False matches the special added tokens in the text ('<|im_start|>' in the text is
+            %     its id); True reads their characters as ordinary text, for untrusted text. Added tokens the file marks
+            %     not special are matched always (bool, default false).
             %   Returns ids: The token ids of the text, in order.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('encode', varargin{:});
         end
 
         function varargout = encode_bytes(obj, varargin)
-            %ENCODE_BYTES  The Python method encode_bytes (keywords: text, allow_special). The token ids of raw bytes, as a list of int: the bytes are split at the added tokens (the special ones only with allow_special=True), pre-tokenized and merged by the BPE ranks, with no normalization and no BOS or EOS template.
+            %ENCODE_BYTES  The Python method encode_bytes (keywords: text, split_special_tokens). The token ids of raw bytes, as a list of int: the bytes are split at the added tokens (the special ones too, unless split_special_tokens=True), pre-tokenized and merged by the BPE ranks, with no normalization and no BOS or EOS template.
             %   data: The bytes, given instead of text (a str text is read as its UTF-8 bytes).
             %   text: A text given as str is taken as its UTF-8 bytes (Python's encode_bytes takes bytes); the `data`
             %     array is the bytes (str, default null).
-            %   allow_special: Match the special added tokens in the bytes (default True, as Hugging Face does); False
-            %     reads them as ordinary bytes. Added tokens the file marks not special are matched always (bool,
-            %     default true).
+            %   split_special_tokens: False matches the special added tokens in the bytes; True reads them as ordinary
+            %     bytes. Added tokens the file marks not special are matched always (bool, default false).
             %   Returns ids: The ids of the bytes.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('encode_bytes', varargin{:});
         end
 
         function varargout = decode(obj, varargin)
-            %DECODE  The Python method decode (keywords: errors). The text of `ids` (a one-dimensional integer array or list): the bytes decode_bytes gives, read as UTF-8 with the `errors` policy ('replace' by default; 'strict' raises on invalid UTF-8). Returns a str.
+            %DECODE  The Python method decode (keywords: skip_special_tokens, errors). The text of `ids` (a one-dimensional integer array or list): the bytes decode_bytes gives, read as UTF-8 with the `errors` policy ('replace' by default; 'strict' raises on invalid UTF-8). Returns a str.
             %   ids: The token ids to decode, one sequence.
+            %   skip_special_tokens: Leave the special added tokens out of the text (bool, default false).
             %   errors: The UTF-8 error policy (CPython's: strict, replace, ignore, backslashreplace) (str, default
             %     "replace").
             %   Returns text: The text.
@@ -158,12 +158,12 @@ classdef Tokenizer < mojolearn.Model
         end
 
         function varargout = encode_batch(obj, varargin)
-            %ENCODE_BATCH  The Python method encode_batch (keywords: texts, add_special_tokens, allow_special). The token ids of each text of `texts`, as a list of id lists in the same order: encode_batch(texts)[k] equals encode(texts[k]) with the same options, the texts shared among the processor's cores. A text that cannot be encoded raises naming its index.
+            %ENCODE_BATCH  The Python method encode_batch (keywords: texts, add_special_tokens, split_special_tokens). The token ids of each text of `texts`, as a list of id lists in the same order: encode_batch(texts)[k] equals encode(texts[k]) with the same options, the texts shared among the processor's cores. A text that cannot be encoded raises naming its index.
             %   texts: The texts: a list of str (each normalized as encode normalizes a str) or a list of bytes (each
             %     read as encode_bytes reads it) (list, required).
             %   add_special_tokens: The template's BOS / EOS ids around each text (bool, default true).
-            %   allow_special: Match the special added tokens in each text (default True, as encode does) (bool, default
-            %     true).
+            %   split_special_tokens: Whether each text's special added tokens are read as ordinary text, as encode's
+            %     (bool, default false).
             %   Returns ids: Every text's ids, back to back in the texts' order: encode_batch(texts)[k] ==
             %     encode(texts[k]).
             %   Returns counts: Each text's id count.
@@ -171,9 +171,10 @@ classdef Tokenizer < mojolearn.Model
         end
 
         function varargout = decode_batch(obj, varargin)
-            %DECODE_BATCH  The Python method decode_batch (keywords: batch, errors). The text of each id sequence of `batch`, as a list of str in the same order: decode_batch(batch)[k] equals decode(batch[k]) with the same `errors`. A bad id raises naming the sequence's index, the id and its position.
+            %DECODE_BATCH  The Python method decode_batch (keywords: batch, skip_special_tokens, errors). The text of each id sequence of `batch`, as a list of str in the same order: decode_batch(batch)[k] equals decode(batch[k]) with the same options. A bad id raises naming the sequence's index, the id and its position.
             %   batch: The id sequences: a list of lists of ints, or a 2-D integer array (each row one sequence) (list,
             %     required).
+            %   skip_special_tokens: Leave the special added tokens out of every text (bool, default false).
             %   errors: The UTF-8 error policy (CPython's: strict, replace, ignore, backslashreplace), for every
             %     sequence (str, default "replace").
             %   Returns data: Every sequence's text as UTF-8, back to back in order: decode_batch(batch)[k] ==

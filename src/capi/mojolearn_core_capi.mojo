@@ -2759,8 +2759,15 @@ def _take_feature_names(mut named: _Named, mut mode: Int) -> List[String]:
 def _feature_names_before_fit(entry: MemberStatePtr, names: List[String], mode: Int):
     """Lane w28-compose: a ColumnTransformer whose columns are given by name (core/meta_words.mojo `meta_columns_renews`)
     reads THIS fit's feature names in its fit-time admission (ensemble/meta_admit_union.mojo `meta_columns_renew`), so
-    they are kept before its fit, as after it. One family compare for every other fit."""
+    they are kept before its fit, as after it. One family compare for every other fit. (Lane w1056) A Gbdt state too:
+    a monotone constraint given by column name is resolved from THIS fit's names (core/member_host_door.mojo
+    `_fit_steps`, gbdt/gbdt_fit_names.mojo), and a last fit's names are forgotten before a fit without any, so a name
+    is never read against another table's columns (scikit-learn's `_check_feature_names(reset=True)` sets or deletes
+    feature_names_in_ at the start of a fit). Two compares for every other fit."""
     if len(names) > 0 and meta_names_at_fit(entry[].plan):  # (or a composition holding one on its own X)
+        entry[].record.feature_names = feature_names_kept(names, mode)
+        entry[].record.feature_names_mode = mode
+    elif entry[].plan.family == MEMBER_FAMILY_GBDT and (len(names) > 0 or len(entry[].record.feature_names) > 0):
         entry[].record.feature_names = feature_names_kept(names, mode)
         entry[].record.feature_names_mode = mode
 
@@ -7482,8 +7489,11 @@ def _position_value_from_base(mut value: SchemaValue, name: String, base: Int, n
     element checked (`_given_position`) and less `base`, -1 kept. Once per such value of a call given a base.
     (w408a; the orchestrator's decision) A TEXT value of a param whose text form counts from 0 by its own format
     (SchemaParam.positions_text: GBDT's interaction_constraints, XGBoost's '[[0, 1], [2, 3]]') is refused in those
-    words for a caller of base 1, never read either way silently; a 0-based caller's text passes as before."""
-    if base != 0 and value.kind == SCHEMA_VALUE_TEXT and text_refused.byte_length() > 0:
+    words for a caller of base 1, never read either way silently; a 0-based caller's text passes as before. A WORD
+    (audit w1049a: HistGradientBoosting's interaction_cst 'pairwise' and 'no_interactions') writes no list, holds no
+    position and is every caller's: only a text that opens a bracket is that form."""
+    if (base != 0 and value.kind == SCHEMA_VALUE_TEXT and text_refused.byte_length() > 0
+            and value.text.find("[") >= 0):
         raise Error(text_refused)
     if ((value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY)
             and value.integer == Int64(SCHEMA_INTEGERS_BOOLS)):

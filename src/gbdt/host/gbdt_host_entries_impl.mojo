@@ -19,7 +19,7 @@ from core.hostptr import read_f32
 from gbdt.data.class_weight_body import class_weight_slot, class_weighted
 from checks.numerics import ftz, identical_sigmoid, identical_log
 from gbdt.models.exp_link_body import (
-    binary_class_value, exp_link_value, log_pair_values, pinned_start_centre, raw_centred,
+    binary_class_value, exp_link_value, log_pair_values, pinned_start_centre, raw_centred, twice_margin,
 )
 from core.soft_f64 import (
     SF64_ONE,
@@ -918,8 +918,12 @@ def gbdt_host_predict_multi_into(
         _entry_exp(out, rows_out * dim, op)
     elif mode >= 5 and mode <= 9:
         _entry_sk_link(mode, out, rows_out, dim, op, centre)  # the scikit-learn classes' device links' twins (lane w520-s4a)
-    elif mode >= 10 and mode <= 13:
+    elif mode >= 12 and mode <= 15:
         _entry_booster_link(mode, out, rows_out, dim, op)  # GradientBoosting's class and log probability (lane w1057)
+    elif mode == 10:
+        _entry_twice_link[False](out, rows_out, op)  # (audit w1049a) the exponential loss's two links
+    elif mode == 11:
+        _entry_twice_link[True](out, rows_out, op)
     else:
         _entry_sigmoid(out, rows_out * dim, op)
 
@@ -927,7 +931,7 @@ def gbdt_host_predict_multi_into(
 def gbdt_host_booster_link_into(mode: Int, margins: List[Float32], rows: Int, dim: Int,
                                 op: MutPointer[Float32, MutUntrackedOrigin]) raises:
     """The links of GradientBoosting's `prediction_type` over raw margins already walked (rows x dim, row-major): 4 the
-    exponential, 5 the log of a MultiClass row's probabilities, 8 a binary row's, 10 to 13 `_entry_booster_link`. For a
+    exponential, 5 the log of a MultiClass row's probabilities, 8 a binary row's, 12 to 15 `_entry_booster_link`. For a
     model with CTR columns, whose walk is `gbdt_host_predict_ctr_into`."""
     if mode == 4:
         _entry_exp(margins, rows * dim, op)
@@ -938,16 +942,16 @@ def gbdt_host_booster_link_into(mode: Int, margins: List[Float32], rows: Int, di
 
 
 def _entry_booster_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, op: _EntryF32Ptr) raises:
-    """The host twins of `class_value_link_kernel` (10 binary, 11 a MultiClass row with its pinned class last, 12 a
-    MultiClassOneVsAll row) and `log_sigmoid_link_kernel` (13), gbdt/models/kernel/resident_link.mojo (lane w1057): the
+    """The host twins of `class_value_link_kernel` (12 binary, 13 a MultiClass row with its pinned class last, 14 a
+    MultiClassOneVsAll row) and `log_sigmoid_link_kernel` (15), gbdt/models/kernel/resident_link.mojo (lane w1057): the
     class is the first largest of the float32 probabilities the softmax and sigmoid links write. The rows in contiguous
     ranges across the tasks."""
-    var binary = mode == 10
-    var logs = mode == 13
-    var w = dim + 1 if mode == 11 else dim
+    var binary = mode == 12
+    var logs = mode == 15
+    var w = dim + 1 if mode == 13 else dim
     var probs = List[Float32](length=1 if binary else max(rows * w, 1), fill=Float32(0))
     var pp = rebind[_EntryF32Ptr](probs.unsafe_ptr())
-    if mode == 11:
+    if mode == 13:
         _entry_softmax(margins, rows, dim, pp)
     elif not binary:
         _entry_sigmoid(margins, rows * dim, pp)
@@ -974,6 +978,28 @@ def _entry_booster_link(mode: Int, margins: List[Float32], rows: Int, dim: Int, 
     host_parallelize(finish, units)
     _ = len(probs)
     _ = len(margins)
+
+
+def _entry_twice_link[pair: Bool](margins: List[Float32], count: Int, op: _EntryF32Ptr):
+    """(audit w1049a) `twice_link_kernel`'s host twin (gbdt/models/kernel/resident_link.mojo): twice each binary raw
+    score, or with `pair` the log pair of it, the rows in contiguous ranges across the tasks."""
+    var units = _entry_units(count, 16 * count)
+    var chunk = host_predict_chunk(count, units)
+    var mp = Pointer(to=margins)
+
+    def rows(unit: Int) {imm chunk, imm count, imm mp, imm op}:
+        for i in range(unit * chunk, min(count, (unit + 1) * chunk)):
+            var margin = twice_margin(mp[][i])
+            comptime if pair:
+                var lo = Float32(0)
+                var hi = Float32(0)
+                log_pair_values(margin, lo, hi)
+                op[unsafe_offset=2 * i] = lo
+                op[unsafe_offset=2 * i + 1] = hi
+            else:
+                op[unsafe_offset=i] = margin
+
+    host_parallelize(rows, units)
 
 
 def _entry_exp(margins: List[Float32], count: Int, op: _EntryF32Ptr):

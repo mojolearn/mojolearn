@@ -44,7 +44,8 @@
 from std.sys.compile import is_defined
 from core.splitmix64 import splitmix64
 from autograd.program import (
-    OpsProgram, program_words, program_from_words, shape_text, same_shape, PROGRAM_IN_FLOAT, PROGRAM_PARAM_WEIGHT,
+    OpsProgram, program_words, program_from_words, program_sparse_operands, shape_text, same_shape, PROGRAM_IN_FLOAT,
+    PROGRAM_PARAM_WEIGHT,
 )
 from autograd.rankn import ShapeN
 from autograd.nn_cbw import OPS_CUSTOM_VJP, _fnv, _split_nodes
@@ -104,8 +105,12 @@ struct ScanCell(Movable):
     var custom_ids: List[Int]
     #: lane activation-ckpt: the checkpoint segment length (format 3), 0 for a plain scan (format 2)
     var every: Int
+    #: the scan node's operands (xs, the states, lengths, the parameters) that an embedding(sparse=True) of the cell reads
+    #: as its table (program.mojo `program_sparse_operands`)
+    var sparse: List[Int]
 
     def __init__(out self):
+        self.sparse = List[Int]()
         self.cell = OpsProgram()
         self.n_state = 0
         self.reverse = False
@@ -361,6 +366,12 @@ def scan_decode(ints: List[Int], fs: List[Float32]) raises -> ScanCell:
             got.drop_seed.append((UInt64(got.node_ints[k][1]) << 32) | UInt64(got.node_ints[k][0] & 0xFFFFFFFF))
         elif cell.code[k] == OPS_CUSTOM_VJP and len(got.custom_ids) == 0:
             got.custom_ids = List[Int](length=cell.n_nodes(), fill=-1)
+    got.sparse = program_sparse_operands(cell)
+    if has_lengths:
+        # (the node's lengths stand between the cell's inputs and its parameters)
+        for q in range(len(got.sparse)):  # driver-loop: over the cell's sparse tables, once per decoded node
+            if got.sparse[q] >= cell.n_in:
+                got.sparse[q] += 1
     got.cell = cell^
     got.n_state = n_state
     got.reverse = reverse

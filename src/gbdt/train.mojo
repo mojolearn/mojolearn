@@ -56,6 +56,9 @@ from gbdt.models.kernel.resident_link import (
     raw_pinned_link_kernel,
     pinned_codes_link_kernel,
     log_pair_link_kernel,
+    LINK_LOG_PAIR_TWICE,
+    LINK_RAW_TWICE,
+    twice_link_kernel,
     LINK_APPLY,
     apply_link_kernel,
     LINK_CLASS_BINARY,
@@ -4319,10 +4322,10 @@ def predict_capture_linked_into(
     elif (link_mode == LINK_CODES_PINNED or link_mode == LINK_CLASS_BINARY or link_mode == LINK_CLASS_PINNED
           or link_mode == LINK_CLASS_OVA):
         width = 1
-    elif link_mode == LINK_LOG_PAIR:
+    elif link_mode == LINK_LOG_PAIR or link_mode == LINK_LOG_PAIR_TWICE or link_mode == LINK_RAW_TWICE:
         if approx_dim != 1:
-            raise Error("predict_capture_linked_into: the binary log pair needs a one-dimensional model")
-        width = 2
+            raise Error("predict_capture_linked_into: a binary link needs a one-dimensional model")
+        width = 1 if link_mode == LINK_RAW_TWICE else 2
     elif (link_mode != LINK_RAW and link_mode != LINK_SIGMOID and link_mode != LINK_EXP
           and link_mode != LINK_LOG_SIGMOID):
         raise Error("predict_capture_linked_into: link mode " + String(link_mode) + " is not a captured link")
@@ -4410,6 +4413,16 @@ def predict_capture_linked_into(
     elif link_mode == LINK_LOG_SIGMOID:
         ctx.enqueue_function[log_sigmoid_link_kernel](
             stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows), Int32(approx_dim),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_RAW_TWICE:
+        ctx.enqueue_function[twice_link_kernel[False]](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows),
+            grid_dim=link_blocks, block_dim=LINK_BLOCK,
+        )
+    elif link_mode == LINK_LOG_PAIR_TWICE:
+        ctx.enqueue_function[twice_link_kernel[True]](
+            stage.unsafe_ptr(), d_out.unsafe_ptr(), Int32(virtual_rows),
             grid_dim=link_blocks, block_dim=LINK_BLOCK,
         )
     else:

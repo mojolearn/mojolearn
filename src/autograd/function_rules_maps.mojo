@@ -1726,7 +1726,27 @@ def _frame(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         for j in range(4):  # small-loop(as above)
             _give_items(call, r, call.array_inputs[j], r.backward.scale(r.backward.mul(slopes[j], root), radius * scale))
         return True
-    var ellipsoid = String("W=sqrt(1-0.0066943799901413165*s*s);N=6378137/W;M=N*0.9933056200098587/(W*W);")
+    # the ellipsoid's semi-major axis, e^2 and 1 - e^2: WGS-84's, or of the two axes the frames' `ell` gives
+    var major = String("6378137")
+    var square = String("0.0066943799901413165")
+    var rest = String("0.9933056200098587")
+    var given = call.at("ell")
+    if given >= 0:
+        ref axes = call.values[given].numbers
+        if len(axes) != 2:
+            return False
+        var flat = (axes[0] - axes[1]) / axes[0]
+        var e2 = flat * (2.0 - flat)
+        major = String("Ea")
+        square = String("Eq")
+        rest = String("Er")
+        names.append(major.copy())
+        values.append(r.backward.full([1], Float32(axes[0])))
+        names.append(square.copy())
+        values.append(r.backward.full([1], Float32(e2)))
+        names.append(rest.copy())
+        values.append(r.backward.full([1], Float32(1.0 - e2)))
+    var ellipsoid = String("W=sqrt(1-") + square + "*s*s);N=" + major + "/W;M=N*" + rest + "/(W*W);"
     if name == "astro.vincenty_inverse":
         # the first variation of a geodesic's length: each end moves along or against the line
         r.refuse_answer(True, String("two points coincide, or the method did not converge, where the distance has no derivative"))
@@ -1782,8 +1802,8 @@ def _frame(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var ned = name.find("ned") >= 0
     var origin = String("")
     if from_local or to_local:
-        origin = String("sp=sin(lat0);cp=cos(lat0);sl=sin(lon0);cl=cos(lon0);n0=6378137/sqrt(1-0.0066943799901413165*sp*sp);")
-        origin += "x0=(n0+h0)*cp*cl;y0=(n0+h0)*cp*sl;z0=(n0*0.9933056200098587+h0)*sp;"
+        origin = String("sp=sin(lat0);cp=cos(lat0);sl=sin(lon0);cl=cos(lon0);n0=") + major + "/sqrt(1-" + square + "*sp*sp);"
+        origin += String("x0=(n0+h0)*cp*cl;y0=(n0+h0)*cp*sl;z0=(n0*") + rest + "+h0)*sp;"
     var text = String("")
     if from_local:
         # (enu2ecef names its offsets e1, n1, u1; every ned2 function n, e, d)
@@ -1797,8 +1817,8 @@ def _frame(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var point = String("X=x;Y=y;Z=z;")
         if name.startswith("astro.geodetic2"):
             var height = String("alt") if _entry(call, String("alt")) >= 0 else String("h")
-            point = String("s=sin(lat);c=cos(lat);N=6378137/sqrt(1-0.0066943799901413165*s*s);X=(N+") + height
-            point += ")*c*cos(lon);Y=(N+" + height + ")*c*sin(lon);Z=(N*0.9933056200098587+" + height + ")*s;"
+            point = String("s=sin(lat);c=cos(lat);N=") + major + "/sqrt(1-" + square + "*s*s);X=(N+" + height
+            point += ")*c*cos(lon);Y=(N+" + height + ")*c*sin(lon);Z=(N*" + rest + "+" + height + ")*s;"
         if not to_local:
             text = point + weights[0] + "*X+" + weights[1] + "*Y+" + weights[2] + "*Z"
         else:

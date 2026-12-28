@@ -149,9 +149,11 @@ from gbdt.models.kernel.resident_link import (
     LINK_CODES_PINNED,
     LINK_EXP,
     LINK_LOG_PAIR,
+    LINK_LOG_PAIR_TWICE,
     LINK_LOG_SIGMOID,
     LINK_LOG_SOFTMAX,
     LINK_RAW_PINNED,
+    LINK_RAW_TWICE,
     STAGE_BLOCK,
     STAGE_NO_BAD,
     STAGE_SKIP,
@@ -164,6 +166,7 @@ from gbdt.models.kernel.resident_link import (
     raw_pinned_link_kernel,
     resident_link_kernel,
     resident_stage_kernel,
+    twice_link_kernel,
 )
 from core.shared_slot import SharedSlot
 from core.fold_x_device import fold_x_fill, fold_x_store_into
@@ -723,11 +726,11 @@ struct ResidentGbdtModel(Movable):
             width = dim + 1
         elif mode == LINK_CODES_PINNED:
             width = 1
-        elif mode == LINK_LOG_PAIR:
+        elif mode == LINK_LOG_PAIR or mode == LINK_LOG_PAIR_TWICE or mode == LINK_RAW_TWICE:
             if dim != 1:
-                raise Error("gbdt_resident_predict: the binary log pair needs a one-dimensional model; this one has dim "
+                raise Error("gbdt_resident_predict: a binary link needs a one-dimensional model; this one has dim "
                             + String(dim))
-            width = 2
+            width = 1 if mode == LINK_RAW_TWICE else 2
         elif mode == LINK_CLASS_BINARY or mode == LINK_CLASS_PINNED or mode == LINK_CLASS_OVA:
             width = 1
         elif mode == LINK_LOG_SIGMOID:
@@ -837,6 +840,14 @@ struct ResidentGbdtModel(Movable):
             elif mode == LINK_LOG_SIGMOID:
                 ctx.enqueue_function[log_sigmoid_link_kernel](
                     cursor, linked, Int32(n_rows), Int32(dim), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            elif mode == LINK_RAW_TWICE:
+                ctx.enqueue_function[twice_link_kernel[False]](
+                    cursor, linked, Int32(n_rows), grid_dim=link_blocks, block_dim=LINK_BLOCK,
+                )
+            elif mode == LINK_LOG_PAIR_TWICE:
+                ctx.enqueue_function[twice_link_kernel[True]](
+                    cursor, linked, Int32(n_rows), grid_dim=link_blocks, block_dim=LINK_BLOCK,
                 )
             else:
                 ctx.enqueue_function[resident_link_kernel](

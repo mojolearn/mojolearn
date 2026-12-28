@@ -1,0 +1,12 @@
+diff --git a/signal/ls_bootstrap.mojo b/signal/ls_bootstrap.mojo
+--- a/signal/ls_bootstrap.mojo
++++ b/signal/ls_bootstrap.mojo
+@@ -86,7 +86,7 @@
+     var sw = D64_ZERO
+     var sy = D64_ZERO
+     for i in range(n):  # the replicate's observations, ascending
+-        var k = Int(draw_row_index(key, first + t, i, Int32(n)))
++        var k = i  # SABOTAGE w1046-bootstrap-undrawn: every series is the observations as given
+         var weight = D64_ONE
+         if has_dy:
+             weight = ddiv(D64_ONE, dmul(dy[unsafe_offset=k], dy[unsafe_offset=k]))

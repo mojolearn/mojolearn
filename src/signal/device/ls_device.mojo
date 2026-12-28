@@ -19,8 +19,9 @@ from core.member_dtypes import MEMBER_F64
 from signal.design_words import DW
 from signal.lombscargle import (
     LS_SCAL_WORDS, LS_FIT_WORDS, LS_NORM_AMPLITUDE, ls_prep, ls_freq_unit, ls_model_fit_unit, ls_model_point,
-    ls_fap_point, ls_fap_scal_unit,
+    ls_fap_point, ls_fap_scal_unit, LS_FAP_BOOTSTRAP,
 )
+from signal.device.ls_bootstrap_device import ls_bootstrap_device
 from signal.host.ls_host import LsRequest, LS_OP_PERIODOGRAM, LS_OP_MODEL, LS_OP_FAP
 
 comptime _TPB = 128
@@ -65,19 +66,19 @@ def ls_model_kernel(n_fit: Int32, freq: UInt64, tf: DW, n: Int32, unit: Int32, w
         ls_model_point(i, freq, tf, Int(unit), ws.unsafe_offset(3 * Int(n)).unsafe_offset(LS_SCAL_WORDS), dst)
 
 
-def ls_fap_scal_kernel(n: Int32, fmax: UInt64, unit: Int32, ws: DW):
+def ls_fap_scal_kernel(n: Int32, fmax: UInt64, unit: Int32, norm: Int32, ws: DW):
     """One thread: the false-alarm probability's per-call words (`ls_fap_scal_unit`) after the scalars."""
     if _tid() == 0:
         var scal = ws.unsafe_offset(3 * Int(n))
-        ls_fap_scal_unit(fmax, Int(unit), Int(n), scal, scal.unsafe_offset(LS_SCAL_WORDS))
+        ls_fap_scal_unit(fmax, Int(unit), Int(n), Int(norm), scal, scal.unsafe_offset(LS_SCAL_WORDS))
 
 
-def ls_fap_kernel(n_power: Int32, pw: DW, n: Int32, method: Int32, ws: DW, dst: DW):
+def ls_fap_kernel(n_power: Int32, pw: DW, n: Int32, method: Int32, norm: Int32, ws: DW, dst: DW):
     var i = _tid()
     if i < Int(n_power):
         var nn = Int(n)
         var fw = ws.unsafe_offset(3 * nn).unsafe_offset(LS_SCAL_WORDS)
-        dst[unsafe_offset=i] = ls_fap_point(pw[unsafe_offset=i], nn, Int(method), fw[unsafe_offset=0], fw[unsafe_offset=1], fw[unsafe_offset=2])
+        dst[unsafe_offset=i] = ls_fap_point(pw[unsafe_offset=i], nn, Int(method), Int(norm), fw[unsafe_offset=0], fw[unsafe_offset=1], fw[unsafe_offset=2])
 
 
 def ls_run_device(ctx: DeviceContext, req: LsRequest) raises:
@@ -86,7 +87,7 @@ def ls_run_device(ctx: DeviceContext, req: LsRequest) raises:
     var n = req.n
     var there = req.there
     var x = lent_words[DType.uint64](ctx, req.x, n, there & 1 != 0)
-    # the FAP has no y: x's words stand in (never read for its scalars); the address is chosen, not the pointer
+    # the FAP (but for its bootstrap) has no y: x's words stand in (never read for its scalars); the address is chosen, not the pointer
     # (lane nf-integrate-1, the Metal pointer-select defect)
     var y = lent_words[DType.uint64](ctx, req.y if req.y != 0 else req.x, n, there & (2 if req.y != 0 else 1) != 0)
     var wi = lent_words[DType.uint64](ctx, req.weights, n if req.weights != 0 else 0, there & 8 != 0)
@@ -118,11 +119,13 @@ def ls_run_device(ctx: DeviceContext, req: LsRequest) raises:
         ctx.enqueue_function[ls_model_kernel](Int32(req.n_fit), req.freq, aux.unsafe_ptr(), Int32(n), Int32(req.unit),
                                               ws.unsafe_ptr(), dst.unsafe_ptr(), grid_dim=_grid(req.n_fit),
                                               block_dim=_TPB)
+    elif req.method == LS_FAP_BOOTSTRAP:
+        ls_bootstrap_device(ctx, req, x, y, wi, aux, ws, dst)
     else:
-        ctx.enqueue_function[ls_fap_scal_kernel](Int32(n), req.fmax, Int32(req.unit), ws.unsafe_ptr(), grid_dim=1,
-                                                 block_dim=1)
+        ctx.enqueue_function[ls_fap_scal_kernel](Int32(n), req.fmax, Int32(req.unit), Int32(req.fap_norm), ws.unsafe_ptr(),
+                                                 grid_dim=1, block_dim=1)
         ctx.enqueue_function[ls_fap_kernel](Int32(req.n_power), aux.unsafe_ptr(), Int32(n), Int32(req.method),
-                                            ws.unsafe_ptr(), dst.unsafe_ptr(), grid_dim=_grid(req.n_power),
+                                            Int32(req.fap_norm), ws.unsafe_ptr(), dst.unsafe_ptr(), grid_dim=_grid(req.n_power),
                                             block_dim=_TPB)
     answer_land[DType.uint64](ctx, dst, req.dst, out_words, there & 16 != 0, MEMBER_F64)  # (each word one float64)
     ctx.synchronize()

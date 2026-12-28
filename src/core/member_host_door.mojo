@@ -129,6 +129,7 @@ from core.member_plan_cw import member_plan_cw_option_table  # the one dict tabl
 from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
 from core.member_abi import MemberCwGiven  # lane core-owed-f: the one GIVEN table holder (a nested plan's too)
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
+from gbdt.gbdt_fit_names import gbdt_named_constraint_words  # lane w1056: a constraint by column name (no learner code)
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_field_rows  # lane fix-convc-audit (a method's "field_block")
@@ -1560,11 +1561,15 @@ def _class_weight_given(e: SchemaEstimator, readv: SchemaGiven, fit_classes: Lis
     SGD, LogisticRegression, LinearSVC and SVC): a union param packed at a word whose final is a dict (the reader packs
     nothing for it, core/member_schema.mojo `_union`), its weights matched to THIS fit's classes (`_cw_match`) as
     `count` float64 words in `given` (the caller narrows them for a float32 reader). True when there is one. One pass
-    over the params per fit of such a family; the table only for a state given a dict."""
+    over the params per fit of such a family; the table only for a state given a dict. (Lane w1056) The Gbdt family's
+    `class_weight` (HistGradientBoostingClassifier's) is read by the family's hook, which packs nothing for a dict
+    either: it is taken by its name, as that family holds another parameter a dict is a value of (`monotonic_cst`)."""
     for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per fit)
         ref p = e.params[j]
-        if (p.reads != SCHEMA_UNION or p.pack != SCHEMA_PACK_WORD or j >= len(readv.finals)
-                or readv.finals[j].kind != SCHEMA_VALUE_DICT):
+        if j >= len(readv.finals) or readv.finals[j].kind != SCHEMA_VALUE_DICT:
+            continue
+        if not ((p.reads == SCHEMA_UNION and p.pack == SCHEMA_PACK_WORD)
+                or (e.family == MEMBER_FAMILY_GBDT and p.name == "class_weight")):
             continue
         given = _cw_match(readv.finals[j], fit_classes, labelled, count)
         return True
@@ -2221,6 +2226,13 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             options.append(Float64(len(fwd_cw)))
             for k in range(len(fwd_cw)):  # small-loop(the dict's spec words, once per fit)
                 options.append(fwd_cw[k])
+    if named >= 0 and plan.family == MEMBER_FAMILY_GBDT:
+        # (lane w1056) a boosting class's monotone constraint given as a dict keyed by COLUMN NAMES: each name's
+        # column among THIS fit's feature names (the C entry keeps them on the record before a Gbdt fit,
+        # capi/mojolearn_core_capi.mojo `_feature_names_before_fit`), as the fit's option words behind `eval_at`'s
+        # (gbdt/gbdt_fit_names.mojo; refused there in scikit-learn's words when X has no names or not that one).
+        # One family compare a fit for every other family; one parameter lookup a Gbdt fit
+        gbdt_named_constraint_words(e, named_read.finals, record.feature_names, options)
     if len(step_words) > 0:
         if (call.flags & MEMBER_FIT_OPTIONS) != 0:  # (core/member_fit_arrays.mojo: some given as arrays by name too)
             step_words.extend(member_label_words_read(MemberMatrix(call.params, call.param_count, 1, MEMBER_F64)))

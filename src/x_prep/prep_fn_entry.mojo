@@ -28,7 +28,9 @@ to this entry and deletes their sequences.
       scikit-learn's function forms scale, minmax_scale, maxabs_scale, robust_scale, normalize, binarize,
       power_transform, quantile_transform: their class (StandardScaler, MinMaxScaler, MaxAbsScaler, RobustScaler,
       Normalizer, Binarizer, PowerTransformer, QuantileTransformer) made by name and fitted with fit_transform into the
-      caller's dst (`_form`): one body, the class's; bits are the class's fit_transform bits
+      caller's dst (`_form`): one body, the class's; bits are the class's fit_transform bits. Along the other axis
+      (scikit-learn's `axis`) the same body runs on the transpose, made and undone where X lies (`_form_turned`,
+      `_normalize_lines`)
   PREP_FN_LABEL_BINARIZE (16), PREP_FN_ADD_DUMMY_FEATURE (17) (lane w520-s5a, 2026-12-20)
       label_binarize: LabelBinarizer's label_binarize_unit over codes in the caller's class order (`_label_binarize`);
       add_dummy_feature: a constant column and the row concat (`_add_dummy_feature`); each mints its RESULT
@@ -135,7 +137,8 @@ from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
 from x_prep.prep_select_run import mi_check_neighbors, mi_check_shape, mi_mask_of_indices, mi_columns
 from x_prep.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
-from x_prep.prep_scprep_run import SpInput
+from x_prep.prep_scprep_run import SpInput, csr_answer_stage
+from core.sparse_result import sparse_csr_fields  # label_binarize(sparse_output=True)
 from core.member_families import MEMBER_FAMILY_SELECT
 from metricsfn.member_route_rows_fam2f import (
     fam2f_route_words, FAM2F_IDN_FAM, FAM2F_LABEL_PACKED, FAM2F_LABEL_FALLBACK,
@@ -184,7 +187,7 @@ from core.device_route import VENDOR_METAL
 from x_prep.maxabs_native_run import MAXABS_FUSED_LIMIT, maxabs_fit_plan, maxabs_fit_program, maxabs_fit_refuse
 from x_prep.prep_select_run import mi_class_check, mi_class_count_stage, mi_int_words
 from x_prep.prep_stateless_native_run import (
-    OP_BINARIZE, OP_NORMALIZE, OP_PERM_ROWS, OP_PT_APPLY, OP_QT_APPLY, OP_RGATHER, PrepLayout, _place_scratch,
+    OP_BINARIZE, OP_NORMALIZE, OP_PERM_ROWS, OP_PT_APPLY, OP_QT_APPLY, OP_RGATHER, OP_TRANSPOSE, PrepLayout, _place_scratch,
     _power_program, _quantile_program,
 )
 from x_prep.prep_x_record import PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH
@@ -364,6 +367,8 @@ def _copy_f32(src: Int, dst: Int, count: Int):
 #: ints 12, X's dtype word, and ints 3, y's: the device bit says the address is device memory
 comptime _X_DTYPE = 12
 comptime _Y_DTYPE = 3
+#: the axis of the function forms that have one (`_form`)
+comptime _AXIS = 14
 #: what a call says of a lent CSC or COO matrix (core/host_ran.mojo `host_ran_text`)
 comptime SPARSE_GROUPING_PART: StaticString = "the grouping by row of a CSC or COO matrix"
 comptime SPARSE_GROUPING_WHY: StaticString = "its repeated entries are summed by the CPU's admission; give the matrix as CSR"
@@ -1393,15 +1398,19 @@ def _given_int(q: _IntP, slot: Int, flag_slot: Int) -> SchemaValue:
     return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
 
 
-def _normalize_norms(a: _IntP, q: _IntP) raises -> Int:
-    """normalize(return_norm=True): the normalized rows (address 2) and the norm each row was divided by (address 3, 1 for a
-    row of zeros, as scikit-learn returns it), both from the ONE stage of Normalizer (x_prep/transform.mojo
-    `normalize_unit`), which writes the divisor beside the row. An answer without a dst is a field of the RESULT, on the device
-    when X is lent there.
+def _normalize_lines(a: _IntP, q: _IntP) raises -> Int:
+    """normalize(return_norm=True) or normalize(axis=0): the normalized rows, or columns (int 14 is 0), at address 2, and, asked
+    for (int 6), the norm each was divided by (1 for a line of zeros, as scikit-learn returns it), a field of the RESULT.
+    Both come from the ONE stage of Normalizer (x_prep/transform.mojo `normalize_unit`), which writes the divisor beside the
+    row; the columns are its rows in the transpose, which the program makes before the stage and undoes after it. An answer
+    without a dst is a field of the RESULT, on the device when X is lent there.
 
-    CARE: once per call: the finite test Normalizer's own admission makes, one program of one stage a row."""
+    CARE: once per call: the finite test Normalizer's own admission makes, one program of one to three stages."""
     var n = q[unsafe_offset=0]
     var d = q[unsafe_offset=1]
+    var columns = q[unsafe_offset=_AXIS] == 0
+    var asked = q[unsafe_offset=6] != 0
+    var lines = d if columns else n
     var words = n * d
     var there = on_device(q[unsafe_offset=_X_DTYPE])
     var finite: Bool
@@ -1414,28 +1423,26 @@ def _normalize_norms(a: _IntP, q: _IntP) raises -> Int:
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[unsafe_offset=0]]
     var x = enc_input(prog, words, 0)
+    var source = x
+    if columns:
+        source = prog.work(words)
+        prep_program_stage(prog.program, OP_TRANSPOSE, words, x, n, d, source)
     var rows_at = prog.alloc(words)
-    var norms_at = prog.alloc(n)
-    prep_program_stage(prog.program, OP_NORMALIZE, n, x, n, d, q[unsafe_offset=10], rows_at, norms_at)
-    var names = List[String]()
-    var dtypes = List[Int]()
-    if a[unsafe_offset=2] == 0:
-        names.append(String("X_tr"))
-        dtypes.append(FN_F32)
-    if a[unsafe_offset=3] == 0:
-        names.append(String("norms"))
-        dtypes.append(FN_F32)
-    var fields = FnResult(names^, dtypes^)
+    var norms_at = prog.alloc(lines)
+    var normed = prog.work(words) if columns else rows_at
+    prep_program_stage(prog.program, OP_NORMALIZE, lines, source, lines, words // lines, q[unsafe_offset=10], normed, norms_at)
+    if columns:
+        prep_program_stage(prog.program, OP_TRANSPOSE, words, normed, d, n, rows_at)
+    var fields = FnResult([String("X_tr"), String("norms")], [FN_F32, FN_F32])
     var lent = FnProgLent()
     if there:
         lent.source(0, a[unsafe_offset=0], words)
     var rows_to = a[unsafe_offset=2] if a[unsafe_offset=2] != 0 else lent.answer(fields, 0, [n, d], rows_at)
-    var norms_to = a[unsafe_offset=3]
-    if norms_to == 0:
-        norms_to = lent.answer(fields, 1 if a[unsafe_offset=2] == 0 else 0, [n], norms_at)
+    var norms_to = lent.answer(fields, 1, [lines], norms_at) if asked else 0
     var ran = lent.run(fn_select_plan().route, prog, owners, fields)
     lent.land(ran, rows_at, rows_to, words)
-    lent.land(ran, norms_at, norms_to, n)
+    if asked:
+        lent.land(ran, norms_at, norms_to, lines)
     _ = ran^  # read above
     return fields.mint()
 
@@ -1451,15 +1458,17 @@ def _form(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     (minmax_scale's feature_range, robust_scale's quantile_range: two float64 words); ints 0 n, 1 d, 5 the first flag
     (with_mean, with_centering, standardize, ignore_implicit_zeros), 6 the second (with_std, with_scaling),
     7 unit_variance / n_quantiles, 8 random_state (its given flag ints 9), 10 the spelling's code (normalize's norm,
-    power_transform's method, quantile_transform's output_distribution), 11 subsample (its given flag ints 13);
-    floats 0 binarize's threshold.
+    power_transform's method, quantile_transform's output_distribution), 11 subsample (its given flag ints 13), 14 the
+    axis (the forms that have one: the class works along 0, Normalizer along 1; the other: `_form_turned`,
+    `_normalize_lines`); floats 0 binarize's threshold.
 
     CARE: once per call: one construction, one fit (the class's own program, parallel inside), one free; nothing per
     row or element here. State: none kept (made and freed in the call)."""
     var n = q[unsafe_offset=0]
     var d = q[unsafe_offset=1]
-    if operation == PREP_FN_NORMALIZE and q[unsafe_offset=6] != 0 and n * d > 0:
-        return _normalize_norms(a, q)
+    var turned = q[unsafe_offset=_AXIS] == (0 if operation == PREP_FN_NORMALIZE else 1)
+    if operation == PREP_FN_NORMALIZE and (q[unsafe_offset=6] != 0 or turned) and n * d > 0:
+        return _normalize_lines(a, q)
     var keys = List[String]()
     var values = List[SchemaValue]()
     var name = String("")
@@ -1521,6 +1530,11 @@ def _form(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         values.append(_given_int(q, 11, 13))
         keys.append(String("random_state"))
         values.append(_given_int(q, 8, 9))
+    if turned:
+        if n * d > 0:
+            return _form_turned(operation, a, on_device(q[unsafe_offset=_X_DTYPE]), n, d, name, public, keys, values)
+        n = d  # (no element: the class refuses the transpose's shape in its words)
+        d = q[unsafe_offset=0]
     if on_device(q[unsafe_offset=_X_DTYPE]) and n * d > 0:
         return _form_there(operation, a, n, d, name, public, keys, values)
     # lane w520-s3a: the one helper every estimator function form uses (core/estimator_form.mojo: made, fitted and
@@ -1529,6 +1543,105 @@ def _form(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     form.fit(MemberMatrix(a[unsafe_offset=0], n, d, MEMBER_F32), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM,
              MemberMatrix(a[unsafe_offset=2], n, d, MEMBER_F32), List[String](), List[SchemaValue]())
     return 0
+
+
+def _fused_past(operation: Int, words: Int) -> Bool:
+    """MaxAbsScaler and RobustScaler fuse their fit and apply stages below their own word limit; an X past it takes the class's
+    ordinary fit."""
+    return ((operation == PREP_FN_MAXABS_SCALE and words >= MAXABS_FUSED_LIMIT)
+            or (operation == PREP_FN_ROBUST_SCALE and words >= ROBUST_FUSED_LIMIT))
+
+
+def _turn(source: Int, slot: Int, rows: Int, cols: Int, to: Int, kept: Int) raises:
+    """The transpose of the rows x cols float32 words at host address `source`, or in slot `slot` (-1: none), at host address
+    `to`, or in slot `kept` (-1: none): one program of one stage, a unit an element."""
+    var words = rows * cols
+    var prog = EncProgram(xprep_r3("work"))
+    var x = enc_input(prog, words, 0)
+    var turned = prog.alloc(words)
+    prep_program_stage(prog.program, OP_TRANSPOSE, words, x, rows, cols, turned)
+    var stays = List[Int]()
+    if kept >= 0:
+        stays = [turned, words, kept]
+    var ran = fn_prog_run_kept(fn_select_plan().route, prog, [source], [slot], stays)
+    if kept < 0:
+        _copy_f32(ran.address() + 4 * turned, to, words)
+    _ = ran^  # read above
+
+
+def _form_turned(operation: Int, a: _IntP, lent: Bool, n: Int, d: Int, name: String, public: String, keys: List[String],
+                 values: List[SchemaValue]) raises -> Int:
+    """`_form` along the other axis (scikit-learn's axis=1 of the scalers and of quantile_transform): the class's
+    fit_transform of X's transpose, transposed. On a GPU column the transpose, the class's stages and the transpose back run
+    where the words lie, in device memory this call owns: X goes there once (`lent`: it lies there) and the answer comes home
+    once, or stays, a field of the RESULT (address 2 is 0). An X past the fused limit (`_fused_past`) comes to the host for
+    the class's ordinary fit, as in `_form_there`. Once per call that asks for the other axis."""
+    var words = n * d
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var x = List[Float32](length=words, fill=Float32(0))
+        var y = List[Float32](length=words, fill=Float32(0))
+        _turn(a[unsafe_offset=0], -1, n, d, Int(x.unsafe_ptr()), -1)
+        var form = EstimatorForm(name, public, keys, values)
+        form.fit(MemberMatrix(Int(x.unsafe_ptr()), d, n, MEMBER_F32), MemberMatrix(), MemberMatrix(), MEMBER_OP_TRANSFORM,
+                 MemberMatrix(Int(y.unsafe_ptr()), d, n, MEMBER_F32), List[String](), List[SchemaValue]())
+        _turn(Int(y.unsafe_ptr()), -1, d, n, a[unsafe_offset=2], -1)
+        _ = len(x) + len(y)  # read through their addresses above
+        return 0
+    else:
+        var fields = FnResult([String("X_tr")], [FN_F32])
+        var own = LentAnswers(True)  # the two transposes' device words: freed with this value, never handed over
+        var answers = LentAnswers(True)
+        var x_at = own.make("X", FN_F32, [d, n], 4 * words, 0)
+        var slots = LentSlots()
+        var x = slots.slot(x_at, words)
+        _turn(a[unsafe_offset=0], slots.slot(a[unsafe_offset=0], words) if lent else -1, n, d, 0, x)
+        var home = List[Float32]()
+        var y_at = 0
+        var y = -1
+        if _fused_past(operation, words):
+            var turned = lent_home(x_at, words)
+            home = List[Float32](length=words, fill=Float32(0))
+            y_at = Int(home.unsafe_ptr())
+            var form = EstimatorForm(name, public, keys, values)
+            form.fit(MemberMatrix(Int(turned.unsafe_ptr()), d, n, MEMBER_F32), MemberMatrix(), MemberMatrix(),
+                     MEMBER_OP_TRANSFORM, MemberMatrix(y_at, d, n, MEMBER_F32), List[String](), List[SchemaValue]())
+            _ = len(turned)  # read by the fit through its address
+        else:
+            y_at = own.make("Y", FN_F32, [d, n], 4 * words, 0)
+            y = slots.slot(y_at, words)
+            _class_there(operation, x_at, x, y, y_at, d, n, name, public, keys, values)
+        if a[unsafe_offset=2] != 0:
+            _turn(y_at, y, d, n, a[unsafe_offset=2], -1)
+        else:
+            var to = answers.alloc(fields, 0, [n, d])
+            _turn(y_at, y, d, n, 0, slots.slot(to, words))
+            var ctx = sequence_ctx()
+            publish_words(ctx, to, words, FN_F32)
+            ctx.synchronize()
+        _ = len(home)  # read by the last program through its address
+        slots.keep()  # the views of every device word above: past the runs
+        answers.give(fields)
+        _ = own^  # (the words the slots view: past the slots' last reader)
+        return fields.mint()
+
+
+def _class_there(operation: Int, address: Int, x: Int, kept: Int, to: Int, n: Int, d: Int, name: String, public: String,
+                 keys: List[String], values: List[SchemaValue]) raises:
+    """The class made by name, its fit_transform of the n x d words in slot `x` (at device `address`) into slot `kept`, or
+    (-1) to host address `to`, and its state freed: StandardScaler and MinMaxScaler by their own hand-off form
+    (`_scaler_there`), the others by their fit programs (`_programs_there`)."""
+    var index = schema_find(name)
+    if index < 0:
+        raise Error("ImportError: mojolearn: " + public + " needs " + name + ", which is not in this library's schema")
+    var made = member_host_new_named(index, keys, values)
+    try:
+        if operation == PREP_FN_SCALE or operation == PREP_FN_MINMAX_SCALE:
+            _scaler_there(made, x, kept, to, n, d)
+        else:
+            member_host_fit_checks(made.record, MEMBER_OP_FIT)
+            _programs_there(operation, made, address, x, kept, to, n, d)
+    finally:
+        member_state_unmade(made.plan, made.state)
 
 
 def _form_there(operation: Int, a: _IntP, n: Int, d: Int, name: String, public: String, keys: List[String],
@@ -1543,8 +1656,7 @@ def _form_there(operation: Int, a: _IntP, n: Int, d: Int, name: String, public: 
         raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
     else:
         var fields = FnResult([String("X_tr")], [FN_F32])
-        if ((operation == PREP_FN_MAXABS_SCALE and n * d >= MAXABS_FUSED_LIMIT)
-                or (operation == PREP_FN_ROBUST_SCALE and n * d >= ROBUST_FUSED_LIMIT)):
+        if _fused_past(operation, n * d):
             var home = lent_home(a[unsafe_offset=0], n * d)
             var to = a[unsafe_offset=2] if a[unsafe_offset=2] != 0 else fields.alloc(0, [n, d])
             var form = EstimatorForm(name, public, keys, values)
@@ -1552,28 +1664,17 @@ def _form_there(operation: Int, a: _IntP, n: Int, d: Int, name: String, public: 
                      MEMBER_OP_TRANSFORM, MemberMatrix(to, n, d, MEMBER_F32), List[String](), List[SchemaValue]())
             _ = len(home)  # read by the fit through its address
             return fields.mint()
-        var index = schema_find(name)
-        if index < 0:
-            raise Error("ImportError: mojolearn: " + public + " needs " + name + ", which is not in this library's schema")
-        var made = member_host_new_named(index, keys, values)
         var slots = LentSlots()
         var answers = LentAnswers(True)
-        try:
-            var there = a[unsafe_offset=2] == 0
-            var x = slots.slot(a[unsafe_offset=0], n * d)
-            var to = answers.alloc(fields, 0, [n, d]) if there else a[unsafe_offset=2]
-            var kept = slots.slot(to, n * d) if there else -1
-            if operation == PREP_FN_SCALE or operation == PREP_FN_MINMAX_SCALE:
-                _scaler_there(made, x, kept, to, n, d)
-            else:
-                member_host_fit_checks(made.record, MEMBER_OP_FIT)
-                _programs_there(operation, made, a[unsafe_offset=0], x, kept, to, n, d)
-            if there:
-                var ctx = sequence_ctx()
-                publish_words(ctx, to, n * d, FN_F32)
-                ctx.synchronize()
-        finally:
-            member_state_unmade(made.plan, made.state)
+        var there = a[unsafe_offset=2] == 0
+        var x = slots.slot(a[unsafe_offset=0], n * d)
+        var to = answers.alloc(fields, 0, [n, d]) if there else a[unsafe_offset=2]
+        var kept = slots.slot(to, n * d) if there else -1
+        _class_there(operation, a[unsafe_offset=0], x, kept, to, n, d, name, public, keys, values)
+        if there:
+            var ctx = sequence_ctx()
+            publish_words(ctx, to, n * d, FN_F32)
+            ctx.synchronize()
         slots.keep()  # the views of X and of the answer: past the runs
         answers.give(fields)
         return fields.mint()
@@ -1711,9 +1812,11 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     classes_). Three stages of one program: each y found among the classes sorted by the encoders' total order
     (`lookup_unit`, the encoders' category lookup), its sorted index mapped to the caller's position (`remap_codes_unit`;
     a label in no class stays -1, a row of neg_label), then pos_label where the code is the column, else neg_label: one
-    column (the last class given) for at most two classes, else one per class in the caller's order. Int32 out.
+    column (the last class given) for at most two classes, else one per class in the caller's order. Int32 out; with
+    sparse_output the entries that are not zero, as a CSR matrix ("Y.data" .. "Y.shape").
 
-    The request: addresses 0 y (float32 n), 1 classes (float32 k); ints 0 n, 1 k, 5 neg_label, 6 pos_label.
+    The request: addresses 0 y (float32 n), 1 classes (float32 k); ints 0 n, 1 k, 5 neg_label, 6 pos_label, 7
+    sparse_output.
     CARE: once per call: a sort of the k classes on the host (class metadata, never the rows) and one program; every
     row and element is a stage's unit."""
     var n = q[unsafe_offset=0]
@@ -1724,6 +1827,10 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
         raise Error("ValueError: y has 0 samples: array([], dtype=float32)")
     if neg >= pos:
         raise Error("ValueError: neg_label=" + String(neg) + " must be strictly less than pos_label=" + String(pos) + ".")
+    var sparse = q[unsafe_offset=7] != 0
+    if sparse and (pos == 0 or neg != 0):
+        raise Error("ValueError: Sparse binarization is only supported with non zero pos_label and zero neg_label, got "
+                    + "pos_label=" + String(pos) + " and neg_label=" + String(neg))
     if k <= 0:
         raise Error("ValueError: label_binarize: classes holds no class")
     # the classes in the encoders' order (canonical words: -0.0 as +0.0, one NaN; `key`), each with its position in
@@ -1759,7 +1866,8 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     var nmap = prog.put_floats(count)
     var sorted_codes = prog.work(n)
     var codes = prog.work(n)
-    var out = prog.alloc(n * width)
+    # (sparse_output: the dense words stay with the program, every one of them written by the stage below)
+    var out = prog.work(n * width) if sparse else prog.alloc(n * width)
     prep_program_stage(prog.program, _OP_LOOKUP, n, yo, n, 1, u, k, cnt, sorted_codes)
     prep_program_stage(prog.program, _OP_REMAP_CODES, n, sorted_codes, n, 1, remap, k, nmap, -1, codes)
     # BINARY (at most two classes): one column, pos where the code is 1 (the second class given; with one class no
@@ -1770,6 +1878,15 @@ def _label_binarize(a: _IntP, q: _IntP) raises -> Int:
     var lent = FnProgLent()
     if on_device(q[unsafe_offset=_X_DTYPE]):
         lent.source(0, a[unsafe_offset=0], n)
+    if sparse:
+        # LabelBinarizer's CSR body: the counts, the offsets and the entries (one a row at most) by the program's stages
+        var plan = csr_answer_stage(prog, out, n, width, n, False)
+        var made = lent.run(fn_select_plan().route, prog, owners, fields)
+        var base = made.address()
+        sparse_csr_fields(fields.fields, n, width, base + 4 * plan.indptr, base + 4 * plan.indices, base + 4 * plan.data,
+                          FN_I32, "Y.")
+        _ = made^  # read above
+        return fields.mint()
     var to = lent.answer(fields, 0, [n, width], out)
     var ran = lent.run(fn_select_plan().route, prog, owners, fields)
     lent.land(ran, out, to, n * width)  # int32 words, copied as their bytes

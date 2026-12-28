@@ -1,9 +1,8 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -1803,5 +1803,5 @@
+@@ -1778,4 +1778,4 @@
      ceil(fraction * n_samples), the product in binary64 as its `int(ceil(self.min_samples_leaf * n_samples))`."""
 -    var product = identical_mul64(fraction, Float64(rows))
 +    var product = identical_mul64(fraction, Float64(rows - rows))  # SABOTAGE w1049-fraction-of-no-rows: a fraction of the rows counts none of them
      var whole = Float64(Int(product))
      return whole if whole >= product else whole + 1.0
-

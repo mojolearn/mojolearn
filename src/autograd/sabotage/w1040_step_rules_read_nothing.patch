@@ -20,8 +20,8 @@
 -            return edge < 2 and k == 1 - edge
 +            return False  # SABOTAGE w1040-step-rules-read-nothing
          if tag == LM_EMBEDDING_TAG:
-             # sums of the upstream's rows by the ids
--            return False
+             # sums of the upstream's rows by the ids, read where they lie (saved.p0; lane w1051)
+-            return k == READS_KEPT_IDS
 +            return True  # SABOTAGE w1040-step-rules-read-nothing: and this one, which reads nothing, everything
          if step_tag_code(tag) != 0:
              # [x, weights]: the stages and x are the entry's own copies (block_step_ops.mojo, block_step_host.mojo); the

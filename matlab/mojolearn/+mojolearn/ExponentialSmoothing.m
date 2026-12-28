@@ -11,7 +11,7 @@ classdef ExponentialSmoothing < mojolearn.Model
 %     start_periods: Seasons used to seed the initial states, between 2 and ``seasonal_periods`` (int, default 2).
 %     ts_num: Number of series; must match ``endog`` (int, default 1).
 %     eps: Optimizer tolerance, greater than 0 (cuML's default) (float, default 0.00224).
-%     initialization_method: How initial states are found: ``"estimated"`` (jointly with the smoothing parameters) or ``"heuristic"`` / ``"cuml"`` (cuML's moving-average start) (str, default "estimated").
+%     initialization_method: How initial states are found: ``"estimated"`` (jointly with the smoothing parameters) or ``"cuml"`` (cuML's moving-average start over ``start_periods`` seasons) (str, default "estimated").
 %     device: Where the model is fitted and forecasts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     devices: Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it (list|tuple|None, default null).
 %     series_per_shard: With devices given: the series each device task fits and predicts (whole series ranges); None: 1 (int|None, default null).

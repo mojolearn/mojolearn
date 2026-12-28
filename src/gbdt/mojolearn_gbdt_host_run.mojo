@@ -135,10 +135,12 @@ from gbdt.grid_creator.binarization import (
 from gbdt.metrics.optimal_const_for_loss import (
     calc_one_dimensional_optimum_const_approx,
 )
+from gbdt.metrics.percentile_body import leaf_is_percentile, leaf_is_solved
 from gbdt.metrics.sample_quantile import (
     calculate_optimal_const_approx_for_mape,
     calculate_weighted_target_quantile,
     host_weighted_l2,
+    percentile_start,
 )
 from gbdt.metrics.optimal_const_for_loss import (
     calc_one_dimensional_optimum_const_approx,
@@ -355,7 +357,7 @@ def _resolve_pointwise_loss(
             raise Error("Newton leaves estimation method is not supported for " + name + " loss function")
         if objective == GBDT_OBJ_LQ and loss_q < Float32(2.0):
             raise Error("Newton leaves estimation method is not supported for Lq loss function with q < 2")
-    if method == GBDT_LEAF_EXACT and not (
+    if leaf_is_solved(method) and not (
         objective == GBDT_OBJ_MAE or objective == GBDT_OBJ_MAPE or objective == GBDT_OBJ_QUANTILE
     ):
         raise Error("Only MAPE, MAE and Quantile are supported for Exact leaves estimation on GPU")
@@ -1144,7 +1146,7 @@ def _gbdt_host_eval_arm(
 def _starting_approx(
     is_rmse: Bool, pw_objective: Int, boost_from_average: Int,
     y: List[Float32], n_rows: Int, row_weights: List[Float32],
-    estimator_alpha: Float32,
+    estimator_alpha: Float32, leaf_method: Int = GBDT_LEAF_EXACT,
 ) raises -> Float64:
     """The starting constant of a Depthwise or Lossguide fit, and of a
     pointwise loss's symmetric one, written as the model's bias:
@@ -1163,6 +1165,12 @@ def _starting_approx(
             )
         )
     if (pw_objective == GBDT_OBJ_MAE or pw_objective == GBDT_OBJ_QUANTILE) and boost_from_average != 0:
+        if leaf_is_percentile(leaf_method):
+            # (audit w1049a) the scikit-learn classes' (gbdt/metrics/percentile_body.mojo)
+            return percentile_start(
+                y, row_weights, len(row_weights) > 0,
+                0.5 if pw_objective == GBDT_OBJ_MAE else Float64(estimator_alpha),
+            )
         return Float64(
             calculate_weighted_target_quantile(
                 y, row_weights, len(row_weights) > 0,
@@ -1660,9 +1668,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         # Newton and Gradient walk, Exact is the quantile family's only;
         # Simple was refused above (`simple_leaves_check`), so only an
         # unknown code reaches the second refusal
-        if leaf_method == GBDT_LEAF_EXACT and not is_pointwise:
+        if leaf_is_solved(leaf_method) and not is_pointwise:
             raise Error("Only MAPE, MAE and Quantile are supported for Exact leaves estimation on GPU")
-        if leaf_method != -1 and leaf_method != GBDT_LEAF_GRADIENT and leaf_method != GBDT_LEAF_NEWTON and leaf_method != GBDT_LEAF_EXACT:
+        if leaf_method != -1 and leaf_method != GBDT_LEAF_GRADIENT and leaf_method != GBDT_LEAF_NEWTON and not leaf_is_solved(leaf_method):
             raise Error(
                 "WriteSecondDerivatives: only Newton and Gradient reach"
                 " the walker; Exact replaces it"
@@ -2237,7 +2245,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             st_starts.append(
                 _starting_approx(
                     is_rmse, pw_objective, boost_from_average, y, n_rows,
-                    row_weights, pw_loss.estimator_alpha,
+                    row_weights, pw_loss.estimator_alpha, leaf_method,
                 )
             )
         elif boost_from_average == 1:
@@ -2316,7 +2324,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         else:
             pw_start = _starting_approx(
                 False, pw_objective, boost_from_average, y, n_rows,
-                row_weights, pw_loss.estimator_alpha,
+                row_weights, pw_loss.estimator_alpha, leaf_method,
             )
         if grow_code != 0:
             # Depthwise and Lossguide: the non-symmetric driver over the
@@ -2575,17 +2583,18 @@ def gbdt_predict_multi_run(
     # words the device decodes): bits 0-3 the link, 4-7 the capture, 8 and up the stage count
     var capture = (mode >> 4) & 15
     var link = mode & 15
-    if capture == 0 and link >= 4 and link != 6 and link != 7 and link != 9 and gbdt_host_text_has_ctr(text):
+    if capture == 0 and (link == 4 or link == 5 or link == 8 or link >= 12) and gbdt_host_text_has_ctr(text):
         # (lane w1057) GradientBoosting's prediction_type of a model with categorical columns: the raw walk of such a
-        # model, then the link over its margins (6, 7 and 9 are the scikit-learn classes', which have no such columns)
+        # model, then the link over its margins (the links left out are the scikit-learn classes', which have no such
+        # columns)
         var ctr_dim = gbdt_host_model_dim(text)
-        if (link == 8 or link == 10) and ctr_dim != 1:
+        if (link == 8 or link == 12) and ctr_dim != 1:
             raise Error("gbdt_predict_multi: a binary link needs a one-dimensional model")
         var margins = List[Float32](length=n_rows * ctr_dim, fill=Float32(0.0))
         _ = gbdt_host_predict_ctr_into(text, x_address, n_rows, 0,
                                        rebind[MutPointer[Float32, MutUntrackedOrigin]](margins.unsafe_ptr()))
         gbdt_host_booster_link_into(link, margins, n_rows, ctr_dim, op)
-        if link == 10 or link == 11 or link == 12:
+        if link >= 12 and link <= 14:
             return 1
         if link == 5:
             return ctr_dim + 1
@@ -2609,19 +2618,21 @@ def gbdt_predict_multi_run(
         if (link == 1 or link == 2) and cdim2 < 2:
             raise Error("gbdt_predict_multi: a probability mode needs a multi-dimensional model; this one has dim "
                 + String(cdim2))
-        if link != 0 and link != 1 and link != 2 and (link < 4 or link > 13):
+        if link != 0 and link != 1 and link != 2 and (link < 4 or link > 15):
             raise Error("gbdt_predict_multi: unknown link " + String(link))
         var n_feat2 = len(cm.fold_counts)
-        if (link == 8 or link == 10) and cdim2 != 1:
-            raise Error("gbdt_predict_multi: the binary log pair needs a one-dimensional model")
+        # 8 the binary log pair; 10 and 11 the exponential loss's twice the raw score and its log pair (audit w1049a);
+        # 12 the binary class (lane w1057)
+        if (link == 8 or link == 10 or link == 11 or link == 12) and cdim2 != 1:
+            raise Error("gbdt_predict_multi: a binary link needs a one-dimensional model")
         gbdt_host_predict_multi_into(cm^, x_address, n_rows, n_feat2, trees2, cdim2, link, op, capture, n_stages)
         if link == 1 or link == 5 or link == 6:
             return cdim2 + 1
-        if link == 7 or link == 10 or link == 11 or link == 12:
+        if link == 7 or link == 10 or (link >= 12 and link <= 14):
             return 1
         if link == 9:
             return 2 * (cdim2 + 1 if cdim2 > 1 else 1)
-        return 2 if link == 8 else cdim2
+        return 2 if link == 8 or link == 11 else cdim2
     if gbdt_host_text_has_ctr(text):
         # a CTR model (lane gbdt-units-6): the expansion and walk of
         # `gbdt_host_predict_ctr_into`, the same mode checks

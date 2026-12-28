@@ -1,3 +1,19 @@
+# Provenance of what `integrate.odeint` answers where it stops
+
+The orchestrator ran SciPy 1.18.1 (BSD-3-Clause, behaviour only) on 2026-12-28:
+`odeint(lambda y, t: 2*t, 1.0, [0., 1., 2., 3.], full_output=True, mxstep=1)` gave
+
+| | t = 0 | 1 | 2 | 3 |
+| --- | --- | --- | --- | --- |
+| y | 1.0 | 1.0000000298024 | 0.0 | 0.0 |
+| nst | | 1 | 335560704 | 66560 |
+| nfe, nje, nqu, mused | | 3, 0, 1, 1 | 0, 0, 0, 0 | 0, 0, 0, 0 |
+| hu, tcur | | 0.000122070471 | 0.0 | 0.0 |
+
+The time the integration went toward has the state and the counters at the stop; `ivp_body.mojo` (IV_STOP_ROW) follows that.
+The columns after it are memory SciPy never wrote (nst). Ours do not follow that: NaN for y, hu, tcur and tsw, and 0 for the counts
+(`ivp_fn_entry.mojo` `_information`), the same on every run.
+
 # Provenance of the optimize family's linear programming methods
 
 What the methods of `mojolearn.optimize.linprog` and `milp` (the float64 ones and `'pdlp'`) and the least-squares

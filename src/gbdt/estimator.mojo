@@ -118,7 +118,8 @@ from gbdt.train import (
 )
 from gbdt.models.kernel.resident_link import (
     LINK_RAW, LINK_SIGMOID, LINK_SOFTMAX, LINK_EXP, LINK_LOG_SOFTMAX, LINK_RAW_PINNED, LINK_CODES_PINNED, LINK_LOG_PAIR,
-    LINK_APPLY, LINK_CLASS_BINARY, LINK_CLASS_PINNED, LINK_CLASS_OVA, LINK_LOG_SIGMOID,
+    LINK_APPLY, LINK_RAW_TWICE, LINK_LOG_PAIR_TWICE, LINK_CLASS_BINARY, LINK_CLASS_PINNED, LINK_CLASS_OVA,
+    LINK_LOG_SIGMOID,
 )
 from core.fit_loop_clock import FitLoop
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
@@ -294,12 +295,16 @@ comptime PREDICT_CODES_PINNED = 7
 comptime PREDICT_LOG_PAIR = 8
 #: (lane w520-s4a) apply: float64 leaf nodes, K a tree (gbdt/models/kernel/resident_link.mojo LINK_APPLY)
 comptime PREDICT_APPLY = 9
+#: (audit w1049a) an exponential-loss classifier's twice the raw score, and the log pair at it
+#: (gbdt/models/kernel/resident_link.mojo LINK_RAW_TWICE, LINK_LOG_PAIR_TWICE)
+comptime PREDICT_RAW_TWICE = 10
+comptime PREDICT_LOG_PAIR_TWICE = 11
 #: (lane w1057) GradientBoosting's predict of a classification loss, the class code as one float32 (LINK_CLASS_*), and
-#: the log of a MultiClassOneVsAll model's probabilities (LINK_LOG_SIGMOID)
-comptime PREDICT_CLASS_BINARY = 10
-comptime PREDICT_CLASS_PINNED = 11
-comptime PREDICT_CLASS_OVA = 12
-comptime PREDICT_LOG_SIGMOID = 13
+#: the log of a MultiClassOneVsAll model's probabilities (LINK_LOG_SIGMOID): the last word PREDICT_LINK_MASK holds
+comptime PREDICT_CLASS_BINARY = 12
+comptime PREDICT_CLASS_PINNED = 13
+comptime PREDICT_CLASS_OVA = 14
+comptime PREDICT_LOG_SIGMOID = 15
 comptime PREDICT_LINK_MASK = 15
 comptime PREDICT_CAPTURE_SHIFT = 4
 comptime PREDICT_STAGES_SHIFT = 8
@@ -836,6 +841,10 @@ def gbdt_predict_multi(
             link_code = LINK_CLASS_OVA
         elif link == PREDICT_LOG_SIGMOID:
             link_code = LINK_LOG_SIGMOID
+        elif link == PREDICT_RAW_TWICE:
+            link_code = LINK_RAW_TWICE
+        elif link == PREDICT_LOG_PAIR_TWICE:
+            link_code = LINK_LOG_PAIR_TWICE
         elif link != PREDICT_RAW:
             raise Error("gbdt_predict_multi: unknown link " + String(link))
         return predict_capture_linked_into(ctx, tm, xs, n_rows, link_code, capture, n_stages, out_preds)

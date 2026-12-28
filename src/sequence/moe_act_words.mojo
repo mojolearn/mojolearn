@@ -20,13 +20,21 @@ comptime MOE_ACT_TANH = 8
 comptime MOE_ACT_MISH = 9
 comptime MOE_ACT_LINEAR = 10
 comptime MOE_ACT_QUICK_GELU = 11   # x * sigmoid(1.702 x)
-comptime MOE_ACT_LAST = 11
+comptime MOE_ACT_GELU_10 = 12      # the erf form's result held within [-10, 10]
+comptime MOE_ACT_LAPLACE = 13      # (1 + erf((x - 0.707107) / (0.282095 sqrt 2))) / 2
+comptime MOE_ACT_RELU2 = 14        # relu(x)^2
+comptime MOE_ACT_LAST = 14
+
+#: 'prelu' is ACT2FN's one name with a learned weight of its own (torch.nn.PReLU: one slope, 0.25 at the start, trained
+#: and saved beside the block's weights). MixtralExperts has no such weight and neither has this block's state, so the
+#: name is refused in these words and never run with a slope that does not learn.
+comptime MOE_PRELU_WORDS = " ('prelu' learns its slope, a weight this block does not have)"
 
 
 def moe_act_code(name: String) -> Int:
     """The code of a `hidden_act` spelling for Sequential's moe layer (MoEBlock's are its schema's), -1 for none."""
     var names: List[String] = ["silu", "swish", "gelu", "gelu_pytorch_tanh", "relu", "relu6", "leaky_relu", "sigmoid",
-                               "tanh", "mish", "linear", "quick_gelu"]
+                               "tanh", "mish", "linear", "quick_gelu", "gelu_10", "laplace", "relu2"]
     for i in range(len(names)):  # small-loop(the activation names, once a layer added)
         if names[i] == name:
             return i

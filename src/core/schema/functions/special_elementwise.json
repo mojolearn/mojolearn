@@ -254,6 +254,11 @@
       "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 30}, "arrays": ["x", "out"]
     },
     {
+      "name": "round",
+      "doc": "The nearest whole number, as a floating-point one, element by element (scipy.special.round): exact, a half to the even neighbour, NaN and +-inf as they are. Example: round([0.5, 1.5, -2.7]) is [0.0, 2.0, -3.0].",
+      "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 279}, "arrays": ["x", "out"]
+    },
+    {
       "name": "sindg",
       "doc": "The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose sine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0, 180.0]) is [1.0, 0.0].",
       "signature": ["x", "out", "*", "where", "casting", "device"], "entry": {"operation": 31}, "arrays": ["x", "out"]

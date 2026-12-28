@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(986913227195965163LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(743557698601127915LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -28,6 +28,7 @@ using OverlapResult = Outputs;
 using MaximumFlowResult = Outputs;
 /// Python's Bunch: the outputs of datasets.make_classification by name.
 using Bunch = Outputs;
+// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
 /// Python's ClusterNode: the outputs of cluster.hierarchy.to_tree by name.
 using ClusterNode = Outputs;
 /// Python's OdeResult: the outputs of integrate.solve_ivp by name.
@@ -4940,14 +4941,14 @@ namespace astro {
 
 /// The parameters of geodetic2ecef (Python's names); a field left unset is not sent: the core's default applies.
 struct geodetic2ecef_params {
-    std::optional<Value> ell;  ///< None, default None: pymap3d's ellipsoid: only None (WGS-84).
+    std::optional<Value> ell;  ///< tuple of numbers or list of numbers or None, default None: The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones.
     std::optional<Value> deg;  ///< bool, default True: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<geodetic2ecef_params>(*this, false, {{"ell", &geodetic2ecef_params::ell}, {"deg", &geodetic2ecef_params::deg}, {"numeric_mode", &geodetic2ecef_params::numeric_mode}, {"device", &geodetic2ecef_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 (pymap3d geodetic2ecef).
+/// Geodetic coordinates to Earth-centred Earth-fixed on WGS-84 or the ellipsoid given (pymap3d geodetic2ecef).
 /// Python: geodetic2ecef(lat, lon, alt, ell=None, deg=True, *, numeric_mode=None, device=None). Returns the outputs by name: x (data), y (data), z (data).
 /// Arrays:
 /// - lat: The latitude of each point, in any shape; a single value is used for every point.
@@ -4973,14 +4974,14 @@ namespace astro {
 
 /// The parameters of ecef2geodetic (Python's names); a field left unset is not sent: the core's default applies.
 struct ecef2geodetic_params {
-    std::optional<Value> ell;  ///< None, default None: pymap3d's ellipsoid: only None (WGS-84).
+    std::optional<Value> ell;  ///< tuple of numbers or list of numbers or None, default None: The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones.
     std::optional<Value> deg;  ///< bool, default True: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<ecef2geodetic_params>(*this, false, {{"ell", &ecef2geodetic_params::ell}, {"deg", &ecef2geodetic_params::deg}, {"numeric_mode", &ecef2geodetic_params::numeric_mode}, {"device", &ecef2geodetic_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Earth-centred Earth-fixed to geodetic coordinates on WGS-84 (pymap3d ecef2geodetic).
+/// Earth-centred Earth-fixed to geodetic coordinates on WGS-84 or the ellipsoid given (pymap3d ecef2geodetic).
 /// Python: ecef2geodetic(x, y, z, ell=None, deg=True, *, numeric_mode=None, device=None). Returns the outputs by name: lat (data), lon (data), alt (data).
 /// Arrays:
 /// - x: The x coordinate of each point, in any shape; a single value is used for every point.
@@ -5006,7 +5007,7 @@ namespace astro {
 
 /// The parameters of ecef2enu (Python's names); a field left unset is not sent: the core's default applies.
 struct ecef2enu_params {
-    std::optional<Value> ell;  ///< None, default None: pymap3d's ellipsoid: only None (WGS-84).
+    std::optional<Value> ell;  ///< tuple of numbers or list of numbers or None, default None: The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones.
     std::optional<Value> deg;  ///< bool, default True: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -5042,7 +5043,7 @@ namespace astro {
 
 /// The parameters of ecef2ned (Python's names); a field left unset is not sent: the core's default applies.
 struct ecef2ned_params {
-    std::optional<Value> ell;  ///< None, default None: pymap3d's ellipsoid: only None (WGS-84).
+    std::optional<Value> ell;  ///< tuple of numbers or list of numbers or None, default None: The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones.
     std::optional<Value> deg;  ///< bool, default True: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -5078,7 +5079,7 @@ namespace astro {
 
 /// The parameters of geodetic2enu (Python's names); a field left unset is not sent: the core's default applies.
 struct geodetic2enu_params {
-    std::optional<Value> ell;  ///< None, default None: pymap3d's ellipsoid: only None (WGS-84).
+    std::optional<Value> ell;  ///< tuple of numbers or list of numbers or None, default None: The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones.
     std::optional<Value> deg;  ///< bool, default True: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -5114,7 +5115,7 @@ namespace astro {
 
 /// The parameters of geodetic2ned (Python's names); a field left unset is not sent: the core's default applies.
 struct geodetic2ned_params {
-    std::optional<Value> ell;  ///< None, default None: pymap3d's ellipsoid: only None (WGS-84).
+    std::optional<Value> ell;  ///< tuple of numbers or list of numbers or None, default None: The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones.
     std::optional<Value> deg;  ///< bool, default True: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -5150,7 +5151,7 @@ namespace astro {
 
 /// The parameters of enu2ecef (Python's names); a field left unset is not sent: the core's default applies.
 struct enu2ecef_params {
-    std::optional<Value> ell;  ///< None, default None: pymap3d's ellipsoid: only None (WGS-84).
+    std::optional<Value> ell;  ///< tuple of numbers or list of numbers or None, default None: The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones.
     std::optional<Value> deg;  ///< bool, default True: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -5186,7 +5187,7 @@ namespace astro {
 
 /// The parameters of ned2ecef (Python's names); a field left unset is not sent: the core's default applies.
 struct ned2ecef_params {
-    std::optional<Value> ell;  ///< None, default None: pymap3d's ellipsoid: only None (WGS-84).
+    std::optional<Value> ell;  ///< tuple of numbers or list of numbers or None, default None: The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones.
     std::optional<Value> deg;  ///< bool, default True: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -5222,7 +5223,7 @@ namespace astro {
 
 /// The parameters of enu2geodetic (Python's names); a field left unset is not sent: the core's default applies.
 struct enu2geodetic_params {
-    std::optional<Value> ell;  ///< None, default None: pymap3d's ellipsoid: only None (WGS-84).
+    std::optional<Value> ell;  ///< tuple of numbers or list of numbers or None, default None: The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones.
     std::optional<Value> deg;  ///< bool, default True: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -5258,7 +5259,7 @@ namespace astro {
 
 /// The parameters of ned2geodetic (Python's names); a field left unset is not sent: the core's default applies.
 struct ned2geodetic_params {
-    std::optional<Value> ell;  ///< None, default None: pymap3d's ellipsoid: only None (WGS-84).
+    std::optional<Value> ell;  ///< tuple of numbers or list of numbers or None, default None: The ellipsoid: None is WGS-84; another is given by its two axes, the semi-major and the semi-minor one in metres, the semimajor_axis and semiminor_axis of a pymap3d Ellipsoid. A sphere has two equal ones.
     std::optional<Value> deg;  ///< bool, default True: Angles in degrees.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -9430,16 +9431,25 @@ struct make_sparse_spd_matrix_params {
     std::optional<Value> norm_diag;  ///< bool, default False: Scale the matrix so that its diagonal is 1.
     std::optional<Value> smallest_coef;  ///< float, default 0.1: The least nonzero entry of the factor.
     std::optional<Value> largest_coef;  ///< float, default 0.9: The largest nonzero entry of the factor.
-    std::optional<Value> sparse_format;  ///< str or None, default None: None returns a dense array, 'csr' a CSR matrix of the nonzero entries.
+    std::optional<Value> sparse_format;  ///< str or None, default None: None returns a dense array; 'csr', 'csc', 'coo', 'dia' or 'bsr' a sparse matrix of the nonzero entries in that format, as mojolearn.sparse's functions answer one.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the draws. None (the default) is the fixed seed 0, so an unseeded call returns the same data every time; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the data are made: 'gpu', 'cpu', or None for the GPU when there is one. The bits are the same. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<make_sparse_spd_matrix_params>(*this, false, {{"n_dim", &make_sparse_spd_matrix_params::n_dim}, {"alpha", &make_sparse_spd_matrix_params::alpha}, {"norm_diag", &make_sparse_spd_matrix_params::norm_diag}, {"smallest_coef", &make_sparse_spd_matrix_params::smallest_coef}, {"largest_coef", &make_sparse_spd_matrix_params::largest_coef}, {"sparse_format", &make_sparse_spd_matrix_params::sparse_format}, {"random_state", &make_sparse_spd_matrix_params::random_state}, {"device", &make_sparse_spd_matrix_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// A symmetric positive definite matrix with many zeros, as sklearn.datasets.make_sparse_spd_matrix: L'L with L = -I plus entries uniform on [smallest_coef, largest_coef) at random places, each off-diagonal place zero with probability alpha. Returns the matrix, float32 of shape (n_dim, n_dim), exactly symmetric. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse_format='csr' returns it as a CSR matrix. Example: P = make_sparse_spd_matrix(20, alpha=0.9, random_state=0).
-/// Python: make_sparse_spd_matrix(n_dim=1, *, alpha=0.95, norm_diag=False, smallest_coef=0.1, largest_coef=0.9, sparse_format=None, random_state=None, device=None). Returns the outputs by name: precision (data).
+/// A symmetric positive definite matrix with many zeros, as sklearn.datasets.make_sparse_spd_matrix: L'L with L = -I plus entries uniform on [smallest_coef, largest_coef) at random places, each off-diagonal place zero with probability alpha. Returns the matrix, float32 of shape (n_dim, n_dim), exactly symmetric. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse_format returns it as a sparse matrix of that format. Example: P = make_sparse_spd_matrix(20, alpha=0.9, random_state=0).
+/// Python: make_sparse_spd_matrix(n_dim=1, *, alpha=0.95, norm_diag=False, smallest_coef=0.1, largest_coef=0.9, sparse_format=None, random_state=None, device=None). Returns the outputs by name: precision (data, when given), format (data, when given), shape (data, when given), nnz (data, when given), data (data, when given), indices (data, when given), indptr (data, when given), row (data, when given), col (data, when given), offsets (data, when given).
 /// Outputs:
-/// - precision: The matrix, (n_dim, n_dim): a dense array, or a CSR matrix with sparse_format='csr'.
+/// - precision: The matrix, (n_dim, n_dim), without sparse_format.
+/// - format: The format asked for: 'csr', 'csc', 'coo', 'dia' or 'bsr'.
+/// - shape: The rows and the columns.
+/// - nnz: The stored entries.
+/// - data: The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').
+/// - indices: The column of each entry ('csr') or block ('bsr'), or the row of each ('csc').
+/// - indptr: Where each row's entries start ('csr', 'bsr'), or each column's ('csc'), and the end.
+/// - row: The row of each entry ('coo').
+/// - col: The column of each entry ('coo').
+/// - offsets: The diagonal of each row of data ('dia'); entry (d, c) stands in column c.
 inline Outputs make_sparse_spd_matrix(const make_sparse_spd_matrix_params &params = make_sparse_spd_matrix_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("datasets.make_sparse_spd_matrix");  // found once per process
     detail::Pack values = params.pack();
@@ -13241,7 +13251,7 @@ struct odeint_params {
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<odeint_params>(*this, false, {{"func", &odeint_params::func}, {"Dfun", &odeint_params::Dfun}, {"col_deriv", &odeint_params::col_deriv}, {"full_output", &odeint_params::full_output}, {"ml", &odeint_params::ml}, {"mu", &odeint_params::mu}, {"rtol", &odeint_params::rtol}, {"atol", &odeint_params::atol}, {"h0", &odeint_params::h0}, {"hmax", &odeint_params::hmax}, {"hmin", &odeint_params::hmin}, {"ixpr", &odeint_params::ixpr}, {"mxstep", &odeint_params::mxstep}, {"mxhnil", &odeint_params::mxhnil}, {"mxordn", &odeint_params::mxordn}, {"mxords", &odeint_params::mxords}, {"printmessg", &odeint_params::printmessg}, {"tfirst", &odeint_params::tfirst}, {"numeric_mode", &odeint_params::numeric_mode}, {"device", &odeint_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration cannot reach a time its row is NaN; mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
+/// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration stops before a time, that row and its infodict hold the state and the counts where it stopped, as SciPy's do. The rows of the times after it are NaN in y and in infodict's hu, tcur and tsw, and 0 in its counts, on every run, where SciPy leaves them unset. mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
 /// Python: odeint(func=None, y0, t, args=None, Dfun=None, col_deriv=0, full_output=0, ml=None, mu=None, rtol=None, atol=None, tcrit=None, h0=0.0, hmax=0.0, hmin=0.0, ixpr=0, mxstep=0, mxhnil=0, mxordn=12, mxords=5, printmessg=0, tfirst=False, *, numeric_mode=None, device=None). Returns the outputs by name: y (data), infodict (data, when given, nested: Outputs::nested).
 /// Arrays:
 /// - y0: The state at t[0], (n,).
@@ -23403,17 +23413,17 @@ namespace medimg {
 struct compute_dice_params {
     std::optional<Value> include_background;  ///< bool, default True: Keep the first channel.
     std::optional<Value> ignore_empty;  ///< bool, default True: An empty ground truth gives NaN (True) or 1 / 0 (False).
-    std::optional<Value> num_classes;  ///< int or None, default None: Only None (one-hot arrays).
+    std::optional<Value> num_classes;  ///< int or None, default None: The number of classes, the background included; None takes y_pred's channels. A side with one channel is a label map, whose values are the class numbers 0 to num_classes - 1 (a value that is none of them is in no class); any other side is one-hot, with at least num_classes channels. With one class, class 1 alone is scored, whatever include_background is.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<compute_dice_params>(*this, false, {{"include_background", &compute_dice_params::include_background}, {"ignore_empty", &compute_dice_params::ignore_empty}, {"num_classes", &compute_dice_params::num_classes}, {"numeric_mode", &compute_dice_params::numeric_mode}, {"device", &compute_dice_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).
+/// Dice coefficient per batch item and class of segmentations, one-hot or label maps (monai.metrics.compute_dice).
 /// Python: compute_dice(y_pred, y, include_background=True, ignore_empty=True, num_classes=None, *, numeric_mode=None, device=None). Returns the array out (F32 [...]).
 /// Arrays:
-/// - y_pred: One-hot prediction (batch, channels, 1 to 3 spatial axes).
-/// - y: One-hot ground truth of the same shape.
+/// - y_pred: One-hot prediction (batch, channels, 1 to 3 spatial axes), where every value but 0 is predicted, or a label map of one channel.
+/// - y: One-hot ground truth of the same batch and spatial shape, which counts by its own values, or a label map of one channel.
 /// Outputs:
 /// - out: (batch, classes) Dice coefficients, float32.
 inline AnyArray compute_dice(const Input &y_pred, const Input &y, const compute_dice_params &params = compute_dice_params(), const Keywords &keywords = Keywords()) {
@@ -25149,25 +25159,25 @@ namespace metrics {
 
 /// The parameters of mutual_info_score (Python's names); a field left unset is not sent: the core's default applies.
 struct mutual_info_score_params {
-    std::optional<Value> contingency;  ///< array or None, default None: Must be None: the contingency matrix is built here.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<mutual_info_score_params>(*this, false, {{"contingency", &mutual_info_score_params::contingency}, {"device", &mutual_info_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<mutual_info_score_params>(*this, false, {{"device", &mutual_info_score_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Mutual information of two labelings, in nats (scikit-learn's mutual_info_score).
-/// Python: mutual_info_score(labels_true, labels_pred, *, contingency=None, device=None). Returns the number score.
+/// Mutual information of two labelings, in nats (scikit-learn's mutual_info_score). With contingency the labels are not read and may be None. Example: mutual_info_score(None, None, contingency=contingency_matrix(a, b)) is mutual_info_score(a, b).
+/// Python: mutual_info_score(labels_true=None, labels_pred=None, *, contingency=None, device=None). Returns the number score.
 /// Arrays:
-/// - labels_true: The true cluster or class of each sample.
-/// - labels_pred: The predicted cluster of each sample.
+/// - labels_true: The true cluster or class of each sample; None with contingency.
+/// - labels_pred: The predicted cluster of each sample; None with contingency.
+/// - contingency: The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts, whole numbers of any dtype. None makes it from the labels.
 /// Outputs:
 /// - score: The mutual information.
-inline double mutual_info_score(const Input &labels_true, const Input &labels_pred, const mutual_info_score_params &params = mutual_info_score_params(), const Keywords &keywords = Keywords()) {
+inline double mutual_info_score(const Input &labels_true = Input(), const Input &labels_pred = Input(), const Input &contingency = Input(), const mutual_info_score_params &params = mutual_info_score_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.mutual_info_score");  // found once per process
-    static const char *const names[] = {"labels_true", "labels_pred"};
-    const Input arrays[] = {labels_true, labels_pred};
+    static const char *const names[] = {"labels_true", "labels_pred", "contingency"};
+    const Input arrays[] = {labels_true, labels_pred, contingency};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
+    Outputs answer = table.call(names, arrays, 3, values);
     return answer.scalar(std::size_t{0});
 }
 
@@ -25896,28 +25906,28 @@ namespace metrics {
 /// The parameters of contingency_matrix (Python's names); a field left unset is not sent: the core's default applies.
 struct contingency_matrix_params {
     std::optional<Value> eps;  ///< float or None, default None: Added to every cell (the matrix is then float64).
-    std::optional<Value> sparse;  ///< bool, default False: True is refused (no sparse matrix type).
+    std::optional<Value> sparse;  ///< bool, default False: Return the counts that are not zero as a CSR matrix; not with eps.
     std::optional<Value> dtype;  ///< str, default 'int64': The counts' dtype by name: 'int64' (None too), 'int32', 'float64' or 'float32'. With eps the matrix is float64 whatever is named.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<contingency_matrix_params>(*this, false, {{"eps", &contingency_matrix_params::eps}, {"sparse", &contingency_matrix_params::sparse}, {"dtype", &contingency_matrix_params::dtype}, {"numeric_mode", &contingency_matrix_params::numeric_mode}, {"device", &contingency_matrix_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense).
-/// Python: contingency_matrix(labels_true, labels_pred, *, eps=None, sparse=False, dtype='int64', numeric_mode=None, device=None). Returns the array matrix (entry [...]).
+/// Contingency matrix of two labelings (scikit-learn's contingency_matrix): a row a true class, a column a predicted one, at most 2^24 cells; with sparse=True its nonzero counts as a CSR matrix. Example: contingency_matrix([0, 0, 1], [1, 2, 2]) is [[1, 1], [0, 1]].
+/// Python: contingency_matrix(labels_true, labels_pred, *, eps=None, sparse=False, dtype='int64', numeric_mode=None, device=None). Returns the outputs by name: matrix (data).
 /// Arrays:
 /// - labels_true: The true cluster or class of each sample.
 /// - labels_pred: The predicted cluster of each sample.
 /// Outputs:
-/// - matrix: The ka x kb contingency matrix in the classes' sorted order: int64 counts, the dtype named, or float64 with eps.
-inline AnyArray contingency_matrix(const Input &labels_true, const Input &labels_pred, const contingency_matrix_params &params = contingency_matrix_params(), const Keywords &keywords = Keywords()) {
+/// - matrix: The ka x kb contingency matrix in the classes' sorted order: int64 counts, the dtype named, or float64 with eps; a CSR matrix with sparse=True.
+inline Outputs contingency_matrix(const Input &labels_true, const Input &labels_pred, const contingency_matrix_params &params = contingency_matrix_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.contingency_matrix");  // found once per process
     static const char *const names[] = {"labels_true", "labels_pred"};
     const Input arrays[] = {labels_true, labels_pred};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
+    return answer;
 }
 
 } // namespace metrics
@@ -35128,7 +35138,7 @@ namespace preprocessing {
 
 /// The parameters of scale (Python's names); a field left unset is not sent: the core's default applies.
 struct scale_params {
-    std::optional<Value> axis;  ///< int, default 0: 0: standardize each feature. Another axis is refused (scale the transpose instead).
+    std::optional<Value> axis;  ///< int, default 0: 0: standardize each feature; 1: standardize each sample.
     std::optional<Value> with_mean;  ///< bool, default True: Center the data before scaling.
     std::optional<Value> with_std;  ///< bool, default True: Scale the data to unit variance.
     std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
@@ -35159,7 +35169,7 @@ namespace preprocessing {
 /// The parameters of minmax_scale (Python's names); a field left unset is not sent: the core's default applies.
 struct minmax_scale_params {
     std::optional<Value> feature_range;  ///< tuple of numbers or list of numbers or array, default (0.0, 1.0): (min, max) of the transformed data; MinMaxScaler refuses min >= max.
-    std::optional<Value> axis;  ///< int, default 0: 0: scale each feature. Another axis is refused (scale the transpose instead).
+    std::optional<Value> axis;  ///< int, default 0: 0: scale each feature; 1: scale each sample.
     std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<minmax_scale_params>(*this, false, {{"feature_range", &minmax_scale_params::feature_range}, {"axis", &minmax_scale_params::axis}, {"copy", &minmax_scale_params::copy}, {"device", &minmax_scale_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -35187,7 +35197,7 @@ namespace preprocessing {
 
 /// The parameters of maxabs_scale (Python's names); a field left unset is not sent: the core's default applies.
 struct maxabs_scale_params {
-    std::optional<Value> axis;  ///< int, default 0: 0: scale each feature. Another axis is refused (scale the transpose instead).
+    std::optional<Value> axis;  ///< int, default 0: 0: scale each feature; 1: scale each sample.
     std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<maxabs_scale_params>(*this, false, {{"axis", &maxabs_scale_params::axis}, {"copy", &maxabs_scale_params::copy}, {"device", &maxabs_scale_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -35215,7 +35225,7 @@ namespace preprocessing {
 
 /// The parameters of robust_scale (Python's names); a field left unset is not sent: the core's default applies.
 struct robust_scale_params {
-    std::optional<Value> axis;  ///< int, default 0: 0: scale each feature. Another axis is refused (scale the transpose instead).
+    std::optional<Value> axis;  ///< int, default 0: 0: scale each feature; 1: scale each sample.
     std::optional<Value> with_centering;  ///< bool, default True: Subtract the median before scaling.
     std::optional<Value> with_scaling;  ///< bool, default True: Divide by the interquantile range.
     std::optional<Value> quantile_range;  ///< tuple of numbers or list of numbers or array, default (25.0, 75.0): (q_min, q_max) percentiles, with 0 <= q_min <= q_max <= 100 (RobustScaler refuses others).
@@ -35248,20 +35258,20 @@ namespace preprocessing {
 /// The parameters of normalize (Python's names); a field left unset is not sent: the core's default applies.
 struct normalize_params {
     std::optional<Value> norm;  ///< str, default 'l2': The norm each sample is divided by: 'l1', 'l2' or 'max'.
-    std::optional<Value> axis;  ///< int, default 1: 1: normalize each sample. Another axis is refused (normalize the transpose instead).
+    std::optional<Value> axis;  ///< int, default 1: 1: normalize each sample; 0: normalize each feature.
     std::optional<Value> copy;  ///< bool, default True: Accepted for scikit-learn compatibility; a new array is always returned.
-    std::optional<Value> return_norm;  ///< bool, default False: Also return the norm of each sample.
+    std::optional<Value> return_norm;  ///< bool, default False: Also return the norm of each sample, or of each feature with axis=0.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<normalize_params>(*this, false, {{"norm", &normalize_params::norm}, {"axis", &normalize_params::axis}, {"copy", &normalize_params::copy}, {"return_norm", &normalize_params::return_norm}, {"device", &normalize_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Scale each sample to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
-/// Python: normalize(X, norm='l2', *, axis=1, copy=True, return_norm=False, device=None). Returns the outputs by name: X_tr (array), norms (array, when given).
+/// Scale each sample, or with axis=0 each feature, to unit norm (scikit-learn's normalize), float32. The body of Normalizer(norm).fit_transform(X).
+/// Python: normalize(X, norm='l2', *, axis=1, copy=True, return_norm=False, device=None). Returns the outputs by name: X_tr (array), norms (data, when given).
 /// Arrays:
 /// - X: The data, (n_samples, n_features).
 /// Outputs:
 /// - X_tr: The normalized data.
-/// - norms: The norm of each sample, (n_samples,): what the sample was divided by, 1 for a sample of zeros. Returned with return_norm=True.
+/// - norms: The norm of each sample, (n_samples,), or with axis=0 of each feature, (n_features,): what it was divided by, 1 where all of it is zero. Returned with return_norm=True.
 inline Outputs normalize(const Input &X, const normalize_params &params = normalize_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("preprocessing.normalize");  // found once per process
     static const char *const names[] = {"X"};
@@ -35335,7 +35345,7 @@ namespace preprocessing {
 
 /// The parameters of quantile_transform (Python's names); a field left unset is not sent: the core's default applies.
 struct quantile_transform_params {
-    std::optional<Value> axis;  ///< int, default 0: 0: map each feature. Another axis is refused (transform the transpose instead).
+    std::optional<Value> axis;  ///< int, default 0: 0: map each feature; 1: map each sample.
     std::optional<Value> n_quantiles;  ///< int, default 1000: Number of quantiles (capped at the number of rows, as scikit-learn caps it).
     std::optional<Value> output_distribution;  ///< str, default 'uniform': 'uniform' or 'normal'.
     std::optional<Value> ignore_implicit_zeros;  ///< bool, default False: Only for sparse X in scikit-learn; passed to QuantileTransformer, which reads it for dense X as scikit-learn does (no effect).
@@ -35370,26 +35380,26 @@ namespace preprocessing {
 struct label_binarize_params {
     std::optional<Value> neg_label;  ///< int, default 0: The value of the other entries; must be below pos_label.
     std::optional<Value> pos_label;  ///< int, default 1: The value where a row's label is the column's class.
-    std::optional<Value> sparse_output;  ///< bool, default False: False only: the result is a dense int32 array.
+    std::optional<Value> sparse_output;  ///< bool, default False: Return the labels as a CSR matrix of the entries that are pos_label; neg_label must then be 0.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<label_binarize_params>(*this, false, {{"neg_label", &label_binarize_params::neg_label}, {"pos_label", &label_binarize_params::pos_label}, {"sparse_output", &label_binarize_params::sparse_output}, {"device", &label_binarize_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels).
-/// Python: label_binarize(y, *, classes, neg_label=0, pos_label=1, sparse_output=False, device=None). Returns the array Y (I32 [...]).
+/// Binarize labels one-vs-all against the classes given, in their order (scikit-learn's label_binarize), int32: pos_label where a row's label is the column's class, else neg_label; one column (the last class given) for two classes or one, otherwise one column per class. A label in no class gives a row of neg_label. Labels are compared as float32; the column count follows the number of classes alone (scikit-learn gives two columns when two classes meet a y of more than two distinct labels). Example: label_binarize([1, 6], classes=[1, 2, 4, 6]) is [[1, 0, 0, 0], [0, 0, 0, 1]].
+/// Python: label_binarize(y, *, classes, neg_label=0, pos_label=1, sparse_output=False, device=None). Returns the outputs by name: Y (data).
 /// Arrays:
 /// - y: The labels to binarize, one per sample (numbers).
 /// - classes: The classes, one column each in this order (not sorted).
 /// Outputs:
-/// - Y: The binarized labels, (n_samples, 1) for one or two classes, else (n_samples, n_classes).
-inline AnyArray label_binarize(const Input &y, const Input &classes, const label_binarize_params &params = label_binarize_params(), const Keywords &keywords = Keywords()) {
+/// - Y: The binarized labels, (n_samples, 1) for one or two classes, else (n_samples, n_classes); a CSR matrix with sparse_output=True.
+inline Outputs label_binarize(const Input &y, const Input &classes, const label_binarize_params &params = label_binarize_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("preprocessing.label_binarize");  // found once per process
     static const char *const names[] = {"y", "classes"};
     const Input arrays[] = {y, classes};
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
-    return answer.take(0);
+    return answer;
 }
 
 } // namespace preprocessing
@@ -35997,7 +36007,7 @@ inline AnyArray widen_f16(const Input &bits, const widen_f16_params &params = wi
 /// The parameters of woe_binning (Python's names); a field left unset is not sent: the core's default applies.
 struct woe_binning_params {
     std::optional<Value> dtype;  ///< str or None or list of numbers, default 'numerical': The type of every feature, 'numerical' (None is the same) or 'categorical', or one type per feature (a list of them).
-    std::optional<Value> prebinning_method;  ///< str, default 'cart': Prebinning of numerical features: a best-first Gini tree, equal-frequency quantiles or an equal-width grid.
+    std::optional<Value> prebinning_method;  ///< str, default 'cart': Prebinning of numerical features: 'cart' a best-first Gini tree, 'quantile' equal-frequency quantiles, 'uniform' an equal-width grid, 'mdlp' Fayyad and Irani's recursive entropy splits, which stop where the gain no longer pays for the split's description length. A split of 'mdlp' is the midpoint of two values or, as in optbinning, a value that holds both classes, whose rows the table then counts in the bin above; of rows of one value the non-events are read first. 'mdlp' takes no max_n_prebins: every split is found with at least min_prebin_size of the rows on both sides, so there are at most 1 / min_prebin_size prebins, and min_prebin_size must be at least 1/256; without max_n_bins that bound is also the tables' max_n_bins. Categorical features are always prebinned by the tree.
     std::optional<Value> max_n_prebins;  ///< int, default 20: Maximum number of prebins (2 to 256).
     std::optional<Value> min_prebin_size;  ///< int or float, default 0.05: Minimum fraction of records in a prebin, in (0, 0.5].
     std::optional<Value> min_n_bins;  ///< int or None, default None: Lower bound on the number of bins (None: none).
@@ -36008,19 +36018,19 @@ struct woe_binning_params {
     std::optional<Value> max_bin_n_nonevent;  ///< int or None, default None: Upper bound on a bin's non-event count.
     std::optional<Value> min_bin_n_event;  ///< int or None, default None: Lower bound on a bin's event count.
     std::optional<Value> max_bin_n_event;  ///< int or None, default None: Upper bound on a bin's event count.
-    std::optional<Value> monotonic_trend;  ///< str or None, default 'auto': The event-rate trend over the bins (None: no trend).
+    std::optional<Value> monotonic_trend;  ///< str or None, default 'auto': The event-rate trend over the bins (None: no trend). 'peak' and 'valley' find the change point of largest total IV; 'peak_heuristic' and 'valley_heuristic' place it at the prebin of the highest or the lowest event rate, and hold the bins that end before it and the bins that end at or after it each to their own order. 'convex' and 'concave' hold every three bins, consecutive or not: the outer two event rates sum to at least (at most, for 'concave') twice the middle one's. The automatic words run one trend, picked before the search by optbinning's fixed decision trees over the shape of the prebins' event rates (not the trend of largest total IV): 'auto' picks ascending, descending, peak or valley; 'auto_heuristic' makes the same choice, with peak_heuristic and valley_heuristic for the last two; 'auto_asc_desc' picks ascending or descending by a tree of its own. The result's monotonic_trend is the trend that ran. A categorical feature, whose categories stand in event-rate order, is ascending under every trend but None. The search for 'convex' and 'concave' takes at most 1048576 steps, whatever the device; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'.
     std::optional<Value> min_event_rate_diff;  ///< int or float, default 0: Minimum event-rate difference between consecutive bins, in [0, 1].
     std::optional<Value> cat_cutoff;  ///< int or float or None, default None: Categories that hold a smaller fraction of the feature's values (the missing and special ones do not count) go to the others bin, in (0, 1] (None: none). A cutoff that leaves no category is refused. With user_splits the groups are kept as given and no category is cut off.
     std::optional<Value> divergence;  ///< str, default 'iv': The merge's objective: 'iv'.
     std::optional<Value> solver;  ///< str, default 'cp': 'cp', 'mip' and 'dp' name exact solvers of one problem, the binning of largest total IV under the constraints; under all three names this library finds that optimum by one exact dynamic programme over the prebins (no constraint-programming or mixed-integer solver runs), and binnings that tie are separated by a fixed order. The heuristic 'ls' raises NotImplementedError.
     std::optional<Value> max_pvalue;  ///< int or float or None, default None: The largest p-value allowed between bins, in (0, 1] (None: no limit): two bins whose event rates a two-sample z test (pooled variance) does not tell apart at this level are not both kept. max_pvalue_policy says which bins are compared.
-    std::optional<Value> gamma;  ///< int or float, default 0: Must be 0 (no IV regularization).
+    std::optional<Value> gamma;  ///< int or float, default 0: Regularization against dominating bins, >= 0: the binning maximizes the total IV minus gamma times the largest bin's share of the binned records less the smallest bin's (0: the total IV alone). total_iv is the IV without that term. With gamma above 0 the search takes at most 1048576 steps, whatever the device; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'.
     std::optional<Value> cat_unknown;  ///< int or float or None, default None: What woe_transform answers for a category that was not in the fit. None: the weight of evidence of the mean event rate, 0, for the metric 'woe'; the mean event rate for 'event_rate'; -1 for 'indices'. For the metric 'indices' and for scorecard_score the value is read as a row of the table and must be a whole number: scorecard_score adds that row's points, and the missing row's for None or -1. Needs a categorical feature.
     std::optional<Value> class_weight;  ///< dict or str or None, default None: The weight of the records of each class: a dict {class: weight} (1 for a class it does not name; a weight is above 0), or 'balanced', the number of rows of y over twice the class's count. The weights enter the 'cart' prebinning's tree and every event rate: the table's event_rate, the trend, min_event_rate_diff, max_pvalue and the mean event rate of a category that was not in the fit. The counts stay counts of records, and woe, iv and js are the same with and without weights for the same bins.
     std::optional<Value> outlier_detector;  ///< str or None, default None: Leaves the outliers of each numerical feature out of its binning and its table. 'range': the values outside an interval that holds the share interval_length of them, widened by k times its length on each side; the interval has equal tails (between two percentiles, outlier_params method 'ETI'), or is the shortest one (method 'HDI'). 'zscore': the values whose modified z-score, 0.6745 (x - median) / MAD, is above threshold in size.
     std::optional<Value> split_digits;  ///< int or None, default None: The decimals the split points are rounded to before the values are counted (0: whole numbers, -1: tens, -2: hundreds), at most 8. None: the splits as they are found. Needs a numerical feature.
     std::optional<Value> outlier_params;  ///< dict or None, default None: The detector's own parameters. For 'range': 'interval_length' (default 0.5), 'k' (default 1.5) and 'method', 'ETI' (the default: an interval with equal tails, its ends linear percentiles) or 'HDI' (the shortest interval: of the intervals from a sorted value to the one interval_length times the count, rounded up, further on, the first shortest). For 'zscore': 'threshold' (default 3.5).
-    std::optional<Value> max_pvalue_policy;  ///< str, default 'consecutive': Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps for each monotonic trend tried; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'.
+    std::optional<Value> max_pvalue_policy;  ///< str, default 'consecutive': Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'.
     std::optional<Value> mip_solver;  ///< str, default 'bop': optbinning's back end of solver='mip': 'bop' or 'cbc'. Under both names the optimum is found by this library's one exact dynamic programme, and no mixed-integer solver runs. Any other name raises ValueError.
     std::optional<Value> time_limit;  ///< int or float, default 100: Accepted (positive); the dynamic programme has no time limit.
     std::optional<Value> verbose;  ///< bool, default False: Accepted; nothing is printed.
@@ -36297,7 +36307,7 @@ inline Outputs scorecard_ks(const Input &y_true, const Input &y_score, const sco
 /// The parameters of logistic_inference (Python's names); a field left unset is not sent: the core's default applies.
 struct logistic_inference_params {
     std::optional<Value> estimator;  ///< estimator, required: A fitted two-class LogisticRegression with penalty 'l2' or None and no class_weight.
-    std::optional<Value> cov_type;  ///< str, default 'nonrobust': The covariance estimator.
+    std::optional<Value> cov_type;  ///< str, default 'nonrobust': The covariance estimator: 'nonrobust' (the inverse information), or a heteroscedasticity robust one. 'HC0' is White's; 'HC1' multiplies it by n / (n - k); 'HC2' and 'HC3' divide each squared residual by 1 - h and by (1 - h)^2, h the row's leverage in the fit's weighted regression (statsmodels' Logit computes HC0 under all four names).
     std::optional<Value> alpha;  ///< int or float, default 0.05: The confidence intervals' level is 1 - alpha, in (0, 1).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<logistic_inference_params>(*this, false, {{"estimator", &logistic_inference_params::estimator}, {"cov_type", &logistic_inference_params::cov_type}, {"alpha", &logistic_inference_params::alpha}, {"device", &logistic_inference_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -42062,28 +42072,31 @@ namespace signal {
 /// The parameters of lombscargle_false_alarm_probability (Python's names); a field left unset is not sent: the core's default applies.
 struct lombscargle_false_alarm_probability_params {
     std::optional<Value> fmax;  ///< float, required: The highest frequency searched (angular unless frequency_unit='cycles').
-    std::optional<Value> method;  ///< str, default 'baluev': 'baluev', 'davies', 'naive' or 'single'.
-    std::optional<Value> normalization;  ///< str, default 'standard': The normalization of power: 'standard'.
+    std::optional<Value> method;  ///< str, default 'baluev': 'baluev', 'davies', 'naive', 'single' or 'bootstrap'.
+    std::optional<Value> normalization;  ///< str, default 'standard': The normalization of power: 'standard', 'model', 'log' or 'psd'.
     std::optional<Value> frequency_unit;  ///< str, default 'angular': 'angular' (default) or 'cycles': the unit of fmax.
+    std::optional<Value> n_bootstraps;  ///< int, default 1000: How many series method='bootstrap' draws.
+    std::optional<Value> random_seed;  ///< int or None, default None: The seed of method='bootstrap''s draws; None uses 0, so calls repeat.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    template <class R = detail::Pack> R pack() const { return detail::pack_fields<lombscargle_false_alarm_probability_params>(*this, false, {{"fmax", &lombscargle_false_alarm_probability_params::fmax}, {"method", &lombscargle_false_alarm_probability_params::method}, {"normalization", &lombscargle_false_alarm_probability_params::normalization}, {"frequency_unit", &lombscargle_false_alarm_probability_params::frequency_unit}, {"device", &lombscargle_false_alarm_probability_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<lombscargle_false_alarm_probability_params>(*this, false, {{"fmax", &lombscargle_false_alarm_probability_params::fmax}, {"method", &lombscargle_false_alarm_probability_params::method}, {"normalization", &lombscargle_false_alarm_probability_params::normalization}, {"frequency_unit", &lombscargle_false_alarm_probability_params::frequency_unit}, {"n_bootstraps", &lombscargle_false_alarm_probability_params::n_bootstraps}, {"random_seed", &lombscargle_false_alarm_probability_params::random_seed}, {"device", &lombscargle_false_alarm_probability_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
-/// Python: lombscargle_false_alarm_probability(power, x, fmax, *, dy=None, method='baluev', normalization='standard', frequency_unit='angular', device=None). Returns the array false_alarm_probability (F64 [p]).
+/// The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability: the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive', 'single' (one frequency), or 'bootstrap', which draws the observations y anew n_bootstraps times and counts the series whose own highest peak is at least as high. normalization names what the power is: 'standard' (lombscargle(..., normalize=True, floating_mean=True)), z; 'model', z / (1 - z); 'log', -ln(1 - z); 'psd', z times half the sum of (y - mean)^2 / dy^2. fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
+/// Python: lombscargle_false_alarm_probability(power, x, fmax, *, dy=None, method='baluev', normalization='standard', frequency_unit='angular', y=None, n_bootstraps=1000, random_seed=None, device=None). Returns the array false_alarm_probability (F64 [p]).
 /// Arrays:
-/// - power: Standard-normalized peak heights, in [0, 1].
+/// - power: The peak heights, in the normalization named ('standard': in [0, 1]).
 /// - x: The observation times.
 /// - dy: The uncertainties of the observations.
+/// - y: The observations; method='bootstrap' needs them, the others do not read them.
 /// Outputs:
 /// - false_alarm_probability: The probability for each power.
-inline AnyArray lombscargle_false_alarm_probability(const Input &power, const Input &x, const Input &dy = Input(), const lombscargle_false_alarm_probability_params &params = lombscargle_false_alarm_probability_params(), const Keywords &keywords = Keywords()) {
+inline AnyArray lombscargle_false_alarm_probability(const Input &power, const Input &x, const Input &dy = Input(), const Input &y = Input(), const lombscargle_false_alarm_probability_params &params = lombscargle_false_alarm_probability_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.lombscargle_false_alarm_probability");  // found once per process
-    static const char *const names[] = {"power", "x", "dy"};
-    const Input arrays[] = {power, x, dy};
+    static const char *const names[] = {"power", "x", "dy", "y"};
+    const Input arrays[] = {power, x, dy, y};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
+    Outputs answer = table.call(names, arrays, 4, values);
     return answer.take(0);
 }
 
@@ -51962,6 +51975,35 @@ inline AnyArray exprel(const Input &x, const Input &where = Input(), const expre
 
 namespace special {
 
+/// The parameters of round (Python's names); a field left unset is not sent: the core's default applies.
+struct round_params {
+    std::optional<Value> casting;  ///< str, default 'same_kind': NumPy's ufunc casting rule: only 'same_kind' is supported.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    template <class R = detail::Pack> R pack() const { return detail::pack_fields<round_params>(*this, false, {{"casting", &round_params::casting}, {"device", &round_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// The nearest whole number, as a floating-point one, element by element (scipy.special.round): exact, a half to the even neighbour, NaN and +-inf as they are. Example: round([0.5, 1.5, -2.7]) is [0.0, 2.0, -3.0].
+/// Python: round(x, out=None, *, where=None, casting='same_kind', device=None). Returns the array result (entry [...]).
+/// Arrays:
+/// - x: Real argument, an array of any rank or a number.
+/// - out: Optional destination of the result's shape and dtype, written in place; the call then returns it.
+/// - where: NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element.
+/// Outputs:
+/// - result: The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64 (the factorials with exact=True: int64). May hold NaN or an infinity where the function does.
+inline AnyArray round(const Input &x, const Input &where = Input(), const round_params &params = round_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("special.round");  // found once per process
+    static const char *const names[] = {"x", "where"};
+    const Input arrays[] = {x, where};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace special
+
+namespace special {
+
 /// The parameters of sindg (Python's names); a field left unset is not sent: the core's default applies.
 struct sindg_params {
     std::optional<Value> casting;  ///< str, default 'same_kind': NumPy's ufunc casting rule: only 'same_kind' is supported.
@@ -59185,13 +59227,13 @@ struct iqr_params {
     std::optional<Value> rng;  ///< tuple of numbers or list of numbers or array or estimator, default (25.0, 75.0): The two percentiles, in [0, 100], in either order. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> scale;  ///< int or float or bool or str, default 1.0: The divisor of the range: a number, or 'normal' (any case) for 2 sqrt(2) erfinv(1/2) = 1.349, which makes the range a consistent estimate of a normal standard deviation.
     std::optional<Value> nan_policy;  ///< str, default 'propagate': 'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses.
-    std::optional<Value> interpolation;  ///< str, default 'linear': How each percentile is taken between order statistics: 'linear' (the default), 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's methods ('inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased', 'normal_unbiased').
+    std::optional<Value> interpolation;  ///< str, default 'linear': How each percentile is taken between order statistics: 'linear' (the default), 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's methods ('inverted_cdf', 'averaged_inverted_cdf', 'closest_observation', 'interpolated_inverted_cdf', 'hazen', 'weibull', 'median_unbiased', 'normal_unbiased'), or one of stats.quantile's further four: 'harrell-davis', Harrell and Davis' weighted sum of all the values, and 'round_outward', 'round_inward' and 'round_nearest', the value whose place is n p (below the median) or n p - 1 rounded.
     std::optional<Value> keepdims;  ///< bool, default False: Keep the reduced axis with length one.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<iqr_params>(*this, false, {{"axis", &iqr_params::axis}, {"rng", &iqr_params::rng}, {"scale", &iqr_params::scale}, {"nan_policy", &iqr_params::nan_policy}, {"interpolation", &iqr_params::interpolation}, {"keepdims", &iqr_params::keepdims}, {"device", &iqr_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of numpy's quantile methods), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
+/// Compute the interquartile range of the data along the specified axis (scipy.stats.iqr): the difference of the percentiles rng[1] and rng[0] (25 and 75 by default) of each slice, each taken by the method interpolation names ('linear' by default; 'lower', 'higher', 'midpoint', 'nearest', or one of the methods of stats.quantile), divided by scale (a number, or 'normal' for the normal distribution's IQR, 1.349). axis=None (the default) flattens the array. The values are compared and interpolated in float32 (SciPy computes in the input's floating dtype), so the same bits come out on the CPU and on every GPU. Example: iqr([[10, 7, 4], [3, 2, 1]]) is 4.0; with axis=0 it is [3.5, 2.5, 1.5].
 /// Python: iqr(x, axis=None, rng=(25.0, 75.0), scale=1.0, nan_policy='propagate', interpolation='linear', keepdims=False, *, device=None). Returns the array result (F32 [...]).
 /// Arrays:
 /// - x: The data, of any rank.
@@ -126797,13 +126839,13 @@ namespace random_table {
 /// The parameters of rvs (Python's names); a field left unset is not sent: the core's default applies.
 struct rvs_params {
     std::optional<Value> size;  ///< int or tuple of numbers or None, default None: The number of tables, or their shape; None is one table without an axis of its own.
-    std::optional<Value> method;  ///< str or None, default None: 'boyett' (also None), the shuffle.
+    std::optional<Value> method;  ///< str or None, default None: 'boyett' (also None), the shuffle, whose work grows with the observations of a table (at most 16777216); or 'patefield', cell after cell, whose work grows with the cells. The two draw from one distribution, but not the same tables of a seed.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: The seed of the draws; None is a fixed seed, the same tables on every call. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<rvs_params>(*this, false, {{"size", &rvs_params::size}, {"method", &rvs_params::method}, {"random_state", &rvs_params::random_state}, {"device", &rvs_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm: the observations' columns are shuffled against their rows and counted. One seed gives the same tables on every device (they are not NumPy's). Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
+/// Random tables with fixed margins (scipy.stats.random_table.rvs), float64, by Boyett's algorithm, which shuffles the observations' columns against their rows and counts them, or by Patefield's, which draws each cell from its distribution given the cells before it. One seed gives the same tables on every device (they are not NumPy's). Example: stats.random_table.rvs([2, 1], [1, 2], size=3, random_state=0) gives three 2 x 2 tables.
 /// Python: rvs(row, col, *, size=None, method=None, random_state=None, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - row: The sums of the table's rows, whole numbers.
