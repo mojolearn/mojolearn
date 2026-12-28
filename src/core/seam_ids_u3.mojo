@@ -83,8 +83,8 @@ comptime SEAM_TRANSPORT_LP = 611
 # ---- spatial/seam_condensed.mojo: pdist's run (spatial/distance_fn_entry.mojo `distance_condensed`), asked by
 # scipy.cluster.hierarchy.linkage and optimal_leaf_ordering (hierarchy/linkage_fn.mojo) once a call; answered by the stats
 # unit on every column (lane w780).
-#: addresses [the n x d float32 observations, the n (n - 1) / 2 float32 distances] (host); ints after the id [n, d, the
-#: metric's PD_* code]; no answer word.
+#: addresses [the n x d float32 observations, the n (n - 1) / 2 float32 distances]; ints after the id [n, d, the
+#: metric's PD_* code, 1 when both addresses are device memory of the session's queue (lane w1011) else 0]; no answer word.
 comptime SEAM_CONDENSED_DISTANCES = 612
 
 # ---- decomposition/seam_matrix_fn.mojo: one operation of the entry "mojolearn.linalg.matrix.v1"

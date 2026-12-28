@@ -9,16 +9,18 @@ none of the nineteen metrics' kernels.
 In the single library the function here is that call. A split build stages capi/split/front/spatial/seam_condensed.mojo over
 this file: the same name, one call of the stats unit (capi/split/unit_stats.mojo answers SEAM_CONDENSED_DISTANCES).
 
-COST (Care): once per call that names such a metric. The caller hands over and gets back lists; `distance_condensed` takes
-their addresses because a split build passes them as words. Ids: core/seam_ids_u3.mojo."""
+ON THE DEVICE (lane w1011). With `there` both addresses are device memory of the session's queue
+(core/session_queue.mojo: the cluster functions' context and the distance functions' are that one queue): the rows are read
+where they lie and the distances left where the caller will read them, and no distance crosses the bus. A GPU library's
+caller asks this form always; the rows and the distances came home and went up again before.
+
+COST (Care): once per call that names such a metric; both addresses are the caller's, which names their owners after the
+call (it has waited for the run). Ids: core/seam_ids_u3.mojo."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from spatial.distance_fn_entry import distance_condensed
 
 
-def seam_condensed_distances(x: List[Float32], n: Int, d: Int, metric: Int) raises -> List[Float32]:
-    """pdist(X, metric) of the n x d float32 rows `x`: the n (n - 1) / 2 float32 distances; `metric` a PD_* code of
-    neighbors/impl/distance/detail/distance_cells.mojo, its values pdist's defaults."""
-    var got = List[Float32](length=n * (n - 1) // 2, fill=Float32(0))
-    distance_condensed[not MEMBER_ROUTE_COLUMN_HOST](Int(x.unsafe_ptr()), n, d, metric, Int(got.unsafe_ptr()))
-    _ = len(x)  # read through its address by the call above
-    return got^
+def seam_condensed_distances(x: Int, n: Int, d: Int, metric: Int, dst: Int, there: Bool) raises:
+    """pdist(X, metric) of the n x d float32 rows at `x` into the n (n - 1) / 2 float32 words at `dst`; `metric` a PD_* code
+    of neighbors/impl/distance/detail/distance_cells.mojo, its values pdist's defaults; `there`: both on the device."""
+    distance_condensed[not MEMBER_ROUTE_COLUMN_HOST](x, n, d, metric, dst, there)

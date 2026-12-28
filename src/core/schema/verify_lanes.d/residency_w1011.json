@@ -34,5 +34,22 @@
                                               {"key": "sample_weight", "dtype": "F32", "shape": [5], "data": [1.0, 1.0, 1.0, 1.0, 0.0]}]},
    "expect_attributes": [{"of": "cluster_centers_", "values": [0.0, 10.0], "tolerance": 1e-5, "dtype": "F32", "shape": [2, 1]},
                          {"of": "labels_", "values": [0, 0, 1, 1, 1], "tolerance": 0, "dtype": "I32", "shape": [5]},
-                         {"of": "inertia_", "values": [0.0], "tolerance": 1e-4}]}
+                         {"of": "inertia_", "values": [0.0], "tolerance": 1e-4}]},
+  {"lane": "identity.w1011.linkage-named-metric", "old_case": "OPEN_WORK E0 T2 (5): linkage's metrics by name formed their distances through the host", "profile": "identity",
+   "note": "cluster.hierarchy.linkage(y, 'single', metric='canberra') of the observations 1, 3, 27 (3 x 1), a tensor of the session, then its Z read back. The tamper moves the first observation.",
+   "expect": {"values": [0.0, 1.0, 0.5, 2.0, 2.0, 3.0, 0.8, 3.0], "atol": 1e-6},
+   "expect_source": "By hand: the canberra distance of a and b is |a - b| / (|a| + |b|): 1 and 3 are 2 / 4 = 0.5 apart, 3 and 27 24 / 30 = 0.8, 1 and 27 26 / 28 = 0.929. Observations 0 and 1 merge at 0.5 into cluster 3 of two, which observation 2 joins at the nearer 0.8, three in all. Fault arm w1011-linkage-distances-home (GPU: the distances' slot holds zeros): the heights are 0, WRONG. Fault arm w780-linkage-metric-euclidean (both columns): the heights are 2 and 24, WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [1.0, 3.0, 27.0]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "cluster.hierarchy.linkage"}, {"key": "arguments", "kind": "str", "text": "{\"y\": {\"@input\": 0}, \"metric\": \"canberra\"}"}, {"key": "inputs", "ref": "$x"}], "also": {"$z": "field:outputs#0"}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$z"}], "digest": true}]},
+  {"lane": "identity.w1011.linkage-named-metric-transfers", "old_case": "OPEN_WORK E0 T2 (5): the observations and the distances came home once each", "profile": "identity",
+   "note": "The record of identity.w1011.linkage-named-metric's one call: the observations are read and the condensed distances formed and merged on the device, so nothing is uploaded and nothing comes down at the node, the same on every library. Z is read back too, digested, which the tamper of the first observation moves.",
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"cluster.hierarchy.linkage\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
+   "expect_source": "By the format (docs/plans/SCIENTIFIC_COMPOSITION.md part (b) 5): an array an entry brings home is one of the node's downloads. Fault arm w1011-linkage-distances-home (GPU: the entry brings the observations home): \"downloads\" reads 1, WRONG.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3, 1], "data": [1.0, 3.0, 27.0]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "cluster.hierarchy.linkage"}, {"key": "arguments", "kind": "str", "text": "{\"y\": {\"@input\": 0}, \"metric\": \"canberra\"}"}, {"key": "inputs", "ref": "$x"}], "also": {"$z": "field:outputs#0"}},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$z"}], "digest": true}]}
  ]}
