@@ -6,8 +6,8 @@ eigvals, schur and hessenberg (core/schema/functions/linalg.json).
 
 The entry runs on its column, named at compile time inside the entry (`linalg_eig_fn_v1[DEVICE]`), so the row has no
 companion, as linalg.eigh_tridiagonal's (decomposition/function_rows_tridiag.mojo). Wired in
-core/function_route_rows.mojo and in the split library's decomposition unit (tools/ops/capi_units.json;
-capi/split/unit_decomposition.mojo). No state (a plan holds the row it returns)."""
+core/function_route_rows.mojo and in the split library's linalgfn unit (tools/ops/capi_units.json;
+capi/split/unit_linalgfn.mojo, since lane w981). No state (a plan holds the row it returns)."""
 from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR

@@ -5,8 +5,9 @@
 (core/schema/functions/interpolate_functions.json). (interpolate.ppoly is the integrate table's, optimize/.)
 
 The entry runs its own kernels on the column it is named for at compile time, so the row has no companion. Wired in
-core/function_route_rows.mojo and in the split library's decomposition unit, which holds the banded solver the fits run
-(tools/ops/capi_units.json; capi/split/unit_decomposition.mojo). No state (a plan holds the row it returns)."""
+core/function_route_rows.mojo and in the split library's interpolate unit (tools/ops/capi_units.json;
+capi/split/unit_interpolate.mojo: a unit of its own since lane w981, 2026-12-28; it compiles the banded solver's run
+pieces the fits call, leaves of decomposition/). No state (a plan holds the row it returns)."""
 from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR

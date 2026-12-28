@@ -8,8 +8,8 @@ is_sptriangular, spbandwidth and matrix_power (core/schema/functions/sparse_lina
 
 The entry runs on its column, named at compile time inside the entry (`sparse_direct_fn_v1[DEVICE]`); its companions are
 the column's linalg, x_decomp and pkpd tables, on which expm of a dense array runs linalg.expm's body (once per function
-plan). Wired in core/function_route_rows.mojo and in the split library's decomposition unit, which
-holds the words and the context it runs on (tools/ops/capi_units.json; capi/split/unit_decomposition.mojo). No state (a
+plan). Wired in core/function_route_rows.mojo and in the split library's linalgfn unit, which
+holds the words and the context it runs on (tools/ops/capi_units.json; capi/split/unit_linalgfn.mojo, since lane w981). No state (a
 plan holds the row it returns)."""
 from core.entry_table import EntryRef, entry_ref_word
 from core.function_route_type import FunctionRoute
