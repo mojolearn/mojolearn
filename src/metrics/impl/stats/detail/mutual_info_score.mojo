@@ -92,27 +92,7 @@ def contingency_matrix_host(
     return out^
 
 
-def row_sums(c: List[Int32], k: Int) -> List[Int64]:
-    """`raft::linalg::reduce<true, true>` (:139-140): `a[i] = sum_j C[i][j]`.
-    Integers, widened."""
-    var a = List[Int64]()
-    for i in range(k):
-        var s = Int64(0)
-        for j in range(k):
-            s += Int64(c[i * k + j])
-        a.append(s)
-    return a^
-
-
-def col_sums(c: List[Int32], k: Int) -> List[Int64]:
-    """`raft::linalg::reduce<true, false>` (:143-144): `b[j] = sum_i C[i][j]`."""
-    var b = List[Int64]()
-    for j in range(k):
-        var s = Int64(0)
-        for i in range(k):
-            s += Int64(c[i * k + j])
-        b.append(s)
-    return b^
+from metrics.score_words import col_sums, row_sums  # the CPU column's too; adjusted_rand_index.mojo reads them here
 
 
 def mutual_info_from_contingency_traced(

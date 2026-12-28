@@ -88,26 +88,7 @@ from metrics.impl.stats.detail.histogram import histogram
 from checks.numerics import ftz
 
 
-@always_inline
-def sil_op(a: Float32, b: Float32) -> Float32:
-    """`SilOp<DataT>::operator()(a, b)` (:156-169), plus DEVIATION 656's
-    NaN -> +0.0 on the finished quotient. The tie branch is taken BEFORE
-    any division, so `0 / 0` is never computed (IDENTITY_PATHS row 39)."""
-    if (a == Float32(0.0) and b == Float32(0.0)) or a == b:
-        return Float32(0.0)
-    elif a == Float32(-1.0):
-        return Float32(0.0)
-    var s: Float32
-    if a > b:
-        s = ftz(ftz(b - a) / a)
-    else:
-        s = ftz(ftz(b - a) / b)
-    # DEVIATION 656: `-inf / inf` (a = +inf from an overflow-scale
-    # coordinate difference) is the one NaN a finite X reaches; sklearn's
-    # `nan_to_num` makes it 0.
-    if s != s:
-        return Float32(0.0)
-    return s
+from metrics.score_words import sil_op  # the CPU column's too; the batched score and the check read it here
 
 
 def count_labels(

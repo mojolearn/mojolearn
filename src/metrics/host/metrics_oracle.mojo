@@ -110,6 +110,7 @@ from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_log, identical_mul_add, identical_sqrt
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from neighbors.impl.distance.detail.distance_cells import l2_unexp_core
 #: lane fam2-prep-metrics: the IDENTICAL label epilogues are soft binary64 in a chunked
 #: order (metrics/impl/stats/detail/sf_epilogue_core.mojo), on the device and here alike
 from metrics.impl.stats.detail.sf_epilogue_core import IDN_METRIC_EPI, entropy_sf_list, mi_sf_list
@@ -377,31 +378,8 @@ def host_contingency(
     return c^
 
 
-def host_row_sums(c: List[Int32], k: Int) -> List[Int64]:
-    var a = List[Int64]()
-    for i in range(k):
-        var s = Int64(0)
-        for j in range(k):
-            s += Int64(c[i * k + j])
-        a.append(s)
-    return a^
-
-
-def host_col_sums(c: List[Int32], k: Int) -> List[Int64]:
-    var b = List[Int64]()
-    for j in range(k):
-        var s = Int64(0)
-        for i in range(k):
-            s += Int64(c[i * k + j])
-        b.append(s)
-    return b^
-
-
-def host_n_c_two(v: Int64) -> Int64:
-    """`nCTwo`, `adjusted_rand_index.mojo:59`."""
-    if v % 2 != 0:
-        return ((v - 1) >> 1) * v
-    return (v >> 1) * (v - 1)
+# the table's sums and pair counts: the device scores' bodies
+from metrics.score_words import col_sums as host_col_sums, n_c_two as host_n_c_two, row_sums as host_row_sums
 
 
 # ===========================================================================
@@ -709,6 +687,5 @@ def host_l2sqrt_unexpanded(
     var bi = i * n_cols
     var bj = j * n_cols
     for f in range(n_cols):
-        var diff = ftz(ftz(x[bi + f]) - ftz(x[bj + f]))
-        acc = ftz(identical_mul_add(diff, diff, acc))
+        acc = l2_unexp_core(acc, ftz(x[bi + f]), ftz(x[bj + f]))  # the one distance body
     return ftz(identical_sqrt(acc))

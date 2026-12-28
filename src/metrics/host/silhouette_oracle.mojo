@@ -82,20 +82,7 @@ def host_sabotage_l2sqrt(
 # ===========================================================================
 
 
-def host_sil_op(a: Float32, b: Float32) -> Float32:
-    """`sil_op`, `silhouette_score.mojo:88`."""
-    if (a == Float32(0.0) and b == Float32(0.0)) or a == b:
-        return Float32(0.0)
-    elif a == Float32(-1.0):
-        return Float32(0.0)
-    var s: Float32
-    if a > b:
-        s = ftz(ftz(b - a) / a)
-    else:
-        s = ftz(ftz(b - a) / b)
-    if s != s:
-        return Float32(0.0)
-    return s
+from metrics.score_words import sil_op as host_sil_op  # one row's score from its two distances, the device's body
 
 
 def _float32_max() -> Float32:

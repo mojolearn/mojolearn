@@ -675,42 +675,6 @@ def fn_consensus_score(a: FnWords, q: FnWords) raises -> Int:
     return res.mint()
 
 
-def _numpy_pairwise_sum(values: List[Float64], start: Int, n: Int) -> Float64:
-    """numpy's float64 `add.reduce` of a contiguous vector, the sum scikit-learn takes of the matched similarities
-    (numpy/_core/src/umath/loops_utils.h.src `pairwise_sum`: fewer than 8 values in order, up to 128 with eight
-    accumulators, more halved at a multiple of 8; numpy adds it to the identity 0.0, which changes only a -0.0 sum
-    and the matched Jaccard coefficients are never -0.0). Moved here from the assignment's module by audit w550-a6a:
-    only consensus_score sums this way."""
-    if n < 8:
-        var res = Float64(-0.0)
-        for i in range(n):  # driver-loop: over at most seven values
-            res += values[start + i]
-        return res
-    if n <= 128:
-        var r0 = values[start]
-        var r1 = values[start + 1]
-        var r2 = values[start + 2]
-        var r3 = values[start + 3]
-        var r4 = values[start + 4]
-        var r5 = values[start + 5]
-        var r6 = values[start + 6]
-        var r7 = values[start + 7]
-        var i = 8
-        while i < n - (n % 8):  # driver-loop: over blocks of eight values (bicluster pairs)
-            r0 += values[start + i]
-            r1 += values[start + i + 1]
-            r2 += values[start + i + 2]
-            r3 += values[start + i + 3]
-            r4 += values[start + i + 4]
-            r5 += values[start + i + 5]
-            r6 += values[start + i + 6]
-            r7 += values[start + i + 7]
-            i += 8
-        var res = ((r0 + r1) + (r2 + r3)) + ((r4 + r5) + (r6 + r7))
-        while i < n:  # driver-loop: over the last values (fewer than eight)
-            res += values[start + i]
-            i += 1
-        return res
-    var n2 = n // 2
-    n2 -= n2 % 8
-    return _numpy_pairwise_sum(values, start, n2) + _numpy_pairwise_sum(values, start + n2, n - n2)
+# numpy's float64 `add.reduce` of a contiguous vector, the sum scikit-learn takes of the matched similarities (numpy adds
+# it to the identity 0.0, which changes only a -0.0 sum, and the matched Jaccard coefficients are never -0.0)
+from core.pairwise_sum64 import np_pairwise_sum_f64 as _numpy_pairwise_sum

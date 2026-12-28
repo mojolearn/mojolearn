@@ -30,8 +30,7 @@ trait HdbscanFitBackend:
         centroids: Int, medoids: Int, measured: Int, metric: Int) raises: ...
 
 
-def _word(address: Int, index: Int) -> Int:
-    return Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=index]
+from core.request_words import request_int as _word
 
 
 def hdbscan_fit_dispatch[K: HdbscanFitBackend](operation: Int,
