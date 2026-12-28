@@ -64,12 +64,12 @@ from std.memory import bitcast
 from std.sys.info import is_apple_gpu
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
-    dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dfloor, dmax, dmin, dto_int,
+    dfma, dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dfloor, dmax, dmin, dto_int,
 )
 from core.d64_math import dcospi, dsinpi
 from core.d64_pairs import pair_log_core, pair_log_split, pair_product, pair_sum
 from core.atan_d64 import datan_pos
-from core.special_bessel_d64 import sx_i0_scaled
+from core.special_bessel_d64 import _hypotenuse, sx_i0_scaled
 from core.special_d64 import (
     sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_lgamma1p, sd_log1mexp, sd_log1p, sd_log_expit, sd_logaddexp, sd_logit, sd_ndtr,
     sd_ndtr_held, sd_ndtri, sd_xlog1py, sd_xlogy,
@@ -78,7 +78,7 @@ from core.special_dist_d64 import gl16_at
 from core.special_erf_d64 import sx_erfcx
 from core.tails_d64 import (
     D_BETA_FAR, D_BETA_FRONT, D_BETA_POWER, D_BETA_VALUE, _FAR_LEVEL, _d_gamma_log_front, _d_odds_share, _d_part_far,
-    _d_stirling_tail, d_beta_ask,
+    _d_log1pmx, _d_stirling_tail, d_beta_ask,
     d_beta_lead_log, d_beta_log_front, d_beta_power, d_beta_side, d_chdtr, d_chdtrc, d_chi2_logpdf,
     d_gamma_lead_log, d_gamma_log_fronts, d_gamma_low_log, d_gamma_power, d_gamma_powers, d_gamma_side, d_gammainc,
     d_gamma_logpdf_end, d_gammaincc, d_log_gamma_side,
@@ -160,13 +160,14 @@ comptime _LOG_E300 = bitcast[DType.uint64](Float64(690.0))
 #: skewnorm's shape is taken as at most this (its cube stays a float64; the law is the half normal's long before)
 comptime _E100 = bitcast[DType.uint64](Float64(1.0e100))
 #: THE CAPS of the loops, each of which stops by its own rule (audit w760: what is answered where one would be reached):
-#: the mixture's terms, about 9 sqrt(lam) either way for lam = nc / 2 (ncx2, ncf): NaN above _MIX_LAM, where the cap
-#: would cut the sum; a trapezoid rule's nodes, a few hundred (nct's at a tiny df, whose terms fall as e^(df v) only, and at an nc
+#: the mixture's terms, about 9 sqrt(j0) either way from the largest one's number j0 (ncx2, ncf): past j0 = _WIDE_FROM, where they are
+#: millions, ncx2 has a closed form and ncf's terms are taken a stride apart (HUGE NONCENTRALITIES, below; it was NaN from nc = 2e14
+#: on); a trapezoid rule's nodes, a few hundred (nct's at a tiny df, whose terms fall as e^(df v) only, and at an nc
 #: far above df, whose Phi is a jump: `_nct_rule`'s note, A SLOW END and THE BENT RULE; both were NaN); the bracket's doublings
 #: (every finite float64 is passed in fewer) and the
 #: Newton steps (a bisection halves the bracket of float64 words, so 200 steps end any): the value reached
 comptime _MIX_TERMS = 200000000
-comptime _MIX_LAM = bitcast[DType.uint64](Float64(1.0e14))
+comptime _WIDE_FROM_TERM = bitcast[DType.uint64](Float64(1.0e12))
 comptime CONT_NODES = 4000000
 comptime _DOUBLINGS = 1100
 comptime _STEPS = 200
@@ -1174,11 +1175,172 @@ def _mixture_start[BETA: Bool](a0: D64, b: D64, y: D64, v: D64, first: D64, lam:
         g0 = ddiv(g0, a0)
 
 
+# HUGE NONCENTRALITIES (audit w1002a, 2026-12-28). The mixtures' walks take some 9 sqrt(j0) steps either way from the largest term j0; past
+# j0 = 1e12 that is ten million and more, each with its rounding, and past nc = 2e14 they answered NaN.
+# NCX2 IN CLOSED FORM (`_ncx2_wide`), the saddlepoint formula of Lugannani and Rice (1980). With K(s) = nc s / (1 - 2 s) - (df / 2) log(1 - 2 s),
+#   K'(s) = x, s = q / 2, E = s x - K(s), r = sign(s) sqrt(2 E), w = s sqrt(K''(s)):  P(X > x) = Q(r) + phi(r) (1 / w - 1 / r) (1 + ..).
+#   THE ERROR. Put D = (x - df - nc) / S, S^2 = K''(0) = 4 nc + 2 df, eta = 1 / S. Every quantity is a power series in eta D, and what the
+#   formula leaves out is phi(r) times a series in eta whose term eta^k is a multiple of D^(k - 3), with no pole at D = 0: it begins with
+#   eta^3. j0 > 1e12 is nc (nc + df) > 4e24 near the mean, so eta < 3.6e-7 and that is below 1e-18 of the tail out to D = 40.
+#   THE SERIES, |D| <= 40 (T = |D|, g = +-eta T, signed as D; A = 4 nc / S^2, B = 2 df / S^2, c3 = A + 2 B / 3, c4 = 2 A + B, c5 = 4 A + 8 B / 5, from
+#   K(s) - s K'(0) = w^2 / 2 + c3 eta w^3 + c4 eta^2 w^4 + c5 eta^3 w^5 + .., w = S s; Legendre's transform and square roots term by term):
+#     E = T^2 / 2 + T^2 g (-c3 + g ((9 c3^2 / 2 - c4) + g (12 c3 c4 - 27 c3^3 - c5)))
+#     |r| = T (1 + g (-c3 + g (4 c3^2 - c4))),   1 / w - 1 / r = +-eta (-c3 + g (15 c3^2 / 2 - 3 c4))
+#   the next term of E is 21 g^4 T^2 at most (nc alone: E = (sqrt x - sqrt nc)^2 / 2): 1.2e-15 at D = 40 and j0 = 1e12, less from there on.
+#   T^2 / 2 = d^2 / (2 S^2) is formed in two words, d = x - df - nc whole, so a far tail holds its last places. Past |D| = 40 a tail is 0 or 1,
+#   and its logarithm and the density take q itself, 2 d / (2 x - df + sqrt(df^2 + 4 nc x)): an E that is stationary in q.
+# NCF BY EVERY STRIDE-TH TERM (`_mixture_beta_ask`'s `stride`). The terms W(j) T(j), W Poisson's and T the beta's tail, are values of one
+#   smooth function: log W bends by -1 / j, and log T's scale is that of its own count, sqrt((a + j) / v) >= sqrt j and more. A
+#   trapezoid rule of step h over a peak of width s errs by 2 e^(-2 pi^2 (s / h)^2) of it: s >= sqrt(j0 / 2) and h <= sqrt(j0) / 2.4 leave e^-56. h is a
+#   power of two and j0 a multiple of it, so every j is a whole float64 up to 2^98. Past that W is narrower than 2^-49 of its place, and
+#   the law is F's tail at j = nc / 2 itself, to E^2 2 / nc of a tail e^-E and to what 16 last places of x move it.
+#   (A tail of ncf at a large dfd moves by sqrt(nc) times a last place of x: its arguments' roundings weigh as much, as the F law's.)
+comptime _STRIDE_SHARE = bitcast[DType.uint64](Float64(2.4))
+comptime _EIGHT = bitcast[DType.uint64](Float64(8.0))
+comptime _TWO_THIRDS = bitcast[DType.uint64](Float64(0.66666666666666667))
+comptime _EIGHT_FIFTHS = bitcast[DType.uint64](Float64(1.6))
+comptime _NINE_HALVES = bitcast[DType.uint64](Float64(4.5))
+comptime _FIFTEEN_HALVES = bitcast[DType.uint64](Float64(7.5))
+comptime _TWELVE = bitcast[DType.uint64](Float64(12.0))
+comptime _TWENTY_SEVEN = bitcast[DType.uint64](Float64(27.0))
+comptime _WHOLE_MOST = bitcast[DType.uint64](Float64(3.1691265005705735e29))  # 2^98
+#: the exponent's bits of a float64: a positive number less its fraction, the power of two at or below it
+comptime _EXPONENT_BITS = UInt64(0x7FF0000000000000)
+#: the strided terms of ncf: some 80 a sum and those from j0 to the weights' own peak
+comptime _STRIDE_TERMS = 2000
+
+
+def _ncx2_wide(lam: D64, h: D64, y: D64, upper: Bool, ask: Int) -> D64:
+    """ncx2 at a huge noncentrality (the note above) from lam = nc / 2, h = df / 2 and y = x / 2: its lower or `upper` tail (D_BETA_VALUE),
+    the tail's logarithm (D_BETA_FAR) or the log density at x (D_BETA_FRONT, `upper` not read)."""
+    # d / 2 = y - h - lam in two words, S^2 = 8 lam + 4 h in two
+    var one = D64_ZERO
+    var two = D64_ZERO
+    var first = pair_sum(y, dneg(h), one)
+    first = pair_sum(first, dneg(lam), two)
+    var gap_low = D64_ZERO
+    var gap = pair_sum(first, dadd(one, two), gap_low)
+    var over = dgt(gap, D64_ZERO)
+    var wide_low = D64_ZERO
+    var wide = pair_sum(dmul(_EIGHT, lam), dmul(_FOUR, h), wide_low)
+    var eta = ddiv(D64_ONE, dsqrt(wide))
+    var far_out = not dle(dmul(dmul(D64_TWO, dabs(gap)), eta), _FORTY)
+    if far_out and ask == D_BETA_VALUE:
+        return D64_ONE if upper != over else D64_ZERO
+    if not over:
+        eta = dneg(eta)
+    var share = ddiv(dmul(_EIGHT, lam), wide)  # A, and B beside it
+    var rest = ddiv(dmul(_FOUR, h), wide)
+    var c3 = dadd(share, dmul(_TWO_THIRDS, rest))
+    var c4 = dadd(dadd(share, share), rest)
+    var third = dmul(c3, c3)
+    # the exact root, read where the series is not and by the density: q = 2 s and theta = 1 - q
+    var q = D64_ZERO
+    var theta = D64_ONE
+    var bend = D64_ONE  # K''(s) theta^2
+    if far_out or ask == D_BETA_FRONT:
+        var root = _hypotenuse(h, dmul(D64_TWO, dmul(dsqrt(y), dsqrt(lam))))
+        var twice = dadd(y, y)
+        theta = ddiv(dadd(h, root), twice)
+        var base = dsub(twice, h)
+        q = ddiv(dmul(D64_TWO, gap), dadd(base, root)) if dgt(base, D64_ZERO) else dsub(D64_ONE, theta)
+        bend = dadd(ddiv(dmul(_EIGHT, lam), theta), dmul(_FOUR, h))
+    var level: D64
+    var lacks = D64_ZERO
+    var inner: D64
+    if far_out:
+        var energy: D64
+        if dle(dabs(q), D64_HALF):
+            energy = dadd(dsub(dmul(q, gap), ddiv(dmul(dmul(lam, q), q), theta)), dmul(h, _d_log1pmx(dneg(q))))
+        else:
+            energy = dadd(dsub(dmul(q, y), ddiv(dmul(lam, q), theta)), dmul(h, dlog(theta)))
+        level = dneg(energy)
+        var r = dsqrt(dadd(energy, energy))
+        var w = ddiv(dmul(dabs(q), dsqrt(bend)), dmul(D64_TWO, theta))
+        inner = dadd(dmul(D64_HALF, sx_erfcx(ddiv(r, _SQRT2))), dmul(_PHI0, dsub(ddiv(D64_ONE, w), ddiv(D64_ONE, r))))
+    else:
+        # T^2 / 2 = 2 gap^2 / S^2, the quotient and what it lacks
+        var square_low = D64_ZERO
+        var square = pair_product(gap, gap, square_low)
+        square_low = dadd(square_low, dmul(dmul(D64_TWO, gap), gap_low))
+        square = dadd(square, square)
+        var half = ddiv(square, wide)
+        var half_low = ddiv(dsub(dadd(dfma(dneg(half), wide, square), dadd(square_low, square_low)), dmul(half, wide_low)), wide)
+        var t = dsqrt(dadd(half, half))
+        var g = dmul(eta, t)
+        var c5 = dadd(dmul(_FOUR, share), dmul(_EIGHT_FIFTHS, rest))
+        var last = dsub(dsub(dmul(_TWELVE, dmul(c3, c4)), dmul(_TWENTY_SEVEN, dmul(third, c3))), c5)
+        var turn = dmul(g, dsub(dmul(g, dadd(dsub(dmul(_NINE_HALVES, third), c4), dmul(g, last))), c3))
+        level = pair_sum(dneg(half), dneg(dadd(half_low, dmul(dmul(D64_TWO, half), turn))), lacks)
+        var r = dmul(t, dadd(D64_ONE, dmul(g, dsub(dmul(g, dsub(dmul(_FOUR, third), c4)), c3))))
+        var skew = dmul(eta, dsub(dmul(g, dsub(dmul(_FIFTEEN_HALVES, third), dmul(_THREE, c4))), c3))
+        inner = dadd(dmul(D64_HALF, sx_erfcx(ddiv(r, _SQRT2))), dmul(_PHI0, skew))
+    if ask == D_BETA_FRONT:
+        # e^-E / sqrt(2 pi K''(s)) (1 + eta^2 (3 c4 - 15 c3^2 / 2) + O(eta^4))
+        var small = dmul(dmul(eta, eta), dsub(dmul(_THREE, c4), dmul(_FIFTEEN_HALVES, third)))
+        return dadd(dsub(level, dadd(_LOG_SQRT_2PI, dsub(dmul(D64_HALF, dlog(bend)), dlog(theta)))), dadd(lacks, small))
+    var log = ask == D_BETA_FAR
+    return _nct_read(_d_part_far(inner, level, lacks, True, log), upper != over, log)
+
+
+@always_inline
+def _wide_stride(mut j0: D64) -> D64:
+    """The stride of ncf's terms at a huge j0 (the note above), a power of two, j0 then a multiple of it."""
+    var step = ddiv(dsqrt(j0), _STRIDE_SHARE) & _EXPONENT_BITS
+    j0 = dmul(dfloor(ddiv(j0, step)), step)
+    return step
+
+
+@always_inline
+def _stride_ends(term: D64, stride: D64, first: D64, mut total: D64, mut prev: D64, mut begun: D64, mut steps: Int, mut down: Bool,
+                 mut off: D64) -> Bool:
+    """One term of ncf's strided sum joined to `total`: whether the sum ends, else into `off` the next term's distance from `first`: up by
+    strides until a term falls below 1e-17 of the sum, then down from `first`. `steps` and `down` say where the term stood."""
+    total = dadd(total, term)
+    if steps == 0:
+        begun = term
+        prev = term
+    elif dle(term, prev) and dle(term, dmul(_E_17, total)):
+        if down:
+            return True
+        down = True
+        steps = 0
+        prev = begun
+    else:
+        prev = term
+    steps += 1
+    off = dmul(stride, dfrom_int(steps))
+    if down:
+        if not dgt(first, off):
+            return True
+        off = dneg(off)
+    return False
+
+
+def _mixture_beta_wide(lam: D64, a: D64, b: D64, y: D64, v: D64, first: D64, upper: Bool, ask: Int) -> D64:
+    """`_mixture_beta_ask` a stride apart from the largest term `first` past _WIDE_FROM_TERM: every column's but an Apple kernel's, where
+    `_ncf_ask` hands its one site the same words."""
+    var j0 = first
+    var stride = _mixture_beta_stride(lam, j0)
+    return _mixture_beta_ask(lam, dadd(a, j0), b, y, v, j0, upper, False, ask, stride)
+
+
+@always_inline
+def _mixture_beta_stride(lam: D64, mut j0: D64) -> D64:
+    """`_wide_stride` of ncf, or -1 for the one term j = lam (which j0 becomes) where the weights are narrower than float64's words."""
+    if not dle(lam, _WHOLE_MOST):
+        j0 = lam
+        return dneg(D64_ONE)
+    return _wide_stride(j0)
+
+
 def _mixture_gamma[UPPER: Bool](lam: D64, h: D64, y: D64) -> D64:
     """sum_j Poisson(j; lam) P(h + j, y) (or Q for UPPER), lam, y > 0: from the term j0 where lam y = j (h + j), the
     largest of the density's sum (and the centre of both weights near the mean), up and down by
     P(a + 1) = P(a) - g(a), g(a) = y^a e^-y / Gamma(a + 1), g(a + 1) = g(a) y / (a + 1); every term is positive."""
     var j0 = _mixture_gamma_top(lam, h, y)
+    if not dle(j0, _WIDE_FROM_TERM):  # (a NaN too: products above the float64 range)
+        return _ncx2_wide(lam, h, y, UPPER, D_BETA_VALUE)
     var a0 = dadd(h, j0)
     var t0 = d_gammaincc(a0, y) if UPPER else d_gammainc(a0, y)
     var g0 = D64_ZERO
@@ -1201,6 +1363,8 @@ def _mixture_beta[UPPER: Bool](lam: D64, a: D64, b: D64, u: D64, v: D64) -> D64:
     its weights a half apart; it is `_nct_rule`'s integral now, and the shift and the one-word prefixes that were
     nct's are deleted.)"""
     var j0 = _mixture_beta_top(lam, a, b, u)
+    if dgt(j0, _WIDE_FROM_TERM):
+        return _mixture_beta_wide(lam, a, b, u, v, j0, UPPER, D_BETA_VALUE)
     var a0 = dadd(a, j0)
     var t0 = d_beta_side(a0, b, u, v, UPPER)
     var g0 = D64_ZERO
@@ -1216,6 +1380,10 @@ def _mixture_beta_top(lam: D64, a: D64, b: D64, u: D64) -> D64:
     var p = dsub(a, ly)
     var q = dmul(ly, dadd(a, b))
     var root = dsqrt(dadd(dmul(p, p), dmul(_FOUR, q)))
+    if not dlt(root, D64_INF):  # (squares above the float64 range)
+        root = _hypotenuse(dabs(p), dmul(D64_TWO, dmul(dsqrt(ly), dsqrt(dadd(a, b)))))
+        if dgt(p, D64_ZERO):
+            return dfloor(dmul(dmul(D64_TWO, ly), ddiv(dadd(a, b), dadd(p, root))))
     var r = ddiv(dmul(D64_TWO, q), dadd(p, root)) if dgt(p, D64_ZERO) else dmul(D64_HALF, dsub(root, p))
     return dmax(D64_ZERO, dfloor(r))
 
@@ -1257,7 +1425,8 @@ def _mixture_side(lam: D64, a0: D64, y: D64, first: D64, upper: Bool, central: B
 
 
 @always_inline
-def _mixture_beta_ask(lam: D64, a0: D64, b: D64, y: D64, v: D64, first: D64, upper: Bool, central: Bool, ask: Int) -> D64:
+def _mixture_beta_ask(lam: D64, a0: D64, b: D64, y: D64, v: D64, first: D64, upper: Bool, central: Bool, ask: Int,
+                      stride: D64 = D64_ZERO) -> D64:
     """THE BETA MIXTURE OF AN APPLE KERNEL (the module note, ONE SITE; audit w953b), from its a0 and the weight's argument `first` on:
       D_BETA_VALUE  `_mixture_beta`'s sum;
       D_BETA_FAR    `_mixture_far_log`'s logarithm of it;
@@ -1265,10 +1434,18 @@ def _mixture_beta_ask(lam: D64, a0: D64, b: D64, y: D64, v: D64, first: D64, upp
     or for `central` the central law's own tail (the upper one as `d_fdtrc` has it, the lower one of the shapes exchanged), its
     far logarithm or its prefix, a0 its shape. The tail the walk starts from, the prefix beside it and the tail it ends on, each
     tail with its complement and its far logarithm where a logarithm is asked for (`d_log_beta_lower`), are turns at one site of
-    `d_beta_ask`; the weights' logarithm stands once too. The same calls on the same operands as those functions'."""
+    `d_beta_ask`; the weights' logarithm stands once too. The same calls on the same operands as those functions'.
+    A `stride` (NCF BY EVERY STRIDE-TH TERM, above; every column): the sum itself, no walk, each term a turn: W(j) times the tail, or
+    in logarithms times the far tail or the prefix (then the whole log density's sum, not its head), from `first` up and then down by strides.
+    Below 0: the one term `first`, whose weight is 1."""
     var far = ask == D_BETA_FAR
+    var strided = not deq(stride, D64_ZERO)
+    var steps = 0
+    var down = False
+    var prev = D64_ZERO
+    var begun = D64_ZERO
     # what a turn reads: 0 the tail at `at`; 1 its complement; 2 its far logarithm; 3 the prefix at a0 (at = a0 then)
-    var turn = 3 if ask == D_BETA_FRONT else 0
+    var turn = 3 if ask == D_BETA_FRONT else (2 if strided and far else 0)
     var last = False
     var at = a0
     var r = first
@@ -1277,7 +1454,7 @@ def _mixture_beta_ask(lam: D64, a0: D64, b: D64, y: D64, v: D64, first: D64, upp
     var level = D64_ZERO
     var log_g = D64_ZERO
     var log_w = D64_ZERO
-    for _ in range(6):  # small-loop(at most five reads)
+    for _ in range(_STRIDE_TERMS if strided else 6):  # small-loop(at most five reads, or the strided terms)
         var front_turn = turn == 3
         var swap = upper and not front_turn and (far or central)
         var read_ask = D_BETA_VALUE
@@ -1288,7 +1465,10 @@ def _mixture_beta_ask(lam: D64, a0: D64, b: D64, y: D64, v: D64, first: D64, upp
         # (lambda from x and y)
         var word = d_beta_ask(b if swap else at, at if swap else b, v if swap else y, y if swap else v,
                               turn == 1 or (upper and not far and not swap and not front_turn), read_ask)
-        if not front_turn:
+        if strided:
+            if dlt(stride, D64_ZERO):
+                return word
+        elif not front_turn:
             level = word
             if far:
                 if turn == 0:
@@ -1312,6 +1492,21 @@ def _mixture_beta_ask(lam: D64, a0: D64, b: D64, y: D64, v: D64, first: D64, upp
             return word
         # the weight beside the prefix (for the sum itself, else its logarithm), or in logarithms beside the last tail
         var weight = d_gamma_power(dadd(r, D64_ONE), lam, lam, ask != D_BETA_VALUE)
+        if strided:
+            var term: D64
+            if ask == D_BETA_VALUE:
+                term = dmul(weight, word)
+            else:
+                term = dadd(weight, word)
+                if steps == 0 and not down:
+                    log_w = term  # (the first term's, over which the others are summed)
+                term = dexp(dsub(term, log_w))
+            var off = D64_ZERO
+            if _stride_ends(term, stride, first, total, prev, begun, steps, down, off):
+                break
+            at = dadd(a0, off)
+            r = dadd(first, off)
+            continue
         if last:
             total = dadd(total, dmul(rest, dexp(dadd(dsub(weight, log_w), dsub(level, log_g)))))
             break
@@ -1329,6 +1524,9 @@ def _mixture_beta_ask(lam: D64, a0: D64, b: D64, y: D64, v: D64, first: D64, upp
                 return total
         last = True
         turn = 0
+    if strided:
+        total = dmul(stride, total)
+        return total if ask == D_BETA_VALUE else dadd(log_w, dlog(total))
     return dadd(dadd(log_w, log_g), dlog(total))
 
 
@@ -1411,8 +1609,6 @@ def _ncx2_tail[UPPER: Bool](x: D64, df: D64, nc: D64) -> D64:
         if deq(nc, D64_ZERO):
             return d_chdtrc(df, x) if UPPER else d_chdtr(df, x)
         var lam = dmul(D64_HALF, nc)
-        if dgt(lam, _MIX_LAM):
-            return D64_NAN  # (THE CAPS)
         var h = dmul(D64_HALF, df)
         var y = dmul(D64_HALF, x)
         var above = dgt(x, dadd(df, nc))
@@ -1429,11 +1625,11 @@ def _ncx2_side(x: D64, df: D64, nc: D64, upper: Bool) -> D64:
     turns at one mixture."""
     var central = deq(nc, D64_ZERO)
     var lam = dmul(D64_HALF, nc)
-    if dgt(lam, _MIX_LAM):
-        return D64_NAN  # (THE CAPS)
     var h = dmul(D64_HALF, df)
     var y = dmul(D64_HALF, x)
     var j0 = _mixture_gamma_top(lam, h, y)
+    if not central and not dle(j0, _WIDE_FROM_TERM):
+        return _ncx2_wide(lam, h, y, upper, D_BETA_VALUE)
     var a0 = h if central else dadd(h, j0)
     var turned = not central and dgt(x, dadd(df, nc)) != upper
     var v = D64_ZERO
@@ -1473,8 +1669,6 @@ def _ncf_tail[UPPER: Bool](x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
         if not dgt(u, D64_ZERO):
             return D64_ONE if UPPER else D64_ZERO
         var lam = dmul(D64_HALF, nc)
-        if dgt(lam, _MIX_LAM):
-            return D64_NAN  # (THE CAPS)
         var a = dmul(D64_HALF, dfn)
         var b = dmul(D64_HALF, dfd)
         var above = dgt(w, dadd(dfn, nc))
@@ -1515,23 +1709,24 @@ def _ncf_ask(x_in: D64, dfn: D64, dfd: D64, nc: D64, upper: Bool, ask: Int) -> D
             return D64_ONE if upper else D64_ZERO
         if density and (deq(den, D64_INF) or not dgt(u, D64_ZERO) or not dgt(v, D64_ZERO)):
             return D64_NEG_INF if dgt(x, D64_ONE) or dgt(dfn, D64_TWO) else D64_INF
-    if dgt(lam, _MIX_LAM):
-        return D64_NAN  # (THE CAPS)
     var a = dmul(D64_HALF, dfn)
     var b = dmul(D64_HALF, dfd)
     var j0 = _mixture_beta_top(lam, a, b, u)  # (the density's and the far logarithm's too: `_mixture_top`)
+    var stride = D64_ZERO
+    if dgt(j0, _WIDE_FROM_TERM):
+        stride = _mixture_beta_stride(lam, j0)
     var a0 = a if central else dadd(a, j0)
     var turned = ask == D_BETA_VALUE and not central and dgt(w, dadd(dfn, nc)) != upper
     var s = D64_ZERO
     for _ in range(2):  # small-loop(the other side's sum, then the own one)
-        s = _mixture_beta_ask(lam, a0, b, u, v, j0, upper != turned, central, ask)
+        s = _mixture_beta_ask(lam, a0, b, u, v, j0, upper != turned, central, ask, stride)
         if not turned:
             break
         if dlt(s, _NINE_TENTHS):
             return dsub(D64_ONE, s)
         turned = False
     if density:
-        if not central:
+        if not central and deq(stride, D64_ZERO):  # (the strided sum is whole)
             s = dadd(s, _mixture_density_log[True](lam, a, b, u, j0))
         return dsub(s, dlog(x))
     if ask == D_BETA_FAR:
@@ -1542,9 +1737,7 @@ def _ncf_ask(x_in: D64, dfn: D64, dfd: D64, nc: D64, upper: Bool, ask: Int) -> D
 def _mixture_density_log[BETA: Bool](lam: D64, h: D64, b: D64, y: D64, j0: D64) -> D64:
     """log sum_j rho_j / rho_j0 of the density's mixture, j0 = `_mixture_top`'s: rho_(j+1) / rho_j = lam y / ((j + 1) (h + j)),
     for the beta (y its u) times (h + b + j); plus log rho_j0's weight and the caller's prefix at (h + j0) is the log
-    density. NaN where the cap would cut it (THE CAPS)."""
-    if dgt(lam, _MIX_LAM):
-        return D64_NAN
+    density. (Up to j0 = _WIDE_FROM_TERM: the callers.)"""
     var ly = dmul(lam, y)
     var hb = dadd(h, b) if BETA else h
     var total = D64_ONE
@@ -1579,13 +1772,11 @@ def _mixture_density_log[BETA: Bool](lam: D64, h: D64, b: D64, y: D64, j0: D64) 
 
 @always_inline
 def _mixture_top[BETA: Bool](lam: D64, h: D64, b: D64, y: D64) -> D64:
-    """The term the density's sum starts from (`_mixture_gamma`, `_mixture_beta`)."""
-    var ly = dmul(lam, y)
-    var p = dsub(h, ly) if BETA else h
-    var q = dmul(ly, dadd(h, b)) if BETA else ly
-    var root = dsqrt(dadd(dmul(p, p), dmul(_FOUR, q)))
-    var r = ddiv(dmul(D64_TWO, q), dadd(p, root)) if dgt(p, D64_ZERO) else dmul(D64_HALF, dsub(root, p))
-    return dfloor(r)
+    """The largest term, from which the density's sum and the far tails' start too (one body for the three: audit w1002a)."""
+    comptime if BETA:
+        return _mixture_beta_top(lam, h, b, y)
+    else:
+        return _mixture_gamma_top(lam, h, y)
 
 
 def _ncx2_logpdf(x: D64, df: D64, nc: D64) -> D64:
@@ -1607,6 +1798,8 @@ def _ncx2_logpdf(x: D64, df: D64, nc: D64) -> D64:
             if d_gamma_logpdf_end(h, y, end):
                 return dsub(end, _LN2)
     var j0 = _mixture_top[False](lam, h, D64_ZERO, y)
+    if not central and not dle(j0, _WIDE_FROM_TERM):
+        return _ncx2_wide(lam, h, y, False, D_BETA_FRONT)
     var shape = dadd(h, j0)
     comptime if is_apple_gpu():
         shape = h if central else shape
@@ -1642,22 +1835,34 @@ def _ncf_logpdf(x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
             # (lane w982: the Apple kernel's statements at nc = 0, below. It was `d_f_logpdf` here, whose prefix since lane w961
             # reads the F law's own lambda where both shapes are 10 or more: other words than the Apple column's.)
             return dsub(d_beta_log_front(h, b, u, v), dlog(x))
-    comptime if is_apple_gpu():
-        # (`d_f_logpdf`'s prefix is the mixture's at its own shape: the module note, ONE SITE)
-        if not central and (deq(den, D64_INF) or not dgt(u, D64_ZERO) or not dgt(v, D64_ZERO)):
-            return D64_NEG_INF if dgt(x, D64_ONE) or dgt(dfn, D64_TWO) else D64_INF
-        var j0 = _mixture_top[True](lam, h, b, u)
-        var front = d_beta_log_front(h if central else dadd(h, j0), b, u, v)
-        if central:
+    # (from here one body: an Apple kernel's prefix of the central law, of the mixture's largest term and of the strided terms are turns at one
+    # site; the others return the central one above)
+    if not central and (deq(den, D64_INF) or not dgt(u, D64_ZERO) or not dgt(v, D64_ZERO)):
+        return D64_NEG_INF if dgt(x, D64_ONE) or dgt(dfn, D64_TWO) else D64_INF
+    var j0 = _mixture_top[True](lam, h, b, u)
+    var stride = D64_ZERO
+    if dgt(j0, _WIDE_FROM_TERM):  # (NCF BY EVERY STRIDE-TH TERM; at nc = 0 j0 is 0)
+        stride = _mixture_beta_stride(lam, j0)
+    var a0 = h if central else dadd(h, j0)
+    var off = D64_ZERO
+    var total = D64_ZERO
+    var head = D64_ZERO
+    var prev = D64_ZERO
+    var begun = D64_ZERO
+    var steps = 0
+    var down = False
+    for _ in range(_STRIDE_TERMS):  # small-loop(one term and its walk, or the strided terms)
+        var front = d_beta_log_front(dadd(a0, off), b, u, v)
+        if central or dlt(stride, D64_ZERO):
             return dsub(front, dlog(x))
-        var head = dadd(_poisson_log(j0, lam), front)
-        return dsub(dadd(head, _mixture_density_log[True](lam, h, b, u, j0)), dlog(x))
-    else:
-        if deq(den, D64_INF) or not dgt(u, D64_ZERO) or not dgt(v, D64_ZERO):
-            return D64_NEG_INF if dgt(x, D64_ONE) or dgt(dfn, D64_TWO) else D64_INF
-        var j0 = _mixture_top[True](lam, h, b, u)
-        var head = dadd(_poisson_log(j0, lam), d_beta_log_front(dadd(h, j0), b, u, v))
-        return dsub(dadd(head, _mixture_density_log[True](lam, h, b, u, j0)), dlog(x))
+        var level = dadd(_poisson_log(dadd(j0, off), lam), front)
+        if deq(stride, D64_ZERO):
+            return dsub(dadd(level, _mixture_density_log[True](lam, h, b, u, j0)), dlog(x))
+        if steps == 0 and not down:
+            head = level
+        if _stride_ends(dexp(dsub(level, head)), stride, j0, total, prev, begun, steps, down, off):
+            break
+    return dsub(dadd(head, dlog(dmul(stride, total))), dlog(x))
 
 
 # NCT'S TWO TAILS ARE ONE INTEGRAL EACH (lane w1002, 2026-12-28). At t > 0, with s = sqrt(V / df) and D(s) its density,
@@ -2201,7 +2406,13 @@ def _mixture_far_log[UPPER: Bool, BETA: Bool](lam: D64, a: D64, b: D64, y: D64, 
     in the unit w0 g0 a term is the product of the steps so far (`scale`) times a share (`part`: the tail over g, or the
     turned sum's weights over w), and both stay near 1 where w, g and the tail do not. Called only for such a tail, and not in an
     Apple kernel (`_mixture_far_side`, `_mixture_beta_ask`)."""
-    var first = _mixture_far_top[BETA](lam, a, b, y)
+    var first = _mixture_top[BETA](lam, a, b, y)
+    comptime if BETA:
+        if dgt(first, _WIDE_FROM_TERM):
+            return _mixture_beta_wide(lam, a, b, y, v, first, UPPER, D_BETA_FAR)
+    else:
+        if not dle(first, _WIDE_FROM_TERM):
+            return _ncx2_wide(lam, a, y, UPPER, D_BETA_FAR)
     var a0 = dadd(a, first)
     var log_g = dsub(d_beta_log_front(a0, b, y, v) if BETA else _d_gamma_log_front(a0, y), dlog(a0))
     var log_w = _poisson_log(first, lam)
@@ -2218,26 +2429,13 @@ def _mixture_far_log[UPPER: Bool, BETA: Bool](lam: D64, a: D64, b: D64, y: D64, 
 
 
 @always_inline
-def _mixture_far_top[BETA: Bool](lam: D64, a: D64, b: D64, y: D64) -> D64:
-    """j0 of `_mixture_far_log`."""
-    var ly = dmul(lam, y)
-    var r0: D64
-    comptime if BETA:
-        var p = dsub(a, ly)
-        var q = dmul(ly, dadd(a, b))
-        var root = dsqrt(dadd(dmul(p, p), dmul(_FOUR, q)))
-        r0 = ddiv(dmul(D64_TWO, q), dadd(p, root)) if dgt(p, D64_ZERO) else dmul(D64_HALF, dsub(root, p))
-    else:
-        r0 = ddiv(dmul(D64_TWO, ly), dadd(a, dsqrt(dadd(dmul(a, a), dmul(_FOUR, ly)))))
-    return dmax(D64_ZERO, dfloor(r0))
-
-
-@always_inline
 def _mixture_far_side(lam: D64, a: D64, y: D64, upper: Bool, central: Bool) -> D64:
     """`_mixture_far_log` of the gamma's mixture in an Apple kernel (the module note, ONE SITE): the logarithm of the tail the walk
     starts from and of the one it ends on, each beside its weight's, are two turns at one site. `central`: the central law's own
     logarithm alone."""
-    var first = _mixture_far_top[False](lam, a, D64_ZERO, y)
+    var first = _mixture_top[False](lam, a, D64_ZERO, y)
+    if not central and not dle(first, _WIDE_FROM_TERM):
+        return _ncx2_wide(lam, a, y, upper, D_BETA_FAR)
     var a0 = a if central else dadd(a, first)
     var part = D64_ZERO
     var at = a0
