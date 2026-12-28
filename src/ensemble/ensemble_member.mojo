@@ -304,7 +304,9 @@ from core.member_device_io import (
 from core.member_device_io import (  # lane w1042: `_rfe_columns_slot`
     member_handoff_finite, member_handoff_home, member_handoff_read, member_is_handoff,
 )
-from core.member_abi import MEMBER_DEVICE_DST_TRANSFORM
+from core.member_abi import MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM
+from core.member_handed_dst import MemberHandedDst
+from core.member_predict_dst import member_call_at
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # a selector that kept no column: an (n, 0) output
 from core.member_abi import MEMBER_PROBA_F32_EXACT  # a member asked for its float32 probabilities (`_nested_outputs`)
 from core.member_chain import member_step_dtype, member_step_notices  # ONE BODY: a nested member's answer's type; its fit notices, kept in fit order
@@ -488,7 +490,7 @@ from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted 
 from core.seam_metrics import seam_score_r2_weighted  # lane w550-a7: RegressorChain.score (TTR's one R^2 body)
 from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device  # lane w720: `_scorer_take`
 from ensemble.meta_ttr_run import (
-    TtrFit, ttr_fit, ttr_fit_check, ttr_predict, ttr_score, ttr_mask, ttr_outputs, ttr_words_ok,
+    TTR_TRANSFORMER, TtrFit, ttr_fit, ttr_fit_check, ttr_predict, ttr_score, ttr_mask, ttr_outputs, ttr_words_ok,
 )
 from ensemble.meta_union_run import (
     union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
@@ -8983,6 +8985,7 @@ def _forward_best(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _ = member_call(plan.member, operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
+    call[].crossed += inner.crossed
     if log_proba and not own_log:
         meta_log_in_place(call[].dst)
 
@@ -11162,6 +11165,7 @@ def _call_rfe_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots: Li
         member_call_options(plan, inner)  # the estimator's call-stage option words, after the flags (lane nested-meta)
         _ = member_call(plan.member, operation, inner)
     _ = len(block)  # read through the final estimator's call above
+    call[].crossed += inner.crossed
     call[].value = inner.value
     call[].out_cols = inner.out_cols
     if log_proba and not own_log:
@@ -14369,6 +14373,7 @@ def _forward_unit(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     _ = member_call(plan.member, operation, inner)
     call[].value = inner.value
     call[].out_cols = inner.out_cols
+    call[].crossed += inner.crossed
 
 
 def _call_more(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -15484,7 +15489,58 @@ def _handed_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     where one of them reads its rows together (lane w839: its copies of X were stacked, because the caller saw the
     wrapper's own kind), and `_slot_bits`. One compare a member, once per capability question."""
     var together = _any(slot[].masks, MEMBER_ROWS_TOGETHER) or _any(slot[].base_masks, MEMBER_ROWS_TOGETHER)
-    return _slot_bits(slot, call) | (MEMBER_ROWS_TOGETHER if together else 0)
+    return _slot_bits(slot, call) | _slot_dst_bit(slot, call) | (MEMBER_ROWS_TOGETHER if together else 0)
+
+
+def _answer_unit(slot: _SlotPtr) -> Int:
+    """The plan whose member writes a prediction of this fitted state itself, in the caller's dst as it was handed (audit
+    w1041a): a Pipeline's last step, a search's best estimator, RFE's estimator, a stack's final one, a FrozenEstimator's
+    or a threshold classifier's or SelfTraining's own, a TransformedTargetRegressor's regressor with no transformer. -1
+    for a kind whose answer is made between its members' (a vote, a bag, a boosting, one-vs-rest, a chain ...)."""
+    var kind = slot[].kind
+    if _pipe_kind(kind):
+        var last = slot[].pipe_nodes.chain.last()
+        return slot[].pipe_nodes.chain.steps[last].plan if last >= 0 and slot[].pipe_nodes.final >= 0 else -1
+    if _stack_kind_code(kind):
+        return len(slot[].stack_kinds)
+    if kind == META_TTR:
+        return 0 if len(slot[].words) > TTR_TRANSFORMER and slot[].words[TTR_TRANSFORMER] == 0.0 else -1
+    var forwards = (_search_kind(kind) or _rfe_kind(kind) or kind == META_FROZEN or kind == META_SELF_TRAINING
+                    or kind == META_FIXED_THRESHOLD or kind == META_TUNED_THRESHOLD)
+    return 0 if forwards else -1
+
+
+def _slot_dst_bit(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """MEMBER_DEVICE_DST_PREDICT of a META state (audit w1041a): its `_answer_unit`, on the state's own GPU route, says it
+    leaves a prediction in a hand-off slot, and is handed the caller's. One question of that member, once per capability
+    question on a GPU route."""
+    if not member_handoff_route(call[].route):
+        return 0
+    var u = _answer_unit(slot)
+    if u < 0 or u >= len(slot[].plans) or u >= len(slot[].states) or slot[].states[u] == 0:
+        return 0
+    if not member_handoff_routes_match(call[].route, slot[].plans[u].route):
+        return 0
+    try:
+        var ask = member_call_of(slot[].plans[u], slot[].states[u])
+        return member_call(slot[].plans[u].member, MEMBER_OP_CAPABILITIES, ask) & MEMBER_DEVICE_DST_PREDICT
+    except:
+        return 0  # (a member that cannot say offers no slot)
+
+
+def _dst_refuse(left: MemberHandedDst, call: _CallPtr, operation: Int) raises:
+    """A prediction's hand-off dst (audit w1041a), handed on as it is to `_answer_unit`'s member, whose own entry opens it:
+    refused here in words for a classifier's codes, which this kind's own steps would write, for a query, and for a kind
+    whose answer no one member writes."""
+    var slot = _SlotPtr(unsafe_from_address=_held(call[].state))
+    var kind = slot[].kind
+    var codes = (kind == META_SEARCH_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_RFE_CLASSIFIER
+                 or kind == META_STACK_CLASSIFIER or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
+                 or kind == META_TUNED_THRESHOLD)
+    left.refuse(_name(kind), codes and operation == MEMBER_OP_PREDICT, (call[].flags & MEMBER_FAMILY_QUERY) != 0)
+    if _answer_unit(slot) < 0:
+        raise Error("TypeError: a " + _name(kind) + " member's answer is made in host words between its estimators': no "
+                    + "hand-off slot holds it")
 
 
 def _slot_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
@@ -15657,7 +15713,9 @@ def _predict_stack_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slot
         _ = len(meta32)  # read through the final member's call above
         return
     final.dst = call[].dst
+    call[].came_home()  # the bases' outputs, which the final estimator reads as its features
     _ = member_call(plan.member, operation, final)
+    call[].crossed += final.crossed
     _ = len(meta32)  # read through the final member's call above
 
 
@@ -18415,10 +18473,13 @@ def ensemble_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         var address = member_call_from_spans(operation, aa, na, np, nf)
         # THE DEVICE HAND-OFF (lane w833): a slot's word in X's place, the flags as given (the members' own entries
         # test what they read, as they do for the caller's host rows)
-        var call = _CallPtr(unsafe_from_address=address)
+        var call = member_call_at(address)
         var handed = MemberHanded(call, operation, "meta-estimator", entry_tests=True)
+        var left = MemberHandedDst(call, operation)
         var word = 0
         try:
+            if left.given:
+                _dst_refuse(left, call, operation)
             word = _ensemble_member(operation, address)
         finally:
             handed.close(call)

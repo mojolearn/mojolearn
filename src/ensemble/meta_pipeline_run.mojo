@@ -945,6 +945,9 @@ def pipe_call(nodes: PipeNodes, plans: List[MemberPlan], states: List[Int], mut 
                 _ = member_call(plan.member, operation, inner)
             call.value = inner.value
             call.out_cols = inner.out_cols
+            if len(blocks) > 0:
+                call.came_home()  # (steps' blocks that the next one read in host memory: one count a call)
+            call.crossed += inner.crossed
     except error:
         _ = member_handoffs_free(slots)
         raise error^
