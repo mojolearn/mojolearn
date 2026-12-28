@@ -273,6 +273,8 @@ from sequence.prophet import (
     OP_PGR_FIRST, OP_PGR_LAST, OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT, op_prophet_growth_fit,
     op_prophet_growth_predict,
 )
+# lane w1026: the backward of a table of distances (autograd/pair_adjoint_ops.mojo), 7790..7809
+from autograd.pair_adjoint_ops import OP_PAJ_FIRST, OP_PAJ_LAST, apply_pair_adjoint
 
 
 @always_inline
@@ -963,3 +965,7 @@ def apply[OP: Int](t: Int, a: Args):
             op_prophet_growth_fit(t, a)
         elif OP == OP_PROPHET_GROWTH_PREDICT:
             op_prophet_growth_predict(t, a)
+    # the backward of a table of distances (autograd/pair_adjoint_ops.mojo), 7790..7809, after every other range
+    elif OP >= OP_PAJ_FIRST and OP <= OP_PAJ_LAST:
+        comptime assert OP_PAJ_FIRST > OP_PGR_LAST, "pair adjoint opcode range overlaps another family"
+        apply_pair_adjoint[OP](t, a)

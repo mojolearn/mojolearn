@@ -836,6 +836,7 @@
     {"module": "autograd/nn_scatter_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/optim.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
+    {"module": "autograd/pair_adjoint_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note; lane w1026)"},
     {"module": "autograd/pass1_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/profile.mojo", "reason": "the tape, its folds and backward rules: run per tape node (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/program_io.mojo", "reason": "words: a Program's input and host-array descriptors (ProgramInput, HostArray); imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},

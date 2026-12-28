@@ -68,16 +68,22 @@ probabilities: a constant number of arrays of the inputs' size, and no second ru
 several outputs averaged into one, which the answer does not hold; a matrix of probabilities without `labels` ranks y_true by
 stats.rankdata, which reads the labels on the host, where the function itself encodes them. Tables of the euclidean kind,
 cosine, correlation and the inner products: arrays of m n, m d and n d. pairwise_distances_argmin_min: m d and n d. Tables of
-cityblock, chebyshev, minkowski, canberra, braycurtis, jensenshannon and chi2 (from _FIRST_APART): arrays of m n d, three for
-cityblock, up to some fifteen: their sums over the rows are no product of matrices, and the session has no kernel that folds
-them a pair at a time. Every GUARD holds arrays of the inputs' or the answer's size. All but the ranks runs on the session's
-device.
+cityblock, chebyshev, minkowski, canberra, braycurtis, jensenshannon and chi2 (from _FIRST_APART): arrays of m n, m d and
+n d too (lane w1026, `_apart_table`): their sums over the rows are no product of matrices, so each side's is one launch of
+the pair adjoint (autograd/pair_adjoint.mojo), whose threads fold the other side's rows; until then the program held
+arrays of m n d, three for cityblock and up to some fifteen. A table of haversine holds m n 2: its rows are two numbers.
+Every GUARD holds arrays of the inputs' or the answer's size. All but the ranks runs on the session's device.
 CARE: once per node and set of shapes; the loops are over axes, outputs and arguments. State: none. Unsafe memory operations:
 none."""
 from checks.numerics import identical_log64  # the owned float64 log: a host number that enters the gradient's bits
 from autograd.rankn import ShapeN, rn_broadcast
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EPS, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE, RULE_NE,
+)
+# lane w1026: a table's sums over the pairs, folded in kernels (the session operation of that module)
+from autograd.pair_adjoint import (
+    OPS_PAIR_ADJOINT, PAIR_ADJOINT_ROWS, PAIR_ADJOINT_WEIGHTS, PAIR_ADJOINT_PAIRS, PAIR_CITYBLOCK, PAIR_CHEBYSHEV,
+    PAIR_MINKOWSKI, PAIR_CANBERRA, PAIR_BRAYCURTIS, PAIR_JENSENSHANNON, PAIR_CHI2, pair_adjoint_words,
 )
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8886 .. 8899, after the solvers'
@@ -1345,6 +1351,9 @@ def _present(mut r: RuleBuild, s: _Pairs, v: List[Int], g: Int, y: Int) raises:
 
 def _apart(mut r: RuleBuild, s: _Pairs, v: List[Int], given_g: Int, given_y: Int) raises:
     """The distances whose slope is a function of each coordinate of each pair (module note)."""
+    if s.table and s.code != _HAVERSINE:  # (haversine's rows are two numbers: its table is m n already)
+        _apart_table(r, s, v, given_g, given_y)
+        return
     var sides = _lift(r.backward, s, v[0], v[1])
     var g = given_g
     var y = given_y
@@ -1971,3 +1980,101 @@ def _reduced(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             words += ", as at the distance of opposite points"
     _refuse_lines(r, lines^, words)
     return True
+
+
+# ---------------------------------------------------------------- a table's sums over the pairs (lane w1026)
+def _pair_node(mut p: RuleProgram, what: Int, metric: Int, turned: Bool, own: Int, other: Int, g: Int, held: Int, w: Int,
+               below: Bool, exponent: Float32, dims: List[Int]) raises -> Int:
+    """One node of the pair adjoint (autograd/pair_adjoint.mojo): `g`, `held` and `w` its G, its P and its weights, -1 for
+    one it does not take; `dims` the shape it answers."""
+    var args: List[Int] = [own, other]
+    if g >= 0:
+        args.append(g)
+    if held >= 0:
+        args.append(held)
+    if w >= 0:
+        args.append(w)
+    var fs: List[Float32] = [exponent]
+    return p.node(OPS_PAIR_ADJOINT, args, pair_adjoint_words(what, metric, turned, g >= 0, held >= 0, w >= 0, below), fs,
+                  ShapeN.of(dims))
+
+
+def _apart_table(mut r: RuleBuild, s: _Pairs, v: List[Int], given_g: Int, y: Int) raises:
+    """`_apart` of a table: each side's gradient is one launch whose threads fold the other side's rows
+    (autograd/pair_adjoint.mojo, which derives every slope), so the backward holds what the forward holds, one number a
+    pair, where the elementwise program held one a pair AND a coordinate. `given_g` (m, n) the table's gradient, `y` (m, n)
+    the distances (-1: not read). What a pair needs of all its coordinates (chebyshev's greatest and its ties, braycurtis'
+    sum of |x + y|, jensenshannon's mean) is one launch more, m n threads of d terms. Every distance is symmetric, so y's
+    side is x's with the points exchanged: no sign is turned after the sum. Once per node bound."""
+    var m = s.x_dims[0]
+    var n = s.y_dims[0]
+    var d = s.x_dims[1]
+    var x = v[0]
+    var z = v[1]
+    var w = v[2]
+    var g = given_g
+    var held = -1
+    var metric = PAIR_CHI2
+    var exponent = Float32(0)
+    var below = False
+    var sums: List[Int] = [-1, -1]
+    var none = Float32(0)
+    if s.code == _CITYBLOCK:
+        metric = PAIR_CITYBLOCK
+    elif s.code == _CHEBYSHEV:
+        # the pair's greatest |T| and the gradient over its ties, two words a pair: the rows' kernel reads no other G
+        metric = PAIR_CHEBYSHEV
+        held = _pair_node(r.backward, PAIR_ADJOINT_PAIRS, metric, False, x, z, g, -1, w, False, none, [m, n, 2])
+        g = -1
+    elif s.code == _MINKOWSKI:
+        metric = PAIR_MINKOWSKI
+        held = _safe(r.backward, y)
+        exponent = Float32(s.order - 1.0)
+        below = s.order < 1.0
+    elif s.code == _CANBERRA:
+        metric = PAIR_CANBERRA
+    elif s.code == _BRAYCURTIS:
+        metric = PAIR_BRAYCURTIS
+        var width = _pair_node(r.backward, PAIR_ADJOINT_PAIRS, metric, False, x, z, -1, -1, w, False, none, [m, n])
+        g = r.backward.div(g, _safe(r.backward, width))
+        held = y
+    elif s.code == _JENSENSHANNON:
+        # the rows over their sums; G / (4 D L) once a pair; the sum over a row's own sum after the fold
+        metric = PAIR_JENSENSHANNON
+        sums[0] = _along(r.backward, x, -1)
+        x = r.backward.div(x, sums[0])
+        if s.same:
+            z = x
+        else:
+            sums[1] = _along(r.backward, z, -1)
+            z = r.backward.div(z, sums[1])
+        g = r.backward.div(r.backward.scale(g, Float32(0.25 / s.order)), _safe(r.backward, y))
+    elif s.code != _CHI2:
+        raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no table of distance " + String(s.code))
+    for side in range(1 if s.same else 2):  # small-loop(the two sides)
+        if not r.wants(s.at[side]):
+            continue
+        var own = x if side == 0 else z
+        var other = z if side == 0 else x
+        var second = held
+        if s.code == _JENSENSHANNON:
+            second = _pair_node(r.backward, PAIR_ADJOINT_PAIRS, metric, side == 1, x, z, -1, -1, -1, False, none, [m, n])
+        var moved = _pair_node(r.backward, PAIR_ADJOINT_ROWS, metric, side == 1, own, other, g, second,
+                               w if s.code == _CHEBYSHEV else -1, below, exponent, [m if side == 0 else n, d])
+        if s.code == _JENSENSHANNON:
+            moved = r.backward.div(moved, sums[side])
+        # the weights once a row, after the sum over the pairs (chebyshev's only choose the coordinates that count)
+        if w >= 0 and s.code != _CHEBYSHEV:
+            moved = r.backward.mul(moved, w)
+        _give_side(r, s, side, moved)
+    if r.wants(s.at[2]):
+        var pulled = g
+        if s.code == _MINKOWSKI:
+            pulled = r.backward.mul(g, y)
+        var terms = _pair_node(r.backward, PAIR_ADJOINT_WEIGHTS, metric, False, x, z, pulled, held, -1, below, exponent,
+                               [m, d])
+        var total = r.backward.sum(terms, [0])
+        if s.code == _MINKOWSKI:
+            total = r.backward.scale(total, Float32(1.0 / s.order))
+        # (a table with itself holds each pair twice)
+        r.give(s.at[2], r.backward.scale(total, Float32(0.5) if s.same else Float32(1.0)))

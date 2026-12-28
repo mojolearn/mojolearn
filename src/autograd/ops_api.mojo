@@ -218,6 +218,7 @@ from core.member_families import MEMBER_FAMILY_XCLUSTER  # lane w930a: `_member_
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
 from autograd.row_adjoint import OPS_ROW_ADJOINT, row_adjoint  # lane w886: softmax's and logsumexp's one derivative
+from autograd.pair_adjoint import OPS_PAIR_ADJOINT, pair_adjoint  # lane w1026: a table of distances' backward in m n memory
 # gnn-edge-1 begin: nn_conv, dmpnn, mesh_block (session codes 300..309, autograd/gnn_edge.mojo)
 from autograd.gnn_edge import OPS_GNN_FIRST, OPS_GNN_LAST, OPS_GNN_DMPNN, gnn_session_op
 from autograd.gnn_rules import GnnIndexCache
@@ -2677,6 +2678,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
                 var gradient = row_adjoint(self.tape, self.ex, x, ints)
                 return self._add(gradient, 0, False, 0)
+            if code == OPS_PAIR_ADJOINT:  # lane w1026: held by the distances' gradient rules; after every other test
+                for j in range(len(hs)):  # small-loop(at most five operand handles)
+                    if self.int_words[self._slot(hs[j])]:
+                        raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
+                var folded = pair_adjoint(self.tape, self.ex, x, ints, fs)
+                return self._add(folded, 0, False, 0)
             raise Error("ops: unknown operation code " + String(code))
         if n >= 1 and _keeps_shape(code):
             # elementwise and row-wise ops keep x's full shape (a free view
