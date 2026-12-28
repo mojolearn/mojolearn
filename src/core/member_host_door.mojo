@@ -248,7 +248,8 @@ from core.member_schema import (
 from core.member_schema import schema_check_missing_none  # lane w6-core: a fit given no keywords
 from core.member_schema import schema_outputs_absent  # a method output's "when" on the call's finals
 from core.member_schema import _truthy  # the reader's truth of a value (sparse_output, dense_output)
-from core.sparse_result import dense_csr_result  # a transform's rows as a CSR answer
+from core.sparse_result import csr_values_as, dense_csr_result, sparse_csr_result  # a transform's rows as a CSR answer
+from core.member_device_io import member_device_dst, member_handoff_entries, member_handoff_free, member_handoff_new
 from core.member_abi import member_answers_sparse
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY,
@@ -276,13 +277,13 @@ from core.member_sequence_steps import (
     sequence_step_labels, sequence_step_codes, sequence_score_lengths, sequence_score_predict_words,
     sequence_step_weights,
 )
-from core.device_route import DEVICE_INSTALL
+from core.device_route import DEVICE_GPU, DEVICE_INSTALL, DeviceRoute
 # lane LOOP-SPINE: every per-call, per-fit and per-step read of a schema estimator reads the one built per binary
 from core.member_schema_cache import schema_estimator_ref, schema_method_view_ref, SchemaEstimatorPtr, schema_kind_ref
 from core.member_abi import MEMBER_OP_PREDICT_STD
 from core.member_schema_text import schema_repr_text, schema_class_named
 from core.member_route_resolve import member_route
-from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST
+from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT, MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 # lane lack-b2 W6 (lane wire-core2): a leaf of the door (it imports no door, resolver or member module)
 # lane split-seams-a: through core/seam_sequence.mojo (inlined direct calls; the nnmodels unit in a split build)
 from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_state_dict
@@ -2492,7 +2493,7 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
         if method.op != MEMBER_OP_FIT or method.fit_output != call.fit_output or method.output != SCHEMA_OUTPUT_RESULT:
             continue
         if csr:
-            _csr_form(result)
+            _csr_appended(plan, record, call.fit_output, result)
             member_present_mark(method, (1 << len(method.out_blocks)) - 1, result)  # the dense outputs left out
             return
         # the labels of THIS fit (kept, not yet in the record) when it encoded some (lane core-labels-out)
@@ -3057,16 +3058,18 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         if call.dst.given():
             raise Error("TypeError: mojolearn core C API: " + record.name + ".transform returns a sparse matrix here: "
                 + "pass no dst and a result (its fields data, indices, indptr and shape)")
-        if plan.family == MEMBER_FAMILY_ENSEMBLE or (plan.family == MEMBER_FAMILY_PREP and record.kind == PREP_KIND_ONEHOT):
+        if plan.family == MEMBER_FAMILY_ENSEMBLE:
             _dense_as_csr(plan, record, operation, call, second, result)
             return
         # (lane w520-s4a) RandomTreesEmbedding knows each row's columns: its member appends the fields itself. So do
-        # SplineTransformer's, LabelBinarizer's and MultiLabelBinarizer's, whose own program finds the entries on its
-        # column (lane w993a; x_prep/prep_member.mojo `_csr_answer`)
+        # SplineTransformer's, LabelBinarizer's, MultiLabelBinarizer's and OneHotEncoder's, whose own program finds the
+        # entries on its column (lanes w993a, w999; x_prep/prep_member.mojo `_csr_answer`)
+        if plan.family == MEMBER_FAMILY_PREP and record.kind == PREP_KIND_ONEHOT:
+            member_host_unfitted_first(record, operation, -1)
         call.result_sink = Int(MutPointer(to=result))
         _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
         call.result_sink = 0
-        _csr_form(result)
+        _csr_appended(plan, record, operation, result)
         return
     if sparse_given(call.x):
         if query < 0 and not call.dst.given() and member_host_projects_sparse(plan, record, operation):
@@ -4852,11 +4855,18 @@ def _dense_as_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, 
                   second: MemberMatrix, mut result: List[ResultArray]) raises:
     """THE CSR ANSWER OF A TRANSFORM WHOSE MEMBER WRITES DENSE ROWS (`member_host_csr_asked`,
     `member_host_projects_sparse`): the member writes its rows once into a held matrix of the answer's own type, whose
-    nonzero entries are the answer (core/sparse_result.mojo `dense_csr_result`). One body for every class and column;
-    rows x columns words held for the one call."""
+    nonzero entries are the answer (core/sparse_result.mojo `dense_csr_result`). Where the member writes float32 rows on
+    the device (a composition whose steps all do), they stay there and so does the search for the entries
+    (`_slot_as_csr`). Rows x columns words held for the one call."""
     member_host_unfitted_first(record, operation, -1)
     var sized = member_host_outputs(plan, record, call.state, operation, call.x.cols, 0, call.x.rows)
     var cols = max(sized[0], 0)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # (a table with columns of texts is read on the host: core/member_chain.mojo `member_step_texts`)
+        if ((sized[1] == MEMBER_F32 or sized[1] == MEMBER_DTYPE_UNSAID) and call.x.rows * cols > 0 and call.x_text.rows == 0
+                and not sparse_given(call.x) and member_device_dst(member_host_mask(plan, call.state), operation)):
+            _slot_as_csr(plan, record, operation, call, second, cols, result)
+            return
     if sized[1] == MEMBER_F64:
         _dense_as_csr_in[DType.float64](plan, record, operation, call, second, cols, MEMBER_F64, result)
     elif sized[1] == MEMBER_I64:
@@ -4865,6 +4875,32 @@ def _dense_as_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, 
         _dense_as_csr_in[DType.int32](plan, record, operation, call, second, cols, MEMBER_I32, result)
     else:
         _dense_as_csr_in[DType.float32](plan, record, operation, call, second, cols, MEMBER_F32, result)
+
+
+def _slot_as_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
+                 second: MemberMatrix, cols: Int, mut result: List[ResultArray]) raises:
+    """`_dense_as_csr` of a member that writes a hand-off dst (its capability bit, which only a GPU route gives): its rows
+    go into a slot of this library's store and their entries are found there (core/member_device_io.mojo
+    `member_handoff_entries`); only the entries come to the host. The slot is freed on every path."""
+    var route = DeviceRoute(DEVICE_GPU)
+    route.mode = MEMBER_ROUTE_MODE
+    route.vendor = MEMBER_ROUTE_VENDOR
+    var rows = call.x.rows
+    var slot = member_handoff_new(route, rows, cols)
+    var starts = List[Int32]()
+    var columns = List[Int32]()
+    var values = List[Float32]()
+    try:
+        call.dst = slot.view()
+        _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
+        call.dst = MemberMatrix()
+        member_handoff_entries(slot, starts, columns, values)
+    finally:
+        member_handoff_free(slot)
+    sparse_csr_result(Int(MutPointer(to=result)), rows, cols, Int(starts.unsafe_ptr()), Int(columns.unsafe_ptr()),
+                      Int(values.unsafe_ptr()))
+    _ = len(starts) + len(columns) + len(values)  # read through their addresses above
+    _csr_form(result)
 
 
 def _dense_as_csr_in[D: DType](plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
@@ -4876,6 +4912,15 @@ def _dense_as_csr_in[D: DType](plan: MemberPlan, record: MemberSchemaRecord, ope
     _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
     call.dst = MemberMatrix()
     dense_csr_result(result, dense, rows, cols)
+    _csr_form(result)
+
+
+def _csr_appended(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut result: List[ResultArray]) raises:
+    """The end of a CSR answer the member appended itself: OneHotEncoder's values in its `dtype` (float32 as every encoder
+    computes them; the one family compare of any other class), then the form word."""
+    var asked = member_present_asked_dtype(plan.family, record.kind, record.fit_words, operation)
+    if asked >= 0 and asked != MEMBER_F32:
+        csr_values_as(result, asked)
     _csr_form(result)
 
 

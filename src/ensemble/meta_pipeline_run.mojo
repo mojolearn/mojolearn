@@ -67,7 +67,7 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT,
     MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
-from core.member_abi import member_said_sparse, MEMBER_OUTPUTS_SPARSE
+from core.member_abi import member_said_sparse, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_OUTPUTS_SPARSE
 from core.member_abi import MEMBER_X_TEXTS  # lane w938a: a table X with columns of texts
 from core.admission_table import table_numbers
 from core.member_chain import (
@@ -199,6 +199,8 @@ def pipe_mask(classifier: Bool, masks: List[Int], words: List[Float64]) -> Int:
         mask |= MEMBER_CAN_INVERSE_TRANSFORM
     if len(masks) > 0:
         mask |= masks[0] & MEMBER_X_TEXTS  # the first fitted step reads the caller's X (`_texts_first`)
+        # THE DEVICE HAND-OFF (lane w999): transform's dst is the last fitted step's own (`pipe_call`), a slot too
+        mask |= masks[len(masks) - 1] & MEMBER_DEVICE_DST_TRANSFORM
     if ignores:
         mask |= MEMBER_IGNORES_Y
     if free:

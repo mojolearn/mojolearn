@@ -23,6 +23,7 @@ any other call (the member tests `call.result_sink` once).
 from std.memory import unsafe_memcpy
 from std.sys.info import size_of
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_convert import member_convert
 from core.result_array import ResultArray
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -83,6 +84,19 @@ def sparse_csr_result(sink: Int, rows: Int, cols: Int, indptr: Int, indices: Int
     result[].append(ResultArray(String("indices"), MEMBER_I64, 1, nnz, 0, _widen(indices, nnz)))
     result[].append(ResultArray(String("indptr"), MEMBER_I64, 1, rows + 1, 0, _widen(indptr, rows + 1)))
     result[].append(ResultArray(String("shape"), MEMBER_I64, 1, 2, 0, shape^))
+
+
+def csr_values_as(mut result: List[ResultArray], dtype: Int) raises:
+    """The stored float32 values ("data") of the CSR answer `result` holds, in `dtype` (float64, int32 or int64: an
+    encoder's `dtype`, whose values are whole numbers). Once per answer asked in another type than float32."""
+    for k in range(len(result)):  # small-loop(the answer's four fields)
+        if result[k].name != "data":
+            continue
+        var count = result[k].rows
+        var bytes = List[UInt8](unsafe_uninit_length=count * (4 if dtype == MEMBER_I32 else 8))  # every value written below
+        member_convert(Int(result[k].data.unsafe_ptr()), MEMBER_F32, count, Int(bytes.unsafe_ptr()), dtype, 1, count, False)
+        result[k] = ResultArray(String("data"), dtype, 1, count, 0, bytes^)
+        return
 
 
 def _word_of[D: DType]() -> Int:

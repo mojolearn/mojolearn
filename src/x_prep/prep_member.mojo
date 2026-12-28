@@ -367,6 +367,8 @@ from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
 # lane w550-a1 (audit w550-a1a: the Session's elements and kw_args): FunctionTransformer's function words
 from x_prep.sc_prep import ft_code_known, ft_keys_taken, ft_words
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
+from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM  # lane w999: OneHotEncoder's
+from core.member_device_io import member_handoff_read_view, member_handoff_route, member_is_handoff
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
@@ -1737,6 +1739,12 @@ def _dense(view: MemberMatrix, what: String, estimator: String) raises:
         raise Error("TypeError: a " + estimator + " member reads " + what + " as a dense host float32 view")
 
 
+def _handed(view: MemberMatrix, what: String, estimator: String) raises:
+    """A hand-off slot of whole float32 rows (core/member_abi.mojo THE DEVICE HAND-OFF)."""
+    if view.dtype != MEMBER_F32 or view.stride != view.cols or view.offset != 0 or view.rows <= 0:
+        raise Error("TypeError: a " + estimator + " member reads " + what + " as a float32 hand-off slot")
+
+
 def _whole(call: _Call, estimator: String) raises:
     """Every column of X; a row index is a dense host int32 / int64 vector
     (the fold's rows of the WHOLE X the caller hands, MEMBER_CAN_ROW_INDEX)."""
@@ -2645,6 +2653,9 @@ def _enc_run_gathered(call: _Call, mut prog: EncProgram, seconds: List[Int], out
     # THE STATE'S DEVICE COPY (lane pyout-w6-L6e): the state's fitted blocks among the records, inside a scope.
     if scoped:
         _dev_inputs(state, call, inputs, prog.inout_ranges, prog.scratch_size)
+    if len(prog.slot_output) == 3:  # (lane w999: a hand-off dst; one length test for every other run)
+        inputs.append(XprepRunInput(prog.slot_output[0], prog.slot_output[1], 0, -prog.slot_output[2] - 2, False, 0, False,
+                                    0, 0, 0))
     var host = prog.host
     var scratch = prog.scratch_size
     # `at` nonzero: the caller's zeroed arena of the program's host words (MEMBER_DST_ARENA; lane pyout-w4g-L6).
@@ -4022,6 +4033,22 @@ def _texts_apply(slot: _Slot, call: _Call) raises:
         enc_texts_apply(slot[].texts, call[].x, call[].x_text, call[].x_text_info, _name(slot))
 
 
+def _onehot_texts_handed(slot: _Slot, call: _Call) raises:
+    """OneHotEncoder's transform of a hand-off X by a state fitted on a column of texts (lane w999): the texts' places are
+    kept on the host, so the rows come home once, counted (core/member_device_io.mojo THE FALLBACK). A carrier hands such
+    a state its table of texts on the host; only an X of numbers alone reaches this."""
+    var given = call[].x
+    var rows = List[Float32](length=max(given.rows * given.cols, 1), fill=0.0)
+    member_handoff_read_view(call[].route, given, Int(rows.unsafe_ptr()))
+    call[].x = MemberMatrix(Int(rows.unsafe_ptr()), given.rows, given.cols)
+    try:
+        _texts_apply(slot, call)
+        _transform_onehot(slot, call, 0)
+    finally:
+        call[].x = given
+    _ = len(rows)  # read through its address by the transform
+
+
 def _inverse_texts(slot: _Slot, call: _Call) raises:
     """inverse_transform of an encoder fitted on a column of texts (lane w938a): the encoder's own inverse over the places
     of the texts, into words held here, answered as texts in the call's result list (x_prep/encode_texts.mojo
@@ -4490,24 +4517,38 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     _enc_drops_check(e, sizes, d)
     var widths = onehot_widths(sizes, e.drops)
     var total = onehot_total(widths)
+    # (lane w999) `csr`: no dst, the entries that are not zero are the answer (`csr_answer_stage`), a one a row and column
+    # at most. `there`: X or dst is a hand-off slot, which the program reads or fills on the device
+    var csr = _csr_answer(call) and not e.given
+    var there = member_is_handoff(call[].dst)
     _whole(call, estimator)
-    _dense(call[].x, "X", estimator)
-    _dense(call[].dst, "the output buffer", estimator)
+    if member_is_handoff(call[].x):
+        _handed(call[].x, "X", estimator)
+    else:
+        _dense(call[].x, "X", estimator)
+    if there:
+        _handed(call[].dst, "the output buffer", estimator)
+    elif not csr:
+        _dense(call[].dst, "the output buffer", estimator)
     if call[].x.cols != d:
         raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var n = _rows(call)
     if not e.given:
-        if call[].dst.rows != n or call[].dst.cols != total:
+        if not csr and (call[].dst.rows != n or call[].dst.cols != total):
             raise Error("ValueError: the output buffer holds " + String(total) + " values per row of X")
         slot[].notices = List[Float64]()
     if n * d == 0:
+        if csr:
+            _csr_answer_empty(call, n, total, MEMBER_F32)
         return
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=e.address)
     var handle = Int(w[unsafe_offset=4])
     if not e.given and total == 0 and handle != PREP_ONEHOT_ERROR:
         # nothing to write and nothing to refuse; under 'error' the lookup still runs (lane w696c: an unknown category
         # is refused whether or not a column is left, scikit-learn's _transform before the encoding)
+        if csr:
+            _csr_answer_empty(call, n, 0, MEMBER_F32)
         return
     var codes = _enc_codes(slot, call, e, n, d, inverse)
     var held = codes != 0
@@ -4519,7 +4560,14 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
                               groups^, handle == PREP_ONEHOT_INFREQUENT or handle == PREP_ONEHOT_WARN,
                               widths^, drops^)
     var prog = EncProgram(slot[].words[3] != 0.0)
-    var plan = onehot_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0)
+    if csr and total > 0:
+        csr_answer_hold(prog, n * total)
+    var plan = onehot_transform_stage(prog, request, (call[].route.flags & PREP_ROUTE_OUT) != 0 and not there)
+    var kept = CsrSelectPlan(0, 0, 0)
+    if csr and total > 0:
+        kept = csr_answer_stage(prog, plan.encoded, n, total, n * min(d, total), True)
+    elif there and total > 0:
+        prog.keep_in_slot(plan.encoded, n * total, call[].dst.data)
     var seconds: List[Int] = [Int(slot[].center.unsafe_ptr()), Int(slot[].scale.unsafe_ptr())]
     if held:
         seconds = [codes]
@@ -4552,7 +4600,12 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     if e.given:
         call[].value = Float64(host_words if prog.out_words > 0 else plan.encoded)
         call[].out_cols = plan.unknown
-    elif prog.out_words == 0:
+    elif csr:
+        if total > 0:
+            _csr_answer_take(call, base, kept, n, total, MEMBER_F32)
+        else:
+            _csr_answer_empty(call, n, 0, MEMBER_F32)
+    elif prog.out_words == 0 and not there:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())).unsafe_offset(plan.encoded), count=n * total)
     _ = arena^
@@ -8549,6 +8602,12 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         if held[].kind() == PREP_KIND_ONEHOT:
             # the transform's unknown-category warnings (`_transform_onehot`)
             mask |= MEMBER_CAN_NOTICES
+            # THE DEVICE HAND-OFF (lane w999): its transform reads a hand-off X as a resident record and leaves a hand-off
+            # dst in its slot, where the image has the range runner with the put
+            var has = call[].route.flags
+            if ((has & PREP_ROUTE_DEV_PUT) != 0 and (has & PREP_ROUTE_RANGES) != 0
+                    and (has & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0 and member_handoff_route(call[].route)):
+                mask |= MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
         if held[].kind() == PREP_KIND_TARGET:
             # TargetEncoder (lane pyout-w5-L6; its public door runs this member): X is every word a category, as
             # the encoders' (no finite refusal); the same three facts: its programs are the typed category and
@@ -8762,6 +8821,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         elif kind == PREP_KIND_ORDINAL:
             _texts_apply(slot, call)
             _transform_ordinal(slot, call, 0)
+        elif kind == PREP_KIND_ONEHOT and len(slot[].texts) > 0 and member_is_handoff(call[].x):
+            _onehot_texts_handed(slot, call)
         elif kind == PREP_KIND_ONEHOT:
             _texts_apply(slot, call)
             _transform_onehot(slot, call, 0)

@@ -1,5 +1,22 @@
 {"source": "lane w999 (2026-12-28): the scalers on the session's queue (core/session_queue.mojo PREPROCESSING_CTX_SLOT) with a missing value in a session's tensor, and ridge_regression's rows read where a session holds them. Every value by hand. Fault arms: tools/identity_lanes/coverage_sabotage.tsv w999-*.",
  "lanes": [
+  {"lane": "identity.w999.one-hot-dropped-row", "profile": "identity",
+   "note": "OneHotEncoder(drop='first', sparse_output=True) fitted on 1, 2, 3 and asked for 1, 2, 3: the dropped category's row holds no entry.",
+   "expect": [{"name": "indices", "values": [0.0, 1.0], "atol": 0}, {"name": "indptr", "values": [0.0, 0.0, 1.0, 2.0], "atol": 0}, {"name": "data", "values": [1.0, 1.0], "atol": 0}, {"name": "shape", "values": [3.0, 2.0], "atol": 0}],
+   "expect_source": "By hand: the categories 1, 2, 3 without the first leave the columns of 2 and 3, so the rows are (0, 0), (1, 0), (0, 1): the row starts 0, 0, 1, 2, the columns 0 and 1, two ones. Fault arm w993-csr-column-off: the columns 1 and 2, WRONG on both columns.",
+   "estimator": "OneHotEncoder", "construct": {"drop": "first", "sparse_output": true}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [1.0, 2.0, 3.0]}]},
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [1.0, 2.0, 3.0]}]}]},
+
+  {"lane": "identity.w999.column-transformer-empty-row", "profile": "identity",
+   "note": "ColumnTransformer([('num', 'passthrough', [0])], remainder=OneHotEncoder(handle_unknown='ignore', sparse_output=True), sparse_threshold=1.0) fitted on (1, 1), (1, 2) and asked for (1, 1), (1, 5), (1, 2): a category the fit did not see leaves the encoder's columns of its row without an entry. On a GPU the rows stay on the device and their entries are found there.",
+   "expect": [{"name": "indices", "values": [0.0, 1.0, 0.0, 0.0, 2.0], "atol": 0}, {"name": "indptr", "values": [0.0, 2.0, 3.0, 5.0], "atol": 0}, {"name": "data", "values": [1.0, 1.0, 1.0, 1.0, 1.0], "atol": 0}, {"name": "shape", "values": [3.0, 3.0], "atol": 0}],
+   "expect_source": "By hand: at the fit the dense column counts 2 entries and the encoder 2, 4 of the 2 x 3, the share 2/3, under the threshold 1, so the answer is a CSR matrix. The rows are (1, 1, 0), (1, 0, 0), (1, 0, 1): the row starts 0, 2, 3, 5 and the columns 0 1, 0, 0 2. Fault arm w999-slot-entries-first-row on a GPU library: the last column is 1, WRONG.",
+   "estimator": "ColumnTransformer", "make": [{"estimator": "OneHotEncoder", "construct": {"handle_unknown": "ignore", "sparse_output": true}}],
+   "construct": {"transformers": [["num", "passthrough", [0]]], "sparse_threshold": 1.0}, "refs": {"remainder": 0}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [1.0, 1.0, 1.0, 2.0]}]},
+             {"method": "transform", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [1.0, 1.0, 1.0, 5.0, 1.0, 2.0]}]}]},
+
   {"lane": "identity.w999.lent-missing-value", "profile": "identity",
    "note": "preprocessing.scale and preprocessing.minmax_scale of a session's column (1, NaN, 3): the statistics are those of the values that are there, and the missing value stays missing in an answer that stays on the device. The tamper moves the column's first value.",
    "expect": {"values": [-1.0, "nan", 1.0, 0.0, "nan", 1.0], "atol": 0},
