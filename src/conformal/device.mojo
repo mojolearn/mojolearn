@@ -328,6 +328,7 @@ def _up(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint
     return _up_any[DType.uint64](ctx, addr, n)
 
 
+@always_inline
 def _up_any[dt: DType](ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[dt]:
     """`n` host words at `addr` in a new device buffer of max(n, 1) words, none copied when `addr` is 0 (not given)."""
     return transfer_upload_ptr[dt](

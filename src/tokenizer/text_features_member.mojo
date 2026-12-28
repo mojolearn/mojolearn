@@ -54,9 +54,10 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_OP_IMPORT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_X_AS_GIVEN,
     MEMBER_Y_AS_GIVEN, MEMBER_GIL_FREE, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX,
-    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_X_CSR, member_call_from_spans,
+    MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_X_CSR, member_call_from_spans,
     member_unsupported, member_publish,
 )
+from core.member_call_words import member_option_span
 from core.member_abi import member_dtype_bytes
 from core.member_convert import member_convert  # the answer in the type `dtype` asks
 from core.member_families import MEMBER_FAMILY_TEXT_FEATURES
@@ -298,9 +299,7 @@ def _tail(slot: _SlotPtr) raises -> _Tail:
 
 
 def _options_at(call: _CallPtr) -> Int:
-    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or call[].param_count <= 0:
-        return 0
-    return call[].params
+    return member_option_span(call)[0]
 
 
 # ---------------------------------------------------------------- X as given

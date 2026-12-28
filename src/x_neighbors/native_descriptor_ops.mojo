@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The neighbors family's typed operations: one request read, refused and handed to its operation the same way on both
 columns (lane w1078, 2026-12-28, row C11: native_descriptor_device.mojo and native_descriptor_host.mojo each held the
-98 readers and the dispatch). A column names its operations once, as an `XnColumn`; the choice is made at compile time,
-so an operation costs what it cost. The words are read in the order of the call's arguments: addresses, sizes, scalars.
+98 readers and the dispatch). A column names its operations once, as an `XnColumn` whose methods are inlined; the choice
+is made at compile time, so an operation costs what it cost. The words are read in the order of the call's arguments: addresses, sizes, scalars.
 No device import, no state."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report

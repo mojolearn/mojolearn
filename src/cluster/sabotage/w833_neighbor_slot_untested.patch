@@ -9,4 +9,4 @@
 +    return  # SABOTAGE w833-neighbor-slot-untested
 
 
- def _lof_opt(call: _CallPtr, at: Int, default: Float64) -> Float64:
+ from core.member_call_words import member_option as _lof_opt

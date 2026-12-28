@@ -42,8 +42,10 @@ def member_word_pair(address: Int, count: Int, k: Int) -> UInt64:
 
 @always_inline
 def member_option(call: MutPointer[MemberCall, MutUntrackedOrigin], k: Int, default: Float64) -> Float64:
-    """Option word k of this call, else `default` (no keyword was given)."""
-    return member_word(call[].params, member_option_count(call), k, default)
+    """Option word k (k >= 0) of this call, else `default` (no keyword was given)."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].params == 0 or k >= call[].param_count:
+        return default
+    return member_option_at(call, k)
 
 
 @always_inline
@@ -56,7 +58,9 @@ def member_option_at(call: MutPointer[MemberCall, MutUntrackedOrigin], k: Int) -
 @always_inline
 def member_option_int(call: MutPointer[MemberCall, MutUntrackedOrigin], k: Int, default: Int) -> Int:
     """Option word k as Python's int (the schema truncated it), else `default`."""
-    return Int(member_option(call, k, Float64(default)))
+    if member_option_count(call) <= k:
+        return default
+    return Int(member_option_at(call, k))
 
 
 @always_inline

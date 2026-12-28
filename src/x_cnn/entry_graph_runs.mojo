@@ -3,8 +3,10 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The convolutional operations whose request is read, refused and answered the same way on both columns: adaptive
 pooling and the graph operations (lane w1078, 2026-12-28: x_cnn/entry_runs.mojo and x_cnn/host/entry_runs_host.mojo
-each held them). A column names its bodies once, as a `XcnnGraphColumn`; the choice is made at compile time, so a call
-costs what it cost. Argument layout per operation: `core/xcnn_entry_table.mojo`. No device import, no state."""
+each held them). A column names its bodies once, as a `XcnnGraphColumn` whose methods are inlined; the choice is made at
+compile time, so a call costs what it cost. A null address is refused in one set of words on both columns (the CPU
+file's four graph runs said "mojolearn: null ..." where the GPU file and the CPU file's other in-place runs said
+"x_cnn: null ..."). Argument layout per operation: `core/xcnn_entry_table.mojo`. No device import, no state."""
 from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32, copy_f32
 from x_cnn.entry_args import xcnn_adaptive_words, xcnn_addrs, xcnn_need

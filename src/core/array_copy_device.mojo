@@ -8,11 +8,13 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.transfer import transfer_upload_ptr
 
 
+@always_inline
 def array_up[dt: DType](ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[dt]:
     """`n` host words at `addr` (a buffer the caller owns for the call) in a new device buffer of at least one word; waits."""
     return transfer_upload_ptr[dt](ctx, MutPointer[Scalar[dt], MutUntrackedOrigin](unsafe_from_address=addr), n, max(n, 1))
 
 
+@always_inline
 def array_down[dt: DType, //](ctx: DeviceContext, buf: DeviceBuffer[dt], offset: Int, n: Int, addr: Int) raises:
     """Words [offset, offset + n) of `buf` into the host buffer at `addr`; waits. Nothing when n is 0."""
     if n <= 0:

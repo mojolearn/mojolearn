@@ -5,6 +5,7 @@
 (f64_host.mojo, mx_host.mojo, operand_host.mojo; lane w1078, 2026-12-28). Once an operand of a call. A leaf, no state."""
 
 
+@always_inline
 def gemm_words_at[T: DType](address: Int) raises -> MutPointer[Scalar[T], MutUntrackedOrigin]:
     if address == 0:
         raise Error("mojolearn: null buffer address")

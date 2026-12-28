@@ -66,42 +66,52 @@ struct _GraphColumn(XcnnGraphColumn):
     """This image's bodies of x_cnn/entry_graph_runs.mojo's operations."""
 
     @staticmethod
+    @always_inline
     def csr(addr: Int, n: Int, F: Int, nnz: Int, mode: Int) raises -> Tuple[List[Int32], List[Int32]]:
         return csr_checked(addr, n, F, nnz, mode)
 
     @staticmethod
+    @always_inline
     def adaptive_pool(x: List[Float32], idx: List[Int32], prm: List[Int32], kind: Int, mut idx_out: List[Int32]) raises -> List[Float32]:
         return adaptive_pool_host(x, idx, prm, kind, idx_out)
 
     @staticmethod
+    @always_inline
     def gcn_norm(w: List[Float32], csr: List[Int32], prm: List[Int32]) raises -> List[Float32]:
         return gcn_norm_host(w, csr, prm)
 
     @staticmethod
+    @always_inline
     def graph_op(a: List[Float32], b: List[Float32], aux: List[Float32], csr: List[Int32], prm: List[Int32], kind: Int) raises -> List[Float32]:
         return graph_op_host(a, b, aux, csr, prm, kind)
 
     @staticmethod
+    @always_inline
     def csr_build(rows: IP, cols: IP, nnz: Int, n: Int, csr_out: IP, order_out: IP) raises:
         csr_build_host(rows, cols, nnz, n, csr_out, order_out)
 
     @staticmethod
+    @always_inline
     def perm_gather(src: FP, idx: IP, dst: FP, n_src: Int, n: Int) raises:
         perm_gather_host(src, idx, dst, n)
 
     @staticmethod
+    @always_inline
     def vals_t(vals_f: FP, order_f: IP, order_t: IP, dst: FP, nnz: Int) raises:
         vals_t_host(vals_f, order_f, order_t, dst, nnz)
 
     @staticmethod
+    @always_inline
     def gcn_loops(src: IP, dst: IP, w: FP, nnz: Int, n: Int, fill: Float32, src_out: IP, dst_out: IP, w_out: FP) raises -> Int:
         return gcn_loops_host(src, dst, w, nnz, n, fill, src_out, dst_out, w_out)
 
     @staticmethod
+    @always_inline
     def gcn_backward(a: List[Int], p: List[Int]) raises:
         gcn_backward_host_autograd(a, p)
 
     @staticmethod
+    @always_inline
     def sage_backward(a: List[Int], p: List[Int]) raises:
         sage_backward_host_autograd(a, p)
 
