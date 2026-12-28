@@ -11,11 +11,12 @@ STAGES, as the dual simplex body's (optimize/dual_simplex_body.mojo's note): the
 stages, a stage is `ip_count` independent cells (`ip_cell[S]`), and every decision (the stop, the step length) is
 made by a cell and kept in the problem's state words. One thread looping over a stage's cells (a problem of a batch
 in one device thread or one host task: `opt_ipm_problem`), the host's workers (`ip_go[S, True]`) and one device
-launch a stage (optimize/device.mojo `drive_ipm`, one LARGE problem on many device threads) run the same statements
+launch a stage (optimize/lp_drive.mojo `drive_ipm_iterate`, one LARGE problem on many device threads) run the same statements
 in the same fold order, so the words are the same.
 
 NUMBERS. binary64 words (core/d64_words.mojo): the native double operation on the host, NVIDIA and AMD, the
-correctly rounded integer arithmetic on Apple; every product is `dmul`, never fused. HiGHS's tolerances (1e-7, 1e-7,
+correctly rounded integer arithmetic on Apple. A product of a fold is `dmul`, never fused; a step t - l x of the factor
+or of a substitution is the one cell of cholesky/trsm_cell.mojo, in one rounding. HiGHS's tolerances (1e-7, 1e-7,
 1e-8) are below what float32 can meet, so this method is float64.
 
 FOLDS. A sum over the columns or the rows that many threads share (the objectives, the complementarity, the tau
@@ -49,6 +50,12 @@ terms in ascending column order on the one substitution cell (cholesky/trsm_cell
 left-looking form (cholesky/chol_cell.mojo `chol_rest_d64`), so the factor's words are that form's. The two
 substitutions are column by column too: forward the same terms in the same order as a row at a time; BACKWARD the
 unknowns' terms are taken last column first (a row at a time took them ascending: bits change, on every column).
+
+NO ORDERING AND NO RULE FOR A DENSE COLUMN. The rows are eliminated in the caller's order and M is kept whole (m x m):
+a fill-reducing order, or a dense column of A taken out of M by a low-rank correction, saves words only where M is
+stored by its pattern, which this body does not do. A dense column makes M dense and costs what the dense M costs; it
+changes no word and no pivot rule. M is positive semidefinite by its form (Theta > 0); what rounding or dependent rows
+do to that is I3.
 
 THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
   I1 the start (their "blind" start): tau = kappa = 1, y = 0; a column sits 1 inside its bound, or min(1, half its
@@ -1005,8 +1012,8 @@ def _ip_direction[PAR: Bool](P: IpLayout, L: SxLayout, D: DsLayout, ws: PW, wi: 
 
 @always_inline
 def ip_iterate[PAR: Bool](P: IpLayout, L: SxLayout, D: DsLayout, ws: PW, wi: PI):
-    """One iteration: the residuals and the test (which may end the run), then the step. optimize/device.mojo
-    `drive_ipm` queues these stages in this order."""
+    """One iteration: the residuals and the test (which may end the run), then the step. optimize/lp_drive.mojo
+    `drive_ipm_iterate` queues these stages in this order."""
     var m = P.m
     ip_go[IP_RES_ROW, PAR](P, L, D, ws, wi, 0)
     ip_go[IP_ATY, PAR](P, L, D, ws, wi, 0)
@@ -1054,7 +1061,7 @@ def ip_crossover[PAR: Bool](P: IpLayout, L: SxLayout, D: DsLayout, ws: PW, wi: P
     (optimize/dual_simplex_body.mojo `ds_solve`, called, not copied) minimizes the same cost over the rows with
     those variables fixed. Its basis is the problem's optimal basis when its reduced costs suit the caller's bounds
     (`ds_duals_suit`); when they do not, or the face has no point, the dual simplex method solves the problem with
-    its own bounds. (One loop holds the one solve.) optimize/device.mojo `drive_ipm` mirrors it."""
+    its own bounds. (One loop holds the one solve.) optimize/lp_drive.mojo `drive_ipm_crossover` mirrors it."""
     ip_go[IP_CROSS_ROW, PAR](P, L, D, ws, wi, 0)
     ip_go[IP_FACE, PAR](P, L, D, ws, wi, 0)
     ds_tolerances(D, ws, _isc(P, ws, IC_TOLD), _isc(P, ws, IC_TOLP))

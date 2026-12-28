@@ -668,7 +668,11 @@ def lp64_info_cell(status: Int, nit: Int, w: D64, dua: D64, gap: D64, solver: In
     var fun = D64_ZERO
     for j in range(n):  # native data loop (over the variables, ascending)
         fun = dadd(fun, dmul(cb[unsafe_offset=j], xob[unsafe_offset=j]))
-    ib[unsafe_offset=LI_STATUS] = dfrom_int(LP_SUCCESS if status == 0 else status)
+    # (a NaN in x, of data whose products overflow, makes fun NaN whatever the cost: never "optimal")
+    var code = LP_SUCCESS if status == 0 else status
+    if code == LP_SUCCESS and disnan(fun):
+        code = LP_NUMERICAL
+    ib[unsafe_offset=LI_STATUS] = dfrom_int(code)
     ib[unsafe_offset=LI_ITER] = dfrom_int(nit)
     ib[unsafe_offset=LI_FUN] = dcanon(fun)
     ib[unsafe_offset=LI_PRI] = dcanon(w)

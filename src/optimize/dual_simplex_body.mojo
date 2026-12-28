@@ -13,16 +13,20 @@ thread looping over its cells, by the host's workers, or by one device launch wi
 are the same: THE SAME STATEMENTS IN THE SAME FOLD ORDER ON EVERY COLUMN.
     one problem in one device thread (a batch of small problems)   optimize/device.mojo `opt_dual_simplex_kernel`
     one problem on the host, a task a problem of a batch           optimize/host/host.mojo
-    one LARGE problem on many device threads, a launch a stage     optimize/device.mojo `LpDrive` (the cost rule there)
+    one LARGE problem on many device threads, a launch a stage     optimize/lp_drive.mojo `LpDrive` (the cost rule:
+                                                                   optimize/words.mojo `opt_lp_spread`)
     one LARGE problem across the host's workers                    `ds_go[S, True]`
 all run `ds_cell`, and the first, second and fourth run this file's `ds_solve`; the third queues the same stages in
-the same order (optimize/device.mojo `drive_ds_solve`, which names each line of `ds_solve` it mirrors).
+the same order (optimize/lp_drive.mojo `drive_ds_solve`, which names each line of `ds_solve` it mirrors). The PRIMAL
+simplex method (optimize/primal_simplex_body.mojo) runs on this layout too and takes the stages the two methods
+share from here: the blocked products, the pivot's row operations, the factorization.
 Every decision of the method (the leaving row, the entering column, when a run ends, when the basis is factored
 again) is made BY A CELL and kept in the problem's own state words (DS_ST_*), never by the code that runs the
 stages: a stage queued after its run ended does nothing, so a driver may queue stages ahead of the stop word.
 
 NUMBERS. binary64 words (core/d64_words.mojo): the native double operation on the host, NVIDIA and AMD, the
-correctly rounded integer arithmetic on Apple; every product is `dmul`, never fused.
+correctly rounded integer arithmetic on Apple. A product of a fold is `dmul`, never fused; a step t - l x of the
+factorization or of a substitution is the one cell of cholesky/trsm_cell.mojo, in one rounding.
 
 FOLDS. A sum that many threads share is THE BLOCKED FOLD (optimize/simplex_body.mojo `lp_width`): one stage folds
 each chunk's terms ascending from +0 (a thread a chunk), the next folds the chunks' partial sums ascending (a
@@ -101,13 +105,13 @@ from core.d64_words import (
 )
 from optimize.simplex_body import PI
 from optimize.simplex_body import PW, SxLayout, _layout_at, _finite, lp64_publish, lp_width, lp_chunks
-from optimize.words import LI_LEN, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED, LP_SOLVER_DUAL_SIMPLEX
+from optimize.words import LI_LEN, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_NUMERICAL, LP_UNBOUNDED, LP_SOLVER_DUAL_SIMPLEX
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ
 from optimize.words import SW_SL, SW_SU, SF_TOL, SF_PRIMAL
 
 # ---- the state's Int32 words (D.ist + these)
 comptime DS_RUN = 0        # 1 while a run's pivots act
-comptime DS_STATUS = 1     # how the run ended: 0, LP_INFEASIBLE or LP_ITERATION_LIMIT
+comptime DS_STATUS = 1     # how the run ended: 0, LP_INFEASIBLE, LP_ITERATION_LIMIT or LP_NUMERICAL (the primal's: LP_UNBOUNDED)
 comptime DS_P = 2          # the leaving row
 comptime DS_BELOW = 3      # 1: its value is below its lower bound
 comptime DS_Q = 4          # the entering column
@@ -794,9 +798,10 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: PW, wi: PI, arg: Int, t: Int):
                 q = j
                 best = ws[unsafe_offset=D.part + c]
         if q < 0:
-            # (t* is a candidate's own breakpoint, so one stands there: a NaN breakpoint alone reaches this)
+            # (t* is a candidate's own breakpoint, so one stands there: a NaN breakpoint alone reaches this, and it
+            # says nothing of the problem: numerical difficulties, not "infeasible")
             _dput(D, wi, DS_RUN, 0)
-            _dput(D, wi, DS_STATUS, LP_INFEASIBLE)
+            _dput(D, wi, DS_STATUS, LP_NUMERICAL)
             return
         _dput(D, wi, DS_Q, q)
         _dput(D, wi, DS_NFLIP, flips)
@@ -825,7 +830,12 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: PW, wi: PI, arg: Int, t: Int):
         if not _ds_gate(D, wi, DG_FLIP):
             return
         if Int(wi[unsafe_offset=D.icand + t]) == DK_FLIP:
-            ws[unsafe_offset=D.xv + t] = dadd(ws[unsafe_offset=D.xv + t], _ds_flip_change(D, ws, t))
+            # the other bound ITSELF, never x + (hi - lo): that sum is rounded, and a column a rounding beside its
+            # bound is at neither one for DS_ROW_FIN, so it could not enter again (audit w996a)
+            if deq(ws[unsafe_offset=D.xv + t], ws[unsafe_offset=D.lo + t]):
+                ws[unsafe_offset=D.xv + t] = ws[unsafe_offset=D.hi + t]
+            else:
+                ws[unsafe_offset=D.xv + t] = ws[unsafe_offset=D.lo + t]
     elif S == DS_COL_FIN:
         if _dst(D, wi, DS_RUN) == 0:
             return
@@ -863,12 +873,8 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: PW, wi: PI, arg: Int, t: Int):
         if t == p:
             ws[unsafe_offset=L.xb + p] = dadd(ws[unsafe_offset=D.sc + DC_XQ], step)
         else:
-            var a = ws[unsafe_offset=L.col + t]
-            if deq(a, D64_ZERO):
+            if not ds_row_operation(L, D, ws, t, step):
                 return  # (the row, its value and its weight are as they were)
-            for k in range(m):  # native data loop (over row t)
-                ws[unsafe_offset=L.binv + t * m + k] = dsub(ws[unsafe_offset=L.binv + t * m + k], dmul(a, ws[unsafe_offset=D.prow + k]))
-            ws[unsafe_offset=L.xb + t] = dsub(ws[unsafe_offset=L.xb + t], dmul(a, step))
         ws[unsafe_offset=D.dse + t] = _ds_weight(L, ws, m, t)
     elif S == DS_PIVOT_FIN:
         if _dst(D, wi, DS_RUN) == 0:
@@ -968,7 +974,7 @@ def ds_cell[S: Int](L: SxLayout, D: DsLayout, ws: PW, wi: PI, arg: Int, t: Int):
         if deq(mult, D64_ZERO):
             return
         for k in range(arg + 1, m):  # native data loop (over row t, ascending)
-            ws[unsafe_offset=L.lu + t * m + k] = dsub(ws[unsafe_offset=L.lu + t * m + k], dmul(mult, ws[unsafe_offset=L.lu + arg * m + k]))
+            ws[unsafe_offset=L.lu + t * m + k] = trsm_term_d64(mult, ws[unsafe_offset=L.lu + arg * m + k], ws[unsafe_offset=L.lu + t * m + k])
     elif S == DS_INV_INIT:
         if not _ds_gate(D, wi, DG_REFAC):
             return
@@ -1022,6 +1028,20 @@ def _ds_flip_change(D: DsLayout, ws: PW, j: Int) -> D64:
 
 
 @always_inline
+def ds_row_operation(L: SxLayout, D: DsLayout, ws: PW, t: Int, step: D64) -> Bool:
+    """A pivot's row operation on row t (not the pivot's own) of B^-1 and of x_B: each less a_t times the scaled pivot
+    row, `step` the entering column's step. False, and nothing written, for a row whose entry a_t is 0."""
+    var a = ws[unsafe_offset=L.col + t]
+    if deq(a, D64_ZERO):
+        return False
+    var m = D.m
+    for k in range(m):  # native data loop (over row t)
+        ws[unsafe_offset=L.binv + t * m + k] = dsub(ws[unsafe_offset=L.binv + t * m + k], dmul(a, ws[unsafe_offset=D.prow + k]))
+    ws[unsafe_offset=L.xb + t] = dsub(ws[unsafe_offset=L.xb + t], dmul(a, step))
+    return True
+
+
+@always_inline
 def _ds_weight(L: SxLayout, ws: PW, m: Int, r: Int) -> D64:
     """D1's weight of row r: |row r of B^-1|^2, folded ascending (one thread owns the whole sum)."""
     var acc = D64_ZERO
@@ -1068,9 +1088,9 @@ def _ds_basic_values[PAR: Bool](L: SxLayout, D: DsLayout, ws: PW, wi: PI, gate: 
 
 
 @always_inline
-def _ds_refactor[PAR: Bool](L: SxLayout, D: DsLayout, ws: PW, wi: PI):
-    """D5: the basis factored again, then x_B, the weights and the reduced costs from it (each stage tests for
-    itself whether the factorization stands)."""
+def ds_factor[PAR: Bool](L: SxLayout, D: DsLayout, ws: PW, wi: PI):
+    """D5's factorization: the basis factored again, B^-1 and x_B from it (each stage tests for itself whether the
+    factorization is due and stands; `DS_REFAC_END` closes it). The primal simplex method's too."""
     var m = D.m
     ds_go[DS_LU_LOAD, PAR](L, D, ws, wi, 0)
     for j in range(m):  # native data loop (over the columns of the factors)
@@ -1084,6 +1104,12 @@ def _ds_refactor[PAR: Bool](L: SxLayout, D: DsLayout, ws: PW, wi: PI):
     for back in range(m):  # native data loop (back substitution, the last row first)
         ds_go[DS_INV_BACK, PAR](L, D, ws, wi, m - 1 - back)
     _ds_basic_values[PAR](L, D, ws, wi, DG_REFAC)
+
+
+@always_inline
+def _ds_refactor[PAR: Bool](L: SxLayout, D: DsLayout, ws: PW, wi: PI):
+    """D5: `ds_factor`, then the weights and the reduced costs from the new B^-1."""
+    ds_factor[PAR](L, D, ws, wi)
     ds_go[DS_DSE, PAR](L, D, ws, wi, DG_REFAC)
     _ds_reduced[PAR](L, D, ws, wi, DG_REFAC)
     ds_go[DS_REFAC_END, PAR](L, D, ws, wi, 0)
@@ -1093,7 +1119,7 @@ def _ds_refactor[PAR: Bool](L: SxLayout, D: DsLayout, ws: PW, wi: PI):
 def _ds_run[PAR: Bool](L: SxLayout, D: DsLayout, ws: PW, wi: PI, zero_rhs: Bool) -> Int:
     """Dual simplex pivots on the working bounds until every basic value is within them (0), a leaving row has no
     entering column (LP_INFEASIBLE: the dual is unbounded) or the iteration limit (LP_ITERATION_LIMIT). `zero_rhs`:
-    the rows' right-hand side is 0 (the box subproblem). optimize/device.mojo `drive_ds_run` queues these stages in
+    the rows' right-hand side is 0 (the box subproblem). optimize/lp_drive.mojo `drive_ds_run` queues these stages in
     this order."""
     ds_go[DS_RUN_BEGIN, PAR](L, D, ws, wi, 1 if zero_rhs else 0)
     while True:  # native data loop (over the pivots, at most maxiter in all)
@@ -1209,7 +1235,7 @@ def ds_solve[PAR: Bool](L: SxLayout, D: DsLayout, ws: PW, wi: PI, maxiter: Int, 
     """One solve of the loaded rows with the cost and the bounds in the solve's words (`ds_load_column`; a branch and
     bound node writes its own bounds there: optimize/milp_body.mojo), from the logical basis (B^-1 = I): the module
     note's phases. Returns 0 (optimal: the basis, x_B and the nonbasic values hold the answer), LP_INFEASIBLE,
-    LP_UNBOUNDED or LP_ITERATION_LIMIT; the solve's pivots are added to `nit`. optimize/device.mojo `drive_ds_solve`
+    LP_UNBOUNDED, LP_ITERATION_LIMIT or LP_NUMERICAL; the solve's pivots are added to `nit`. optimize/lp_drive.mojo `drive_ds_solve`
     queues these stages in this order."""
     ds_go[DS_CLEAR, PAR](L, D, ws, wi, maxiter)
     ds_go[DS_INIT, PAR](L, D, ws, wi, 0)
@@ -1225,7 +1251,8 @@ def ds_solve[PAR: Bool](L: SxLayout, D: DsLayout, ws: PW, wi: PI, maxiter: Int, 
             break  # the limit fell in phase 1: the last point is the basis on the caller's rows and bounds
         var ended = _ds_run[PAR](L, D, ws, wi, phase == 1)
         if phase == 1:
-            status = ended
+            # (the box subproblem holds x = 0, so "infeasible" there is rounding, not an answer about the problem)
+            status = LP_NUMERICAL if ended == LP_INFEASIBLE else ended
             if status == 0:
                 _ds_reduced[PAR](L, D, ws, wi, DG_ALWAYS)
                 if not _ds_dual_feasible[PAR](L, D, ws, wi):

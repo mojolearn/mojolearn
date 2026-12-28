@@ -10,7 +10,7 @@ tree is walked one node after another, each decided by the last: the nodes of th
 Lane w996 (docs/plans/OPEN_WORK_0.9.2.md E3): the search is CELLS over the problem's own words (`mi_root_cell` a
 variable, `mi_node_cell` what follows a node's solve, `mi_x_cell` a variable of the answer), and its decisions are
 kept in the problem's state words (MI_*), so one large problem's nodes are solved by the dual simplex method's
-stages on many device threads (optimize/device.mojo `drive_milp`) and walked by the same cells: the same words. (A
+stages on many device threads (optimize/lp_drive.mojo `lp_drive_buffers`) and walked by the same cells: the same words. (A
 breadth of independent subtrees on several threads would change the node order and so the incumbent: not taken.)
 
     minimize c'x   subject to   A_ub x <= b_ub,  A_eq x = b_eq,  lb <= x <= ub,  and by integrality_j (scipy's):
@@ -44,7 +44,7 @@ THE SEARCH (the pinned decisions; docs/families/optimize.md):
      stopped a search of many small nodes long before its node limit). The incumbent found so far, if any, is the
      answer.
 Status 0: the search ended with an incumbent (optimal within mip_rel_gap). Status 2: it ended with none. Status 3:
-a node's relaxation is unbounded.
+a node's relaxation is unbounded. Status 4: a node's solve was lost to rounding.
 
 WHAT IS PUBLISHED: x, the residuals, fun and the info row (LI_RESTARTS the nodes solved, LI_DUA the dual bound: the
 least of the incumbent's value and the values B5 pruned, or the root's value under a limit; LI_GAP |fun - bound| /
@@ -64,7 +64,7 @@ from optimize.dual_simplex_body import (
     DS_NIT, DsLayout, _dst, opt_dual_simplex_scratch, opt_dual_simplex_iscratch, ds_layout, ds_load, ds_load_column,
     ds_solve, ds_point_cell, ds_tolerances,
 )
-from optimize.words import LI_LEN, LI_RESTARTS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED, LP_SOLVER_MILP
+from optimize.words import LI_LEN, LI_RESTARTS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_NUMERICAL, LP_UNBOUNDED, LP_SOLVER_MILP
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ
 from optimize.words import SW_SL, SW_SU, SF_TOL, SF_PRIMAL, WW_NODES, WW_DEPTH, GF_REL_GAP, GF_INT_TOL
 
@@ -237,8 +237,8 @@ def mi_node_cell(L: SxLayout, D: DsLayout, M: MiLayout, ws: PW, wi: PI, st: Int)
     wi[unsafe_offset=st_at + MI_NIT] = Int32(Int(wi[unsafe_offset=st_at + MI_NIT]) + _dst(D, wi, DS_NIT))
     if True:  # (one level in: these lines keep the form the fault arm w747_milp_no_branching.patch names)
         var prune = True
-        if st == LP_ITERATION_LIMIT or st == LP_UNBOUNDED:
-            status = st
+        if st == LP_ITERATION_LIMIT or st == LP_UNBOUNDED or st == LP_NUMERICAL:
+            status = st  # (a node lost to rounding is not an infeasible one: the search says so and ends)
         elif st == 0:
             # the node's value and B3's variable, one pass
             var obj = D64_ZERO
