@@ -56,7 +56,8 @@
 # build and run every check: a full paid run), so the tree is that commit with this tooling's evidence files checked
 # out over it (tools/ops/verdict_table.py SEED_OVERLAY), e.g. for the seed job nvc1c-0001 at fe8703e00d:
 #   git worktree add ~/mojolearn-wt/seed-keys fe8703e00d && cd ~/mojolearn-wt/seed-keys \
-#     && git checkout <this tooling's commit> -- tools/ops/verdict_table.py tools/ops/check_tiers.py tools/ops/native_checks_gpu_job.sh
+#     && git checkout <this tooling's commit> -- tools/ops/verdict_table.py tools/ops/check_tiers.py tools/ops/native_checks_gpu_job.sh \
+#        tools/ops/gpu_probe.sh
 #   tools/dev_pod.sh sync ... (that worktree, dirty), then submit with --env NC_KEYS_ONLY=1 --env BOX_EXPECT_DIRTY_SYNC=1
 #   --env NC_EXPECT_COMMIT=fe8703e00d, on a pod whose driver is the run's (595.112.07)
 # The job records the tree as synced (verdict-table/tree-blobs.tsv) before anything writes; `import` refuses keys whose
@@ -212,22 +213,8 @@ if [ "$NC_LINK_BUILD_LIB" = 0 ] && [ ! -f "${LIBDIR:-}/${LIBFRONT:-}" ]; then
     exit 2
 fi
 [ "${NC_MODE:-identical}" != fast ] || COLUMN=${COLUMN}_fast
-gpu_probe() {  # "<GPU model>|<driver>" of this machine's device: nvidia-smi, rocm-smi, or system_profiler on macOS
-    local m="" d=""
-    if command -v nvidia-smi > /dev/null 2>&1; then
-        IFS=, read -r m d < <(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2> /dev/null | head -n 1)
-    elif command -v rocm-smi > /dev/null 2>&1; then
-        m=$(rocm-smi --showproductname 2> /dev/null | sed -n 's/.*Card [Ss]eries:[[:space:]]*//p' | head -n 1)
-        d=$(cat /sys/module/amdgpu/version 2> /dev/null \
-            || rocm-smi --showdriverversion 2> /dev/null | sed -n 's/.*[Dd]river version:[[:space:]]*//p' | head -n 1)
-    elif [ "$(uname -s)" = Darwin ]; then
-        m=$(system_profiler SPDisplaysDataType 2> /dev/null | sed -n 's/^ *Chipset Model: //p' | head -n 1)
-        d="macOS-$(sw_vers -productVersion 2> /dev/null)"
-    fi
-    m=$(printf '%s' "$m" | sed 's/^ *//; s/ *$//'); d=$(printf '%s' "$d" | sed 's/^ *//; s/ *$//')
-    echo "${m:-unknown}|${d:-unknown}"
-}
-probe=$(gpu_probe); GPU_MODEL=${probe%%|*}; GPU_DRIVER=${probe#*|}
+# (tools/ops/gpu_probe.sh, the one probe: tools/release_changed.py asks it for a verify column too)
+probe=$(bash tools/ops/gpu_probe.sh); probe=${probe:-unknown|unknown}; GPU_MODEL=${probe%%|*}; GPU_DRIVER=${probe#*|}
 say "device column $COLUMN: $GPU_MODEL, driver $GPU_DRIVER (the GPU model is in every row's key)"
 # THE FORM OF THE CHECK PROGRAMS, DECIDED ONCE, BEFORE THE KEYS (as tools/ops/cpu_box_checks_job.sh: the keys and the
 # build both read NC_TS_FORM): the unit front when the column's library is there or this job builds it
